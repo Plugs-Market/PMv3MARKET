@@ -1,0 +1,1 @@
+UPDATE app_users SET password_hash = '***REMOVED-HASH***' WHERE username = 'plugs market';
