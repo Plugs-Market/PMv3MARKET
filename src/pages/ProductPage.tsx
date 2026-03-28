@@ -113,9 +113,21 @@ const ProductPage = () => {
       {/* Details */}
       <div className="px-4 py-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-display text-xl font-bold text-foreground">
-            {product.name}
-          </h2>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-xl font-bold text-foreground">
+              {product.name}
+            </h2>
+            {product.product_type && PRODUCT_TYPE_CONFIG[product.product_type] && (() => {
+              const cfg = PRODUCT_TYPE_CONFIG[product.product_type];
+              const Icon = cfg.icon;
+              return (
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${cfg.color}`}>
+                  <Icon size={12} />
+                  {cfg.label}
+                </span>
+              );
+            })()}
+          </div>
           <span className="text-lg font-bold text-primary whitespace-nowrap">
             {displayPrice.toFixed(2)} €
           </span>
