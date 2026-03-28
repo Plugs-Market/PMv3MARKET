@@ -102,6 +102,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     category_ids: p.category_ids || [],
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,
+    product_type: p.product_type || "MEET-UP",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
       label: v.label,
