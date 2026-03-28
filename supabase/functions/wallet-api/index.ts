@@ -82,6 +82,64 @@ function base58Encode(bytes: Uint8Array): string {
   return result;
 }
 
+// ── Bech32 encoding for SegWit addresses ──
+const BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+function bech32Polymod(values: number[]): number {
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let chk = 1;
+  for (const v of values) {
+    const b = chk >> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) {
+      if ((b >> i) & 1) chk ^= GEN[i];
+    }
+  }
+  return chk;
+}
+
+function bech32HrpExpand(hrp: string): number[] {
+  const ret: number[] = [];
+  for (const c of hrp) ret.push(c.charCodeAt(0) >> 5);
+  ret.push(0);
+  for (const c of hrp) ret.push(c.charCodeAt(0) & 31);
+  return ret;
+}
+
+function bech32CreateChecksum(hrp: string, data: number[]): number[] {
+  const values = bech32HrpExpand(hrp).concat(data).concat([0, 0, 0, 0, 0, 0]);
+  const polymod = bech32Polymod(values) ^ 1;
+  const ret: number[] = [];
+  for (let i = 0; i < 6; i++) ret.push((polymod >> (5 * (5 - i))) & 31);
+  return ret;
+}
+
+function bech32Encode(hrp: string, data: number[]): string {
+  const combined = data.concat(bech32CreateChecksum(hrp, data));
+  return hrp + "1" + combined.map(d => BECH32_CHARSET[d]).join("");
+}
+
+function convertBits(data: Uint8Array, fromBits: number, toBits: number, pad: boolean): number[] {
+  let acc = 0, bits = 0;
+  const ret: number[] = [];
+  const maxv = (1 << toBits) - 1;
+  for (const value of data) {
+    acc = (acc << fromBits) | value;
+    bits += fromBits;
+    while (bits >= toBits) {
+      bits -= toBits;
+      ret.push((acc >> bits) & maxv);
+    }
+  }
+  if (pad && bits > 0) ret.push((acc << (toBits - bits)) & maxv);
+  return ret;
+}
+
+function segwitAddress(hrp: string, witnessVersion: number, witnessProgram: Uint8Array): string {
+  const data = [witnessVersion].concat(convertBits(witnessProgram, 8, 5, true));
+  return bech32Encode(hrp, data);
+}
+
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
@@ -157,27 +215,19 @@ function ripemd160(message: Uint8Array): Uint8Array {
   return result;
 }
 
-// ── BIP39/BIP32 Bitcoin address generation ──
-async function pubkeyToAddress(pubkey: Uint8Array, versionByte: number): Promise<string> {
+// ── BIP39/BIP32 Bitcoin address generation (BIP84 SegWit native) ──
+async function pubkeyToSegwitAddress(pubkey: Uint8Array): Promise<string> {
   const sha = await sha256Hash(pubkey);
   const hash160 = ripemd160(sha);
-  const versioned = new Uint8Array(1 + hash160.length);
-  versioned[0] = versionByte;
-  versioned.set(hash160, 1);
-  const checksum1 = await sha256Hash(versioned);
-  const checksum2 = await sha256Hash(checksum1);
-  const full = new Uint8Array(versioned.length + 4);
-  full.set(versioned);
-  full.set(checksum2.slice(0, 4), versioned.length);
-  return base58Encode(full);
+  return segwitAddress("bc", 0, hash160); // bc1q... native SegWit
 }
 
 async function generateBtcFromMnemonic(mnemonic: string): Promise<{ privateKeyHex: string; address: string }> {
   const seed = await mnemonicToSeed(mnemonic);
   const master = HDKey.fromMasterSeed(seed);
-  const child = master.derive("m/44'/0'/0'/0/0");
+  const child = master.derive("m/84'/0'/0'/0/0"); // BIP84 SegWit native
   const privateKeyHex = bytesToHex(child.privateKey!);
-  const address = await pubkeyToAddress(child.publicKey!, 0x00); // BTC mainnet
+  const address = await pubkeyToSegwitAddress(child.publicKey!);
   return { privateKeyHex, address };
 }
 
