@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink, Euro, ArrowRightLeft, Eye, EyeOff, Key, BookOpen, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink, Euro, ArrowRightLeft, Eye, EyeOff, Key, BookOpen, ChevronDown, ChevronUp, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -38,6 +38,9 @@ const WalletPage = () => {
   const [sendAmount, setSendAmount] = useState("");
   const [convertAmount, setConvertAmount] = useState("");
   const [converting, setConverting] = useState(false);
+  const [seedPhrase, setSeedPhrase] = useState<string | null>(null);
+  const [showSeed, setShowSeed] = useState(false);
+  const [loadingSeed, setLoadingSeed] = useState(false);
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [showPrivateKey, setShowPrivateKey] = useState(false);
   const [loadingKey, setLoadingKey] = useState(false);
@@ -81,6 +84,10 @@ const WalletPage = () => {
       });
       if (data?.success) {
         toast.success("Wallet créé avec succès !");
+        if (data.seed_phrase) {
+          setSeedPhrase(data.seed_phrase);
+          setShowSeed(true);
+        }
         await fetchWallet();
       } else {
         toast.error(data?.error || "Erreur");
@@ -130,6 +137,35 @@ const WalletPage = () => {
     if (wallet?.address) {
       navigator.clipboard.writeText(wallet.address);
       toast.success("Adresse copiée !");
+    }
+  };
+
+  const fetchSeedPhrase = async () => {
+    if (seedPhrase) {
+      setShowSeed(!showSeed);
+      return;
+    }
+    setLoadingSeed(true);
+    try {
+      const { data } = await supabase.functions.invoke("wallet-api", {
+        body: { action: "get_seed", session_token: token },
+      });
+      if (data?.success) {
+        setSeedPhrase(data.seed_phrase);
+        setShowSeed(true);
+      } else {
+        toast.error(data?.error || "Erreur");
+      }
+    } catch {
+      toast.error("Erreur lors de la récupération");
+    }
+    setLoadingSeed(false);
+  };
+
+  const copySeed = () => {
+    if (seedPhrase) {
+      navigator.clipboard.writeText(seedPhrase);
+      toast.success("Seed phrase copiée !");
     }
   };
 
@@ -192,7 +228,6 @@ const WalletPage = () => {
         toast.success(`${data.eur_credited} € crédités sur votre solde EUR !`);
         setConvertAmount("");
         setActiveView("main");
-        // Update local user balance
         const stored = localStorage.getItem("plugs_market_user");
         if (stored) {
           try {
@@ -230,7 +265,6 @@ const WalletPage = () => {
     );
   }
 
-  // No wallet yet
   if (!wallet) {
     return (
       <div className="min-h-screen bg-background">
@@ -270,27 +304,13 @@ const WalletPage = () => {
           <div className="space-y-4">
             <div>
               <label className="text-sm text-muted-foreground mb-1 block">Adresse destinataire</label>
-              <Input
-                value={sendAddress}
-                onChange={(e) => setSendAddress(e.target.value)}
-                placeholder="1A1zP1eP5QGefi2DMPTfTL..."
-                className="bg-card"
-              />
+              <Input value={sendAddress} onChange={(e) => setSendAddress(e.target.value)} placeholder="1A1zP1eP5QGefi2DMPTfTL..." className="bg-card" />
             </div>
             <div>
               <label className="text-sm text-muted-foreground mb-1 block">Montant (BTC)</label>
-              <Input
-                type="number"
-                step="0.00000001"
-                value={sendAmount}
-                onChange={(e) => setSendAmount(e.target.value)}
-                placeholder="0.001"
-                className="bg-card"
-              />
+              <Input type="number" step="0.00000001" value={sendAmount} onChange={(e) => setSendAmount(e.target.value)} placeholder="0.001" className="bg-card" />
               {sendAmount && btcPrice.eur > 0 && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  ≈ {(parseFloat(sendAmount || "0") * btcPrice.eur).toFixed(2)} EUR
-                </p>
+                <p className="text-xs text-muted-foreground mt-1">≈ {(parseFloat(sendAmount || "0") * btcPrice.eur).toFixed(2)} EUR</p>
               )}
             </div>
             <div className="text-xs text-muted-foreground p-3 rounded-lg bg-card card-neon-border">
@@ -327,7 +347,7 @@ const WalletPage = () => {
               </Button>
             </div>
             <div className="text-xs text-muted-foreground text-center max-w-xs">
-              <p>Envoyez uniquement du Bitcoin (BTC) à cette adresse. L'envoi d'autres crypto-monnaies peut entraîner une perte de fonds.</p>
+              <p>Envoyez uniquement du Bitcoin (BTC) à cette adresse.</p>
             </div>
           </div>
         </div>
@@ -360,25 +380,16 @@ const WalletPage = () => {
           ) : (
             <div className="space-y-3">
               {transactions.map((tx) => {
-                const isIncoming = tx.outputs?.some(
-                  (o) => o.addresses?.includes(wallet.address)
-                );
+                const isIncoming = tx.outputs?.some((o) => o.addresses?.includes(wallet.address));
                 const amount = isIncoming
                   ? tx.outputs.filter((o) => o.addresses?.includes(wallet.address)).reduce((s, o) => s + o.value, 0)
                   : tx.inputs.filter((i) => i.addresses?.includes(wallet.address)).reduce((s, i) => s + i.output_value, 0);
-
                 return (
                   <div key={tx.hash} className="p-3 rounded-xl bg-card card-neon-border">
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        {isIncoming ? (
-                          <ArrowDownLeft size={14} className="text-green-400" />
-                        ) : (
-                          <Send size={14} className="text-red-400" />
-                        )}
-                        <span className="text-sm font-semibold">
-                          {isIncoming ? "Reçu" : "Envoyé"}
-                        </span>
+                        {isIncoming ? <ArrowDownLeft size={14} className="text-green-400" /> : <Send size={14} className="text-red-400" />}
+                        <span className="text-sm font-semibold">{isIncoming ? "Reçu" : "Envoyé"}</span>
                       </div>
                       <span className={`text-sm font-mono font-semibold ${isIncoming ? "text-green-400" : "text-red-400"}`}>
                         {isIncoming ? "+" : "-"}{satsToBtc(amount)} BTC
@@ -386,16 +397,9 @@ const WalletPage = () => {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">
-                        {tx.confirmed
-                          ? new Date(tx.confirmed).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-                          : "En attente..."}
+                        {tx.confirmed ? new Date(tx.confirmed).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "En attente..."}
                       </span>
-                      <a
-                        href={`https://www.blockchain.com/btc/tx/${tx.hash}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                      >
+                      <a href={`https://www.blockchain.com/btc/tx/${tx.hash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                         <ExternalLink size={12} />
                       </a>
                     </div>
@@ -411,10 +415,7 @@ const WalletPage = () => {
 
   // ── CONVERT VIEW ──
   if (activeView === "convert") {
-    const eurEstimate = convertAmount && btcPrice.eur > 0
-      ? (parseFloat(convertAmount || "0") * btcPrice.eur).toFixed(2)
-      : null;
-
+    const eurEstimate = convertAmount && btcPrice.eur > 0 ? (parseFloat(convertAmount || "0") * btcPrice.eur).toFixed(2) : null;
     return (
       <div className="min-h-screen bg-background">
         <div className="px-4 pt-6 pb-8 max-w-lg mx-auto">
@@ -431,27 +432,12 @@ const WalletPage = () => {
                   Vos BTC seront envoyés vers le wallet Plugs Market et le montant équivalent en EUR sera crédité sur votre solde.
                 </p>
               </div>
-              {btcPrice.eur > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Taux actuel : 1 BTC = {btcPrice.eur.toLocaleString("fr-FR")} €
-                </p>
-              )}
+              {btcPrice.eur > 0 && <p className="text-xs text-muted-foreground">Taux actuel : 1 BTC = {btcPrice.eur.toLocaleString("fr-FR")} €</p>}
             </div>
             <div>
               <label className="text-sm text-muted-foreground mb-1 block">Montant à convertir (BTC)</label>
-              <Input
-                type="number"
-                step="0.00000001"
-                value={convertAmount}
-                onChange={(e) => setConvertAmount(e.target.value)}
-                placeholder="0.001"
-                className="bg-card"
-              />
-              {eurEstimate && (
-                <p className="text-sm font-semibold text-primary mt-2">
-                  ≈ {eurEstimate} € seront crédités
-                </p>
-              )}
+              <Input type="number" step="0.00000001" value={convertAmount} onChange={(e) => setConvertAmount(e.target.value)} placeholder="0.001" className="bg-card" />
+              {eurEstimate && <p className="text-sm font-semibold text-primary mt-2">≈ {eurEstimate} € seront crédités</p>}
             </div>
             <div className="text-xs text-muted-foreground p-3 rounded-lg bg-card card-neon-border">
               <p>Solde disponible : {satsToBtc(wallet.balance_satoshis)} BTC</p>
@@ -499,42 +485,25 @@ const WalletPage = () => {
             </p>
           )}
           {wallet.unconfirmed_satoshis !== 0 && (
-            <p className="text-xs text-yellow-400 mt-1">
-              En attente : {satsToBtc(Math.abs(wallet.unconfirmed_satoshis))} BTC
-            </p>
+            <p className="text-xs text-yellow-400 mt-1">En attente : {satsToBtc(Math.abs(wallet.unconfirmed_satoshis))} BTC</p>
           )}
         </div>
 
         {/* Action Buttons */}
         <div className="grid grid-cols-4 gap-3 mb-6">
-          <button
-            onClick={() => setActiveView("send")}
-            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
-          >
+          <button onClick={() => setActiveView("send")} className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow">
             <Send size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Envoyer</span>
           </button>
-          <button
-            onClick={() => setActiveView("receive")}
-            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
-          >
+          <button onClick={() => setActiveView("receive")} className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow">
             <ArrowDownLeft size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Recevoir</span>
           </button>
-          <button
-            onClick={() => setActiveView("convert")}
-            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
-          >
+          <button onClick={() => setActiveView("convert")} className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow">
             <Euro size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Convertir</span>
           </button>
-          <button
-            onClick={() => {
-              setActiveView("history");
-              fetchTransactions();
-            }}
-            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
-          >
+          <button onClick={() => { setActiveView("history"); fetchTransactions(); }} className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow">
             <ExternalLink size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Historique</span>
           </button>
@@ -552,18 +521,52 @@ const WalletPage = () => {
           <p className="font-mono text-xs text-foreground break-all">{wallet.address}</p>
         </div>
 
+        {/* Seed Phrase Backup */}
+        <div className="p-4 rounded-xl bg-card card-neon-border mt-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Shield size={14} className="text-green-400" />
+              <p className="text-xs text-muted-foreground">Seed phrase (récupération)</p>
+            </div>
+            <button onClick={fetchSeedPhrase} disabled={loadingSeed} className="text-primary hover:underline text-xs flex items-center gap-1">
+              {loadingSeed ? (
+                <RefreshCw size={12} className="animate-spin" />
+              ) : showSeed ? (
+                <><EyeOff size={12} /> Masquer</>
+              ) : (
+                <><Eye size={12} /> Afficher</>
+              )}
+            </button>
+          </div>
+          {showSeed && seedPhrase ? (
+            <div>
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                {seedPhrase.split(" ").map((word, i) => (
+                  <div key={i} className="bg-muted/30 border border-primary/20 rounded-lg px-2 py-1 text-center">
+                    <span className="text-[10px] text-muted-foreground mr-1">{i + 1}.</span>
+                    <span className="text-xs font-mono text-green-400">{word}</span>
+                  </div>
+                ))}
+              </div>
+              <button onClick={copySeed} className="text-primary hover:underline text-xs flex items-center gap-1 mt-3">
+                <Copy size={12} />
+                Copier la seed phrase
+              </button>
+              <p className="text-xs text-destructive mt-2">⚠️ Ne partagez jamais votre seed phrase. Notez-la sur papier et conservez-la en lieu sûr.</p>
+            </div>
+          ) : (
+            <p className="font-mono text-xs text-muted-foreground">•••• •••• •••• •••• •••• ••••</p>
+          )}
+        </div>
+
         {/* Private Key Backup */}
         <div className="p-4 rounded-xl bg-card card-neon-border mt-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Key size={14} className="text-yellow-400" />
-              <p className="text-xs text-muted-foreground">Clé privée (sauvegarde)</p>
+              <p className="text-xs text-muted-foreground">Clé privée (avancé)</p>
             </div>
-            <button
-              onClick={fetchPrivateKey}
-              disabled={loadingKey}
-              className="text-primary hover:underline text-xs flex items-center gap-1"
-            >
+            <button onClick={fetchPrivateKey} disabled={loadingKey} className="text-primary hover:underline text-xs flex items-center gap-1">
               {loadingKey ? (
                 <RefreshCw size={12} className="animate-spin" />
               ) : showPrivateKey ? (
@@ -580,7 +583,6 @@ const WalletPage = () => {
                 <Copy size={12} />
                 Copier la clé
               </button>
-              <p className="text-xs text-destructive mt-2">⚠️ Ne partagez jamais votre clé privée. Conservez-la dans un endroit sûr.</p>
             </div>
           ) : (
             <p className="font-mono text-xs text-muted-foreground">••••••••••••••••••••</p>
@@ -589,48 +591,56 @@ const WalletPage = () => {
 
         {/* Restore Tutorial */}
         <div className="p-4 rounded-xl bg-card card-neon-border mt-4">
-          <button
-            onClick={() => setShowTuto(!showTuto)}
-            className="flex items-center justify-between w-full"
-          >
+          <button onClick={() => setShowTuto(!showTuto)} className="flex items-center justify-between w-full">
             <div className="flex items-center gap-2">
               <BookOpen size={14} className="text-primary" />
-              <p className="text-xs font-semibold text-foreground">Restaurer sur une app externe</p>
+              <p className="text-xs font-semibold text-foreground">Restaurer sur BlueWallet / app externe</p>
             </div>
             {showTuto ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
           </button>
           {showTuto && (
             <div className="mt-3 space-y-3 text-xs text-muted-foreground">
-              <p className="font-semibold text-foreground">Comment restaurer votre wallet Bitcoin :</p>
+              <p className="font-semibold text-foreground">Méthode 1 : Restauration par Seed Phrase (recommandé)</p>
               <div className="space-y-2">
                 <div className="flex gap-2">
                   <span className="text-primary font-bold">1.</span>
-                  <p>Téléchargez une application wallet compatible (ex: <span className="text-foreground font-semibold">Electrum</span>, <span className="text-foreground font-semibold">Blue Wallet</span>, <span className="text-foreground font-semibold">Trust Wallet</span>)</p>
+                  <p>Téléchargez <span className="text-foreground font-semibold">BlueWallet</span> (iOS / Android)</p>
                 </div>
                 <div className="flex gap-2">
                   <span className="text-primary font-bold">2.</span>
-                  <p>Ouvrez l'application et choisissez <span className="text-foreground font-semibold">"Importer un wallet"</span> ou <span className="text-foreground font-semibold">"Restaurer"</span></p>
+                  <p>Appuyez sur <span className="text-foreground font-semibold">"Ajouter un portefeuille"</span> puis <span className="text-foreground font-semibold">"Importer un portefeuille"</span></p>
                 </div>
                 <div className="flex gap-2">
                   <span className="text-primary font-bold">3.</span>
-                  <p>Sélectionnez l'option <span className="text-foreground font-semibold">"Clé privée"</span> (Private Key / WIF)</p>
+                  <p>Collez vos <span className="text-foreground font-semibold">12 mots</span> de la seed phrase affichée ci-dessus</p>
                 </div>
                 <div className="flex gap-2">
                   <span className="text-primary font-bold">4.</span>
-                  <p>Collez votre clé privée affichée ci-dessus</p>
-                </div>
-                <div className="flex gap-2">
-                  <span className="text-primary font-bold">5.</span>
-                  <p>Votre solde et historique seront automatiquement synchronisés depuis la blockchain</p>
+                  <p>BlueWallet détectera automatiquement le type de wallet et synchronisera votre solde</p>
                 </div>
               </div>
+
+              <div className="border-t border-primary/10 pt-3">
+                <p className="font-semibold text-foreground">Méthode 2 : Import par Clé Privée</p>
+                <div className="space-y-2 mt-2">
+                  <div className="flex gap-2">
+                    <span className="text-primary font-bold">1.</span>
+                    <p>Dans BlueWallet, choisissez <span className="text-foreground font-semibold">"Importer un portefeuille"</span></p>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-primary font-bold">2.</span>
+                    <p>Collez votre <span className="text-foreground font-semibold">clé privée</span> (section "Avancé" ci-dessus)</p>
+                  </div>
+                </div>
+              </div>
+
               <div className="p-3 rounded-lg bg-muted/30 border border-primary/20">
-                <p className="text-foreground font-semibold mb-1">📱 Apps recommandées :</p>
-                <p>• <span className="text-foreground">Electrum</span> — Desktop & Android (avancé)</p>
-                <p>• <span className="text-foreground">Blue Wallet</span> — iOS & Android (simple)</p>
-                <p>• <span className="text-foreground">Trust Wallet</span> — iOS & Android (multi-crypto)</p>
+                <p className="text-foreground font-semibold mb-1">📱 Apps compatibles :</p>
+                <p>• <span className="text-foreground">BlueWallet</span> — iOS & Android (seed + clé privée)</p>
+                <p>• <span className="text-foreground">Electrum</span> — Desktop & Android (seed BIP39)</p>
+                <p>• <span className="text-foreground">Trust Wallet</span> — iOS & Android (seed 12 mots)</p>
               </div>
-              <p className="text-destructive">⚠️ N'importez votre clé que sur des applications officielles et vérifiées.</p>
+              <p className="text-destructive">⚠️ N'importez votre seed / clé que sur des applications officielles et vérifiées.</p>
             </div>
           )}
         </div>

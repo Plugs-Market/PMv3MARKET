@@ -1,4 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { generateMnemonic, mnemonicToSeed } from "https://esm.sh/@scure/bip39@1.5.4";
+import { wordlist } from "https://esm.sh/@scure/bip39@1.5.4/wordlists/english";
+import { HDKey } from "https://esm.sh/@scure/bip32@1.6.2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,19 +62,127 @@ async function decrypt(encoded: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
+// ── Crypto helpers ──
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function base58Encode(bytes: Uint8Array): string {
+  let num = BigInt(0);
+  for (const byte of bytes) {
+    num = num * 256n + BigInt(byte);
+  }
+  let result = "";
+  while (num > 0n) {
+    result = BASE58_ALPHABET[Number(num % 58n)] + result;
+    num = num / 58n;
+  }
+  for (const byte of bytes) {
+    if (byte === 0) result = "1" + result;
+    else break;
+  }
+  return result;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function sha256Hash(data: Uint8Array): Promise<Uint8Array> {
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return new Uint8Array(hash);
+}
+
+// RIPEMD-160 implementation
+function ripemd160(message: Uint8Array): Uint8Array {
+  const K1 = [0x00000000, 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xa953fd4e];
+  const K2 = [0x50a28be6, 0x5c4dd124, 0x6d703ef3, 0x7a6d76e9, 0x00000000];
+  const R1 = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,7,4,13,1,10,6,15,3,12,0,9,5,2,14,11,8,3,10,14,4,9,15,8,1,2,7,0,6,13,11,5,12,1,9,11,10,0,8,12,4,13,3,7,15,14,5,6,2,4,0,5,9,7,12,2,10,14,1,3,8,11,6,15,13];
+  const R2 = [5,14,7,0,9,2,11,4,13,6,15,8,1,10,3,12,6,11,3,7,0,13,5,10,14,15,8,12,4,9,1,2,15,5,1,3,7,14,6,9,11,8,12,2,10,0,4,13,8,6,4,1,3,11,15,0,5,12,2,13,9,7,10,14,12,15,10,4,1,5,8,7,6,2,13,14,0,3,9,11];
+  const S1 = [11,14,15,12,5,8,7,9,11,13,14,15,6,7,9,8,7,6,8,13,11,9,7,15,7,12,15,9,11,7,13,12,11,13,6,7,14,9,13,15,14,8,13,6,5,12,7,5,11,12,14,15,14,15,9,8,9,14,5,6,8,6,5,12,9,15,5,11,6,8,13,12,5,12,13,14,11,8,5,6];
+  const S2 = [8,9,9,11,13,15,15,5,7,7,8,11,14,14,12,6,9,13,15,7,12,8,9,11,7,7,12,7,6,15,13,11,9,7,15,11,8,6,6,14,12,13,5,14,13,13,7,5,15,5,8,11,14,14,6,14,6,9,12,9,12,5,15,8,8,5,12,9,12,5,14,6,8,13,6,5,15,13,11,11];
+
+  function rotl(x: number, n: number) { return ((x << n) | (x >>> (32 - n))) >>> 0; }
+  function f(j: number, x: number, y: number, z: number) {
+    if (j < 16) return (x ^ y ^ z) >>> 0;
+    if (j < 32) return ((x & y) | (~x & z)) >>> 0;
+    if (j < 48) return ((x | ~y) ^ z) >>> 0;
+    if (j < 64) return ((x & z) | (y & ~z)) >>> 0;
+    return (x ^ (y | ~z)) >>> 0;
+  }
+
+  const msgLen = message.length;
+  const bitLen = msgLen * 8;
+  const padLen = (msgLen % 64 < 56 ? 56 : 120) - (msgLen % 64);
+  const padded = new Uint8Array(msgLen + padLen + 8);
+  padded.set(message);
+  padded[msgLen] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, bitLen >>> 0, true);
+  view.setUint32(padded.length - 4, Math.floor(bitLen / 0x100000000), true);
+
+  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+
+  for (let offset = 0; offset < padded.length; offset += 64) {
+    const w: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, true);
+    }
+
+    let al = h0, bl = h1, cl = h2, dl = h3, el = h4;
+    let ar = h0, br = h1, cr = h2, dr = h3, er = h4;
+
+    for (let j = 0; j < 80; j++) {
+      let t = (al + f(j, bl, cl, dl) + w[R1[j]] + K1[Math.floor(j / 16)]) >>> 0;
+      t = (rotl(t, S1[j]) + el) >>> 0;
+      al = el; el = dl; dl = rotl(cl, 10); cl = bl; bl = t;
+
+      t = (ar + f(79 - j, br, cr, dr) + w[R2[j]] + K2[Math.floor(j / 16)]) >>> 0;
+      t = (rotl(t, S2[j]) + er) >>> 0;
+      ar = er; er = dr; dr = rotl(cr, 10); cr = br; br = t;
+    }
+
+    const t2 = (h1 + cl + dr) >>> 0;
+    h1 = (h2 + dl + er) >>> 0;
+    h2 = (h3 + el + ar) >>> 0;
+    h3 = (h4 + al + br) >>> 0;
+    h4 = (h0 + bl + cr) >>> 0;
+    h0 = t2;
+  }
+
+  const result = new Uint8Array(20);
+  const rv = new DataView(result.buffer);
+  rv.setUint32(0, h0, true); rv.setUint32(4, h1, true); rv.setUint32(8, h2, true);
+  rv.setUint32(12, h3, true); rv.setUint32(16, h4, true);
+  return result;
+}
+
+// ── BIP39/BIP32 Litecoin address generation ──
+async function pubkeyToAddress(pubkey: Uint8Array, versionByte: number): Promise<string> {
+  const sha = await sha256Hash(pubkey);
+  const hash160 = ripemd160(sha);
+  const versioned = new Uint8Array(1 + hash160.length);
+  versioned[0] = versionByte;
+  versioned.set(hash160, 1);
+  const checksum1 = await sha256Hash(versioned);
+  const checksum2 = await sha256Hash(checksum1);
+  const full = new Uint8Array(versioned.length + 4);
+  full.set(versioned);
+  full.set(checksum2.slice(0, 4), versioned.length);
+  return base58Encode(full);
+}
+
+async function generateLtcFromMnemonic(mnemonic: string): Promise<{ privateKeyHex: string; address: string }> {
+  const seed = await mnemonicToSeed(mnemonic);
+  const master = HDKey.fromMasterSeed(seed);
+  const child = master.derive("m/44'/2'/0'/0/0");
+  const privateKeyHex = bytesToHex(child.privateKey!);
+  const address = await pubkeyToAddress(child.publicKey!, 0x30); // LTC mainnet version byte
+  return { privateKeyHex, address };
+}
+
 // ── BlockCypher API helpers for Litecoin ──
 const BC_BASE = "https://api.blockcypher.com/v1/ltc/main";
-
-async function generateLitecoinKeypair(): Promise<{ privateKeyHex: string; address: string }> {
-  const resp = await fetch(`${BC_BASE}/addrs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
-  });
-  if (!resp.ok) throw new Error("Failed to generate Litecoin address");
-  const data = await resp.json();
-  return { privateKeyHex: data.private, address: data.address };
-}
 
 async function getBalance(address: string): Promise<{ balance: number; unconfirmed_balance: number }> {
   const resp = await fetch(`${BC_BASE}/addrs/${address}/balance`);
@@ -163,7 +274,7 @@ Deno.serve(async (req) => {
     if (action === "create_wallet") {
       const { data: existing } = await supabase
         .from("wallets")
-        .select("id, ltc_address")
+        .select("id, ltc_address, encrypted_seed")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -173,14 +284,22 @@ Deno.serve(async (req) => {
         });
       }
 
-      const keypair = await generateLitecoinKeypair();
-      const encryptedKey = await encrypt(keypair.privateKeyHex);
+      // Use existing seed if available (BTC wallet created first), otherwise generate new
+      let mnemonic: string;
+      if (existing?.encrypted_seed) {
+        mnemonic = await decrypt(existing.encrypted_seed);
+      } else {
+        mnemonic = generateMnemonic(wordlist);
+      }
+
+      const { privateKeyHex, address } = await generateLtcFromMnemonic(mnemonic);
+      const encryptedKey = await encrypt(privateKeyHex);
+      const encryptedSeed = await encrypt(mnemonic);
 
       if (existing) {
-        // Row exists (BTC wallet created), update with LTC
         const { error: updateErr } = await supabase
           .from("wallets")
-          .update({ ltc_address: keypair.address, encrypted_private_key_ltc: encryptedKey })
+          .update({ ltc_address: address, encrypted_private_key_ltc: encryptedKey, encrypted_seed: encryptedSeed })
           .eq("user_id", user.id);
         if (updateErr) {
           return new Response(JSON.stringify({ success: false, error: "Erreur lors de la création" }), {
@@ -188,13 +307,13 @@ Deno.serve(async (req) => {
           });
         }
       } else {
-        // No wallet row yet, create with LTC + dummy BTC fields
         const { error: insertErr } = await supabase.from("wallets").insert({
           user_id: user.id,
           btc_address: "",
           encrypted_private_key: "",
-          ltc_address: keypair.address,
+          ltc_address: address,
           encrypted_private_key_ltc: encryptedKey,
+          encrypted_seed: encryptedSeed,
         });
         if (insertErr) {
           return new Response(JSON.stringify({ success: false, error: "Erreur lors de la création" }), {
@@ -204,7 +323,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(
-        JSON.stringify({ success: true, address: keypair.address }),
+        JSON.stringify({ success: true, address, seed_phrase: mnemonic }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -376,10 +495,9 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Wait for at least 1 blockchain confirmation before crediting EUR
       const txHash = sendResult.tx_hash;
       let confirmed = false;
-      const maxAttempts = 30; // ~5 minutes (10s intervals)
+      const maxAttempts = 30;
       for (let i = 0; i < maxAttempts; i++) {
         const txResp = await fetch(`${BC_BASE}/txs/${txHash}`);
         if (txResp.ok) {
@@ -389,7 +507,7 @@ Deno.serve(async (req) => {
             break;
           }
         }
-        await new Promise((r) => setTimeout(r, 10000)); // wait 10s
+        await new Promise((r) => setTimeout(r, 10000));
       }
 
       if (!confirmed) {
@@ -404,7 +522,6 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Credit user's EUR balance after confirmation
       const { data: currentUser } = await supabase
         .from("app_users")
         .select("balance_eur")
@@ -426,6 +543,28 @@ Deno.serve(async (req) => {
           tx_hash: txHash,
           rate_used: eurRate,
         }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ── GET SEED PHRASE ──
+    if (action === "get_seed") {
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("encrypted_seed")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!wallet?.encrypted_seed) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucune seed phrase trouvée (wallet créé avant la mise à jour)" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const seedPhrase = await decrypt(wallet.encrypted_seed);
+      return new Response(
+        JSON.stringify({ success: true, seed_phrase: seedPhrase }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
