@@ -59,7 +59,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         ))}
       </div>
 
-      {loading && activeSection !== "orders" && activeSection !== "tickets" ? (
+      {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "categories" ? (
         <CategoriesSection
