@@ -40,7 +40,7 @@ const CartPage = () => {
           localStorage.setItem("plugs_market_user", JSON.stringify(u));
         } catch {}
       }
-      fetchCart();
+      refreshCart();
       // Force page refresh to update user context
       window.dispatchEvent(new Event("focus"));
     } catch {
