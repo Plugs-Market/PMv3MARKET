@@ -568,6 +568,28 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ── GET PRIVATE KEY (for backup) ──
+    if (action === "get_private_key") {
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("encrypted_private_key")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!wallet?.encrypted_private_key) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucun wallet trouvé" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const privateKeyHex = await decrypt(wallet.encrypted_private_key);
+      return new Response(
+        JSON.stringify({ success: true, private_key: privateKeyHex }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // ── GET BTC PRICE ──
     if (action === "get_price") {
       const resp = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,eur");
