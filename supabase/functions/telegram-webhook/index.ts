@@ -350,8 +350,8 @@ Deno.serve(async (req) => {
         const captchaMarkup = JSON.stringify({
           inline_keyboard: [
             [
-              { text: "📜 Conditions d'utilisation", url: "https://plugsmarketv2.lovable.app/terms" },
-              { text: "🔒 Confidentialité", url: "https://plugsmarketv2.lovable.app/privacy" },
+              { text: "📜 Conditions d'utilisation", url: "https://v2.plugs-market.fr/terms" },
+              { text: "🔒 Confidentialité", url: "https://v2.plugs-market.fr/privacy" },
             ],
           ],
         });
