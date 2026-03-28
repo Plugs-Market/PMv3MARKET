@@ -171,7 +171,22 @@ Deno.serve(async (req) => {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      return json({ success: true, ticket: ticket || null });
+      // Check if order has MEET-UP products
+      let hasMeetup = false;
+      const { data: orderItems } = await supabase
+        .from("order_items")
+        .select("product_id")
+        .eq("order_id", order_id);
+      if (orderItems && orderItems.length > 0) {
+        const productIds = [...new Set(orderItems.map((oi: any) => oi.product_id))];
+        const { data: products } = await supabase
+          .from("products")
+          .select("id, product_type")
+          .in("id", productIds);
+        hasMeetup = (products || []).some((p: any) => p.product_type === "MEET-UP");
+      }
+
+      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup });
     }
 
     // === USER/ADMIN: Get messages for a ticket ===
