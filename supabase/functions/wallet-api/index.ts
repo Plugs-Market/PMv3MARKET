@@ -514,7 +514,35 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Credit user's EUR balance
+      // Wait for at least 1 blockchain confirmation before crediting EUR
+      const txHash = sendResult.tx_hash;
+      let confirmed = false;
+      const maxAttempts = 30; // ~5 minutes (10s intervals)
+      for (let i = 0; i < maxAttempts; i++) {
+        const txResp = await fetch(`https://api.blockcypher.com/v1/btc/main/txs/${txHash}`);
+        if (txResp.ok) {
+          const txData = await txResp.json();
+          if (txData.confirmations && txData.confirmations >= 1) {
+            confirmed = true;
+            break;
+          }
+        }
+        await new Promise((r) => setTimeout(r, 10000)); // wait 10s
+      }
+
+      if (!confirmed) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Transaction envoyée mais pas encore confirmée. Le solde sera crédité après confirmation.",
+            tx_hash: txHash,
+            pending: true,
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Credit user's EUR balance after confirmation
       const { data: currentUser } = await supabase
         .from("app_users")
         .select("balance_eur")
@@ -533,7 +561,7 @@ Deno.serve(async (req) => {
           success: true,
           eur_credited: Math.round(eurAmount * 100) / 100,
           new_balance_eur: Math.round(newBalance * 100) / 100,
-          tx_hash: sendResult.tx_hash,
+          tx_hash: txHash,
           rate_used: eurRate,
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
