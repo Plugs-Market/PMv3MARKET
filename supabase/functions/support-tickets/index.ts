@@ -101,7 +101,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const body = await req.json();
+    // Check if it's a FormData upload
+    const contentType = req.headers.get("content-type") || "";
+    let body: any;
+    let uploadFile: File | null = null;
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      body = {
+        action: formData.get("action") as string,
+        token: formData.get("token") as string,
+        session_token: formData.get("session_token") as string,
+        ticket_id: formData.get("ticket_id") as string,
+      };
+      uploadFile = formData.get("file") as File | null;
+    } else {
+      body = await req.json();
+    }
     const { action, token, session_token } = body;
     const authToken = token || session_token;
 
