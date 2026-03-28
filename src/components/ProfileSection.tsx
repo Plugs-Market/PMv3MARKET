@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Wallet, Euro } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
@@ -110,20 +110,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
             <span className="text-primary font-semibold">Panel Admin</span>
           </button>
         )}
-        <button
-          onClick={() => navigate("/wallet")}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Wallet className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Wallet Bitcoin</span>
-        </button>
-        <button
-          onClick={() => navigate("/wallet-ltc")}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Wallet className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Wallet Litecoin</span>
-        </button>
         <button
           onClick={() => setShowSettings(true)}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"

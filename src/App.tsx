@@ -12,8 +12,6 @@ import CartPage from "./pages/CartPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import TermsPage from "./pages/TermsPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
-import WalletPage from "./pages/WalletPage.tsx";
-import LtcWalletPage from "./pages/LtcWalletPage.tsx";
 
 const queryClient = new QueryClient();
 
@@ -32,8 +30,6 @@ const App = () => (
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
-                <Route path="/wallet" element={<WalletPage />} />
-                <Route path="/wallet-ltc" element={<LtcWalletPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>
