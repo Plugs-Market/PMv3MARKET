@@ -180,10 +180,6 @@ Deno.serve(async (req) => {
 
     const passwordCandidates = buildPasswordCandidates(password);
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
 
     const rateLimitKey = `login:${normalizedUsername}`;
     const isLimited = await checkRateLimit(supabase, rateLimitKey);
