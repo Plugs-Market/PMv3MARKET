@@ -17,6 +17,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   website: { label: "Website", icon: Globe },
   btcpay: { label: "BTCPay", icon: CreditCard },
   tickets: { label: "Tickets", icon: MessageCircle },
+  stats: { label: "Stats", icon: BarChart3 },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
