@@ -1,0 +1,252 @@
+import { useState, useEffect, useRef } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ChevronDown, ChevronUp } from "lucide-react";
+import { toast } from "sonner";
+
+interface Ticket {
+  id: string;
+  order_id: string;
+  user_id: string;
+  username: string;
+  status: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface Message {
+  id: string;
+  sender_id: string;
+  sender_type: string;
+  content: string;
+  created_at: string;
+}
+
+const TICKET_STATUS: Record<string, { label: string; color: string }> = {
+  open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
+  replied: { label: "Répondu", color: "bg-green-500/20 text-green-400" },
+  closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
+};
+
+const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const token = localStorage.getItem("plugs_market_token");
+
+  const fetchTickets = async () => {
+    setLoading(true);
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "list_tickets", session_token: token },
+      });
+      if (data?.success) setTickets(data.tickets || []);
+      else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchMessages = async (ticketId: string) => {
+    const { data } = await supabase.functions.invoke("support-tickets", {
+      body: { action: "get_messages", session_token: token, ticket_id: ticketId },
+    });
+    if (data?.success) setMessages(data.messages || []);
+  };
+
+  useEffect(() => { fetchTickets(); }, []);
+
+  useEffect(() => {
+    if (!selectedTicket) return;
+    fetchMessages(selectedTicket.id);
+    const interval = setInterval(() => fetchMessages(selectedTicket.id), 5000);
+    return () => clearInterval(interval);
+  }, [selectedTicket?.id]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSend = async () => {
+    if (!newMessage.trim() || !selectedTicket || sending) return;
+    setSending(true);
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "send_message", session_token: token, ticket_id: selectedTicket.id, content: newMessage.trim() },
+      });
+      if (data?.success) {
+        setNewMessage("");
+        await fetchMessages(selectedTicket.id);
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const updateTicketStatus = async (ticketId: string, status: string) => {
+    setUpdatingStatus(true);
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "update_ticket_status", session_token: token, ticket_id: ticketId, status },
+      });
+      if (data?.success) {
+        toast.success("Statut mis à jour");
+        setTickets((prev) => prev.map((t) => t.id === ticketId ? { ...t, status } : t));
+        if (selectedTicket?.id === ticketId) setSelectedTicket({ ...selectedTicket, status });
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  // Chat view
+  if (selectedTicket) {
+    return (
+      <div className="flex flex-col h-[calc(100vh-160px)]">
+        {/* Header */}
+        <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
+          <Button variant="ghost" size="icon" onClick={() => setSelectedTicket(null)}>
+            <ArrowLeft size={18} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+            <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
+          </div>
+          {!isReadOnly && (
+            <Select
+              value={selectedTicket.status}
+              onValueChange={(val) => updateTicketStatus(selectedTicket.id, val)}
+              disabled={updatingStatus}
+            >
+              <SelectTrigger className="h-7 text-xs w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="open">Ouvert</SelectItem>
+                <SelectItem value="replied">Répondu</SelectItem>
+                <SelectItem value="closed">Fermé</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+          {messages.length === 0 && (
+            <p className="text-muted-foreground text-sm text-center py-8">Aucun message</p>
+          )}
+          {messages.map((msg) => {
+            const isAdmin = msg.sender_type === "admin";
+            return (
+              <div key={msg.id} className={`flex ${isAdmin ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+                  isAdmin
+                    ? "bg-primary text-primary-foreground rounded-br-md"
+                    : "bg-card card-neon-border rounded-bl-md"
+                }`}>
+                  {!isAdmin && (
+                    <p className="text-xs font-semibold text-primary mb-1">{selectedTicket.username}</p>
+                  )}
+                  <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                  <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                    {new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input */}
+        {!isReadOnly && selectedTicket.status !== "closed" ? (
+          <div className="px-3 py-3 border-t border-border flex gap-2">
+            <Input
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              placeholder="Répondre..."
+              className="flex-1"
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+              disabled={sending}
+            />
+            <Button size="icon" onClick={handleSend} disabled={sending || !newMessage.trim()}>
+              <Send size={18} />
+            </Button>
+          </div>
+        ) : selectedTicket.status === "closed" ? (
+          <div className="px-3 py-3 border-t border-border text-center">
+            <p className="text-sm text-muted-foreground">Ticket fermé</p>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Ticket list
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-primary font-medium">{tickets.length} ticket{tickets.length > 1 ? "s" : ""}</p>
+        <Button variant="ghost" size="icon" onClick={fetchTickets} className="shrink-0">
+          <RefreshCw size={16} />
+        </Button>
+      </div>
+
+      {loading ? (
+        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+      ) : tickets.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 gap-3">
+          <MessageCircle size={40} className="text-muted-foreground" />
+          <p className="text-muted-foreground text-sm">Aucun ticket</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {tickets.map((ticket) => {
+            const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
+            return (
+              <button
+                key={ticket.id}
+                onClick={() => setSelectedTicket(ticket)}
+                className="w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-semibold text-foreground">{ticket.username}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${st.color}`}>
+                    {st.label}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">
+                    #{ticket.order_id.slice(0, 8)} · {ticket.message_count} msg
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(ticket.updated_at).toLocaleDateString("fr-FR", {
+                      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminTickets;
