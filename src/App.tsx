@@ -27,6 +27,7 @@ const App = () => (
               <Route path="/product/:id" element={<ProductPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>

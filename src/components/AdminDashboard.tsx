@@ -1,4 +1,5 @@
-import { Shield, Users, Store, Bot, HelpCircle, Globe } from "lucide-react";
+import { Shield, Users, Store, Bot, HelpCircle, Globe, Wallet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
