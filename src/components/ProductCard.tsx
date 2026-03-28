@@ -1,6 +1,14 @@
 import { useNavigate } from "react-router-dom";
 import { DBProduct } from "@/hooks/useShopData";
-import { Package } from "lucide-react";
+import { Package, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+
+const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
+  "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
+  "ENVOIE POSTAL": { label: "Postal", icon: Truck, color: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
+  "DIGITAL KEYS": { label: "Digital", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
+  "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
+  "ABONNEMENTS": { label: "Abo", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
+};
 
 interface ProductCardProps {
   product: DBProduct;
