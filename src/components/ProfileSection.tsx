@@ -117,6 +117,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
           </button>
         )}
         <button
+          onClick={() => setShowOrders(true)}
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+        >
+          <ShoppingBag className="text-primary" size={20} />
+          <span className="text-foreground font-medium">Commandes</span>
+        </button>
+        <button
           onClick={() => setShowSettings(true)}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
