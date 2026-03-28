@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const { items, loading, removeFromCart, updateQuantity, clearCart, fetchCart } = useCart();
+  const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
   const [checkingOut, setCheckingOut] = useState(false);
 
