@@ -73,10 +73,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
-      ) : activeSection === "orders" ? (
-        <AdminOrders isReadOnly={isReadOnly} />
       ) : (
-        <AdminTickets isReadOnly={isReadOnly} />
+        <AdminOrders isReadOnly={isReadOnly} />
       )}
     </div>
   );

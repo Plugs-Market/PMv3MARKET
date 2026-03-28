@@ -490,10 +490,41 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Get tickets for orders
+      let ticketsMap: Record<string, { id: string; status: string; message_count: number }> = {};
+      if (orderIds.length > 0) {
+        const { data: tickets } = await supabase
+          .from("support_tickets")
+          .select("id, order_id, status")
+          .in("order_id", orderIds);
+        
+        // Count messages per ticket
+        const ticketIds = (tickets || []).map((t: any) => t.id);
+        let msgCountMap: Record<string, number> = {};
+        if (ticketIds.length > 0) {
+          const { data: msgs } = await supabase
+            .from("ticket_messages")
+            .select("ticket_id")
+            .in("ticket_id", ticketIds);
+          for (const m of msgs || []) {
+            msgCountMap[m.ticket_id] = (msgCountMap[m.ticket_id] || 0) + 1;
+          }
+        }
+
+        for (const t of tickets || []) {
+          ticketsMap[t.order_id] = {
+            id: t.id,
+            status: t.status,
+            message_count: msgCountMap[t.id] || 0,
+          };
+        }
+      }
+
       const enriched = (orders || []).map((o: any) => ({
         ...o,
         username: usersMap[o.user_id] || "Inconnu",
         items: itemsMap[o.id] || [],
+        ticket: ticketsMap[o.id] || null,
       }));
 
       return new Response(
