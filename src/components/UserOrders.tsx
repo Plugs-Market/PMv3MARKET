@@ -19,6 +19,14 @@ interface Order {
   items: OrderItem[];
 }
 
+const STATUS_MAP: Record<string, { label: string; color: string }> = {
+  en_attente: { label: "En attente", color: "bg-yellow-500/20 text-yellow-400" },
+  payee: { label: "Payée", color: "bg-blue-500/20 text-blue-400" },
+  livree: { label: "Livrée", color: "bg-green-500/20 text-green-400" },
+  annulee: { label: "Annulée", color: "bg-destructive/20 text-destructive" },
+  completed: { label: "Complétée", color: "bg-primary/20 text-primary" },
+};
+
 const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
