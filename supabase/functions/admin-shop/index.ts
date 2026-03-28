@@ -370,7 +370,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, category_ids, subcategory_ids, variants } = body;
+      const { id, name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name?.trim()) updates.name = await encryptAES(name.trim());
@@ -378,6 +378,7 @@ Deno.serve(async (req) => {
       if (price !== undefined) updates.price = price;
       if (image_url !== undefined) updates.image_url = image_url;
       if (video_url !== undefined) updates.video_url = video_url;
+      if (product_type !== undefined) updates.product_type = product_type;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;
