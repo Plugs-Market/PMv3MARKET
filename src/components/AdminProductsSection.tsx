@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { DBProduct, DBCategory, DBProductVariant } from "@/hooks/useShopData";
+import { DBProduct, DBCategory, DBProductVariant, PRODUCT_TYPES } from "@/hooks/useShopData";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
