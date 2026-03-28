@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Package, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import UserTicketChat from "@/components/UserTicketChat";
 
 interface OrderItem {
   id: string;
@@ -31,6 +32,7 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [ticketOrderId, setTicketOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -49,6 +51,10 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
     };
     fetchOrders();
   }, []);
+
+  if (ticketOrderId) {
+    return <UserTicketChat orderId={ticketOrderId} onBack={() => setTicketOrderId(null)} />;
+  }
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -106,6 +112,15 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     </div>
                   ))}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-2 gap-2"
+                    onClick={() => setTicketOrderId(order.id)}
+                  >
+                    <MessageCircle size={16} />
+                    Support
+                  </Button>
                 </div>
               )}
             </div>

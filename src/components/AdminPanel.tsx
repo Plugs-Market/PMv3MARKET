@@ -8,6 +8,7 @@ import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
 import AdminBTCPay from "@/components/AdminBTCPay";
+import AdminTickets from "@/components/AdminTickets";
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -32,6 +33,12 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "btcpay" && <AdminBTCPay onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
+      {activeTab === "tickets" && (
+        <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+          <h2 className="font-display text-xl font-bold neon-text mb-4">Tickets Support</h2>
+          <AdminTickets isReadOnly={isReadOnly} />
+        </div>
+      )}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>
   );

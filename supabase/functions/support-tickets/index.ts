@@ -1,0 +1,305 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  return bytes;
+}
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+let _cachedKey: CryptoKey | null = null;
+async function getAESKey(): Promise<CryptoKey> {
+  if (_cachedKey) return _cachedKey;
+  const keyHex = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!keyHex) throw new Error("AES_ENCRYPTION_KEY not set");
+  let keyBytes: Uint8Array;
+  if (/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+    keyBytes = hexToBytes(keyHex);
+  } else {
+    const encoded = new TextEncoder().encode(keyHex);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+    keyBytes = new Uint8Array(hashBuffer);
+  }
+  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return _cachedKey;
+}
+
+async function encryptAES(plaintext: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ciphertext));
+}
+
+async function decryptAES(encrypted: string): Promise<string> {
+  const key = await getAESKey();
+  const [ivB64, ctB64] = encrypted.split(":");
+  if (!ivB64 || !ctB64) return encrypted;
+  try {
+    const iv = base64ToBytes(ivB64);
+    const ciphertext = base64ToBytes(ctB64);
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    return new TextDecoder().decode(decrypted);
+  } catch {
+    return encrypted;
+  }
+}
+
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function validateUser(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, username, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  return user;
+}
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    const body = await req.json();
+    const { action, token, session_token } = body;
+    const authToken = token || session_token;
+
+    const user = await validateUser(supabase, authToken);
+    if (!user) return json({ success: false, error: "Non authentifié" }, 401);
+
+    const isAdmin = user.grade === "Admin" || user.grade === "Demo Admin";
+
+    // === USER: Create ticket for an order ===
+    if (action === "create_ticket") {
+      const { order_id } = body;
+      if (!order_id) return json({ success: false, error: "ID commande manquant" });
+
+      // Verify order belongs to user
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, user_id")
+        .eq("id", order_id)
+        .maybeSingle();
+
+      if (!order || order.user_id !== user.id) return json({ success: false, error: "Commande introuvable" });
+
+      // Check if ticket already exists
+      const { data: existing } = await supabase
+        .from("support_tickets")
+        .select("id")
+        .eq("order_id", order_id)
+        .maybeSingle();
+
+      if (existing) return json({ success: true, ticket_id: existing.id });
+
+      const { data: ticket, error } = await supabase
+        .from("support_tickets")
+        .insert({ order_id, user_id: user.id })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      return json({ success: true, ticket_id: ticket.id });
+    }
+
+    // === USER: Get ticket for an order ===
+    if (action === "get_ticket") {
+      const { order_id } = body;
+      if (!order_id) return json({ success: false, error: "ID commande manquant" });
+
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, status, created_at")
+        .eq("order_id", order_id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      return json({ success: true, ticket: ticket || null });
+    }
+
+    // === USER/ADMIN: Get messages for a ticket ===
+    if (action === "get_messages") {
+      const { ticket_id } = body;
+      if (!ticket_id) return json({ success: false, error: "ID ticket manquant" });
+
+      // Verify access
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, user_id")
+        .eq("id", ticket_id)
+        .maybeSingle();
+
+      if (!ticket) return json({ success: false, error: "Ticket introuvable" });
+      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+
+      const { data: messages, error } = await supabase
+        .from("ticket_messages")
+        .select("id, sender_id, sender_type, encrypted_content, created_at")
+        .eq("ticket_id", ticket_id)
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+
+      // Decrypt messages
+      const decrypted = await Promise.all(
+        (messages || []).map(async (m: any) => ({
+          id: m.id,
+          sender_id: m.sender_id,
+          sender_type: m.sender_type,
+          content: await decryptAES(m.encrypted_content),
+          created_at: m.created_at,
+        }))
+      );
+
+      return json({ success: true, messages: decrypted });
+    }
+
+    // === USER/ADMIN: Send message ===
+    if (action === "send_message") {
+      const { ticket_id, content } = body;
+      if (!ticket_id || !content?.trim()) return json({ success: false, error: "Message vide" });
+
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, user_id, status")
+        .eq("id", ticket_id)
+        .maybeSingle();
+
+      if (!ticket) return json({ success: false, error: "Ticket introuvable" });
+      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (ticket.status === "closed") return json({ success: false, error: "Ticket fermé" });
+
+      // Demo admin can't send
+      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
+
+      const encrypted = await encryptAES(content.trim());
+
+      const { error } = await supabase.from("ticket_messages").insert({
+        ticket_id,
+        sender_id: user.id,
+        sender_type: isAdmin ? "admin" : "user",
+        encrypted_content: encrypted,
+      });
+
+      if (error) throw error;
+
+      // Reopen ticket if admin responds to open ticket
+      if (isAdmin && ticket.status === "open") {
+        await supabase.from("support_tickets").update({ status: "replied", updated_at: new Date().toISOString() }).eq("id", ticket_id);
+      }
+      // If user sends message, set back to open
+      if (!isAdmin && ticket.status === "replied") {
+        await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket_id);
+      }
+
+      return json({ success: true });
+    }
+
+    // === ADMIN: List all tickets ===
+    if (action === "list_tickets") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+
+      const { data: tickets, error } = await supabase
+        .from("support_tickets")
+        .select("id, order_id, user_id, status, created_at, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(200);
+
+      if (error) throw error;
+
+      // Enrich with usernames
+      const userIds = [...new Set((tickets || []).map((t: any) => t.user_id))];
+      let usersMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        for (const u of users || []) usersMap[u.id] = u.username;
+      }
+
+      // Get message counts
+      const ticketIds = (tickets || []).map((t: any) => t.id);
+      let msgCountMap: Record<string, number> = {};
+      if (ticketIds.length > 0) {
+        const { data: counts } = await supabase
+          .from("ticket_messages")
+          .select("ticket_id")
+          .in("ticket_id", ticketIds);
+        for (const c of counts || []) {
+          msgCountMap[c.ticket_id] = (msgCountMap[c.ticket_id] || 0) + 1;
+        }
+      }
+
+      const enriched = (tickets || []).map((t: any) => ({
+        ...t,
+        username: usersMap[t.user_id] || "Inconnu",
+        message_count: msgCountMap[t.id] || 0,
+      }));
+
+      return json({ success: true, tickets: enriched });
+    }
+
+    // === ADMIN: Close/reopen ticket ===
+    if (action === "update_ticket_status") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
+
+      const { ticket_id, status } = body;
+      if (!ticket_id || !status) return json({ success: false, error: "Paramètres manquants" });
+
+      const validStatuses = ["open", "replied", "closed"];
+      if (!validStatuses.includes(status)) return json({ success: false, error: "Statut invalide" });
+
+      const { error } = await supabase
+        .from("support_tickets")
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq("id", ticket_id);
+
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+    return json({ success: false, error: "Action inconnue" }, 400);
+  } catch (e) {
+    return json({ success: false, error: (e as Error).message }, 500);
+  }
+});
