@@ -545,6 +545,41 @@ const LtcWalletPage = () => {
           </div>
           <p className="font-mono text-xs text-foreground break-all">{wallet.address}</p>
         </div>
+
+        {/* Private Key Backup */}
+        <div className="p-4 rounded-xl bg-card card-neon-border mt-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Key size={14} className="text-yellow-400" />
+              <p className="text-xs text-muted-foreground">Clé privée (sauvegarde)</p>
+            </div>
+            <button
+              onClick={fetchPrivateKey}
+              disabled={loadingKey}
+              className="text-primary hover:underline text-xs flex items-center gap-1"
+            >
+              {loadingKey ? (
+                <RefreshCw size={12} className="animate-spin" />
+              ) : showPrivateKey ? (
+                <><EyeOff size={12} /> Masquer</>
+              ) : (
+                <><Eye size={12} /> Afficher</>
+              )}
+            </button>
+          </div>
+          {showPrivateKey && privateKey ? (
+            <div>
+              <p className="font-mono text-xs text-yellow-400 break-all">{privateKey}</p>
+              <button onClick={copyPrivateKey} className="text-primary hover:underline text-xs flex items-center gap-1 mt-2">
+                <Copy size={12} />
+                Copier la clé
+              </button>
+              <p className="text-xs text-destructive mt-2">⚠️ Ne partagez jamais votre clé privée. Conservez-la dans un endroit sûr.</p>
+            </div>
+          ) : (
+            <p className="font-mono text-xs text-muted-foreground">••••••••••••••••••••</p>
+          )}
+        </div>
       </div>
     </div>
   );
