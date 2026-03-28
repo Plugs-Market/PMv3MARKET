@@ -8,6 +8,7 @@ import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
 import AdminBTCPay from "@/components/AdminBTCPay";
+import AdminStats from "@/components/AdminStats";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
