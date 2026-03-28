@@ -132,7 +132,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_balance") {
-      const { target_user_id: uid, new_balance } = await req.json().catch(() => ({}));
       if (!target_user_id || new_balance === undefined || new_balance === null) {
         return new Response(
           JSON.stringify({ error: "Paramètres manquants" }),
