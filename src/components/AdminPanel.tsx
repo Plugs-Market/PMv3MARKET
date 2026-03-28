@@ -8,7 +8,7 @@ import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
 import AdminBTCPay from "@/components/AdminBTCPay";
-import AdminTickets from "@/components/AdminTickets";
+
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
