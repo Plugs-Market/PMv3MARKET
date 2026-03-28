@@ -548,6 +548,7 @@ export type Database = {
           created_at: string
           encrypted_private_key: string
           encrypted_private_key_ltc: string | null
+          encrypted_seed: string | null
           id: string
           ltc_address: string | null
           user_id: string
@@ -557,6 +558,7 @@ export type Database = {
           created_at?: string
           encrypted_private_key: string
           encrypted_private_key_ltc?: string | null
+          encrypted_seed?: string | null
           id?: string
           ltc_address?: string | null
           user_id: string
@@ -566,6 +568,7 @@ export type Database = {
           created_at?: string
           encrypted_private_key?: string
           encrypted_private_key_ltc?: string | null
+          encrypted_seed?: string | null
           id?: string
           ltc_address?: string | null
           user_id?: string
