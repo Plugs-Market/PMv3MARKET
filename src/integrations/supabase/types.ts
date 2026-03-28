@@ -381,6 +381,7 @@ export type Database = {
           image_url: string | null
           name: string
           price: number
+          product_type: string
           sort_order: number
           subcategory_id: string | null
           video_url: string | null
@@ -393,6 +394,7 @@ export type Database = {
           image_url?: string | null
           name: string
           price?: number
+          product_type?: string
           sort_order?: number
           subcategory_id?: string | null
           video_url?: string | null
@@ -405,6 +407,7 @@ export type Database = {
           image_url?: string | null
           name?: string
           price?: number
+          product_type?: string
           sort_order?: number
           subcategory_id?: string | null
           video_url?: string | null
