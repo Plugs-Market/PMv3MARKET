@@ -150,7 +150,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </div>
         )}
         {messages.map((msg) => {
-          const isMe = msg.sender_id === user?.id;
+          const isMe = msg.sender_type === "user";
           const dateStr = new Date(msg.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
           const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
           return (
