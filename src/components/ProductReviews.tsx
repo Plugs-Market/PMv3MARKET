@@ -158,8 +158,8 @@ export default function ProductReviews({ productId }: { productId: string }) {
         )}
       </div>
 
-      {/* Form — only if logged in and hasn't reviewed */}
-      {user && !hasReviewed && (
+      {/* Form — only if logged in, hasn't reviewed, and has purchased */}
+      {user && !hasReviewed && canReview && (
         <div className="rounded-xl border border-border bg-secondary/50 p-4 space-y-3">
           <p className="text-sm font-medium text-foreground">Laisser un avis</p>
 
@@ -202,6 +202,12 @@ export default function ProductReviews({ productId }: { productId: string }) {
       {user && hasReviewed && (
         <p className="text-xs text-muted-foreground text-center">
           Vous avez déjà publié un avis sur ce produit
+        </p>
+      )}
+
+      {user && !hasReviewed && !canReview && (
+        <p className="text-xs text-muted-foreground text-center">
+          Achetez ce produit pour pouvoir laisser un avis
         </p>
       )}
 
