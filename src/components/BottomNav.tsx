@@ -1,4 +1,6 @@
-import { Home, Star, HelpCircle, User } from "lucide-react";
+import { Home, Star, HelpCircle, User, ShoppingCart } from "lucide-react";
+import { useCart } from "@/hooks/useCart";
+import { useNavigate } from "react-router-dom";
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
@@ -8,6 +10,9 @@ interface BottomNavProps {
 }
 
 const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
+  const { count } = useCart();
+  const navigate = useNavigate();
+
   const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
     { id: "menu", label: "Home", icon: Home },
     { id: "reviews", label: "Avis", icon: Star },
@@ -23,7 +28,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
             <button
               key={id}
               onClick={() => onTabChange(id)}
-              className={`flex flex-col items-center gap-1 px-5 py-2 rounded-xl transition-all duration-300 ${
+              className={`flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all duration-300 ${
                 activeTab === id
                   ? "text-primary neon-shadow"
                   : "text-muted-foreground hover:text-foreground"
@@ -33,6 +38,21 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
               <span className="text-[10px] font-semibold tracking-wide uppercase">{label}</span>
             </button>
           ))}
+          {/* Cart button */}
+          <button
+            onClick={() => navigate("/cart")}
+            className="relative flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all duration-300 text-muted-foreground hover:text-foreground"
+          >
+            <div className="relative">
+              <ShoppingCart size={20} />
+              {count > 0 && (
+                <span className="absolute -top-2 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-semibold tracking-wide uppercase">Panier</span>
+          </button>
         </div>
       </div>
     </nav>
