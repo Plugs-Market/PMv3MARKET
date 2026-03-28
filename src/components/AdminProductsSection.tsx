@@ -227,6 +227,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       price: p.price,
       image_url: p.image_url || null,
       video_url: p.video_url || null,
+      product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: (p.variants || []).map((v) => ({ label: v.label, price: v.price })),
