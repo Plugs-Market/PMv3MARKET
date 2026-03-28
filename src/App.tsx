@@ -10,6 +10,7 @@ import ProductPage from "./pages/ProductPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import TermsPage from "./pages/TermsPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
+import WalletPage from "./pages/WalletPage.tsx";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
               <Route path="/product/:id" element={<ProductPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>

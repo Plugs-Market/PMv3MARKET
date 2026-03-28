@@ -539,6 +539,38 @@ export type Database = {
         }
         Relationships: []
       }
+      wallets: {
+        Row: {
+          btc_address: string
+          created_at: string
+          encrypted_private_key: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          btc_address: string
+          created_at?: string
+          encrypted_private_key: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          btc_address?: string
+          created_at?: string
+          encrypted_private_key?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

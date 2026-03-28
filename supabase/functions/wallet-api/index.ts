@@ -1,0 +1,458 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+// ── Session validation ──
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function validateUser(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, username, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  return user || null;
+}
+
+// ── AES-GCM encryption (same as admin-telegram) ──
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encrypt(text: string): Promise<string> {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(text);
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  const combined = new Uint8Array(iv.length + new Uint8Array(cipher).length);
+  combined.set(iv);
+  combined.set(new Uint8Array(cipher), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decrypt(encoded: string): Promise<string> {
+  const key = await getKey();
+  const combined = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+// ── Bitcoin address generation ──
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function base58Encode(bytes: Uint8Array): string {
+  let num = BigInt(0);
+  for (const byte of bytes) {
+    num = num * 256n + BigInt(byte);
+  }
+  let result = "";
+  while (num > 0n) {
+    result = BASE58_ALPHABET[Number(num % 58n)] + result;
+    num = num / 58n;
+  }
+  for (const byte of bytes) {
+    if (byte === 0) result = "1" + result;
+    else break;
+  }
+  return result;
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) {
+    bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  }
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function sha256Hash(data: Uint8Array): Promise<Uint8Array> {
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return new Uint8Array(hash);
+}
+
+// RIPEMD-160 implementation (minimal for Bitcoin address generation)
+function ripemd160(message: Uint8Array): Uint8Array {
+  const K1 = [0x00000000, 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xa953fd4e];
+  const K2 = [0x50a28be6, 0x5c4dd124, 0x6d703ef3, 0x7a6d76e9, 0x00000000];
+  const R1 = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,7,4,13,1,10,6,15,3,12,0,9,5,2,14,11,8,3,10,14,4,9,15,8,1,2,7,0,6,13,11,5,12,1,9,11,10,0,8,12,4,13,3,7,15,14,5,6,2,4,0,5,9,7,12,2,10,14,1,3,8,11,6,15,13];
+  const R2 = [5,14,7,0,9,2,11,4,13,6,15,8,1,10,3,12,6,11,3,7,0,13,5,10,14,15,8,12,4,9,1,2,15,5,1,3,7,14,6,9,11,8,12,2,10,0,4,13,8,6,4,1,3,11,15,0,5,12,2,13,9,7,10,14,12,15,10,4,1,5,8,7,6,2,13,14,0,3,9,11];
+  const S1 = [11,14,15,12,5,8,7,9,11,13,14,15,6,7,9,8,7,6,8,13,11,9,7,15,7,12,15,9,11,7,13,12,11,13,6,7,14,9,13,15,14,8,13,6,5,12,7,5,11,12,14,15,14,15,9,8,9,14,5,6,8,6,5,12,9,15,5,11,6,8,13,12,5,12,13,14,11,8,5,6];
+  const S2 = [8,9,9,11,13,15,15,5,7,7,8,11,14,14,12,6,9,13,15,7,12,8,9,11,7,7,12,7,6,15,13,11,9,7,15,11,8,6,6,14,12,13,5,14,13,13,7,5,15,5,8,11,14,14,6,14,6,9,12,9,12,5,15,8,8,5,12,9,12,5,14,6,8,13,6,5,15,13,11,11];
+
+  function rotl(x: number, n: number) { return ((x << n) | (x >>> (32 - n))) >>> 0; }
+  function f(j: number, x: number, y: number, z: number) {
+    if (j < 16) return (x ^ y ^ z) >>> 0;
+    if (j < 32) return ((x & y) | (~x & z)) >>> 0;
+    if (j < 48) return ((x | ~y) ^ z) >>> 0;
+    if (j < 64) return ((x & z) | (y & ~z)) >>> 0;
+    return (x ^ (y | ~z)) >>> 0;
+  }
+
+  // Padding
+  const msgLen = message.length;
+  const bitLen = msgLen * 8;
+  const padLen = (msgLen % 64 < 56 ? 56 : 120) - (msgLen % 64);
+  const padded = new Uint8Array(msgLen + padLen + 8);
+  padded.set(message);
+  padded[msgLen] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, bitLen >>> 0, true);
+  view.setUint32(padded.length - 4, Math.floor(bitLen / 0x100000000), true);
+
+  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+
+  for (let offset = 0; offset < padded.length; offset += 64) {
+    const w: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, true);
+    }
+
+    let al = h0, bl = h1, cl = h2, dl = h3, el = h4;
+    let ar = h0, br = h1, cr = h2, dr = h3, er = h4;
+
+    for (let j = 0; j < 80; j++) {
+      let t = (al + f(j, bl, cl, dl) + w[R1[j]] + K1[Math.floor(j / 16)]) >>> 0;
+      t = (rotl(t, S1[j]) + el) >>> 0;
+      al = el; el = dl; dl = rotl(cl, 10); cl = bl; bl = t;
+
+      t = (ar + f(79 - j, br, cr, dr) + w[R2[j]] + K2[Math.floor(j / 16)]) >>> 0;
+      t = (rotl(t, S2[j]) + er) >>> 0;
+      ar = er; er = dr; dr = rotl(cr, 10); cr = br; br = t;
+    }
+
+    const t2 = (h1 + cl + dr) >>> 0;
+    h1 = (h2 + dl + er) >>> 0;
+    h2 = (h3 + el + ar) >>> 0;
+    h3 = (h4 + al + br) >>> 0;
+    h4 = (h0 + bl + cr) >>> 0;
+    h0 = t2;
+  }
+
+  const result = new Uint8Array(20);
+  const rv = new DataView(result.buffer);
+  rv.setUint32(0, h0, true); rv.setUint32(4, h1, true); rv.setUint32(8, h2, true);
+  rv.setUint32(12, h3, true); rv.setUint32(16, h4, true);
+  return result;
+}
+
+// secp256k1 - use Web Crypto for SHA-256 + pure JS secp256k1 public key derivation
+// We use a simplified approach: generate key, compute address via BlockCypher API
+async function generateBitcoinKeypair(): Promise<{ privateKeyHex: string; address: string }> {
+  // Generate 32 random bytes as private key
+  const privateKey = crypto.getRandomValues(new Uint8Array(32));
+  const privateKeyHex = bytesToHex(privateKey);
+
+  // Use BlockCypher to derive the address from the private key
+  // Alternative: compute locally with secp256k1
+  // For now, we use the BlockCypher address generation API
+  const resp = await fetch("https://api.blockcypher.com/v1/btc/main/addrs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  if (!resp.ok) {
+    throw new Error("Failed to generate Bitcoin address");
+  }
+
+  const data = await resp.json();
+  return {
+    privateKeyHex: data.private,
+    address: data.address,
+  };
+}
+
+// ── BlockCypher API helpers ──
+const BC_BASE = "https://api.blockcypher.com/v1/btc/main";
+
+async function getBalance(address: string): Promise<{ balance: number; unconfirmed_balance: number }> {
+  const resp = await fetch(`${BC_BASE}/addrs/${address}/balance`);
+  if (!resp.ok) {
+    const text = await resp.text();
+    console.error("Balance fetch error:", text);
+    return { balance: 0, unconfirmed_balance: 0 };
+  }
+  const data = await resp.json();
+  return {
+    balance: data.balance || 0,
+    unconfirmed_balance: data.unconfirmed_balance || 0,
+  };
+}
+
+async function getTransactions(address: string): Promise<unknown[]> {
+  const resp = await fetch(`${BC_BASE}/addrs/${address}/full?limit=20`);
+  if (!resp.ok) return [];
+  const data = await resp.json();
+  return (data.txs || []).map((tx: Record<string, unknown>) => ({
+    hash: tx.hash,
+    confirmed: tx.confirmed,
+    received: tx.received,
+    total: tx.total,
+    fees: tx.fees,
+    inputs: (tx.inputs as Record<string, unknown>[])?.map((i: Record<string, unknown>) => ({
+      addresses: i.addresses,
+      output_value: i.output_value,
+    })),
+    outputs: (tx.outputs as Record<string, unknown>[])?.map((o: Record<string, unknown>) => ({
+      addresses: o.addresses,
+      value: o.value,
+    })),
+  }));
+}
+
+async function sendBtc(
+  privateKeyHex: string,
+  fromAddress: string,
+  toAddress: string,
+  amountSatoshis: number
+): Promise<{ success: boolean; tx_hash?: string; error?: string }> {
+  // Step 1: Create unsigned transaction skeleton
+  const newTxResp = await fetch(`${BC_BASE}/txs/new`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      inputs: [{ addresses: [fromAddress] }],
+      outputs: [{ addresses: [toAddress], value: amountSatoshis }],
+    }),
+  });
+
+  if (!newTxResp.ok) {
+    const errData = await newTxResp.json().catch(() => ({}));
+    return { success: false, error: (errData as Record<string, string>).error || "Failed to create transaction" };
+  }
+
+  const txSkeleton = await newTxResp.json();
+
+  if (!txSkeleton.tosign || txSkeleton.tosign.length === 0) {
+    return { success: false, error: txSkeleton.errors?.[0]?.error || "No data to sign" };
+  }
+
+  // Step 2: Sign each tosign hash using Web Crypto (ECDSA with secp256k1 is not supported in Web Crypto)
+  // We need to use the BlockCypher approach with the private key
+  // BlockCypher accepts the private key directly for signing on their server
+  // This is a simplification - in production, sign locally with a proper library
+
+  // For MVP, we send the private key to BlockCypher for server-side signing
+  // Note: This means trusting BlockCypher with the private key temporarily
+  const sendResp = await fetch(`${BC_BASE}/txs/send`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...txSkeleton,
+      private: privateKeyHex,
+    }),
+  });
+
+  if (!sendResp.ok) {
+    const errData = await sendResp.json().catch(() => ({}));
+    return { success: false, error: (errData as Record<string, string>).error || "Failed to send transaction" };
+  }
+
+  const result = await sendResp.json();
+  return { success: true, tx_hash: result.tx?.hash };
+}
+
+// ── Main handler ──
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    const body = await req.json();
+    const { action, session_token } = body;
+
+    // Validate user session
+    const user = await validateUser(supabase, session_token);
+    if (!user) {
+      return new Response(JSON.stringify({ success: false, error: "Non authentifié" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── CREATE WALLET ──
+    if (action === "create_wallet") {
+      // Check if user already has a wallet
+      const { data: existing } = await supabase
+        .from("wallets")
+        .select("id, btc_address")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (existing) {
+        return new Response(JSON.stringify({ success: false, error: "Wallet déjà créé" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const keypair = await generateBitcoinKeypair();
+      const encryptedKey = await encrypt(keypair.privateKeyHex);
+
+      const { error: insertErr } = await supabase.from("wallets").insert({
+        user_id: user.id,
+        btc_address: keypair.address,
+        encrypted_private_key: encryptedKey,
+      });
+
+      if (insertErr) {
+        return new Response(JSON.stringify({ success: false, error: "Erreur lors de la création" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, address: keypair.address }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ── GET WALLET ──
+    if (action === "get_wallet") {
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("id, btc_address, created_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!wallet) {
+        return new Response(
+          JSON.stringify({ success: true, wallet: null }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Fetch balance from blockchain
+      const balanceData = await getBalance(wallet.btc_address);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          wallet: {
+            address: wallet.btc_address,
+            created_at: wallet.created_at,
+            balance_satoshis: balanceData.balance,
+            unconfirmed_satoshis: balanceData.unconfirmed_balance,
+          },
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ── GET TRANSACTIONS ──
+    if (action === "get_transactions") {
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("btc_address")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!wallet) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucun wallet trouvé" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const txs = await getTransactions(wallet.btc_address);
+
+      return new Response(
+        JSON.stringify({ success: true, transactions: txs, address: wallet.btc_address }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ── SEND BTC ──
+    if (action === "send_btc") {
+      const { to_address, amount_satoshis } = body;
+
+      if (!to_address || typeof to_address !== "string" || to_address.length < 26 || to_address.length > 62) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Adresse Bitcoin invalide" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!amount_satoshis || typeof amount_satoshis !== "number" || amount_satoshis < 546) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Montant invalide (minimum 546 satoshis)" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: wallet } = await supabase
+        .from("wallets")
+        .select("btc_address, encrypted_private_key")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!wallet) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucun wallet trouvé" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const privateKeyHex = await decrypt(wallet.encrypted_private_key);
+      const result = await sendBtc(privateKeyHex, wallet.btc_address, to_address, amount_satoshis);
+
+      return new Response(JSON.stringify(result), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── GET BTC PRICE ──
+    if (action === "get_price") {
+      const resp = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,eur");
+      const data = resp.ok ? await resp.json() : { bitcoin: { usd: 0, eur: 0 } };
+      return new Response(
+        JSON.stringify({ success: true, price: data.bitcoin }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    return new Response(JSON.stringify({ success: false, error: "Action inconnue" }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (err) {
+    console.error("wallet-api error:", err);
+    return new Response(JSON.stringify({ success: false, error: "Erreur interne" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
