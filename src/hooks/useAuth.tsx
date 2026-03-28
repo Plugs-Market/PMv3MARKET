@@ -29,6 +29,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const refreshUser = async () => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("auth-login", {
+        body: { action: "get_profile", session_token: token },
+      });
+      if (!error && data?.success && data.user) {
+        setUser(data.user);
+        localStorage.setItem("plugs_market_user", JSON.stringify(data.user));
+      } else if (data && !data.success) {
+        // Session expired
+        setUser(null);
+        localStorage.removeItem("plugs_market_user");
+        localStorage.removeItem("plugs_market_token");
+      }
+    } catch {}
+  };
+
   useEffect(() => {
     const stored = localStorage.getItem("plugs_market_user");
     if (stored) {
@@ -37,6 +56,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {}
     }
     setLoading(false);
+
+    // Refresh from server
+    refreshUser();
+
+    // Refresh on window focus
+    const handleFocus = () => refreshUser();
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
   }, []);
 
   const generateSeed = async () => {

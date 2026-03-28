@@ -109,6 +109,52 @@ Deno.serve(async (req) => {
 
   try {
     const payload = await req.json();
+    const action = payload?.action;
+
+    // --- get_profile: refresh user data from session token ---
+    if (action === "get_profile") {
+      const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
+      if (!sessionToken) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const tokenHash = await hashTokenSHA256(sessionToken);
+      const { data: session } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+
+      if (!session || new Date(session.expires_at) < new Date()) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Session invalide" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: freshUser } = await supabase
+        .from("app_users")
+        .select("id, username, grade, balance_eur")
+        .eq("id", session.user_id)
+        .maybeSingle();
+
+      if (!freshUser) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Utilisateur introuvable" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, user: freshUser }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // --- Standard login flow ---
     const username = typeof payload?.username === "string" ? payload.username : "";
     const password = typeof payload?.password === "string" ? payload.password : "";
 
