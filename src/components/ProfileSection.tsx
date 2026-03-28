@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
+import UserOrders from "@/components/UserOrders";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -20,9 +21,14 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
+  const [showOrders, setShowOrders] = useState(false);
 
   if (showAdminPanel && (appUser?.grade === "Admin" || appUser?.grade === "Demo Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
+  }
+
+  if (showOrders && appUser) {
+    return <UserOrders onBack={() => setShowOrders(false)} />;
   }
 
   if (showSettings && appUser) {
@@ -110,6 +116,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
             <span className="text-primary font-semibold">Panel Admin</span>
           </button>
         )}
+        <button
+          onClick={() => setShowOrders(true)}
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+        >
+          <ShoppingBag className="text-primary" size={20} />
+          <span className="text-foreground font-medium">Commandes</span>
+        </button>
         <button
           onClick={() => setShowSettings(true)}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
