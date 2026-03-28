@@ -5,14 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
+import AdminOrders from "@/components/AdminOrders";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders">("categories");
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
@@ -42,6 +43,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         {[
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
+          { id: "orders" as const, label: "Commandes" },
         ].map(({ id, label }) => (
           <button
             key={id}
@@ -57,7 +59,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         ))}
       </div>
 
-      {loading ? (
+      {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "categories" ? (
         <CategoriesSection
@@ -69,8 +71,10 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
           onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
         />
-      ) : (
+      ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
+      ) : (
+        <AdminOrders isReadOnly={isReadOnly} />
       )}
     </div>
   );

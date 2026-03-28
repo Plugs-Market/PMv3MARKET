@@ -1,16 +1,54 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const { items, loading, removeFromCart, updateQuantity, clearCart } = useCart();
+  const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
+  const [checkingOut, setCheckingOut] = useState(false);
 
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const balance = user?.balance_eur ?? 0;
+  const canAfford = balance >= total;
+
+  const handleCheckout = async () => {
+    if (!user || !canAfford || items.length === 0) return;
+    setCheckingOut(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "checkout", token },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de l'achat");
+        return;
+      }
+      toast.success("Commande validée ! 🎉");
+      // Update local user balance
+      const stored = localStorage.getItem("plugs_market_user");
+      if (stored) {
+        try {
+          const u = JSON.parse(stored);
+          u.balance_eur = data.new_balance;
+          localStorage.setItem("plugs_market_user", JSON.stringify(u));
+        } catch {}
+      }
+      refreshCart();
+      // Force page refresh to update user context
+      window.dispatchEvent(new Event("focus"));
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setCheckingOut(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -54,7 +92,6 @@ const CartPage = () => {
         <div className="px-4 py-4 space-y-3">
           {items.map((item) => (
             <div key={item.id} className="flex gap-3 p-3 rounded-xl bg-card border border-border">
-              {/* Image */}
               <div
                 className="w-16 h-16 rounded-lg overflow-hidden bg-secondary flex-shrink-0 cursor-pointer"
                 onClick={() => navigate(`/product/${item.product_id}`)}
@@ -68,7 +105,6 @@ const CartPage = () => {
                 )}
               </div>
 
-              {/* Info */}
               <div className="flex-1 min-w-0 space-y-1">
                 <p className="text-sm font-semibold text-foreground truncate">{item.product_name}</p>
                 {item.variant_label && (
@@ -77,7 +113,6 @@ const CartPage = () => {
                 <p className="text-sm font-bold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
               </div>
 
-              {/* Controls */}
               <div className="flex flex-col items-end justify-between">
                 <button onClick={() => removeFromCart(item.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                   <Trash2 size={16} />
@@ -101,13 +136,37 @@ const CartPage = () => {
             </div>
           ))}
 
-          {/* Total */}
-          <div className="mt-4 p-4 rounded-xl bg-card border border-border">
+          {/* Total + Balance */}
+          <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Total</span>
               <span className="text-lg font-bold text-primary">{total.toFixed(2)} €</span>
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Votre solde</span>
+              <span className={`text-sm font-semibold ${canAfford ? "text-foreground" : "text-destructive"}`}>
+                {Number(balance).toFixed(2)} €
+              </span>
+            </div>
+            {!canAfford && (
+              <p className="text-xs text-destructive">Solde insuffisant pour cette commande</p>
+            )}
           </div>
+
+          {/* Checkout button */}
+          <Button
+            className="w-full gap-2 mt-2"
+            size="lg"
+            disabled={!canAfford || checkingOut}
+            onClick={handleCheckout}
+          >
+            {checkingOut ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <CreditCard size={18} />
+            )}
+            {checkingOut ? "Traitement..." : `Payer ${total.toFixed(2)} €`}
+          </Button>
         </div>
       )}
 
