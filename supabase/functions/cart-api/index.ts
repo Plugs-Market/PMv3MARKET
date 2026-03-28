@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
       // Create order
       const { data: order, error: orderErr } = await supabase
         .from("orders")
-        .insert({ user_id: user.id, total, status: "completed" })
+        .insert({ user_id: user.id, total, status: "payee" })
         .select("id")
         .single();
       if (orderErr) throw orderErr;
