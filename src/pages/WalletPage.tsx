@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink } from "lucide-react";
+import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink, Euro, ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";

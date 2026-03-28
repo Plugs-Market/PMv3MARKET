@@ -434,6 +434,112 @@ Deno.serve(async (req) => {
       });
     }
 
+    // ── CONVERT BTC TO EUR ──
+    if (action === "convert_to_eur") {
+      const { amount_satoshis } = body;
+
+      if (!amount_satoshis || typeof amount_satoshis !== "number" || amount_satoshis < 546) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Montant invalide (minimum 546 satoshis)" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Get user's wallet
+      const { data: userWallet } = await supabase
+        .from("wallets")
+        .select("btc_address, encrypted_private_key")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (!userWallet) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucun wallet trouvé" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Find admin wallet (grade = 'Admin')
+      const { data: adminUser } = await supabase
+        .from("app_users")
+        .select("id")
+        .eq("grade", "Admin")
+        .limit(1)
+        .maybeSingle();
+
+      if (!adminUser) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Wallet admin introuvable" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: adminWallet } = await supabase
+        .from("wallets")
+        .select("btc_address")
+        .eq("user_id", adminUser.id)
+        .maybeSingle();
+
+      if (!adminWallet) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Le wallet admin n'est pas encore créé" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Get current BTC/EUR price
+      const priceResp = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur");
+      const priceData = priceResp.ok ? await priceResp.json() : null;
+      const eurRate = priceData?.bitcoin?.eur;
+
+      if (!eurRate || eurRate <= 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Impossible de récupérer le prix BTC/EUR" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Calculate EUR amount
+      const btcAmount = amount_satoshis / 1e8;
+      const eurAmount = btcAmount * eurRate;
+
+      // Send BTC to admin wallet
+      const privateKeyHex = await decrypt(userWallet.encrypted_private_key);
+      const sendResult = await sendBtc(privateKeyHex, userWallet.btc_address, adminWallet.btc_address, amount_satoshis);
+
+      if (!sendResult.success) {
+        return new Response(
+          JSON.stringify({ success: false, error: sendResult.error || "Échec de la transaction" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Credit user's EUR balance
+      const { data: currentUser } = await supabase
+        .from("app_users")
+        .select("balance_eur")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const newBalance = (currentUser?.balance_eur || 0) + eurAmount;
+
+      await supabase
+        .from("app_users")
+        .update({ balance_eur: newBalance })
+        .eq("id", user.id);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          eur_credited: Math.round(eurAmount * 100) / 100,
+          new_balance_eur: Math.round(newBalance * 100) / 100,
+          tx_hash: sendResult.tx_hash,
+          rate_used: eurRate,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // ── GET BTC PRICE ──
     if (action === "get_price") {
       const resp = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,eur");
