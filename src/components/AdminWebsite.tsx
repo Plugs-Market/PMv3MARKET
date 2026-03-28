@@ -8,10 +8,11 @@ import { toast } from "sonner";
 
 interface AdminWebsiteProps {
   onBack: () => void;
+  onNavigate?: (tab: string) => void;
   isReadOnly?: boolean;
 }
 
-const AdminWebsite = ({ onBack, isReadOnly = false }: AdminWebsiteProps) => {
+const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
