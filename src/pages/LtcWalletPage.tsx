@@ -41,6 +41,7 @@ const LtcWalletPage = () => {
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [showPrivateKey, setShowPrivateKey] = useState(false);
   const [loadingKey, setLoadingKey] = useState(false);
+  const [showTuto, setShowTuto] = useState(false);
 
   const token = localStorage.getItem("plugs_market_token");
 
