@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       app_users: {
         Row: {
+          balance_eur: number
           created_at: string
           grade: string
           id: string
@@ -26,6 +27,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          balance_eur?: number
           created_at?: string
           grade?: string
           id?: string
@@ -36,6 +38,7 @@ export type Database = {
           username: string
         }
         Update: {
+          balance_eur?: number
           created_at?: string
           grade?: string
           id?: string

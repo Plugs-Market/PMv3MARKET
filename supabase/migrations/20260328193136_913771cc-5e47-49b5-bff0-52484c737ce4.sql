@@ -1,0 +1,1 @@
+ALTER TABLE public.app_users ADD COLUMN balance_eur numeric NOT NULL DEFAULT 0;
