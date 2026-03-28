@@ -16,6 +16,7 @@ interface ProfileSectionProps {
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout } = useAuth();
+  const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
