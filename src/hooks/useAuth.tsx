@@ -63,7 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Refresh on window focus
     const handleFocus = () => refreshUser();
     window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
+
+    // Periodic refresh every 15s
+    const interval = setInterval(refreshUser, 15000);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      clearInterval(interval);
+    };
   }, []);
 
   const generateSeed = async () => {
