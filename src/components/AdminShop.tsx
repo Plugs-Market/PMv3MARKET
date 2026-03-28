@@ -5,16 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, MessageCircle } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
-import AdminTickets from "@/components/AdminTickets";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "tickets">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders">("categories");
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
@@ -45,7 +44,6 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
           { id: "orders" as const, label: "Commandes" },
-          { id: "tickets" as const, label: "Tickets" },
         ].map(({ id, label }) => (
           <button
             key={id}
@@ -61,7 +59,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         ))}
       </div>
 
-      {loading && activeSection !== "orders" && activeSection !== "tickets" ? (
+      {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "categories" ? (
         <CategoriesSection
@@ -75,10 +73,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
-      ) : activeSection === "orders" ? (
-        <AdminOrders isReadOnly={isReadOnly} />
       ) : (
-        <AdminTickets isReadOnly={isReadOnly} />
+        <AdminOrders isReadOnly={isReadOnly} />
       )}
     </div>
   );

@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, Package, ChevronDown, ChevronUp } from "lucide-react";
+import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 
 interface OrderItem {
@@ -13,6 +14,12 @@ interface OrderItem {
   price: number;
 }
 
+interface TicketInfo {
+  id: string;
+  status: string;
+  message_count: number;
+}
+
 interface Order {
   id: string;
   user_id: string;
@@ -21,6 +28,15 @@ interface Order {
   status: string;
   created_at: string;
   items: OrderItem[];
+  ticket: TicketInfo | null;
+}
+
+interface Message {
+  id: string;
+  sender_id: string;
+  sender_type: string;
+  content: string;
+  created_at: string;
 }
 
 const STATUS_OPTIONS = [
@@ -31,13 +47,16 @@ const STATUS_OPTIONS = [
   { value: "completed", label: "Complétée", color: "bg-primary/20 text-primary" },
 ];
 
-const getStatusStyle = (status: string) => {
-  return STATUS_OPTIONS.find((s) => s.value === status)?.color || "bg-primary/20 text-primary";
+const TICKET_STATUS: Record<string, { label: string; color: string }> = {
+  open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
+  replied: { label: "Répondu", color: "bg-green-500/20 text-green-400" },
+  closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
 };
 
-const getStatusLabel = (status: string) => {
-  return STATUS_OPTIONS.find((s) => s.value === status)?.label || status;
-};
+const getStatusStyle = (status: string) =>
+  STATUS_OPTIONS.find((s) => s.value === status)?.color || "bg-primary/20 text-primary";
+const getStatusLabel = (status: string) =>
+  STATUS_OPTIONS.find((s) => s.value === status)?.label || status;
 
 const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -45,10 +64,19 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
+  // Ticket chat state
+  const [chatOrder, setChatOrder] = useState<Order | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [updatingTicketStatus, setUpdatingTicketStatus] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const token = localStorage.getItem("plugs_market_token");
+
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await supabase.functions.invoke("admin-shop", {
         body: { action: "list_orders", session_token: token },
       });
@@ -67,7 +95,6 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
     try {
-      const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await supabase.functions.invoke("admin-shop", {
         body: { action: "update_order_status", session_token: token, order_id: orderId, status: newStatus },
       });
@@ -84,10 +111,154 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     }
   };
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
+  // Ticket chat functions
+  const fetchMessages = async (ticketId: string) => {
+    const { data } = await supabase.functions.invoke("support-tickets", {
+      body: { action: "get_messages", session_token: token, ticket_id: ticketId },
+    });
+    if (data?.success) setMessages(data.messages || []);
+  };
 
+  const handleSend = async () => {
+    if (!newMessage.trim() || !chatOrder?.ticket || sending) return;
+    setSending(true);
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "send_message", session_token: token, ticket_id: chatOrder.ticket.id, content: newMessage.trim() },
+      });
+      if (data?.success) {
+        setNewMessage("");
+        await fetchMessages(chatOrder.ticket.id);
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const updateTicketStatus = async (ticketId: string, status: string) => {
+    setUpdatingTicketStatus(true);
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "update_ticket_status", session_token: token, ticket_id: ticketId, status },
+      });
+      if (data?.success) {
+        toast.success("Statut du ticket mis à jour");
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.ticket?.id === ticketId ? { ...o, ticket: { ...o.ticket, status } } : o
+          )
+        );
+        if (chatOrder?.ticket?.id === ticketId) {
+          setChatOrder({ ...chatOrder, ticket: { ...chatOrder.ticket, status } });
+        }
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setUpdatingTicketStatus(false);
+    }
+  };
+
+  useEffect(() => { fetchOrders(); }, []);
+
+  useEffect(() => {
+    if (!chatOrder?.ticket) return;
+    fetchMessages(chatOrder.ticket.id);
+    const interval = setInterval(() => fetchMessages(chatOrder.ticket!.id), 5000);
+    return () => clearInterval(interval);
+  }, [chatOrder?.ticket?.id]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  // Ticket chat view
+  if (chatOrder?.ticket) {
+    const ticket = chatOrder.ticket;
+    const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
+    return (
+      <div className="flex flex-col h-[calc(100vh-160px)]">
+        <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
+          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); }}>
+            <ArrowLeft size={18} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground truncate">{chatOrder.username}</p>
+            <p className="text-xs text-muted-foreground">Commande #{chatOrder.id.slice(0, 8)}</p>
+          </div>
+          {!isReadOnly && (
+            <Select
+              value={ticket.status}
+              onValueChange={(val) => updateTicketStatus(ticket.id, val)}
+              disabled={updatingTicketStatus}
+            >
+              <SelectTrigger className="h-7 text-xs w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="open">Ouvert</SelectItem>
+                <SelectItem value="replied">Répondu</SelectItem>
+                <SelectItem value="closed">Fermé</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+          {messages.length === 0 && (
+            <p className="text-muted-foreground text-sm text-center py-8">Aucun message</p>
+          )}
+          {messages.map((msg) => {
+            const isAdmin = msg.sender_type === "admin";
+            const dateStr = new Date(msg.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+            const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            return (
+              <div key={msg.id} className={`flex ${isAdmin ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+                  isAdmin
+                    ? "bg-primary text-primary-foreground rounded-br-md"
+                    : "bg-accent/30 border border-accent rounded-bl-md"
+                }`}>
+                  <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
+                    {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${chatOrder.username}`}
+                  </p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                  <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                    {dateStr} · {timeStr}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {!isReadOnly && ticket.status !== "closed" ? (
+          <div className="px-3 py-3 border-t border-border flex gap-2">
+            <Input
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              placeholder="Répondre..."
+              className="flex-1"
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+              disabled={sending}
+            />
+            <Button size="icon" onClick={handleSend} disabled={sending || !newMessage.trim()}>
+              <Send size={18} />
+            </Button>
+          </div>
+        ) : ticket.status === "closed" ? (
+          <div className="px-3 py-3 border-t border-border text-center">
+            <p className="text-sm text-muted-foreground">Ticket fermé</p>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Orders list
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -106,78 +277,102 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map((order) => (
-            <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
-              <button
-                onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                className="w-full p-4 text-left"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold text-foreground">{order.username}</span>
-                  <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(order.created_at).toLocaleDateString("fr-FR", {
-                      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-                    })}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${getStatusStyle(order.status)}`}>
-                      {getStatusLabel(order.status)}
-                    </span>
-                    {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+          {orders.map((order) => {
+            const ticketSt = order.ticket ? (TICKET_STATUS[order.ticket.status] || TICKET_STATUS.open) : null;
+            return (
+              <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
+                <button
+                  onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
+                  className="w-full p-4 text-left"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-semibold text-foreground">{order.username}</span>
+                    <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                   </div>
-                </div>
-              </button>
-
-              {expandedOrder === order.id && (
-                <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs text-muted-foreground">ID: {order.id.slice(0, 8)}...</p>
-                  </div>
-
-                  {!isReadOnly && (
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(order.created_at).toLocaleDateString("fr-FR", {
+                        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+                      })}
+                    </span>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground shrink-0">Statut :</span>
-                      <Select
-                        value={order.status}
-                        onValueChange={(val) => updateStatus(order.id, val)}
-                        disabled={updatingId === order.id}
-                      >
-                        <SelectTrigger className="h-8 text-xs flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="en_attente">En attente</SelectItem>
-                          <SelectItem value="payee">Payée</SelectItem>
-                          <SelectItem value="livree">Livrée</SelectItem>
-                          <SelectItem value="annulee">Annulée</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    {order.items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm text-foreground truncate">{item.product_name}</p>
-                          {item.variant_label && (
-                            <p className="text-xs text-muted-foreground">{item.variant_label}</p>
+                      {ticketSt && (
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${ticketSt.color}`}>
+                          <MessageCircle size={10} />
+                          {ticketSt.label}
+                          {order.ticket!.message_count > 0 && (
+                            <span className="text-[9px]">({order.ticket!.message_count})</span>
                           )}
-                        </div>
-                        <div className="text-right shrink-0 ml-3">
-                          <p className="text-sm font-medium text-foreground">×{item.quantity}</p>
-                          <p className="text-xs text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
-                        </div>
-                      </div>
-                    ))}
+                        </span>
+                      )}
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${getStatusStyle(order.status)}`}>
+                        {getStatusLabel(order.status)}
+                      </span>
+                      {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          ))}
+                </button>
+
+                {expandedOrder === order.id && (
+                  <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-muted-foreground">ID: {order.id.slice(0, 8)}...</p>
+                    </div>
+
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground shrink-0">Statut :</span>
+                        <Select
+                          value={order.status}
+                          onValueChange={(val) => updateStatus(order.id, val)}
+                          disabled={updatingId === order.id}
+                        >
+                          <SelectTrigger className="h-8 text-xs flex-1">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="en_attente">En attente</SelectItem>
+                            <SelectItem value="payee">Payée</SelectItem>
+                            <SelectItem value="livree">Livrée</SelectItem>
+                            <SelectItem value="annulee">Annulée</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {order.items.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                            {item.variant_label && (
+                              <p className="text-xs text-muted-foreground">{item.variant_label}</p>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0 ml-3">
+                            <p className="text-sm font-medium text-foreground">×{item.quantity}</p>
+                            <p className="text-xs text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {order.ticket && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full gap-2"
+                        onClick={() => setChatOrder(order)}
+                      >
+                        <MessageCircle size={16} />
+                        Voir le ticket ({order.ticket.message_count} msg)
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
