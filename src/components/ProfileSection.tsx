@@ -21,6 +21,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
+  const [showOrders, setShowOrders] = useState(false);
 
   if (showAdminPanel && (appUser?.grade === "Admin" || appUser?.grade === "Demo Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
