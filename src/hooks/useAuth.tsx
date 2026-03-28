@@ -5,6 +5,7 @@ interface AppUser {
   id: string;
   username: string;
   grade: string;
+  balance_eur: number;
 }
 
 interface AuthContextType {
