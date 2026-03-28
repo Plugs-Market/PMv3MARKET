@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2 } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,10 +8,11 @@ import { toast } from "sonner";
 
 interface AdminWebsiteProps {
   onBack: () => void;
+  onNavigate?: (tab: string) => void;
   isReadOnly?: boolean;
 }
 
-const AdminWebsite = ({ onBack, isReadOnly = false }: AdminWebsiteProps) => {
+const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
@@ -270,6 +271,20 @@ const AdminWebsite = ({ onBack, isReadOnly = false }: AdminWebsiteProps) => {
               Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.
             </p>
           </div>
+
+          {/* Telegram shortcut */}
+          <button
+            onClick={() => onNavigate?.("telegram")}
+            className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
+          >
+            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+              <Bot size={20} className="text-primary" />
+            </div>
+            <div>
+              <span className="text-sm font-semibold text-foreground">Telegram</span>
+              <p className="text-xs text-muted-foreground">Configurer le bot Telegram</p>
+            </div>
+          </button>
 
           {!isReadOnly && (
             <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
