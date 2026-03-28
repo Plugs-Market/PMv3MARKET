@@ -41,6 +41,18 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
             <Package size={32} className="text-muted-foreground" />
           </div>
         )}
+        {product.product_type && PRODUCT_TYPE_CONFIG[product.product_type] && (() => {
+          const cfg = PRODUCT_TYPE_CONFIG[product.product_type];
+          const Icon = cfg.icon;
+          return (
+            <div className="absolute top-2 left-2">
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm ${cfg.color}`}>
+                <Icon size={10} />
+                {cfg.label}
+              </span>
+            </div>
+          );
+        })()}
       </div>
       <div className="p-3 space-y-2">
         <h3
