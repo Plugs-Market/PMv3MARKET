@@ -61,7 +61,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         ))}
       </div>
 
-      {loading && activeSection !== "orders" ? (
+      {loading && activeSection !== "orders" && activeSection !== "tickets" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "categories" ? (
         <CategoriesSection
@@ -75,8 +75,10 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
-      ) : (
+      ) : activeSection === "orders" ? (
         <AdminOrders isReadOnly={isReadOnly} />
+      ) : (
+        <AdminTickets isReadOnly={isReadOnly} />
       )}
     </div>
   );
