@@ -1,4 +1,4 @@
-import { Shield, Users, Store, Bot, HelpCircle, Globe, CreditCard } from "lucide-react";
+import { Shield, Users, Store, Bot, HelpCircle, Globe, CreditCard, BarChart3 } from "lucide-react";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
@@ -77,6 +77,17 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
           </div>
           <span className="text-sm font-semibold text-foreground">BTCPay</span>
           <span className="text-xs text-muted-foreground">Paiements crypto via BTCPay</span>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.("stats")}
+          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
+        >
+          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+            <BarChart3 size={20} className="text-primary" />
+          </div>
+          <span className="text-sm font-semibold text-foreground">Statistiques</span>
+          <span className="text-xs text-muted-foreground">Vue d'ensemble des données</span>
         </button>
 
       </div>

@@ -8,6 +8,7 @@ import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
 import AdminBTCPay from "@/components/AdminBTCPay";
+import AdminStats from "@/components/AdminStats";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -33,6 +34,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "btcpay" && <AdminBTCPay onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
+      {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("dashboard")} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>
   );
