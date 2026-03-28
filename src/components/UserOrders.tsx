@@ -19,6 +19,14 @@ interface Order {
   items: OrderItem[];
 }
 
+const STATUS_MAP: Record<string, { label: string; color: string }> = {
+  en_attente: { label: "En attente", color: "bg-yellow-500/20 text-yellow-400" },
+  payee: { label: "Payée", color: "bg-blue-500/20 text-blue-400" },
+  livree: { label: "Livrée", color: "bg-green-500/20 text-green-400" },
+  annulee: { label: "Annulée", color: "bg-destructive/20 text-destructive" },
+  completed: { label: "Complétée", color: "bg-primary/20 text-primary" },
+};
+
 const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,8 +76,8 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
-                  <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
-                    {order.status}
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_MAP[order.status]?.color || "bg-primary/20 text-primary"}`}>
+                    {STATUS_MAP[order.status]?.label || order.status}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

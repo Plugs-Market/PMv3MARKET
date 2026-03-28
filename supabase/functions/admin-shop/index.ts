@@ -498,6 +498,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // UPDATE ORDER STATUS (admin)
+    if (action === "update_order_status") {
+      const { order_id, status } = body;
+      if (!order_id || !status) return errResponse("Paramètres manquants");
+      const validStatuses = ["en_attente", "payee", "livree", "annulee"];
+      if (!validStatuses.includes(status)) return errResponse("Statut invalide");
+      const { error } = await supabase
+        .from("orders")
+        .update({ status })
+        .eq("id", order_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
