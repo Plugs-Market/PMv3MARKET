@@ -586,6 +586,54 @@ const WalletPage = () => {
             <p className="font-mono text-xs text-muted-foreground">••••••••••••••••••••</p>
           )}
         </div>
+
+        {/* Restore Tutorial */}
+        <div className="p-4 rounded-xl bg-card card-neon-border mt-4">
+          <button
+            onClick={() => setShowTuto(!showTuto)}
+            className="flex items-center justify-between w-full"
+          >
+            <div className="flex items-center gap-2">
+              <BookOpen size={14} className="text-primary" />
+              <p className="text-xs font-semibold text-foreground">Restaurer sur une app externe</p>
+            </div>
+            {showTuto ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+          </button>
+          {showTuto && (
+            <div className="mt-3 space-y-3 text-xs text-muted-foreground">
+              <p className="font-semibold text-foreground">Comment restaurer votre wallet Bitcoin :</p>
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <span className="text-primary font-bold">1.</span>
+                  <p>Téléchargez une application wallet compatible (ex: <span className="text-foreground font-semibold">Electrum</span>, <span className="text-foreground font-semibold">Blue Wallet</span>, <span className="text-foreground font-semibold">Trust Wallet</span>)</p>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-primary font-bold">2.</span>
+                  <p>Ouvrez l'application et choisissez <span className="text-foreground font-semibold">"Importer un wallet"</span> ou <span className="text-foreground font-semibold">"Restaurer"</span></p>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-primary font-bold">3.</span>
+                  <p>Sélectionnez l'option <span className="text-foreground font-semibold">"Clé privée"</span> (Private Key / WIF)</p>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-primary font-bold">4.</span>
+                  <p>Collez votre clé privée affichée ci-dessus</p>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-primary font-bold">5.</span>
+                  <p>Votre solde et historique seront automatiquement synchronisés depuis la blockchain</p>
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/30 border border-primary/20">
+                <p className="text-foreground font-semibold mb-1">📱 Apps recommandées :</p>
+                <p>• <span className="text-foreground">Electrum</span> — Desktop & Android (avancé)</p>
+                <p>• <span className="text-foreground">Blue Wallet</span> — iOS & Android (simple)</p>
+                <p>• <span className="text-foreground">Trust Wallet</span> — iOS & Android (multi-crypto)</p>
+              </div>
+              <p className="text-destructive">⚠️ N'importez votre clé que sur des applications officielles et vérifiées.</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
