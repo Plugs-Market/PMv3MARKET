@@ -76,8 +76,8 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
-                  <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
-                    {order.status}
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_MAP[order.status]?.color || "bg-primary/20 text-primary"}`}>
+                    {STATUS_MAP[order.status]?.label || order.status}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
