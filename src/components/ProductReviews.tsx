@@ -67,16 +67,19 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const [canReview, setCanReview] = useState(false);
 
   const hasReviewed = reviews.some((r) => r.user_id === user?.id);
 
   const fetchReviews = useCallback(async () => {
     try {
+      const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "get_reviews", product_id: productId },
+        body: { action: "get_reviews", product_id: productId, session_token: token || undefined },
       });
       if (!error && data?.success) {
         setReviews(data.reviews);
+        setCanReview(!!data.can_review);
       }
     } catch {
     } finally {
