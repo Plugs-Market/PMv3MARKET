@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, new_grade, session_token } = await req.json();
+    const { action, target_user_id, new_grade, new_balance, session_token } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     if (action === "list_users") {
       const { data: users, error } = await supabase
         .from("app_users")
-        .select("id, username, grade, telegram_id, created_at")
+        .select("id, username, grade, telegram_id, created_at, balance_eur")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -121,6 +121,27 @@ Deno.serve(async (req) => {
       const { error } = await supabase
         .from("app_users")
         .update({ grade: new_grade })
+        .eq("id", target_user_id);
+
+      if (error) throw error;
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "update_balance") {
+      if (!target_user_id || new_balance === undefined || new_balance === null) {
+        return new Response(
+          JSON.stringify({ error: "Paramètres manquants" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ balance_eur: Number(new_balance) })
         .eq("id", target_user_id);
 
       if (error) throw error;

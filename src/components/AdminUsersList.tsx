@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Trash2, UserCog, RefreshCw, Users, Search } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X } from "lucide-react";
 import { toast } from "sonner";
 
 interface AdminUser {
@@ -11,6 +11,7 @@ interface AdminUser {
   grade: string;
   telegram_id: number | null;
   created_at: string;
+  balance_eur: number;
 }
 
 const GRADES = ["membre", "Demo Admin", "Admin"];
@@ -20,6 +21,8 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingUser, setEditingUser] = useState<string | null>(null);
+  const [editingBalance, setEditingBalance] = useState<string | null>(null);
+  const [balanceValue, setBalanceValue] = useState("");
   const [search, setSearch] = useState("");
 
   const fetchUsers = async () => {
@@ -59,6 +62,30 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
       }
       toast.success("Grade mis à jour");
       setEditingUser(null);
+      fetchUsers();
+    } catch {
+      toast.error("Erreur de connexion");
+    }
+  };
+
+  const updateBalance = async (targetId: string) => {
+    if (!user) return;
+    const numVal = parseFloat(balanceValue);
+    if (isNaN(numVal) || numVal < 0) {
+      toast.error("Montant invalide");
+      return;
+    }
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "update_balance", session_token: token, target_user_id: targetId, new_balance: numVal },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      toast.success("Solde mis à jour");
+      setEditingBalance(null);
       fetchUsers();
     } catch {
       toast.error("Erreur de connexion");
@@ -135,6 +162,49 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 </span>
               </div>
 
+              {/* Solde EUR */}
+              <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-secondary/50">
+                <Wallet size={14} className="text-primary shrink-0" />
+                {editingBalance === u.id ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={balanceValue}
+                      onChange={(e) => setBalanceValue(e.target.value)}
+                      className="flex-1 px-2 py-1 rounded bg-background border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary [font-size:16px_!important]"
+                      autoFocus
+                    />
+                    <span className="text-xs text-muted-foreground">€</span>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={() => updateBalance(u.id)}>
+                      <Check size={14} />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingBalance(null)}>
+                      <X size={14} />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 flex-1">
+                    <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
+                    {!isReadOnly && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-xs text-primary ml-auto"
+                        onClick={() => {
+                          setEditingBalance(u.id);
+                          setBalanceValue(String(u.balance_eur));
+                          setEditingUser(null);
+                        }}
+                      >
+                        Modifier
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {!isReadOnly && editingUser === u.id ? (
                 <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
                   {GRADES.map((g) => (
@@ -163,7 +233,10 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                     size="sm"
                     variant="outline"
                     className="text-xs gap-1.5 flex-1"
-                    onClick={() => setEditingUser(u.id)}
+                    onClick={() => {
+                      setEditingUser(u.id);
+                      setEditingBalance(null);
+                    }}
                   >
                     <UserCog size={14} />
                     Modifier grade
