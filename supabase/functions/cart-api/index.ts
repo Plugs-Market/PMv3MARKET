@@ -122,11 +122,27 @@ Deno.serve(async (req) => {
         }
       }
 
-      const enriched = (items || []).map((item: any) => ({
-        ...item,
-        product_name: productsMap[item.product_id]?.name || "Produit inconnu",
-        product_image: productsMap[item.product_id]?.image_url || null,
-      }));
+      const enriched = await Promise.all(
+        (items || []).map(async (item: any) => {
+          const product = productsMap[item.product_id];
+          let productName = product?.name || "Produit inconnu";
+          try {
+            productName = await decryptAES(productName);
+          } catch {}
+          let variantLabel = item.variant_label;
+          if (variantLabel) {
+            try {
+              variantLabel = await decryptAES(variantLabel);
+            } catch {}
+          }
+          return {
+            ...item,
+            variant_label: variantLabel,
+            product_name: productName,
+            product_image: product?.image_url || null,
+          };
+        })
+      );
 
       return new Response(JSON.stringify({ success: true, items: enriched }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

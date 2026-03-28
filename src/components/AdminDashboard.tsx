@@ -69,25 +69,14 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
         </button>
 
         <button
-          onClick={() => navigate("/wallet")}
+          onClick={() => onNavigate?.("btcpay")}
           className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
         >
           <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Wallet size={20} className="text-primary" />
+            <CreditCard size={20} className="text-primary" />
           </div>
-          <span className="text-sm font-semibold text-foreground">Wallet BTC</span>
-          <span className="text-xs text-muted-foreground">Gérer le wallet Bitcoin</span>
-        </button>
-
-        <button
-          onClick={() => navigate("/wallet-ltc")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Wallet size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Wallet LTC</span>
-          <span className="text-xs text-muted-foreground">Gérer le wallet Litecoin</span>
+          <span className="text-sm font-semibold text-foreground">BTCPay</span>
+          <span className="text-xs text-muted-foreground">Paiements crypto via BTCPay</span>
         </button>
       </div>
     </div>
