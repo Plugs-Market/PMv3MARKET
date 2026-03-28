@@ -57,21 +57,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
 
-    // Refresh from server
+    // Refresh once from server on mount
     refreshUser();
+  }, []);
 
-    // Refresh on window focus
-    const handleFocus = () => refreshUser();
-    window.addEventListener("focus", handleFocus);
+  // Realtime subscription for balance/profile updates
+  useEffect(() => {
+    if (!user?.id) return;
 
-    // Quasi-instant refresh every 3s
-    const interval = setInterval(refreshUser, 3000);
+    const channel = supabase
+      .channel(`user-profile-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "app_users",
+          filter: `id=eq.${user.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as any;
+          const appUser: AppUser = {
+            id: updated.id,
+            username: updated.username,
+            grade: updated.grade,
+            balance_eur: updated.balance_eur,
+          };
+          setUser(appUser);
+          localStorage.setItem("plugs_market_user", JSON.stringify(appUser));
+        }
+      )
+      .subscribe();
 
     return () => {
-      window.removeEventListener("focus", handleFocus);
-      clearInterval(interval);
+      supabase.removeChannel(channel);
     };
-  }, []);
+  }, [user?.id]);
 
   const generateSeed = async () => {
     try {
