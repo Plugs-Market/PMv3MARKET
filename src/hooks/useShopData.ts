@@ -38,8 +38,11 @@ export interface DBProduct {
   category_ids: string[];
   subcategory_ids: string[];
   sort_order: number;
+  product_type: string;
   variants: DBProductVariant[];
 }
+
+export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "DIGITAL KEYS", "SERVICES", "ABONNEMENTS"] as const;
 
 const CACHE_KEY = "shop_data_cache";
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
