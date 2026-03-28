@@ -111,20 +111,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
           </button>
         )}
         <button
-          onClick={() => navigate("/wallet")}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Wallet className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Wallet Bitcoin</span>
-        </button>
-        <button
-          onClick={() => navigate("/wallet-ltc")}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Wallet className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Wallet Litecoin</span>
-        </button>
-        <button
           onClick={() => setShowSettings(true)}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
