@@ -64,8 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleFocus = () => refreshUser();
     window.addEventListener("focus", handleFocus);
 
-    // Periodic refresh every 15s
-    const interval = setInterval(refreshUser, 15000);
+    // Quasi-instant refresh every 3s
+    const interval = setInterval(refreshUser, 3000);
 
     return () => {
       window.removeEventListener("focus", handleFocus);
@@ -175,3 +175,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+
