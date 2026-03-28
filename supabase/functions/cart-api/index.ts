@@ -335,6 +335,39 @@ Deno.serve(async (req) => {
       });
     }
 
+    // MY ORDERS - User order history
+    if (action === "my_orders") {
+      const { data: orders, error: ordersErr } = await supabase
+        .from("orders")
+        .select("id, total, status, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (ordersErr) throw ordersErr;
+
+      const orderIds = (orders || []).map((o: any) => o.id);
+      let itemsMap: Record<string, any[]> = {};
+      if (orderIds.length > 0) {
+        const { data: items } = await supabase
+          .from("order_items")
+          .select("id, order_id, product_name, variant_label, quantity, price")
+          .in("order_id", orderIds);
+        for (const item of items || []) {
+          if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
+          itemsMap[item.order_id].push(item);
+        }
+      }
+
+      const enriched = (orders || []).map((o: any) => ({
+        ...o,
+        items: itemsMap[o.id] || [],
+      }));
+
+      return new Response(JSON.stringify({ success: true, orders: enriched }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // GET COUNT
     if (action === "get_count") {
       const { count } = await supabase

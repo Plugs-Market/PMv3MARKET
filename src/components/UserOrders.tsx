@@ -1,0 +1,111 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { ArrowLeft, Package, ChevronDown, ChevronUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+interface OrderItem {
+  id: string;
+  product_name: string;
+  variant_label: string | null;
+  quantity: number;
+  price: number;
+}
+
+interface Order {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+}
+
+const UserOrders = ({ onBack }: { onBack: () => void }) => {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchOrders = async () => {
+      const token = localStorage.getItem("plugs_market_token");
+      if (!token) return;
+      try {
+        const { data, error } = await supabase.functions.invoke("cart-api", {
+          body: { action: "my_orders", token },
+        });
+        if (!error && data?.success) {
+          setOrders(data.orders || []);
+        }
+      } catch {} finally {
+        setLoading(false);
+      }
+    };
+    fetchOrders();
+  }, []);
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack}>
+          <ArrowLeft size={20} />
+        </Button>
+        <h2 className="font-display text-2xl font-bold neon-text">Mes Commandes</h2>
+      </div>
+
+      {loading ? (
+        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+      ) : orders.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 gap-3">
+          <Package size={40} className="text-muted-foreground" />
+          <p className="text-muted-foreground text-sm">Aucune commande</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {orders.map((order) => (
+            <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
+              <button
+                onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
+                className="w-full p-4 text-left"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
+                  <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase">
+                    {order.status}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(order.created_at).toLocaleDateString("fr-FR", {
+                      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+                    })}
+                  </span>
+                  {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                </div>
+              </button>
+
+              {expandedOrder === order.id && (
+                <div className="px-4 pb-4 border-t border-border pt-3 space-y-2">
+                  {order.items.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                        {item.variant_label && (
+                          <p className="text-xs text-muted-foreground">{item.variant_label}</p>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0 ml-3">
+                        <p className="text-sm font-medium text-foreground">×{item.quantity}</p>
+                        <p className="text-xs text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default UserOrders;
