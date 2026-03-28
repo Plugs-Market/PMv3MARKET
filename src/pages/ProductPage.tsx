@@ -1,14 +1,23 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useShopData } from "@/hooks/useShopData";
+import { useCart } from "@/hooks/useCart";
+import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
-import { ArrowLeft, Package } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { products, categories, loading } = useShopData();
+  const { addToCart } = useCart();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const product = products.find((p) => p.id === id);
   const productCategories = product
@@ -36,6 +45,37 @@ const ProductPage = () => {
       </div>
     );
   }
+
+  const hasVariants = product.variants.length > 0;
+  const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
+  const displayPrice = selectedVariant ? selectedVariant.price : product.price;
+  const canAdd = !hasVariants || selectedVariantIdx !== null;
+
+  const handleAddToCart = async () => {
+    if (!user) {
+      toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
+      return;
+    }
+    if (!canAdd) {
+      toast({ title: "Sélectionnez une déclinaison", variant: "destructive" });
+      return;
+    }
+
+    setAdding(true);
+    const result = await addToCart({
+      product_id: product.id,
+      variant_id: selectedVariant?.id,
+      variant_label: selectedVariant?.label,
+      price: displayPrice,
+    });
+    setAdding(false);
+
+    if (result.success) {
+      toast({ title: "Ajouté au panier !", description: selectedVariant ? `${product.name} — ${selectedVariant.label}` : product.name });
+    } else {
+      toast({ title: "Erreur", description: result.error, variant: "destructive" });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -68,24 +108,36 @@ const ProductPage = () => {
           <h2 className="font-display text-xl font-bold text-foreground">
             {product.name}
           </h2>
-          {product.variants.length === 0 && (
-            <span className="text-lg font-bold text-primary whitespace-nowrap">
-              {product.price.toFixed(2)} €
-            </span>
-          )}
+          <span className="text-lg font-bold text-primary whitespace-nowrap">
+            {displayPrice.toFixed(2)} €
+          </span>
         </div>
 
-        {/* Variants */}
-        {product.variants.length > 0 && (
+        {/* Variants selection */}
+        {hasVariants && (
           <div className="space-y-2">
-            <h3 className="text-sm font-medium text-muted-foreground">Déclinaisons</h3>
+            <h3 className="text-sm font-medium text-muted-foreground">Choisir une déclinaison</h3>
             <div className="grid gap-2">
-              {product.variants.map((v, i) => (
-                <div key={i} className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-secondary border border-border">
-                  <span className="text-sm font-medium text-foreground">{v.label}</span>
-                  <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
-                </div>
-              ))}
+              {product.variants.map((v, i) => {
+                const isSelected = selectedVariantIdx === i;
+                return (
+                  <button
+                    key={i}
+                    onClick={() => setSelectedVariantIdx(i)}
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
+                      isSelected
+                        ? "bg-primary/10 border-primary ring-1 ring-primary"
+                        : "bg-secondary border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {isSelected && <Check size={16} className="text-primary" />}
+                      <span className="text-sm font-medium text-foreground">{v.label}</span>
+                    </div>
+                    <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -122,6 +174,16 @@ const ProductPage = () => {
             />
           </div>
         )}
+
+        {/* Add to cart button */}
+        <Button
+          onClick={handleAddToCart}
+          disabled={adding || (hasVariants && selectedVariantIdx === null)}
+          className="w-full h-12 text-base font-bold gap-2"
+        >
+          <ShoppingCart size={20} />
+          {adding ? "Ajout..." : hasVariants && selectedVariantIdx === null ? "Sélectionnez une déclinaison" : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+        </Button>
 
         {/* Avis */}
         <ProductReviews productId={product.id} />
