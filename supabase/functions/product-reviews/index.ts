@@ -159,7 +159,40 @@ Deno.serve(async (req) => {
         user_id: r.user_id,
       }));
 
-      return json({ success: true, reviews: formatted });
+      // Check if logged-in user has purchased this product
+      let canReview = false;
+      if (session_token) {
+        const tokenBytes2 = new TextEncoder().encode(session_token);
+        const hashBuffer2 = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes2);
+        const tokenHash2 = Array.from(new Uint8Array(hashBuffer2))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const { data: sess } = await supabase
+          .from("session_tokens")
+          .select("user_id, expires_at")
+          .eq("token_hash", tokenHash2)
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        if (sess) {
+          // Check if user has an order containing this product
+          const { data: orderItems } = await supabase
+            .from("order_items")
+            .select("order_id")
+            .eq("product_id", product_id);
+          if (orderItems && orderItems.length > 0) {
+            const orderIds = [...new Set(orderItems.map((oi: any) => oi.order_id))];
+            const { data: userOrders } = await supabase
+              .from("orders")
+              .select("id")
+              .eq("user_id", sess.user_id)
+              .in("id", orderIds)
+              .limit(1);
+            canReview = !!(userOrders && userOrders.length > 0);
+          }
+        }
+      }
+
+      return json({ success: true, reviews: formatted, can_review: canReview });
     }
 
     // ADD REVIEW — requires auth
