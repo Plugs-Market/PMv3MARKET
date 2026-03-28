@@ -101,7 +101,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const body = await req.json();
+    // Check if it's a FormData upload
+    const contentType = req.headers.get("content-type") || "";
+    let body: any;
+    let uploadFile: File | null = null;
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      body = {
+        action: formData.get("action") as string,
+        token: formData.get("token") as string,
+        session_token: formData.get("session_token") as string,
+        ticket_id: formData.get("ticket_id") as string,
+      };
+      uploadFile = formData.get("file") as File | null;
+    } else {
+      body = await req.json();
+    }
     const { action, token, session_token } = body;
     const authToken = token || session_token;
 
@@ -155,7 +171,22 @@ Deno.serve(async (req) => {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      return json({ success: true, ticket: ticket || null });
+      // Check if order has MEET-UP products
+      let hasMeetup = false;
+      const { data: orderItems } = await supabase
+        .from("order_items")
+        .select("product_id")
+        .eq("order_id", order_id);
+      if (orderItems && orderItems.length > 0) {
+        const productIds = [...new Set(orderItems.map((oi: any) => oi.product_id))];
+        const { data: products } = await supabase
+          .from("products")
+          .select("id, product_type")
+          .in("id", productIds);
+        hasMeetup = (products || []).some((p: any) => p.product_type === "MEET-UP");
+      }
+
+      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup });
     }
 
     // === USER/ADMIN: Get messages for a ticket ===
@@ -296,6 +327,51 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
       return json({ success: true });
+    }
+
+    // === USER: Upload image to ticket ===
+    if (action === "upload_image") {
+      const { ticket_id } = body;
+      if (!ticket_id || !uploadFile) return json({ success: false, error: "Fichier ou ticket manquant" });
+
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, user_id, status")
+        .eq("id", ticket_id)
+        .maybeSingle();
+
+      if (!ticket) return json({ success: false, error: "Ticket introuvable" });
+      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (ticket.status === "closed") return json({ success: false, error: "Ticket fermé" });
+
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(uploadFile.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP)" });
+      if (uploadFile.size > 10 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 10 Mo)" });
+
+      const ext = uploadFile.name.split(".").pop() || "jpg";
+      const filePath = `${ticket_id}/${crypto.randomUUID()}.${ext}`;
+
+      const arrayBuffer = await uploadFile.arrayBuffer();
+      const { error: uploadError } = await supabase.storage
+        .from("ticket-attachments")
+        .upload(filePath, arrayBuffer, { contentType: uploadFile.type, upsert: false });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage.from("ticket-attachments").getPublicUrl(filePath);
+      const imageUrl = urlData.publicUrl;
+
+      // Save as a message with image marker
+      const encrypted = await encryptAES(`[IMAGE]${imageUrl}`);
+      const { error: msgError } = await supabase.from("ticket_messages").insert({
+        ticket_id,
+        sender_id: user.id,
+        sender_type: isAdmin ? "admin" : "user",
+        encrypted_content: encrypted,
+      });
+      if (msgError) throw msgError;
+
+      return json({ success: true, image_url: imageUrl });
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);

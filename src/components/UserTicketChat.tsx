@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, Send, MessageCircle } from "lucide-react";
+import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -23,11 +23,14 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const { user } = useAuth();
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [ticketStatus, setTicketStatus] = useState<string>("open");
+  const [hasMeetup, setHasMeetup] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -39,7 +42,6 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   useEffect(() => {
     const init = async () => {
       try {
-        // Try get existing ticket
         const { data: getRes } = await supabase.functions.invoke("support-tickets", {
           body: { action: "get_ticket", token, order_id: orderId },
         });
@@ -48,7 +50,6 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           setTicketId(getRes.ticket.id);
           setTicketStatus(getRes.ticket.status);
         } else {
-          // Create ticket
           const { data: createRes } = await supabase.functions.invoke("support-tickets", {
             body: { action: "create_ticket", token, order_id: orderId },
           });
@@ -58,6 +59,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
             toast.error(createRes?.error || "Erreur");
           }
         }
+        setHasMeetup(!!getRes?.has_meetup);
       } catch {
         toast.error("Erreur de connexion");
       } finally {
@@ -96,7 +98,6 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       });
       if (data?.success) {
         setNewMessage("");
-        // Refresh messages
         const { data: msgData } = await supabase.functions.invoke("support-tickets", {
           body: { action: "get_messages", token, ticket_id: ticketId },
         });
@@ -109,6 +110,72 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     } finally {
       setSending(false);
     }
+  };
+
+  const handleImageUpload = async (file: File) => {
+    if (!ticketId) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast.error("Format non supporté (JPG, PNG, WebP)");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Fichier trop volumineux (max 10 Mo)");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_image");
+      formData.append("token", token || "");
+      formData.append("ticket_id", ticketId);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/support-tickets`,
+        {
+          method: "POST",
+          body: formData,
+          headers: {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+        }
+      );
+
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Image envoyée");
+        // Refresh messages
+        const { data: msgData } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "get_messages", token, ticket_id: ticketId },
+        });
+        if (msgData?.success) setMessages(msgData.messages || []);
+      } else {
+        toast.error(data.error || "Erreur d'upload");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const renderMessageContent = (content: string) => {
+    if (content.startsWith("[IMAGE]")) {
+      const url = content.slice(7);
+      return (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <img
+            src={url}
+            alt="Pièce jointe"
+            className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1"
+          />
+        </a>
+      );
+    }
+    return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
   };
 
   if (loading) {
@@ -139,6 +206,36 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </span>
       </div>
 
+      {/* MEET-UP warning banner */}
+      {hasMeetup && (
+        <div className="mx-4 mt-3 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={18} className="text-yellow-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-yellow-400">Vérification d'identité requise</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                Cette commande contient un produit de type <span className="font-bold text-foreground">MEET-UP</span>. 
+                Pour finaliser votre commande, veuillez envoyer :
+              </p>
+              <ul className="text-xs text-muted-foreground mt-1.5 space-y-1 list-disc list-inside">
+                <li>📸 Une photo de votre <span className="font-bold text-foreground">carte d'identité recto</span>, visible et <span className="text-destructive font-bold">sans floutage</span></li>
+                <li>🤳 Une photo de <span className="font-bold text-foreground">votre visage avec la CNI</span> correspondante à côté</li>
+              </ul>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 gap-2 border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading || ticketStatus === "closed"}
+              >
+                {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
+                Envoyer une photo
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {messages.length === 0 && (
@@ -163,7 +260,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                 <p className={`text-xs font-semibold mb-1 ${isMe ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                   {isMe ? "Vous" : "🛡️ Admin"}
                 </p>
-                <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                {renderMessageContent(msg.content)}
                 <p className={`text-[10px] mt-1 ${isMe ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                   {dateStr} · {timeStr}
                 </p>
@@ -174,9 +271,31 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleImageUpload(file);
+          e.target.value = "";
+        }}
+      />
+
       {/* Input */}
       {ticketStatus !== "closed" ? (
         <div className="px-4 py-3 border-t border-border flex gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+          >
+            {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+          </Button>
           <Input
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
