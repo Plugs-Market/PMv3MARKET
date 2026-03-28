@@ -473,7 +473,7 @@ const WalletPage = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-4 gap-3 mb-6">
           <button
             onClick={() => setActiveView("send")}
             className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
@@ -487,6 +487,13 @@ const WalletPage = () => {
           >
             <ArrowDownLeft size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Recevoir</span>
+          </button>
+          <button
+            onClick={() => setActiveView("convert")}
+            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
+          >
+            <Euro size={20} className="text-primary" />
+            <span className="text-xs font-semibold text-foreground">Convertir</span>
           </button>
           <button
             onClick={() => {
