@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
+import UserOrders from "@/components/UserOrders";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
