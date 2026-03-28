@@ -132,6 +132,52 @@ const WalletPage = () => {
   const satsToBtc = (sats: number) => (sats / 1e8).toFixed(8);
   const satsToFiat = (sats: number, rate: number) => ((sats / 1e8) * rate).toFixed(2);
 
+  const handleConvert = async () => {
+    if (!convertAmount.trim()) {
+      toast.error("Entrez un montant");
+      return;
+    }
+    const satoshis = Math.round(parseFloat(convertAmount) * 1e8);
+    if (isNaN(satoshis) || satoshis < 546) {
+      toast.error("Montant invalide (min 0.00000546 BTC)");
+      return;
+    }
+    if (wallet && satoshis > wallet.balance_satoshis) {
+      toast.error("Solde insuffisant");
+      return;
+    }
+    setConverting(true);
+    try {
+      const { data } = await supabase.functions.invoke("wallet-api", {
+        body: {
+          action: "convert_to_eur",
+          session_token: token,
+          amount_satoshis: satoshis,
+        },
+      });
+      if (data?.success) {
+        toast.success(`${data.eur_credited} € crédités sur votre solde EUR !`);
+        setConvertAmount("");
+        setActiveView("main");
+        // Update local user balance
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          try {
+            const u = JSON.parse(stored);
+            u.balance_eur = data.new_balance_eur;
+            localStorage.setItem("plugs_market_user", JSON.stringify(u));
+          } catch {}
+        }
+        await fetchWallet();
+      } else {
+        toast.error(data?.error || "Erreur de conversion");
+      }
+    } catch {
+      toast.error("Erreur lors de la conversion");
+    }
+    setConverting(false);
+  };
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
