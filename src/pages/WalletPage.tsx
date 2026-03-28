@@ -376,7 +376,64 @@ const WalletPage = () => {
     );
   }
 
-  // ── MAIN WALLET VIEW ──
+  // ── CONVERT VIEW ──
+  if (activeView === "convert") {
+    const eurEstimate = convertAmount && btcPrice.eur > 0
+      ? (parseFloat(convertAmount || "0") * btcPrice.eur).toFixed(2)
+      : null;
+
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="px-4 pt-6 pb-8 max-w-lg mx-auto">
+          <button onClick={() => setActiveView("main")} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6">
+            <ArrowLeft size={20} />
+            <span className="text-sm">Retour</span>
+          </button>
+          <h2 className="font-display text-xl font-bold neon-text mb-6">Convertir BTC → EUR</h2>
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl bg-card card-neon-border">
+              <div className="flex items-center gap-3 mb-2">
+                <Euro size={18} className="text-primary" />
+                <p className="text-sm text-muted-foreground">
+                  Vos BTC seront envoyés vers le wallet Plugs Market et le montant équivalent en EUR sera crédité sur votre solde.
+                </p>
+              </div>
+              {btcPrice.eur > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Taux actuel : 1 BTC = {btcPrice.eur.toLocaleString("fr-FR")} €
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Montant à convertir (BTC)</label>
+              <Input
+                type="number"
+                step="0.00000001"
+                value={convertAmount}
+                onChange={(e) => setConvertAmount(e.target.value)}
+                placeholder="0.001"
+                className="bg-card"
+              />
+              {eurEstimate && (
+                <p className="text-sm font-semibold text-primary mt-2">
+                  ≈ {eurEstimate} € seront crédités
+                </p>
+              )}
+            </div>
+            <div className="text-xs text-muted-foreground p-3 rounded-lg bg-card card-neon-border">
+              <p>Solde disponible : {satsToBtc(wallet.balance_satoshis)} BTC</p>
+              <p>Des frais de réseau seront déduits automatiquement.</p>
+            </div>
+            <Button onClick={handleConvert} disabled={converting} className="w-full">
+              {converting ? <RefreshCw className="animate-spin mr-2" size={16} /> : <ArrowRightLeft className="mr-2" size={16} />}
+              Convertir en EUR
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="px-4 pt-6 pb-8 max-w-lg mx-auto">
