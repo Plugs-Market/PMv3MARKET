@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, LogOut, Shield, Wallet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
@@ -15,6 +16,7 @@ interface ProfileSectionProps {
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout } = useAuth();
+  const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
@@ -101,6 +103,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
             <span className="text-primary font-semibold">Panel Admin</span>
           </button>
         )}
+        <button
+          onClick={() => navigate("/wallet")}
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+        >
+          <Wallet className="text-primary" size={20} />
+          <span className="text-foreground font-medium">Wallet Bitcoin</span>
+        </button>
         <button
           onClick={() => setShowSettings(true)}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
