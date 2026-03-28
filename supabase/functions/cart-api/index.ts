@@ -358,9 +358,23 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Fetch tickets for these orders
+      let ticketsMap: Record<string, { id: string; status: string }> = {};
+      if (orderIds.length > 0) {
+        const { data: tickets } = await supabase
+          .from("support_tickets")
+          .select("id, order_id, status")
+          .eq("user_id", user.id)
+          .in("order_id", orderIds);
+        for (const t of tickets || []) {
+          ticketsMap[t.order_id] = { id: t.id, status: t.status };
+        }
+      }
+
       const enriched = (orders || []).map((o: any) => ({
         ...o,
         items: itemsMap[o.id] || [],
+        ticket: ticketsMap[o.id] || null,
       }));
 
       return new Response(JSON.stringify({ success: true, orders: enriched }), {

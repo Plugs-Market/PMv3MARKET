@@ -12,12 +12,18 @@ interface OrderItem {
   price: number;
 }
 
+interface TicketInfo {
+  id: string;
+  status: string;
+}
+
 interface Order {
   id: string;
   total: number;
   status: string;
   created_at: string;
   items: OrderItem[];
+  ticket: TicketInfo | null;
 }
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
@@ -26,6 +32,12 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   livree: { label: "Livrée", color: "bg-green-500/20 text-green-400" },
   annulee: { label: "Annulée", color: "bg-destructive/20 text-destructive" },
   completed: { label: "Complétée", color: "bg-primary/20 text-primary" },
+};
+
+const TICKET_STATUS_MAP: Record<string, { label: string; color: string }> = {
+  open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
+  closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
+  resolved: { label: "Résolu", color: "bg-green-500/20 text-green-400" },
 };
 
 const UserOrders = ({ onBack }: { onBack: () => void }) => {
@@ -92,7 +104,15 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
                       day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
                     })}
                   </span>
-                  {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                  <div className="flex items-center gap-2">
+                    {order.ticket && (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${TICKET_STATUS_MAP[order.ticket.status]?.color || "bg-muted text-muted-foreground"}`}>
+                        <MessageCircle size={10} />
+                        {TICKET_STATUS_MAP[order.ticket.status]?.label || order.ticket.status}
+                      </span>
+                    )}
+                    {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                  </div>
                 </div>
               </button>
 
@@ -119,7 +139,7 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
                     onClick={() => setTicketOrderId(order.id)}
                   >
                     <MessageCircle size={16} />
-                    Support
+                    {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
                   </Button>
                 </div>
               )}
