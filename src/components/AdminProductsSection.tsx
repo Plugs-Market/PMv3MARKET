@@ -179,6 +179,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       price: parseFloat(form.price) || 0,
       image_url: form.image_url || null,
       video_url: form.video_url || null,
+      product_type: form.product_type,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
