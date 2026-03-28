@@ -5,8 +5,6 @@ interface AdminDashboardProps {
 }
 
 const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
-  const navigate = useNavigate();
-
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
