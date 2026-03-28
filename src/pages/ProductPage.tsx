@@ -5,7 +5,15 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
-import { ArrowLeft, Package, ShoppingCart, Check } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+
+const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
+  "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
+  "ENVOIE POSTAL": { label: "Envoi postal", icon: Truck, color: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
+  "DIGITAL KEYS": { label: "Digital Keys", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
+  "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
+  "ABONNEMENTS": { label: "Abonnement", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
+};
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
