@@ -132,6 +132,35 @@ const WalletPage = () => {
     }
   };
 
+  const fetchPrivateKey = async () => {
+    if (privateKey) {
+      setShowPrivateKey(!showPrivateKey);
+      return;
+    }
+    setLoadingKey(true);
+    try {
+      const { data } = await supabase.functions.invoke("wallet-api", {
+        body: { action: "get_private_key", session_token: token },
+      });
+      if (data?.success) {
+        setPrivateKey(data.private_key);
+        setShowPrivateKey(true);
+      } else {
+        toast.error(data?.error || "Erreur");
+      }
+    } catch {
+      toast.error("Erreur lors de la récupération");
+    }
+    setLoadingKey(false);
+  };
+
+  const copyPrivateKey = () => {
+    if (privateKey) {
+      navigator.clipboard.writeText(privateKey);
+      toast.success("Clé privée copiée !");
+    }
+  };
+
   const satsToBtc = (sats: number) => (sats / 1e8).toFixed(8);
   const satsToFiat = (sats: number, rate: number) => ((sats / 1e8) * rate).toFixed(2);
 

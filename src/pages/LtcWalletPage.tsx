@@ -132,6 +132,35 @@ const LtcWalletPage = () => {
     }
   };
 
+  const fetchPrivateKey = async () => {
+    if (privateKey) {
+      setShowPrivateKey(!showPrivateKey);
+      return;
+    }
+    setLoadingKey(true);
+    try {
+      const { data } = await supabase.functions.invoke("ltc-wallet-api", {
+        body: { action: "get_private_key", session_token: token },
+      });
+      if (data?.success) {
+        setPrivateKey(data.private_key);
+        setShowPrivateKey(true);
+      } else {
+        toast.error(data?.error || "Erreur");
+      }
+    } catch {
+      toast.error("Erreur lors de la récupération");
+    }
+    setLoadingKey(false);
+  };
+
+  const copyPrivateKey = () => {
+    if (privateKey) {
+      navigator.clipboard.writeText(privateKey);
+      toast.success("Clé privée copiée !");
+    }
+  };
+
   const litoshisToLtc = (l: number) => (l / 1e8).toFixed(8);
   const litoshisToFiat = (l: number, rate: number) => ((l / 1e8) * rate).toFixed(2);
 
