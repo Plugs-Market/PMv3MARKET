@@ -38,6 +38,9 @@ const WalletPage = () => {
   const [sendAmount, setSendAmount] = useState("");
   const [convertAmount, setConvertAmount] = useState("");
   const [converting, setConverting] = useState(false);
+  const [privateKey, setPrivateKey] = useState<string | null>(null);
+  const [showPrivateKey, setShowPrivateKey] = useState(false);
+  const [loadingKey, setLoadingKey] = useState(false);
 
   const token = localStorage.getItem("plugs_market_token");
 
