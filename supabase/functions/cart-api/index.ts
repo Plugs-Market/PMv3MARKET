@@ -254,6 +254,87 @@ Deno.serve(async (req) => {
       });
     }
 
+    // CHECKOUT - Buy cart with EUR balance
+    if (action === "checkout") {
+      // Get cart items
+      const { data: cartItems, error: cartErr } = await supabase
+        .from("cart_items")
+        .select("id, product_id, variant_id, variant_label, quantity, price")
+        .eq("user_id", user.id);
+
+      if (cartErr) throw cartErr;
+      if (!cartItems || cartItems.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Panier vide" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const total = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
+
+      // Check balance
+      const { data: userData } = await supabase
+        .from("app_users")
+        .select("balance_eur")
+        .eq("id", user.id)
+        .single();
+
+      if (!userData || Number(userData.balance_eur) < total) {
+        return new Response(JSON.stringify({ success: false, error: "Solde insuffisant" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Deduct balance
+      const newBalance = Number(userData.balance_eur) - total;
+      const { error: balErr } = await supabase
+        .from("app_users")
+        .update({ balance_eur: newBalance })
+        .eq("id", user.id);
+      if (balErr) throw balErr;
+
+      // Create order
+      const { data: order, error: orderErr } = await supabase
+        .from("orders")
+        .insert({ user_id: user.id, total, status: "completed" })
+        .select("id")
+        .single();
+      if (orderErr) throw orderErr;
+
+      // Resolve product names for order items
+      const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
+      let productsMap: Record<string, string> = {};
+      if (productIds.length > 0) {
+        const { data: products } = await supabase.from("products").select("id, name").in("id", productIds);
+        for (const p of products || []) {
+          try { productsMap[p.id] = await decryptAES(p.name); } catch { productsMap[p.id] = p.name; }
+        }
+      }
+
+      // Create order items
+      const orderItems = await Promise.all(cartItems.map(async (item: any) => {
+        let variantLabel = item.variant_label;
+        if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
+        return {
+          order_id: order.id,
+          product_id: item.product_id,
+          product_name: productsMap[item.product_id] || "Produit",
+          variant_label: variantLabel,
+          quantity: item.quantity,
+          price: item.price,
+        };
+      }));
+
+      const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
+      if (itemsErr) throw itemsErr;
+
+      // Clear cart
+      await supabase.from("cart_items").delete().eq("user_id", user.id);
+
+      return new Response(JSON.stringify({ success: true, order_id: order.id, new_balance: newBalance }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // GET COUNT
     if (action === "get_count") {
       const { count } = await supabase
