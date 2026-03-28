@@ -1,4 +1,4 @@
-import { Shield, Users, Store, Bot, HelpCircle, Globe, CreditCard, MessageCircle } from "lucide-react";
+import { Shield, Users, Store, Bot, HelpCircle, Globe, CreditCard } from "lucide-react";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
