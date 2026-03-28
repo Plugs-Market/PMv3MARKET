@@ -59,7 +59,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         ))}
       </div>
 
-      {loading ? (
+      {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "categories" ? (
         <CategoriesSection
@@ -71,8 +71,10 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
           onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
         />
-      ) : (
+      ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
+      ) : (
+        <AdminOrders isReadOnly={isReadOnly} />
       )}
     </div>
   );

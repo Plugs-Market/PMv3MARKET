@@ -454,6 +454,50 @@ Deno.serve(async (req) => {
       );
     }
 
+    // LIST ORDERS (admin)
+    if (action === "list_orders") {
+      const { data: orders, error: ordErr } = await supabase
+        .from("orders")
+        .select("id, user_id, total, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (ordErr) throw ordErr;
+
+      // Get usernames
+      const userIds = [...new Set((orders || []).map((o: any) => o.user_id))];
+      let usersMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        for (const u of users || []) usersMap[u.id] = u.username;
+      }
+
+      // Get order items
+      const orderIds = (orders || []).map((o: any) => o.id);
+      let itemsMap: Record<string, any[]> = {};
+      if (orderIds.length > 0) {
+        const { data: allItems } = await supabase
+          .from("order_items")
+          .select("id, order_id, product_name, variant_label, quantity, price")
+          .in("order_id", orderIds);
+        for (const item of allItems || []) {
+          if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
+          itemsMap[item.order_id].push(item);
+        }
+      }
+
+      const enriched = (orders || []).map((o: any) => ({
+        ...o,
+        username: usersMap[o.user_id] || "Inconnu",
+        items: itemsMap[o.id] || [],
+      }));
+
+      return new Response(
+        JSON.stringify({ success: true, orders: enriched }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
