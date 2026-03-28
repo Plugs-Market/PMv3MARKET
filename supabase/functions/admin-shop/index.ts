@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
         supabase.from("categories").select("id,name,sort_order").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order").order("sort_order"),
+        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order,product_type").order("sort_order"),
         supabase.from("product_categories").select("product_id,category_id"),
         supabase.from("product_subcategories").select("product_id,subcategory_id"),
         supabase.from("product_variants").select("id,product_id,label,price,sort_order").order("sort_order"),
