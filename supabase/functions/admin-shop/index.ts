@@ -226,6 +226,7 @@ Deno.serve(async (req) => {
           ...p,
           name: await decryptAES(p.name),
           description: p.description ? await decryptAES(p.description) : null,
+          product_type: p.product_type || "MEET-UP",
           category_ids: pcMap.get(p.id) || [],
           subcategory_ids: psMap.get(p.id) || [],
           variants: pvMap.get(p.id) || [],
