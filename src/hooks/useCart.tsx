@@ -1,0 +1,125 @@
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+
+export interface CartItem {
+  id: string;
+  product_id: string;
+  variant_id: string | null;
+  variant_label: string | null;
+  quantity: number;
+  price: number;
+  product_name: string;
+  product_image: string | null;
+}
+
+interface CartContextType {
+  items: CartItem[];
+  count: number;
+  loading: boolean;
+  addToCart: (params: {
+    product_id: string;
+    variant_id?: string;
+    variant_label?: string;
+    price: number;
+  }) => Promise<{ success: boolean; error?: string }>;
+  removeFromCart: (itemId: string) => Promise<void>;
+  updateQuantity: (itemId: string, quantity: number) => Promise<void>;
+  clearCart: () => Promise<void>;
+  refreshCart: () => Promise<void>;
+}
+
+const CartContext = createContext<CartContextType>({} as CartContextType);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [count, setCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  const getToken = () => localStorage.getItem("plugs_market_token");
+
+  const refreshCart = useCallback(async () => {
+    if (!user) {
+      setItems([]);
+      setCount(0);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "get_cart", token: getToken() },
+      });
+      if (!error && data?.success) {
+        setItems(data.items || []);
+        setCount((data.items || []).length);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  // Load cart on login
+  useEffect(() => {
+    if (user) {
+      refreshCart();
+    } else {
+      setItems([]);
+      setCount(0);
+    }
+  }, [user, refreshCart]);
+
+  const addToCart = useCallback(
+    async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number }) => {
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "add_to_cart", token: getToken(), ...params },
+      });
+      if (error || !data?.success) {
+        return { success: false, error: data?.error || "Erreur" };
+      }
+      setCount(data.cart_count || 0);
+      await refreshCart();
+      return { success: true };
+    },
+    [refreshCart]
+  );
+
+  const removeFromCart = useCallback(
+    async (itemId: string) => {
+      await supabase.functions.invoke("cart-api", {
+        body: { action: "remove_from_cart", token: getToken(), item_id: itemId },
+      });
+      await refreshCart();
+    },
+    [refreshCart]
+  );
+
+  const updateQuantity = useCallback(
+    async (itemId: string, quantity: number) => {
+      await supabase.functions.invoke("cart-api", {
+        body: { action: "update_quantity", token: getToken(), item_id: itemId, quantity },
+      });
+      await refreshCart();
+    },
+    [refreshCart]
+  );
+
+  const clearCart = useCallback(async () => {
+    await supabase.functions.invoke("cart-api", {
+      body: { action: "clear_cart", token: getToken() },
+    });
+    setItems([]);
+    setCount(0);
+  }, []);
+
+  return (
+    <CartContext.Provider value={{ items, count, loading, addToCart, removeFromCart, updateQuantity, clearCart, refreshCart }}>
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export const useCart = () => useContext(CartContext);
