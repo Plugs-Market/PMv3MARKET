@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink } from "lucide-react";
+import { ArrowLeft, Wallet, Copy, Send, ArrowDownLeft, RefreshCw, ExternalLink, Euro, ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -33,9 +33,11 @@ const WalletPage = () => {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
-  const [activeView, setActiveView] = useState<"main" | "send" | "receive" | "history">("main");
+  const [activeView, setActiveView] = useState<"main" | "send" | "receive" | "history" | "convert">("main");
   const [sendAddress, setSendAddress] = useState("");
   const [sendAmount, setSendAmount] = useState("");
+  const [convertAmount, setConvertAmount] = useState("");
+  const [converting, setConverting] = useState(false);
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -129,6 +131,52 @@ const WalletPage = () => {
 
   const satsToBtc = (sats: number) => (sats / 1e8).toFixed(8);
   const satsToFiat = (sats: number, rate: number) => ((sats / 1e8) * rate).toFixed(2);
+
+  const handleConvert = async () => {
+    if (!convertAmount.trim()) {
+      toast.error("Entrez un montant");
+      return;
+    }
+    const satoshis = Math.round(parseFloat(convertAmount) * 1e8);
+    if (isNaN(satoshis) || satoshis < 546) {
+      toast.error("Montant invalide (min 0.00000546 BTC)");
+      return;
+    }
+    if (wallet && satoshis > wallet.balance_satoshis) {
+      toast.error("Solde insuffisant");
+      return;
+    }
+    setConverting(true);
+    try {
+      const { data } = await supabase.functions.invoke("wallet-api", {
+        body: {
+          action: "convert_to_eur",
+          session_token: token,
+          amount_satoshis: satoshis,
+        },
+      });
+      if (data?.success) {
+        toast.success(`${data.eur_credited} € crédités sur votre solde EUR !`);
+        setConvertAmount("");
+        setActiveView("main");
+        // Update local user balance
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          try {
+            const u = JSON.parse(stored);
+            u.balance_eur = data.new_balance_eur;
+            localStorage.setItem("plugs_market_user", JSON.stringify(u));
+          } catch {}
+        }
+        await fetchWallet();
+      } else {
+        toast.error(data?.error || "Erreur de conversion");
+      }
+    } catch {
+      toast.error("Erreur lors de la conversion");
+    }
+    setConverting(false);
+  };
 
   if (!user) {
     return (
@@ -328,7 +376,64 @@ const WalletPage = () => {
     );
   }
 
-  // ── MAIN WALLET VIEW ──
+  // ── CONVERT VIEW ──
+  if (activeView === "convert") {
+    const eurEstimate = convertAmount && btcPrice.eur > 0
+      ? (parseFloat(convertAmount || "0") * btcPrice.eur).toFixed(2)
+      : null;
+
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="px-4 pt-6 pb-8 max-w-lg mx-auto">
+          <button onClick={() => setActiveView("main")} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6">
+            <ArrowLeft size={20} />
+            <span className="text-sm">Retour</span>
+          </button>
+          <h2 className="font-display text-xl font-bold neon-text mb-6">Convertir BTC → EUR</h2>
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl bg-card card-neon-border">
+              <div className="flex items-center gap-3 mb-2">
+                <Euro size={18} className="text-primary" />
+                <p className="text-sm text-muted-foreground">
+                  Vos BTC seront envoyés vers le wallet Plugs Market et le montant équivalent en EUR sera crédité sur votre solde.
+                </p>
+              </div>
+              {btcPrice.eur > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Taux actuel : 1 BTC = {btcPrice.eur.toLocaleString("fr-FR")} €
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Montant à convertir (BTC)</label>
+              <Input
+                type="number"
+                step="0.00000001"
+                value={convertAmount}
+                onChange={(e) => setConvertAmount(e.target.value)}
+                placeholder="0.001"
+                className="bg-card"
+              />
+              {eurEstimate && (
+                <p className="text-sm font-semibold text-primary mt-2">
+                  ≈ {eurEstimate} € seront crédités
+                </p>
+              )}
+            </div>
+            <div className="text-xs text-muted-foreground p-3 rounded-lg bg-card card-neon-border">
+              <p>Solde disponible : {satsToBtc(wallet.balance_satoshis)} BTC</p>
+              <p>Des frais de réseau seront déduits automatiquement.</p>
+            </div>
+            <Button onClick={handleConvert} disabled={converting} className="w-full">
+              {converting ? <RefreshCw className="animate-spin mr-2" size={16} /> : <ArrowRightLeft className="mr-2" size={16} />}
+              Convertir en EUR
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="px-4 pt-6 pb-8 max-w-lg mx-auto">
@@ -368,7 +473,7 @@ const WalletPage = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-4 gap-3 mb-6">
           <button
             onClick={() => setActiveView("send")}
             className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
@@ -382,6 +487,13 @@ const WalletPage = () => {
           >
             <ArrowDownLeft size={20} className="text-primary" />
             <span className="text-xs font-semibold text-foreground">Recevoir</span>
+          </button>
+          <button
+            onClick={() => setActiveView("convert")}
+            className="p-4 rounded-xl bg-card card-neon-border flex flex-col items-center gap-2 hover:neon-glow transition-shadow"
+          >
+            <Euro size={20} className="text-primary" />
+            <span className="text-xs font-semibold text-foreground">Convertir</span>
           </button>
           <button
             onClick={() => {
