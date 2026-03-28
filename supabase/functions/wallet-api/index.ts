@@ -215,27 +215,19 @@ function ripemd160(message: Uint8Array): Uint8Array {
   return result;
 }
 
-// ── BIP39/BIP32 Bitcoin address generation ──
-async function pubkeyToAddress(pubkey: Uint8Array, versionByte: number): Promise<string> {
+// ── BIP39/BIP32 Bitcoin address generation (BIP84 SegWit native) ──
+async function pubkeyToSegwitAddress(pubkey: Uint8Array): Promise<string> {
   const sha = await sha256Hash(pubkey);
   const hash160 = ripemd160(sha);
-  const versioned = new Uint8Array(1 + hash160.length);
-  versioned[0] = versionByte;
-  versioned.set(hash160, 1);
-  const checksum1 = await sha256Hash(versioned);
-  const checksum2 = await sha256Hash(checksum1);
-  const full = new Uint8Array(versioned.length + 4);
-  full.set(versioned);
-  full.set(checksum2.slice(0, 4), versioned.length);
-  return base58Encode(full);
+  return segwitAddress("bc", 0, hash160); // bc1q... native SegWit
 }
 
 async function generateBtcFromMnemonic(mnemonic: string): Promise<{ privateKeyHex: string; address: string }> {
   const seed = await mnemonicToSeed(mnemonic);
   const master = HDKey.fromMasterSeed(seed);
-  const child = master.derive("m/44'/0'/0'/0/0");
+  const child = master.derive("m/84'/0'/0'/0/0"); // BIP84 SegWit native
   const privateKeyHex = bytesToHex(child.privateKey!);
-  const address = await pubkeyToAddress(child.publicKey!, 0x00); // BTC mainnet
+  const address = await pubkeyToSegwitAddress(child.publicKey!);
   return { privateKeyHex, address };
 }
 
