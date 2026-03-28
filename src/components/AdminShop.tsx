@@ -43,6 +43,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         {[
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
+          { id: "orders" as const, label: "Commandes" },
         ].map(({ id, label }) => (
           <button
             key={id}
