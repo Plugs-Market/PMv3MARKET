@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
         supabase.from("categories").select("id,name,sort_order").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order").order("sort_order"),
+        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order,product_type").order("sort_order"),
         supabase.from("product_categories").select("product_id,category_id"),
         supabase.from("product_subcategories").select("product_id,subcategory_id"),
         supabase.from("product_variants").select("id,product_id,label,price,sort_order").order("sort_order"),
@@ -171,6 +171,7 @@ Deno.serve(async (req) => {
           ...p,
           name: await decryptAES(p.name),
           description: p.description ? await decryptAES(p.description) : null,
+          product_type: p.product_type || "MEET-UP",
           category_ids: pcMap.get(p.id) || [],
           subcategory_ids: psMap.get(p.id) || [],
           variants: pvMap.get(p.id) || [],
@@ -192,7 +193,7 @@ Deno.serve(async (req) => {
         supabase.from("categories").select("id,name,sort_order").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order").order("sort_order"),
+        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order,product_type").order("sort_order"),
         supabase.from("product_categories").select("product_id,category_id"),
         supabase.from("product_subcategories").select("product_id,subcategory_id"),
         supabase.from("product_variants").select("id,product_id,label,price,sort_order").order("sort_order"),
@@ -225,6 +226,7 @@ Deno.serve(async (req) => {
           ...p,
           name: await decryptAES(p.name),
           description: p.description ? await decryptAES(p.description) : null,
+          product_type: p.product_type || "MEET-UP",
           category_ids: pcMap.get(p.id) || [],
           subcategory_ids: psMap.get(p.id) || [],
           variants: pvMap.get(p.id) || [],
@@ -331,7 +333,7 @@ Deno.serve(async (req) => {
 
     // --- PRODUCTS ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, category_ids, subcategory_ids, variants } = body;
+      const { name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description?.trim() ? await encryptAES(description.trim()) : null;
@@ -342,6 +344,7 @@ Deno.serve(async (req) => {
         price: price || 0,
         image_url: image_url || null,
         video_url: video_url || null,
+        product_type: product_type || "MEET-UP",
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
       if (error) throw error;
@@ -367,7 +370,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, category_ids, subcategory_ids, variants } = body;
+      const { id, name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name?.trim()) updates.name = await encryptAES(name.trim());
@@ -375,6 +378,7 @@ Deno.serve(async (req) => {
       if (price !== undefined) updates.price = price;
       if (image_url !== undefined) updates.image_url = image_url;
       if (video_url !== undefined) updates.video_url = video_url;
+      if (product_type !== undefined) updates.product_type = product_type;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;

@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
-import { DBProduct, DBCategory, DBProductVariant } from "@/hooks/useShopData";
+import { DBProduct, DBCategory, DBProductVariant, PRODUCT_TYPES } from "@/hooks/useShopData";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ interface ProductForm {
   price: string;
   image_url: string;
   video_url: string;
+  product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
   variants: VariantForm[];
@@ -38,6 +39,7 @@ const emptyForm: ProductForm = {
   price: "",
   image_url: "",
   video_url: "",
+  product_type: "MEET-UP",
   category_ids: [],
   subcategory_ids: [],
   variants: [],
@@ -76,6 +78,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       price: String(p.price),
       image_url: p.image_url || "",
       video_url: p.video_url || "",
+      product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: (p.variants || []).map((v) => ({ label: v.label, price: String(v.price) })),
@@ -176,6 +179,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       price: parseFloat(form.price) || 0,
       image_url: form.image_url || null,
       video_url: form.video_url || null,
+      product_type: form.product_type,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
@@ -223,6 +227,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       price: p.price,
       image_url: p.image_url || null,
       video_url: p.video_url || null,
+      product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: (p.variants || []).map((v) => ({ label: v.label, price: v.price })),
@@ -280,6 +285,28 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               min="0"
               disabled={isReadOnly}
             />
+
+            {/* Product Type */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">Type de produit</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PRODUCT_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => !isReadOnly && setForm((f) => ({ ...f, product_type: type }))}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
+                      form.product_type === type
+                        ? "bg-primary/20 border-primary text-primary"
+                        : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
+                    } ${isReadOnly ? "cursor-default" : "cursor-pointer"}`}
+                  >
+                    <Tag size={12} className="inline mr-1.5" />
+                    {type}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Multi-select Menus */}
             <div className="space-y-2">

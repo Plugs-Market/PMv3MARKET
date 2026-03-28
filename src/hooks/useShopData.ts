@@ -38,8 +38,11 @@ export interface DBProduct {
   category_ids: string[];
   subcategory_ids: string[];
   sort_order: number;
+  product_type: string;
   variants: DBProductVariant[];
 }
+
+export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "DIGITAL KEYS", "SERVICES", "ABONNEMENTS"] as const;
 
 const CACHE_KEY = "shop_data_cache";
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
@@ -99,6 +102,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     category_ids: p.category_ids || [],
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,
+    product_type: p.product_type || "MEET-UP",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
       label: v.label,
