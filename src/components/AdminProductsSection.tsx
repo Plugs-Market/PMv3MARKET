@@ -286,6 +286,28 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               disabled={isReadOnly}
             />
 
+            {/* Product Type */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">Type de produit</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PRODUCT_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => !isReadOnly && setForm((f) => ({ ...f, product_type: type }))}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
+                      form.product_type === type
+                        ? "bg-primary/20 border-primary text-primary"
+                        : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
+                    } ${isReadOnly ? "cursor-default" : "cursor-pointer"}`}
+                  >
+                    <Tag size={12} className="inline mr-1.5" />
+                    {type}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Multi-select Menus */}
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Menus</label>
