@@ -27,6 +27,10 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
     return <AdminPanel onBack={onAdminBack} />;
   }
 
+  if (showOrders && appUser) {
+    return <UserOrders onBack={() => setShowOrders(false)} />;
+  }
+
   if (showSettings && appUser) {
     return <SettingsPage onBack={() => setShowSettings(false)} />;
   }
