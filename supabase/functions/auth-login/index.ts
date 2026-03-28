@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
 
     const { data: user, error } = await supabase
       .from("app_users")
-      .select("id, username, grade, password_hash")
+      .select("id, username, grade, password_hash, balance_eur")
       .eq("username", normalizedUsername)
       .maybeSingle();
 
