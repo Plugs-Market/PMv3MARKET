@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+import { parseBBCode } from "@/lib/bbcode";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -62,9 +63,10 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
           {product.name}
         </h3>
         {product.description && (
-          <p className="text-[10px] text-muted-foreground line-clamp-2">
-            {product.description}
-          </p>
+          <div
+            className="text-[10px] text-muted-foreground line-clamp-2"
+            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
+          />
         )}
         {product.variants.length > 0 ? (
           <div className="space-y-0.5">
