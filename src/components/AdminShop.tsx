@@ -40,11 +40,12 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
       </div>
 
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-6 flex-wrap">
         {[
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
           { id: "orders" as const, label: "Commandes" },
+          { id: "wallet" as const, label: "Wallet" },
         ].map(({ id, label }) => (
           <button
             key={id}
