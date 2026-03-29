@@ -261,6 +261,78 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       .flatMap((c) => c.subcategories.map((s) => ({ ...s, categoryName: c.name })));
   }, [categories, form.category_ids]);
 
+  // Drag & Drop handlers
+  const handleDragStart = (index: number) => {
+    setDragIndex(index);
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    setOverIndex(index);
+  };
+
+  const handleDrop = async (index: number) => {
+    if (dragIndex === null || dragIndex === index) {
+      setDragIndex(null);
+      setOverIndex(null);
+      return;
+    }
+    const items = [...displayProducts];
+    const [moved] = items.splice(dragIndex, 1);
+    items.splice(index, 0, moved);
+    setOrderedProducts(items);
+    setDragIndex(null);
+    setOverIndex(null);
+    await saveOrder(items);
+  };
+
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
+  // Touch drag handlers for mobile
+  const handleTouchStart = (e: React.TouchEvent, index: number) => {
+    touchStartY.current = e.touches[0].clientY;
+    touchCurrentItem.current = index;
+    setDragIndex(index);
+  };
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchCurrentItem.current === null || !listRef.current) return;
+    const touch = e.touches[0];
+    const elements = listRef.current.querySelectorAll("[data-drag-item]");
+    for (let i = 0; i < elements.length; i++) {
+      const rect = elements[i].getBoundingClientRect();
+      if (touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+        setOverIndex(i);
+        break;
+      }
+    }
+  }, []);
+
+  const handleTouchEnd = async () => {
+    if (touchCurrentItem.current !== null && overIndex !== null && touchCurrentItem.current !== overIndex) {
+      const items = [...displayProducts];
+      const [moved] = items.splice(touchCurrentItem.current, 1);
+      items.splice(overIndex, 0, moved);
+      setOrderedProducts(items);
+      await saveOrder(items);
+    }
+    touchCurrentItem.current = null;
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
+  const saveOrder = async (items: DBProduct[]) => {
+    setReordering(true);
+    const product_ids = items.map((p) => p.id);
+    await callAdmin("reorder_products", { product_ids });
+    toast.success("Ordre mis à jour");
+    setReordering(false);
+    onRefetch();
+  };
+
   return (
     <div className="space-y-4">
       {!isReadOnly && (
