@@ -371,6 +371,97 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
             </div>
           )}
 
+          {/* Transactions */}
+          <div className="space-y-3">
+            {!showTransactions ? (
+              <Button variant="outline" onClick={handleListTransactions} disabled={loadingTxs} className="w-full">
+                {loadingTxs ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2" />}
+                Voir les transactions blockchain
+              </Button>
+            ) : (
+              <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+                <div className="p-3 flex items-center justify-between border-b border-border">
+                  <span className="text-sm font-semibold text-foreground">
+                    Transactions ({transactions.length})
+                  </span>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" onClick={handleListTransactions} disabled={loadingTxs} className="text-xs h-7 px-2">
+                      {loadingTxs ? <Loader2 className="animate-spin" size={12} /> : <RefreshCw size={12} />}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setShowTransactions(false)} className="text-xs h-7 px-2">
+                      Masquer
+                    </Button>
+                  </div>
+                </div>
+
+                {transactions.length === 0 ? (
+                  <div className="p-6 text-center">
+                    <p className="text-sm text-muted-foreground">Aucune transaction trouvée</p>
+                    <p className="text-xs text-muted-foreground/60 mt-1">Les transactions apparaîtront ici après un premier paiement</p>
+                  </div>
+                ) : (
+                  <div className="max-h-96 overflow-auto divide-y divide-border">
+                    {transactions.map((tx) => (
+                      <div key={tx.txid} className="p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {tx.type === "incoming" ? (
+                              <div className="w-7 h-7 rounded-full bg-green-500/20 flex items-center justify-center">
+                                <ArrowDownLeft size={14} className="text-green-400" />
+                              </div>
+                            ) : (
+                              <div className="w-7 h-7 rounded-full bg-red-500/20 flex items-center justify-center">
+                                <ArrowUpRight size={14} className="text-red-400" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-xs font-semibold text-foreground">
+                                {tx.type === "incoming" ? "Reçu" : "Envoyé"}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">{formatDate(tx.block_time)}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`text-sm font-mono font-bold ${tx.type === "incoming" ? "text-green-400" : "text-red-400"}`}>
+                              {tx.type === "incoming" ? "+" : "-"}{tx.value_btc} BTC
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">{tx.value_sat.toLocaleString()} sats</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          {getConfirmationBadge(tx.confirmations, tx.confirmed)}
+                          <div className="flex items-center gap-2">
+                            {tx.fee > 0 && (
+                              <span className="text-[10px] text-muted-foreground">Frais: {tx.fee.toLocaleString()} sats</span>
+                            )}
+                            <a
+                              href={`https://blockstream.info/tx/${tx.txid}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:text-primary/80 transition-colors"
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                            <button onClick={() => copyToClipboard(tx.txid, `TX ${tx.txid.slice(0, 8)}`)} className="text-muted-foreground hover:text-primary transition-colors">
+                              {copied === `TX ${tx.txid.slice(0, 8)}` ? <Check size={12} className="text-green-400" /> : <Copy size={12} />}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[10px] font-mono text-muted-foreground/60 break-all">{tx.txid}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tipHeight > 0 && (
+                  <div className="p-2 border-t border-border text-center">
+                    <span className="text-[10px] text-muted-foreground">Hauteur blockchain : {tipHeight.toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Delete */}
           {!isReadOnly && (
             confirmDelete ? (
