@@ -180,6 +180,39 @@ Deno.serve(async (req) => {
       });
     }
 
+    // LIST DERIVED ADDRESSES
+    if (action === "list_addresses") {
+      const { count = 20 } = await req.json().catch(() => ({}));
+      const addrCount = Math.min(Math.max(count, 1), 100);
+
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      const addresses: { index: number; path: string; address: string; type: string }[] = [];
+
+      // Derive receiving addresses m/84'/0'/0'/0/i
+      for (let i = 0; i < addrCount; i++) {
+        const path = `m/84'/0'/0'/0/${i}`;
+        const child = master.derive(path);
+        const payment = btc.p2wpkh(child.publicKey!);
+        addresses.push({ index: i, path, address: payment.address!, type: "receiving" });
+      }
+
+      // Derive change addresses m/84'/0'/0'/1/i
+      for (let i = 0; i < addrCount; i++) {
+        const path = `m/84'/0'/0'/1/${i}`;
+        const child = master.derive(path);
+        const payment = btc.p2wpkh(child.publicKey!);
+        addresses.push({ index: i, path, address: payment.address!, type: "change" });
+      }
+
+      return jsonRes({ success: true, addresses });
+    }
+
     // DELETE WALLET
     if (action === "delete_wallet") {
       if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
