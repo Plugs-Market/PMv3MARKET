@@ -112,22 +112,19 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
     }
   };
 
-  const handleMove = async (index: number, direction: "up" | "down") => {
-    const newItems = [...items];
-    const swapIndex = direction === "up" ? index - 1 : index + 1;
-    if (swapIndex < 0 || swapIndex >= newItems.length) return;
-    [newItems[index], newItems[swapIndex]] = [newItems[swapIndex], newItems[index]];
-    setItems(newItems);
-
+  const handleReorder = async (reordered: FAQItem[]) => {
+    setItems(reordered);
     try {
       await supabase.functions.invoke("admin-faq", {
-        body: { action: "reorder_faq", session_token: sessionToken, items: newItems.map((i) => i.id) },
+        body: { action: "reorder_faq", session_token: sessionToken, items: reordered.map((i) => i.id) },
       });
     } catch {
       toast.error("Erreur de réorganisation");
       fetchItems();
     }
   };
+
+  const faqDrag = useDragReorder(items, handleReorder);
 
   return (
     <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
