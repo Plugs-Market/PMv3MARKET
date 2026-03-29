@@ -219,15 +219,33 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
-      // Decrypt messages
+      // Decrypt messages and re-sign image URLs
       const decrypted = await Promise.all(
-        (messages || []).map(async (m: any) => ({
-          id: m.id,
-          sender_id: m.sender_id,
-          sender_type: m.sender_type,
-          content: await decryptAES(m.encrypted_content),
-          created_at: m.created_at,
-        }))
+        (messages || []).map(async (m: any) => {
+          let content = await decryptAES(m.encrypted_content);
+          // Re-sign image URLs for private bucket
+          if (content.startsWith("[IMAGE]")) {
+            const oldUrl = content.slice(7);
+            // Extract file path from URL (ticket_id/filename.ext)
+            const match = oldUrl.match(/ticket-attachments\/([^?]+)/);
+            if (match) {
+              const filePath = match[1];
+              const { data: signedData } = await supabase.storage
+                .from("ticket-attachments")
+                .createSignedUrl(filePath, 60 * 60 * 24); // 24h
+              if (signedData?.signedUrl) {
+                content = `[IMAGE]${signedData.signedUrl}`;
+              }
+            }
+          }
+          return {
+            id: m.id,
+            sender_id: m.sender_id,
+            sender_type: m.sender_type,
+            content,
+            created_at: m.created_at,
+          };
+        })
       );
 
       return json({ success: true, messages: decrypted });
