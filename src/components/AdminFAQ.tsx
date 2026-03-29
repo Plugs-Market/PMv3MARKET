@@ -198,25 +198,32 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
       ) : items.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Aucune question FAQ</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" ref={faqDrag.listRef}>
           {items.map((item, index) => (
-            <div key={item.id} className="p-4 rounded-xl bg-card card-neon-border">
+            <div
+              key={item.id}
+              data-drag-item
+              draggable={!isReadOnly}
+              onDragStart={() => faqDrag.onDragStart(index)}
+              onDragOver={(e) => faqDrag.onDragOver(e, index)}
+              onDrop={() => faqDrag.onDrop(index)}
+              onDragEnd={faqDrag.onDragEnd}
+              onTouchStart={(e) => !isReadOnly && faqDrag.onTouchStart(e, index)}
+              onTouchMove={faqDrag.onTouchMove}
+              onTouchEnd={faqDrag.onTouchEnd}
+              className={`p-4 rounded-xl bg-card card-neon-border transition-all ${
+                faqDrag.dragIndex === index ? "opacity-50 scale-95" : ""
+              } ${faqDrag.overIndex === index && faqDrag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
+            >
               <div className="flex items-start gap-3">
+                {!isReadOnly && (
+                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground mt-1">
+                    <GripVertical size={16} />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground">{item.question}</p>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.answer}</p>
-                </div>
-                <div className="flex flex-col gap-1 shrink-0">
-                  {!isReadOnly && (
-                    <>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleMove(index, "up")} disabled={index === 0}>
-                        <ChevronUp size={14} />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleMove(index, "down")} disabled={index === items.length - 1}>
-                        <ChevronDown size={14} />
-                      </Button>
-                    </>
-                  )}
                 </div>
               </div>
               <div className="flex gap-1 mt-3 pt-3 border-t border-border">
