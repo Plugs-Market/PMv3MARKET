@@ -97,6 +97,8 @@ interface CatSectionProps {
   onDelete: (id: string) => void;
   onAddSub: (categoryId: string, name: string) => void;
   onDeleteSub: (id: string) => void;
+  onReorderCats: (ids: string[]) => void;
+  onReorderSubs: (ids: string[]) => void;
 }
 
 const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, onDelete, onAddSub, onDeleteSub }: CatSectionProps) => {
