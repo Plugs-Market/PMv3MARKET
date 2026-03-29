@@ -205,7 +205,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
     return (
       <div className="flex flex-col h-[calc(100vh-160px)]">
         <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
-          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); }}>
+          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); }}>
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
