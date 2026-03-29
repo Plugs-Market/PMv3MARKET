@@ -14,7 +14,7 @@ import AdminOrders from "@/components/AdminOrders";
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "wallet">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet">("categories");
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
