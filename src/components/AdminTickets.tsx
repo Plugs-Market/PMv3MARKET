@@ -212,7 +212,17 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                   <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${selectedTicket.username}`}
                   </p>
-                  <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                  {msg.content.startsWith("[IMAGE]") ? (
+                    <a href={msg.content.slice(7)} target="_blank" rel="noopener noreferrer">
+                      <img
+                        src={msg.content.slice(7)}
+                        alt="Pièce jointe"
+                        className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1"
+                      />
+                    </a>
+                  ) : (
+                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                  )}
                   <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                     {dateStr} · {timeStr}
                   </p>
