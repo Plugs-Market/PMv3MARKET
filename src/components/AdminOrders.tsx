@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send } from "lucide-react";
+import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
 interface OrderItem {
   id: string;
+  product_id?: string;
   product_name: string;
   variant_label: string | null;
   quantity: number;
@@ -30,6 +31,8 @@ interface Order {
   created_at: string;
   items: OrderItem[];
   ticket: TicketInfo | null;
+  is_verified: boolean;
+  has_meetup: boolean;
 }
 
 interface Message {
@@ -94,7 +97,13 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
         toast.error(data?.error || "Erreur");
         return;
       }
-      setOrders(data.orders || []);
+      setOrders(
+        (data.orders || []).map((order: any) => ({
+          ...order,
+          is_verified: !!order.is_verified,
+          has_meetup: !!order.has_meetup,
+        }))
+      );
     } catch {
       toast.error("Erreur de connexion");
     } finally {
@@ -171,6 +180,24 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
     }
   };
 
+  const toggleVerified = async (userId: string, currentVerified: boolean) => {
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "toggle_verified", session_token: token, user_id: userId, verified: !currentVerified },
+      });
+
+      if (data?.success) {
+        toast.success(!currentVerified ? "Client vérifié ✅" : "Vérification retirée");
+        setOrders((prev) => prev.map((o) => (o.user_id === userId ? { ...o, is_verified: !currentVerified } : o)));
+        setChatOrder((prev) => (prev && prev.user_id === userId ? { ...prev, is_verified: !currentVerified } : prev));
+      } else {
+        toast.error(data?.error || "Erreur");
+      }
+    } catch {
+      toast.error("Erreur");
+    }
+  };
+
   useEffect(() => { fetchOrders(); }, []);
 
   useEffect(() => {
@@ -201,7 +228,8 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
   // Ticket chat view
   if (chatOrder?.ticket) {
     const ticket = chatOrder.ticket;
-    const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
+    const isMeetupTicket = !!chatOrder.has_meetup;
+
     return (
       <div className="flex flex-col h-[calc(100vh-160px)]">
         <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
@@ -209,7 +237,14 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(chatOrder.username) : chatOrder.username}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(chatOrder.username) : chatOrder.username}</p>
+              {isMeetupTicket && chatOrder.is_verified && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-green-500/20 text-green-400 border border-green-500/30">
+                  Vérifié
+                </span>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">Commande #{isDemoAdmin ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
           </div>
           {!isReadOnly && (
@@ -229,6 +264,33 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
             </Select>
           )}
         </div>
+
+        {isMeetupTicket && (
+          <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              {chatOrder.is_verified ? (
+                <ShieldCheck size={14} className="text-green-400 shrink-0" />
+              ) : (
+                <ShieldOff size={14} className="text-muted-foreground shrink-0" />
+              )}
+              <span className={chatOrder.is_verified ? "text-green-400 font-semibold truncate" : "text-muted-foreground truncate"}>
+                {chatOrder.is_verified ? "Client vérifié" : "Client non vérifié"}
+              </span>
+            </div>
+
+            {!isReadOnly && (
+              <Button
+                variant="outline"
+                size="sm"
+                className={`h-7 text-xs gap-1 ${chatOrder.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
+                onClick={() => toggleVerified(chatOrder.user_id, chatOrder.is_verified)}
+                disabled={isDemoAdmin}
+              >
+                {chatOrder.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
           {messages.length === 0 && (
@@ -323,7 +385,10 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                   className="w-full p-4 text-left"
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-semibold text-foreground">{isDemoAdmin ? maskText(order.username) : order.username}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(order.username) : order.username}</span>
+                      {order.has_meetup && order.is_verified && <ShieldCheck size={14} className="text-green-400 shrink-0" />}
+                    </div>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                   </div>
                   <div className="flex items-center justify-between">
