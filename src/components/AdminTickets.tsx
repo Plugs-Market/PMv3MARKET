@@ -275,8 +275,13 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 className="w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold text-foreground">{ticket.username}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${st.color}`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
+                    {ticket.is_verified && (
+                      <ShieldCheck size={14} className="text-green-400 shrink-0" />
+                    )}
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase shrink-0 ${st.color}`}>
                     {st.label}
                   </span>
                 </div>
