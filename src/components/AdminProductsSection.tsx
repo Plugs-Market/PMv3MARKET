@@ -334,8 +334,22 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
     onRefetch();
   };
 
+  const filteredProducts = useMemo(() => {
+    if (!searchQuery.trim()) return displayProducts;
+    const q = searchQuery.toLowerCase().trim();
+    return displayProducts.filter((p) =>
+      p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
+    );
+  }, [displayProducts, searchQuery]);
+
   return (
     <div className="space-y-4">
+      <Input
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 Rechercher un produit..."
+        className="w-full"
+      />
       {!isReadOnly && (
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
