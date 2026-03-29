@@ -46,8 +46,20 @@ const BAN_DURATIONS = [
   { value: "permanent", label: "Permanent" },
 ];
 
+const maskText = (text: string) => {
+  if (text.length <= 2) return "••••";
+  return text[0] + "•".repeat(Math.min(text.length - 2, 6)) + text[text.length - 1];
+};
+const maskId = (id: string) => id.slice(0, 4) + "••••" + id.slice(-4);
+const maskNumber = (n: number) => {
+  const s = String(n);
+  if (s.length <= 2) return "••••";
+  return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
+};
+
 const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const { user } = useAuth();
+  const isDemoAdmin = user?.grade === "Demo Admin";
 
   // Site users state
   const [users, setUsers] = useState<AdminUser[]>([]);
