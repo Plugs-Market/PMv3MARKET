@@ -547,6 +547,21 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    // REORDER PRODUCTS
+    if (action === "reorder_products") {
+      const { product_ids } = body;
+      if (!Array.isArray(product_ids) || product_ids.length === 0) {
+        return errResponse("product_ids requis");
+      }
+      for (let i = 0; i < product_ids.length; i++) {
+        await supabase
+          .from("products")
+          .update({ sort_order: i })
+          .eq("id", product_ids[i]);
+      }
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
