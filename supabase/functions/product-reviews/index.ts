@@ -367,7 +367,6 @@ Deno.serve(async (req) => {
     if (action === "admin_delete_review") {
       if (!session_token) return json({ error: "Non authentifié" }, 401);
 
-      const { review_id } = await req.json().catch(() => ({}));
       const rid = review_id || product_id;
       if (!rid) return json({ error: "review_id requis" }, 400);
 
