@@ -65,7 +65,7 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: boolean; onFullScreenChange?: (fs: boolean) => void }) => {
   const { user } = useAuth();
   const isDemoAdmin = user?.grade === "Demo Admin";
   const [orders, setOrders] = useState<Order[]>([]);

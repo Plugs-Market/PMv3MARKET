@@ -90,7 +90,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
       ) : activeSection === "wallet" ? (
         <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : (
-        <AdminOrders isReadOnly={isReadOnly} />
+        <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
     </div>
   );
