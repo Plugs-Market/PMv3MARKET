@@ -299,6 +299,110 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // ADMIN: LIST ALL REVIEWS
+    if (action === "admin_list_reviews") {
+      if (!session_token) return json({ error: "Non authentifié" }, 401);
+
+      const tokenBytes = new TextEncoder().encode(session_token);
+      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
+      const tokenHash = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      const { data: sess } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (!sess) return json({ error: "Session invalide" }, 401);
+
+      const { data: admin } = await supabase
+        .from("app_users")
+        .select("grade")
+        .eq("id", sess.user_id)
+        .maybeSingle();
+      if (!admin || (admin.grade !== "Admin" && admin.grade !== "Demo Admin"))
+        return json({ error: "Accès refusé" }, 403);
+
+      const { data: reviews, error } = await supabase
+        .from("product_reviews")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .order("created_at", { ascending: false });
+      if (error) return json({ error: error.message }, 500);
+
+      const productIds = [...new Set(reviews.map((r: any) => r.product_id))];
+      let productMap: Record<string, { name: string; image_url: string | null }> = {};
+      if (productIds.length > 0) {
+        const { data: products } = await supabase.from("products").select("id, name, image_url").in("id", productIds);
+        if (products) {
+          for (const p of products) {
+            productMap[p.id] = { name: await decryptAES(p.name), image_url: p.image_url };
+          }
+        }
+      }
+
+      const userIds = [...new Set(reviews.map((r: any) => r.user_id))];
+      let usernameMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        if (users) for (const u of users) usernameMap[u.id] = u.username;
+      }
+
+      const formatted = reviews.map((r: any) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        is_anonymous: r.is_anonymous,
+        username: usernameMap[r.user_id] || "Inconnu",
+        created_at: r.created_at,
+        product_name: productMap[r.product_id]?.name || "Produit",
+        product_image: productMap[r.product_id]?.image_url || null,
+      }));
+
+      return json({ success: true, reviews: formatted });
+    }
+
+    // ADMIN: DELETE ANY REVIEW
+    if (action === "admin_delete_review") {
+      if (!session_token) return json({ error: "Non authentifié" }, 401);
+
+      const { review_id } = await req.json().catch(() => ({}));
+      const rid = review_id || product_id;
+      if (!rid) return json({ error: "review_id requis" }, 400);
+
+      const tokenBytes = new TextEncoder().encode(session_token);
+      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
+      const tokenHash = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      const { data: sess } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (!sess) return json({ error: "Session invalide" }, 401);
+
+      const { data: admin } = await supabase
+        .from("app_users")
+        .select("grade")
+        .eq("id", sess.user_id)
+        .maybeSingle();
+      if (!admin || admin.grade !== "Admin")
+        return json({ error: "Accès refusé" }, 403);
+
+      const { error: delError } = await supabase
+        .from("product_reviews")
+        .delete()
+        .eq("id", rid);
+
+      if (delError) return json({ error: delError.message }, 500);
+
+      return json({ success: true });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ error: "Erreur serveur" }, 500);
