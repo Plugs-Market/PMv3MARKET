@@ -186,7 +186,14 @@ Deno.serve(async (req) => {
         hasMeetup = (products || []).some((p: any) => p.product_type === "MEET-UP");
       }
 
-      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup });
+      // Get user's verified status
+      const { data: currentUser } = await supabase
+        .from("app_users")
+        .select("is_verified")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
     }
 
     // === USER/ADMIN: Get messages for a ticket ===
