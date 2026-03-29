@@ -563,11 +563,30 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
         </DialogContent>
       </Dialog>
 
-      <div className="space-y-2">
-        {products.map((p) => (
-          <div key={p.id} className="p-3 rounded-xl bg-card card-neon-border flex items-center gap-3">
+      <div className="space-y-2" ref={listRef}>
+        {displayProducts.map((p, i) => (
+          <div
+            key={p.id}
+            data-drag-item
+            draggable={!isReadOnly}
+            onDragStart={() => handleDragStart(i)}
+            onDragOver={(e) => handleDragOver(e, i)}
+            onDrop={() => handleDrop(i)}
+            onDragEnd={handleDragEnd}
+            onTouchStart={(e) => !isReadOnly && handleTouchStart(e, i)}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            className={`p-3 rounded-xl bg-card card-neon-border flex items-center gap-3 transition-all ${
+              dragIndex === i ? "opacity-50 scale-95" : ""
+            } ${overIndex === i && dragIndex !== i ? "ring-2 ring-primary" : ""}`}
+          >
+            {!isReadOnly && (
+              <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground">
+                <GripVertical size={18} />
+              </div>
+            )}
             {p.image_url ? (
-              <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
+              <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0 pointer-events-auto" />
             ) : (
               <div className="w-12 h-12 rounded-lg bg-secondary flex items-center justify-center shrink-0">
                 <Package size={18} className="text-muted-foreground" />
@@ -596,7 +615,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
             )}
           </div>
         ))}
-        {products.length === 0 && (
+        {displayProducts.length === 0 && (
           <p className="text-muted-foreground text-center text-sm py-8">Aucun produit</p>
         )}
       </div>
