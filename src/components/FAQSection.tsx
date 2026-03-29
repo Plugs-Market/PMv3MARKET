@@ -88,6 +88,13 @@ const FAQSection = () => {
 
       <div className="flex flex-col gap-2 mt-8">
         <Link
+          to="/features"
+          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-card card-neon-border text-sm text-muted-foreground hover:text-primary transition-colors"
+        >
+          <Sparkles size={16} />
+          Nos Fonctionnalités
+        </Link>
+        <Link
           to="/terms"
           className="flex items-center gap-2 px-4 py-3 rounded-xl bg-card card-neon-border text-sm text-muted-foreground hover:text-primary transition-colors"
         >
