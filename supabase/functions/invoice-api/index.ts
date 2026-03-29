@@ -239,6 +239,27 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, status: "pending", confirmations: 0 });
     }
 
+    // GET PENDING INVOICE
+    if (action === "get_pending") {
+      const user = await validateUser(supabase, session_token);
+      if (!user) return jsonRes({ success: false, error: "Non autorisé" }, 401);
+
+      const { data: pending } = await supabase
+        .from("invoices")
+        .select("id, amount_eur, btc_amount, btc_address, status, created_at, expires_at, txid, confirmations")
+        .eq("user_id", user.id)
+        .in("status", ["pending", "detected"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!pending || new Date(pending.expires_at) < new Date()) {
+        return jsonRes({ success: true, invoice: null });
+      }
+
+      return jsonRes({ success: true, invoice: pending });
+    }
+
     // LIST USER INVOICES
     if (action === "list_invoices") {
       const user = await validateUser(supabase, session_token);
