@@ -292,6 +292,60 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
   );
 };
 
+// --- Subcategories Drag List ---
+const SubcategoriesDragList = ({
+  subcategories, isReadOnly, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
+}: {
+  subcategories: { id: string; name: string }[];
+  isReadOnly: boolean;
+  catId: string;
+  onDeleteSub: (id: string) => void;
+  onReorderSubs: (ids: string[]) => void;
+  setNewSubName: (v: string) => void;
+  setShowAddSubModal: (v: string | null) => void;
+  onAddSub: (catId: string, name: string) => void;
+}) => {
+  const subItems = subcategories.map((s) => ({ id: s.id, name: s.name }));
+  const subDrag = useDragReorder(subItems, (reordered) => {
+    onReorderSubs(reordered.map((s) => s.id));
+  });
+
+  return (
+    <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
+      {!isReadOnly && (
+        <Button size="sm" variant="outline" className="gap-1 text-xs"
+          onClick={() => { setNewSubName(""); setShowAddSubModal(catId); }}>
+          <Plus size={12} /> Ajouter sous-catégorie
+        </Button>
+      )}
+      <div className="space-y-1.5" ref={subDrag.listRef}>
+        {subcategories.map((sub, i) => (
+          <div key={sub.id} data-drag-item draggable={!isReadOnly}
+            onDragStart={() => subDrag.onDragStart(i)}
+            onDragOver={(e) => subDrag.onDragOver(e, i)}
+            onDrop={() => subDrag.onDrop(i)}
+            onDragEnd={subDrag.onDragEnd}
+            onTouchStart={(e) => !isReadOnly && subDrag.onTouchStart(e, i)}
+            onTouchMove={subDrag.onTouchMove}
+            onTouchEnd={subDrag.onTouchEnd}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary border border-border text-xs font-medium text-foreground transition-all ${
+              subDrag.dragIndex === i ? "opacity-50 scale-95" : ""
+            } ${subDrag.overIndex === i && subDrag.dragIndex !== i ? "ring-2 ring-primary" : ""}`}
+          >
+            {!isReadOnly && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
+            {sub.name}
+            {!isReadOnly && (
+              <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
+                <Trash2 size={10} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 // --- Farms Section ---
 interface FarmsSectionProps {
   farms: { id: string; name: string }[];
