@@ -53,6 +53,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
               { id: "products" as const, label: "Produits" },
               { id: "orders" as const, label: "Commandes" },
               { id: "tickets" as const, label: "Tickets" },
+              { id: "shipping" as const, label: "Shipping" },
               { id: "reviews" as const, label: "Avis" },
               { id: "wallet" as const, label: "Wallet" },
             ].map(({ id, label }) => (
