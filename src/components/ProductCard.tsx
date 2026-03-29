@@ -63,9 +63,10 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
           {product.name}
         </h3>
         {product.description && (
-          <p className="text-[10px] text-muted-foreground line-clamp-2">
-            {product.description}
-          </p>
+          <div
+            className="text-[10px] text-muted-foreground line-clamp-2"
+            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
+          />
         )}
         {product.variants.length > 0 ? (
           <div className="space-y-0.5">
