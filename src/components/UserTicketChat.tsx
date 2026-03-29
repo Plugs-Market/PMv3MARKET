@@ -28,6 +28,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [isVerified, setIsVerified] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
