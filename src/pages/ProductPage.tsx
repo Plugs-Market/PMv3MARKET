@@ -179,9 +179,10 @@ const ProductPage = () => {
         )}
 
         {product.description && (
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {product.description}
-          </p>
+          <div
+            className="text-sm text-muted-foreground leading-relaxed prose prose-sm prose-invert max-w-none"
+            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
+          />
         )}
 
         {product.video_url && (
