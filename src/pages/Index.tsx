@@ -16,6 +16,8 @@ const Index = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [showAdmin, setShowAdmin] = useState(false);
+  // Track which tabs have been visited to keep them mounted (avoid re-fetch)
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu"]));
 
   const { categories, products, loading, refetch } = useShopData();
 
@@ -28,6 +30,11 @@ const Index = () => {
       })
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }, [products, selectedCategoryId, selectedSubcategoryId]);
+
+  const handleTabChange = (tab: Tab) => {
+    setActiveTab(tab);
+    setVisitedTabs((prev) => new Set(prev).add(tab));
+  };
 
   if (showAdmin) {
     return (
@@ -45,57 +52,67 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-24">
       <HeroBanner />
 
-      {activeTab === "menu" && (
-        <>
-          <CategoryFilter
-            categories={categories}
-            selectedCategoryId={selectedCategoryId}
-            selectedSubcategoryId={selectedSubcategoryId}
-            onCategoryChange={(id) => {
-              setSelectedCategoryId(id);
-              setSelectedSubcategoryId("");
-            }}
-            onSubcategoryChange={setSelectedSubcategoryId}
-          />
+      {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
+      <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
+        <CategoryFilter
+          categories={categories}
+          selectedCategoryId={selectedCategoryId}
+          selectedSubcategoryId={selectedSubcategoryId}
+          onCategoryChange={(id) => {
+            setSelectedCategoryId(id);
+            setSelectedSubcategoryId("");
+          }}
+          onSubcategoryChange={setSelectedSubcategoryId}
+        />
 
-          <div className="px-4 mb-[25px]">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
-                Produits
-              </h2>
-              <span className="text-primary text-sm font-semibold">
-                {filteredProducts.length} résultats
-              </span>
-            </div>
-
-            {loading ? (
-              <p className="text-muted-foreground text-center py-12">Chargement...</p>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
-                {filteredProducts.map((product, i) => (
-                  <ProductCard key={product.id} product={product} index={i} />
-                ))}
-              </div>
-            )}
-
-            {!loading && filteredProducts.length === 0 && (
-              <div className="text-center py-12 text-muted-foreground">
-                <p className="text-lg">Aucun produit trouvé</p>
-                <p className="text-sm mt-1">Essayez de modifier vos filtres</p>
-              </div>
-            )}
+        <div className="px-4 mb-[25px]">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+              Produits
+            </h2>
+            <span className="text-primary text-sm font-semibold">
+              {filteredProducts.length} résultats
+            </span>
           </div>
-        </>
+
+          {loading ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+              {filteredProducts.map((product, i) => (
+                <ProductCard key={product.id} product={product} index={i} />
+              ))}
+            </div>
+          )}
+
+          {!loading && filteredProducts.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              <p className="text-lg">Aucun produit trouvé</p>
+              <p className="text-sm mt-1">Essayez de modifier vos filtres</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {visitedTabs.has("reviews") && (
+        <div style={{ display: activeTab === "reviews" ? "block" : "none" }}>
+          <AllReviews />
+        </div>
       )}
 
-      {activeTab === "reviews" && <AllReviews />}
-
-      {activeTab === "faq" && <FAQSection />}
-      {activeTab === "contact" && (
-        <ProfileSection onOpenAdmin={() => setShowAdmin(true)} />
+      {visitedTabs.has("faq") && (
+        <div style={{ display: activeTab === "faq" ? "block" : "none" }}>
+          <FAQSection />
+        </div>
       )}
 
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      {visitedTabs.has("contact") && (
+        <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
+          <ProfileSection onOpenAdmin={() => setShowAdmin(true)} />
+        </div>
+      )}
+
+      <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
     </div>
   );
 };

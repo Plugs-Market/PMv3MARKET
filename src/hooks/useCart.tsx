@@ -74,14 +74,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number }) => {
+      // Optimistic count update
+      setCount((c) => c + 1);
+
       const { data, error } = await supabase.functions.invoke("cart-api", {
         body: { action: "add_to_cart", token: getToken(), ...params },
       });
       if (error || !data?.success) {
+        setCount((c) => Math.max(0, c - 1)); // rollback
         return { success: false, error: data?.error || "Erreur" };
       }
       setCount(data.cart_count || 0);
-      await refreshCart();
+      // Refresh full list in background (non-blocking)
+      refreshCart();
       return { success: true };
     },
     [refreshCart]
@@ -89,30 +94,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const removeFromCart = useCallback(
     async (itemId: string) => {
+      // Optimistic removal
+      setItems((prev) => prev.filter((i) => i.id !== itemId));
+      setCount((c) => Math.max(0, c - 1));
+
       await supabase.functions.invoke("cart-api", {
         body: { action: "remove_from_cart", token: getToken(), item_id: itemId },
       });
-      await refreshCart();
+      // Sync in background
+      refreshCart();
     },
     [refreshCart]
   );
 
   const updateQuantity = useCallback(
     async (itemId: string, quantity: number) => {
+      // Optimistic update
+      setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, quantity } : i));
+
       await supabase.functions.invoke("cart-api", {
         body: { action: "update_quantity", token: getToken(), item_id: itemId, quantity },
       });
-      await refreshCart();
+      refreshCart();
     },
     [refreshCart]
   );
 
   const clearCart = useCallback(async () => {
+    setItems([]);
+    setCount(0);
     await supabase.functions.invoke("cart-api", {
       body: { action: "clear_cart", token: getToken() },
     });
-    setItems([]);
-    setCount(0);
   }, []);
 
   return (

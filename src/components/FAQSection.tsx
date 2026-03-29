@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -16,25 +16,46 @@ interface FAQItem {
   answer: string;
 }
 
+const CACHE_KEY = "faq_cache";
+const CACHE_TTL = 5 * 60 * 1000; // 5 min
+
+function readCache(): FAQItem[] | null {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { data, ts } = JSON.parse(raw);
+    if (Date.now() - ts > CACHE_TTL) return null;
+    return data;
+  } catch { return null; }
+}
+
+function writeCache(data: FAQItem[]) {
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
+}
+
 const FAQSection = () => {
-  const [items, setItems] = useState<FAQItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<FAQItem[]>(() => readCache() || []);
+  const [loading, setLoading] = useState(() => !readCache());
+  const fetchedRef = useRef(false);
 
   useEffect(() => {
-    const fetchFAQ = async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke("admin-faq", {
-          body: { action: "get_faq" },
-        });
-        if (!error && data?.success) {
-          setItems(data.items || []);
-        }
-      } catch {
-      } finally {
-        setLoading(false);
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
+    const cached = readCache();
+    if (cached) {
+      setItems(cached);
+      setLoading(false);
+    }
+
+    supabase.functions.invoke("admin-faq", {
+      body: { action: "get_faq" },
+    }).then(({ data, error }) => {
+      if (!error && data?.success) {
+        setItems(data.items || []);
+        writeCache(data.items || []);
       }
-    };
-    fetchFAQ();
+    }).finally(() => setLoading(false));
   }, []);
 
   return (
@@ -42,7 +63,7 @@ const FAQSection = () => {
       <h2 className="font-display text-2xl font-bold neon-text mb-6">
         Questions fréquentes
       </h2>
-      {loading ? (
+      {loading && items.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : items.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Aucune question pour le moment</p>
