@@ -208,8 +208,8 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </span>
       </div>
 
-      {/* MEET-UP warning banner */}
-      {hasMeetup && (
+      {/* MEET-UP warning banner — hidden if user is already verified */}
+      {hasMeetup && !isVerified && (
         <div className="mx-4 mt-3 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 space-y-2">
           <div className="flex items-start gap-2">
             <AlertTriangle size={18} className="text-yellow-400 shrink-0 mt-0.5" />
@@ -235,6 +235,14 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
               </Button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Verified banner */}
+      {hasMeetup && isVerified && (
+        <div className="mx-4 mt-3 p-3 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center gap-2">
+          <ShieldCheck size={18} className="text-green-400 shrink-0" />
+          <p className="text-sm text-green-400 font-semibold">Identité vérifiée ✓</p>
         </div>
       )}
 
