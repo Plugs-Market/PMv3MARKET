@@ -226,10 +226,10 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 <div key={u.id} className="p-4 rounded-xl bg-card card-neon-border">
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{u.username}</p>
+                      <p className="font-semibold text-foreground truncate">{isDemoAdmin ? maskText(u.username) : u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${u.telegram_id}` : ""}
+                        {u.telegram_id ? ` • TG: ${isDemoAdmin ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide shrink-0 ml-2">{u.grade}</span>
