@@ -205,8 +205,8 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{chatOrder.username}</p>
-            <p className="text-xs text-muted-foreground">Commande #{chatOrder.id.slice(0, 8)}</p>
+            <p className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(chatOrder.username) : chatOrder.username}</p>
+            <p className="text-xs text-muted-foreground">Commande #{isDemoAdmin ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
           </div>
           {!isReadOnly && (
             <Select
