@@ -55,6 +55,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
   const [reordering, setReordering] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
