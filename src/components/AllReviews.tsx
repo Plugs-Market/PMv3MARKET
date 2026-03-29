@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Star, User, EyeOff, Package } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +13,23 @@ interface ReviewWithProduct {
   product_id: string;
   product_name: string;
   product_image: string | null;
+}
+
+const CACHE_KEY = "all_reviews_cache";
+const CACHE_TTL = 3 * 60 * 1000; // 3 min
+
+function readCache(): ReviewWithProduct[] | null {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { data, ts } = JSON.parse(raw);
+    if (Date.now() - ts > CACHE_TTL) return null;
+    return data;
+  } catch { return null; }
+}
+
+function writeCache(data: ReviewWithProduct[]) {
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
 }
 
 function StarRating({ value }: { value: number }) {
@@ -43,24 +60,30 @@ function timeAgo(dateStr: string) {
 }
 
 export default function AllReviews() {
-  const [reviews, setReviews] = useState<ReviewWithProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [reviews, setReviews] = useState<ReviewWithProduct[]>(() => readCache() || []);
+  const [loading, setLoading] = useState(() => !readCache());
   const navigate = useNavigate();
+  const fetchedRef = useRef(false);
 
   useEffect(() => {
-    const fetch = async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke("product-reviews", {
-          body: { action: "get_all_reviews" },
-        });
-        if (!error && data?.success) {
-          setReviews(data.reviews);
-        }
-      } catch {} finally {
-        setLoading(false);
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
+    const cached = readCache();
+    if (cached) {
+      setReviews(cached);
+      setLoading(false);
+    }
+
+    // Always fetch fresh in background
+    supabase.functions.invoke("product-reviews", {
+      body: { action: "get_all_reviews" },
+    }).then(({ data, error }) => {
+      if (!error && data?.success) {
+        setReviews(data.reviews);
+        writeCache(data.reviews);
       }
-    };
-    fetch();
+    }).finally(() => setLoading(false));
   }, []);
 
   const avgRating = reviews.length > 0
@@ -83,7 +106,7 @@ export default function AllReviews() {
         )}
       </div>
 
-      {loading ? (
+      {loading && reviews.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : reviews.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Aucun avis pour le moment</p>
