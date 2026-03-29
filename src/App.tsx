@@ -13,6 +13,7 @@ import CartPage from "./pages/CartPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import TermsPage from "./pages/TermsPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
+import FeaturesPage from "./pages/FeaturesPage.tsx";
 
 const queryClient = new QueryClient();
 
