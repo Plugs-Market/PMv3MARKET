@@ -169,6 +169,30 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
           )}
         </div>
 
+        {/* Verified toggle bar */}
+        {!isReadOnly && (
+          <div className="px-3 py-2 border-b border-border flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs">
+              {selectedTicket.is_verified ? (
+                <ShieldCheck size={14} className="text-green-400" />
+              ) : (
+                <ShieldOff size={14} className="text-muted-foreground" />
+              )}
+              <span className={selectedTicket.is_verified ? "text-green-400 font-semibold" : "text-muted-foreground"}>
+                {selectedTicket.is_verified ? "Client vérifié" : "Client non vérifié"}
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-7 text-xs gap-1 ${selectedTicket.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
+              onClick={() => toggleVerified(selectedTicket.user_id, selectedTicket.is_verified)}
+            >
+              {selectedTicket.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
+            </Button>
+          </div>
+        )}
+
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
           {messages.length === 0 && (
