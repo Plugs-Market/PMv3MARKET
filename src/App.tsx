@@ -43,6 +43,7 @@ const App = () => (
           </TooltipProvider>
         </CartProvider>
       </AuthProvider>
+      </SiteMetaLoader>
     </QueryClientProvider>
   </AppErrorBoundary>
 );
