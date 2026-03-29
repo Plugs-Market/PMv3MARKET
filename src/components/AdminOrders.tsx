@@ -59,7 +59,15 @@ const getStatusStyle = (status: string) =>
 const getStatusLabel = (status: string) =>
   STATUS_OPTIONS.find((s) => s.value === status)?.label || status;
 
+const maskText = (text: string) => {
+  if (text.length <= 2) return "••••";
+  return text[0] + "•".repeat(Math.min(text.length - 2, 6)) + text[text.length - 1];
+};
+const maskId = (id: string) => id.slice(0, 3) + "••••";
+
 const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+  const { user } = useAuth();
+  const isDemoAdmin = user?.grade === "Demo Admin";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
