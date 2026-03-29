@@ -13,6 +13,7 @@ interface Ticket {
   user_id: string;
   username: string;
   status: string;
+  is_verified: boolean;
   message_count: number;
   created_at: string;
   updated_at: string;
