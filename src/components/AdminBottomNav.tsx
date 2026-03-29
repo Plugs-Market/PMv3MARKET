@@ -1,6 +1,6 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, CreditCard, MessageCircle, BarChart3, LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, Wallet, MessageCircle, BarChart3, LucideIcon } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "btcpay" | "tickets" | "stats";
+export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "wallet" | "tickets" | "stats";
 
 interface AdminBottomNavProps {
   activeTab: AdminTab;
