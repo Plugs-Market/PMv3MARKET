@@ -28,7 +28,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
-      {activeTab === "users" && <AdminUsersList isReadOnly={isReadOnly} />}
+      {activeTab === "users" && <AdminUsersList isReadOnly={isReadOnly} onBack={() => setActiveTab("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}

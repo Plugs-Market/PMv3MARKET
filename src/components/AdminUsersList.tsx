@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,7 +57,7 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
-const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminUsersList = ({ isReadOnly = false, onBack }: { isReadOnly?: boolean; onBack?: () => void }) => {
   const { user } = useAuth();
   const isDemoAdmin = user?.grade === "Demo Admin";
 
@@ -189,6 +189,11 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
+        {onBack && (
+          <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft size={20} />
+          </button>
+        )}
         <Users className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs</h2>
       </div>
