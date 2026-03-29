@@ -260,6 +260,22 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, invoice: pending });
     }
 
+    // CANCEL INVOICE
+    if (action === "cancel_invoice") {
+      const user = await validateUser(supabase, session_token);
+      if (!user) return jsonRes({ success: false, error: "Non autorisé" }, 401);
+
+      const invoiceId = body.invoice_id;
+      if (!invoiceId) return jsonRes({ success: false, error: "invoice_id requis" });
+
+      const { data: inv } = await supabase.from("invoices").select("id, status").eq("id", invoiceId).eq("user_id", user.id).maybeSingle();
+      if (!inv) return jsonRes({ success: false, error: "Facture introuvable" });
+      if (inv.status === "confirmed") return jsonRes({ success: false, error: "Facture déjà confirmée" });
+
+      await supabase.from("invoices").update({ status: "cancelled" }).eq("id", inv.id);
+      return jsonRes({ success: true });
+    }
+
     // LIST USER INVOICES
     if (action === "list_invoices") {
       const user = await validateUser(supabase, session_token);
