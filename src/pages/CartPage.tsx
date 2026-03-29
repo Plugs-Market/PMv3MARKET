@@ -88,7 +88,7 @@ const CartPage = () => {
         } catch {}
       }
       refreshCart();
-      window.dispatchEvent(new Event("focus"));
+      navigate("/orders");
     } catch {
       toast.error("Erreur de connexion");
     } finally {
