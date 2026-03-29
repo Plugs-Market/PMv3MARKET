@@ -328,7 +328,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
         </div>
 
         {!isReadOnly && ticket.status !== "closed" ? (
-          <div className="px-3 py-3 border-t border-border flex gap-2">
+          <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
             <Input
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
@@ -342,7 +342,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
             </Button>
           </div>
         ) : ticket.status === "closed" ? (
-          <div className="px-3 py-3 border-t border-border text-center">
+          <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border text-center">
             <p className="text-sm text-muted-foreground">Ticket fermé</p>
           </div>
         ) : null}
