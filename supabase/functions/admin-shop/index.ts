@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
     }
 
     // Allow list_orders for Demo Admin (read-only)
-    const READ_ACTIONS = ["list_orders"];
+    const READ_ACTIONS = ["list_orders", "list_shipping"];
     
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
@@ -613,6 +613,64 @@ Deno.serve(async (req) => {
       }
       for (let i = 0; i < subcategory_ids.length; i++) {
         await supabase.from("subcategories").update({ sort_order: i }).eq("id", subcategory_ids[i]);
+      }
+      return okResponse();
+    }
+
+    // --- SHIPPING METHODS ---
+    if (action === "list_shipping") {
+      const { data, error } = await supabase.from("shipping_methods").select("*").order("sort_order");
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, shipping_methods: data }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "add_shipping") {
+      const { title, description, price, delivery_time } = body;
+      if (!title?.trim()) return errResponse("Titre requis");
+      const { data: maxOrder } = await supabase.from("shipping_methods").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { error } = await supabase.from("shipping_methods").insert({
+        title: title.trim(),
+        description: (description || "").trim(),
+        price: price || 0,
+        delivery_time: (delivery_time || "").trim(),
+        sort_order: (maxOrder?.sort_order ?? 0) + 1,
+      });
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "update_shipping") {
+      const { id, title, description, price, delivery_time, is_active } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, unknown> = {};
+      if (title !== undefined) updates.title = title.trim();
+      if (description !== undefined) updates.description = description.trim();
+      if (price !== undefined) updates.price = price;
+      if (delivery_time !== undefined) updates.delivery_time = delivery_time.trim();
+      if (is_active !== undefined) updates.is_active = is_active;
+      if (Object.keys(updates).length > 0) {
+        const { error } = await supabase.from("shipping_methods").update(updates).eq("id", id);
+        if (error) throw error;
+      }
+      return okResponse();
+    }
+
+    if (action === "delete_shipping") {
+      const { id } = body;
+      if (!id) return errResponse("ID manquant");
+      const { error } = await supabase.from("shipping_methods").delete().eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "reorder_shipping") {
+      const { shipping_ids } = body;
+      if (!Array.isArray(shipping_ids) || shipping_ids.length === 0) return errResponse("shipping_ids requis");
+      for (let i = 0; i < shipping_ids.length; i++) {
+        await supabase.from("shipping_methods").update({ sort_order: i }).eq("id", shipping_ids[i]);
       }
       return okResponse();
     }
