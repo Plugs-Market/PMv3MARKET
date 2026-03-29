@@ -21,7 +21,7 @@ interface WalletSecrets {
   address: string;
 }
 
-const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack: () => void; isReadOnly?: boolean; embedded?: boolean }) => {
   const { user } = useAuth();
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [secrets, setSecrets] = useState<WalletSecrets | null>(null);
