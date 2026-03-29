@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { CartProvider } from "@/hooks/useCart";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
+import { useSiteMeta } from "@/hooks/useSiteMeta";
 import Index from "./pages/Index.tsx";
 import ProductPage from "./pages/ProductPage.tsx";
 import CartPage from "./pages/CartPage.tsx";
@@ -15,9 +16,15 @@ import PrivacyPage from "./pages/PrivacyPage.tsx";
 
 const queryClient = new QueryClient();
 
+const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
+  useSiteMeta();
+  return <>{children}</>;
+};
+
 const App = () => (
   <AppErrorBoundary>
     <QueryClientProvider client={queryClient}>
+      <SiteMetaLoader>
       <AuthProvider>
         <CartProvider>
           <TooltipProvider>
@@ -36,6 +43,7 @@ const App = () => (
           </TooltipProvider>
         </CartProvider>
       </AuthProvider>
+      </SiteMetaLoader>
     </QueryClientProvider>
   </AppErrorBoundary>
 );

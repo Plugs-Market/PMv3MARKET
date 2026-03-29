@@ -9,29 +9,9 @@ const HeroBanner = () => {
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
-        const t = data.settings.site_title || "PLUGS MARKET";
-        const s = data.settings.site_slogan || "DEMO TESTING APP";
-        setTitle(t);
-        setSlogan(s);
+        setTitle(data.settings.site_title || "PLUGS MARKET");
+        setSlogan(data.settings.site_slogan || "DEMO TESTING APP");
         setBannerUrl(data.settings.banner_url || null);
-
-        // Update document title & OG meta dynamically
-        document.title = t;
-        const setMeta = (attr: string, key: string, content: string) => {
-          let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
-          if (el) el.content = content;
-        };
-        setMeta("property", "og:title", t);
-        setMeta("name", "twitter:title", t);
-        setMeta("name", "description", `${t} — ${s}`);
-        setMeta("property", "og:description", `${t} — ${s}`);
-        setMeta("name", "twitter:description", `${t} — ${s}`);
-
-        // Update OG image to banner if available
-        if (data.settings.banner_url) {
-          setMeta("property", "og:image", data.settings.banner_url);
-          setMeta("name", "twitter:image", data.settings.banner_url);
-        }
       }
     });
   }, []);
