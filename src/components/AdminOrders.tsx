@@ -84,6 +84,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [updatingTicketStatus, setUpdatingTicketStatus] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
