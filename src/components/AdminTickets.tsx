@@ -116,6 +116,21 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     }
   };
 
+  const toggleVerified = async (userId: string, currentVerified: boolean) => {
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "toggle_verified", session_token: token, user_id: userId, verified: !currentVerified },
+      });
+      if (data?.success) {
+        toast.success(!currentVerified ? "Client vérifié ✅" : "Vérification retirée");
+        setTickets((prev) => prev.map((t) => t.user_id === userId ? { ...t, is_verified: !currentVerified } : t));
+        if (selectedTicket?.user_id === userId) setSelectedTicket({ ...selectedTicket, is_verified: !currentVerified });
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    }
+  };
+
   // Chat view
   if (selectedTicket) {
     return (
