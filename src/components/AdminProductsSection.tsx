@@ -579,7 +579,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       </Dialog>
 
       <div className="space-y-2" ref={listRef}>
-        {displayProducts.map((p, i) => (
+        {filteredProducts.map((p, i) => (
           <div
             key={p.id}
             data-drag-item
