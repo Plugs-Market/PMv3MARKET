@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id } = await req.json();
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id } = await req.json();
 
     const user = await validateUser(supabase, token);
     if (!user) {
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from("products")
-          .select("id, name, image_url")
+          .select("id, name, image_url, product_type")
           .in("id", productIds);
         for (const p of products || []) {
           productsMap[p.id] = p;
@@ -140,6 +140,7 @@ Deno.serve(async (req) => {
             variant_label: variantLabel,
             product_name: productName,
             product_image: product?.image_url || null,
+            product_type: product?.product_type || "MEET-UP",
           };
         })
       );
@@ -269,7 +270,47 @@ Deno.serve(async (req) => {
         });
       }
 
-      const total = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
+      // Check if any product is postal type
+      const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
+      let productsMap: Record<string, any> = {};
+      if (productIds.length > 0) {
+        const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
+        for (const p of products || []) {
+          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; } 
+          catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
+        }
+      }
+
+      const hasPostal = cartItems.some((i: any) => {
+        const pt = productsMap[i.product_id]?.product_type;
+        return pt && pt !== "MEET-UP";
+      });
+
+      let shippingCost = 0;
+      let shippingMethodTitle = "";
+      if (hasPostal) {
+        if (!shipping_method_id) {
+          return new Response(JSON.stringify({ success: false, error: "Méthode d'envoi requise" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: sm } = await supabase
+          .from("shipping_methods")
+          .select("id, title, price, is_active")
+          .eq("id", shipping_method_id)
+          .eq("is_active", true)
+          .maybeSingle();
+        if (!sm) {
+          return new Response(JSON.stringify({ success: false, error: "Méthode d'envoi invalide" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        shippingCost = Number(sm.price);
+        shippingMethodTitle = sm.title;
+      }
+
+      const itemsTotal = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
+      const total = itemsTotal + shippingCost;
 
       // Check balance
       const { data: userData } = await supabase
@@ -300,16 +341,6 @@ Deno.serve(async (req) => {
         .single();
       if (orderErr) throw orderErr;
 
-      // Resolve product names for order items
-      const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
-      let productsMap: Record<string, string> = {};
-      if (productIds.length > 0) {
-        const { data: products } = await supabase.from("products").select("id, name").in("id", productIds);
-        for (const p of products || []) {
-          try { productsMap[p.id] = await decryptAES(p.name); } catch { productsMap[p.id] = p.name; }
-        }
-      }
-
       // Create order items
       const orderItems = await Promise.all(cartItems.map(async (item: any) => {
         let variantLabel = item.variant_label;
@@ -317,12 +348,24 @@ Deno.serve(async (req) => {
         return {
           order_id: order.id,
           product_id: item.product_id,
-          product_name: productsMap[item.product_id] || "Produit",
+          product_name: productsMap[item.product_id]?.name || "Produit",
           variant_label: variantLabel,
           quantity: item.quantity,
           price: item.price,
         };
       }));
+
+      // Add shipping as an order item if applicable
+      if (shippingCost > 0) {
+        orderItems.push({
+          order_id: order.id,
+          product_id: "00000000-0000-0000-0000-000000000000",
+          product_name: `Livraison: ${shippingMethodTitle}`,
+          variant_label: null,
+          quantity: 1,
+          price: shippingCost,
+        });
+      }
 
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
