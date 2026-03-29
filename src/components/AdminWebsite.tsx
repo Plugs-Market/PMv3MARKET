@@ -272,19 +272,34 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
             </p>
           </div>
 
-          {/* Telegram shortcut */}
-          <button
-            onClick={() => onNavigate?.("telegram")}
-            className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
-          >
-            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-              <Bot size={20} className="text-primary" />
-            </div>
-            <div>
-              <span className="text-sm font-semibold text-foreground">Telegram</span>
-              <p className="text-xs text-muted-foreground">Configurer le bot Telegram</p>
-            </div>
-          </button>
+          {/* Shortcuts */}
+          <div className="space-y-3">
+            <button
+              onClick={() => onNavigate?.("faq")}
+              className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
+            >
+              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                <HelpCircle size={20} className="text-primary" />
+              </div>
+              <div>
+                <span className="text-sm font-semibold text-foreground">Infos & FAQ</span>
+                <p className="text-xs text-muted-foreground">Gérer les questions fréquentes</p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => onNavigate?.("telegram")}
+              className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
+            >
+              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                <Bot size={20} className="text-primary" />
+              </div>
+              <div>
+                <span className="text-sm font-semibold text-foreground">Telegram</span>
+                <p className="text-xs text-muted-foreground">Configurer le bot Telegram</p>
+              </div>
+            </button>
+          </div>
 
           {!isReadOnly && (
             <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
