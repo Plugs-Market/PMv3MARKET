@@ -166,8 +166,26 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
       setLoadingTxs(false);
     }
   };
+  const handleListSiteInvoices = async () => {
+    setLoadingSiteInvoices(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "list_site_invoices", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        setSiteInvoices(data.invoices || []);
+        setShowSiteInvoices(true);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setLoadingSiteInvoices(false);
+    }
+  };
 
-  const formatDate = (ts: number | null) => {
+
     if (!ts) return "En attente...";
     return new Date(ts * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
