@@ -140,6 +140,7 @@ Deno.serve(async (req) => {
             variant_label: variantLabel,
             product_name: productName,
             product_image: product?.image_url || null,
+            product_type: product?.product_type || "MEET-UP",
           };
         })
       );
