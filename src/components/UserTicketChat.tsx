@@ -170,13 +170,13 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     if (content.startsWith("[IMAGE]")) {
       const url = content.slice(7);
       return (
-        <a href={url} target="_blank" rel="noopener noreferrer">
+        <button onClick={() => setLightboxUrl(url)} className="block">
           <img
             src={url}
             alt="Pièce jointe"
             className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1"
           />
-        </a>
+        </button>
       );
     }
     return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
