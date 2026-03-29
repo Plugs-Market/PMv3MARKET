@@ -156,7 +156,13 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </DialogDescription>
         </DialogHeader>
 
-        {step === "select" && (
+        {loadingPending && step === "select" && (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="animate-spin text-primary" size={24} />
+          </div>
+        )}
+
+        {!loadingPending && step === "select" && (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2">
               {AMOUNTS.map((a) => (
