@@ -349,8 +349,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 {expandedOrder === order.id && (
                   <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs text-muted-foreground">ID: {order.id.slice(0, 8)}...</p>
-                    </div>
+                      <p className="text-xs text-muted-foreground">ID: {isDemoAdmin ? maskId(order.id) : order.id.slice(0, 8)}...</p>
 
                     {!isReadOnly && (
                       <div className="flex items-center gap-2">
