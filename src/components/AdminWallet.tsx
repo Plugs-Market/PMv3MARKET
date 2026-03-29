@@ -144,6 +144,38 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
     }
   };
 
+  const handleListTransactions = async () => {
+    setLoadingTxs(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "list_transactions", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        setTransactions(data.transactions || []);
+        setTipHeight(data.tip_height || 0);
+        setShowTransactions(true);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setLoadingTxs(false);
+    }
+  };
+
+  const formatDate = (ts: number | null) => {
+    if (!ts) return "En attente...";
+    return new Date(ts * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
+  const getConfirmationBadge = (confirmations: number, confirmed: boolean) => {
+    if (!confirmed) return <Badge variant="outline" className="text-yellow-400 border-yellow-400/30 bg-yellow-400/10 text-[10px]">Non confirmé</Badge>;
+    if (confirmations < 3) return <Badge variant="outline" className="text-orange-400 border-orange-400/30 bg-orange-400/10 text-[10px]">{confirmations} conf.</Badge>;
+    if (confirmations < 6) return <Badge variant="outline" className="text-blue-400 border-blue-400/30 bg-blue-400/10 text-[10px]">{confirmations} conf.</Badge>;
+    return <Badge variant="outline" className="text-green-400 border-green-400/30 bg-green-400/10 text-[10px]">{confirmations}+ conf. ✓</Badge>;
+  };
+
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     setCopied(label);
