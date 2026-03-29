@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminFAQ from "@/components/AdminFAQ";
+import AdminTelegram from "@/components/AdminTelegram";
 
 interface AdminWebsiteProps {
   onBack: () => void;
@@ -12,7 +14,10 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
+type WebsiteSection = "site" | "faq" | "telegram";
+
 const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
+  const [activeSection, setActiveSection] = useState<WebsiteSection>("site");
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
