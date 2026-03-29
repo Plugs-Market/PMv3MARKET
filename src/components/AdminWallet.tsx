@@ -1,0 +1,365 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus } from "lucide-react";
+import { toast } from "sonner";
+
+interface WalletInfo {
+  address: string;
+  public_key: string;
+  has_seed: boolean;
+  created_at: string;
+}
+
+interface WalletSecrets {
+  mnemonic: string;
+  private_key: string;
+  public_key: string;
+  address: string;
+}
+
+const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+  const { user } = useAuth();
+  const [wallet, setWallet] = useState<WalletInfo | null>(null);
+  const [secrets, setSecrets] = useState<WalletSecrets | null>(null);
+  const [newWalletSecrets, setNewWalletSecrets] = useState<WalletSecrets | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [showSecrets, setShowSecrets] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const getToken = () => localStorage.getItem("plugs_market_token");
+
+  const fetchWallet = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "get_wallet", session_token: getToken() },
+      });
+      if (!error && data?.success) {
+        setWallet(data.wallet);
+      }
+    } catch {
+      toast.error("Erreur de chargement");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchWallet(); }, []);
+
+  const handleGenerate = async () => {
+    setGenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "generate_wallet", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur de génération");
+      } else {
+        setNewWalletSecrets(data.wallet);
+        toast.success("Wallet Bitcoin créé !");
+        await fetchWallet();
+      }
+    } catch {
+      toast.error("Erreur de génération");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleReveal = async () => {
+    setRevealing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "reveal_seed", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        setSecrets(data.secrets);
+        setShowSecrets(true);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setRevealing(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "delete_wallet", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        toast.success("Wallet supprimé");
+        setWallet(null);
+        setSecrets(null);
+        setNewWalletSecrets(null);
+        setShowSecrets(false);
+        setConfirmDelete(false);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(label);
+    toast.success(`${label} copié`);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const CopyButton = ({ text, label }: { text: string; label: string }) => (
+    <button onClick={() => copyToClipboard(text, label)} className="ml-2 text-muted-foreground hover:text-primary transition-colors">
+      {copied === label ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}
+    </button>
+  );
+
+  const SecretField = ({ label, value }: { label: string; value: string }) => (
+    <div className="p-3 rounded-lg bg-background/50 border border-border">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{label}</span>
+        <CopyButton text={value} label={label} />
+      </div>
+      <p className="text-xs font-mono text-foreground break-all leading-relaxed">{value}</p>
+    </div>
+  );
+
+  if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Wallet className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Bitcoin Wallet</h2>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="animate-spin text-primary" size={24} />
+        </div>
+      ) : !wallet ? (
+        <div className="space-y-6">
+          {/* No wallet - show creation */}
+          {newWalletSecrets ? (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 flex gap-3">
+                <AlertTriangle size={20} className="text-yellow-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-yellow-400">⚠️ SAUVEGARDEZ CES INFORMATIONS MAINTENANT</p>
+                  <p className="text-xs text-yellow-400/80 mt-1">La phrase de récupération et la clé privée ne seront plus affichées automatiquement. Notez-les dans un endroit sûr et hors ligne.</p>
+                </div>
+              </div>
+              <SecretField label="Phrase de récupération (24 mots)" value={newWalletSecrets.mnemonic} />
+              <SecretField label="Clé privée (hex)" value={newWalletSecrets.private_key} />
+              <SecretField label="Clé publique" value={newWalletSecrets.public_key} />
+              <SecretField label="Adresse Bitcoin (SegWit)" value={newWalletSecrets.address} />
+              <Button onClick={() => setNewWalletSecrets(null)} className="w-full">J'ai sauvegardé mes clés</Button>
+            </div>
+          ) : (
+            <div className="text-center py-8 space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-primary/20 flex items-center justify-center mx-auto">
+                <Wallet size={32} className="text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">Aucun wallet configuré</p>
+                <p className="text-xs text-muted-foreground mt-1">Créez un portefeuille Bitcoin HD (BIP84 SegWit) pour recevoir et envoyer des paiements.</p>
+              </div>
+              {!isReadOnly && (
+                <Button onClick={handleGenerate} disabled={generating} className="w-full">
+                  {generating ? <Loader2 className="animate-spin mr-2" size={16} /> : <Plus size={16} className="mr-2" />}
+                  Créer un nouveau wallet
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Tutorial always visible */}
+          <TutorialSection showTutorial={showTutorial} setShowTutorial={setShowTutorial} />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Wallet info */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+              <span className="text-sm font-semibold text-green-400">Wallet actif</span>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Adresse Bitcoin</span>
+              <div className="flex items-center gap-1 mt-1">
+                <p className="text-sm font-mono text-foreground break-all">{wallet.address}</p>
+                <CopyButton text={wallet.address} label="Adresse" />
+              </div>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground uppercase tracking-wide">Clé publique</span>
+              <div className="flex items-center gap-1 mt-1">
+                <p className="text-xs font-mono text-muted-foreground break-all">{wallet.public_key}</p>
+                <CopyButton text={wallet.public_key} label="Clé publique" />
+              </div>
+            </div>
+          </div>
+
+          {/* Reveal secrets */}
+          {showSecrets && secrets ? (
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 flex gap-2">
+                <AlertTriangle size={16} className="text-destructive shrink-0 mt-0.5" />
+                <p className="text-xs text-destructive">Ne partagez jamais ces informations. Quiconque y accède peut voler vos fonds.</p>
+              </div>
+              <SecretField label="Phrase de récupération (24 mots)" value={secrets.mnemonic} />
+              <SecretField label="Clé privée (hex)" value={secrets.private_key} />
+              <Button variant="outline" onClick={() => { setShowSecrets(false); setSecrets(null); }} className="w-full">
+                <EyeOff size={16} className="mr-2" />
+                Masquer les secrets
+              </Button>
+            </div>
+          ) : (
+            !isReadOnly && (
+              <Button variant="outline" onClick={handleReveal} disabled={revealing} className="w-full">
+                {revealing ? <Loader2 className="animate-spin mr-2" size={16} /> : <Eye size={16} className="mr-2" />}
+                Afficher la seed & clé privée
+              </Button>
+            )
+          )}
+
+          {/* Delete */}
+          {!isReadOnly && (
+            confirmDelete ? (
+              <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 space-y-3">
+                <p className="text-sm text-destructive font-semibold">⚠️ Êtes-vous sûr ?</p>
+                <p className="text-xs text-destructive/80">Cette action est irréversible. Assurez-vous d'avoir sauvegardé votre phrase de récupération.</p>
+                <div className="flex gap-2">
+                  <Button variant="destructive" onClick={handleDelete} disabled={deleting} className="flex-1">
+                    {deleting ? <Loader2 className="animate-spin mr-2" size={16} /> : <Trash2 size={16} className="mr-2" />}
+                    Confirmer
+                  </Button>
+                  <Button variant="outline" onClick={() => setConfirmDelete(false)} className="flex-1">Annuler</Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="destructive" onClick={() => setConfirmDelete(true)} className="w-full">
+                <Trash2 size={16} className="mr-2" />
+                Supprimer le wallet
+              </Button>
+            )
+          )}
+
+          {/* Tutorial */}
+          <TutorialSection showTutorial={showTutorial} setShowTutorial={setShowTutorial} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: boolean; setShowTutorial: (v: boolean) => void }) => (
+  <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+    <button
+      onClick={() => setShowTutorial(!showTutorial)}
+      className="w-full p-4 flex items-center justify-between text-left"
+    >
+      <div className="flex items-center gap-3">
+        <BookOpen size={18} className="text-primary" />
+        <span className="text-sm font-semibold text-foreground">Tutoriel : connecter votre wallet</span>
+      </div>
+      {showTutorial ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
+    </button>
+
+    {showTutorial && (
+      <div className="px-4 pb-4 space-y-4 text-xs text-muted-foreground leading-relaxed">
+        <div className="space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">📱 1. Electrum (Desktop & Mobile)</h4>
+          <p>Electrum est le wallet Bitcoin le plus utilisé et supporte l'import de seed BIP39.</p>
+          <ol className="list-decimal ml-4 space-y-1">
+            <li>Téléchargez <span className="text-primary font-medium">Electrum</span> depuis <span className="font-mono text-primary">electrum.org</span></li>
+            <li>Cliquez sur <strong>"Restaurer un portefeuille"</strong></li>
+            <li>Choisissez <strong>"J'ai déjà une graine"</strong></li>
+            <li>Collez votre <strong>phrase de récupération (24 mots)</strong></li>
+            <li>Cliquez sur <strong>"Options"</strong> → cochez <strong>"BIP39 seed"</strong></li>
+            <li>Sélectionnez le chemin de dérivation : <span className="font-mono bg-background/50 px-1 rounded">m/84'/0'/0'</span> (Native SegWit)</li>
+            <li>Votre wallet est restauré avec toutes les transactions !</li>
+          </ol>
+        </div>
+
+        <div className="border-t border-border pt-4 space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">💚 2. Blockstream Green (Mobile)</h4>
+          <p>Application mobile simple et sécurisée pour gérer vos Bitcoin.</p>
+          <ol className="list-decimal ml-4 space-y-1">
+            <li>Installez <span className="text-primary font-medium">Blockstream Green</span> (iOS/Android)</li>
+            <li>Cliquez sur <strong>"Restaurer un portefeuille"</strong></li>
+            <li>Entrez les <strong>24 mots</strong> de votre phrase de récupération</li>
+            <li>Sélectionnez <strong>"SegWit natif (bech32)"</strong></li>
+            <li>Le wallet se synchronise automatiquement</li>
+          </ol>
+        </div>
+
+        <div className="border-t border-border pt-4 space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">🔵 3. BlueWallet (Mobile)</h4>
+          <p>Wallet Bitcoin open-source populaire sur mobile.</p>
+          <ol className="list-decimal ml-4 space-y-1">
+            <li>Installez <span className="text-primary font-medium">BlueWallet</span> (iOS/Android)</li>
+            <li>Appuyez sur <strong>"Ajouter maintenant"</strong> → <strong>"Importer un portefeuille"</strong></li>
+            <li>Collez les <strong>24 mots</strong> de la phrase de récupération</li>
+            <li>BlueWallet détecte automatiquement le format SegWit</li>
+          </ol>
+        </div>
+
+        <div className="border-t border-border pt-4 space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">🟠 4. Sparrow Wallet (Desktop avancé)</h4>
+          <p>Pour les utilisateurs avancés qui souhaitent un contrôle total.</p>
+          <ol className="list-decimal ml-4 space-y-1">
+            <li>Téléchargez <span className="text-primary font-medium">Sparrow</span> depuis <span className="font-mono text-primary">sparrowwallet.com</span></li>
+            <li>Menu <strong>"File → New Wallet"</strong></li>
+            <li>Choisissez <strong>"Mnemonic Words"</strong> → sélectionnez <strong>"Use 24 Words"</strong></li>
+            <li>Entrez votre phrase de récupération</li>
+            <li>Vérifiez que le <strong>Script Type</strong> est <strong>"Native SegWit (P2WPKH)"</strong></li>
+            <li>Le chemin de dérivation doit être : <span className="font-mono bg-background/50 px-1 rounded">m/84'/0'/0'</span></li>
+            <li>Cliquez sur <strong>"Apply"</strong> pour finaliser</li>
+          </ol>
+        </div>
+
+        <div className="border-t border-border pt-4 space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">⚙️ 5. Import via clé privée (WIF)</h4>
+          <p>Certains wallets permettent l'import direct de la clé privée :</p>
+          <ol className="list-decimal ml-4 space-y-1">
+            <li>Récupérez votre <strong>clé privée hexadécimale</strong> via le bouton "Afficher"</li>
+            <li>Utilisez un outil de conversion pour obtenir le format <strong>WIF</strong></li>
+            <li>Dans Electrum : <strong>"Restaurer" → "Importer des clés privées"</strong></li>
+            <li>Collez la clé privée WIF</li>
+          </ol>
+        </div>
+
+        <div className="border-t border-border pt-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+          <p className="text-xs text-destructive font-semibold">🔒 Règles de sécurité essentielles :</p>
+          <ul className="list-disc ml-4 mt-2 space-y-1 text-destructive/80">
+            <li>Ne partagez <strong>JAMAIS</strong> votre phrase de récupération ou clé privée</li>
+            <li>Sauvegardez la phrase sur papier, <strong>hors ligne</strong></li>
+            <li>Vérifiez toujours l'URL des sites de wallet pour éviter le phishing</li>
+            <li>Utilisez un <strong>hardware wallet</strong> (Ledger, Trezor) pour les gros montants</li>
+            <li>Le chemin de dérivation de ce wallet est <span className="font-mono">m/84'/0'/0'/0/0</span> (BIP84 SegWit natif)</li>
+          </ul>
+        </div>
+      </div>
+    )}
+  </div>
+);
+
+export default AdminWallet;

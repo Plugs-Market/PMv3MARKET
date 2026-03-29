@@ -50,6 +50,36 @@ export type Database = {
         }
         Relationships: []
       }
+      bitcoin_wallet: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: number
+          private_key_encrypted: string | null
+          public_key: string | null
+          seed_encrypted: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       btcpay_config: {
         Row: {
           api_key_encrypted: string | null
