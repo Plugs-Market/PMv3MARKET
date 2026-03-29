@@ -17,9 +17,10 @@ interface FAQItem {
 interface AdminFAQProps {
   onBack: () => void;
   isReadOnly?: boolean;
+  embedded?: boolean;
 }
 
-const AdminFAQ = ({ onBack, isReadOnly = false }: AdminFAQProps) => {
+const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProps) => {
   const [items, setItems] = useState<FAQItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
