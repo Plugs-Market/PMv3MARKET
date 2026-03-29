@@ -382,6 +382,23 @@ Deno.serve(async (req) => {
       return json({ success: true, image_url: imageUrl });
     }
 
+    // === ADMIN: Toggle user verified status ===
+    if (action === "toggle_verified") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
+
+      const { user_id, verified } = body;
+      if (!user_id || typeof verified !== "boolean") return json({ success: false, error: "Paramètres manquants" });
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ is_verified: verified })
+        .eq("id", user_id);
+
+      if (error) throw error;
+      return json({ success: true });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ success: false, error: (e as Error).message }, 500);
