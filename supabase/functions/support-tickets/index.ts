@@ -309,7 +309,8 @@ Deno.serve(async (req) => {
 
       const enriched = (tickets || []).map((t: any) => ({
         ...t,
-        username: usersMap[t.user_id] || "Inconnu",
+        username: usersMap[t.user_id]?.username || "Inconnu",
+        is_verified: usersMap[t.user_id]?.is_verified || false,
         message_count: msgCountMap[t.id] || 0,
       }));
 
