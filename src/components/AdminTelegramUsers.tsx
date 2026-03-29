@@ -40,6 +40,16 @@ const BAN_DURATIONS = [
   { value: "permanent", label: "Permanent" },
 ];
 
+const maskText = (text: string) => {
+  if (text.length <= 2) return "••••";
+  return text[0] + "•".repeat(Math.min(text.length - 2, 6)) + text[text.length - 1];
+};
+const maskNumber = (n: number) => {
+  const s = String(n);
+  if (s.length <= 2) return "••••";
+  return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
+};
+
 const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersProps) => {
   const [users, setUsers] = useState<TelegramUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,9 +258,9 @@ const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersPr
                 <div className="flex items-start justify-between mb-2">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground truncate flex items-center gap-2">
-                      {u.first_name || ""}
-                      {u.last_name ? ` ${u.last_name}` : ""}
-                      {!u.first_name && !u.last_name ? `Chat ${u.chat_id}` : ""}
+                      {isReadOnly ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}
+                      {u.last_name ? ` ${isReadOnly ? maskText(u.last_name) : u.last_name}` : ""}
+                      {!u.first_name && !u.last_name ? `Chat ${isReadOnly ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                       {u.is_banned && (
                         <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
                           Banni
@@ -258,7 +268,7 @@ const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersPr
                       )}
                     </p>
                     {u.username && (
-                      <p className="text-xs text-primary font-mono">@{u.username}</p>
+                      <p className="text-xs text-primary font-mono">@{isReadOnly ? maskText(u.username) : u.username}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 ml-2">
@@ -286,7 +296,7 @@ const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersPr
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span>
-                    <span className="font-mono">{u.chat_id}</span>
+                    <span className="font-mono">{isReadOnly ? maskNumber(u.chat_id) : u.chat_id}</span>
                   </div>
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span>
