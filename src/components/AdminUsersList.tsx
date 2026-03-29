@@ -368,7 +368,7 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                     )}
 
                     <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
-                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{u.chat_id}</span></div>
+                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{isDemoAdmin ? maskNumber(u.chat_id) : u.chat_id}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span><span>{u.language_code || "—"}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Premier message</span><span>{formatDate(u.first_seen_at)}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
