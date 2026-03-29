@@ -185,7 +185,7 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
     }
   };
 
-
+  const formatDate = (ts: number | null) => {
     if (!ts) return "En attente...";
     return new Date(ts * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
