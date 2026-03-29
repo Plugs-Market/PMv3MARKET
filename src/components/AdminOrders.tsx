@@ -174,6 +174,10 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
   useEffect(() => { fetchOrders(); }, []);
 
   useEffect(() => {
+    onFullScreenChange?.(!!chatOrder?.ticket);
+  }, [chatOrder?.ticket?.id]);
+
+  useEffect(() => {
     if (!chatOrder?.ticket) return;
     fetchMessages(chatOrder.ticket.id);
     const interval = setInterval(() => fetchMessages(chatOrder.ticket!.id), 5000);
