@@ -505,6 +505,83 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
             )
           )}
 
+          {/* Site Invoices */}
+          <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-foreground flex items-center gap-2">
+                <Users size={16} className="text-primary" />
+                Recharges utilisateurs
+              </h4>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleListSiteInvoices}
+                disabled={loadingSiteInvoices}
+              >
+                {loadingSiteInvoices ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                <span className="ml-1">{showSiteInvoices ? "Rafraîchir" : "Charger"}</span>
+              </Button>
+            </div>
+
+            {showSiteInvoices && (
+              siteInvoices.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">Aucune recharge enregistrée</p>
+              ) : (
+                <div className="overflow-x-auto -mx-4 px-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Utilisateur</TableHead>
+                        <TableHead className="text-xs">Montant</TableHead>
+                        <TableHead className="text-xs">BTC</TableHead>
+                        <TableHead className="text-xs">Statut</TableHead>
+                        <TableHead className="text-xs">Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {siteInvoices.map((inv: any) => (
+                        <TableRow key={inv.id}>
+                          <TableCell className="text-xs">
+                            <div>
+                              <span className="font-medium text-foreground">{inv.username}</span>
+                              <br />
+                              <span className="text-muted-foreground text-[10px]">{inv.user_grade}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono font-bold">{parseFloat(inv.amount_eur).toFixed(2)}€</TableCell>
+                          <TableCell className="text-xs font-mono text-primary">{inv.btc_amount}</TableCell>
+                          <TableCell>
+                            {inv.status === "confirmed" && (
+                              <Badge variant="outline" className="text-green-400 border-green-400/30 bg-green-400/10 text-[10px]">Confirmé ✓</Badge>
+                            )}
+                            {inv.status === "pending" && (
+                              <Badge variant="outline" className="text-yellow-400 border-yellow-400/30 bg-yellow-400/10 text-[10px]">En attente</Badge>
+                            )}
+                            {inv.status === "detected" && (
+                              <Badge variant="outline" className="text-blue-400 border-blue-400/30 bg-blue-400/10 text-[10px]">Détecté</Badge>
+                            )}
+                            {inv.status === "expired" && (
+                              <Badge variant="outline" className="text-muted-foreground border-muted/30 text-[10px]">Expiré</Badge>
+                            )}
+                            {inv.status === "cancelled" && (
+                              <Badge variant="outline" className="text-destructive border-destructive/30 text-[10px]">Annulé</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-[10px] text-muted-foreground whitespace-nowrap">
+                            {new Date(inv.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <p className="text-xs text-muted-foreground text-center mt-2">
+                    {siteInvoices.filter((i: any) => i.status === "confirmed").length} confirmée(s) sur {siteInvoices.length} total
+                  </p>
+                </div>
+              )
+            )}
+          </div>
+
           {/* Tutorial */}
           <TutorialSection showTutorial={showTutorial} setShowTutorial={setShowTutorial} />
         </div>
