@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +63,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Ticket chat state
   const [chatOrder, setChatOrder] = useState<Order | null>(null);
@@ -174,6 +175,16 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const filteredOrders = useMemo(() => {
+    if (!searchQuery.trim()) return orders;
+    const q = searchQuery.toLowerCase().trim();
+    return orders.filter((o) =>
+      o.username.toLowerCase().includes(q) ||
+      o.id.toLowerCase().includes(q) ||
+      o.items.some((item) => item.product_name.toLowerCase().includes(q))
+    );
+  }, [orders, searchQuery]);
+
   // Ticket chat view
   if (chatOrder?.ticket) {
     const ticket = chatOrder.ticket;
@@ -264,6 +275,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     );
   }
 
+
   // Orders list
   return (
     <div className="space-y-4">
@@ -273,6 +285,12 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
           <RefreshCw size={16} />
         </Button>
       </div>
+      <Input
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 Rechercher par nom, ID ou produit..."
+        className="w-full"
+      />
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -283,7 +301,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map((order) => {
+          {filteredOrders.map((order) => {
             const ticketSt = order.ticket ? (TICKET_STATUS[order.ticket.status] || TICKET_STATUS.open) : null;
             return (
               <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">

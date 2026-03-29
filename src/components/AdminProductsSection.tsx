@@ -55,6 +55,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
   const [reordering, setReordering] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -333,8 +334,22 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
     onRefetch();
   };
 
+  const filteredProducts = useMemo(() => {
+    if (!searchQuery.trim()) return displayProducts;
+    const q = searchQuery.toLowerCase().trim();
+    return displayProducts.filter((p) =>
+      p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
+    );
+  }, [displayProducts, searchQuery]);
+
   return (
     <div className="space-y-4">
+      <Input
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 Rechercher un produit..."
+        className="w-full"
+      />
       {!isReadOnly && (
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
@@ -564,7 +579,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       </Dialog>
 
       <div className="space-y-2" ref={listRef}>
-        {displayProducts.map((p, i) => (
+        {filteredProducts.map((p, i) => (
           <div
             key={p.id}
             data-drag-item
@@ -615,8 +630,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
             )}
           </div>
         ))}
-        {displayProducts.length === 0 && (
-          <p className="text-muted-foreground text-center text-sm py-8">Aucun produit</p>
+        {filteredProducts.length === 0 && (
+          <p className="text-muted-foreground text-center text-sm py-8">{searchQuery ? "Aucun résultat" : "Aucun produit"}</p>
         )}
       </div>
     </div>
