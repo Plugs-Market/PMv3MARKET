@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
+import RechargeDialog from "@/components/RechargeDialog";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -22,6 +23,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
   const [showOrders, setShowOrders] = useState(false);
+  const [showRecharge, setShowRecharge] = useState(false);
 
   if (showAdminPanel && (appUser?.grade === "Admin" || appUser?.grade === "Demo Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
@@ -105,7 +107,12 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
           <p className="text-xs text-muted-foreground">Solde EUR</p>
           <p className="text-xl font-bold text-foreground">{(appUser.balance_eur ?? 0).toFixed(2)} €</p>
         </div>
+        <Button size="sm" className="gap-1" onClick={() => setShowRecharge(true)}>
+          <Plus size={14} />
+          Recharger
+        </Button>
       </div>
+      <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
       <div className="space-y-2">
         {isAdmin && (
           <button
