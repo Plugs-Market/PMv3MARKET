@@ -205,14 +205,33 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
         </DialogContent>
       </Dialog>
 
-      <div className="space-y-2">
-        {categories.map((cat) => (
-          <div key={cat.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
+      <div className="space-y-2" ref={catDrag.listRef}>
+        {categories.map((cat, catIdx) => (
+          <div
+            key={cat.id}
+            data-drag-item
+            draggable={!isReadOnly}
+            onDragStart={() => catDrag.onDragStart(catIdx)}
+            onDragOver={(e) => catDrag.onDragOver(e, catIdx)}
+            onDrop={() => catDrag.onDrop(catIdx)}
+            onDragEnd={catDrag.onDragEnd}
+            onTouchStart={(e) => !isReadOnly && catDrag.onTouchStart(e, catIdx)}
+            onTouchMove={catDrag.onTouchMove}
+            onTouchEnd={catDrag.onTouchEnd}
+            className={`rounded-xl bg-card card-neon-border overflow-hidden transition-all ${
+              catDrag.dragIndex === catIdx ? "opacity-50 scale-95" : ""
+            } ${catDrag.overIndex === catIdx && catDrag.dragIndex !== catIdx ? "ring-2 ring-primary" : ""}`}
+          >
             <button
               onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
               className="w-full flex items-center justify-between p-4 text-left"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
+                {!isReadOnly && (
+                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
+                    <GripVertical size={16} />
+                  </div>
+                )}
                 <FolderTree size={16} className="text-primary shrink-0" />
                 {editingId === cat.id ? (
                   <input
@@ -255,30 +274,16 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
               </div>
             </button>
             {expandedCat === cat.id && (
-              <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
-                {!isReadOnly && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1 text-xs"
-                    onClick={() => { setNewSubName(""); setShowAddSubModal(cat.id); }}
-                  >
-                    <Plus size={12} /> Ajouter sous-catégorie
-                  </Button>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {cat.subcategories.map((sub) => (
-                    <div key={sub.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary border border-border text-xs font-medium text-foreground">
-                      {sub.name}
-                      {!isReadOnly && (
-                        <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors">
-                          <Trash2 size={10} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <SubcategoriesDragList
+                subcategories={cat.subcategories}
+                isReadOnly={isReadOnly}
+                catId={cat.id}
+                onAddSub={onAddSub}
+                onDeleteSub={onDeleteSub}
+                onReorderSubs={onReorderSubs}
+                setNewSubName={setNewSubName}
+                setShowAddSubModal={setShowAddSubModal}
+              />
             )}
           </div>
         ))}
