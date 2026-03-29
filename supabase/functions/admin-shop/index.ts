@@ -562,6 +562,30 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    // REORDER CATEGORIES
+    if (action === "reorder_categories") {
+      const { category_ids } = body;
+      if (!Array.isArray(category_ids) || category_ids.length === 0) {
+        return errResponse("category_ids requis");
+      }
+      for (let i = 0; i < category_ids.length; i++) {
+        await supabase.from("categories").update({ sort_order: i }).eq("id", category_ids[i]);
+      }
+      return okResponse();
+    }
+
+    // REORDER SUBCATEGORIES
+    if (action === "reorder_subcategories") {
+      const { subcategory_ids } = body;
+      if (!Array.isArray(subcategory_ids) || subcategory_ids.length === 0) {
+        return errResponse("subcategory_ids requis");
+      }
+      for (let i = 0; i < subcategory_ids.length; i++) {
+        await supabase.from("subcategories").update({ sort_order: i }).eq("id", subcategory_ids[i]);
+      }
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);

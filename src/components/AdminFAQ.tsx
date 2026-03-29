@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, HelpCircle, Plus, Trash2, Edit2, Save, X, RefreshCw, ChevronUp, ChevronDown } from "lucide-react";
+import { ArrowLeft, HelpCircle, Plus, Trash2, Edit2, Save, X, RefreshCw, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useDragReorder } from "@/hooks/useDragReorder";
 
 interface FAQItem {
   id: string;
@@ -111,22 +112,19 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
     }
   };
 
-  const handleMove = async (index: number, direction: "up" | "down") => {
-    const newItems = [...items];
-    const swapIndex = direction === "up" ? index - 1 : index + 1;
-    if (swapIndex < 0 || swapIndex >= newItems.length) return;
-    [newItems[index], newItems[swapIndex]] = [newItems[swapIndex], newItems[index]];
-    setItems(newItems);
-
+  const handleReorder = async (reordered: FAQItem[]) => {
+    setItems(reordered);
     try {
       await supabase.functions.invoke("admin-faq", {
-        body: { action: "reorder_faq", session_token: sessionToken, items: newItems.map((i) => i.id) },
+        body: { action: "reorder_faq", session_token: sessionToken, items: reordered.map((i) => i.id) },
       });
     } catch {
       toast.error("Erreur de réorganisation");
       fetchItems();
     }
   };
+
+  const faqDrag = useDragReorder(items, handleReorder);
 
   return (
     <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
@@ -200,25 +198,32 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
       ) : items.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Aucune question FAQ</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" ref={faqDrag.listRef}>
           {items.map((item, index) => (
-            <div key={item.id} className="p-4 rounded-xl bg-card card-neon-border">
+            <div
+              key={item.id}
+              data-drag-item
+              draggable={!isReadOnly}
+              onDragStart={() => faqDrag.onDragStart(index)}
+              onDragOver={(e) => faqDrag.onDragOver(e, index)}
+              onDrop={() => faqDrag.onDrop(index)}
+              onDragEnd={faqDrag.onDragEnd}
+              onTouchStart={(e) => !isReadOnly && faqDrag.onTouchStart(e, index)}
+              onTouchMove={faqDrag.onTouchMove}
+              onTouchEnd={faqDrag.onTouchEnd}
+              className={`p-4 rounded-xl bg-card card-neon-border transition-all ${
+                faqDrag.dragIndex === index ? "opacity-50 scale-95" : ""
+              } ${faqDrag.overIndex === index && faqDrag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
+            >
               <div className="flex items-start gap-3">
+                {!isReadOnly && (
+                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground mt-1">
+                    <GripVertical size={16} />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground">{item.question}</p>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.answer}</p>
-                </div>
-                <div className="flex flex-col gap-1 shrink-0">
-                  {!isReadOnly && (
-                    <>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleMove(index, "up")} disabled={index === 0}>
-                        <ChevronUp size={14} />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleMove(index, "down")} disabled={index === items.length - 1}>
-                        <ChevronDown size={14} />
-                      </Button>
-                    </>
-                  )}
                 </div>
               </div>
               <div className="flex gap-1 mt-3 pt-3 border-t border-border">
