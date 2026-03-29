@@ -126,7 +126,14 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+              {selectedTicket.is_verified && (
+                <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0">
+                  <ShieldCheck size={10} className="mr-0.5" /> Vérifié
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
           {!isReadOnly && (
