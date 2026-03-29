@@ -289,6 +289,25 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                     Envoyez exactement le montant indiqué. La vérification est automatique (~15s).
                   </p>
                 </div>
+
+                <Button
+                  variant="outline"
+                  className="w-full text-destructive border-destructive/30 hover:bg-destructive/10"
+                  onClick={async () => {
+                    try {
+                      await supabase.functions.invoke("invoice-api", {
+                        body: { action: "cancel_invoice", session_token: getToken(), invoice_id: invoice.id },
+                      });
+                      toast.success("Facture annulée");
+                    } catch {}
+                    setStep("select");
+                    setInvoice(null);
+                    setPaymentStatus("pending");
+                    setTxid(null);
+                  }}
+                >
+                  Annuler cette facture
+                </Button>
               </>
             )}
           </div>
