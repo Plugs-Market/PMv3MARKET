@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, ShieldCheck } from "lucide-react";
