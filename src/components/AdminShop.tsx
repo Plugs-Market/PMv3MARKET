@@ -17,6 +17,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet">("categories");
+  const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
