@@ -24,6 +24,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [ticketStatus, setTicketStatus] = useState<string>("open");
   const [hasMeetup, setHasMeetup] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
