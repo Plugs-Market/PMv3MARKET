@@ -107,7 +107,12 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSec
           <p className="text-xs text-muted-foreground">Solde EUR</p>
           <p className="text-xl font-bold text-foreground">{(appUser.balance_eur ?? 0).toFixed(2)} €</p>
         </div>
+        <Button size="sm" className="gap-1" onClick={() => setShowRecharge(true)}>
+          <Plus size={14} />
+          Recharger
+        </Button>
       </div>
+      <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
       <div className="space-y-2">
         {isAdmin && (
           <button
