@@ -51,6 +51,21 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
+  const [reordering, setReordering] = useState(false);
+  const touchStartY = useRef<number>(0);
+  const touchCurrentItem = useRef<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keep orderedProducts synced with props
+  const displayProducts = useMemo(() => {
+    if (orderedProducts.length > 0 && orderedProducts.length === products.length) {
+      return orderedProducts;
+    }
+    return [...products].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  }, [products, orderedProducts]);
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
