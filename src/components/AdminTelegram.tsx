@@ -13,9 +13,10 @@ import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
 interface AdminTelegramProps {
   onBack: () => void;
   isReadOnly?: boolean;
+  embedded?: boolean;
 }
 
-const AdminTelegram = ({ onBack, isReadOnly = false }: AdminTelegramProps) => {
+const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTelegramProps) => {
   const [botToken, setBotToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
