@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { action, session_token } = await req.json();
+    const body = await req.json();
+    const { action, session_token, count } = body;
 
     const admin = await validateAdmin(supabase, session_token);
     if (!admin) return jsonRes({ success: false, error: "Non autorisé" }, 401);
@@ -178,6 +179,38 @@ Deno.serve(async (req) => {
           address: w.address,
         },
       });
+    }
+
+    // LIST DERIVED ADDRESSES
+    if (action === "list_addresses") {
+      const addrCount = Math.min(Math.max(count || 20, 1), 100);
+
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      const addresses: { index: number; path: string; address: string; type: string }[] = [];
+
+      // Derive receiving addresses m/84'/0'/0'/0/i
+      for (let i = 0; i < addrCount; i++) {
+        const path = `m/84'/0'/0'/0/${i}`;
+        const child = master.derive(path);
+        const payment = btc.p2wpkh(child.publicKey!);
+        addresses.push({ index: i, path, address: payment.address!, type: "receiving" });
+      }
+
+      // Derive change addresses m/84'/0'/0'/1/i
+      for (let i = 0; i < addrCount; i++) {
+        const path = `m/84'/0'/0'/1/${i}`;
+        const child = master.derive(path);
+        const payment = btc.p2wpkh(child.publicKey!);
+        addresses.push({ index: i, path, address: payment.address!, type: "change" });
+      }
+
+      return jsonRes({ success: true, addresses });
     }
 
     // DELETE WALLET
