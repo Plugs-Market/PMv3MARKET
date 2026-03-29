@@ -125,14 +125,16 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   }
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft size={20} />
-        </button>
-        <Bot className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Telegram Bot</h2>
-      </div>
+    <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
+      {!embedded && (
+        <div className="flex items-center gap-3 mb-6">
+          <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft size={20} />
+          </button>
+          <Bot className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Telegram Bot</h2>
+        </div>
+      )}
 
       {/* Status Card */}
       <Card className="mb-4 bg-card card-neon-border">
