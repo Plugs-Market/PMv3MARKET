@@ -471,12 +471,20 @@ Deno.serve(async (req) => {
 
       if (ordErr) throw ordErr;
 
-      // Get usernames
+      // Get usernames + verified status
       const userIds = [...new Set((orders || []).map((o: any) => o.user_id))];
-      let usersMap: Record<string, string> = {};
+      let usersMap: Record<string, { username: string; is_verified: boolean }> = {};
       if (userIds.length > 0) {
-        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
-        for (const u of users || []) usersMap[u.id] = u.username;
+        const { data: users } = await supabase
+          .from("app_users")
+          .select("id, username, is_verified")
+          .in("id", userIds);
+        for (const u of users || []) {
+          usersMap[u.id] = {
+            username: u.username,
+            is_verified: !!u.is_verified,
+          };
+        }
       }
 
       // Get order items
@@ -485,11 +493,24 @@ Deno.serve(async (req) => {
       if (orderIds.length > 0) {
         const { data: allItems } = await supabase
           .from("order_items")
-          .select("id, order_id, product_name, variant_label, quantity, price")
+          .select("id, order_id, product_id, product_name, variant_label, quantity, price")
           .in("order_id", orderIds);
         for (const item of allItems || []) {
           if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
           itemsMap[item.order_id].push(item);
+        }
+      }
+
+      // Resolve product types for MEET-UP detection
+      const productIds = [...new Set((Object.values(itemsMap).flat() as any[]).map((i) => i.product_id).filter(Boolean))];
+      let productTypeMap: Record<string, string> = {};
+      if (productIds.length > 0) {
+        const { data: products } = await supabase
+          .from("products")
+          .select("id, product_type")
+          .in("id", productIds);
+        for (const p of products || []) {
+          productTypeMap[p.id] = p.product_type || "";
         }
       }
 
@@ -500,7 +521,7 @@ Deno.serve(async (req) => {
           .from("support_tickets")
           .select("id, order_id, status")
           .in("order_id", orderIds);
-        
+
         // Count messages per ticket
         const ticketIds = (tickets || []).map((t: any) => t.id);
         let msgCountMap: Record<string, number> = {};
@@ -523,12 +544,19 @@ Deno.serve(async (req) => {
         }
       }
 
-      const enriched = (orders || []).map((o: any) => ({
-        ...o,
-        username: usersMap[o.user_id] || "Inconnu",
-        items: itemsMap[o.id] || [],
-        ticket: ticketsMap[o.id] || null,
-      }));
+      const enriched = (orders || []).map((o: any) => {
+        const orderItems = itemsMap[o.id] || [];
+        const hasMeetup = orderItems.some((item: any) => productTypeMap[item.product_id] === "MEET-UP");
+
+        return {
+          ...o,
+          username: usersMap[o.user_id]?.username || "Inconnu",
+          is_verified: usersMap[o.user_id]?.is_verified || false,
+          has_meetup: hasMeetup,
+          items: orderItems,
+          ticket: ticketsMap[o.id] || null,
+        };
+      });
 
       return new Response(
         JSON.stringify({ success: true, orders: enriched }),
