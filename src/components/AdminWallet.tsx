@@ -223,14 +223,16 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Wallet className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Bitcoin Wallet</h2>
-      </div>
+    <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
+      {!embedded && (
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Wallet className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Bitcoin Wallet</h2>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
