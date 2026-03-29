@@ -313,9 +313,9 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${chatOrder.username}`}
                   </p>
                   {msg.content.startsWith("[IMAGE]") ? (
-                    <a href={msg.content.slice(7)} target="_blank" rel="noopener noreferrer">
+                    <button onClick={() => setLightboxUrl(msg.content.slice(7))} className="block">
                       <img src={msg.content.slice(7)} alt="Pièce jointe" className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1" />
-                    </a>
+                    </button>
                   ) : (
                     <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                   )}
