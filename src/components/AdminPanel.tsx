@@ -33,7 +33,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} isReadOnly={isReadOnly} />}
-      {activeTab === "btcpay" && <AdminBTCPay onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
+      {activeTab === "wallet" && <AdminWallet onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("dashboard")} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>

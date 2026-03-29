@@ -15,7 +15,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   telegram: { label: "Telegram", icon: Bot },
   faq: { label: "FAQ", icon: HelpCircle },
   website: { label: "Website", icon: Globe },
-  btcpay: { label: "BTCPay", icon: CreditCard },
+  wallet: { label: "Wallet", icon: Wallet },
   tickets: { label: "Tickets", icon: MessageCircle },
   stats: { label: "Stats", icon: BarChart3 },
 };
