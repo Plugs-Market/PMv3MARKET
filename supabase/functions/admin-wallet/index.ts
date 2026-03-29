@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { action, session_token } = await req.json();
+    const body = await req.json();
+    const { action, session_token, count } = body;
 
     const admin = await validateAdmin(supabase, session_token);
     if (!admin) return jsonRes({ success: false, error: "Non autorisé" }, 401);
