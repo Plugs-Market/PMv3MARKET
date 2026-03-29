@@ -101,7 +101,7 @@ interface CatSectionProps {
   onReorderSubs: (ids: string[]) => void;
 }
 
-const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, onDelete, onAddSub, onDeleteSub }: CatSectionProps) => {
+const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
@@ -109,6 +109,11 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
   const [newSubName, setNewSubName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+
+  const catItems = categories.map((c) => ({ id: c.id, name: c.name, subcategories: c.subcategories }));
+  const catDrag = useDragReorder(catItems, (reordered) => {
+    onReorderCats(reordered.map((c) => c.id));
+  });
 
   return (
     <div className="space-y-4">
