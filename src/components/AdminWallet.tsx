@@ -394,7 +394,8 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
             </div>
           )}
 
-          {/* Transactions */}
+          {/* Transactions - hidden for Demo Admin */}
+          {!isReadOnly && (
           <div className="space-y-3">
             {!showTransactions ? (
               <Button variant="outline" onClick={handleListTransactions} disabled={loadingTxs} className="w-full">
@@ -484,6 +485,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
               </div>
             )}
           </div>
+          )}
 
           {/* Delete */}
           {!isReadOnly && (
