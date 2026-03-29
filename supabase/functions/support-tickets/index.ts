@@ -286,12 +286,12 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
-      // Enrich with usernames
+      // Enrich with usernames and verified status
       const userIds = [...new Set((tickets || []).map((t: any) => t.user_id))];
-      let usersMap: Record<string, string> = {};
+      let usersMap: Record<string, { username: string; is_verified: boolean }> = {};
       if (userIds.length > 0) {
-        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
-        for (const u of users || []) usersMap[u.id] = u.username;
+        const { data: users } = await supabase.from("app_users").select("id, username, is_verified").in("id", userIds);
+        for (const u of users || []) usersMap[u.id] = { username: u.username, is_verified: u.is_verified };
       }
 
       // Get message counts
