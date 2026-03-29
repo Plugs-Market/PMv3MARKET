@@ -63,6 +63,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Ticket chat state
   const [chatOrder, setChatOrder] = useState<Order | null>(null);
