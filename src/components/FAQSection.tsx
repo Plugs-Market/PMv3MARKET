@@ -8,7 +8,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { parseBBCode } from "@/lib/bbcode";
 import { Link } from "react-router-dom";
-import { FileText, Shield } from "lucide-react";
+import { FileText, Shield, Sparkles } from "lucide-react";
 
 interface FAQItem {
   id: string;
