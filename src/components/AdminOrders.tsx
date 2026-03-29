@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import ImageLightbox from "@/components/ImageLightbox";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [updatingTicketStatus, setUpdatingTicketStatus] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
@@ -232,8 +234,9 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
 
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
+        {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
-          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); }}>
+          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); setLightboxUrl(null); }}>
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
@@ -311,9 +314,9 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${chatOrder.username}`}
                   </p>
                   {msg.content.startsWith("[IMAGE]") ? (
-                    <a href={msg.content.slice(7)} target="_blank" rel="noopener noreferrer">
+                    <button onClick={() => setLightboxUrl(msg.content.slice(7))} className="block">
                       <img src={msg.content.slice(7)} alt="Pièce jointe" className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1" />
-                    </a>
+                    </button>
                   ) : (
                     <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                   )}

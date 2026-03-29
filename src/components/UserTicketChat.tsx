@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, ShieldCheck } from "lucide-react";
@@ -27,6 +28,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [isVerified, setIsVerified] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -168,13 +170,13 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     if (content.startsWith("[IMAGE]")) {
       const url = content.slice(7);
       return (
-        <a href={url} target="_blank" rel="noopener noreferrer">
+        <button onClick={() => setLightboxUrl(url)} className="block">
           <img
             src={url}
             alt="Pièce jointe"
             className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1"
           />
-        </a>
+        </button>
       );
     }
     return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
@@ -190,6 +192,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
+      {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-4 py-3 border-b border-border">
         <Button variant="ghost" size="icon" onClick={onBack}>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -135,7 +137,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   if (selectedTicket) {
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
-        {/* Header */}
+        {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setSelectedTicket(null)}>
             <ArrowLeft size={18} />
@@ -213,13 +215,13 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${selectedTicket.username}`}
                   </p>
                   {msg.content.startsWith("[IMAGE]") ? (
-                    <a href={msg.content.slice(7)} target="_blank" rel="noopener noreferrer">
+                    <button onClick={() => setLightboxUrl(msg.content.slice(7))} className="block">
                       <img
                         src={msg.content.slice(7)}
                         alt="Pièce jointe"
                         className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1"
                       />
-                    </a>
+                    </button>
                   ) : (
                     <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                   )}
