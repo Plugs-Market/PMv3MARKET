@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
     }
 
     // Allow list_orders for Demo Admin (read-only)
-    const READ_ACTIONS = ["list_orders"];
+    const READ_ACTIONS = ["list_orders", "list_shipping"];
     
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
