@@ -300,7 +300,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map((order) => {
+          {filteredOrders.map((order) => {
             const ticketSt = order.ticket ? (TICKET_STATUS[order.ticket.status] || TICKET_STATUS.open) : null;
             return (
               <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">

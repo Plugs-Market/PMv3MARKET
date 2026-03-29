@@ -630,8 +630,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
             )}
           </div>
         ))}
-        {displayProducts.length === 0 && (
-          <p className="text-muted-foreground text-center text-sm py-8">Aucun produit</p>
+        {filteredProducts.length === 0 && (
+          <p className="text-muted-foreground text-center text-sm py-8">{searchQuery ? "Aucun résultat" : "Aucun produit"}</p>
         )}
       </div>
     </div>
