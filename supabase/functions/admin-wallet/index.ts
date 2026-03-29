@@ -213,6 +213,90 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, addresses });
     }
 
+    // LIST TRANSACTIONS
+    if (action === "list_transactions") {
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      // Derive first N addresses (receiving + change) to scan
+      const scanCount = 10;
+      const allAddresses: string[] = [];
+      for (let i = 0; i < scanCount; i++) {
+        const recv = master.derive(`m/84'/0'/0'/0/${i}`);
+        allAddresses.push(btc.p2wpkh(recv.publicKey!).address!);
+        const chg = master.derive(`m/84'/0'/0'/1/${i}`);
+        allAddresses.push(btc.p2wpkh(chg.publicKey!).address!);
+      }
+
+      // Get current block height for confirmations
+      let tipHeight = 0;
+      try {
+        const tipRes = await fetch("https://blockstream.info/api/blocks/tip/height");
+        if (tipRes.ok) tipHeight = parseInt(await tipRes.text(), 10);
+      } catch {}
+
+      // Fetch transactions for each address from Blockstream API
+      const allTxs: any[] = [];
+      const seenTxids = new Set<string>();
+
+      for (const addr of allAddresses) {
+        try {
+          const res = await fetch(`https://blockstream.info/api/address/${addr}/txs`);
+          if (!res.ok) continue;
+          const txs = await res.json();
+          for (const tx of txs) {
+            if (seenTxids.has(tx.txid)) continue;
+            seenTxids.add(tx.txid);
+
+            const confirmed = tx.status?.confirmed || false;
+            const blockHeight = tx.status?.block_height || 0;
+            const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
+
+            // Calculate net value for our addresses
+            let received = 0;
+            let sent = 0;
+            const ourAddressSet = new Set(allAddresses);
+
+            for (const vout of tx.vout || []) {
+              if (vout.scriptpubkey_address && ourAddressSet.has(vout.scriptpubkey_address)) {
+                received += vout.value || 0;
+              }
+            }
+            for (const vin of tx.vin || []) {
+              if (vin.prevout?.scriptpubkey_address && ourAddressSet.has(vin.prevout.scriptpubkey_address)) {
+                sent += vin.prevout.value || 0;
+              }
+            }
+
+            const netValue = received - sent;
+            const type = netValue >= 0 ? "incoming" : "outgoing";
+
+            allTxs.push({
+              txid: tx.txid,
+              confirmed,
+              confirmations,
+              block_height: blockHeight,
+              block_time: tx.status?.block_time || null,
+              fee: tx.fee || 0,
+              value_sat: Math.abs(netValue),
+              value_btc: (Math.abs(netValue) / 1e8).toFixed(8),
+              type,
+              address: addr,
+            });
+          }
+        } catch {}
+      }
+
+      // Sort by time desc
+      allTxs.sort((a, b) => (b.block_time || Infinity) - (a.block_time || Infinity));
+
+      return jsonRes({ success: true, transactions: allTxs, tip_height: tipHeight });
+    }
+
     // DELETE WALLET
     if (action === "delete_wallet") {
       if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });

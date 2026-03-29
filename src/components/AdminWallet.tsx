@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List } from "lucide-react";
+import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink } from "lucide-react";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 interface WalletInfo {
@@ -37,6 +38,10 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
   const [showAddresses, setShowAddresses] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(false);
   const [addressFilter, setAddressFilter] = useState<"receiving" | "change">("receiving");
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [showTransactions, setShowTransactions] = useState(false);
+  const [loadingTxs, setLoadingTxs] = useState(false);
+  const [tipHeight, setTipHeight] = useState(0);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
@@ -137,6 +142,38 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
     } finally {
       setLoadingAddresses(false);
     }
+  };
+
+  const handleListTransactions = async () => {
+    setLoadingTxs(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "list_transactions", session_token: getToken() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        setTransactions(data.transactions || []);
+        setTipHeight(data.tip_height || 0);
+        setShowTransactions(true);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setLoadingTxs(false);
+    }
+  };
+
+  const formatDate = (ts: number | null) => {
+    if (!ts) return "En attente...";
+    return new Date(ts * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
+  const getConfirmationBadge = (confirmations: number, confirmed: boolean) => {
+    if (!confirmed) return <Badge variant="outline" className="text-yellow-400 border-yellow-400/30 bg-yellow-400/10 text-[10px]">Non confirmé</Badge>;
+    if (confirmations < 3) return <Badge variant="outline" className="text-orange-400 border-orange-400/30 bg-orange-400/10 text-[10px]">{confirmations} conf.</Badge>;
+    if (confirmations < 6) return <Badge variant="outline" className="text-blue-400 border-blue-400/30 bg-blue-400/10 text-[10px]">{confirmations} conf.</Badge>;
+    return <Badge variant="outline" className="text-green-400 border-green-400/30 bg-green-400/10 text-[10px]">{confirmations}+ conf. ✓</Badge>;
   };
 
   const copyToClipboard = (text: string, label: string) => {
@@ -333,6 +370,97 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
               )}
             </div>
           )}
+
+          {/* Transactions */}
+          <div className="space-y-3">
+            {!showTransactions ? (
+              <Button variant="outline" onClick={handleListTransactions} disabled={loadingTxs} className="w-full">
+                {loadingTxs ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2" />}
+                Voir les transactions blockchain
+              </Button>
+            ) : (
+              <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+                <div className="p-3 flex items-center justify-between border-b border-border">
+                  <span className="text-sm font-semibold text-foreground">
+                    Transactions ({transactions.length})
+                  </span>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" onClick={handleListTransactions} disabled={loadingTxs} className="text-xs h-7 px-2">
+                      {loadingTxs ? <Loader2 className="animate-spin" size={12} /> : <RefreshCw size={12} />}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setShowTransactions(false)} className="text-xs h-7 px-2">
+                      Masquer
+                    </Button>
+                  </div>
+                </div>
+
+                {transactions.length === 0 ? (
+                  <div className="p-6 text-center">
+                    <p className="text-sm text-muted-foreground">Aucune transaction trouvée</p>
+                    <p className="text-xs text-muted-foreground/60 mt-1">Les transactions apparaîtront ici après un premier paiement</p>
+                  </div>
+                ) : (
+                  <div className="max-h-96 overflow-auto divide-y divide-border">
+                    {transactions.map((tx) => (
+                      <div key={tx.txid} className="p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {tx.type === "incoming" ? (
+                              <div className="w-7 h-7 rounded-full bg-green-500/20 flex items-center justify-center">
+                                <ArrowDownLeft size={14} className="text-green-400" />
+                              </div>
+                            ) : (
+                              <div className="w-7 h-7 rounded-full bg-red-500/20 flex items-center justify-center">
+                                <ArrowUpRight size={14} className="text-red-400" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-xs font-semibold text-foreground">
+                                {tx.type === "incoming" ? "Reçu" : "Envoyé"}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">{formatDate(tx.block_time)}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`text-sm font-mono font-bold ${tx.type === "incoming" ? "text-green-400" : "text-red-400"}`}>
+                              {tx.type === "incoming" ? "+" : "-"}{tx.value_btc} BTC
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">{tx.value_sat.toLocaleString()} sats</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          {getConfirmationBadge(tx.confirmations, tx.confirmed)}
+                          <div className="flex items-center gap-2">
+                            {tx.fee > 0 && (
+                              <span className="text-[10px] text-muted-foreground">Frais: {tx.fee.toLocaleString()} sats</span>
+                            )}
+                            <a
+                              href={`https://blockstream.info/tx/${tx.txid}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:text-primary/80 transition-colors"
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                            <button onClick={() => copyToClipboard(tx.txid, `TX ${tx.txid.slice(0, 8)}`)} className="text-muted-foreground hover:text-primary transition-colors">
+                              {copied === `TX ${tx.txid.slice(0, 8)}` ? <Check size={12} className="text-green-400" /> : <Copy size={12} />}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[10px] font-mono text-muted-foreground/60 break-all">{tx.txid}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tipHeight > 0 && (
+                  <div className="p-2 border-t border-border text-center">
+                    <span className="text-[10px] text-muted-foreground">Hauteur blockchain : {tipHeight.toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Delete */}
           {!isReadOnly && (
