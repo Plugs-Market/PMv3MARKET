@@ -84,10 +84,11 @@ const CartPage = () => {
           const u = JSON.parse(stored);
           u.balance_eur = data.new_balance;
           localStorage.setItem("plugs_market_user", JSON.stringify(u));
+          window.dispatchEvent(new Event("focus"));
         } catch {}
       }
       refreshCart();
-      window.dispatchEvent(new Event("focus"));
+      navigate("/orders");
     } catch {
       toast.error("Erreur de connexion");
     } finally {
