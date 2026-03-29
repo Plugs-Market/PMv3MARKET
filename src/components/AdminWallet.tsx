@@ -264,6 +264,76 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
             )
           )}
 
+          {/* Derived Addresses */}
+          {!isReadOnly && (
+            <div className="space-y-3">
+              {!showAddresses ? (
+                <Button variant="outline" onClick={handleListAddresses} disabled={loadingAddresses} className="w-full">
+                  {loadingAddresses ? <Loader2 className="animate-spin mr-2" size={16} /> : <List size={16} className="mr-2" />}
+                  Lister les adresses dérivées
+                </Button>
+              ) : (
+                <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+                  <div className="p-3 flex items-center justify-between border-b border-border">
+                    <span className="text-sm font-semibold text-foreground">Adresses dérivées ({addresses.filter(a => a.type === addressFilter).length})</span>
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant={addressFilter === "receiving" ? "default" : "ghost"}
+                        onClick={() => setAddressFilter("receiving")}
+                        className="text-xs h-7 px-2"
+                      >
+                        Réception
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={addressFilter === "change" ? "default" : "ghost"}
+                        onClick={() => setAddressFilter("change")}
+                        className="text-xs h-7 px-2"
+                      >
+                        Change
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="max-h-80 overflow-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-xs w-10">#</TableHead>
+                          <TableHead className="text-xs">Adresse</TableHead>
+                          <TableHead className="text-xs w-40">Chemin</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {addresses
+                          .filter(a => a.type === addressFilter)
+                          .map(a => (
+                            <TableRow key={a.path}>
+                              <TableCell className="text-xs font-mono text-muted-foreground">{a.index}</TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs font-mono text-foreground break-all">{a.address}</span>
+                                  <button onClick={() => copyToClipboard(a.address, `Adresse ${a.index}`)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors">
+                                    {copied === `Adresse ${a.index}` ? <Check size={12} className="text-green-400" /> : <Copy size={12} />}
+                                  </button>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-xs font-mono text-muted-foreground">{a.path}</TableCell>
+                            </TableRow>
+                          ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="p-2 border-t border-border">
+                    <Button variant="ghost" size="sm" onClick={() => setShowAddresses(false)} className="w-full text-xs">
+                      Masquer les adresses
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Delete */}
           {!isReadOnly && (
             confirmDelete ? (
