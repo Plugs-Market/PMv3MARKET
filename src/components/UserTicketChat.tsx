@@ -189,9 +189,9 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] max-w-2xl mx-auto">
+    <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
+      <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-4 py-3 border-b border-border">
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />
         </Button>
@@ -296,7 +296,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
       {/* Input */}
       {ticketStatus !== "closed" ? (
-        <div className="px-4 py-3 border-t border-border flex gap-2">
+        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border flex gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -319,7 +319,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </Button>
         </div>
       ) : (
-        <div className="px-4 py-3 border-t border-border text-center">
+        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border text-center">
           <p className="text-sm text-muted-foreground">Ce ticket est fermé</p>
         </div>
       )}
