@@ -13,6 +13,7 @@ import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
 import AdminTickets from "@/components/AdminTickets";
+import AdminShipping from "@/components/AdminShipping";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
