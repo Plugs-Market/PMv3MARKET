@@ -1,17 +1,40 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+const CACHE_KEY = "site_settings_cache";
+
+interface SiteSettings {
+  site_title: string;
+  site_slogan: string;
+  banner_url: string | null;
+}
+
+const getCached = (): SiteSettings => {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null };
+};
+
 const HeroBanner = () => {
-  const [title, setTitle] = useState("PLUGS MARKET");
-  const [slogan, setSlogan] = useState("DEMO TESTING APP");
-  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const cached = getCached();
+  const [title, setTitle] = useState(cached.site_title);
+  const [slogan, setSlogan] = useState(cached.site_slogan);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
 
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
-        setTitle(data.settings.site_title || "PLUGS MARKET");
-        setSlogan(data.settings.site_slogan || "DEMO TESTING APP");
-        setBannerUrl(data.settings.banner_url || null);
+        const s: SiteSettings = {
+          site_title: data.settings.site_title || "PLUGS MARKET v2",
+          site_slogan: data.settings.site_slogan || "DEMO TESTING APP",
+          banner_url: data.settings.banner_url || null,
+        };
+        setTitle(s.site_title);
+        setSlogan(s.site_slogan);
+        setBannerUrl(s.banner_url);
+        localStorage.setItem(CACHE_KEY, JSON.stringify(s));
       }
     });
   }, []);
