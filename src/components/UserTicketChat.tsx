@@ -296,7 +296,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
       {/* Input */}
       {ticketStatus !== "closed" ? (
-        <div className="px-4 py-3 border-t border-border flex gap-2">
+        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border flex gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -319,7 +319,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </Button>
         </div>
       ) : (
-        <div className="px-4 py-3 border-t border-border text-center">
+        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border text-center">
           <p className="text-sm text-muted-foreground">Ce ticket est fermé</p>
         </div>
       )}
