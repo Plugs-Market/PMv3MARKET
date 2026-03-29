@@ -17,6 +17,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet">("categories");
+  const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
@@ -33,36 +34,40 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
   };
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Store className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
-      </div>
+    <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
+      {!isChildFullScreen && (
+        <>
+          <div className="flex items-center gap-3 mb-6">
+            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <Store className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
+          </div>
 
-      <div className="flex gap-2 mb-6 flex-wrap">
-        {[
-          { id: "categories" as const, label: "Menus" },
-          { id: "products" as const, label: "Produits" },
-          { id: "orders" as const, label: "Commandes" },
-          { id: "reviews" as const, label: "Avis" },
-          { id: "wallet" as const, label: "Wallet" },
-        ].map(({ id, label }) => (
-          <button
-            key={id}
-            onClick={() => setActiveSection(id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-              activeSection === id
-                ? "neon-gradient text-primary-foreground neon-shadow"
-                : "bg-secondary text-foreground border border-border hover:border-primary"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+          <div className="flex gap-2 mb-6 flex-wrap">
+            {[
+              { id: "categories" as const, label: "Menus" },
+              { id: "products" as const, label: "Produits" },
+              { id: "orders" as const, label: "Commandes" },
+              { id: "reviews" as const, label: "Avis" },
+              { id: "wallet" as const, label: "Wallet" },
+            ].map(({ id, label }) => (
+              <button
+                key={id}
+                onClick={() => setActiveSection(id)}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                  activeSection === id
+                    ? "neon-gradient text-primary-foreground neon-shadow"
+                    : "bg-secondary text-foreground border border-border hover:border-primary"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -85,7 +90,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
       ) : activeSection === "wallet" ? (
         <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : (
-        <AdminOrders isReadOnly={isReadOnly} />
+        <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
     </div>
   );

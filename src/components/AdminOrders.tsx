@@ -65,7 +65,7 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: boolean; onFullScreenChange?: (fs: boolean) => void }) => {
   const { user } = useAuth();
   const isDemoAdmin = user?.grade === "Demo Admin";
   const [orders, setOrders] = useState<Order[]>([]);
@@ -174,6 +174,10 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   useEffect(() => { fetchOrders(); }, []);
 
   useEffect(() => {
+    onFullScreenChange?.(!!chatOrder?.ticket);
+  }, [chatOrder?.ticket?.id]);
+
+  useEffect(() => {
     if (!chatOrder?.ticket) return;
     fetchMessages(chatOrder.ticket.id);
     const interval = setInterval(() => fetchMessages(chatOrder.ticket!.id), 5000);
@@ -201,7 +205,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     return (
       <div className="flex flex-col h-[calc(100vh-160px)]">
         <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
-          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); }}>
+          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); }}>
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
