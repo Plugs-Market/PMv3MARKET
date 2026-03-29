@@ -345,10 +345,10 @@ const AdminUsersList = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                     <div className="flex items-start justify-between mb-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground truncate flex items-center gap-2">
-                          {u.first_name || ""}{u.last_name ? ` ${u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${u.chat_id}` : ""}
+                          {isDemoAdmin ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}{u.last_name ? ` ${isDemoAdmin ? maskText(u.last_name) : u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${isDemoAdmin ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                           {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                         </p>
-                        {u.username && <p className="text-xs text-primary font-mono">@{u.username}</p>}
+                        {u.username && <p className="text-xs text-primary font-mono">@{isDemoAdmin ? maskText(u.username) : u.username}</p>}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         <MessageSquare size={12} className="text-muted-foreground" />
