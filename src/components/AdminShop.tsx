@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, Wallet } from "lucide-react";
+import AdminWallet from "@/components/AdminWallet";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
@@ -13,7 +14,7 @@ import AdminOrders from "@/components/AdminOrders";
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "wallet">("categories");
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
@@ -39,11 +40,12 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
       </div>
 
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-6 flex-wrap">
         {[
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
           { id: "orders" as const, label: "Commandes" },
+          { id: "wallet" as const, label: "Wallet" },
         ].map(({ id, label }) => (
           <button
             key={id}
@@ -73,6 +75,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
+      ) : activeSection === "wallet" ? (
+        <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : (
         <AdminOrders isReadOnly={isReadOnly} />
       )}

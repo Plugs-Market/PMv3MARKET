@@ -1,4 +1,4 @@
-import { Shield, Users, Store, HelpCircle, Globe, Wallet, BarChart3 } from "lucide-react";
+import { Shield, Users, Store, HelpCircle, Globe, BarChart3 } from "lucide-react";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
@@ -58,16 +58,8 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
           <span className="text-xs text-muted-foreground">Personnaliser le site web</span>
         </button>
 
-        <button
-          onClick={() => onNavigate?.("wallet")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Wallet size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Wallet</span>
-          <span className="text-xs text-muted-foreground">Portefeuille Bitcoin</span>
-        </button>
+
+
 
         <button
           onClick={() => onNavigate?.("stats")}
