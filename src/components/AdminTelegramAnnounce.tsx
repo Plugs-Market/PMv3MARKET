@@ -1,5 +1,5 @@
-import { useState, useRef } from "react";
-import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,11 +14,29 @@ interface AnnounceButton {
   type: "url" | "web_app";
 }
 
+interface SavedTemplate {
+  name: string;
+  message: string;
+  buttons: AnnounceButton[];
+  savedAt: string;
+}
+
 interface AdminTelegramAnnounceProps {
   onBack: () => void;
 }
 
 const MAX_BUTTONS = 6;
+const STORAGE_KEY = "plugs_announce_templates";
+
+const loadTemplates = (): SavedTemplate[] => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  } catch { return []; }
+};
+
+const saveTemplates = (templates: SavedTemplate[]) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+};
 
 const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [message, setMessage] = useState("");
@@ -28,6 +46,45 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [templates, setTemplates] = useState<SavedTemplate[]>([]);
+  const [templateName, setTemplateName] = useState("");
+  const [showTemplates, setShowTemplates] = useState(false);
+
+  useEffect(() => {
+    setTemplates(loadTemplates());
+  }, []);
+
+  const handleSaveTemplate = () => {
+    const name = templateName.trim();
+    if (!name) { toast.error("Donnez un nom au modèle"); return; }
+    if (!message.trim()) { toast.error("Le message est vide"); return; }
+
+    const updated = [...templates.filter(t => t.name !== name), {
+      name,
+      message: message.trim(),
+      buttons: buttons.filter(b => b.text.trim() && b.url.trim()),
+      savedAt: new Date().toISOString(),
+    }];
+    saveTemplates(updated);
+    setTemplates(updated);
+    setTemplateName("");
+    toast.success(`Modèle "${name}" sauvegardé`);
+  };
+
+  const handleLoadTemplate = (t: SavedTemplate) => {
+    setMessage(t.message);
+    setButtons(t.buttons);
+    setShowTemplates(false);
+    toast.success(`Modèle "${t.name}" chargé`);
+  };
+
+  const handleDeleteTemplate = (name: string) => {
+    const updated = templates.filter(t => t.name !== name);
+    saveTemplates(updated);
+    setTemplates(updated);
+    toast.success("Modèle supprimé");
+  };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -119,6 +176,49 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         <Megaphone className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Message d'Annonces</h2>
       </div>
+
+      {/* Saved Templates */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <FileText size={16} />
+              Modèles sauvegardés ({templates.length})
+            </CardTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowTemplates(!showTemplates)}
+              className="text-xs gap-1"
+            >
+              <FolderOpen size={14} />
+              {showTemplates ? "Masquer" : "Voir"}
+            </Button>
+          </div>
+        </CardHeader>
+        {showTemplates && (
+          <CardContent className="pt-0 space-y-2">
+            {templates.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">Aucun modèle sauvegardé</p>
+            ) : (
+              templates.map((t) => (
+                <div key={t.name} className="flex items-center gap-2 p-2.5 rounded-lg bg-secondary/50 border border-border">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{t.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{t.message.slice(0, 60)}{t.message.length > 60 ? "…" : ""}</p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => handleLoadTemplate(t)} className="shrink-0 text-xs">
+                    Charger
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleDeleteTemplate(t.name)} className="shrink-0 text-destructive hover:bg-destructive/10">
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              ))
+            )}
+          </CardContent>
+        )}
+      </Card>
 
       <Card className="mb-4 bg-card card-neon-border">
         <CardHeader className="pb-3">
@@ -222,6 +322,20 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
                 />
               </div>
             ))}
+          </div>
+
+          {/* Save Template */}
+          <div className="flex gap-2 pt-2 border-t border-border">
+            <Input
+              placeholder="Nom du modèle…"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              className="text-sm flex-1"
+            />
+            <Button variant="outline" onClick={handleSaveTemplate} disabled={!message.trim() || !templateName.trim()} className="gap-1 shrink-0">
+              <Save size={14} />
+              Sauvegarder
+            </Button>
           </div>
         </CardContent>
       </Card>
