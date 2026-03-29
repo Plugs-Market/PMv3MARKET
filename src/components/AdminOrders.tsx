@@ -390,7 +390,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                       ))}
                     </div>
 
-                    {order.ticket && (
+                    {order.ticket && !isDemoAdmin && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -400,6 +400,11 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                         <MessageCircle size={16} />
                         Voir le ticket ({order.ticket.message_count} msg)
                       </Button>
+                    )}
+                    {order.ticket && isDemoAdmin && (
+                      <div className="text-xs text-muted-foreground text-center py-2 px-3 rounded-lg bg-secondary/50">
+                        🔒 Ticket support ({order.ticket.message_count} msg) — accès restreint
+                      </div>
                     )}
                   </div>
                 )}
