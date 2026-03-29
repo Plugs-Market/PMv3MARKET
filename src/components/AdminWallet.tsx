@@ -120,6 +120,25 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
     }
   };
 
+  const handleListAddresses = async () => {
+    setLoadingAddresses(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "list_addresses", session_token: getToken(), count: 20 },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+      } else {
+        setAddresses(data.addresses);
+        setShowAddresses(true);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setLoadingAddresses(false);
+    }
+  };
+
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     setCopied(label);
