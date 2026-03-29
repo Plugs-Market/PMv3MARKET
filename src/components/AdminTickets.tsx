@@ -137,7 +137,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   if (selectedTicket) {
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
-        {/* Header */}
+        {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setSelectedTicket(null)}>
             <ArrowLeft size={18} />
