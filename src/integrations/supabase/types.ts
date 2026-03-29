@@ -563,6 +563,42 @@ export type Database = {
           },
         ]
       }
+      shipping_methods: {
+        Row: {
+          created_at: string
+          delivery_time: string
+          description: string
+          id: string
+          is_active: boolean
+          price: number
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          delivery_time?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          price?: number
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_time?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          price?: number
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       site_settings: {
         Row: {
           banner_url: string | null
