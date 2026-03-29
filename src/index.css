@@ -64,6 +64,10 @@
     -webkit-font-smoothing: antialiased;
     touch-action: pan-x pan-y;
     -ms-touch-action: pan-x pan-y;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -72,6 +76,20 @@
 
   input, select, textarea {
     font-size: 16px !important;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
+  }
+
+  img, video {
+    -webkit-user-drag: none;
+    user-drag: none;
+    pointer-events: none;
+  }
+
+  img {
+    -webkit-touch-callout: none;
   }
 }
 
