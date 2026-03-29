@@ -248,7 +248,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (admin.grade === "Demo Admin") {
+    // Allow list_orders for Demo Admin (read-only)
+    const READ_ACTIONS = ["list_orders"];
+    
+    if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }

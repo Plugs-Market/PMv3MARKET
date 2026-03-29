@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +59,15 @@ const getStatusStyle = (status: string) =>
 const getStatusLabel = (status: string) =>
   STATUS_OPTIONS.find((s) => s.value === status)?.label || status;
 
+const maskText = (text: string) => {
+  if (text.length <= 2) return "••••";
+  return text[0] + "•".repeat(Math.min(text.length - 2, 6)) + text[text.length - 1];
+};
+const maskId = (id: string) => id.slice(0, 3) + "••••";
+
 const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+  const { user } = useAuth();
+  const isDemoAdmin = user?.grade === "Demo Admin";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
@@ -196,8 +205,8 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{chatOrder.username}</p>
-            <p className="text-xs text-muted-foreground">Commande #{chatOrder.id.slice(0, 8)}</p>
+            <p className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(chatOrder.username) : chatOrder.username}</p>
+            <p className="text-xs text-muted-foreground">Commande #{isDemoAdmin ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
           </div>
           {!isReadOnly && (
             <Select
@@ -310,7 +319,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                   className="w-full p-4 text-left"
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-semibold text-foreground">{order.username}</span>
+                    <span className="text-sm font-semibold text-foreground">{isDemoAdmin ? maskText(order.username) : order.username}</span>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -340,7 +349,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 {expandedOrder === order.id && (
                   <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs text-muted-foreground">ID: {order.id.slice(0, 8)}...</p>
+                      <p className="text-xs text-muted-foreground">ID: {isDemoAdmin ? maskId(order.id) : order.id.slice(0, 8)}...</p>
                     </div>
 
                     {!isReadOnly && (
@@ -381,7 +390,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                       ))}
                     </div>
 
-                    {order.ticket && (
+                    {order.ticket && !isDemoAdmin && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -391,6 +400,11 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                         <MessageCircle size={16} />
                         Voir le ticket ({order.ticket.message_count} msg)
                       </Button>
+                    )}
+                    {order.ticket && isDemoAdmin && (
+                      <div className="text-xs text-muted-foreground text-center py-2 px-3 rounded-lg bg-secondary/50">
+                        🔒 Ticket support ({order.ticket.message_count} msg) — accès restreint
+                      </div>
                     )}
                   </div>
                 )}
