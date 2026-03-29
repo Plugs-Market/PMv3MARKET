@@ -55,6 +55,7 @@ export type Database = {
           address: string | null
           created_at: string
           id: number
+          next_derivation_index: number
           private_key_encrypted: string | null
           public_key: string | null
           seed_encrypted: string | null
@@ -64,6 +65,7 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: number
+          next_derivation_index?: number
           private_key_encrypted?: string | null
           public_key?: string | null
           seed_encrypted?: string | null
@@ -73,6 +75,7 @@ export type Database = {
           address?: string | null
           created_at?: string
           id?: number
+          next_derivation_index?: number
           private_key_encrypted?: string | null
           public_key?: string | null
           seed_encrypted?: string | null
@@ -203,6 +206,51 @@ export type Database = {
           id?: string
           name?: string
           sort_order?: number
+        }
+        Relationships: []
+      }
+      invoices: {
+        Row: {
+          amount_eur: number
+          btc_address: string
+          btc_amount: string
+          confirmations: number
+          confirmed_at: string | null
+          created_at: string
+          derivation_index: number
+          expires_at: string
+          id: string
+          status: string
+          txid: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          btc_address: string
+          btc_amount?: string
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index: number
+          expires_at?: string
+          id?: string
+          status?: string
+          txid?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          btc_address?: string
+          btc_amount?: string
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index?: number
+          expires_at?: string
+          id?: string
+          status?: string
+          txid?: string | null
+          user_id?: string
         }
         Relationships: []
       }
