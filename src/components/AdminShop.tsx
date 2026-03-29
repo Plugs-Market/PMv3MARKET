@@ -10,11 +10,12 @@ import AdminWallet from "@/components/AdminWallet";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
+import AdminReviews from "@/components/AdminReviews";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "wallet">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet">("categories");
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
 
@@ -45,6 +46,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           { id: "categories" as const, label: "Menus" },
           { id: "products" as const, label: "Produits" },
           { id: "orders" as const, label: "Commandes" },
+          { id: "reviews" as const, label: "Avis" },
           { id: "wallet" as const, label: "Wallet" },
         ].map(({ id, label }) => (
           <button
@@ -75,6 +77,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
+      ) : activeSection === "reviews" ? (
+        <AdminReviews isReadOnly={isReadOnly} />
       ) : activeSection === "wallet" ? (
         <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : (
