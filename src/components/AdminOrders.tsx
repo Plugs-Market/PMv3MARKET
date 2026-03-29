@@ -175,6 +175,16 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const filteredOrders = useMemo(() => {
+    if (!searchQuery.trim()) return orders;
+    const q = searchQuery.toLowerCase().trim();
+    return orders.filter((o) =>
+      o.username.toLowerCase().includes(q) ||
+      o.id.toLowerCase().includes(q) ||
+      o.items.some((item) => item.product_name.toLowerCase().includes(q))
+    );
+  }, [orders, searchQuery]);
+
   // Ticket chat view
   if (chatOrder?.ticket) {
     const ticket = chatOrder.ticket;
