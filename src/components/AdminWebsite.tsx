@@ -154,165 +154,162 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         </Button>
       </div>
 
-      {loading ? (
-        <p className="text-muted-foreground text-center py-12">Chargement...</p>
-      ) : (
-        <div className="space-y-6">
-          {/* Header Section */}
-          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Globe size={16} className="text-primary" />
-              En-tête du site
-            </h3>
+      <div className="flex gap-2 mb-6 flex-wrap">
+        {[
+          { id: "site" as const, label: "Site" },
+          { id: "faq" as const, label: "Infos & FAQ" },
+          { id: "telegram" as const, label: "Telegram" },
+        ].map(({ id, label }) => (
+          <button
+            key={id}
+            onClick={() => setActiveSection(id)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+              activeSection === id
+                ? "neon-gradient text-primary-foreground neon-shadow"
+                : "bg-secondary text-foreground border border-border hover:border-primary"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="site-title">Titre du site</Label>
-              <Input
-                id="site-title"
-                value={siteTitle}
-                onChange={(e) => setSiteTitle(e.target.value)}
-                placeholder="PLUGS MARKET"
-                disabled={isReadOnly}
-              />
+      {activeSection === "site" ? (
+        loading ? (
+          <p className="text-muted-foreground text-center py-12">Chargement...</p>
+        ) : (
+          <div className="space-y-6">
+            {/* Header Section */}
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Globe size={16} className="text-primary" />
+                En-tête du site
+              </h3>
+
+              <div className="space-y-2">
+                <Label htmlFor="site-title">Titre du site</Label>
+                <Input
+                  id="site-title"
+                  value={siteTitle}
+                  onChange={(e) => setSiteTitle(e.target.value)}
+                  placeholder="PLUGS MARKET"
+                  disabled={isReadOnly}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="site-slogan">Slogan</Label>
+                <Input
+                  id="site-slogan"
+                  value={siteSlogan}
+                  onChange={(e) => setSiteSlogan(e.target.value)}
+                  placeholder="DEMO TESTING APP"
+                  disabled={isReadOnly}
+                />
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="site-slogan">Slogan</Label>
-              <Input
-                id="site-slogan"
-                value={siteSlogan}
-                onChange={(e) => setSiteSlogan(e.target.value)}
-                placeholder="DEMO TESTING APP"
-                disabled={isReadOnly}
+            {/* Banner Section */}
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <ImagePlus size={16} className="text-primary" />
+                Bannière d'arrière-plan
+              </h3>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpload(file);
+                  e.target.value = "";
+                }}
               />
-            </div>
-          </div>
 
-          {/* Banner Section */}
-          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <ImagePlus size={16} className="text-primary" />
-              Bannière d'arrière-plan
-            </h3>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleUpload(file);
-                e.target.value = "";
-              }}
-            />
-
-            {!bannerUrl ? (
-              <button
-                type="button"
-                disabled={isReadOnly || uploading}
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50"
-              >
-                {uploading ? (
-                  <Loader2 size={24} className="animate-spin text-primary" />
-                ) : (
-                  <>
-                    <Upload size={24} />
-                    <span className="text-xs">Cliquez pour uploader une image</span>
-                    <span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span>
-                  </>
-                )}
-              </button>
-            ) : (
-              <div className="space-y-3">
-                <div className="relative rounded-lg overflow-hidden border border-border">
-                  <img
-                    src={bannerUrl}
-                    alt="Aperçu bannière"
-                    className="w-full h-32 object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                  <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                    <span className="font-display text-lg font-black tracking-wider text-white">
-                      {siteTitle || "TITRE"}
-                    </span>
-                    <span className="text-white/70 text-[10px] tracking-widest uppercase">
-                      {siteSlogan || "SLOGAN"}
-                    </span>
+              {!bannerUrl ? (
+                <button
+                  type="button"
+                  disabled={isReadOnly || uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50"
+                >
+                  {uploading ? (
+                    <Loader2 size={24} className="animate-spin text-primary" />
+                  ) : (
+                    <>
+                      <Upload size={24} />
+                      <span className="text-xs">Cliquez pour uploader une image</span>
+                      <span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <div className="relative rounded-lg overflow-hidden border border-border">
+                    <img
+                      src={bannerUrl}
+                      alt="Aperçu bannière"
+                      className="w-full h-32 object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                      }}
+                    />
+                    <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                      <span className="font-display text-lg font-black tracking-wider text-white">
+                        {siteTitle || "TITRE"}
+                      </span>
+                      <span className="text-white/70 text-[10px] tracking-widest uppercase">
+                        {siteSlogan || "SLOGAN"}
+                      </span>
+                    </div>
                   </div>
+
+                  {!isReadOnly && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1.5"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploading}
+                      >
+                        {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                        Changer
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 text-destructive hover:text-destructive"
+                        onClick={handleRemoveBanner}
+                        disabled={uploading}
+                      >
+                        <X size={14} />
+                        Supprimer
+                      </Button>
+                    </div>
+                  )}
                 </div>
+              )}
 
-                {!isReadOnly && (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 gap-1.5"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploading}
-                    >
-                      {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                      Changer
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5 text-destructive hover:text-destructive"
-                      onClick={handleRemoveBanner}
-                      disabled={uploading}
-                    >
-                      <X size={14} />
-                      Supprimer
-                    </Button>
-                  </div>
-                )}
-              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.
+              </p>
+            </div>
+
+            {!isReadOnly && (
+              <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
+                <Save size={16} />
+                {saving ? "Enregistrement..." : "Enregistrer les modifications"}
+              </Button>
             )}
-
-            <p className="text-[10px] text-muted-foreground">
-              Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.
-            </p>
           </div>
-
-          {/* Shortcuts */}
-          <div className="space-y-3">
-            <button
-              onClick={() => onNavigate?.("faq")}
-              className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
-            >
-              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-                <HelpCircle size={20} className="text-primary" />
-              </div>
-              <div>
-                <span className="text-sm font-semibold text-foreground">Infos & FAQ</span>
-                <p className="text-xs text-muted-foreground">Gérer les questions fréquentes</p>
-              </div>
-            </button>
-
-            <button
-              onClick={() => onNavigate?.("telegram")}
-              className="w-full p-4 rounded-xl bg-card card-neon-border flex items-center gap-4 hover:neon-glow transition-shadow text-left"
-            >
-              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-                <Bot size={20} className="text-primary" />
-              </div>
-              <div>
-                <span className="text-sm font-semibold text-foreground">Telegram</span>
-                <p className="text-xs text-muted-foreground">Configurer le bot Telegram</p>
-              </div>
-            </button>
-          </div>
-
-          {!isReadOnly && (
-            <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
-              <Save size={16} />
-              {saving ? "Enregistrement..." : "Enregistrer les modifications"}
-            </Button>
-          )}
-        </div>
+        )
+      ) : activeSection === "faq" ? (
+        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
+      ) : (
+        <AdminTelegram onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
       )}
     </div>
   );
