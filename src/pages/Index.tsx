@@ -20,11 +20,13 @@ const Index = () => {
   const { categories, products, loading, refetch } = useShopData();
 
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      if (selectedCategoryId && !p.category_ids.includes(selectedCategoryId)) return false;
-      if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
-      return true;
-    });
+    return products
+      .filter((p) => {
+        if (selectedCategoryId && !p.category_ids.includes(selectedCategoryId)) return false;
+        if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
+        return true;
+      })
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }, [products, selectedCategoryId, selectedSubcategoryId]);
 
   if (showAdmin) {

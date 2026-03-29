@@ -1,10 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { DBProduct, DBCategory, DBProductVariant, PRODUCT_TYPES } from "@/hooks/useShopData";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -51,6 +51,21 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
+  const [reordering, setReordering] = useState(false);
+  const touchStartY = useRef<number>(0);
+  const touchCurrentItem = useRef<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keep orderedProducts synced with props
+  const displayProducts = useMemo(() => {
+    if (orderedProducts.length > 0 && orderedProducts.length === products.length) {
+      return orderedProducts;
+    }
+    return [...products].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  }, [products, orderedProducts]);
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -245,6 +260,78 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
       .filter((c) => form.category_ids.includes(c.id))
       .flatMap((c) => c.subcategories.map((s) => ({ ...s, categoryName: c.name })));
   }, [categories, form.category_ids]);
+
+  // Drag & Drop handlers
+  const handleDragStart = (index: number) => {
+    setDragIndex(index);
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    setOverIndex(index);
+  };
+
+  const handleDrop = async (index: number) => {
+    if (dragIndex === null || dragIndex === index) {
+      setDragIndex(null);
+      setOverIndex(null);
+      return;
+    }
+    const items = [...displayProducts];
+    const [moved] = items.splice(dragIndex, 1);
+    items.splice(index, 0, moved);
+    setOrderedProducts(items);
+    setDragIndex(null);
+    setOverIndex(null);
+    await saveOrder(items);
+  };
+
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
+  // Touch drag handlers for mobile
+  const handleTouchStart = (e: React.TouchEvent, index: number) => {
+    touchStartY.current = e.touches[0].clientY;
+    touchCurrentItem.current = index;
+    setDragIndex(index);
+  };
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchCurrentItem.current === null || !listRef.current) return;
+    const touch = e.touches[0];
+    const elements = listRef.current.querySelectorAll("[data-drag-item]");
+    for (let i = 0; i < elements.length; i++) {
+      const rect = elements[i].getBoundingClientRect();
+      if (touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+        setOverIndex(i);
+        break;
+      }
+    }
+  }, []);
+
+  const handleTouchEnd = async () => {
+    if (touchCurrentItem.current !== null && overIndex !== null && touchCurrentItem.current !== overIndex) {
+      const items = [...displayProducts];
+      const [moved] = items.splice(touchCurrentItem.current, 1);
+      items.splice(overIndex, 0, moved);
+      setOrderedProducts(items);
+      await saveOrder(items);
+    }
+    touchCurrentItem.current = null;
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
+  const saveOrder = async (items: DBProduct[]) => {
+    setReordering(true);
+    const product_ids = items.map((p) => p.id);
+    await callAdmin("reorder_products", { product_ids });
+    toast.success("Ordre mis à jour");
+    setReordering(false);
+    onRefetch();
+  };
 
   return (
     <div className="space-y-4">
@@ -476,11 +563,30 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
         </DialogContent>
       </Dialog>
 
-      <div className="space-y-2">
-        {products.map((p) => (
-          <div key={p.id} className="p-3 rounded-xl bg-card card-neon-border flex items-center gap-3">
+      <div className="space-y-2" ref={listRef}>
+        {displayProducts.map((p, i) => (
+          <div
+            key={p.id}
+            data-drag-item
+            draggable={!isReadOnly}
+            onDragStart={() => handleDragStart(i)}
+            onDragOver={(e) => handleDragOver(e, i)}
+            onDrop={() => handleDrop(i)}
+            onDragEnd={handleDragEnd}
+            onTouchStart={(e) => !isReadOnly && handleTouchStart(e, i)}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            className={`p-3 rounded-xl bg-card card-neon-border flex items-center gap-3 transition-all ${
+              dragIndex === i ? "opacity-50 scale-95" : ""
+            } ${overIndex === i && dragIndex !== i ? "ring-2 ring-primary" : ""}`}
+          >
+            {!isReadOnly && (
+              <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground">
+                <GripVertical size={18} />
+              </div>
+            )}
             {p.image_url ? (
-              <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
+              <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0 pointer-events-auto" />
             ) : (
               <div className="w-12 h-12 rounded-lg bg-secondary flex items-center justify-center shrink-0">
                 <Package size={18} className="text-muted-foreground" />
@@ -509,7 +615,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
             )}
           </div>
         ))}
-        {products.length === 0 && (
+        {displayProducts.length === 0 && (
           <p className="text-muted-foreground text-center text-sm py-8">Aucun produit</p>
         )}
       </div>
