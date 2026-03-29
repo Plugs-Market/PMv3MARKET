@@ -1,0 +1,195 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import * as bip39 from "https://esm.sh/bip39@3.1.0";
+import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
+import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
+import { hex } from "https://esm.sh/@scure/base@1.1.5";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+// --- AES-GCM ---
+function hexToBytes(h: string): Uint8Array {
+  const bytes = new Uint8Array(h.length / 2);
+  for (let i = 0; i < h.length; i += 2) bytes[i / 2] = parseInt(h.substring(i, i + 2), 16);
+  return bytes;
+}
+function bytesToBase64(bytes: Uint8Array): string {
+  let b = ""; for (const c of bytes) b += String.fromCharCode(c); return btoa(b);
+}
+function base64ToBytes(b64: string): Uint8Array {
+  const b = atob(b64); const bytes = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i); return bytes;
+}
+
+let _cachedKey: CryptoKey | null = null;
+async function getAESKey(): Promise<CryptoKey> {
+  if (_cachedKey) return _cachedKey;
+  const keyHex = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!keyHex) throw new Error("AES_ENCRYPTION_KEY not set");
+  let keyBytes: Uint8Array;
+  if (/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+    keyBytes = hexToBytes(keyHex);
+  } else {
+    const encoded = new TextEncoder().encode(keyHex);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+    keyBytes = new Uint8Array(hashBuffer);
+  }
+  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return _cachedKey;
+}
+
+async function encryptAES(plaintext: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ciphertext));
+}
+
+async function decryptAES(encrypted: string): Promise<string> {
+  const key = await getAESKey();
+  const [ivB64, ctB64] = encrypted.split(":");
+  if (!ivB64 || !ctB64) return encrypted;
+  const iv = base64ToBytes(ivB64);
+  const ciphertext = base64ToBytes(ctB64);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return new TextDecoder().decode(decrypted);
+}
+
+// --- Auth ---
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase.from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();
+  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  return user;
+}
+
+function jsonRes(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { action, session_token } = await req.json();
+
+    const admin = await validateAdmin(supabase, session_token);
+    if (!admin) return jsonRes({ success: false, error: "Non autorisé" }, 401);
+
+    const isReadOnly = admin.grade === "Demo Admin";
+
+    // GET WALLET
+    if (action === "get_wallet") {
+      const { data: w } = await supabase.from("bitcoin_wallet").select("*").eq("id", 1).maybeSingle();
+      if (!w || !w.seed_encrypted) {
+        return jsonRes({ success: true, wallet: null });
+      }
+
+      return jsonRes({
+        success: true,
+        wallet: {
+          address: w.address,
+          public_key: w.public_key,
+          has_seed: !!w.seed_encrypted,
+          created_at: w.created_at,
+        },
+      });
+    }
+
+    // GENERATE WALLET
+    if (action === "generate_wallet") {
+      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
+
+      // Check if wallet already exists
+      const { data: existing } = await supabase.from("bitcoin_wallet").select("id").eq("id", 1).maybeSingle();
+      if (existing?.id) {
+        return jsonRes({ success: false, error: "Un wallet existe déjà. Supprimez-le d'abord." });
+      }
+
+      // Generate BIP39 mnemonic (24 words)
+      const mnemonic = bip39.generateMnemonic(256);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+
+      // Derive BIP84 (native segwit) m/84'/0'/0'/0/0
+      const master = HDKey.fromMasterSeed(seed);
+      const child = master.derive("m/84'/0'/0'/0/0");
+
+      const privateKeyHex = hex.encode(child.privateKey!);
+      const publicKeyHex = hex.encode(child.publicKey!);
+
+      // Generate native segwit address (bc1...)
+      const payment = btc.p2wpkh(child.publicKey!);
+      const address = payment.address!;
+
+      // Encrypt sensitive data
+      const seedEncrypted = await encryptAES(mnemonic);
+      const privateKeyEncrypted = await encryptAES(privateKeyHex);
+
+      await supabase.from("bitcoin_wallet").upsert({
+        id: 1,
+        seed_encrypted: seedEncrypted,
+        private_key_encrypted: privateKeyEncrypted,
+        public_key: publicKeyHex,
+        address: address,
+        updated_at: new Date().toISOString(),
+      });
+
+      return jsonRes({
+        success: true,
+        wallet: {
+          mnemonic,
+          private_key: privateKeyHex,
+          public_key: publicKeyHex,
+          address,
+        },
+      });
+    }
+
+    // REVEAL SEED (one-time reveal)
+    if (action === "reveal_seed") {
+      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
+
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, private_key_encrypted, public_key, address").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const privateKey = await decryptAES(w.private_key_encrypted!);
+
+      return jsonRes({
+        success: true,
+        secrets: {
+          mnemonic,
+          private_key: privateKey,
+          public_key: w.public_key,
+          address: w.address,
+        },
+      });
+    }
+
+    // DELETE WALLET
+    if (action === "delete_wallet") {
+      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
+
+      await supabase.from("bitcoin_wallet").delete().eq("id", 1);
+      return jsonRes({ success: true });
+    }
+
+    return jsonRes({ success: false, error: "Action inconnue" });
+  } catch (e) {
+    return jsonRes({ success: false, error: (e as Error).message }, 500);
+  }
+});
