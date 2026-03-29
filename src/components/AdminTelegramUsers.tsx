@@ -296,7 +296,8 @@ const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersPr
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span>
-                    <span className="font-mono">{u.chat_id}</span>
+                    <span className="font-mono">{isReadOnly ? maskNumber(u.chat_id) : u.chat_id}</span>
+                  </div>
                   </div>
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span>
