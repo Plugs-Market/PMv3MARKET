@@ -42,6 +42,9 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
   const [showTransactions, setShowTransactions] = useState(false);
   const [loadingTxs, setLoadingTxs] = useState(false);
   const [tipHeight, setTipHeight] = useState(0);
+  const [siteInvoices, setSiteInvoices] = useState<any[]>([]);
+  const [showSiteInvoices, setShowSiteInvoices] = useState(false);
+  const [loadingSiteInvoices, setLoadingSiteInvoices] = useState(false);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
