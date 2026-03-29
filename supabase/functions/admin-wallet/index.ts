@@ -297,6 +297,35 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, transactions: allTxs, tip_height: tipHeight });
     }
 
+    // LIST SITE INVOICES (internal recharges)
+    if (action === "list_site_invoices") {
+      const { data: invoices } = await supabase
+        .from("invoices")
+        .select("id, user_id, amount_eur, btc_amount, btc_address, status, created_at, confirmed_at, txid, confirmations, derivation_index")
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (!invoices || invoices.length === 0) {
+        return jsonRes({ success: true, invoices: [] });
+      }
+
+      // Fetch usernames
+      const userIds = [...new Set(invoices.map((i: any) => i.user_id))];
+      const { data: users } = await supabase.from("app_users").select("id, username, grade").in("id", userIds);
+      const userMap = new Map((users || []).map((u: any) => [u.id, u]));
+
+      const enriched = invoices.map((inv: any) => {
+        const u = userMap.get(inv.user_id);
+        return {
+          ...inv,
+          username: u?.username || "Inconnu",
+          user_grade: u?.grade || "membre",
+        };
+      });
+
+      return jsonRes({ success: true, invoices: enriched });
+    }
+
     // DELETE WALLET
     if (action === "delete_wallet") {
       if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
