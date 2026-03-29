@@ -61,6 +61,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           }
         }
         setHasMeetup(!!getRes?.has_meetup);
+        setIsVerified(!!getRes?.is_verified);
       } catch {
         toast.error("Erreur de connexion");
       } finally {
