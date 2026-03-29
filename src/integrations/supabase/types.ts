@@ -20,6 +20,7 @@ export type Database = {
           created_at: string
           grade: string
           id: string
+          is_verified: boolean
           password_hash: string
           seed_hash: string
           telegram_id: number | null
@@ -31,6 +32,7 @@ export type Database = {
           created_at?: string
           grade?: string
           id?: string
+          is_verified?: boolean
           password_hash: string
           seed_hash: string
           telegram_id?: number | null
@@ -42,6 +44,7 @@ export type Database = {
           created_at?: string
           grade?: string
           id?: string
+          is_verified?: boolean
           password_hash?: string
           seed_hash?: string
           telegram_id?: number | null

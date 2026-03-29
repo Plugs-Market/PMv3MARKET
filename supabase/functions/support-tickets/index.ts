@@ -186,7 +186,14 @@ Deno.serve(async (req) => {
         hasMeetup = (products || []).some((p: any) => p.product_type === "MEET-UP");
       }
 
-      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup });
+      // Get user's verified status
+      const { data: currentUser } = await supabase
+        .from("app_users")
+        .select("is_verified")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
     }
 
     // === USER/ADMIN: Get messages for a ticket ===
@@ -279,12 +286,12 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
-      // Enrich with usernames
+      // Enrich with usernames and verified status
       const userIds = [...new Set((tickets || []).map((t: any) => t.user_id))];
-      let usersMap: Record<string, string> = {};
+      let usersMap: Record<string, { username: string; is_verified: boolean }> = {};
       if (userIds.length > 0) {
-        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
-        for (const u of users || []) usersMap[u.id] = u.username;
+        const { data: users } = await supabase.from("app_users").select("id, username, is_verified").in("id", userIds);
+        for (const u of users || []) usersMap[u.id] = { username: u.username, is_verified: u.is_verified };
       }
 
       // Get message counts
@@ -302,7 +309,8 @@ Deno.serve(async (req) => {
 
       const enriched = (tickets || []).map((t: any) => ({
         ...t,
-        username: usersMap[t.user_id] || "Inconnu",
+        username: usersMap[t.user_id]?.username || "Inconnu",
+        is_verified: usersMap[t.user_id]?.is_verified || false,
         message_count: msgCountMap[t.id] || 0,
       }));
 
@@ -372,6 +380,23 @@ Deno.serve(async (req) => {
       if (msgError) throw msgError;
 
       return json({ success: true, image_url: imageUrl });
+    }
+
+    // === ADMIN: Toggle user verified status ===
+    if (action === "toggle_verified") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
+
+      const { user_id, verified } = body;
+      if (!user_id || typeof verified !== "boolean") return json({ success: false, error: "Paramètres manquants" });
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ is_verified: verified })
+        .eq("id", user_id);
+
+      if (error) throw error;
+      return json({ success: true });
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);

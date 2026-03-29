@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ChevronDown, ChevronUp } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 interface Ticket {
@@ -12,6 +13,7 @@ interface Ticket {
   user_id: string;
   username: string;
   status: string;
+  is_verified: boolean;
   message_count: number;
   created_at: string;
   updated_at: string;
@@ -114,6 +116,21 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     }
   };
 
+  const toggleVerified = async (userId: string, currentVerified: boolean) => {
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "toggle_verified", session_token: token, user_id: userId, verified: !currentVerified },
+      });
+      if (data?.success) {
+        toast.success(!currentVerified ? "Client vérifié ✅" : "Vérification retirée");
+        setTickets((prev) => prev.map((t) => t.user_id === userId ? { ...t, is_verified: !currentVerified } : t));
+        if (selectedTicket?.user_id === userId) setSelectedTicket({ ...selectedTicket, is_verified: !currentVerified });
+      } else toast.error(data?.error || "Erreur");
+    } catch {
+      toast.error("Erreur");
+    }
+  };
+
   // Chat view
   if (selectedTicket) {
     return (
@@ -124,7 +141,14 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+              {selectedTicket.is_verified && (
+                <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0">
+                  <ShieldCheck size={10} className="mr-0.5" /> Vérifié
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
           {!isReadOnly && (
@@ -144,6 +168,30 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             </Select>
           )}
         </div>
+
+        {/* Verified toggle bar */}
+        {!isReadOnly && (
+          <div className="px-3 py-2 border-b border-border flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs">
+              {selectedTicket.is_verified ? (
+                <ShieldCheck size={14} className="text-green-400" />
+              ) : (
+                <ShieldOff size={14} className="text-muted-foreground" />
+              )}
+              <span className={selectedTicket.is_verified ? "text-green-400 font-semibold" : "text-muted-foreground"}>
+                {selectedTicket.is_verified ? "Client vérifié" : "Client non vérifié"}
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-7 text-xs gap-1 ${selectedTicket.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
+              onClick={() => toggleVerified(selectedTicket.user_id, selectedTicket.is_verified)}
+            >
+              {selectedTicket.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
+            </Button>
+          </div>
+        )}
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
@@ -227,8 +275,13 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 className="w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold text-foreground">{ticket.username}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${st.color}`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
+                    {ticket.is_verified && (
+                      <ShieldCheck size={14} className="text-green-400 shrink-0" />
+                    )}
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase shrink-0 ${st.color}`}>
                     {st.label}
                   </span>
                 </div>
