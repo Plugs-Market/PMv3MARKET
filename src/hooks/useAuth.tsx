@@ -61,37 +61,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUser();
   }, []);
 
-  // Realtime subscription for balance/profile updates
+  // Poll for profile updates (balance, grade) every 30s
   useEffect(() => {
     if (!user?.id) return;
 
-    const channel = supabase
-      .channel(`user-profile-${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "app_users",
-          filter: `id=eq.${user.id}`,
-        },
-        (payload) => {
-          const updated = payload.new as any;
-          const appUser: AppUser = {
-            id: updated.id,
-            username: updated.username,
-            grade: updated.grade,
-            balance_eur: updated.balance_eur,
-          };
-          setUser(appUser);
-          localStorage.setItem("plugs_market_user", JSON.stringify(appUser));
-        }
-      )
-      .subscribe();
+    const interval = setInterval(() => {
+      refreshUser();
+    }, 30_000);
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => clearInterval(interval);
   }, [user?.id]);
 
   const generateSeed = async () => {
