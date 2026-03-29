@@ -10,6 +10,7 @@ import AdminWallet from "@/components/AdminWallet";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
+import AdminReviews from "@/components/AdminReviews";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
