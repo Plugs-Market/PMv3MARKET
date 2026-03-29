@@ -12,11 +12,12 @@ import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
+import AdminTickets from "@/components/AdminTickets";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet" | "tickets">("categories");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
@@ -50,6 +51,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
               { id: "categories" as const, label: "Menus" },
               { id: "products" as const, label: "Produits" },
               { id: "orders" as const, label: "Commandes" },
+              { id: "tickets" as const, label: "Tickets" },
               { id: "reviews" as const, label: "Avis" },
               { id: "wallet" as const, label: "Wallet" },
             ].map(({ id, label }) => (
@@ -89,6 +91,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminReviews isReadOnly={isReadOnly} />
       ) : activeSection === "wallet" ? (
         <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
+      ) : activeSection === "tickets" ? (
+        <AdminTickets isReadOnly={isReadOnly} />
       ) : (
         <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
