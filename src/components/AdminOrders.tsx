@@ -234,7 +234,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
 
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
-        <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
+        {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
           <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); }}>
             <ArrowLeft size={18} />
           </Button>
