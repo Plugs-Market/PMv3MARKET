@@ -319,7 +319,7 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                   className="w-full p-4 text-left"
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-semibold text-foreground">{order.username}</span>
+                    <span className="text-sm font-semibold text-foreground">{isDemoAdmin ? maskText(order.username) : order.username}</span>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                   </div>
                   <div className="flex items-center justify-between">
