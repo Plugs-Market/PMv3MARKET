@@ -265,6 +265,16 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
     );
   }
 
+  const filteredOrders = useMemo(() => {
+    if (!searchQuery.trim()) return orders;
+    const q = searchQuery.toLowerCase().trim();
+    return orders.filter((o) =>
+      o.username.toLowerCase().includes(q) ||
+      o.id.toLowerCase().includes(q) ||
+      o.items.some((item) => item.product_name.toLowerCase().includes(q))
+    );
+  }, [orders, searchQuery]);
+
   // Orders list
   return (
     <div className="space-y-4">
@@ -274,6 +284,12 @@ const AdminOrders = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
           <RefreshCw size={16} />
         </Button>
       </div>
+      <Input
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 Rechercher par nom, ID ou produit..."
+        className="w-full"
+      />
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
