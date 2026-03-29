@@ -75,6 +75,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           onDelete={async (id) => { if (await callAdmin("delete_category", { id })) { toast.success("Menu supprimé"); refetch(); } }}
           onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
           onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
+          onReorderCats={async (ids) => { await callAdmin("reorder_categories", { category_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
+          onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
