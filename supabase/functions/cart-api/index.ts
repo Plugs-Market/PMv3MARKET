@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from("products")
-          .select("id, name, image_url")
+          .select("id, name, image_url, product_type")
           .in("id", productIds);
         for (const p of products || []) {
           productsMap[p.id] = p;
