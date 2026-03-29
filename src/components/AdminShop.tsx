@@ -95,6 +95,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : activeSection === "tickets" ? (
         <AdminTickets isReadOnly={isReadOnly} />
+      ) : activeSection === "shipping" ? (
+        <AdminShipping isReadOnly={isReadOnly} />
       ) : (
         <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
