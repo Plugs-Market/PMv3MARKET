@@ -33,6 +33,10 @@ const AdminWallet = ({ onBack, isReadOnly = false }: { onBack: () => void; isRea
   const [showTutorial, setShowTutorial] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addresses, setAddresses] = useState<{ index: number; path: string; address: string; type: string }[]>([]);
+  const [showAddresses, setShowAddresses] = useState(false);
+  const [loadingAddresses, setLoadingAddresses] = useState(false);
+  const [addressFilter, setAddressFilter] = useState<"receiving" | "change">("receiving");
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
