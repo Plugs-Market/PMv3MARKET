@@ -22,6 +22,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingPending, setLoadingPending] = useState(false);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<"pending" | "detected" | "confirmed" | "expired">("pending");
   const [confirmations, setConfirmations] = useState(0);
@@ -33,6 +34,28 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
+
+  // Check for pending invoice on open
+  useEffect(() => {
+    if (!open) return;
+    const fetchPending = async () => {
+      setLoadingPending(true);
+      try {
+        const { data } = await supabase.functions.invoke("invoice-api", {
+          body: { action: "get_pending", session_token: getToken() },
+        });
+        if (data?.success && data.invoice) {
+          setInvoice(data.invoice);
+          setPaymentStatus(data.invoice.status === "detected" ? "detected" : "pending");
+          setConfirmations(data.invoice.confirmations || 0);
+          if (data.invoice.txid) setTxid(data.invoice.txid);
+          setStep("invoice");
+        }
+      } catch {}
+      setLoadingPending(false);
+    };
+    fetchPending();
+  }, [open]);
 
   const createInvoice = async (amount: number) => {
     setLoading(true);
@@ -133,7 +156,13 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </DialogDescription>
         </DialogHeader>
 
-        {step === "select" && (
+        {loadingPending && step === "select" && (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="animate-spin text-primary" size={24} />
+          </div>
+        )}
+
+        {!loadingPending && step === "select" && (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2">
               {AMOUNTS.map((a) => (
