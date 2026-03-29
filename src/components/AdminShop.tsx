@@ -18,7 +18,7 @@ import AdminShipping from "@/components/AdminShipping";
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet" | "tickets">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet" | "tickets" | "shipping">("categories");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
