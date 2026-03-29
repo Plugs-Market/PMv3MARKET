@@ -134,7 +134,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   // Chat view
   if (selectedTicket) {
     return (
-      <div className="flex flex-col h-[calc(100vh-160px)]">
+      <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {/* Header */}
         <div className="flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setSelectedTicket(null)}>
