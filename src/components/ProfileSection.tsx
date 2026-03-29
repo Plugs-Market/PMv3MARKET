@@ -8,6 +8,7 @@ import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
+import RechargeDialog from "@/components/RechargeDialog";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
