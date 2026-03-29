@@ -366,8 +366,9 @@ Deno.serve(async (req) => {
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage.from("ticket-attachments").getPublicUrl(filePath);
-      const imageUrl = urlData.publicUrl;
+      const { data: urlData, error: signError } = await supabase.storage.from("ticket-attachments").createSignedUrl(filePath, 60 * 60 * 24 * 7); // 7 days
+      if (signError || !urlData?.signedUrl) throw signError || new Error("Failed to create signed URL");
+      const imageUrl = urlData.signedUrl;
 
       // Save as a message with image marker
       const encrypted = await encryptAES(`[IMAGE]${imageUrl}`);
