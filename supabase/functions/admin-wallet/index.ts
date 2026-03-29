@@ -183,8 +183,7 @@ Deno.serve(async (req) => {
 
     // LIST DERIVED ADDRESSES
     if (action === "list_addresses") {
-      const { count = 20 } = await req.json().catch(() => ({}));
-      const addrCount = Math.min(Math.max(count, 1), 100);
+      const addrCount = Math.min(Math.max(count || 20, 1), 100);
 
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
