@@ -24,6 +24,7 @@ const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
 const App = () => (
   <AppErrorBoundary>
     <QueryClientProvider client={queryClient}>
+      <SiteMetaLoader>
       <AuthProvider>
         <CartProvider>
           <TooltipProvider>
