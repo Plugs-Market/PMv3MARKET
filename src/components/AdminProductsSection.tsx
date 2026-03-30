@@ -215,6 +215,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
     }
     setShowModal(false);
     onRefetch();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addVariant = () => {
