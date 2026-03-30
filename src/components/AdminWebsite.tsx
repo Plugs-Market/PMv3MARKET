@@ -305,10 +305,8 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
             )}
           </div>
         )
-      ) : activeSection === "faq" ? (
-        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
       ) : (
-        <AdminTelegram onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
+        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
       )}
     </div>
   );
