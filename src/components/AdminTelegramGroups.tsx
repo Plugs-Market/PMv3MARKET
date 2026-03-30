@@ -1,0 +1,208 @@
+import { useState, useEffect } from "react";
+import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface TelegramGroup {
+  id: string;
+  chat_id: number;
+  chat_type: string;
+  title: string | null;
+  username: string | null;
+  member_count: number | null;
+  bot_status: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  left_at: string | null;
+}
+
+interface AdminTelegramGroupsProps {
+  onBack: () => void;
+  isReadOnly?: boolean;
+}
+
+const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroupsProps) => {
+  const [groups, setGroups] = useState<TelegramGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const sessionToken = localStorage.getItem("plugs_market_token");
+
+  const fetchGroups = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_groups", session_token: sessionToken },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors du chargement");
+        return;
+      }
+      setGroups(data.groups || []);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await supabase.functions.invoke("admin-telegram", {
+        body: { action: "refresh_groups", session_token: sessionToken },
+      });
+      await fetchGroups();
+      toast.success("Webhook mis à jour et groupes actualisés");
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchGroups();
+  }, []);
+
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleString("fr-FR", {
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+
+  const getTypeIcon = (type: string) => {
+    if (type === "channel") return <Radio size={16} className="text-primary" />;
+    if (type === "supergroup") return <Globe size={16} className="text-primary" />;
+    return <Hash size={16} className="text-primary" />;
+  };
+
+  const getTypeLabel = (type: string) => {
+    if (type === "channel") return "Canal";
+    if (type === "supergroup") return "Supergroupe";
+    return "Groupe";
+  };
+
+  const getStatusBadge = (status: string) => {
+    if (status === "administrator") {
+      return (
+        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">
+          Admin
+        </span>
+      );
+    }
+    if (status === "member") {
+      return (
+        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">
+          Membre
+        </span>
+      );
+    }
+    if (status === "left" || status === "kicked") {
+      return (
+        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
+          {status === "kicked" ? "Expulsé" : "Quitté"}
+        </span>
+      );
+    }
+    return null;
+  };
+
+  const activeGroups = groups.filter(g => g.bot_status !== "left" && g.bot_status !== "kicked");
+  const inactiveGroups = groups.filter(g => g.bot_status === "left" || g.bot_status === "kicked");
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft size={20} />
+        </button>
+        <Users2 className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Canaux & Groupes</h2>
+        <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} className="ml-auto shrink-0">
+          <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+        </Button>
+      </div>
+
+      <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
+        <p className="text-sm text-primary font-medium">
+          {activeGroups.length} actif{activeGroups.length > 1 ? "s" : ""}
+          {inactiveGroups.length > 0 && (
+            <span className="text-muted-foreground"> • {inactiveGroups.length} inactif{inactiveGroups.length > 1 ? "s" : ""}</span>
+          )}
+        </p>
+      </div>
+
+      <div className="mb-4 p-3 rounded-xl bg-secondary/50 border border-border text-xs text-muted-foreground space-y-1">
+        <p className="font-medium text-foreground">💡 Comment ça marche ?</p>
+        <p>Le bot détecte automatiquement les groupes et canaux où il est ajouté. Ajoutez le bot dans un groupe ou canal, et il apparaîtra ici.</p>
+      </div>
+
+      {loading ? (
+        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+      ) : groups.length === 0 ? (
+        <div className="text-center py-12 space-y-2">
+          <Lock size={40} className="mx-auto text-muted-foreground/40" />
+          <p className="text-muted-foreground">Aucun groupe ou canal détecté</p>
+          <p className="text-xs text-muted-foreground/60">Ajoutez votre bot dans un groupe ou canal Telegram pour le voir apparaître ici</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {[...activeGroups, ...inactiveGroups].map((g) => (
+            <Card key={g.id} className={`bg-card card-neon-border ${g.bot_status === "left" || g.bot_status === "kicked" ? "opacity-50" : ""}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="min-w-0 flex-1 flex items-center gap-2">
+                    {getTypeIcon(g.chat_type)}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground truncate flex items-center gap-2">
+                        {g.title || `Chat ${g.chat_id}`}
+                        {getStatusBadge(g.bot_status)}
+                      </p>
+                      {g.username && (
+                        <p className="text-xs text-primary font-mono">@{g.username}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                    <span className="px-2 py-0.5 rounded-full bg-secondary text-[10px] font-medium text-muted-foreground">
+                      {getTypeLabel(g.chat_type)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span>
+                    <span className="font-mono">{g.chat_id}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-60">Membres</span>
+                    <span className="flex items-center gap-1">
+                      <Users2 size={10} />
+                      {g.member_count ?? "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-60">Détecté le</span>
+                    <span>{formatDate(g.first_seen_at)}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-60">
+                      {g.left_at ? "Quitté le" : "Dernière activité"}
+                    </span>
+                    <span>{formatDate(g.left_at || g.last_seen_at)}</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminTelegramGroups;

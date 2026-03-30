@@ -771,6 +771,45 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_groups: {
+        Row: {
+          bot_status: string
+          chat_id: number
+          chat_type: string
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          left_at: string | null
+          member_count: number | null
+          title: string | null
+          username: string | null
+        }
+        Insert: {
+          bot_status?: string
+          chat_id: number
+          chat_type?: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          left_at?: string | null
+          member_count?: number | null
+          title?: string | null
+          username?: string | null
+        }
+        Update: {
+          bot_status?: string
+          chat_id?: number
+          chat_type?: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          left_at?: string | null
+          member_count?: number | null
+          title?: string | null
+          username?: string | null
+        }
+        Relationships: []
+      }
       telegram_interactions: {
         Row: {
           ban_reason: string | null

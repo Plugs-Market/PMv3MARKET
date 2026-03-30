@@ -192,6 +192,47 @@ Deno.serve(async (req) => {
     const update = await req.json();
     console.log("Webhook received update:", JSON.stringify(update));
 
+    const supabaseForGroups = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    // Handle my_chat_member updates (bot added/removed from groups/channels)
+    if (update?.my_chat_member) {
+      const mcm = update.my_chat_member;
+      const chat = mcm.chat;
+      const newStatus = mcm.new_chat_member?.status || "left";
+      
+      if (chat.type === "group" || chat.type === "supergroup" || chat.type === "channel") {
+        if (newStatus === "member" || newStatus === "administrator") {
+          await supabaseForGroups
+            .from("telegram_groups")
+            .upsert({
+              chat_id: chat.id,
+              chat_type: chat.type,
+              title: chat.title || null,
+              username: chat.username || null,
+              bot_status: newStatus,
+              last_seen_at: new Date().toISOString(),
+              left_at: null,
+            }, { onConflict: "chat_id" });
+        } else if (newStatus === "left" || newStatus === "kicked") {
+          await supabaseForGroups
+            .from("telegram_groups")
+            .upsert({
+              chat_id: chat.id,
+              chat_type: chat.type,
+              title: chat.title || null,
+              username: chat.username || null,
+              bot_status: newStatus,
+              last_seen_at: new Date().toISOString(),
+              left_at: new Date().toISOString(),
+            }, { onConflict: "chat_id" });
+        }
+      }
+      return new Response("OK", { status: 200 });
+    }
+
     const message = update?.message;
     if (!message?.text && !message?.photo) {
       console.log("No text message, ignoring");
@@ -201,6 +242,22 @@ Deno.serve(async (req) => {
     const chatId = message.chat.id;
     const text = message.text || "";
     const from = message.from || {};
+
+    // Track group messages
+    if (message.chat.type === "group" || message.chat.type === "supergroup" || message.chat.type === "channel") {
+      await supabaseForGroups
+        .from("telegram_groups")
+        .upsert({
+          chat_id: chatId,
+          chat_type: message.chat.type,
+          title: message.chat.title || null,
+          username: message.chat.username || null,
+          bot_status: "member",
+          last_seen_at: new Date().toISOString(),
+          left_at: null,
+        }, { onConflict: "chat_id" });
+      return new Response("OK", { status: 200 });
+    }
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
