@@ -298,16 +298,42 @@ export type Database = {
           },
         ]
       }
+      order_shipping_fields: {
+        Row: {
+          created_at: string
+          encrypted_value: string
+          field_label: string
+          id: string
+          order_id: string
+        }
+        Insert: {
+          created_at?: string
+          encrypted_value: string
+          field_label: string
+          id?: string
+          order_id: string
+        }
+        Update: {
+          created_at?: string
+          encrypted_value?: string
+          field_label?: string
+          id?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_shipping_fields_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           created_at: string
           id: string
-          shipping_address: string | null
-          shipping_city: string | null
-          shipping_country: string | null
-          shipping_info: Json | null
-          shipping_name: string | null
-          shipping_postal_code: string | null
           status: string
           total: number
           user_id: string
@@ -315,12 +341,6 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
-          shipping_address?: string | null
-          shipping_city?: string | null
-          shipping_country?: string | null
-          shipping_info?: Json | null
-          shipping_name?: string | null
-          shipping_postal_code?: string | null
           status?: string
           total?: number
           user_id: string
@@ -328,12 +348,6 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          shipping_address?: string | null
-          shipping_city?: string | null
-          shipping_country?: string | null
-          shipping_info?: Json | null
-          shipping_name?: string | null
-          shipping_postal_code?: string | null
           status?: string
           total?: number
           user_id?: string
