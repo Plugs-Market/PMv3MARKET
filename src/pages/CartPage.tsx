@@ -63,6 +63,8 @@ const CartPage = () => {
   const balance = user?.balance_eur ?? 0;
   const canAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
+  const shippingAddressComplete = shippingName.trim() && shippingAddress.trim() && shippingCity.trim() && shippingPostalCode.trim() && shippingCountry.trim();
+  const needsAddress = hasPostalProducts && !shippingAddressComplete;
 
   const handleCheckout = async () => {
     if (!user || !canAfford || items.length === 0) return;
