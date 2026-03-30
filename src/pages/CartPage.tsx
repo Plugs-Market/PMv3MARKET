@@ -364,6 +364,47 @@ const CartPage = () => {
             </div>
           )}
 
+          {/* Coupon Code */}
+          <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
+            <div className="flex items-center gap-2 mb-1">
+              <Tag size={16} className="text-primary" />
+              <span className="text-sm font-semibold text-foreground">Code promo</span>
+            </div>
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between p-2 rounded-lg bg-primary/10 border border-primary/30">
+                <div className="flex items-center gap-2">
+                  <Check size={14} className="text-primary" />
+                  <span className="text-sm font-mono font-bold text-primary">{appliedCoupon.code}</span>
+                  <span className="text-xs text-muted-foreground">
+                    (-{appliedCoupon.discount_type === "percent" ? `${appliedCoupon.discount_value}%` : `${appliedCoupon.discount_value}€`})
+                  </span>
+                </div>
+                <button onClick={removeCoupon} className="text-muted-foreground hover:text-destructive transition-colors">
+                  <X size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Entrez votre code..."
+                  className="font-mono flex-1"
+                  onKeyDown={(e) => { if (e.key === "Enter") handleValidateCoupon(); }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleValidateCoupon}
+                  disabled={!couponCode.trim() || validatingCoupon}
+                  className="shrink-0"
+                >
+                  {validatingCoupon ? <Loader2 size={14} className="animate-spin" /> : "Appliquer"}
+                </Button>
+              </div>
+            )}
+          </div>
+
           {/* Total + Balance */}
           <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
             <div className="flex items-center justify-between">
@@ -376,6 +417,12 @@ const CartPage = () => {
                 <span className="text-sm text-foreground">
                   {shippingCost === 0 ? "Gratuit" : `${shippingCost.toFixed(2)} €`}
                 </span>
+              </div>
+            )}
+            {discount > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-primary">Réduction</span>
+                <span className="text-sm font-semibold text-primary">-{discount.toFixed(2)} €</span>
               </div>
             )}
             <div className="flex items-center justify-between border-t border-border pt-2">
