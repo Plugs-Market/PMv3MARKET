@@ -31,7 +31,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList isReadOnly={isReadOnly} onBack={() => setActiveTab("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
-      {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
+      {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} isReadOnly={isReadOnly} />}
       
