@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check } from "lucide-react";
 import { toast } from "sonner";
 
 interface FormField {
