@@ -389,7 +389,48 @@ Deno.serve(async (req) => {
       }
 
       const itemsTotal = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
-      const total = itemsTotal + shippingCost;
+
+      // Apply coupon discount
+      let discount = 0;
+      let appliedCoupon: any = null;
+      if (coupon_code?.trim()) {
+        const { data: coupon } = await supabase
+          .from("coupons")
+          .select("*")
+          .eq("code", coupon_code.trim().toUpperCase())
+          .eq("is_active", true)
+          .maybeSingle();
+        if (coupon) {
+          // Check single use
+          let canUse = true;
+          if (coupon.usage_limit === "single") {
+            const { data: used } = await supabase
+              .from("coupon_uses")
+              .select("id")
+              .eq("coupon_id", coupon.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+            if (used) canUse = false;
+          }
+          if (canUse) {
+            appliedCoupon = coupon;
+            let discountBase = itemsTotal;
+            if (coupon.scope === "products" && Array.isArray(coupon.product_ids) && coupon.product_ids.length > 0) {
+              discountBase = cartItems
+                .filter((i: any) => coupon.product_ids.includes(i.product_id))
+                .reduce((s: number, i: any) => s + i.price * i.quantity, 0);
+            }
+            if (coupon.discount_type === "percent") {
+              discount = discountBase * (Number(coupon.discount_value) / 100);
+            } else {
+              discount = Math.min(Number(coupon.discount_value), discountBase);
+            }
+            discount = Math.round(discount * 100) / 100;
+          }
+        }
+      }
+
+      const total = Math.max(0, itemsTotal + shippingCost - discount);
 
       // Check balance
       const { data: userData } = await supabase
