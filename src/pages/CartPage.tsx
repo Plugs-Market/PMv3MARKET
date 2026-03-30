@@ -27,6 +27,11 @@ const CartPage = () => {
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
   const [loadingShipping, setLoadingShipping] = useState(false);
+  const [shippingName, setShippingName] = useState("");
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [shippingCity, setShippingCity] = useState("");
+  const [shippingPostalCode, setShippingPostalCode] = useState("");
+  const [shippingCountry, setShippingCountry] = useState("France");
 
   // Check if cart has postal products
   const hasPostalProducts = items.some((item) => item.product_type && item.product_type !== "MEET-UP");
