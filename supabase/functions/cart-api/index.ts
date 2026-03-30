@@ -509,8 +509,32 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Add discount as negative order item if applicable
+      if (discount > 0 && appliedCoupon) {
+        orderItems.push({
+          order_id: order.id,
+          product_id: "00000000-0000-0000-0000-000000000000",
+          product_name: `Coupon: ${appliedCoupon.code}`,
+          variant_label: null,
+          quantity: 1,
+          price: -discount,
+        });
+      }
+
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
+
+      // Track coupon usage
+      if (appliedCoupon) {
+        await supabase.from("coupon_uses").insert({
+          coupon_id: appliedCoupon.id,
+          user_id: user.id,
+          order_id: order.id,
+        });
+        await supabase.from("coupons").update({
+          uses_count: (appliedCoupon.uses_count || 0) + 1,
+        }).eq("id", appliedCoupon.id);
+      }
 
       // Clear cart
       await supabase.from("cart_items").delete().eq("user_id", user.id);
