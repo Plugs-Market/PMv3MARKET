@@ -53,6 +53,20 @@ async function decryptAES(encrypted: string): Promise<string> {
   }
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+async function encryptAES(plaintext: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ciphertext));
+}
+
 async function hashTokenSHA256(value: string): Promise<string> {
   const data = new TextEncoder().encode(value);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
