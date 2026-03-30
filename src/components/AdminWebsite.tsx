@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
-import AdminTelegram from "@/components/AdminTelegram";
+
 
 interface AdminWebsiteProps {
   onBack: () => void;
