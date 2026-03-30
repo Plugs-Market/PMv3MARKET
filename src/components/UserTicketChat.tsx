@@ -88,6 +88,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         }
         setHasMeetup(!!getRes?.has_meetup);
         setIsVerified(!!getRes?.is_verified);
+
+        // Fetch order details
+        const { data: orderRes } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "get_order_details", token, order_id: orderId },
+        });
+        if (orderRes?.success) setOrderDetails(orderRes.order);
       } catch {
         toast.error("Erreur de connexion");
       } finally {
