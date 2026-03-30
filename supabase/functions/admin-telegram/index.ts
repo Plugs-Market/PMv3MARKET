@@ -749,7 +749,7 @@ Deno.serve(async (req) => {
         text += `💰 <b>${Number(product_price).toFixed(2)} €</b>\n`;
       }
 
-      const productUrl = `https://plugsmarketv2.lovable.app/product/${product_id}`;
+      const productUrl = `https://v2.plugs-market.fr/product/${product_id}`;
       const isChannel = target_type === "group";
       const buttonRow = isChannel
         ? [{ text: "🔗 Voir le produit", url: productUrl }]
