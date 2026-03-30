@@ -561,6 +561,94 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "list_groups") {
+      const { data: groups, error: grpErr } = await supabase
+        .from("telegram_groups")
+        .select("*")
+        .order("last_seen_at", { ascending: false });
+
+      if (grpErr) throw grpErr;
+
+      // Optionally refresh member count from Telegram API
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      let enrichedGroups = groups || [];
+
+      if (cfg?.bot_token_encrypted) {
+        try {
+          const tk = await decrypt(cfg.bot_token_encrypted);
+          enrichedGroups = await Promise.all(
+            (groups || []).map(async (g: any) => {
+              if (g.bot_status === "left" || g.bot_status === "kicked") return g;
+              try {
+                const res = await fetch(`https://api.telegram.org/bot${tk}/getChat`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ chat_id: g.chat_id }),
+                });
+                const chatData = await res.json();
+                if (chatData.ok) {
+                  const memberRes = await fetch(`https://api.telegram.org/bot${tk}/getChatMemberCount`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ chat_id: g.chat_id }),
+                  });
+                  const memberData = await memberRes.json();
+                  return {
+                    ...g,
+                    title: chatData.result.title || g.title,
+                    username: chatData.result.username || g.username,
+                    member_count: memberData.ok ? memberData.result : g.member_count,
+                  };
+                }
+                return g;
+              } catch {
+                return g;
+              }
+            })
+          );
+        } catch { /* ignore */ }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, groups: enrichedGroups }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "refresh_groups") {
+      // Re-set webhook with my_chat_member to ensure detection is active
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun bot configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const tk = await decrypt(cfg.bot_token_encrypted);
+      const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+      await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
+      });
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
