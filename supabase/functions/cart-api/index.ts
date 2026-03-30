@@ -372,13 +372,28 @@ Deno.serve(async (req) => {
           user_id: user.id,
           total,
           status: "payee",
-          ...(hasPostal && shipping_info ? {
-            shipping_info: shipping_info,
-          } : {}),
         })
         .select("id")
         .single();
       if (orderErr) throw orderErr;
+
+      // Store encrypted shipping fields
+      if (hasPostal && shipping_info && typeof shipping_info === "object") {
+        const shippingFields = [];
+        for (const [label, value] of Object.entries(shipping_info)) {
+          if (typeof value === "string" && value.trim()) {
+            shippingFields.push({
+              order_id: order.id,
+              field_label: label,
+              encrypted_value: await encryptAES(value.trim()),
+            });
+          }
+        }
+        if (shippingFields.length > 0) {
+          const { error: sfErr } = await supabase.from("order_shipping_fields").insert(shippingFields);
+          if (sfErr) throw sfErr;
+        }
+      }
 
       // Create order items
       const orderItems = await Promise.all(cartItems.map(async (item: any) => {
