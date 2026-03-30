@@ -10,6 +10,7 @@ import AdminWebsite from "@/components/AdminWebsite";
 import AdminStats from "@/components/AdminStats";
 import AdminTools from "@/components/AdminTools";
 import AdminWallet from "@/components/AdminWallet";
+import AdminPlugins from "@/components/AdminPlugins";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
