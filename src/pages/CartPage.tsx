@@ -72,6 +72,10 @@ const CartPage = () => {
       toast.error("Veuillez sélectionner un mode de livraison");
       return;
     }
+    if (needsAddress) {
+      toast.error("Veuillez remplir votre adresse de livraison");
+      return;
+    }
     setCheckingOut(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
