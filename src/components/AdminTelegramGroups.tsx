@@ -95,7 +95,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
     }
     if (status === "member") {
       return (
-        <span className="px-1.5 py-0.5 rounded bg-green-500/20 text-green-400 text-[10px] font-bold uppercase">
+        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">
           Membre
         </span>
       );
