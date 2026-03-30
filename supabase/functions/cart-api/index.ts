@@ -296,7 +296,7 @@ Deno.serve(async (req) => {
         }
         const { data: sm } = await supabase
           .from("shipping_methods")
-          .select("id, title, price, is_active")
+          .select("id, title, price, is_active, form_fields")
           .eq("id", shipping_method_id)
           .eq("is_active", true)
           .maybeSingle();
@@ -307,6 +307,24 @@ Deno.serve(async (req) => {
         }
         shippingCost = Number(sm.price);
         shippingMethodTitle = sm.title;
+
+        // Validate required form fields
+        const formFields = Array.isArray(sm.form_fields) ? sm.form_fields : [];
+        const requiredFields = formFields.filter((f: any) => f.required);
+        if (requiredFields.length > 0) {
+          if (!shipping_info || typeof shipping_info !== "object") {
+            return new Response(JSON.stringify({ success: false, error: "Informations de livraison requises" }), {
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          for (const field of requiredFields) {
+            if (!shipping_info[field.label]?.trim()) {
+              return new Response(JSON.stringify({ success: false, error: `Champ requis: ${field.label}` }), {
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              });
+            }
+          }
+        }
       }
 
       const itemsTotal = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
