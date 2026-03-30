@@ -56,6 +56,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
   const [reordering, setReordering] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [saving, setSaving] = useState(false);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -188,7 +189,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || saving) return;
+    setSaving(true);
+    try {
     const payload = {
       name: form.name,
       description: form.description || null,
@@ -212,6 +215,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
     }
     setShowModal(false);
     onRefetch();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addVariant = () => {
@@ -570,8 +576,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               {isReadOnly ? "Fermer" : "Annuler"}
             </Button>
             {!isReadOnly && (
-              <Button disabled={!form.name.trim() || uploading || uploadingVideo} onClick={handleSave}>
-                {editProduct ? "Enregistrer" : "Créer"}
+              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave}>
+                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
               </Button>
             )}
           </DialogFooter>
