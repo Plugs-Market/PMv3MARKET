@@ -677,6 +677,85 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    // ==================== COUPONS ====================
+
+    if (action === "list_coupons") {
+      const { data, error } = await supabase
+        .from("coupons")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return new Response(JSON.stringify({ success: true, coupons: data || [] }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "list_products_simple") {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, name")
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      const decrypted = await Promise.all(
+        (data || []).map(async (p: any) => {
+          try { return { id: p.id, name: await decryptAES(p.name) }; }
+          catch { return { id: p.id, name: p.name }; }
+        })
+      );
+      return new Response(JSON.stringify({ success: true, products: decrypted }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "create_coupon") {
+      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
+      const { code, discount_type, discount_value, usage_limit, scope, product_ids, is_active } = body;
+      if (!code || !discount_type || !discount_value) return errResponse("Données manquantes");
+      const { error } = await supabase.from("coupons").insert({
+        code: code.trim().toUpperCase(),
+        discount_type,
+        discount_value: Number(discount_value),
+        usage_limit: usage_limit || "unlimited",
+        scope: scope || "cart",
+        product_ids: product_ids || [],
+        is_active: is_active !== false,
+      });
+      if (error) {
+        if (error.code === "23505") return errResponse("Ce code existe déjà");
+        throw error;
+      }
+      return okResponse();
+    }
+
+    if (action === "update_coupon") {
+      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
+      const { coupon_id, code, discount_type, discount_value, usage_limit, scope, product_ids, is_active } = body;
+      if (!coupon_id) return errResponse("ID manquant");
+      const { error } = await supabase.from("coupons").update({
+        code: code?.trim().toUpperCase(),
+        discount_type,
+        discount_value: Number(discount_value),
+        usage_limit,
+        scope,
+        product_ids: product_ids || [],
+        is_active,
+      }).eq("id", coupon_id);
+      if (error) {
+        if (error.code === "23505") return errResponse("Ce code existe déjà");
+        throw error;
+      }
+      return okResponse();
+    }
+
+    if (action === "delete_coupon") {
+      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
+      const { coupon_id } = body;
+      if (!coupon_id) return errResponse("ID manquant");
+      const { error } = await supabase.from("coupons").delete().eq("id", coupon_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);

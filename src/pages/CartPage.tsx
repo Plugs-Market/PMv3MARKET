@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check } from "lucide-react";
 import { toast } from "sonner";
 
 interface FormField {
@@ -38,6 +38,12 @@ const CartPage = () => {
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [couponCode, setCouponCode] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    id: string; code: string; discount_type: "percent" | "fixed";
+    discount_value: number; scope: string; product_ids: string[];
+  } | null>(null);
 
   const hasPostalProducts = items.some((item) => item.product_type && item.product_type !== "MEET-UP");
 
@@ -69,7 +75,25 @@ const CartPage = () => {
   const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShipping);
   const shippingCost = selectedShippingMethod?.price ?? 0;
   const itemsTotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const total = itemsTotal + (hasPostalProducts ? shippingCost : 0);
+
+  // Calculate coupon discount
+  let discount = 0;
+  if (appliedCoupon) {
+    let discountBase = itemsTotal;
+    if (appliedCoupon.scope === "products" && appliedCoupon.product_ids.length > 0) {
+      discountBase = items
+        .filter((item) => appliedCoupon.product_ids.includes(item.product_id))
+        .reduce((sum, item) => sum + item.price * item.quantity, 0);
+    }
+    if (appliedCoupon.discount_type === "percent") {
+      discount = discountBase * (appliedCoupon.discount_value / 100);
+    } else {
+      discount = Math.min(appliedCoupon.discount_value, discountBase);
+    }
+    discount = Math.round(discount * 100) / 100;
+  }
+
+  const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
   const balance = user?.balance_eur ?? 0;
   const canAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
@@ -83,6 +107,33 @@ const CartPage = () => {
     .every(f => (formValues[f.id] || "").trim().length > 0);
 
   const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
+
+  const handleValidateCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setValidatingCoupon(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Code invalide");
+        setAppliedCoupon(null);
+      } else {
+        setAppliedCoupon(data.coupon);
+        toast.success(`Coupon ${data.coupon.code} appliqué ! 🎉`);
+      }
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode("");
+  };
 
   const handleCheckout = async () => {
     if (!user || !canAfford || items.length === 0) return;
@@ -112,6 +163,7 @@ const CartPage = () => {
             shipping_method_id: selectedShipping,
             shipping_info: shippingInfo,
           } : {}),
+          ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
       });
       if (error || !data?.success) {
@@ -312,6 +364,47 @@ const CartPage = () => {
             </div>
           )}
 
+          {/* Coupon Code */}
+          <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
+            <div className="flex items-center gap-2 mb-1">
+              <Tag size={16} className="text-primary" />
+              <span className="text-sm font-semibold text-foreground">Code promo</span>
+            </div>
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between p-2 rounded-lg bg-primary/10 border border-primary/30">
+                <div className="flex items-center gap-2">
+                  <Check size={14} className="text-primary" />
+                  <span className="text-sm font-mono font-bold text-primary">{appliedCoupon.code}</span>
+                  <span className="text-xs text-muted-foreground">
+                    (-{appliedCoupon.discount_type === "percent" ? `${appliedCoupon.discount_value}%` : `${appliedCoupon.discount_value}€`})
+                  </span>
+                </div>
+                <button onClick={removeCoupon} className="text-muted-foreground hover:text-destructive transition-colors">
+                  <X size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Entrez votre code..."
+                  className="font-mono flex-1"
+                  onKeyDown={(e) => { if (e.key === "Enter") handleValidateCoupon(); }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleValidateCoupon}
+                  disabled={!couponCode.trim() || validatingCoupon}
+                  className="shrink-0"
+                >
+                  {validatingCoupon ? <Loader2 size={14} className="animate-spin" /> : "Appliquer"}
+                </Button>
+              </div>
+            )}
+          </div>
+
           {/* Total + Balance */}
           <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
             <div className="flex items-center justify-between">
@@ -324,6 +417,12 @@ const CartPage = () => {
                 <span className="text-sm text-foreground">
                   {shippingCost === 0 ? "Gratuit" : `${shippingCost.toFixed(2)} €`}
                 </span>
+              </div>
+            )}
+            {discount > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-primary">Réduction</span>
+                <span className="text-sm font-semibold text-primary">-{discount.toFixed(2)} €</span>
               </div>
             )}
             <div className="flex items-center justify-between border-t border-border pt-2">

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -13,12 +13,13 @@ import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
 import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
+import AdminCoupons from "@/components/AdminCoupons";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
@@ -42,6 +43,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => setActiveSection("tickets") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
+    { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => setActiveSection("coupons") },
   ];
 
   const goBackToHome = () => setActiveSection("home");
@@ -76,6 +78,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
             {activeSection === "tickets" && "Tickets"}
             {activeSection === "shipping" && "Shipping"}
             {activeSection === "reviews" && "Avis"}
+            {activeSection === "coupons" && "Coupons / Promos"}
           </h2>
         </div>
       )}
@@ -102,6 +105,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminTickets isReadOnly={isReadOnly} />
       ) : activeSection === "shipping" ? (
         <AdminShipping isReadOnly={isReadOnly} />
+      ) : activeSection === "coupons" ? (
+        <AdminCoupons isReadOnly={isReadOnly} />
       ) : (
         <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
