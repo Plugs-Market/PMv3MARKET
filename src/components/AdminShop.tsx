@@ -43,6 +43,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => setActiveSection("tickets") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
+    { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => setActiveSection("coupons") },
   ];
 
   const goBackToHome = () => setActiveSection("home");
