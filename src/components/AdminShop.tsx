@@ -105,6 +105,8 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminTickets isReadOnly={isReadOnly} />
       ) : activeSection === "shipping" ? (
         <AdminShipping isReadOnly={isReadOnly} />
+      ) : activeSection === "coupons" ? (
+        <AdminCoupons isReadOnly={isReadOnly} />
       ) : (
         <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
       )}
