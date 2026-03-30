@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio } from "lucide-react";
+import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminTelegramGroupDetail from "@/components/AdminTelegramGroupDetail";
 
 interface TelegramGroup {
   id: string;
@@ -25,6 +26,7 @@ interface AdminTelegramGroupsProps {
 
 const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroupsProps) => {
   const [groups, setGroups] = useState<TelegramGroup[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState<TelegramGroup | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -113,6 +115,10 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
   const activeGroups = groups.filter(g => g.bot_status !== "left" && g.bot_status !== "kicked");
   const inactiveGroups = groups.filter(g => g.bot_status === "left" || g.bot_status === "kicked");
 
+  if (selectedGroup) {
+    return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} />;
+  }
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -151,7 +157,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
       ) : (
         <div className="space-y-3">
           {[...activeGroups, ...inactiveGroups].map((g) => (
-            <Card key={g.id} className={`bg-card card-neon-border ${g.bot_status === "left" || g.bot_status === "kicked" ? "opacity-50" : ""}`}>
+            <Card key={g.id} className={`bg-card card-neon-border cursor-pointer hover:border-primary/50 transition-colors ${g.bot_status === "left" || g.bot_status === "kicked" ? "opacity-50" : ""}`} onClick={() => setSelectedGroup(g)}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-2">
                   <div className="min-w-0 flex-1 flex items-center gap-2">
@@ -170,6 +176,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
                     <span className="px-2 py-0.5 rounded-full bg-secondary text-[10px] font-medium text-muted-foreground">
                       {getTypeLabel(g.chat_type)}
                     </span>
+                    <ChevronRight size={16} className="text-muted-foreground/40" />
                   </div>
                 </div>
 
