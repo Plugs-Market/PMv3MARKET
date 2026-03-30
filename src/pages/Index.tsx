@@ -120,7 +120,11 @@ const Index = () => {
 
       {visitedTabs.has("contact") && (
         <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
-          <ProfileSection onOpenAdmin={() => setShowAdmin(true)} />
+          <ProfileSection
+            onOpenAdmin={() => setShowAdmin(true)}
+            initialShowOrders={openOrders}
+            onOrdersShown={() => setOpenOrders(false)}
+          />
         </div>
       )}
 
