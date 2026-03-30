@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -13,11 +13,12 @@ import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
 import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
+import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "tickets" | "shipping">("categories");
+  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
@@ -34,41 +35,49 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
     return true;
   };
 
+  const shopWidgets: WidgetItem[] = [
+    { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => setActiveSection("categories") },
+    { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => setActiveSection("products") },
+    { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => setActiveSection("orders") },
+    { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => setActiveSection("tickets") },
+    { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
+    { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
+  ];
+
+  const goBackToHome = () => setActiveSection("home");
+
+  if (activeSection === "home") {
+    return (
+      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Store className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
+        </div>
+        <DraggableWidgetGrid items={shopWidgets} storageKey="admin_shop_order" />
+      </div>
+    );
+  }
+
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
       {!isChildFullScreen && (
-        <>
-          <div className="flex items-center gap-3 mb-6">
-            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-              <ArrowLeft size={20} />
-            </Button>
-            <Store className="text-primary" size={24} />
-            <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
-          </div>
-
-          <div className="flex gap-2 mb-6 flex-wrap">
-            {[
-              { id: "categories" as const, label: "Menus" },
-              { id: "products" as const, label: "Produits" },
-              { id: "orders" as const, label: "Commandes" },
-              { id: "tickets" as const, label: "Tickets" },
-              { id: "shipping" as const, label: "Shipping" },
-              { id: "reviews" as const, label: "Avis" },
-            ].map(({ id, label }) => (
-              <button
-                key={id}
-                onClick={() => setActiveSection(id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                  activeSection === id
-                    ? "neon-gradient text-primary-foreground neon-shadow"
-                    : "bg-secondary text-foreground border border-border hover:border-primary"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Store className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">
+            {activeSection === "categories" && "Menus"}
+            {activeSection === "products" && "Produits"}
+            {activeSection === "orders" && "Commandes"}
+            {activeSection === "tickets" && "Tickets"}
+            {activeSection === "shipping" && "Shipping"}
+            {activeSection === "reviews" && "Avis"}
+          </h2>
+        </div>
       )}
 
       {loading && activeSection !== "orders" ? (

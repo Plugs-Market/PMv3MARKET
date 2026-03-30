@@ -31,11 +31,11 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList isReadOnly={isReadOnly} onBack={() => setActiveTab("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
-      {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
+      {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} isReadOnly={isReadOnly} />}
       {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} isReadOnly={isReadOnly} />}
       
-      {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("dashboard")} />}
+      {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("tools")} />}
       {activeTab === "tools" && <AdminTools onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} isReadOnly={isReadOnly} />}
       {activeTab === "wallet" && <AdminWallet onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
