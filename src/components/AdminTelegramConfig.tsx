@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle } from "lucide-react";
+import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle, Send, Bot, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ interface AdminTelegramConfigProps {
 const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
   const [loading, setLoading] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
@@ -74,6 +75,18 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
     finally { setLoading(false); }
   };
 
+  const handleTestBot = async () => {
+    setTestLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "test_bot", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Le bot ne répond pas"); return; }
+      toast.success("Le bot fonctionne correctement !");
+    } catch { toast.error("Erreur de test"); }
+    finally { setTestLoading(false); }
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -127,6 +140,46 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
               )}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Actions */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Actions</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button variant="outline" onClick={handleTestBot} disabled={testLoading} className="w-full justify-start">
+            {testLoading ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
+            Tester la connexion
+          </Button>
+          {isConnected && botInfo && (
+            <a href={`https://t.me/${botInfo.username}`} target="_blank" rel="noopener noreferrer" className="block">
+              <Button variant="outline" className="w-full justify-start">
+                <Bot size={16} />
+                Ouvrir @{botInfo.username} sur Telegram
+              </Button>
+            </a>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Guide */}
+      <Card className="bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <BookOpen size={16} />
+            Guide de configuration
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+            <li>Ouvrez Telegram et cherchez <span className="text-primary">@BotFather</span></li>
+            <li>Envoyez la commande <code className="text-primary">/newbot</code></li>
+            <li>Suivez les instructions pour créer votre bot</li>
+            <li>Copiez le token fourni et collez-le dans la section Configuration</li>
+            <li>Cliquez sur "Connecter" pour lier le bot</li>
+          </ol>
         </CardContent>
       </Card>
     </div>

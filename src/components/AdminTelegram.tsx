@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, Zap, BookOpen, MessageSquare, Users, Megaphone } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
-import AdminTelegramActions from "@/components/AdminTelegramActions";
-import AdminTelegramGuide from "@/components/AdminTelegramGuide";
 import AdminTelegramWelcome from "@/components/AdminTelegramWelcome";
 import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
@@ -19,12 +17,10 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   const [activeSection, setActiveSection] = useState<string>("home");
 
   const widgets: WidgetItem[] = [
-    { id: "config", label: "Configuration", description: "Token et connexion du bot", icon: Settings, onClick: () => setActiveSection("config") },
-    { id: "actions", label: "Actions", description: "Tester et ouvrir le bot", icon: Zap, onClick: () => setActiveSection("actions") },
+    { id: "config", label: "Configuration", description: "Token, actions et guide", icon: Settings, onClick: () => setActiveSection("config") },
     { id: "users", label: "Utilisateurs", description: "Voir les utilisateurs Telegram", icon: Users, onClick: () => setActiveSection("users") },
     { id: "announce", label: "Annonces", description: "Envoyer des messages groupés", icon: Megaphone, onClick: () => setActiveSection("announce") },
     { id: "welcome", label: "Message d'accueil", description: "Personnaliser le message de bienvenue", icon: MessageSquare, onClick: () => setActiveSection("welcome") },
-    { id: "guide", label: "Guide", description: "Comment configurer le bot", icon: BookOpen, onClick: () => setActiveSection("guide") },
   ];
 
   // Filter widgets based on read-only
@@ -36,9 +32,6 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
 
   if (activeSection === "config") {
     return <AdminTelegramConfig onBack={goHome} isReadOnly={isReadOnly} />;
-  }
-  if (activeSection === "actions") {
-    return <AdminTelegramActions onBack={goHome} />;
   }
   if (activeSection === "users") {
     return <AdminTelegramUsers onBack={goHome} isReadOnly={isReadOnly} />;
@@ -59,9 +52,6 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
         <AdminTelegramWelcome onShowTelegramUsers={() => setActiveSection("users")} isReadOnly={isReadOnly} />
       </div>
     );
-  }
-  if (activeSection === "guide") {
-    return <AdminTelegramGuide onBack={goHome} />;
   }
 
   return (
