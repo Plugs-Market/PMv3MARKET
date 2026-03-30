@@ -89,8 +89,6 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
       ) : activeSection === "reviews" ? (
         <AdminReviews isReadOnly={isReadOnly} />
-      ) : activeSection === "wallet" ? (
-        <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : activeSection === "tickets" ? (
         <AdminTickets isReadOnly={isReadOnly} />
       ) : activeSection === "shipping" ? (
