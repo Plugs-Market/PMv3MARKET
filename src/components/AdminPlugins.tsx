@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Puzzle, Plus, Webhook, Key, Trash2, Power, PowerOff, ChevronRight, Send, Eye, EyeOff, Copy, AlertTriangle, CheckCircle, XCircle, Clock, Loader2, Code } from "lucide-react";
+import { ArrowLeft, Puzzle, Plus, Webhook, Key, Trash2, Power, PowerOff, ChevronRight, Send, Eye, EyeOff, Copy, AlertTriangle, CheckCircle, XCircle, Clock, Loader2, Code, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
