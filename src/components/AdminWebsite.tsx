@@ -14,7 +14,7 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "site" | "faq" | "telegram";
+type WebsiteSection = "site" | "faq";
 
 const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
   const [activeSection, setActiveSection] = useState<WebsiteSection>("site");
