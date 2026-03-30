@@ -576,8 +576,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               {isReadOnly ? "Fermer" : "Annuler"}
             </Button>
             {!isReadOnly && (
-              <Button disabled={!form.name.trim() || uploading || uploadingVideo} onClick={handleSave}>
-                {editProduct ? "Enregistrer" : "Créer"}
+              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave}>
+                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
               </Button>
             )}
           </DialogFooter>
