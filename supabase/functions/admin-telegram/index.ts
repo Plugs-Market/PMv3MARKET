@@ -620,6 +620,64 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "get_group_detail") {
+      const { chat_id } = body;
+      if (!chat_id) {
+        return new Response(
+          JSON.stringify({ error: "chat_id manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun bot configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const tk = await decrypt(cfg.bot_token_encrypted);
+      let admins: any[] = [];
+
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${tk}/getChatAdministrators`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          admins = (data.result || []).map((m: any) => ({
+            user_id: m.user.id,
+            first_name: m.user.first_name || "",
+            last_name: m.user.last_name || undefined,
+            username: m.user.username || undefined,
+            status: m.status,
+            is_bot: m.user.is_bot || false,
+          }));
+          // Sort: creator first, then admins
+          admins.sort((a: any, b: any) => {
+            if (a.status === "creator") return -1;
+            if (b.status === "creator") return 1;
+            return 0;
+          });
+        }
+      } catch (e) {
+        console.error("getChatAdministrators error:", e);
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, admins }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "refresh_groups") {
       // Re-set webhook with my_chat_member to ensure detection is active
       const { data: cfg } = await supabase
