@@ -305,6 +305,7 @@ export type Database = {
           shipping_address: string | null
           shipping_city: string | null
           shipping_country: string | null
+          shipping_info: Json | null
           shipping_name: string | null
           shipping_postal_code: string | null
           status: string
@@ -317,6 +318,7 @@ export type Database = {
           shipping_address?: string | null
           shipping_city?: string | null
           shipping_country?: string | null
+          shipping_info?: Json | null
           shipping_name?: string | null
           shipping_postal_code?: string | null
           status?: string
@@ -329,6 +331,7 @@ export type Database = {
           shipping_address?: string | null
           shipping_city?: string | null
           shipping_country?: string | null
+          shipping_info?: Json | null
           shipping_name?: string | null
           shipping_postal_code?: string | null
           status?: string
@@ -583,6 +586,7 @@ export type Database = {
           created_at: string
           delivery_time: string
           description: string
+          form_fields: Json
           id: string
           is_active: boolean
           price: number
@@ -594,6 +598,7 @@ export type Database = {
           created_at?: string
           delivery_time?: string
           description?: string
+          form_fields?: Json
           id?: string
           is_active?: boolean
           price?: number
@@ -605,6 +610,7 @@ export type Database = {
           created_at?: string
           delivery_time?: string
           description?: string
+          form_fields?: Json
           id?: string
           is_active?: boolean
           price?: number
