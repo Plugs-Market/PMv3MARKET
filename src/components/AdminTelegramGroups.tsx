@@ -157,7 +157,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
       ) : (
         <div className="space-y-3">
           {[...activeGroups, ...inactiveGroups].map((g) => (
-            <Card key={g.id} className={`bg-card card-neon-border ${g.bot_status === "left" || g.bot_status === "kicked" ? "opacity-50" : ""}`}>
+            <Card key={g.id} className={`bg-card card-neon-border cursor-pointer hover:border-primary/50 transition-colors ${g.bot_status === "left" || g.bot_status === "kicked" ? "opacity-50" : ""}`} onClick={() => setSelectedGroup(g)}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-2">
                   <div className="min-w-0 flex-1 flex items-center gap-2">
