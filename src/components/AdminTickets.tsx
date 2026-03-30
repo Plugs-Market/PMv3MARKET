@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
@@ -28,6 +28,28 @@ interface Message {
   created_at: string;
 }
 
+interface OrderItem {
+  id: string;
+  product_name: string;
+  variant_label: string | null;
+  quantity: number;
+  price: number;
+}
+
+interface ShippingField {
+  label: string;
+  value: string;
+}
+
+interface OrderDetails {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+  shipping: ShippingField[];
+}
+
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
   replied: { label: "Répondu", color: "bg-green-500/20 text-green-400" },
@@ -43,6 +65,8 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [sending, setSending] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
+  const [showOrderDetails, setShowOrderDetails] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
@@ -72,8 +96,19 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   useEffect(() => { fetchTickets(); }, []);
 
   useEffect(() => {
-    if (!selectedTicket) return;
+    if (!selectedTicket) {
+      setOrderDetails(null);
+      return;
+    }
     fetchMessages(selectedTicket.id);
+    // Fetch order details
+    const fetchOrder = async () => {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
+      });
+      if (data?.success) setOrderDetails(data.order);
+    };
+    fetchOrder();
     const interval = setInterval(() => fetchMessages(selectedTicket.id), 5000);
     return () => clearInterval(interval);
   }, [selectedTicket?.id]);
@@ -192,6 +227,57 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             >
               {selectedTicket.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
             </Button>
+          </div>
+        )}
+
+        {/* Pinned order details */}
+        {orderDetails && (
+          <div className="mx-3 mt-2">
+            <button
+              onClick={() => setShowOrderDetails(!showOrderDetails)}
+              className="w-full p-2.5 rounded-xl bg-card border border-border flex items-center justify-between"
+            >
+              <div className="flex items-center gap-2">
+                <Package size={14} className="text-primary" />
+                <span className="text-xs font-semibold text-foreground">Détails commande</span>
+                <span className="text-[10px] text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
+              </div>
+              {showOrderDetails ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+            </button>
+            {showOrderDetails && (
+              <div className="mt-1 p-2.5 rounded-xl bg-card/50 border border-border space-y-2">
+                <div className="space-y-1">
+                  {orderDetails.items.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-1 min-w-0 flex-1">
+                        <span className="text-foreground font-medium truncate">{item.product_name}</span>
+                        {item.variant_label && <span className="text-muted-foreground">({item.variant_label})</span>}
+                        <span className="text-muted-foreground">×{item.quantity}</span>
+                      </div>
+                      <span className="text-primary font-bold shrink-0 ml-2">{(item.price * item.quantity).toFixed(2)} €</span>
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between text-xs border-t border-border pt-1">
+                    <span className="text-muted-foreground font-medium">Total</span>
+                    <span className="text-primary font-bold">{Number(orderDetails.total).toFixed(2)} €</span>
+                  </div>
+                </div>
+                {orderDetails.shipping.length > 0 && (
+                  <div className="border-t border-border pt-2 space-y-1">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <Truck size={12} className="text-primary" />
+                      <span className="text-xs font-semibold text-foreground">Livraison</span>
+                    </div>
+                    {orderDetails.shipping.map((f, i) => (
+                      <div key={i} className="flex items-start gap-2 text-xs">
+                        <span className="text-muted-foreground shrink-0">{f.label} :</span>
+                        <span className="text-foreground break-all">{f.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
