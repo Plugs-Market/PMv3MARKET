@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send } from "lucide-react";
+import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -57,6 +58,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   const [reordering, setReordering] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showTelegramPublish, setShowTelegramPublish] = useState(false);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -571,18 +573,46 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               )}
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowModal(false)}>
-              {isReadOnly ? "Fermer" : "Annuler"}
-            </Button>
-            {!isReadOnly && (
-              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave}>
-                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+          <DialogFooter className="flex-col gap-2">
+            {!isReadOnly && editProduct && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/10"
+                onClick={() => setShowTelegramPublish(true)}
+              >
+                <Send size={16} />
+                Publier sur Telegram
               </Button>
             )}
+            <div className="flex gap-2 w-full">
+              <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
+                {isReadOnly ? "Fermer" : "Annuler"}
+              </Button>
+              {!isReadOnly && (
+                <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                  {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+                </Button>
+              )}
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {editProduct && (
+        <TelegramPublishDialog
+          open={showTelegramPublish}
+          onOpenChange={setShowTelegramPublish}
+          product={{
+            id: editProduct.id,
+            name: editProduct.name,
+            description: editProduct.description,
+            price: editProduct.price,
+            image_url: editProduct.image_url,
+            variants: editProduct.variants || [],
+          }}
+        />
+      )}
 
       <div className="space-y-2" ref={listRef}>
         {filteredProducts.map((p, i) => (
