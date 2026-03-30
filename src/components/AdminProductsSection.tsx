@@ -189,7 +189,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || saving) return;
+    setSaving(true);
+    try {
     const payload = {
       name: form.name,
       description: form.description || null,
