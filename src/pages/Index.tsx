@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
 import ProductCard from "@/components/ProductCard";
@@ -12,12 +13,23 @@ import { useShopData } from "@/hooks/useShopData";
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
-  const [activeTab, setActiveTab] = useState<Tab>("menu");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get("tab") as Tab) || "menu";
+  const initialOrders = searchParams.get("orders") === "1";
+
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [showAdmin, setShowAdmin] = useState(false);
-  // Track which tabs have been visited to keep them mounted (avoid re-fetch)
-  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu"]));
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
+  const [openOrders, setOpenOrders] = useState(initialOrders);
+
+  // Clear query params after reading them
+  useEffect(() => {
+    if (searchParams.has("tab") || searchParams.has("orders")) {
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
 
   const { categories, products, loading, refetch } = useShopData();
 
