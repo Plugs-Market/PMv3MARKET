@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_name, shipping_address, shipping_city, shipping_postal_code, shipping_country } = await req.json();
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info } = await req.json();
 
     const user = await validateUser(supabase, token);
     if (!user) {
