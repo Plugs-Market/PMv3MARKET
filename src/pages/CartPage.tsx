@@ -38,6 +38,12 @@ const CartPage = () => {
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [couponCode, setCouponCode] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    id: string; code: string; discount_type: "percent" | "fixed";
+    discount_value: number; scope: string; product_ids: string[];
+  } | null>(null);
 
   const hasPostalProducts = items.some((item) => item.product_type && item.product_type !== "MEET-UP");
 
