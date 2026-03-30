@@ -1,0 +1,136 @@
+import { useState, useEffect } from "react";
+import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface AdminTelegramConfigProps {
+  onBack: () => void;
+  isReadOnly?: boolean;
+}
+
+const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfigProps) => {
+  const [botToken, setBotToken] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const sessionToken = localStorage.getItem("plugs_market_token");
+
+  useEffect(() => {
+    loadConfig();
+  }, []);
+
+  const loadConfig = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_config", session_token: sessionToken },
+      });
+      if (data?.config) {
+        if (data.config.bot_username) {
+          setBotInfo({ username: data.config.bot_username, first_name: data.config.bot_name || "" });
+          setIsConnected(data.config.is_connected);
+        }
+        if (data.config.bot_token_masked) setBotToken(data.config.bot_token_masked);
+      }
+    } catch {}
+  };
+
+  const handleSaveToken = async () => {
+    if (!botToken.trim() || botToken.includes("•")) {
+      toast.error("Entrez un token de bot valide");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      if (data?.bot_info) {
+        setBotInfo(data.bot_info);
+        setIsConnected(true);
+        setBotToken("•".repeat(20) + botToken.slice(-4));
+        toast.success(`Bot @${data.bot_info.username} connecté !`);
+      }
+    } catch { toast.error("Erreur de connexion"); }
+    finally { setLoading(false); }
+  };
+
+  const handleDisconnect = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "disconnect", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBotInfo(null);
+      setIsConnected(false);
+      setBotToken("");
+      toast.success("Bot déconnecté");
+    } catch { toast.error("Erreur"); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Settings className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Configuration</h2>
+      </div>
+
+      {/* Status */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            {isConnected ? <CheckCircle size={18} className="text-green-400" /> : <XCircle size={18} className="text-muted-foreground" />}
+            Statut de connexion
+          </CardTitle>
+          <CardDescription>
+            {isConnected && botInfo ? `Connecté à @${botInfo.username}` : "Aucun bot connecté"}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {/* Token */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Token du Bot</CardTitle>
+          <CardDescription>
+            {isReadOnly ? "Configuration actuelle du bot Telegram" : (
+              <>Obtenez votre token depuis{" "}
+              <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@BotFather</a>
+              </>
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="bot-token">Token</Label>
+            <Input id="bot-token" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" value={botToken} onChange={(e) => setBotToken(e.target.value)} className="font-mono text-xs" disabled={isReadOnly} />
+          </div>
+          {!isReadOnly && (
+            <div className="flex gap-2">
+              <Button onClick={handleSaveToken} disabled={loading || !botToken.trim()} className="flex-1">
+                {loading ? <RefreshCw size={16} className="animate-spin" /> : <Link size={16} />}
+                {isConnected ? "Mettre à jour" : "Connecter"}
+              </Button>
+              {isConnected && (
+                <Button variant="destructive" onClick={handleDisconnect} disabled={loading}>
+                  <Unlink size={16} /> Déconnecter
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default AdminTelegramConfig;
