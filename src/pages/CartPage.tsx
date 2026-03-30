@@ -6,10 +6,19 @@ import { supabase } from "@/integrations/supabase/client";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, MapPin } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText } from "lucide-react";
 import { toast } from "sonner";
+
+interface FormField {
+  id: string;
+  label: string;
+  placeholder: string;
+  type: "text" | "email" | "tel" | "number" | "textarea";
+  required: boolean;
+}
 
 interface ShippingMethod {
   id: string;
@@ -17,6 +26,7 @@ interface ShippingMethod {
   description: string;
   price: number;
   delivery_time: string;
+  form_fields: FormField[];
 }
 
 const CartPage = () => {
@@ -27,34 +37,34 @@ const CartPage = () => {
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
   const [loadingShipping, setLoadingShipping] = useState(false);
-  const [shippingName, setShippingName] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("");
-  const [shippingCity, setShippingCity] = useState("");
-  const [shippingPostalCode, setShippingPostalCode] = useState("");
-  const [shippingCountry, setShippingCountry] = useState("France");
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
 
-  // Check if cart has postal products
   const hasPostalProducts = items.some((item) => item.product_type && item.product_type !== "MEET-UP");
 
-  // Fetch shipping methods when postal products are detected
   useEffect(() => {
     if (!hasPostalProducts) {
       setShippingMethods([]);
       setSelectedShipping(null);
+      setFormValues({});
       return;
     }
     const fetchShipping = async () => {
       setLoadingShipping(true);
       const { data } = await supabase
         .from("shipping_methods")
-        .select("id, title, description, price, delivery_time")
+        .select("id, title, description, price, delivery_time, form_fields")
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
-      setShippingMethods(data || []);
+      setShippingMethods((data as ShippingMethod[]) || []);
       setLoadingShipping(false);
     };
     fetchShipping();
   }, [hasPostalProducts]);
+
+  // Reset form values when shipping method changes
+  useEffect(() => {
+    setFormValues({});
+  }, [selectedShipping]);
 
   const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShipping);
   const shippingCost = selectedShippingMethod?.price ?? 0;
@@ -63,8 +73,16 @@ const CartPage = () => {
   const balance = user?.balance_eur ?? 0;
   const canAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
-  const shippingAddressComplete = shippingName.trim() && shippingAddress.trim() && shippingCity.trim() && shippingPostalCode.trim() && shippingCountry.trim();
-  const needsAddress = hasPostalProducts && !shippingAddressComplete;
+
+  const currentFormFields: FormField[] = selectedShippingMethod?.form_fields && Array.isArray(selectedShippingMethod.form_fields)
+    ? selectedShippingMethod.form_fields
+    : [];
+
+  const requiredFieldsFilled = currentFormFields
+    .filter(f => f.required)
+    .every(f => (formValues[f.id] || "").trim().length > 0);
+
+  const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
 
   const handleCheckout = async () => {
     if (!user || !canAfford || items.length === 0) return;
@@ -72,24 +90,27 @@ const CartPage = () => {
       toast.error("Veuillez sélectionner un mode de livraison");
       return;
     }
-    if (needsAddress) {
-      toast.error("Veuillez remplir votre adresse de livraison");
+    if (needsFormData) {
+      toast.error("Veuillez remplir les informations de livraison");
       return;
     }
     setCheckingOut(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
+
+      // Build shipping_info from dynamic form values
+      const shippingInfo: Record<string, string> = {};
+      for (const field of currentFormFields) {
+        shippingInfo[field.label] = (formValues[field.id] || "").trim();
+      }
+
       const { data, error } = await supabase.functions.invoke("cart-api", {
         body: {
           action: "checkout",
           token,
           ...(hasPostalProducts && selectedShipping ? {
             shipping_method_id: selectedShipping,
-            shipping_name: shippingName.trim(),
-            shipping_address: shippingAddress.trim(),
-            shipping_city: shippingCity.trim(),
-            shipping_postal_code: shippingPostalCode.trim(),
-            shipping_country: shippingCountry.trim(),
+            shipping_info: shippingInfo,
           } : {}),
         },
       });
@@ -129,7 +150,6 @@ const CartPage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      {/* Header */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
@@ -170,7 +190,6 @@ const CartPage = () => {
                   </div>
                 )}
               </div>
-
               <div className="flex-1 min-w-0 space-y-1">
                 <p className="text-sm font-semibold text-foreground truncate">{item.product_name}</p>
                 {item.variant_label && (
@@ -178,7 +197,6 @@ const CartPage = () => {
                 )}
                 <p className="text-sm font-bold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
               </div>
-
               <div className="flex flex-col items-end justify-between">
                 <button onClick={() => removeFromCart(item.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                   <Trash2 size={16} />
@@ -253,39 +271,43 @@ const CartPage = () => {
             </div>
           )}
 
-          {/* Shipping Address Form */}
-          {hasPostalProducts && (
+          {/* Dynamic Shipping Form Fields */}
+          {hasPostalProducts && selectedShippingMethod && currentFormFields.length > 0 && (
             <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
               <div className="flex items-center gap-2 mb-2">
-                <MapPin size={16} className="text-primary" />
-                <span className="text-sm font-semibold text-foreground">Adresse de livraison</span>
+                <FileText size={16} className="text-primary" />
+                <span className="text-sm font-semibold text-foreground">Informations de livraison</span>
               </div>
               <div className="space-y-2">
-                <div>
-                  <Label htmlFor="shipping-name" className="text-xs text-muted-foreground">Nom complet</Label>
-                  <Input id="shipping-name" placeholder="Jean Dupont" value={shippingName} onChange={(e) => setShippingName(e.target.value)} className="mt-1" />
-                </div>
-                <div>
-                  <Label htmlFor="shipping-address" className="text-xs text-muted-foreground">Adresse</Label>
-                  <Input id="shipping-address" placeholder="12 rue de la Paix" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} className="mt-1" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label htmlFor="shipping-postal" className="text-xs text-muted-foreground">Code postal</Label>
-                    <Input id="shipping-postal" placeholder="75001" value={shippingPostalCode} onChange={(e) => setShippingPostalCode(e.target.value)} className="mt-1" />
+                {currentFormFields.map((field) => (
+                  <div key={field.id}>
+                    <Label htmlFor={`sf-${field.id}`} className="text-xs text-muted-foreground">
+                      {field.label}{field.required && " *"}
+                    </Label>
+                    {field.type === "textarea" ? (
+                      <Textarea
+                        id={`sf-${field.id}`}
+                        placeholder={field.placeholder}
+                        value={formValues[field.id] || ""}
+                        onChange={(e) => setFormValues(v => ({ ...v, [field.id]: e.target.value }))}
+                        className="mt-1"
+                        rows={3}
+                      />
+                    ) : (
+                      <Input
+                        id={`sf-${field.id}`}
+                        type={field.type}
+                        placeholder={field.placeholder}
+                        value={formValues[field.id] || ""}
+                        onChange={(e) => setFormValues(v => ({ ...v, [field.id]: e.target.value }))}
+                        className="mt-1"
+                      />
+                    )}
                   </div>
-                  <div>
-                    <Label htmlFor="shipping-city" className="text-xs text-muted-foreground">Ville</Label>
-                    <Input id="shipping-city" placeholder="Paris" value={shippingCity} onChange={(e) => setShippingCity(e.target.value)} className="mt-1" />
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="shipping-country" className="text-xs text-muted-foreground">Pays</Label>
-                  <Input id="shipping-country" placeholder="France" value={shippingCountry} onChange={(e) => setShippingCountry(e.target.value)} className="mt-1" />
-                </div>
+                ))}
               </div>
-              {needsAddress && (
-                <p className="text-xs text-destructive">Veuillez remplir tous les champs de l'adresse</p>
+              {needsFormData && (
+                <p className="text-xs text-destructive">Veuillez remplir les champs requis</p>
               )}
             </div>
           )}
@@ -323,7 +345,7 @@ const CartPage = () => {
           <Button
             className="w-full gap-2 mt-2"
             size="lg"
-            disabled={!canAfford || checkingOut || needsShipping || needsAddress}
+            disabled={!canAfford || checkingOut || needsShipping || needsFormData}
             onClick={handleCheckout}
           >
             {checkingOut ? (
