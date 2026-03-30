@@ -15,6 +15,28 @@ interface Message {
   created_at: string;
 }
 
+interface OrderItem {
+  id: string;
+  product_name: string;
+  variant_label: string | null;
+  quantity: number;
+  price: number;
+}
+
+interface ShippingField {
+  label: string;
+  value: string;
+}
+
+interface OrderDetails {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+  shipping: ShippingField[];
+}
+
 interface UserTicketChatProps {
   orderId: string;
   onBack: () => void;
