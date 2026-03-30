@@ -472,11 +472,16 @@ const AdminPlugins = ({ onBack, isReadOnly = false }: { onBack: () => void; isRe
         </p>
       </div>
 
-      {!isReadOnly && (
-        <Button className="w-full gap-2 mb-4" variant="outline" onClick={() => setShowCreate(true)}>
-          <Plus size={16} /> Créer un plugin
+      <div className="flex gap-2 mb-4">
+        {!isReadOnly && (
+          <Button className="flex-1 gap-2" variant="outline" onClick={() => setShowCreate(true)}>
+            <Plus size={16} /> Créer un plugin
+          </Button>
+        )}
+        <Button variant="outline" className="gap-2 shrink-0" onClick={downloadApiDoc}>
+          <Download size={16} /> Doc API
         </Button>
-      )}
+      </div>
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" size={24} /></div>
