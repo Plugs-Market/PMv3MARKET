@@ -96,8 +96,19 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   useEffect(() => { fetchTickets(); }, []);
 
   useEffect(() => {
-    if (!selectedTicket) return;
+    if (!selectedTicket) {
+      setOrderDetails(null);
+      return;
+    }
     fetchMessages(selectedTicket.id);
+    // Fetch order details
+    const fetchOrder = async () => {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
+      });
+      if (data?.success) setOrderDetails(data.order);
+    };
+    fetchOrder();
     const interval = setInterval(() => fetchMessages(selectedTicket.id), 5000);
     return () => clearInterval(interval);
   }, [selectedTicket?.id]);
