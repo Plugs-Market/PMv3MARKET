@@ -63,6 +63,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // silent
     } finally {
       setLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user]);
 
