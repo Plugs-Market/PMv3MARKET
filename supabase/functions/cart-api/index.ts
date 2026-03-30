@@ -35,7 +35,7 @@ async function getAESKey(): Promise<CryptoKey> {
     const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
     keyBytes = new Uint8Array(hashBuffer);
   }
-  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
   return _cachedKey;
 }
 
@@ -51,6 +51,20 @@ async function decryptAES(encrypted: string): Promise<string> {
   } catch {
     return encrypted;
   }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+async function encryptAES(plaintext: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ciphertext));
 }
 
 async function hashTokenSHA256(value: string): Promise<string> {
@@ -358,13 +372,28 @@ Deno.serve(async (req) => {
           user_id: user.id,
           total,
           status: "payee",
-          ...(hasPostal && shipping_info ? {
-            shipping_info: shipping_info,
-          } : {}),
         })
         .select("id")
         .single();
       if (orderErr) throw orderErr;
+
+      // Store encrypted shipping fields
+      if (hasPostal && shipping_info && typeof shipping_info === "object") {
+        const shippingFields = [];
+        for (const [label, value] of Object.entries(shipping_info)) {
+          if (typeof value === "string" && value.trim()) {
+            shippingFields.push({
+              order_id: order.id,
+              field_label: label,
+              encrypted_value: await encryptAES(value.trim()),
+            });
+          }
+        }
+        if (shippingFields.length > 0) {
+          const { error: sfErr } = await supabase.from("order_shipping_fields").insert(shippingFields);
+          if (sfErr) throw sfErr;
+        }
+      }
 
       // Create order items
       const orderItems = await Promise.all(cartItems.map(async (item: any) => {
