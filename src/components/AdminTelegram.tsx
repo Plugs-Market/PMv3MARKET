@@ -33,9 +33,6 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   if (activeSection === "config") {
     return <AdminTelegramConfig onBack={goHome} isReadOnly={isReadOnly} />;
   }
-  if (activeSection === "actions") {
-    return <AdminTelegramActions onBack={goHome} />;
-  }
   if (activeSection === "users") {
     return <AdminTelegramUsers onBack={goHome} isReadOnly={isReadOnly} />;
   }
