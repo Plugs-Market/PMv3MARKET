@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Puzzle, Plus, Webhook, Key, Trash2, Power, PowerOff, ChevronRight, Send, Eye, EyeOff, Copy, AlertTriangle, CheckCircle, XCircle, Clock, Loader2, Code } from "lucide-react";
+import { ArrowLeft, Puzzle, Plus, Webhook, Key, Trash2, Power, PowerOff, ChevronRight, Send, Eye, EyeOff, Copy, AlertTriangle, CheckCircle, XCircle, Clock, Loader2, Code, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,6 +95,249 @@ const AdminPlugins = ({ onBack, isReadOnly = false }: { onBack: () => void; isRe
   const [apiKeyLabel, setApiKeyLabel] = useState("");
   const [apiKeyPerms, setApiKeyPerms] = useState<string[]>(["read:products", "read:orders"]);
   const [showGenerateKey, setShowGenerateKey] = useState(false);
+
+  const downloadApiDoc = () => {
+    const baseUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/plugin-api`;
+    const doc = `# PLUGS MARKET — Documentation API Plugin
+> Fichier généré automatiquement. Fournissez ce document à Lovable ou un développeur pour créer un plugin.
+
+---
+
+## 🔑 Authentification
+
+Toutes les requêtes développeur nécessitent une **clé API** envoyée dans le header :
+
+\`\`\`
+X-Api-Key: plg_votre_cle_api_ici
+\`\`\`
+
+L'admin génère les clés depuis le panel **Plugins & API > [Plugin] > Clés API**.
+
+---
+
+## 🌐 Endpoint de base
+
+\`\`\`
+POST ${baseUrl}
+Content-Type: application/json
+X-Api-Key: plg_xxx...
+\`\`\`
+
+Toutes les requêtes sont des **POST JSON** avec un champ \`action\`.
+
+---
+
+## 📦 Actions disponibles (API développeur)
+
+### \`dev:list_products\`
+**Permission requise :** \`read:products\`
+
+Retourne la liste des produits du catalogue.
+
+\`\`\`json
+{ "action": "dev:list_products" }
+\`\`\`
+
+**Réponse :**
+\`\`\`json
+{
+  "success": true,
+  "products": [
+    { "id": "uuid", "name": "Nom", "price": 10.00, "product_type": "MEET-UP", "image_url": "...", "created_at": "..." }
+  ]
+}
+\`\`\`
+
+---
+
+### \`dev:list_orders\`
+**Permission requise :** \`read:orders\`
+
+Retourne les dernières commandes.
+
+\`\`\`json
+{ "action": "dev:list_orders", "limit": 50 }
+\`\`\`
+
+**Réponse :**
+\`\`\`json
+{
+  "success": true,
+  "orders": [
+    { "id": "uuid", "user_id": "uuid", "total": 25.00, "status": "completed", "created_at": "..." }
+  ]
+}
+\`\`\`
+
+---
+
+### \`dev:list_users\`
+**Permission requise :** \`read:users\`
+
+Retourne les utilisateurs enregistrés (limité à 50).
+
+\`\`\`json
+{ "action": "dev:list_users" }
+\`\`\`
+
+**Réponse :**
+\`\`\`json
+{
+  "success": true,
+  "users": [
+    { "id": "uuid", "username": "pseudo", "grade": "membre", "created_at": "..." }
+  ]
+}
+\`\`\`
+
+---
+
+### \`dev:list_events\`
+**Aucune permission spécifique requise.**
+
+Retourne les événements webhook disponibles.
+
+\`\`\`json
+{ "action": "dev:list_events" }
+\`\`\`
+
+**Réponse :**
+\`\`\`json
+{
+  "success": true,
+  "events": [
+    { "name": "order.created", "description": "Déclenché après un achat réussi" },
+    { "name": "user.registered", "description": "Déclenché après une inscription" },
+    { "name": "cart.checkout", "description": "Déclenché au début du checkout" },
+    { "name": "user.login", "description": "Déclenché après une connexion" }
+  ]
+}
+\`\`\`
+
+---
+
+## 🔔 Webhooks
+
+Les webhooks envoient des requêtes **POST** à votre URL lorsqu'un événement se produit.
+
+### Format du payload webhook
+
+\`\`\`json
+{
+  "event": "order.created",
+  "data": { /* données spécifiques à l'événement */ },
+  "timestamp": "2026-03-30T12:00:00.000Z"
+}
+\`\`\`
+
+### Vérification de signature (optionnel)
+
+Si un **secret** est configuré, le header \`X-Webhook-Signature\` contient un HMAC-SHA256 du body :
+
+\`\`\`
+X-Webhook-Signature: <hex_hmac_sha256(body, secret)>
+\`\`\`
+
+**Vérification côté serveur (Node.js) :**
+\`\`\`javascript
+const crypto = require('crypto');
+function verifySignature(body, secret, signature) {
+  const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+\`\`\`
+
+---
+
+## 📋 Événements webhook détaillés
+
+### \`order.created\`
+\`\`\`json
+{ "order_id": "uuid", "user_id": "uuid", "total": 25.00, "items_count": 3 }
+\`\`\`
+
+### \`user.registered\`
+\`\`\`json
+{ "user_id": "uuid", "username": "pseudo" }
+\`\`\`
+
+### \`user.login\`
+\`\`\`json
+{ "user_id": "uuid", "username": "pseudo" }
+\`\`\`
+
+### \`cart.checkout\`
+\`\`\`json
+{ "user_id": "uuid", "total": 50.00, "items_count": 5 }
+\`\`\`
+
+---
+
+## 🔐 Permissions disponibles
+
+| Permission | Description |
+|---|---|
+| \`read:products\` | Accès en lecture au catalogue produits |
+| \`read:orders\` | Accès en lecture aux commandes |
+| \`read:users\` | Accès en lecture aux utilisateurs |
+
+---
+
+## ⚠️ Limites & erreurs
+
+- **Rate limit** : Pas de limite stricte pour l'instant, utilisez raisonnablement.
+- **Timeout webhook** : 10 secondes max pour répondre.
+- **Erreurs** : Après plusieurs échecs consécutifs, les webhooks peuvent être désactivés automatiquement.
+
+### Codes d'erreur courants
+
+| Status | Signification |
+|---|---|
+| 401 | Clé API invalide ou manquante |
+| 403 | Permission insuffisante |
+| 400 | Action inconnue ou données manquantes |
+| 500 | Erreur serveur |
+
+---
+
+## 🚀 Exemple complet (cURL)
+
+\`\`\`bash
+curl -X POST ${baseUrl} \\
+  -H "Content-Type: application/json" \\
+  -H "X-Api-Key: plg_votre_cle_api" \\
+  -d '{"action": "dev:list_products"}'
+\`\`\`
+
+## 🚀 Exemple complet (JavaScript/fetch)
+
+\`\`\`javascript
+const response = await fetch("${baseUrl}", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "X-Api-Key": "plg_votre_cle_api"
+  },
+  body: JSON.stringify({ action: "dev:list_products" })
+});
+const data = await response.json();
+console.log(data.products);
+\`\`\`
+
+---
+
+*Généré le ${new Date().toLocaleDateString("fr-FR")} — PLUGS MARKET Plugin System v1.0*
+`;
+
+    const blob = new Blob([doc], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "PLUGS_MARKET_API_Documentation.md";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Documentation téléchargée !");
+  };
 
   const fetchPlugins = async () => {
     setLoading(true);
@@ -472,11 +715,16 @@ const AdminPlugins = ({ onBack, isReadOnly = false }: { onBack: () => void; isRe
         </p>
       </div>
 
-      {!isReadOnly && (
-        <Button className="w-full gap-2 mb-4" variant="outline" onClick={() => setShowCreate(true)}>
-          <Plus size={16} /> Créer un plugin
+      <div className="flex gap-2 mb-4">
+        {!isReadOnly && (
+          <Button className="flex-1 gap-2" variant="outline" onClick={() => setShowCreate(true)}>
+            <Plus size={16} /> Créer un plugin
+          </Button>
+        )}
+        <Button variant="outline" className="gap-2 shrink-0" onClick={downloadApiDoc}>
+          <Download size={16} /> Doc API
         </Button>
-      )}
+      </div>
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" size={24} /></div>
