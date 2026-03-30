@@ -1,10 +1,43 @@
-import { Shield, Users, Store, Globe, BarChart3, Wrench } from "lucide-react";
+import { Shield } from "lucide-react";
+import { Users, Store, Globe, Wrench } from "lucide-react";
+import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
 }
 
 const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
+  const widgets: WidgetItem[] = [
+    {
+      id: "users",
+      label: "Utilisateurs",
+      description: "Gérer les comptes inscrits",
+      icon: Users,
+      onClick: () => onNavigate?.("users"),
+    },
+    {
+      id: "shop",
+      label: "Boutique",
+      description: "Produits, menus & catégories",
+      icon: Store,
+      onClick: () => onNavigate?.("shop"),
+    },
+    {
+      id: "website",
+      label: "Website",
+      description: "Personnaliser le site web",
+      icon: Globe,
+      onClick: () => onNavigate?.("website"),
+    },
+    {
+      id: "tools",
+      label: "Outils",
+      description: "Outils de gestion du site",
+      icon: Wrench,
+      onClick: () => onNavigate?.("tools"),
+    },
+  ];
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -12,59 +45,7 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
         <h2 className="font-display text-xl font-bold neon-text">Dashboard Admin</h2>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={() => onNavigate?.("users")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Users size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Utilisateurs</span>
-          <span className="text-xs text-muted-foreground">Gérer les comptes inscrits</span>
-        </button>
-
-        <button
-          onClick={() => onNavigate?.("shop")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Store size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Boutique</span>
-          <span className="text-xs text-muted-foreground">Produits, menus & catégories</span>
-        </button>
-
-
-
-
-        <button
-          onClick={() => onNavigate?.("website")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Globe size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Website</span>
-          <span className="text-xs text-muted-foreground">Personnaliser le site web</span>
-        </button>
-
-
-
-
-
-        <button
-          onClick={() => onNavigate?.("tools")}
-          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-            <Wrench size={20} className="text-primary" />
-          </div>
-          <span className="text-sm font-semibold text-foreground">Outils</span>
-          <span className="text-xs text-muted-foreground">Outils de gestion du site</span>
-        </button>
-
-      </div>
+      <DraggableWidgetGrid items={widgets} storageKey="admin_dashboard_order" />
     </div>
   );
 };
