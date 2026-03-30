@@ -53,9 +53,6 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
       </div>
     );
   }
-  if (activeSection === "guide") {
-    return <AdminTelegramGuide onBack={goHome} />;
-  }
 
   return (
     <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
