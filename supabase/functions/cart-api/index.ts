@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
 
       const hasPostal = cartItems.some((i: any) => {
         const pt = productsMap[i.product_id]?.product_type;
-        return pt && pt !== "MEET-UP";
+        return pt === "ENVOIE POSTAL";
       });
 
       let shippingCost = 0;
