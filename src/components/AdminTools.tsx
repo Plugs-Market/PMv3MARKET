@@ -29,6 +29,17 @@ const AdminTools = ({ onBack, onNavigate, isReadOnly = false }: AdminToolsProps)
           <span className="text-sm font-semibold text-foreground">Bot Telegram</span>
           <span className="text-xs text-muted-foreground">Configurer le bot Telegram</span>
         </button>
+
+        <button
+          onClick={() => onNavigate?.("wallet")}
+          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
+        >
+          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+            <Wallet size={20} className="text-primary" />
+          </div>
+          <span className="text-sm font-semibold text-foreground">Wallet Bitcoin</span>
+          <span className="text-xs text-muted-foreground">Gérer le portefeuille BTC</span>
+        </button>
       </div>
     </div>
   );
