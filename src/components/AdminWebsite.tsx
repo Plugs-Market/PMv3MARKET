@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
-import AdminTelegram from "@/components/AdminTelegram";
+
 
 interface AdminWebsiteProps {
   onBack: () => void;
@@ -14,7 +14,7 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "site" | "faq" | "telegram";
+type WebsiteSection = "site" | "faq";
 
 const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
   const [activeSection, setActiveSection] = useState<WebsiteSection>("site");
@@ -158,7 +158,6 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         {[
           { id: "site" as const, label: "Site" },
           { id: "faq" as const, label: "Infos & FAQ" },
-          { id: "telegram" as const, label: "Telegram" },
         ].map(({ id, label }) => (
           <button
             key={id}
@@ -306,10 +305,8 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
             )}
           </div>
         )
-      ) : activeSection === "faq" ? (
-        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
       ) : (
-        <AdminTelegram onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
+        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
       )}
     </div>
   );

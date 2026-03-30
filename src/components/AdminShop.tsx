@@ -5,9 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, Wallet, GripVertical } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
-import AdminWallet from "@/components/AdminWallet";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminOrders from "@/components/AdminOrders";
@@ -18,7 +17,7 @@ import AdminShipping from "@/components/AdminShipping";
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "wallet" | "tickets" | "shipping">("categories");
+  const [activeSection, setActiveSection] = useState<"categories" | "products" | "orders" | "reviews" | "tickets" | "shipping">("categories");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
@@ -55,7 +54,6 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
               { id: "tickets" as const, label: "Tickets" },
               { id: "shipping" as const, label: "Shipping" },
               { id: "reviews" as const, label: "Avis" },
-              { id: "wallet" as const, label: "Wallet" },
             ].map(({ id, label }) => (
               <button
                 key={id}
@@ -91,8 +89,6 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
       ) : activeSection === "reviews" ? (
         <AdminReviews isReadOnly={isReadOnly} />
-      ) : activeSection === "wallet" ? (
-        <AdminWallet onBack={() => setActiveSection("categories")} isReadOnly={isReadOnly} embedded />
       ) : activeSection === "tickets" ? (
         <AdminTickets isReadOnly={isReadOnly} />
       ) : activeSection === "shipping" ? (
