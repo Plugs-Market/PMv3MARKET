@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, Zap, BookOpen, MessageSquare, Users, Megaphone } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
-import AdminTelegramActions from "@/components/AdminTelegramActions";
-import AdminTelegramGuide from "@/components/AdminTelegramGuide";
 import AdminTelegramWelcome from "@/components/AdminTelegramWelcome";
 import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
