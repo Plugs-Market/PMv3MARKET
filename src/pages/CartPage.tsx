@@ -108,6 +108,33 @@ const CartPage = () => {
 
   const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
 
+  const handleValidateCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setValidatingCoupon(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Code invalide");
+        setAppliedCoupon(null);
+      } else {
+        setAppliedCoupon(data.coupon);
+        toast.success(`Coupon ${data.coupon.code} appliqué ! 🎉`);
+      }
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode("");
+  };
+
   const handleCheckout = async () => {
     if (!user || !canAfford || items.length === 0) return;
     if (needsShipping) {
