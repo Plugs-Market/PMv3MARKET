@@ -13,6 +13,8 @@ export interface DragHandlers<T> {
   onTouchEnd: () => void;
 }
 
+const LONG_PRESS_DELAY = 500;
+
 export function useDragReorder<T extends { id: string }>(
   items: T[],
   onReorder: (reordered: T[]) => void | Promise<void>
@@ -21,6 +23,9 @@ export function useDragReorder<T extends { id: string }>(
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null!);
   const touchItem = useRef<number | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchActivated = useRef(false);
+  const startPos = useRef<{ x: number; y: number } | null>(null);
 
   const reorder = useCallback(
     async (fromIndex: number, toIndex: number) => {
@@ -32,6 +37,13 @@ export function useDragReorder<T extends { id: string }>(
     },
     [items, onReorder]
   );
+
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
 
   const onDragStart = (index: number) => setDragIndex(index);
 
@@ -52,14 +64,36 @@ export function useDragReorder<T extends { id: string }>(
   };
 
   const onTouchStart = (e: React.TouchEvent, index: number) => {
-    touchItem.current = index;
-    setDragIndex(index);
+    touchActivated.current = false;
+    const touch = e.touches[0];
+    startPos.current = { x: touch.clientX, y: touch.clientY };
+
+    clearLongPress();
+    longPressTimer.current = setTimeout(() => {
+      touchActivated.current = true;
+      touchItem.current = index;
+      setDragIndex(index);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, LONG_PRESS_DELAY);
   };
 
   const onTouchMove = useCallback(
     (e: React.TouchEvent) => {
-      if (touchItem.current === null || !listRef.current) return;
       const touch = e.touches[0];
+
+      // Cancel long press if finger moved too far before activation
+      if (!touchActivated.current && startPos.current) {
+        const dx = Math.abs(touch.clientX - startPos.current.x);
+        const dy = Math.abs(touch.clientY - startPos.current.y);
+        if (dx > 10 || dy > 10) {
+          clearLongPress();
+          return;
+        }
+      }
+
+      if (!touchActivated.current || touchItem.current === null || !listRef.current) return;
+
+      e.preventDefault();
       const els = listRef.current.querySelectorAll("[data-drag-item]");
       for (let i = 0; i < els.length; i++) {
         const rect = els[i].getBoundingClientRect();
@@ -73,10 +107,13 @@ export function useDragReorder<T extends { id: string }>(
   );
 
   const onTouchEnd = () => {
-    if (touchItem.current !== null && overIndex !== null && touchItem.current !== overIndex) {
+    clearLongPress();
+    if (touchActivated.current && touchItem.current !== null && overIndex !== null && touchItem.current !== overIndex) {
       reorder(touchItem.current, overIndex);
     }
+    touchActivated.current = false;
     touchItem.current = null;
+    startPos.current = null;
     setDragIndex(null);
     setOverIndex(null);
   };
