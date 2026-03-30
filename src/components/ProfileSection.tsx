@@ -14,16 +14,25 @@ interface ProfileSectionProps {
   showAdminPanel?: boolean;
   onAdminBack?: () => void;
   onOpenAdmin?: () => void;
+  initialShowOrders?: boolean;
+  onOrdersShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin }: ProfileSectionProps) => {
+const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
-  const [showOrders, setShowOrders] = useState(false);
+  const [showOrders, setShowOrders] = useState(initialShowOrders ?? false);
   const [showRecharge, setShowRecharge] = useState(false);
+
+  useEffect(() => {
+    if (initialShowOrders) {
+      setShowOrders(true);
+      onOrdersShown?.();
+    }
+  }, [initialShowOrders]);
 
   if (showAdminPanel && (appUser?.grade === "Admin" || appUser?.grade === "Demo Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
