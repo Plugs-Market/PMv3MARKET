@@ -539,6 +539,21 @@ Deno.serve(async (req) => {
       // Clear cart
       await supabase.from("cart_items").delete().eq("user_id", user.id);
 
+      // Fire webhook event (non-blocking)
+      try {
+        const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        fetch(`${supabaseUrl}/functions/v1/plugin-api`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
+          body: JSON.stringify({
+            action: "fire_event",
+            event_name: "order.created",
+            payload: { order_id: order.id, user_id: user.id, username: user.username, total, items_count: cartItems.length },
+          }),
+        }).catch(() => {});
+      } catch {}
+
       return new Response(JSON.stringify({ success: true, order_id: order.id, new_balance: newBalance }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

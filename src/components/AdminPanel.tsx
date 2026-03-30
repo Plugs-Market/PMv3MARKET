@@ -10,6 +10,7 @@ import AdminWebsite from "@/components/AdminWebsite";
 import AdminStats from "@/components/AdminStats";
 import AdminTools from "@/components/AdminTools";
 import AdminWallet from "@/components/AdminWallet";
+import AdminPlugins from "@/components/AdminPlugins";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -38,6 +39,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("tools")} />}
       {activeTab === "tools" && <AdminTools onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} isReadOnly={isReadOnly} />}
       {activeTab === "wallet" && <AdminWallet onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
+      {activeTab === "plugins" && <AdminPlugins onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>
   );

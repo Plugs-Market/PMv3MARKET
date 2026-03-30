@@ -435,6 +435,171 @@ export type Database = {
         }
         Relationships: []
       }
+      plugin_api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at: string | null
+          permissions: Json
+          plugin_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          key_hash: string
+          key_prefix: string
+          label?: string
+          last_used_at?: string | null
+          permissions?: Json
+          plugin_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          key_hash?: string
+          key_prefix?: string
+          label?: string
+          last_used_at?: string | null
+          permissions?: Json
+          plugin_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plugin_api_keys_plugin_id_fkey"
+            columns: ["plugin_id"]
+            isOneToOne: false
+            referencedRelation: "plugins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plugin_webhook_logs: {
+        Row: {
+          created_at: string
+          event_name: string
+          id: string
+          payload: Json
+          response_body: string | null
+          response_status: number | null
+          webhook_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_name: string
+          id?: string
+          payload?: Json
+          response_body?: string | null
+          response_status?: number | null
+          webhook_id: string
+        }
+        Update: {
+          created_at?: string
+          event_name?: string
+          id?: string
+          payload?: Json
+          response_body?: string | null
+          response_status?: number | null
+          webhook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plugin_webhook_logs_webhook_id_fkey"
+            columns: ["webhook_id"]
+            isOneToOne: false
+            referencedRelation: "plugin_webhooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plugin_webhooks: {
+        Row: {
+          created_at: string
+          event_name: string
+          failure_count: number
+          id: string
+          is_active: boolean
+          last_status: number | null
+          last_triggered_at: string | null
+          plugin_id: string
+          secret: string | null
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          event_name: string
+          failure_count?: number
+          id?: string
+          is_active?: boolean
+          last_status?: number | null
+          last_triggered_at?: string | null
+          plugin_id: string
+          secret?: string | null
+          url: string
+        }
+        Update: {
+          created_at?: string
+          event_name?: string
+          failure_count?: number
+          id?: string
+          is_active?: boolean
+          last_status?: number | null
+          last_triggered_at?: string | null
+          plugin_id?: string
+          secret?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plugin_webhooks_plugin_id_fkey"
+            columns: ["plugin_id"]
+            isOneToOne: false
+            referencedRelation: "plugins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plugins: {
+        Row: {
+          config: Json
+          created_at: string
+          description: string
+          id: string
+          is_active: boolean
+          name: string
+          plugin_type: string
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          plugin_type?: string
+          updated_at?: string
+          version?: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          plugin_type?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
       product_categories: {
         Row: {
           category_id: string
