@@ -31,6 +31,13 @@ const AdminTools = ({ onBack, onNavigate, isReadOnly = false }: AdminToolsProps)
       icon: BarChart3,
       onClick: () => onNavigate?.("stats"),
     },
+    {
+      id: "plugins",
+      label: "Plugins & API",
+      description: "Webhooks, clés API & intégrations",
+      icon: Puzzle,
+      onClick: () => onNavigate?.("plugins"),
+    },
   ];
 
   return (
