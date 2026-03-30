@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
@@ -135,7 +135,11 @@ const CartPage = () => {
     setCouponCode("");
   };
 
+  const checkoutDone = useRef(false);
+
   const handleCheckout = async () => {
+    // Triple guard: state, ref, and conditions
+    if (checkingOut || checkoutDone.current) return;
     if (!user || !canAfford || items.length === 0) return;
     if (needsShipping) {
       toast.error("Veuillez sélectionner un mode de livraison");
@@ -146,6 +150,7 @@ const CartPage = () => {
       return;
     }
     setCheckingOut(true);
+    checkoutDone.current = true;
     try {
       const token = localStorage.getItem("plugs_market_token");
 
@@ -168,6 +173,7 @@ const CartPage = () => {
       });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de l'achat");
+        checkoutDone.current = false;
         return;
       }
       toast.success("Commande validée ! 🎉");
@@ -181,9 +187,11 @@ const CartPage = () => {
         } catch {}
       }
       refreshCart();
-      navigate("/?tab=contact&orders=1");
+      // Navigate immediately — checkoutDone stays true to prevent re-click
+      navigate("/?tab=contact&orders=1", { replace: true });
     } catch {
       toast.error("Erreur de connexion");
+      checkoutDone.current = false;
     } finally {
       setCheckingOut(false);
     }
