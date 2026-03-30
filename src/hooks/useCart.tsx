@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -40,15 +40,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
+  const initialLoadDone = useRef(false);
+
   const refreshCart = useCallback(async () => {
     if (!user) {
       setItems([]);
       setCount(0);
+      initialLoadDone.current = false;
       return;
     }
 
     try {
-      setLoading(true);
+      if (!initialLoadDone.current) setLoading(true);
       const { data, error } = await supabase.functions.invoke("cart-api", {
         body: { action: "get_cart", token: getToken() },
       });
@@ -60,6 +63,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // silent
     } finally {
       setLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user]);
 
