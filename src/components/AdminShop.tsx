@@ -19,7 +19,7 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
