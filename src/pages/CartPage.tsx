@@ -45,7 +45,7 @@ const CartPage = () => {
     discount_value: number; scope: string; product_ids: string[];
   } | null>(null);
 
-  const hasPostalProducts = items.some((item) => item.product_type && item.product_type !== "MEET-UP");
+  const hasPostalProducts = items.some((item) => item.product_type === "ENVOIE POSTAL");
 
   useEffect(() => {
     if (!hasPostalProducts) {
