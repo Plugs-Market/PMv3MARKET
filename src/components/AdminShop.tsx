@@ -78,6 +78,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
             {activeSection === "tickets" && "Tickets"}
             {activeSection === "shipping" && "Shipping"}
             {activeSection === "reviews" && "Avis"}
+            {activeSection === "coupons" && "Coupons / Promos"}
           </h2>
         </div>
       )}
