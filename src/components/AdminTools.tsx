@@ -1,12 +1,13 @@
-import { ArrowLeft, Wrench } from "lucide-react";
+import { ArrowLeft, Wrench, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface AdminToolsProps {
   onBack: () => void;
+  onNavigate?: (tab: string) => void;
   isReadOnly?: boolean;
 }
 
-const AdminTools = ({ onBack, isReadOnly = false }: AdminToolsProps) => {
+const AdminTools = ({ onBack, onNavigate, isReadOnly = false }: AdminToolsProps) => {
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -17,9 +18,18 @@ const AdminTools = ({ onBack, isReadOnly = false }: AdminToolsProps) => {
         <h2 className="font-display text-xl font-bold neon-text">Outils</h2>
       </div>
 
-      <p className="text-muted-foreground text-sm text-center py-12">
-        Les outils de gestion seront listés ici.
-      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={() => onNavigate?.("telegram")}
+          className="p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left hover:neon-glow transition-shadow"
+        >
+          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+            <Bot size={20} className="text-primary" />
+          </div>
+          <span className="text-sm font-semibold text-foreground">Bot Telegram</span>
+          <span className="text-xs text-muted-foreground">Configurer le bot Telegram</span>
+        </button>
+      </div>
     </div>
   );
 };
