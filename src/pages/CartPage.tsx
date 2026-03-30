@@ -5,8 +5,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 interface ShippingMethod {
