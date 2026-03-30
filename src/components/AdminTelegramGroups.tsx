@@ -120,6 +120,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
   }
 
   return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft size={20} />
