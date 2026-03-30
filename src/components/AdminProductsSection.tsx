@@ -573,18 +573,46 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               )}
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowModal(false)}>
-              {isReadOnly ? "Fermer" : "Annuler"}
-            </Button>
-            {!isReadOnly && (
-              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave}>
-                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+          <DialogFooter className="flex-col gap-2">
+            {!isReadOnly && editProduct && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/10"
+                onClick={() => setShowTelegramPublish(true)}
+              >
+                <Send size={16} />
+                Publier sur Telegram
               </Button>
             )}
+            <div className="flex gap-2 w-full">
+              <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
+                {isReadOnly ? "Fermer" : "Annuler"}
+              </Button>
+              {!isReadOnly && (
+                <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                  {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+                </Button>
+              )}
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {editProduct && (
+        <TelegramPublishDialog
+          open={showTelegramPublish}
+          onOpenChange={setShowTelegramPublish}
+          product={{
+            id: editProduct.id,
+            name: editProduct.name,
+            description: editProduct.description,
+            price: editProduct.price,
+            image_url: editProduct.image_url,
+            variants: editProduct.variants || [],
+          }}
+        />
+      )}
 
       <div className="space-y-2" ref={listRef}>
         {filteredProducts.map((p, i) => (
