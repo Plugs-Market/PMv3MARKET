@@ -75,7 +75,25 @@ const CartPage = () => {
   const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShipping);
   const shippingCost = selectedShippingMethod?.price ?? 0;
   const itemsTotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const total = itemsTotal + (hasPostalProducts ? shippingCost : 0);
+
+  // Calculate coupon discount
+  let discount = 0;
+  if (appliedCoupon) {
+    let discountBase = itemsTotal;
+    if (appliedCoupon.scope === "products" && appliedCoupon.product_ids.length > 0) {
+      discountBase = items
+        .filter((item) => appliedCoupon.product_ids.includes(item.product_id))
+        .reduce((sum, item) => sum + item.price * item.quantity, 0);
+    }
+    if (appliedCoupon.discount_type === "percent") {
+      discount = discountBase * (appliedCoupon.discount_value / 100);
+    } else {
+      discount = Math.min(appliedCoupon.discount_value, discountBase);
+    }
+    discount = Math.round(discount * 100) / 100;
+  }
+
+  const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
   const balance = user?.balance_eur ?? 0;
   const canAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
