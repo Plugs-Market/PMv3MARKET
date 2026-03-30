@@ -279,6 +279,59 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </div>
       )}
 
+      {/* Pinned order details */}
+      {orderDetails && (
+        <div className="mx-4 mt-3">
+          <button
+            onClick={() => setShowOrderDetails(!showOrderDetails)}
+            className="w-full p-3 rounded-xl bg-card border border-border flex items-center justify-between"
+          >
+            <div className="flex items-center gap-2">
+              <Package size={16} className="text-primary" />
+              <span className="text-sm font-semibold text-foreground">Détails de la commande</span>
+              <span className="text-xs text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
+            </div>
+            {showOrderDetails ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
+          </button>
+          {showOrderDetails && (
+            <div className="mt-1 p-3 rounded-xl bg-card/50 border border-border space-y-3">
+              {/* Items */}
+              <div className="space-y-1.5">
+                {orderDetails.items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <span className="text-foreground font-medium truncate">{item.product_name}</span>
+                      {item.variant_label && <span className="text-muted-foreground">({item.variant_label})</span>}
+                      <span className="text-muted-foreground">×{item.quantity}</span>
+                    </div>
+                    <span className="text-primary font-bold shrink-0 ml-2">{(item.price * item.quantity).toFixed(2)} €</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between text-xs border-t border-border pt-1.5">
+                  <span className="text-muted-foreground font-medium">Total</span>
+                  <span className="text-primary font-bold">{Number(orderDetails.total).toFixed(2)} €</span>
+                </div>
+              </div>
+              {/* Shipping info */}
+              {orderDetails.shipping.length > 0 && (
+                <div className="border-t border-border pt-2 space-y-1">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Truck size={13} className="text-primary" />
+                    <span className="text-xs font-semibold text-foreground">Livraison</span>
+                  </div>
+                  {orderDetails.shipping.map((f, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs">
+                      <span className="text-muted-foreground shrink-0">{f.label} :</span>
+                      <span className="text-foreground break-all">{f.value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {messages.length === 0 && (
