@@ -26,6 +26,7 @@ interface AdminTelegramGroupsProps {
 
 const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroupsProps) => {
   const [groups, setGroups] = useState<TelegramGroup[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState<TelegramGroup | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
