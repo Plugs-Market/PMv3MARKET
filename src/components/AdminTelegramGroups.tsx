@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio } from "lucide-react";
+import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminTelegramGroupDetail from "@/components/AdminTelegramGroupDetail";
 
 interface TelegramGroup {
   id: string;
