@@ -176,6 +176,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
                     <span className="px-2 py-0.5 rounded-full bg-secondary text-[10px] font-medium text-muted-foreground">
                       {getTypeLabel(g.chat_type)}
                     </span>
+                    <ChevronRight size={16} className="text-muted-foreground/40" />
                   </div>
                 </div>
 
