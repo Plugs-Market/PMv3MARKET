@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id } = await req.json();
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_name, shipping_address, shipping_city, shipping_postal_code, shipping_country } = await req.json();
 
     const user = await validateUser(supabase, token);
     if (!user) {
@@ -333,10 +333,30 @@ Deno.serve(async (req) => {
         .eq("id", user.id);
       if (balErr) throw balErr;
 
+      // Validate shipping address for postal orders
+      if (hasPostal) {
+        if (!shipping_name?.trim() || !shipping_address?.trim() || !shipping_city?.trim() || !shipping_postal_code?.trim() || !shipping_country?.trim()) {
+          return new Response(JSON.stringify({ success: false, error: "Adresse de livraison requise" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+
       // Create order
       const { data: order, error: orderErr } = await supabase
         .from("orders")
-        .insert({ user_id: user.id, total, status: "payee" })
+        .insert({
+          user_id: user.id,
+          total,
+          status: "payee",
+          ...(hasPostal ? {
+            shipping_name: shipping_name?.trim(),
+            shipping_address: shipping_address?.trim(),
+            shipping_city: shipping_city?.trim(),
+            shipping_postal_code: shipping_postal_code?.trim(),
+            shipping_country: shipping_country?.trim(),
+          } : {}),
+        })
         .select("id")
         .single();
       if (orderErr) throw orderErr;

@@ -302,6 +302,11 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          shipping_address: string | null
+          shipping_city: string | null
+          shipping_country: string | null
+          shipping_name: string | null
+          shipping_postal_code: string | null
           status: string
           total: number
           user_id: string
@@ -309,6 +314,11 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          shipping_address?: string | null
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_name?: string | null
+          shipping_postal_code?: string | null
           status?: string
           total?: number
           user_id: string
@@ -316,6 +326,11 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          shipping_address?: string | null
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_name?: string | null
+          shipping_postal_code?: string | null
           status?: string
           total?: number
           user_id?: string
