@@ -129,7 +129,7 @@ const CartPage = () => {
         } catch {}
       }
       refreshCart();
-      navigate("/orders");
+      navigate("/?tab=contact&orders=1");
     } catch {
       toast.error("Erreur de connexion");
     } finally {
