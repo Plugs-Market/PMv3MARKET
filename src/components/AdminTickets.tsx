@@ -28,6 +28,28 @@ interface Message {
   created_at: string;
 }
 
+interface OrderItem {
+  id: string;
+  product_name: string;
+  variant_label: string | null;
+  quantity: number;
+  price: number;
+}
+
+interface ShippingField {
+  label: string;
+  value: string;
+}
+
+interface OrderDetails {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+  shipping: ShippingField[];
+}
+
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
   replied: { label: "Répondu", color: "bg-green-500/20 text-green-400" },
@@ -43,6 +65,8 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
   const [sending, setSending] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
+  const [showOrderDetails, setShowOrderDetails] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
