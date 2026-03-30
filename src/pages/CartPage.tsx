@@ -55,7 +55,7 @@ const CartPage = () => {
         .select("id, title, description, price, delivery_time, form_fields")
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
-      setShippingMethods((data as ShippingMethod[]) || []);
+      setShippingMethods((data as unknown as ShippingMethod[]) || []);
       setLoadingShipping(false);
     };
     fetchShipping();
