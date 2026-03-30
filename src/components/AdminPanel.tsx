@@ -7,8 +7,8 @@ import AdminShop from "@/components/AdminShop";
 import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
-
 import AdminStats from "@/components/AdminStats";
+import AdminTools from "@/components/AdminTools";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
