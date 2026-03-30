@@ -13,6 +13,7 @@ import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
 import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
+import AdminCoupons from "@/components/AdminCoupons";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
