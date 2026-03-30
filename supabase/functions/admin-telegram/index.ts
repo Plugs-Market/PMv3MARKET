@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook"];
+    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),

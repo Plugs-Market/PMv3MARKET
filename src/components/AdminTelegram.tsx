@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
 import AdminTelegramWelcome from "@/components/AdminTelegramWelcome";
 import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
+import AdminTelegramGroups from "@/components/AdminTelegramGroups";
 
 interface AdminTelegramProps {
   onBack: () => void;
@@ -19,6 +20,7 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   const widgets: WidgetItem[] = [
     { id: "config", label: "Configuration", description: "Token, actions et guide", icon: Settings, onClick: () => setActiveSection("config") },
     { id: "users", label: "Utilisateurs", description: "Voir les utilisateurs Telegram", icon: Users, onClick: () => setActiveSection("users") },
+    { id: "groups", label: "Canaux / Groupes", description: "Groupes et canaux du bot", icon: Users2, onClick: () => setActiveSection("groups") },
     { id: "announce", label: "Annonces", description: "Envoyer des messages groupés", icon: Megaphone, onClick: () => setActiveSection("announce") },
     { id: "welcome", label: "Message d'accueil", description: "Personnaliser le message de bienvenue", icon: MessageSquare, onClick: () => setActiveSection("welcome") },
   ];
@@ -35,6 +37,9 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   }
   if (activeSection === "users") {
     return <AdminTelegramUsers onBack={goHome} isReadOnly={isReadOnly} />;
+  }
+  if (activeSection === "groups") {
+    return <AdminTelegramGroups onBack={goHome} isReadOnly={isReadOnly} />;
   }
   if (activeSection === "announce") {
     return <AdminTelegramAnnounce onBack={goHome} />;
