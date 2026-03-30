@@ -264,6 +264,17 @@ Deno.serve(async (req) => {
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
 
+    // Fire webhook (non-blocking)
+    try {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      fetch(`${supabaseUrl}/functions/v1/plugin-api`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
+        body: JSON.stringify({ action: "fire_event", event_name: "user.login", payload: { user_id: user.id, username: user.username } }),
+      }).catch(() => {});
+    } catch {}
+
     return new Response(
       JSON.stringify({
         success: true,
