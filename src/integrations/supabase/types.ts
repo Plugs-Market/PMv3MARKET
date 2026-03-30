@@ -583,6 +583,7 @@ export type Database = {
           created_at: string
           delivery_time: string
           description: string
+          form_fields: Json
           id: string
           is_active: boolean
           price: number
@@ -594,6 +595,7 @@ export type Database = {
           created_at?: string
           delivery_time?: string
           description?: string
+          form_fields?: Json
           id?: string
           is_active?: boolean
           price?: number
@@ -605,6 +607,7 @@ export type Database = {
           created_at?: string
           delivery_time?: string
           description?: string
+          form_fields?: Json
           id?: string
           is_active?: boolean
           price?: number

@@ -1,0 +1,1 @@
+ALTER TABLE public.shipping_methods ADD COLUMN form_fields jsonb NOT NULL DEFAULT '[]'::jsonb;

@@ -628,7 +628,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "add_shipping") {
-      const { title, description, price, delivery_time } = body;
+      const { title, description, price, delivery_time, form_fields } = body;
       if (!title?.trim()) return errResponse("Titre requis");
       const { data: maxOrder } = await supabase.from("shipping_methods").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
       const { error } = await supabase.from("shipping_methods").insert({
@@ -637,13 +637,14 @@ Deno.serve(async (req) => {
         price: price || 0,
         delivery_time: (delivery_time || "").trim(),
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
+        form_fields: Array.isArray(form_fields) ? form_fields : [],
       });
       if (error) throw error;
       return okResponse();
     }
 
     if (action === "update_shipping") {
-      const { id, title, description, price, delivery_time, is_active } = body;
+      const { id, title, description, price, delivery_time, is_active, form_fields } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (title !== undefined) updates.title = title.trim();
@@ -651,6 +652,7 @@ Deno.serve(async (req) => {
       if (price !== undefined) updates.price = price;
       if (delivery_time !== undefined) updates.delivery_time = delivery_time.trim();
       if (is_active !== undefined) updates.is_active = is_active;
+      if (form_fields !== undefined) updates.form_fields = Array.isArray(form_fields) ? form_fields : [];
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("shipping_methods").update(updates).eq("id", id);
         if (error) throw error;
