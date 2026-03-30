@@ -158,7 +158,6 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         {[
           { id: "site" as const, label: "Site" },
           { id: "faq" as const, label: "Infos & FAQ" },
-          { id: "telegram" as const, label: "Telegram" },
         ].map(({ id, label }) => (
           <button
             key={id}
