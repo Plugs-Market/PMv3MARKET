@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
       });
 
       return new Response(
