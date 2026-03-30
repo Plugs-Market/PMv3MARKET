@@ -707,6 +707,148 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "publish_product") {
+      const { product_id, product_name, product_description, product_price, product_image_url, product_variants, target_type, target_chat_id } = body;
+
+      if (!product_id || !product_name) {
+        return new Response(
+          JSON.stringify({ error: "Données produit manquantes" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted, bot_username")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun bot configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const botTk = await decrypt(cfg.bot_token_encrypted);
+
+      // Build message text
+      let text = `🛒 <b>${product_name}</b>\n`;
+      if (product_description) {
+        const cleanDesc = (product_description as string).replace(/\[.*?\]/g, "").slice(0, 300);
+        if (cleanDesc.trim()) text += `\n${cleanDesc}\n`;
+      }
+      text += "\n";
+      const variants = product_variants || [];
+      if (variants.length > 0) {
+        text += "💰 <b>Prix :</b>\n";
+        for (const v of variants) {
+          text += `  • ${v.label} — <b>${Number(v.price).toFixed(2)} €</b>\n`;
+        }
+      } else {
+        text += `💰 <b>${Number(product_price).toFixed(2)} €</b>\n`;
+      }
+
+      const productUrl = `https://plugsmarketv2.lovable.app/product/${product_id}`;
+      const isChannel = target_type === "group";
+      const buttonRow = isChannel
+        ? [{ text: "🔗 Voir le produit", url: productUrl }]
+        : [{ text: "🛍 Voir le produit", web_app: { url: productUrl } }];
+      const replyMarkup = { inline_keyboard: [buttonRow] };
+
+      if (target_type === "group" && target_chat_id) {
+        let tgRes: Response;
+        if (product_image_url) {
+          tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendPhoto`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: target_chat_id,
+              photo: product_image_url,
+              caption: text.trim(),
+              parse_mode: "HTML",
+              reply_markup: replyMarkup,
+            }),
+          });
+        } else {
+          tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: target_chat_id,
+              text: text.trim(),
+              parse_mode: "HTML",
+              reply_markup: replyMarkup,
+            }),
+          });
+        }
+        const tgResult = await tgRes.json();
+        if (!tgResult.ok) {
+          return new Response(
+            JSON.stringify({ error: `Erreur Telegram: ${tgResult.description || "inconnue"}` }),
+            { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({ success: true, sent: 1, total: 1 }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      } else {
+        const { data: users, error: usersErr } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id")
+          .eq("is_banned", false);
+        if (usersErr) throw usersErr;
+
+        let sent = 0;
+        let failed = 0;
+        let photoFileId: string | null = product_image_url || null;
+
+        for (const u of (users || [])) {
+          try {
+            let tgRes: Response;
+            if (photoFileId) {
+              tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendPhoto`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  chat_id: u.chat_id,
+                  photo: photoFileId,
+                  caption: text.trim(),
+                  parse_mode: "HTML",
+                  reply_markup: replyMarkup,
+                }),
+              });
+            } else {
+              tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  chat_id: u.chat_id,
+                  text: text.trim(),
+                  parse_mode: "HTML",
+                  reply_markup: replyMarkup,
+                }),
+              });
+            }
+            const tgResult = await tgRes.json();
+            if (tgResult.ok) {
+              sent++;
+              if (photoFileId && tgResult.result?.photo && sent === 1) {
+                const photos = tgResult.result.photo;
+                photoFileId = photos[photos.length - 1].file_id;
+              }
+            } else { failed++; }
+          } catch { failed++; }
+        }
+
+        return new Response(
+          JSON.stringify({ success: true, sent, failed, total: (users || []).length }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
