@@ -196,6 +196,53 @@ Deno.serve(async (req) => {
       return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
     }
 
+    // === USER/ADMIN: Get order details (items + shipping) for a ticket ===
+    if (action === "get_order_details") {
+      const { order_id } = body;
+      if (!order_id) return json({ success: false, error: "ID commande manquant" });
+
+      // Verify access
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, user_id, total, status, created_at")
+        .eq("id", order_id)
+        .maybeSingle();
+      if (!order) return json({ success: false, error: "Commande introuvable" });
+      if (!isAdmin && order.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+
+      // Get order items
+      const { data: items } = await supabase
+        .from("order_items")
+        .select("id, product_name, variant_label, quantity, price")
+        .eq("order_id", order_id)
+        .order("created_at", { ascending: true });
+
+      // Get shipping fields (decrypted)
+      const { data: shippingFields } = await supabase
+        .from("order_shipping_fields")
+        .select("field_label, encrypted_value")
+        .eq("order_id", order_id);
+
+      const decryptedShipping = await Promise.all(
+        (shippingFields || []).map(async (f: any) => ({
+          label: f.field_label,
+          value: await decryptAES(f.encrypted_value),
+        }))
+      );
+
+      return json({
+        success: true,
+        order: {
+          id: order.id,
+          total: order.total,
+          status: order.status,
+          created_at: order.created_at,
+          items: items || [],
+          shipping: decryptedShipping,
+        },
+      });
+    }
+
     // === USER/ADMIN: Get messages for a ticket ===
     if (action === "get_messages") {
       const { ticket_id } = body;
