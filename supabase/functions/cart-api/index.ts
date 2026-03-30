@@ -269,6 +269,53 @@ Deno.serve(async (req) => {
       });
     }
 
+    // VALIDATE COUPON
+    if (action === "validate_coupon") {
+      if (!coupon_code?.trim()) {
+        return new Response(JSON.stringify({ success: false, error: "Code manquant" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: coupon } = await supabase
+        .from("coupons")
+        .select("*")
+        .eq("code", coupon_code.trim().toUpperCase())
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!coupon) {
+        return new Response(JSON.stringify({ success: false, error: "Code promo invalide" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Check single use
+      if (coupon.usage_limit === "single") {
+        const { data: used } = await supabase
+          .from("coupon_uses")
+          .select("id")
+          .eq("coupon_id", coupon.id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (used) {
+          return new Response(JSON.stringify({ success: false, error: "Vous avez déjà utilisé ce coupon" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        coupon: {
+          id: coupon.id,
+          code: coupon.code,
+          discount_type: coupon.discount_type,
+          discount_value: Number(coupon.discount_value),
+          scope: coupon.scope,
+          product_ids: coupon.product_ids || [],
+        },
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // CHECKOUT - Buy cart with EUR balance
     if (action === "checkout") {
       // Get cart items
