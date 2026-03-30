@@ -323,7 +323,7 @@ const CartPage = () => {
           <Button
             className="w-full gap-2 mt-2"
             size="lg"
-            disabled={!canAfford || checkingOut || needsShipping}
+            disabled={!canAfford || checkingOut || needsShipping || needsAddress}
             onClick={handleCheckout}
           >
             {checkingOut ? (
