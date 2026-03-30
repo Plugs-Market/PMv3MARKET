@@ -1,4 +1,4 @@
-import { ArrowLeft, ShoppingBag, Star, HelpCircle, User, Wallet, ShoppingCart, MessageCircle, Settings, Key, LayoutDashboard, Users, Store, Bot, Globe, BarChart3, Shield, Send, FileText, Bell, Lock, Sparkles } from "lucide-react";
+import { ArrowLeft, ShoppingBag, Star, HelpCircle, User, Wallet, ShoppingCart, MessageCircle, Settings, Key, LayoutDashboard, Users, Store, Bot, Globe, BarChart3, Shield, Send, FileText, Bell, Lock, Sparkles, Puzzle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
