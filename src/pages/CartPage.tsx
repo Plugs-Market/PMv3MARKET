@@ -83,7 +83,14 @@ const CartPage = () => {
         body: {
           action: "checkout",
           token,
-          ...(hasPostalProducts && selectedShipping ? { shipping_method_id: selectedShipping } : {}),
+          ...(hasPostalProducts && selectedShipping ? {
+            shipping_method_id: selectedShipping,
+            shipping_name: shippingName.trim(),
+            shipping_address: shippingAddress.trim(),
+            shipping_city: shippingCity.trim(),
+            shipping_postal_code: shippingPostalCode.trim(),
+            shipping_country: shippingCountry.trim(),
+          } : {}),
         },
       });
       if (error || !data?.success) {
