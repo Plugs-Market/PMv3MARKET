@@ -9,6 +9,7 @@ import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
 import AdminStats from "@/components/AdminStats";
 import AdminTools from "@/components/AdminTools";
+import AdminWallet from "@/components/AdminWallet";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
