@@ -253,6 +253,43 @@ const CartPage = () => {
             </div>
           )}
 
+          {/* Shipping Address Form */}
+          {hasPostalProducts && (
+            <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
+              <div className="flex items-center gap-2 mb-2">
+                <MapPin size={16} className="text-primary" />
+                <span className="text-sm font-semibold text-foreground">Adresse de livraison</span>
+              </div>
+              <div className="space-y-2">
+                <div>
+                  <Label htmlFor="shipping-name" className="text-xs text-muted-foreground">Nom complet</Label>
+                  <Input id="shipping-name" placeholder="Jean Dupont" value={shippingName} onChange={(e) => setShippingName(e.target.value)} className="mt-1" />
+                </div>
+                <div>
+                  <Label htmlFor="shipping-address" className="text-xs text-muted-foreground">Adresse</Label>
+                  <Input id="shipping-address" placeholder="12 rue de la Paix" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} className="mt-1" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="shipping-postal" className="text-xs text-muted-foreground">Code postal</Label>
+                    <Input id="shipping-postal" placeholder="75001" value={shippingPostalCode} onChange={(e) => setShippingPostalCode(e.target.value)} className="mt-1" />
+                  </div>
+                  <div>
+                    <Label htmlFor="shipping-city" className="text-xs text-muted-foreground">Ville</Label>
+                    <Input id="shipping-city" placeholder="Paris" value={shippingCity} onChange={(e) => setShippingCity(e.target.value)} className="mt-1" />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="shipping-country" className="text-xs text-muted-foreground">Pays</Label>
+                  <Input id="shipping-country" placeholder="France" value={shippingCountry} onChange={(e) => setShippingCountry(e.target.value)} className="mt-1" />
+                </div>
+              </div>
+              {needsAddress && (
+                <p className="text-xs text-destructive">Veuillez remplir tous les champs de l'adresse</p>
+              )}
+            </div>
+          )}
+
           {/* Total + Balance */}
           <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
             <div className="flex items-center justify-between">
