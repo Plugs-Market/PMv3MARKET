@@ -163,6 +163,7 @@ const CartPage = () => {
             shipping_method_id: selectedShipping,
             shipping_info: shippingInfo,
           } : {}),
+          ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
       });
       if (error || !data?.success) {
