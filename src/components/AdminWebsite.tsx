@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
+import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 interface AdminWebsiteProps {
   onBack: () => void;
@@ -13,7 +14,7 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "site" | "social" | "faq";
+type WebsiteSection = "home" | "site" | "social" | "faq";
 
 interface SocialLink {
   id?: string;
@@ -26,7 +27,7 @@ interface SocialLink {
 }
 
 const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
-  const [activeSection, setActiveSection] = useState<WebsiteSection>("site");
+  const [activeSection, setActiveSection] = useState<WebsiteSection>("home");
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
@@ -135,7 +136,6 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     finally { setSaving(false); }
   };
 
-  // Social links handlers
   const addSocialLink = () => {
     setSocialLinks(prev => [...prev, {
       title: "", url: "", description: "", icon_url: "",
@@ -203,37 +203,46 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     finally { setSavingSocial(false); }
   };
 
+  const websiteWidgets: WidgetItem[] = [
+    { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => setActiveSection("site") },
+    { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => setActiveSection("social") },
+    { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => setActiveSection("faq") },
+  ];
+
+  if (activeSection === "home") {
+    return (
+      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Globe className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Website</h2>
+        </div>
+        <DraggableWidgetGrid items={websiteWidgets} storageKey="admin_website_order" />
+      </div>
+    );
+  }
+
+  const goBackToHome = () => setActiveSection("home");
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+        <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
         <Globe className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Website</h2>
-        <Button variant="ghost" size="icon" onClick={() => { fetchSettings(); fetchSocialLinks(); }} className="ml-auto shrink-0">
-          <RefreshCw size={18} />
-        </Button>
-      </div>
-
-      <div className="flex gap-2 mb-6 flex-wrap">
-        {([
-          { id: "site" as const, label: "Site" },
-          { id: "social" as const, label: "Liens sociaux" },
-          { id: "faq" as const, label: "Infos & FAQ" },
-        ]).map(({ id, label }) => (
-          <button
-            key={id}
-            onClick={() => setActiveSection(id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-              activeSection === id
-                ? "neon-gradient text-primary-foreground neon-shadow"
-                : "bg-secondary text-foreground border border-border hover:border-primary"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+        <h2 className="font-display text-xl font-bold neon-text">
+          {activeSection === "site" && "Site"}
+          {activeSection === "social" && "Liens sociaux"}
+          {activeSection === "faq" && "Infos & FAQ"}
+        </h2>
+        {activeSection === "site" && (
+          <Button variant="ghost" size="icon" onClick={() => { fetchSettings(); }} className="ml-auto shrink-0">
+            <RefreshCw size={18} />
+          </Button>
+        )}
       </div>
 
       {activeSection === "site" ? (
@@ -329,7 +338,6 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                   )}
                 </div>
 
-                {/* Icon */}
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -376,7 +384,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
           </div>
         )
       ) : (
-        <AdminFAQ onBack={() => setActiveSection("site")} isReadOnly={isReadOnly} embedded />
+        <AdminFAQ onBack={goBackToHome} isReadOnly={isReadOnly} embedded />
       )}
     </div>
   );
