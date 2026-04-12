@@ -68,7 +68,7 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
             dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
           />
         )}
-        {product.variants.length > 0 ? (
+        {product.variants.length > 0 && (
           <div className="space-y-1">
             {product.variants.slice(0, 2).map((v, i) => (
               <button key={i} onClick={goToProduct} className="w-full py-1 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
@@ -81,15 +81,16 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
               </button>
             )}
           </div>
-        ) : (
-          <div className="space-y-1">
-            <div className="card-neon-border rounded-full px-2.5 py-1 text-center text-[10px] text-primary">
-              <span className="font-bold">{product.price.toFixed(2)} €</span>
-            </div>
-            <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
-              Voir le produit
-            </button>
+        )}
+        {product.variants.length === 0 && (
+          <div className="card-neon-border rounded-full px-2.5 py-1 text-center text-[10px] text-primary">
+            <span className="font-bold">{product.price.toFixed(2)} €</span>
           </div>
+        )}
+        {product.variants.length <= 2 && (
+          <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
+            Voir le produit
+          </button>
         )}
       </div>
     </div>
