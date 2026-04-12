@@ -33,7 +33,7 @@ const GroupChatPage = () => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
-  const [siteIcon, setSiteIcon] = useState<string | null>(() => {
+  const [siteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
   });
   const bottomRef = useRef<HTMLDivElement>(null);
