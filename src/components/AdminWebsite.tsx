@@ -21,7 +21,7 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa";
 
 interface SocialLink {
   id?: string;
@@ -38,10 +38,13 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
+  const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingPwaIcon, setUploadingPwaIcon] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pwaIconInputRef = useRef<HTMLInputElement>(null);
 
   // Social links state
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
@@ -64,6 +67,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         setSiteTitle(data.settings.site_title || "");
         setSiteSlogan(data.settings.site_slogan || "");
         setBannerUrl(data.settings.banner_url || "");
+        setPwaIconUrl(data.settings.pwa_icon_url || "");
       }
     } catch {
       toast.error("Erreur de chargement");
