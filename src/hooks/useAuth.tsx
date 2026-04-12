@@ -6,6 +6,7 @@ interface AppUser {
   username: string;
   grade: string;
   balance_eur: number;
+  preferred_menu_id?: string | null;
 }
 
 interface AuthContextType {
@@ -21,6 +22,7 @@ interface AuthContextType {
     telegramId?: number,
   ) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
+  savePreferredMenu: (menuId: string | null) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -40,7 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
         localStorage.setItem("plugs_market_user", JSON.stringify(data.user));
       } else if (data && !data.success) {
-        // Session expired
         setUser(null);
         localStorage.removeItem("plugs_market_user");
         localStorage.removeItem("plugs_market_token");
@@ -51,24 +52,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = localStorage.getItem("plugs_market_user");
     if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch {}
+      try { setUser(JSON.parse(stored)); } catch {}
     }
     setLoading(false);
-
-    // Refresh once from server on mount
     refreshUser();
   }, []);
 
-  // Poll for profile updates (balance, grade) every 30s
   useEffect(() => {
     if (!user?.id) return;
-
-    const interval = setInterval(() => {
-      refreshUser();
-    }, 30_000);
-
+    const interval = setInterval(() => { refreshUser(); }, 30_000);
     return () => clearInterval(interval);
   }, [user?.id]);
 
@@ -77,11 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.functions.invoke("auth-register", {
         body: { action: "generate_seed" },
       });
-
       if (error || !data?.success) {
         return { success: false, error: data?.error || "Erreur lors de la génération" };
       }
-
       return { success: true, seed_phrase: data.seed_phrase };
     } catch {
       return { success: false, error: "Erreur lors de la génération" };
@@ -131,18 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         seed_phrase: seedPhrase,
         new_password: newPassword,
       };
+      if (newUsername?.trim()) body.new_username = newUsername.trim();
+      if (typeof telegramId === "number") body.new_telegram_id = telegramId;
 
-      if (newUsername?.trim()) {
-        body.new_username = newUsername.trim();
-      }
-
-      if (typeof telegramId === "number") {
-        body.new_telegram_id = telegramId;
-      }
-
-      const { data, error } = await supabase.functions.invoke("auth-recover", {
-        body,
-      });
+      const { data, error } = await supabase.functions.invoke("auth-recover", { body });
       if (error || !data?.success) {
         return { success: false, error: data?.error || "Erreur de récupération" };
       }
@@ -152,13 +134,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const savePreferredMenu = async (menuId: string | null) => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    try {
+      await supabase.functions.invoke("auth-login", {
+        body: { action: "save_preference", session_token: token, preferred_menu_id: menuId },
+      });
+      if (user) {
+        const updated = { ...user, preferred_menu_id: menuId };
+        setUser(updated);
+        localStorage.setItem("plugs_market_user", JSON.stringify(updated));
+      }
+    } catch {}
+  };
+
   const logout = async () => {
     const token = localStorage.getItem("plugs_market_token");
     if (token) {
       try {
-        await supabase.functions.invoke("auth-logout", {
-          body: { session_token: token },
-        });
+        await supabase.functions.invoke("auth-logout", { body: { session_token: token } });
       } catch {}
     }
     setUser(null);
@@ -167,11 +162,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout }}>
+    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
-
