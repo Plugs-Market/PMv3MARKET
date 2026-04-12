@@ -122,7 +122,7 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   return (
     <div
       ref={gridRef}
-      className="grid grid-cols-2 gap-3"
+      className="flex flex-col gap-2"
       onMouseLeave={handlePointerUp}
     >
       {orderedItems.map((item, idx) => {
@@ -150,19 +150,21 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
               handlePointerMove(t.clientX, t.clientY);
             }}
             onTouchEnd={handlePointerUp}
-            className={`p-5 rounded-xl bg-card card-neon-border flex flex-col gap-3 text-left transition-all duration-200 select-none ${
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl bg-card card-neon-border text-left transition-all duration-200 select-none ${
               isDragging
                 ? "opacity-50 scale-95 ring-2 ring-primary"
                 : isOver
-                ? "ring-2 ring-primary/50 scale-105"
+                ? "ring-2 ring-primary/50 scale-[1.02]"
                 : "hover:neon-glow"
             } ${dragMode ? "cursor-grab" : ""}`}
           >
-            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-              <Icon size={20} className="text-primary" />
+            <div className="w-9 h-9 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+              <Icon size={18} className="text-primary" />
             </div>
-            <span className="text-sm font-semibold text-foreground">{item.label}</span>
-            <span className="text-xs text-muted-foreground">{item.description}</span>
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-sm font-semibold text-foreground truncate">{item.label}</span>
+              <span className="text-[11px] text-muted-foreground truncate">{item.description}</span>
+            </div>
           </button>
         );
       })}
