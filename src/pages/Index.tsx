@@ -122,9 +122,27 @@ const Index = () => {
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
                   Produits
                 </h2>
-                <span className="text-primary text-sm font-semibold">
-                  {filteredProducts.length} résultats
-                </span>
+                <FiltersPopup
+                  open={showFilters}
+                  onOpenChange={setShowFilters}
+                  categories={categories}
+                  selectedCategoryId={effectiveCategoryId}
+                  onCategoryChange={(id) => {
+                    if (!id) {
+                      setSelectedCategoryId("");
+                      setSelectedSubcategoryId("");
+                      return;
+                    }
+                    setSelectedCategoryId(id);
+                    setSelectedSubcategoryId("");
+                  }}
+                  selectedSubcategoryId={selectedSubcategoryId}
+                  onSubcategoryChange={setSelectedSubcategoryId}
+                  sortBy={sortBy}
+                  onSortChange={setSortBy}
+                  resultCount={filteredProducts.length}
+                  hasActiveFilters={!!effectiveCategoryId || !!selectedSubcategoryId || sortBy !== "default"}
+                />
               </div>
 
               {loading ? (
