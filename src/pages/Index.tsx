@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
+import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import MenuSelector from "@/components/MenuSelector";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
@@ -26,6 +27,8 @@ const Index = () => {
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>("default");
 
   // Clear query params after reading them
   useEffect(() => {
@@ -46,14 +49,21 @@ const Index = () => {
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
   const filteredProducts = useMemo(() => {
-    return products
+    let result = products
       .filter((p) => {
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
         return true;
-      })
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  }, [products, effectiveCategoryId, selectedSubcategoryId]);
+      });
+
+    if (sortBy === "alpha") {
+      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    } else {
+      result = [...result].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    }
+
+    return result;
+  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
@@ -112,9 +122,27 @@ const Index = () => {
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
                   Produits
                 </h2>
-                <span className="text-primary text-sm font-semibold">
-                  {filteredProducts.length} résultats
-                </span>
+                <FiltersPopup
+                  open={showFilters}
+                  onOpenChange={setShowFilters}
+                  categories={categories}
+                  selectedCategoryId={effectiveCategoryId}
+                  onCategoryChange={(id) => {
+                    if (!id) {
+                      setSelectedCategoryId("");
+                      setSelectedSubcategoryId("");
+                      return;
+                    }
+                    setSelectedCategoryId(id);
+                    setSelectedSubcategoryId("");
+                  }}
+                  selectedSubcategoryId={selectedSubcategoryId}
+                  onSubcategoryChange={setSelectedSubcategoryId}
+                  sortBy={sortBy}
+                  onSortChange={setSortBy}
+                  resultCount={filteredProducts.length}
+                  hasActiveFilters={!!effectiveCategoryId || !!selectedSubcategoryId || sortBy !== "default"}
+                />
               </div>
 
               {loading ? (
