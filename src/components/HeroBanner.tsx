@@ -41,15 +41,24 @@ const HeroBanner = () => {
 
   return (
     <div
-      className="w-full py-10 px-4 flex flex-col items-center justify-center gap-2 relative overflow-hidden"
+      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
       style={bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
-      {bannerUrl && <div className="absolute inset-0 bg-black/50" />}
-      {!bannerUrl && <div className="absolute inset-0 bg-secondary" />}
-      <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-black tracking-wider neon-text relative z-10">
+      {bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
+      {!bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />}
+      <h1
+        className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-wider neon-text relative z-10"
+        style={{
+          filter: "drop-shadow(0 0 12px hsl(265 90% 55% / 0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.6))",
+          WebkitTextStroke: "0.5px hsl(265 90% 70% / 0.3)",
+        }}
+      >
         {title}
       </h1>
-      <p className="text-muted-foreground text-xs sm:text-sm tracking-widest uppercase relative z-10">
+      <p
+        className="text-muted-foreground text-[10px] sm:text-xs tracking-widest uppercase relative z-10"
+        style={{ textShadow: "0 1px 8px rgba(0,0,0,0.7)" }}
+      >
         {slogan}
       </p>
     </div>
