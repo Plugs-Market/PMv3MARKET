@@ -43,6 +43,7 @@ export interface DBProduct {
   subcategory_ids: string[];
   sort_order: number;
   product_type: string;
+  created_at: string;
   variants: DBProductVariant[];
 }
 
@@ -111,6 +112,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,
     product_type: p.product_type || "MEET-UP",
+    created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
       label: v.label,
