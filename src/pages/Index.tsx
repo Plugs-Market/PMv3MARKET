@@ -6,7 +6,7 @@ import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import MenuSelector from "@/components/MenuSelector";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
-import FAQSection from "@/components/FAQSection";
+
 import ContactSection from "@/components/ContactSection";
 import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
@@ -176,11 +176,6 @@ const Index = () => {
         </div>
       )}
 
-      {visitedTabs.has("faq") && (
-        <div style={{ display: activeTab === "faq" ? "block" : "none" }}>
-          <FAQSection />
-        </div>
-      )}
 
       {visitedTabs.has("contact") && (
         <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
