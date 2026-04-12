@@ -23,7 +23,7 @@ const Index = () => {
   const { user, savePreferredMenu } = useAuth();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "");
+  const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "__all__");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
