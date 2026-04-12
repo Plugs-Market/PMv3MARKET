@@ -60,8 +60,6 @@ const Index = () => {
       result = [...result].sort((a, b) => a.name.localeCompare(b.name));
     } else {
       result = [...result].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    } else {
-      result = result.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
 
     return result;
