@@ -5,7 +5,10 @@ export interface DBCategory {
   id: string;
   name: string;
   sort_order: number;
+  icon: string | null;
+  description: string | null;
   subcategories: DBSubcategory[];
+  shipping_method_ids: string[];
 }
 
 export interface DBSubcategory {
@@ -35,6 +38,7 @@ export interface DBProduct {
   price: number;
   image_url: string | null;
   video_url: string | null;
+  video_urls: string[];
   category_ids: string[];
   subcategory_ids: string[];
   sort_order: number;
@@ -45,7 +49,7 @@ export interface DBProduct {
 export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES"] as const;
 
 const CACHE_KEY = "shop_data_cache";
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 5 * 60 * 1000;
 
 interface CachedData {
   categories: DBCategory[];
@@ -87,7 +91,10 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     id: c.id,
     name: c.name,
     sort_order: c.sort_order,
+    icon: c.icon || null,
+    description: c.description || null,
     subcategories: subsMap.get(c.id) || [],
+    shipping_method_ids: c.shipping_method_ids || [],
   }));
 
   const farms: DBFarm[] = (data.farms || []).map((f: any) => ({ id: f.id, name: f.name, sort_order: f.sort_order }));
@@ -99,6 +106,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     price: Number(p.price),
     image_url: p.image_url,
     video_url: p.video_url || null,
+    video_urls: p.video_urls || (p.video_url ? [p.video_url] : []),
     category_ids: p.category_ids || [],
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,
@@ -131,13 +139,11 @@ export function useShopData() {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
 
-    // Try cache first for instant display
     if (!skipCache) {
       const cached = readCache();
       if (cached) {
         applyData(cached);
         setLoading(false);
-        // Refresh in background
         fetchingRef.current = false;
         fetchData(true);
         return;
@@ -157,7 +163,6 @@ export function useShopData() {
       writeCache({ ...transformed, timestamp: Date.now() });
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      // Only clear if no cached data displayed
       if (!readCache()) {
         setCategories([]);
         setFarms([]);

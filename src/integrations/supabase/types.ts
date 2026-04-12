@@ -167,6 +167,39 @@ export type Database = {
         }
         Relationships: []
       }
+      category_shipping_methods: {
+        Row: {
+          category_id: string
+          id: string
+          shipping_method_id: string
+        }
+        Insert: {
+          category_id: string
+          id?: string
+          shipping_method_id: string
+        }
+        Update: {
+          category_id?: string
+          id?: string
+          shipping_method_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_shipping_methods_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "category_shipping_methods_shipping_method_id_fkey"
+            columns: ["shipping_method_id"]
+            isOneToOne: false
+            referencedRelation: "shipping_methods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       coupon_uses: {
         Row: {
           coupon_id: string
@@ -901,6 +934,36 @@ export type Database = {
           site_slogan?: string
           site_title?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      social_links: {
+        Row: {
+          created_at: string
+          description: string
+          icon_url: string
+          id: string
+          sort_order: number
+          title: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          icon_url?: string
+          id?: string
+          sort_order?: number
+          title?: string
+          url?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          icon_url?: string
+          id?: string
+          sort_order?: number
+          title?: string
+          url?: string
         }
         Relationships: []
       }
