@@ -14,6 +14,7 @@ import NotFound from "./pages/NotFound.tsx";
 import TermsPage from "./pages/TermsPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
 import FeaturesPage from "./pages/FeaturesPage.tsx";
+import GroupChatPage from "./pages/GroupChatPage.tsx";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ const App = () => (
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/features" element={<FeaturesPage />} />
+                <Route path="/chat" element={<GroupChatPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>

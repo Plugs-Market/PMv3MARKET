@@ -12,6 +12,7 @@ import AdminTools from "@/components/AdminTools";
 import AdminWallet from "@/components/AdminWallet";
 import AdminPlugins from "@/components/AdminPlugins";
 import AdminDatabase from "@/components/AdminDatabase";
+import AdminChatManagement from "@/components/AdminChatManagement";
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "wallet" && <AdminWallet onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       {activeTab === "plugins" && <AdminPlugins onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       {activeTab === "database" && <AdminDatabase onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
+      {activeTab === "chat" && <AdminChatManagement onBack={() => setActiveTab("tools")} isReadOnly={isReadOnly} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>
   );

@@ -200,6 +200,39 @@ export type Database = {
           },
         ]
       }
+      chat_bans: {
+        Row: {
+          banned_at: string
+          banned_by: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          reason: string | null
+          user_id: string
+          username: string
+        }
+        Insert: {
+          banned_at?: string
+          banned_by: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          reason?: string | null
+          user_id: string
+          username: string
+        }
+        Update: {
+          banned_at?: string
+          banned_by?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          reason?: string | null
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       coupon_uses: {
         Row: {
           coupon_id: string
@@ -323,6 +356,33 @@ export type Database = {
           id?: string
           name?: string
           sort_order?: number
+        }
+        Relationships: []
+      }
+      group_messages: {
+        Row: {
+          created_at: string
+          encrypted_content: string
+          encrypted_username: string
+          id: string
+          message_type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          encrypted_content: string
+          encrypted_username: string
+          id?: string
+          message_type?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          encrypted_content?: string
+          encrypted_username?: string
+          id?: string
+          message_type?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -919,6 +979,7 @@ export type Database = {
       site_settings: {
         Row: {
           banner_url: string | null
+          chat_enabled: boolean
           id: number
           pwa_icon_url: string | null
           site_slogan: string
@@ -927,6 +988,7 @@ export type Database = {
         }
         Insert: {
           banner_url?: string | null
+          chat_enabled?: boolean
           id?: number
           pwa_icon_url?: string | null
           site_slogan?: string
@@ -935,6 +997,7 @@ export type Database = {
         }
         Update: {
           banner_url?: string | null
+          chat_enabled?: boolean
           id?: number
           pwa_icon_url?: string | null
           site_slogan?: string
