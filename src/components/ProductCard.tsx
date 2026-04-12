@@ -69,22 +69,26 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
           />
         )}
         {product.variants.length > 0 ? (
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             {product.variants.slice(0, 2).map((v, i) => (
-              <div key={i} className="card-neon-border rounded-full px-2.5 py-0.5 inline-flex items-center gap-1.5 text-[10px] text-primary mr-1">
-                <span className="text-muted-foreground">{v.label}</span>
-                <span className="font-bold">{v.price.toFixed(2)} €</span>
-              </div>
+              <button key={i} onClick={goToProduct} className="w-full py-1 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
+                {v.label} — {v.price.toFixed(2)} €
+              </button>
             ))}
             {product.variants.length > 2 && (
-              <button onClick={goToProduct} className="w-full mt-1 py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors">
+              <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
                 Voir tous les prix ({product.variants.length})
               </button>
             )}
           </div>
         ) : (
-          <div className="card-neon-border rounded-full px-2.5 py-1 inline-flex items-center gap-1.5 text-[10px] text-primary">
-            <span className="font-bold">{product.price.toFixed(2)} €</span>
+          <div className="space-y-1">
+            <div className="card-neon-border rounded-full px-2.5 py-1 text-center text-[10px] text-primary">
+              <span className="font-bold">{product.price.toFixed(2)} €</span>
+            </div>
+            <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
+              Voir le produit
+            </button>
           </div>
         )}
       </div>
