@@ -23,7 +23,7 @@ const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { products, categories, loading } = useShopData();
-  const { addToCart } = useCart();
+  const { addToCart, count: cartCount } = useCart();
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
