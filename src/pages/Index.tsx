@@ -49,14 +49,23 @@ const Index = () => {
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
   const filteredProducts = useMemo(() => {
-    return products
+    let result = products
       .filter((p) => {
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
         return true;
-      })
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  }, [products, effectiveCategoryId, selectedSubcategoryId]);
+      });
+
+    if (sortBy === "alpha") {
+      result = result.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "recent") {
+      result = result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    } else {
+      result = result.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    }
+
+    return result;
+  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
