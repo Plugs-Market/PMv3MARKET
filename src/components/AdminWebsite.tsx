@@ -488,6 +488,52 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
             )}
           </div>
         )
+      ) : activeSection === "pwa" ? (
+        <div className="space-y-6">
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Smartphone size={16} className="text-primary" />
+              Icône de l'application
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Cette icône sera utilisée lorsque les utilisateurs ajoutent le site en raccourci sur leur écran d'accueil mobile (via "Ajouter à l'écran d'accueil" dans le navigateur). Format carré recommandé (512×512 px minimum).
+            </p>
+
+            <input ref={pwaIconInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) handlePwaIconUpload(file); e.target.value = ""; }} />
+
+            {!pwaIconUrl ? (
+              <button type="button" disabled={isReadOnly || uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
+                className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
+                {uploadingPwaIcon ? <Loader2 size={24} className="animate-spin text-primary" /> : (
+                  <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une icône</span><span className="text-[10px]">JPG, PNG, WebP · Carré 512×512 · Max 2 Mo</span></>
+                )}
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-4">
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden border border-border shadow-lg shrink-0">
+                    <img src={pwaIconUrl} alt="Icône app" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-foreground">{siteTitle || "Mon App"}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">Aperçu du raccourci écran d'accueil</p>
+                  </div>
+                </div>
+                {!isReadOnly && (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => pwaIconInputRef.current?.click()} disabled={uploadingPwaIcon}>
+                      {uploadingPwaIcon ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
+                    </Button>
+                    <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleRemovePwaIcon} disabled={uploadingPwaIcon}>
+                      <X size={14} /> Supprimer
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <AdminFAQ onBack={goBackToHome} isReadOnly={isReadOnly} embedded />
       )}
