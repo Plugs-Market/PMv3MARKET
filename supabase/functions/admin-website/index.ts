@@ -92,6 +92,34 @@ Deno.serve(async (req) => {
         return json({ success: true, banner_url: publicUrl });
       }
 
+      if (action === "upload_pwa_icon") {
+        if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
+
+        const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+        const fileName = `pwa_icon_${Date.now()}.${ext}`;
+
+        // Remove old pwa icons
+        const { data: oldPwa } = await supabase.storage.from("site-banners").list();
+        if (oldPwa) {
+          const toRemove = oldPwa.filter((f: any) => f.name.startsWith("pwa_icon_")).map((f: any) => f.name);
+          if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+        const { error: uploadError } = await supabase.storage
+          .from("site-banners")
+          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+
+        if (uploadError) return json({ success: false, error: uploadError.message }, 500);
+
+        const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
+        const publicUrl = urlData.publicUrl;
+
+        await supabase.from("site_settings").update({ pwa_icon_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        return json({ success: true, pwa_icon_url: publicUrl });
+      }
+
       if (action === "upload_social_icon") {
         if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
 
