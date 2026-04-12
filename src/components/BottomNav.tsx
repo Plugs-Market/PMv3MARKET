@@ -1,6 +1,7 @@
-import { Home, Star, HelpCircle, User } from "lucide-react";
+import { Home, Star, HelpCircle, User, MessageCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
-type Tab = "menu" | "reviews" | "faq" | "contact";
+type Tab = "menu" | "reviews" | "faq" | "contact" | "chat";
 
 interface BottomNavProps {
   activeTab: Tab;
@@ -8,9 +9,12 @@ interface BottomNavProps {
 }
 
 const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
+  const navigate = useNavigate();
+
   const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
     { id: "menu", label: "Home", icon: Home },
     { id: "reviews", label: "Avis", icon: Star },
+    { id: "chat", label: "Tchat", icon: MessageCircle },
     { id: "faq", label: "Infos", icon: HelpCircle },
     { id: "contact", label: "Profil", icon: User },
   ];
@@ -22,7 +26,10 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
           {tabs.map(({ id, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => onTabChange(id)}
+              onClick={() => {
+                if (id === "chat") { navigate("/chat"); return; }
+                onTabChange(id);
+              }}
               className={`p-2.5 rounded-full transition-all duration-300 ${
                 activeTab === id
                   ? "text-primary neon-shadow bg-primary/10"
