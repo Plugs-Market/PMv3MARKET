@@ -134,14 +134,15 @@ Deno.serve(async (req) => {
       // Pre-warm the AES key
       await getAESKey();
 
-      const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes] = await Promise.all([
-        supabase.from("categories").select("id,name,sort_order").order("sort_order"),
+      const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, csmRes] = await Promise.all([
+        supabase.from("categories").select("id,name,sort_order,icon,description").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order,product_type").order("sort_order"),
+        supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
         supabase.from("product_categories").select("product_id,category_id"),
         supabase.from("product_subcategories").select("product_id,subcategory_id"),
         supabase.from("product_variants").select("id,product_id,label,price,sort_order").order("sort_order"),
+        supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
       ]);
 
       const pcMap = new Map<string, string[]>();
@@ -163,8 +164,15 @@ Deno.serve(async (req) => {
         pvMap.set(pv.product_id, arr);
       }
 
+      const csmMap = new Map<string, string[]>();
+      for (const csm of csmRes.data || []) {
+        const arr = csmMap.get(csm.category_id) || [];
+        arr.push(csm.shipping_method_id);
+        csmMap.set(csm.category_id, arr);
+      }
+
       const [categories, subcategories, farms, products] = await Promise.all([
-        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name) }))),
+        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), icon: c.icon || null, description: c.description ? await decryptAES(c.description) : null, shipping_method_ids: csmMap.get(c.id) || [] }))),
         Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
         Promise.all((farmsRes.data || []).map(async (f: any) => ({ ...f, name: await decryptAES(f.name) }))),
         Promise.all((prodsRes.data || []).map(async (p: any) => ({
@@ -189,14 +197,15 @@ Deno.serve(async (req) => {
       // Pre-warm the AES key before parallel decryption
       await getAESKey();
 
-      const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes] = await Promise.all([
-        supabase.from("categories").select("id,name,sort_order").order("sort_order"),
+      const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, csmRes] = await Promise.all([
+        supabase.from("categories").select("id,name,sort_order,icon,description").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-        supabase.from("products").select("id,name,description,price,image_url,video_url,sort_order,product_type").order("sort_order"),
+        supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
         supabase.from("product_categories").select("product_id,category_id"),
         supabase.from("product_subcategories").select("product_id,subcategory_id"),
         supabase.from("product_variants").select("id,product_id,label,price,sort_order").order("sort_order"),
+        supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
       ]);
 
       const pcMap = new Map<string, string[]>();
@@ -218,8 +227,15 @@ Deno.serve(async (req) => {
         pvMap.set(pv.product_id, arr);
       }
 
+      const csmMap = new Map<string, string[]>();
+      for (const csm of csmRes.data || []) {
+        const arr = csmMap.get(csm.category_id) || [];
+        arr.push(csm.shipping_method_id);
+        csmMap.set(csm.category_id, arr);
+      }
+
       const [categories, subcategories, farms, products] = await Promise.all([
-        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name) }))),
+        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), icon: c.icon || null, description: c.description ? await decryptAES(c.description) : null, shipping_method_ids: csmMap.get(c.id) || [] }))),
         Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
         Promise.all((farmsRes.data || []).map(async (f: any) => ({ ...f, name: await decryptAES(f.name) }))),
         Promise.all((prodsRes.data || []).map(async (p: any) => ({
