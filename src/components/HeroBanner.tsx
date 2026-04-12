@@ -7,6 +7,7 @@ interface SiteSettings {
   site_title: string;
   site_slogan: string;
   banner_url: string | null;
+  pwa_icon_url?: string | null;
 }
 
 const getCached = (): SiteSettings => {
@@ -30,6 +31,7 @@ const HeroBanner = () => {
           site_title: data.settings.site_title || "PLUGS MARKET v2",
           site_slogan: data.settings.site_slogan || "DEMO TESTING APP",
           banner_url: data.settings.banner_url || null,
+          pwa_icon_url: data.settings.pwa_icon_url || null,
         };
         setTitle(s.site_title);
         setSlogan(s.site_slogan);
