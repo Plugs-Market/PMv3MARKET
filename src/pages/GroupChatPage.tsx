@@ -209,8 +209,12 @@ const GroupChatPage = () => {
             Chiffrement AES-256-GCM
           </p>
         </div>
-        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center">
-          <span className="text-sm font-bold text-primary">{messages.length}</span>
+        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+          {siteIcon ? (
+            <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-sm font-bold text-primary">{messages.length}</span>
+          )}
         </div>
       </div>
 
