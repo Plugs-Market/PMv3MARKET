@@ -87,6 +87,10 @@ const FAQSection = () => {
         </Accordion>
       )}
 
+      <div className="mt-8">
+        <SocialLinksWidget />
+      </div>
+
       <div className="flex flex-col gap-2 mt-8">
         <Link
           to="/features"
