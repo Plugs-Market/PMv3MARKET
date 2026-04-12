@@ -347,20 +347,57 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={isReadOnly || uploadingIcon === link.id}
-                    onClick={() => { setEditingIconId(link.id || null); iconInputRef.current?.click(); }}
-                    className="w-12 h-12 rounded-lg border border-border hover:border-primary/50 transition-colors flex items-center justify-center overflow-hidden shrink-0 disabled:opacity-50"
-                  >
-                    {uploadingIcon === link.id ? (
-                      <Loader2 size={16} className="animate-spin text-primary" />
-                    ) : link.icon_url ? (
-                      <img src={link.icon_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <ImagePlus size={16} className="text-muted-foreground" />
-                    )}
-                  </button>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        className="w-12 h-12 rounded-lg border border-border hover:border-primary/50 transition-colors flex items-center justify-center overflow-hidden shrink-0 disabled:opacity-50"
+                      >
+                        {uploadingIcon === link.id ? (
+                          <Loader2 size={16} className="animate-spin text-primary" />
+                        ) : link.icon_url ? (
+                          <img src={link.icon_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <ImagePlus size={16} className="text-muted-foreground" />
+                        )}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-56 p-3" side="right" align="start">
+                      <p className="text-xs font-medium text-foreground mb-2">Icônes prédéfinies</p>
+                      <div className="grid grid-cols-4 gap-2 mb-3">
+                        {PREDEFINED_ICONS.map((pi) => (
+                          <button
+                            key={pi.label}
+                            type="button"
+                            onClick={() => updateSocialLink(index, "icon_url", pi.url)}
+                            className={`w-10 h-10 rounded-lg border overflow-hidden transition-colors ${link.icon_url === pi.url ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/50"}`}
+                          >
+                            <img src={pi.url} alt={pi.label} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full gap-1.5 text-xs"
+                        disabled={uploadingIcon === link.id}
+                        onClick={() => { setEditingIconId(link.id || null); iconInputRef.current?.click(); }}
+                      >
+                        <Upload size={12} /> Image personnalisée
+                      </Button>
+                      {link.icon_url && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full gap-1.5 text-xs mt-1 text-destructive hover:text-destructive"
+                          onClick={() => updateSocialLink(index, "icon_url", "")}
+                        >
+                          <X size={12} /> Retirer l'icône
+                        </Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
                   <div className="flex-1 space-y-1">
                     <Label className="text-xs">Titre</Label>
                     <Input value={link.title} onChange={(e) => updateSocialLink(index, "title", e.target.value)} placeholder="Telegram" disabled={isReadOnly} className="h-8 text-sm" />
