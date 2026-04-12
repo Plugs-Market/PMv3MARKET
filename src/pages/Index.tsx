@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { ShoppingCart } from "lucide-react";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
@@ -12,6 +13,7 @@ import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
+import { useCart } from "@/hooks/useCart";
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
