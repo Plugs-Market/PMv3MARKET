@@ -1,0 +1,353 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+function isString(v: unknown): v is string { return typeof v === "string"; }
+function isValidUUID(v: unknown): boolean { return isString(v) && UUID_RE.test(v); }
+function isValidISODate(v: unknown): boolean { return isString(v) && ISO_DATE_RE.test(v) && !isNaN(Date.parse(v)); }
+function sanitizeText(s: string): string { return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ""); }
+
+/* ── AES helpers ── */
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  return bytes;
+}
+
+let _cachedKey: CryptoKey | null = null;
+async function getKey(): Promise<CryptoKey> {
+  if (_cachedKey) return _cachedKey;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!raw) throw new Error("AES_ENCRYPTION_KEY missing");
+  let keyBytes: Uint8Array;
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) {
+    keyBytes = hexToBytes(raw);
+  } else {
+    const encoded = new TextEncoder().encode(raw);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+    keyBytes = new Uint8Array(hashBuffer);
+  }
+  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return _cachedKey;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function encrypt(text: string): Promise<string> {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(enc));
+}
+
+async function decrypt(encrypted: string): Promise<string> {
+  try {
+    const key = await getKey();
+    const [ivB64, ctB64] = encrypted.split(":");
+    if (!ivB64 || !ctB64) {
+      // Try legacy format (single base64)
+      const raw = Uint8Array.from(atob(encrypted), (c) => c.charCodeAt(0));
+      const iv = raw.slice(0, 12);
+      const data = raw.slice(12);
+      const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+      return new TextDecoder().decode(dec);
+    }
+    const iv = base64ToBytes(ivB64);
+    const ciphertext = base64ToBytes(ctB64);
+    const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    return new TextDecoder().decode(dec);
+  } catch { return "[message chiffré]"; }
+}
+
+/* ── Auth helper ── */
+async function authenticateUser(supabase: ReturnType<typeof createClient>, sessionToken: string) {
+  if (!isString(sessionToken) || sessionToken.length < 10 || sessionToken.length > 512) return null;
+  const tokenHash = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionToken)))
+  ).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+  const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+
+  const { data: user } = await supabase.from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();
+  return user;
+}
+
+/* ── Rate limiting ── */
+async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
+  const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
+  await supabase.from("rate_limits").delete().lt("window_start", windowStart);
+  const { data: existing } = await supabase.from("rate_limits").select("id, attempts, window_start").eq("key", key).gte("window_start", windowStart).maybeSingle();
+
+  if (existing) {
+    if (existing.attempts >= maxAttempts) return false;
+    await supabase.from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id);
+    return true;
+  }
+  await supabase.from("rate_limits").insert({ key, attempts: 1 });
+  return true;
+}
+
+/* ── Check ban ── */
+async function isUserBanned(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
+  const { data } = await supabase.from("chat_bans").select("id, expires_at").eq("user_id", userId).eq("is_active", true).limit(1);
+  if (!data || data.length === 0) return false;
+  const ban = data[0];
+  if (ban.expires_at && new Date(ban.expires_at) < new Date()) {
+    await supabase.from("chat_bans").update({ is_active: false }).eq("id", ban.id);
+    return false;
+  }
+  return true;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  try {
+    const contentType = req.headers.get("content-type") || "";
+
+    /* ── Image upload (multipart/form-data) ── */
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const sessionToken = formData.get("session_token") as string;
+      const file = formData.get("image") as File | null;
+
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401);
+
+      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403);
+
+      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403);
+
+      const allowed = await checkRateLimit(supabase, `chat_img:${user.id}`, 10, 1);
+      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429);
+
+      if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400);
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400);
+      if (file.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400);
+
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
+      const path = `${user.id}/${safeName}`;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: file.type, upsert: false });
+      if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500);
+
+      const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
+      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
+
+      const { data: msg, error } = await supabase.from("group_messages").insert({
+        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
+      }).select().single();
+
+      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500);
+
+      return json({
+        success: true,
+        message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
+      });
+    }
+
+    /* ── JSON actions ── */
+    if (req.method !== "POST") return json({ success: false, error: "Méthode non autorisée" }, 405);
+
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return json({ success: false, error: "Corps de requête invalide" }, 400); }
+
+    const { action } = body;
+    if (!isString(action)) return json({ success: false, error: "Action requise" }, 400);
+
+    if (action === "get_chat_status") {
+      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      return json({ success: true, chat_enabled: settings?.chat_enabled ?? true });
+    }
+
+    if (action === "get_messages") {
+      const rawLimit = body.limit;
+      const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
+      const before = body.before;
+
+      let query = supabase.from("group_messages").select("*").order("created_at", { ascending: false }).limit(limit);
+      if (before !== undefined && before !== null) {
+        if (!isValidISODate(before)) return json({ success: false, error: "Paramètre 'before' invalide" }, 400);
+        query = query.lt("created_at", before as string);
+      }
+
+      const { data: messages, error } = await query;
+      if (error) return json({ success: false, error: "Erreur de lecture" }, 500);
+
+      const decrypted = await Promise.all(
+        (messages || []).map(async (m: any) => ({
+          id: m.id, user_id: m.user_id, username: await decrypt(m.encrypted_username),
+          content: await decrypt(m.encrypted_content), message_type: m.message_type, created_at: m.created_at,
+        }))
+      );
+      return json({ success: true, messages: decrypted.reverse() });
+    }
+
+    if (action === "send_message") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401);
+
+      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403);
+
+      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      if (settings && !settings.chat_enabled && user.grade !== "Admin") {
+        return json({ success: false, error: "Le tchat est temporairement fermé" }, 403);
+      }
+
+      const allowed = await checkRateLimit(supabase, `chat_send:${user.id}`, 30, 1);
+      if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429);
+
+      const rawContent = body.content;
+      if (!isString(rawContent)) return json({ success: false, error: "Contenu invalide" }, 400);
+      const content = sanitizeText(rawContent.trim());
+      if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400);
+
+      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(content)]);
+      const { data: msg, error } = await supabase.from("group_messages").insert({
+        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
+      }).select().single();
+
+      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500);
+      return json({
+        success: true,
+        message: { id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at },
+      });
+    }
+
+    if (action === "delete_message") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+
+      const messageId = body.message_id;
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400);
+
+      const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
+      if (error) return json({ success: false, error: "Erreur de suppression" }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "toggle_chat") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+
+      const enabled = body.enabled === true;
+      const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
+      if (error) return json({ success: false, error: "Erreur" }, 500);
+      return json({ success: true, chat_enabled: enabled });
+    }
+
+    if (action === "ban_user") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+
+      const username = body.username;
+      if (!isString(username) || username.length < 1 || username.length > 100) return json({ success: false, error: "Pseudo invalide" }, 400);
+
+      const { data: targetUser } = await supabase.from("app_users").select("id, username").eq("username", username.trim()).maybeSingle();
+      if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404);
+
+      const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
+      const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
+      const expiresAt = durationHours ? new Date(Date.now() + durationHours * 3600_000).toISOString() : null;
+
+      await supabase.from("chat_bans").update({ is_active: false }).eq("user_id", targetUser.id).eq("is_active", true);
+
+      const { error } = await supabase.from("chat_bans").insert({
+        user_id: targetUser.id, username: targetUser.username, reason, banned_by: user.id, expires_at: expiresAt, is_active: true,
+      });
+
+      if (error) return json({ success: false, error: "Erreur de bannissement" }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "unban_user") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+
+      const banId = body.ban_id;
+      if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400);
+
+      const { error } = await supabase.from("chat_bans").update({ is_active: false }).eq("id", banId);
+      if (error) return json({ success: false, error: "Erreur" }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "get_bans") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return json({ success: false, error: "Non autorisé" }, 403);
+
+      const { data: bans } = await supabase.from("chat_bans").select("*").order("banned_at", { ascending: false }).limit(50);
+      return json({ success: true, bans: bans || [] });
+    }
+
+    if (action === "bulk_delete_messages") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+
+      const mode = body.mode;
+      if (mode === "all") {
+        const { data: deleted } = await supabase.from("group_messages").delete().neq("id", "00000000-0000-0000-0000-000000000000").select("id");
+        return json({ success: true, deleted_count: deleted?.length || 0 });
+      }
+
+      if (mode === "period") {
+        const days = typeof body.days === "number" && body.days > 0 ? Math.min(body.days, 365) : 7;
+        const cutoff = new Date(Date.now() - days * 86400_000).toISOString();
+        const { data: deleted } = await supabase.from("group_messages").delete().lt("created_at", cutoff).select("id");
+        return json({ success: true, deleted_count: deleted?.length || 0 });
+      }
+
+      return json({ success: false, error: "Mode invalide" }, 400);
+    }
+
+    return json({ success: false, error: "Action inconnue" }, 400);
+  } catch { return json({ success: false, error: "Erreur interne" }, 500); }
+});
