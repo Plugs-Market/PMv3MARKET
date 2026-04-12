@@ -294,6 +294,18 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "update_category_meta") {
+      const { id, icon, description } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, any> = {};
+      if (icon !== undefined) updates.icon = icon || null;
+      if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
+      if (Object.keys(updates).length === 0) return errResponse("Rien à mettre à jour");
+      const { error } = await supabase.from("categories").update(updates).eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "delete_category") {
       const { id } = body;
       if (!id) return errResponse("ID manquant");
@@ -352,7 +364,7 @@ Deno.serve(async (req) => {
 
     // --- PRODUCTS ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description?.trim() ? await encryptAES(description.trim()) : null;
@@ -363,6 +375,7 @@ Deno.serve(async (req) => {
         price: price || 0,
         image_url: image_url || null,
         video_url: video_url || null,
+        video_urls: video_urls || [],
         product_type: product_type || "MEET-UP",
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
@@ -389,7 +402,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name?.trim()) updates.name = await encryptAES(name.trim());
@@ -397,6 +410,7 @@ Deno.serve(async (req) => {
       if (price !== undefined) updates.price = price;
       if (image_url !== undefined) updates.image_url = image_url;
       if (video_url !== undefined) updates.video_url = video_url;
+      if (video_urls !== undefined) updates.video_urls = video_urls;
       if (product_type !== undefined) updates.product_type = product_type;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
