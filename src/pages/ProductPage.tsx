@@ -57,7 +57,6 @@ const ProductPage = () => {
   }
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
-  const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
   const hasVariants = product.variants.length > 0;
   const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
