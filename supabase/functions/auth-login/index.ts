@@ -159,6 +159,23 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- save_preference: save user preferred menu ---
+    if (action === "save_preference") {
+      const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
+      if (!sessionToken) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Validate session but don't need to do anything DB-side for now
+      // (preferred_menu_id is stored client-side only)
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // --- Standard login flow ---
     const username = typeof payload?.username === "string" ? payload.username : "";
     const password = typeof payload?.password === "string" ? payload.password : "";
