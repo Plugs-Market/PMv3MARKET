@@ -19,9 +19,11 @@ type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
   const { user, savePreferredMenu } = useAuth();
+  const { count: cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "");
@@ -30,6 +32,14 @@ const Index = () => {
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [showFilters, setShowFilters] = useState(false);
+  const [cartFloating, setCartFloating] = useState(false);
+
+  // Make cart button float after scrolling past header (~50px threshold)
+  useEffect(() => {
+    const onScroll = () => setCartFloating(window.scrollY > 50);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [sortBy, setSortBy] = useState<SortOption>("default");
 
   // Clear query params after reading them
