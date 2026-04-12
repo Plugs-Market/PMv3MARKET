@@ -940,6 +940,27 @@ export type Database = {
         }
         Relationships: []
       }
+      social_icon_presets: {
+        Row: {
+          created_at: string
+          icon_url: string
+          id: string
+          label: string
+        }
+        Insert: {
+          created_at?: string
+          icon_url: string
+          id?: string
+          label?: string
+        }
+        Update: {
+          created_at?: string
+          icon_url?: string
+          id?: string
+          label?: string
+        }
+        Relationships: []
+      }
       social_links: {
         Row: {
           created_at: string

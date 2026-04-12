@@ -106,7 +106,16 @@ Deno.serve(async (req) => {
         if (uploadError) return json({ success: false, error: uploadError.message }, 500);
 
         const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
-        return json({ success: true, icon_url: urlData.publicUrl });
+        const iconUrl = urlData.publicUrl;
+
+        // Auto-add to presets if not already present
+        const { data: existing } = await supabase.from("social_icon_presets").select("id").eq("icon_url", iconUrl).maybeSingle();
+        if (!existing) {
+          const label = formData.get("label") as string || "";
+          await supabase.from("social_icon_presets").insert({ label: label.substring(0, 100), icon_url: iconUrl });
+        }
+
+        return json({ success: true, icon_url: iconUrl });
       }
 
       return json({ success: false, error: "Action inconnue" }, 400);
@@ -126,6 +135,12 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase.from("social_links").select("*").eq("is_active", true).order("sort_order");
       if (error) return json({ success: false, error: error.message }, 500);
       return json({ success: true, links: data || [] });
+    }
+
+    if (action === "get_icon_presets") {
+      const { data, error } = await supabase.from("social_icon_presets").select("*").order("created_at");
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, presets: data || [] });
     }
 
     if (!session_token) return json({ success: false, error: "Non authentifié" }, 401);
