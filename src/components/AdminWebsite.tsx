@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Bot, HelpCircle } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,14 +7,23 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
 
-
 interface AdminWebsiteProps {
   onBack: () => void;
   onNavigate?: (tab: string) => void;
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "site" | "faq";
+type WebsiteSection = "site" | "social" | "faq";
+
+interface SocialLink {
+  id?: string;
+  title: string;
+  url: string;
+  description: string;
+  icon_url: string;
+  sort_order: number;
+  is_new?: boolean;
+}
 
 const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
   const [activeSection, setActiveSection] = useState<WebsiteSection>("site");
@@ -25,6 +34,14 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Social links state
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
+  const [loadingSocial, setLoadingSocial] = useState(true);
+  const [savingSocial, setSavingSocial] = useState(false);
+  const [uploadingIcon, setUploadingIcon] = useState<string | null>(null);
+  const iconInputRef = useRef<HTMLInputElement>(null);
+  const [editingIconId, setEditingIconId] = useState<string | null>(null);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -46,22 +63,32 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     }
   };
 
+  const fetchSocialLinks = async () => {
+    setLoadingSocial(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "get_social_links" },
+      });
+      if (!error && data?.success) {
+        setSocialLinks(data.links || []);
+      }
+    } catch {
+      toast.error("Erreur de chargement");
+    } finally {
+      setLoadingSocial(false);
+    }
+  };
+
   useEffect(() => {
     fetchSettings();
+    fetchSocialLinks();
   }, []);
 
   const handleUpload = async (file: File) => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
-
     const allowed = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowed.includes(file.type)) {
-      toast.error("Format non supporté (JPG, PNG, WebP)");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Fichier trop volumineux (max 5 Mo)");
-      return;
-    }
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 5 Mo)"); return; }
 
     setUploading(true);
     try {
@@ -73,27 +100,13 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const res = await fetch(
         `https://${projectId}.supabase.co/functions/v1/admin-website`,
-        {
-          method: "POST",
-          body: formData,
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-        }
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
       );
-
       const data = await res.json();
-      if (data.success && data.banner_url) {
-        setBannerUrl(data.banner_url);
-        toast.success("Bannière uploadée !");
-      } else {
-        toast.error(data.error || "Erreur d'upload");
-      }
-    } catch {
-      toast.error("Erreur réseau");
-    } finally {
-      setUploading(false);
-    }
+      if (data.success && data.banner_url) { setBannerUrl(data.banner_url); toast.success("Bannière uploadée !"); }
+      else toast.error(data.error || "Erreur d'upload");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploading(false); }
   };
 
   const handleRemoveBanner = async () => {
@@ -103,17 +116,10 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
       const { data, error } = await supabase.functions.invoke("admin-website", {
         body: { action: "remove_banner", session_token: sessionToken },
       });
-      if (!error && data?.success) {
-        setBannerUrl("");
-        toast.success("Bannière supprimée");
-      } else {
-        toast.error(data?.error || "Erreur");
-      }
-    } catch {
-      toast.error("Erreur réseau");
-    } finally {
-      setUploading(false);
-    }
+      if (!error && data?.success) { setBannerUrl(""); toast.success("Bannière supprimée"); }
+      else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploading(false); }
   };
 
   const handleSave = async () => {
@@ -121,24 +127,80 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: {
-          action: "update_settings",
-          session_token: sessionToken,
-          site_title: siteTitle,
-          site_slogan: siteSlogan,
-          banner_url: bannerUrl || null,
-        },
+        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null },
       });
-      if (error || !data?.success) {
-        toast.error(data?.error || "Erreur");
-        return;
-      }
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       toast.success("Paramètres enregistrés");
-    } catch {
-      toast.error("Erreur réseau");
-    } finally {
-      setSaving(false);
-    }
+    } catch { toast.error("Erreur réseau"); }
+    finally { setSaving(false); }
+  };
+
+  // Social links handlers
+  const addSocialLink = () => {
+    setSocialLinks(prev => [...prev, {
+      title: "", url: "", description: "", icon_url: "",
+      sort_order: prev.length, is_new: true,
+      id: `new_${Date.now()}`
+    }]);
+  };
+
+  const updateSocialLink = (index: number, field: keyof SocialLink, value: string) => {
+    setSocialLinks(prev => prev.map((l, i) => i === index ? { ...l, [field]: value } : l));
+  };
+
+  const removeSocialLink = (index: number) => {
+    setSocialLinks(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleIconUpload = async (file: File, index: number) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Max 2 Mo"); return; }
+
+    const linkId = socialLinks[index]?.id || `temp_${index}`;
+    setUploadingIcon(linkId);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_social_icon");
+      formData.append("session_token", sessionToken);
+      formData.append("file", file);
+      formData.append("link_index", String(index));
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/admin-website`,
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
+      );
+      const data = await res.json();
+      if (data.success && data.icon_url) {
+        updateSocialLink(index, "icon_url", data.icon_url);
+        toast.success("Icône uploadée");
+      } else toast.error(data.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingIcon(null); }
+  };
+
+  const saveSocialLinks = async () => {
+    if (isReadOnly) return;
+    setSavingSocial(true);
+    try {
+      const linksToSave = socialLinks.map((l, i) => ({
+        id: l.is_new ? undefined : l.id,
+        title: l.title,
+        url: l.url,
+        description: l.description,
+        icon_url: l.icon_url,
+        sort_order: i,
+      }));
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "save_social_links", session_token: sessionToken, links: linksToSave },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Liens sociaux enregistrés");
+      fetchSocialLinks();
+    } catch { toast.error("Erreur réseau"); }
+    finally { setSavingSocial(false); }
   };
 
   return (
@@ -149,16 +211,17 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         </Button>
         <Globe className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Website</h2>
-        <Button variant="ghost" size="icon" onClick={fetchSettings} className="ml-auto shrink-0">
+        <Button variant="ghost" size="icon" onClick={() => { fetchSettings(); fetchSocialLinks(); }} className="ml-auto shrink-0">
           <RefreshCw size={18} />
         </Button>
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">
-        {[
+        {([
           { id: "site" as const, label: "Site" },
+          { id: "social" as const, label: "Liens sociaux" },
           { id: "faq" as const, label: "Infos & FAQ" },
-        ].map(({ id, label }) => (
+        ]).map(({ id, label }) => (
           <button
             key={id}
             onClick={() => setActiveSection(id)}
@@ -178,130 +241,137 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
           <p className="text-muted-foreground text-center py-12">Chargement...</p>
         ) : (
           <div className="space-y-6">
-            {/* Header Section */}
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Globe size={16} className="text-primary" />
                 En-tête du site
               </h3>
-
               <div className="space-y-2">
                 <Label htmlFor="site-title">Titre du site</Label>
-                <Input
-                  id="site-title"
-                  value={siteTitle}
-                  onChange={(e) => setSiteTitle(e.target.value)}
-                  placeholder="PLUGS MARKET"
-                  disabled={isReadOnly}
-                />
+                <Input id="site-title" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} placeholder="PLUGS MARKET" disabled={isReadOnly} />
               </div>
-
               <div className="space-y-2">
                 <Label htmlFor="site-slogan">Slogan</Label>
-                <Input
-                  id="site-slogan"
-                  value={siteSlogan}
-                  onChange={(e) => setSiteSlogan(e.target.value)}
-                  placeholder="DEMO TESTING APP"
-                  disabled={isReadOnly}
-                />
+                <Input id="site-slogan" value={siteSlogan} onChange={(e) => setSiteSlogan(e.target.value)} placeholder="DEMO TESTING APP" disabled={isReadOnly} />
               </div>
             </div>
 
-            {/* Banner Section */}
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <ImagePlus size={16} className="text-primary" />
                 Bannière d'arrière-plan
               </h3>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleUpload(file);
-                  e.target.value = "";
-                }}
-              />
+              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) handleUpload(file); e.target.value = ""; }} />
 
               {!bannerUrl ? (
-                <button
-                  type="button"
-                  disabled={isReadOnly || uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50"
-                >
-                  {uploading ? (
-                    <Loader2 size={24} className="animate-spin text-primary" />
-                  ) : (
-                    <>
-                      <Upload size={24} />
-                      <span className="text-xs">Cliquez pour uploader une image</span>
-                      <span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span>
-                    </>
+                <button type="button" disabled={isReadOnly || uploading} onClick={() => fileInputRef.current?.click()}
+                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
+                  {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
+                    <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
                   )}
                 </button>
               ) : (
                 <div className="space-y-3">
                   <div className="relative rounded-lg overflow-hidden border border-border">
-                    <img
-                      src={bannerUrl}
-                      alt="Aperçu bannière"
-                      className="w-full h-32 object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = "none";
-                      }}
-                    />
+                    <img src={bannerUrl} alt="Aperçu bannière" className="w-full h-32 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                     <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                      <span className="font-display text-lg font-black tracking-wider text-white">
-                        {siteTitle || "TITRE"}
-                      </span>
-                      <span className="text-white/70 text-[10px] tracking-widest uppercase">
-                        {siteSlogan || "SLOGAN"}
-                      </span>
+                      <span className="font-display text-lg font-black tracking-wider text-white">{siteTitle || "TITRE"}</span>
+                      <span className="text-white/70 text-[10px] tracking-widest uppercase">{siteSlogan || "SLOGAN"}</span>
                     </div>
                   </div>
-
                   {!isReadOnly && (
                     <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 gap-1.5"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploading}
-                      >
-                        {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                        Changer
+                      <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                        {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5 text-destructive hover:text-destructive"
-                        onClick={handleRemoveBanner}
-                        disabled={uploading}
-                      >
-                        <X size={14} />
-                        Supprimer
+                      <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleRemoveBanner} disabled={uploading}>
+                        <X size={14} /> Supprimer
                       </Button>
                     </div>
                   )}
                 </div>
               )}
-
-              <p className="text-[10px] text-muted-foreground">
-                Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.
-              </p>
+              <p className="text-[10px] text-muted-foreground">Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.</p>
             </div>
 
             {!isReadOnly && (
               <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
-                <Save size={16} />
-                {saving ? "Enregistrement..." : "Enregistrer les modifications"}
+                <Save size={16} /> {saving ? "Enregistrement..." : "Enregistrer les modifications"}
               </Button>
+            )}
+          </div>
+        )
+      ) : activeSection === "social" ? (
+        loadingSocial ? (
+          <p className="text-muted-foreground text-center py-12">Chargement...</p>
+        ) : (
+          <div className="space-y-4">
+            <input ref={iconInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file && editingIconId !== null) {
+                  const idx = socialLinks.findIndex(l => l.id === editingIconId);
+                  if (idx >= 0) handleIconUpload(file, idx);
+                }
+                e.target.value = "";
+              }} />
+
+            {socialLinks.map((link, index) => (
+              <div key={link.id || index} className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+                <div className="flex items-center gap-2">
+                  <GripVertical size={16} className="text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground font-medium">Lien {index + 1}</span>
+                  {!isReadOnly && (
+                    <Button variant="ghost" size="icon" className="ml-auto h-7 w-7 text-destructive" onClick={() => removeSocialLink(index)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  )}
+                </div>
+
+                {/* Icon */}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={isReadOnly || uploadingIcon === link.id}
+                    onClick={() => { setEditingIconId(link.id || null); iconInputRef.current?.click(); }}
+                    className="w-12 h-12 rounded-lg border border-border hover:border-primary/50 transition-colors flex items-center justify-center overflow-hidden shrink-0 disabled:opacity-50"
+                  >
+                    {uploadingIcon === link.id ? (
+                      <Loader2 size={16} className="animate-spin text-primary" />
+                    ) : link.icon_url ? (
+                      <img src={link.icon_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImagePlus size={16} className="text-muted-foreground" />
+                    )}
+                  </button>
+                  <div className="flex-1 space-y-1">
+                    <Label className="text-xs">Titre</Label>
+                    <Input value={link.title} onChange={(e) => updateSocialLink(index, "title", e.target.value)} placeholder="Telegram" disabled={isReadOnly} className="h-8 text-sm" />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Lien (URL)</Label>
+                  <Input value={link.url} onChange={(e) => updateSocialLink(index, "url", e.target.value)} placeholder="https://t.me/..." disabled={isReadOnly} className="h-8 text-sm" />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Description</Label>
+                  <Input value={link.description} onChange={(e) => updateSocialLink(index, "description", e.target.value)} placeholder="Rejoignez notre communauté" disabled={isReadOnly} className="h-8 text-sm" />
+                </div>
+              </div>
+            ))}
+
+            {!isReadOnly && (
+              <>
+                <Button variant="outline" className="w-full gap-2" onClick={addSocialLink}>
+                  <Plus size={16} /> Ajouter un lien
+                </Button>
+                <Button className="w-full gap-2" onClick={saveSocialLinks} disabled={savingSocial}>
+                  <Save size={16} /> {savingSocial ? "Enregistrement..." : "Enregistrer les liens"}
+                </Button>
+              </>
             )}
           </div>
         )

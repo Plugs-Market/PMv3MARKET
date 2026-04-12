@@ -54,7 +54,6 @@ Deno.serve(async (req) => {
       const action = formData.get("action") as string;
       const sessionToken = formData.get("session_token") as string;
 
-      if (action !== "upload_banner") return json({ success: false, error: "Action inconnue" }, 400);
       if (!sessionToken) return json({ success: false, error: "Non authentifié" }, 401);
 
       const user = await verifyAdmin(supabase, sessionToken);
@@ -64,35 +63,53 @@ Deno.serve(async (req) => {
       const file = formData.get("file") as File | null;
       if (!file) return json({ success: false, error: "Fichier requis" }, 400);
 
-      // Validate file type
       const allowed = ["image/jpeg", "image/png", "image/webp"];
       if (!allowed.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP)" }, 400);
-      if (file.size > 5 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 5 Mo)" }, 400);
 
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const fileName = `banner_${Date.now()}.${ext}`;
+      if (action === "upload_banner") {
+        if (file.size > 5 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 5 Mo)" }, 400);
 
-      // Delete old banner files
-      const { data: oldFiles } = await supabase.storage.from("site-banners").list();
-      if (oldFiles && oldFiles.length > 0) {
-        await supabase.storage.from("site-banners").remove(oldFiles.map((f: any) => f.name));
+        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const fileName = `banner_${Date.now()}.${ext}`;
+
+        const { data: oldFiles } = await supabase.storage.from("site-banners").list();
+        if (oldFiles && oldFiles.length > 0) {
+          await supabase.storage.from("site-banners").remove(oldFiles.map((f: any) => f.name));
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+        const { error: uploadError } = await supabase.storage
+          .from("site-banners")
+          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+
+        if (uploadError) return json({ success: false, error: uploadError.message }, 500);
+
+        const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
+        const publicUrl = urlData.publicUrl;
+
+        await supabase.from("site_settings").update({ banner_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        return json({ success: true, banner_url: publicUrl });
       }
 
-      // Upload new file
-      const arrayBuffer = await file.arrayBuffer();
-      const { error: uploadError } = await supabase.storage
-        .from("site-banners")
-        .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+      if (action === "upload_social_icon") {
+        if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
 
-      if (uploadError) return json({ success: false, error: uploadError.message }, 500);
+        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const fileName = `social_icon_${Date.now()}.${ext}`;
 
-      const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
-      const publicUrl = urlData.publicUrl;
+        const arrayBuffer = await file.arrayBuffer();
+        const { error: uploadError } = await supabase.storage
+          .from("site-banners")
+          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
 
-      // Update site_settings
-      await supabase.from("site_settings").update({ banner_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+        if (uploadError) return json({ success: false, error: uploadError.message }, 500);
 
-      return json({ success: true, banner_url: publicUrl });
+        const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
+        return json({ success: true, icon_url: urlData.publicUrl });
+      }
+
+      return json({ success: false, error: "Action inconnue" }, 400);
     }
 
     // JSON body actions
@@ -103,6 +120,12 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle();
       if (error) return json({ success: false, error: error.message }, 500);
       return json({ success: true, settings: data });
+    }
+
+    if (action === "get_social_links") {
+      const { data, error } = await supabase.from("social_links").select("*").eq("is_active", true).order("sort_order");
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, links: data || [] });
     }
 
     if (!session_token) return json({ success: false, error: "Non authentifié" }, 401);
@@ -124,12 +147,34 @@ Deno.serve(async (req) => {
     }
 
     if (action === "remove_banner") {
-      // Delete all files in bucket
       const { data: files } = await supabase.storage.from("site-banners").list();
       if (files && files.length > 0) {
         await supabase.storage.from("site-banners").remove(files.map((f: any) => f.name));
       }
       await supabase.from("site_settings").update({ banner_url: null, updated_at: new Date().toISOString() }).eq("id", 1);
+      return json({ success: true });
+    }
+
+    if (action === "save_social_links") {
+      const { links } = body;
+      if (!Array.isArray(links)) return json({ success: false, error: "Format invalide" }, 400);
+
+      // Delete all existing links and re-insert
+      await supabase.from("social_links").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+
+      if (links.length > 0) {
+        const toInsert = links.map((l: any, i: number) => ({
+          title: (l.title || "").substring(0, 100),
+          url: (l.url || "").substring(0, 500),
+          description: (l.description || "").substring(0, 200),
+          icon_url: l.icon_url || "",
+          sort_order: i,
+          is_active: true,
+        }));
+        const { error } = await supabase.from("social_links").insert(toInsert);
+        if (error) return json({ success: false, error: error.message }, 500);
+      }
+
       return json({ success: true });
     }
 
