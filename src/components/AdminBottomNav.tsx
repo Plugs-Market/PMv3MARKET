@@ -24,42 +24,38 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
-  // Dynamic right tab: show current page tab if not on dashboard, otherwise nothing
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
 
   return (
-    <nav className="fixed bottom-6 left-4 right-4 z-50">
-      <div className="max-w-lg mx-auto rounded-2xl bg-card/80 backdrop-blur-xl card-neon-border neon-glow">
-        <div className="flex justify-around items-center h-16">
+    <nav className="fixed bottom-4 left-4 right-4 z-[1200]">
+      <div className="max-w-xs mx-auto rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow">
+        <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
-            className="flex flex-col items-center gap-1 px-5 py-2 rounded-xl transition-all duration-300 text-muted-foreground hover:text-foreground"
+            className="p-2.5 rounded-full transition-all duration-300 text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft size={20} />
-            <span className="text-[10px] font-semibold tracking-wide uppercase">Retour</span>
           </button>
 
           <button
             onClick={() => onTabChange("dashboard")}
-            className={`flex flex-col items-center gap-1 px-5 py-2 rounded-xl transition-all duration-300 ${
+            className={`p-2.5 rounded-full transition-all duration-300 ${
               activeTab === "dashboard"
-                ? "text-primary neon-shadow"
+                ? "text-primary neon-shadow bg-primary/10"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <LayoutDashboard size={20} />
-            <span className="text-[10px] font-semibold tracking-wide uppercase">Dashboard</span>
           </button>
 
           {rightTab && (() => {
-            const { label, icon: Icon } = TAB_META[rightTab];
+            const { icon: Icon } = TAB_META[rightTab];
             return (
               <button
                 onClick={() => onTabChange(rightTab)}
-                className="flex flex-col items-center gap-1 px-5 py-2 rounded-xl transition-all duration-300 text-primary neon-shadow"
+                className="p-2.5 rounded-full transition-all duration-300 text-primary neon-shadow bg-primary/10"
               >
                 <Icon size={20} />
-                <span className="text-[10px] font-semibold tracking-wide uppercase">{label}</span>
               </button>
             );
           })()}
