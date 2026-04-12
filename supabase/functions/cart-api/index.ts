@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
 
     // ADD TO CART
     if (action === "add_to_cart") {
-      if (!product_id || !price) {
+      if (!product_id || price === undefined || price === null) {
         return new Response(JSON.stringify({ success: false, error: "Données manquantes" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
