@@ -27,6 +27,8 @@ const Index = () => {
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>("default");
 
   // Clear query params after reading them
   useEffect(() => {
