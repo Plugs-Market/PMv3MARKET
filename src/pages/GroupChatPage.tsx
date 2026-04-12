@@ -17,6 +17,8 @@ interface ChatMessage {
   created_at: string;
 }
 
+const CACHE_KEY = "site_settings_cache";
+
 const GroupChatPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -31,6 +33,9 @@ const GroupChatPage = () => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
+  const [siteIcon] = useState<string | null>(() => {
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
+  });
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -204,8 +209,12 @@ const GroupChatPage = () => {
             Chiffrement AES-256-GCM
           </p>
         </div>
-        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center">
-          <span className="text-sm font-bold text-primary">{messages.length}</span>
+        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+          {siteIcon ? (
+            <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-sm font-bold text-primary">{messages.length}</span>
+          )}
         </div>
       </div>
 
