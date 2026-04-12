@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
+import MenuSelector from "@/components/MenuSelector";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
 import FAQSection from "@/components/FAQSection";
@@ -9,6 +10,7 @@ import ContactSection from "@/components/ContactSection";
 import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
+import { useAuth } from "@/hooks/useAuth";
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
@@ -16,9 +18,10 @@ const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
+  const { user, savePreferredMenu } = useAuth();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
@@ -31,17 +34,26 @@ const Index = () => {
     }
   }, []);
 
+  // Sync preferred menu when user changes (login/logout)
+  useEffect(() => {
+    if (user?.preferred_menu_id && !selectedCategoryId) {
+      setSelectedCategoryId(user.preferred_menu_id);
+    }
+  }, [user?.preferred_menu_id]);
+
   const { categories, products, loading, refetch } = useShopData();
+
+  const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
   const filteredProducts = useMemo(() => {
     return products
       .filter((p) => {
-        if (selectedCategoryId && !p.category_ids.includes(selectedCategoryId)) return false;
+        if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
         return true;
       })
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  }, [products, selectedCategoryId, selectedSubcategoryId]);
+  }, [products, effectiveCategoryId, selectedSubcategoryId]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
@@ -66,44 +78,64 @@ const Index = () => {
 
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
-        <CategoryFilter
-          categories={categories}
-          selectedCategoryId={selectedCategoryId}
-          selectedSubcategoryId={selectedSubcategoryId}
-          onCategoryChange={(id) => {
-            setSelectedCategoryId(id);
-            setSelectedSubcategoryId("");
-          }}
-          onSubcategoryChange={setSelectedSubcategoryId}
-        />
+        {!selectedCategoryId && !loading ? (
+          <MenuSelector
+            categories={categories}
+            products={products}
+            onSelect={(id) => {
+              const actualId = id === "__all__" ? "__all__" : id;
+              setSelectedCategoryId(actualId);
+              setSelectedSubcategoryId("");
+              savePreferredMenu(actualId);
+            }}
+          />
+        ) : (
+          <>
+            <CategoryFilter
+              categories={categories}
+              selectedCategoryId={effectiveCategoryId}
+              selectedSubcategoryId={selectedSubcategoryId}
+              onCategoryChange={(id) => {
+                if (!id) {
+                  setSelectedCategoryId("");
+                  setSelectedSubcategoryId("");
+                  return;
+                }
+                setSelectedCategoryId(id);
+                setSelectedSubcategoryId("");
+              }}
+              onSubcategoryChange={setSelectedSubcategoryId}
+            />
 
-        <div className="px-4 mb-[25px]">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
-              Produits
-            </h2>
-            <span className="text-primary text-sm font-semibold">
-              {filteredProducts.length} résultats
-            </span>
-          </div>
+            <div className="px-4 mb-[25px]">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                  Produits
+                </h2>
+                <span className="text-primary text-sm font-semibold">
+                  {filteredProducts.length} résultats
+                </span>
+              </div>
 
-          {loading ? (
-            <p className="text-muted-foreground text-center py-12">Chargement...</p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
-              {filteredProducts.map((product, i) => (
-                <ProductCard key={product.id} product={product} index={i} />
-              ))}
+              {loading ? (
+                <p className="text-muted-foreground text-center py-12">Chargement...</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+                  {filteredProducts.map((product, i) => (
+                    <ProductCard key={product.id} product={product} index={i} />
+                  ))}
+                </div>
+              )}
+
+              {!loading && filteredProducts.length === 0 && (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p className="text-lg">Aucun produit trouvé</p>
+                  <p className="text-sm mt-1">Essayez de modifier vos filtres</p>
+                </div>
+              )}
             </div>
-          )}
-
-          {!loading && filteredProducts.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <p className="text-lg">Aucun produit trouvé</p>
-              <p className="text-sm mt-1">Essayez de modifier vos filtres</p>
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
 
       {visitedTabs.has("reviews") && (

@@ -777,6 +777,7 @@ export type Database = {
           sort_order: number
           subcategory_id: string | null
           video_url: string | null
+          video_urls: string[]
         }
         Insert: {
           category_id?: string | null
@@ -790,6 +791,7 @@ export type Database = {
           sort_order?: number
           subcategory_id?: string | null
           video_url?: string | null
+          video_urls?: string[]
         }
         Update: {
           category_id?: string | null
@@ -803,6 +805,7 @@ export type Database = {
           sort_order?: number
           subcategory_id?: string | null
           video_url?: string | null
+          video_urls?: string[]
         }
         Relationships: [
           {
@@ -943,6 +946,7 @@ export type Database = {
           description: string
           icon_url: string
           id: string
+          is_active: boolean
           sort_order: number
           title: string
           url: string
@@ -952,6 +956,7 @@ export type Database = {
           description?: string
           icon_url?: string
           id?: string
+          is_active?: boolean
           sort_order?: number
           title?: string
           url?: string
@@ -961,6 +966,7 @@ export type Database = {
           description?: string
           icon_url?: string
           id?: string
+          is_active?: boolean
           sort_order?: number
           title?: string
           url?: string
