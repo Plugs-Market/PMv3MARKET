@@ -21,7 +21,8 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
   ];
 
   return (
-    <nav className="fixed bottom-4 left-4 right-4 z-[1200]">
+    <nav className="fixed bottom-0 left-0 right-0 z-[1200] pb-3 pt-4 px-4 pointer-events-none">
+      <div className="pointer-events-auto">
       <div className="max-w-xs mx-auto rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
           {tabs.map(({ id, icon: Icon }) => (
@@ -52,6 +53,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
             </div>
           </button>
         </div>
+      </div>
       </div>
     </nav>
   );
