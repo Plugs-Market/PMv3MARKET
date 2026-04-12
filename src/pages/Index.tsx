@@ -58,6 +58,8 @@ const Index = () => {
 
     if (sortBy === "alpha") {
       result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "recent") {
+      result = [...result].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     } else {
       result = [...result].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
