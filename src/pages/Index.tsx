@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { ShoppingCart } from "lucide-react";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
@@ -12,14 +13,17 @@ import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
+import { useCart } from "@/hooks/useCart";
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
   const { user, savePreferredMenu } = useAuth();
+  const { count: cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "");
@@ -28,6 +32,14 @@ const Index = () => {
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [showFilters, setShowFilters] = useState(false);
+  const [cartFloating, setCartFloating] = useState(false);
+
+  // Make cart button float after scrolling past header (~50px threshold)
+  useEffect(() => {
+    const onScroll = () => setCartFloating(window.scrollY > 50);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [sortBy, setSortBy] = useState<SortOption>("default");
 
   // Clear query params after reading them
@@ -87,6 +99,25 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       <HeroBanner />
+
+      {/* Floating cart button - visible only on menu tab */}
+      {user && activeTab === "menu" && (
+        <div className={`flex justify-end px-4 ${cartFloating ? "fixed right-0 top-4 z-[1201] px-4" : "relative mt-2 mb-1"}`}>
+          <button
+            onClick={() => navigate("/cart")}
+            className="w-12 h-12 rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow flex items-center justify-center transition-transform duration-300 active:scale-90"
+          >
+            <div className="relative">
+              <ShoppingCart size={20} className="text-primary" />
+              {cartCount > 0 && (
+                <span className="absolute -top-2 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </div>
+          </button>
+        </div>
+      )}
 
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>

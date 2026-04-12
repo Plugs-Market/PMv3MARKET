@@ -23,7 +23,7 @@ const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { products, categories, loading } = useShopData();
-  const { addToCart } = useCart();
+  const { addToCart, count: cartCount } = useCart();
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
@@ -91,13 +91,25 @@ const ProductPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-4 py-3 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <ArrowLeft size={20} />
-        </Button>
-        <h1 className="font-display font-bold text-foreground truncate">
-          {product.name}
-        </h1>
+      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+            <ArrowLeft size={20} />
+          </Button>
+          <h1 className="font-display font-bold text-foreground truncate">
+            {product.name}
+          </h1>
+        </div>
+        {user && (
+          <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
+            <ShoppingCart size={20} className="text-primary" />
+            {cartCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
+          </Button>
+        )}
       </div>
 
       {/* Image */}
