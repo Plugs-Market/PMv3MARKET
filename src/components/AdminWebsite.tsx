@@ -7,6 +7,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+const PREDEFINED_ICONS = [
+  { label: "Telegram", url: "/icons/telegram.png" },
+  { label: "Signal", url: "/icons/signal.png" },
+  { label: "StockX", url: "/icons/stockx.webp" },
+  { label: "WhatsApp", url: "/icons/whatsapp.png" },
+];
 
 interface AdminWebsiteProps {
   onBack: () => void;
