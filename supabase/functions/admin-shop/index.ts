@@ -491,6 +491,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- CATEGORY SHIPPING METHODS ---
+    if (action === "set_category_shipping") {
+      const { category_id, shipping_method_ids } = body;
+      if (!category_id) return errResponse("category_id requis");
+      await supabase.from("category_shipping_methods").delete().eq("category_id", category_id);
+      if (Array.isArray(shipping_method_ids) && shipping_method_ids.length > 0) {
+        const { error } = await supabase.from("category_shipping_methods").insert(
+          shipping_method_ids.map((smId: string) => ({ category_id, shipping_method_id: smId }))
+        );
+        if (error) throw error;
+      }
+      return okResponse();
+    }
+
     // LIST ORDERS (admin)
     if (action === "list_orders") {
       const { data: orders, error: ordErr } = await supabase
