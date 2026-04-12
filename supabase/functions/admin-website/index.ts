@@ -178,14 +178,25 @@ Deno.serve(async (req) => {
     if (user.grade === "Demo Admin") return json({ success: false, error: "Lecture seule" }, 403);
 
     if (action === "update_settings") {
-      const { site_title, site_slogan, banner_url } = body;
+      const { site_title, site_slogan, banner_url, pwa_icon_url } = body;
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
       if (site_title !== undefined) updates.site_title = site_title;
       if (site_slogan !== undefined) updates.site_slogan = site_slogan;
       if (banner_url !== undefined) updates.banner_url = banner_url;
+      if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
 
       const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
       if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "remove_pwa_icon") {
+      const { data: files } = await supabase.storage.from("site-banners").list();
+      if (files) {
+        const toRemove = files.filter((f: any) => f.name.startsWith("pwa_icon_")).map((f: any) => f.name);
+        if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+      }
+      await supabase.from("site_settings").update({ pwa_icon_url: null, updated_at: new Date().toISOString() }).eq("id", 1);
       return json({ success: true });
     }
 
