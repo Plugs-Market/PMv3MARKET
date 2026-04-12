@@ -100,6 +100,25 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-24">
       <HeroBanner />
 
+      {/* Floating cart button - visible only on menu tab */}
+      {user && activeTab === "menu" && (
+        <div className={`flex justify-end px-4 ${cartFloating ? "fixed right-0 top-4 z-[1201] px-4" : "relative mt-2 mb-1"}`}>
+          <button
+            onClick={() => navigate("/cart")}
+            className="w-12 h-12 rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow flex items-center justify-center transition-transform duration-300 active:scale-90"
+          >
+            <div className="relative">
+              <ShoppingCart size={20} className="text-primary" />
+              {cartCount > 0 && (
+                <span className="absolute -top-2 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </div>
+          </button>
+        </div>
+      )}
+
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
         {!selectedCategoryId && !loading ? (
