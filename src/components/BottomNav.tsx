@@ -24,8 +24,8 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
 
   return (
     <>
-      {/* Floating cart button - top right */}
-      {user && (
+      {/* Floating cart button - top right, only on menu tab */}
+      {user && activeTab === "menu" && (
         <button
           onClick={() => navigate("/cart")}
           className="fixed right-4 top-4 z-[1201] w-12 h-12 rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow flex items-center justify-center transition-transform active:scale-90"
