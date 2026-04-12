@@ -92,6 +92,34 @@ Deno.serve(async (req) => {
         return json({ success: true, banner_url: publicUrl });
       }
 
+      if (action === "upload_pwa_icon") {
+        if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
+
+        const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+        const fileName = `pwa_icon_${Date.now()}.${ext}`;
+
+        // Remove old pwa icons
+        const { data: oldPwa } = await supabase.storage.from("site-banners").list();
+        if (oldPwa) {
+          const toRemove = oldPwa.filter((f: any) => f.name.startsWith("pwa_icon_")).map((f: any) => f.name);
+          if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+        const { error: uploadError } = await supabase.storage
+          .from("site-banners")
+          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+
+        if (uploadError) return json({ success: false, error: uploadError.message }, 500);
+
+        const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
+        const publicUrl = urlData.publicUrl;
+
+        await supabase.from("site_settings").update({ pwa_icon_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        return json({ success: true, pwa_icon_url: publicUrl });
+      }
+
       if (action === "upload_social_icon") {
         if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
 
@@ -150,14 +178,25 @@ Deno.serve(async (req) => {
     if (user.grade === "Demo Admin") return json({ success: false, error: "Lecture seule" }, 403);
 
     if (action === "update_settings") {
-      const { site_title, site_slogan, banner_url } = body;
+      const { site_title, site_slogan, banner_url, pwa_icon_url } = body;
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
       if (site_title !== undefined) updates.site_title = site_title;
       if (site_slogan !== undefined) updates.site_slogan = site_slogan;
       if (banner_url !== undefined) updates.banner_url = banner_url;
+      if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
 
       const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
       if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "remove_pwa_icon") {
+      const { data: files } = await supabase.storage.from("site-banners").list();
+      if (files) {
+        const toRemove = files.filter((f: any) => f.name.startsWith("pwa_icon_")).map((f: any) => f.name);
+        if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+      }
+      await supabase.from("site_settings").update({ pwa_icon_url: null, updated_at: new Date().toISOString() }).eq("id", 1);
       return json({ success: true });
     }
 

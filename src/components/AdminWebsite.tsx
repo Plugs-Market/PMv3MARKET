@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,7 @@ interface AdminWebsiteProps {
   isReadOnly?: boolean;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa";
 
 interface SocialLink {
   id?: string;
@@ -38,10 +38,13 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
+  const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingPwaIcon, setUploadingPwaIcon] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pwaIconInputRef = useRef<HTMLInputElement>(null);
 
   // Social links state
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
@@ -64,6 +67,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         setSiteTitle(data.settings.site_title || "");
         setSiteSlogan(data.settings.site_slogan || "");
         setBannerUrl(data.settings.banner_url || "");
+        setPwaIconUrl(data.settings.pwa_icon_url || "");
       }
     } catch {
       toast.error("Erreur de chargement");
@@ -222,9 +226,48 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     finally { setSavingSocial(false); }
   };
 
+  const handlePwaIconUpload = async (file: File) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Max 2 Mo"); return; }
+
+    setUploadingPwaIcon(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_pwa_icon");
+      formData.append("session_token", sessionToken);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/admin-website`,
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
+      );
+      const data = await res.json();
+      if (data.success && data.pwa_icon_url) { setPwaIconUrl(data.pwa_icon_url); toast.success("Icône application uploadée !"); }
+      else toast.error(data.error || "Erreur d'upload");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingPwaIcon(false); }
+  };
+
+  const handleRemovePwaIcon = async () => {
+    if (!sessionToken) return;
+    setUploadingPwaIcon(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "remove_pwa_icon", session_token: sessionToken },
+      });
+      if (!error && data?.success) { setPwaIconUrl(""); toast.success("Icône supprimée"); }
+      else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingPwaIcon(false); }
+  };
+
   const websiteWidgets: WidgetItem[] = [
     { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => setActiveSection("site") },
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => setActiveSection("social") },
+    { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => setActiveSection("pwa") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => setActiveSection("faq") },
   ];
 
@@ -255,6 +298,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         <h2 className="font-display text-xl font-bold neon-text">
           {activeSection === "site" && "Site"}
           {activeSection === "social" && "Liens sociaux"}
+          {activeSection === "pwa" && "Application"}
           {activeSection === "faq" && "Infos & FAQ"}
         </h2>
         {activeSection === "site" && (
@@ -444,6 +488,52 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
             )}
           </div>
         )
+      ) : activeSection === "pwa" ? (
+        <div className="space-y-6">
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Smartphone size={16} className="text-primary" />
+              Icône de l'application
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Cette icône sera utilisée lorsque les utilisateurs ajoutent le site en raccourci sur leur écran d'accueil mobile (via "Ajouter à l'écran d'accueil" dans le navigateur). Format carré recommandé (512×512 px minimum).
+            </p>
+
+            <input ref={pwaIconInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) handlePwaIconUpload(file); e.target.value = ""; }} />
+
+            {!pwaIconUrl ? (
+              <button type="button" disabled={isReadOnly || uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
+                className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
+                {uploadingPwaIcon ? <Loader2 size={24} className="animate-spin text-primary" /> : (
+                  <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une icône</span><span className="text-[10px]">JPG, PNG, WebP · Carré 512×512 · Max 2 Mo</span></>
+                )}
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-4">
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden border border-border shadow-lg shrink-0">
+                    <img src={pwaIconUrl} alt="Icône app" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-foreground">{siteTitle || "Mon App"}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">Aperçu du raccourci écran d'accueil</p>
+                  </div>
+                </div>
+                {!isReadOnly && (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => pwaIconInputRef.current?.click()} disabled={uploadingPwaIcon}>
+                      {uploadingPwaIcon ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
+                    </Button>
+                    <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleRemovePwaIcon} disabled={uploadingPwaIcon}>
+                      <X size={14} /> Supprimer
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <AdminFAQ onBack={goBackToHome} isReadOnly={isReadOnly} embedded />
       )}
