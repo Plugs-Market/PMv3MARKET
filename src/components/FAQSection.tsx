@@ -114,8 +114,6 @@ const FAQSection = () => {
           Politique de Confidentialité
         </Link>
       </div>
-
-      <SocialLinksWidget />
     </div>
   );
 };
