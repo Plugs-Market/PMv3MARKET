@@ -50,6 +50,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
   const [uploadingIcon, setUploadingIcon] = useState<string | null>(null);
   const iconInputRef = useRef<HTMLInputElement>(null);
   const [editingIconId, setEditingIconId] = useState<string | null>(null);
+  const [iconPresets, setIconPresets] = useState<IconPreset[]>([]);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -87,9 +88,19 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     }
   };
 
+  const fetchIconPresets = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "get_icon_presets" },
+      });
+      if (!error && data?.success) setIconPresets(data.presets || []);
+    } catch {}
+  };
+
   useEffect(() => {
     fetchSettings();
     fetchSocialLinks();
+    fetchIconPresets();
   }, []);
 
   const handleUpload = async (file: File) => {
@@ -364,18 +375,23 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                     </PopoverTrigger>
                     <PopoverContent className="w-56 p-3" side="right" align="start">
                       <p className="text-xs font-medium text-foreground mb-2">Icônes prédéfinies</p>
-                      <div className="grid grid-cols-4 gap-2 mb-3">
-                        {PREDEFINED_ICONS.map((pi) => (
-                          <button
-                            key={pi.label}
-                            type="button"
-                            onClick={() => updateSocialLink(index, "icon_url", pi.url)}
-                            className={`w-10 h-10 rounded-lg border overflow-hidden transition-colors ${link.icon_url === pi.url ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/50"}`}
-                          >
-                            <img src={pi.url} alt={pi.label} className="w-full h-full object-cover" />
-                          </button>
-                        ))}
-                      </div>
+                      {iconPresets.length > 0 ? (
+                        <div className="grid grid-cols-4 gap-2 mb-3">
+                          {iconPresets.map((pi) => (
+                            <button
+                              key={pi.id}
+                              type="button"
+                              onClick={() => updateSocialLink(index, "icon_url", pi.icon_url)}
+                              className={`w-10 h-10 rounded-lg border overflow-hidden transition-colors ${link.icon_url === pi.icon_url ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/50"}`}
+                              title={pi.label}
+                            >
+                              <img src={pi.icon_url} alt={pi.label} className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground mb-3">Aucune icône. Uploadez-en pour les ajouter ici.</p>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
