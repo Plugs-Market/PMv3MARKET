@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
       await getAESKey();
 
       const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, csmRes] = await Promise.all([
-        supabase.from("categories").select("id,name,sort_order,icon,description").order("sort_order"),
+        supabase.from("categories").select("id,name,sort_order").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
         supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
       }
 
       const [categories, subcategories, farms, products] = await Promise.all([
-        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), icon: c.icon || null, description: c.description ? await decryptAES(c.description) : null, shipping_method_ids: csmMap.get(c.id) || [] }))),
+        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), shipping_method_ids: csmMap.get(c.id) || [] }))),
         Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
         Promise.all((farmsRes.data || []).map(async (f: any) => ({ ...f, name: await decryptAES(f.name) }))),
         Promise.all((prodsRes.data || []).map(async (p: any) => ({
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       await getAESKey();
 
       const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, csmRes] = await Promise.all([
-        supabase.from("categories").select("id,name,sort_order,icon,description").order("sort_order"),
+        supabase.from("categories").select("id,name,sort_order").order("sort_order"),
         supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
         supabase.from("farms").select("id,name,sort_order").order("sort_order"),
         supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
       }
 
       const [categories, subcategories, farms, products] = await Promise.all([
-        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), icon: c.icon || null, description: c.description ? await decryptAES(c.description) : null, shipping_method_ids: csmMap.get(c.id) || [] }))),
+        Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), shipping_method_ids: csmMap.get(c.id) || [] }))),
         Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
         Promise.all((farmsRes.data || []).map(async (f: any) => ({ ...f, name: await decryptAES(f.name) }))),
         Promise.all((prodsRes.data || []).map(async (p: any) => ({
@@ -294,17 +294,6 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
-    if (action === "update_category_meta") {
-      const { id, icon, description } = body;
-      if (!id) return errResponse("ID manquant");
-      const updates: Record<string, any> = {};
-      if (icon !== undefined) updates.icon = icon || null;
-      if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
-      if (Object.keys(updates).length === 0) return errResponse("Rien à mettre à jour");
-      const { error } = await supabase.from("categories").update(updates).eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
 
     if (action === "delete_category") {
       const { id } = body;
