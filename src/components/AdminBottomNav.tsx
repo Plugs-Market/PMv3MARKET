@@ -1,6 +1,6 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, LucideIcon } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "plugins";
+export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "plugins" | "database";
 
 interface AdminBottomNavProps {
   activeTab: AdminTab;
@@ -15,12 +15,12 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   telegram: { label: "Telegram", icon: Bot },
   faq: { label: "FAQ", icon: HelpCircle },
   website: { label: "Website", icon: Globe },
-  
   tickets: { label: "Tickets", icon: MessageCircle },
   stats: { label: "Stats", icon: BarChart3 },
   tools: { label: "Outils", icon: Wrench },
   wallet: { label: "Wallet", icon: Wallet },
   plugins: { label: "Plugins", icon: Puzzle },
+  database: { label: "Database", icon: Database },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
