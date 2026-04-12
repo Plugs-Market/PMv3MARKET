@@ -183,7 +183,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
       formData.append("action", "upload_social_icon");
       formData.append("session_token", sessionToken);
       formData.append("file", file);
-      formData.append("link_index", String(index));
+      formData.append("label", socialLinks[index]?.title || "");
 
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const res = await fetch(
@@ -193,7 +193,8 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
       const data = await res.json();
       if (data.success && data.icon_url) {
         updateSocialLink(index, "icon_url", data.icon_url);
-        toast.success("Icône uploadée");
+        toast.success("Icône uploadée et ajoutée aux préréglages");
+        fetchIconPresets();
       } else toast.error(data.error || "Erreur");
     } catch { toast.error("Erreur réseau"); }
     finally { setUploadingIcon(null); }
