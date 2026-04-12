@@ -226,9 +226,48 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
     finally { setSavingSocial(false); }
   };
 
+  const handlePwaIconUpload = async (file: File) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Max 2 Mo"); return; }
+
+    setUploadingPwaIcon(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_pwa_icon");
+      formData.append("session_token", sessionToken);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/admin-website`,
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
+      );
+      const data = await res.json();
+      if (data.success && data.pwa_icon_url) { setPwaIconUrl(data.pwa_icon_url); toast.success("Icône application uploadée !"); }
+      else toast.error(data.error || "Erreur d'upload");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingPwaIcon(false); }
+  };
+
+  const handleRemovePwaIcon = async () => {
+    if (!sessionToken) return;
+    setUploadingPwaIcon(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "remove_pwa_icon", session_token: sessionToken },
+      });
+      if (!error && data?.success) { setPwaIconUrl(""); toast.success("Icône supprimée"); }
+      else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingPwaIcon(false); }
+  };
+
   const websiteWidgets: WidgetItem[] = [
     { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => setActiveSection("site") },
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => setActiveSection("social") },
+    { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => setActiveSection("pwa") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => setActiveSection("faq") },
   ];
 
@@ -259,6 +298,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
         <h2 className="font-display text-xl font-bold neon-text">
           {activeSection === "site" && "Site"}
           {activeSection === "social" && "Liens sociaux"}
+          {activeSection === "pwa" && "Application"}
           {activeSection === "faq" && "Infos & FAQ"}
         </h2>
         {activeSection === "site" && (
