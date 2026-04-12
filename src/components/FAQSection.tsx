@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { parseBBCode } from "@/lib/bbcode";
 import { Link } from "react-router-dom";
 import { FileText, Shield, Sparkles } from "lucide-react";
+import SocialLinksWidget from "@/components/SocialLinksWidget";
 
 interface FAQItem {
   id: string;
@@ -60,6 +61,8 @@ const FAQSection = () => {
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <SocialLinksWidget />
+
       <h2 className="font-display text-2xl font-bold neon-text mb-6">
         Questions fréquentes
       </h2>

@@ -6,6 +6,7 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
+import ProductVideoPlayer from "@/components/ProductVideoPlayer";
 import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
@@ -55,6 +56,8 @@ const ProductPage = () => {
     );
   }
 
+  const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
+  const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
   const hasVariants = product.variants.length > 0;
   const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
@@ -178,26 +181,7 @@ const ProductPage = () => {
           </div>
         )}
 
-        {product.description && (
-          <div
-            className="text-sm text-muted-foreground leading-relaxed prose prose-sm prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
-          />
-        )}
-
-        {product.video_url && (
-          <div className="rounded-xl overflow-hidden border border-border">
-            <video
-              src={product.video_url}
-              controls
-              playsInline
-              preload="metadata"
-              className="w-full"
-            />
-          </div>
-        )}
-
-        {/* Add to cart button */}
+        {/* Add to cart button - MOVED ABOVE description */}
         <Button
           onClick={handleAddToCart}
           disabled={adding || (hasVariants && selectedVariantIdx === null)}
@@ -206,6 +190,18 @@ const ProductPage = () => {
           <ShoppingCart size={20} />
           {adding ? "Ajout..." : hasVariants && selectedVariantIdx === null ? "Sélectionnez une déclinaison" : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
         </Button>
+
+        {product.description && (
+          <div
+            className="text-sm text-muted-foreground leading-relaxed prose prose-sm prose-invert max-w-none"
+            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
+          />
+        )}
+
+        {/* Video carousel */}
+        {videoUrls.length > 0 && (
+          <ProductVideoPlayer videoUrls={videoUrls} productName={product.name} />
+        )}
 
         {/* Avis */}
         <ProductReviews productId={product.id} />
