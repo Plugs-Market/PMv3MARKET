@@ -920,6 +920,7 @@ export type Database = {
         Row: {
           banner_url: string | null
           id: number
+          pwa_icon_url: string | null
           site_slogan: string
           site_title: string
           updated_at: string
@@ -927,6 +928,7 @@ export type Database = {
         Insert: {
           banner_url?: string | null
           id?: number
+          pwa_icon_url?: string | null
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -934,6 +936,7 @@ export type Database = {
         Update: {
           banner_url?: string | null
           id?: number
+          pwa_icon_url?: string | null
           site_slogan?: string
           site_title?: string
           updated_at?: string
