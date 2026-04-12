@@ -23,11 +23,11 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
 
   return (
     <div
-      className="card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300"
+      className="card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 flex flex-row sm:flex-col"
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div
-        className="relative aspect-square overflow-hidden cursor-pointer"
+        className="relative w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square overflow-hidden cursor-pointer"
         onClick={goToProduct}
       >
         {product.image_url ? (
@@ -55,7 +55,7 @@ const ProductCard = ({ product, index }: ProductCardProps) => {
           );
         })()}
       </div>
-      <div className="p-3 space-y-2">
+      <div className="p-3 space-y-2 flex-1 min-w-0">
         <h3
           className="font-display font-semibold text-xs sm:text-sm text-foreground truncate cursor-pointer hover:text-primary transition-colors"
           onClick={goToProduct}
