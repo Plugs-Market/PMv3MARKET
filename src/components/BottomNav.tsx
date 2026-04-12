@@ -27,7 +27,8 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
             <button
               key={id}
               onClick={() => {
-                if (id === "chat") { navigate("/chat"); return; }
+              if (id === "chat") { navigate("/chat"); return; }
+                if (id === "faq") { navigate("/infos"); return; }
                 onTabChange(id);
               }}
               className={`p-2.5 rounded-full transition-all duration-300 ${
