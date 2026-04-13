@@ -345,6 +345,12 @@ const GroupChatPage = () => {
                         {showUsername && (
                           <p className="text-[11px] font-semibold text-primary mb-0.5 truncate">{msg.username}</p>
                         )}
+                        {msg.reply_to_id && (
+                          <div className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
+                            <p className="text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
+                            <p className={`text-[11px] truncate ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{msg.reply_to_content}</p>
+                          </div>
+                        )}
                         {msg.message_type === "image" ? (
                           <img src={msg.content} alt="Image partagée"
                             className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
