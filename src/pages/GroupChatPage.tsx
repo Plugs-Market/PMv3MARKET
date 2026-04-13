@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -36,12 +36,29 @@ const GroupChatPage = () => {
   const [siteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
   });
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
+  const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
+  const [editInput, setEditInput] = useState("");
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   }, []);
+
+  // Close context menu on outside click
+  useEffect(() => {
+    const handler = () => setContextMenu(null);
+    if (contextMenu) {
+      document.addEventListener("click", handler);
+      document.addEventListener("touchstart", handler);
+      return () => { document.removeEventListener("click", handler); document.removeEventListener("touchstart", handler); };
+    }
+  }, [contextMenu]);
 
   useEffect(() => {
     const load = async () => {
@@ -93,6 +110,62 @@ const GroupChatPage = () => {
 
     return () => { supabase.removeChannel(channel); };
   }, [scrollToBottom]);
+
+  // Long press handlers
+  const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
+    if (msg.user_id !== user?.id) return;
+    e.preventDefault();
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    longPressTimer.current = setTimeout(() => {
+      // Vibrate for feedback if available
+      if (navigator.vibrate) navigator.vibrate(30);
+      setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
+    }, 500);
+  };
+
+  const handleLongPressEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleDeleteOwn = async (messageId: string) => {
+    setContextMenu(null);
+    const token = localStorage.getItem("plugs_market_token");
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    await supabase.functions.invoke("group-chat", {
+      body: { action: "delete_own_message", session_token: token, message_id: messageId },
+    });
+  };
+
+  const handleEditStart = (msg: ChatMessage) => {
+    setContextMenu(null);
+    if (msg.message_type !== "text") return;
+    setEditingMsg({ id: msg.id, content: msg.content });
+    setEditInput(msg.content);
+  };
+
+  const handleEditConfirm = async () => {
+    if (!editingMsg) return;
+    const text = editInput.trim();
+    if (!text || text.length > 2000) return;
+    const token = localStorage.getItem("plugs_market_token");
+
+    // Optimistic update
+    setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: text } : m));
+    setEditingMsg(null);
+    setEditInput("");
+
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "edit_message", session_token: token, message_id: editingMsg.id, content: text },
+    });
+    if (!data?.success) {
+      // Revert
+      setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
+    }
+  };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -250,11 +323,22 @@ const GroupChatPage = () => {
 
                   return (
                     <div key={msg.id} className={`flex mb-1 ${isMe ? "justify-end" : "justify-start"}`}>
-                      <div className={`max-w-[80%] px-3 py-2 rounded-2xl relative ${
-                        isMe
-                          ? "bg-primary/90 text-primary-foreground rounded-br-md"
-                          : "bg-card border border-border/50 rounded-bl-md"
-                      }`}>
+                      <div
+                        className={`max-w-[80%] px-3 py-2 rounded-2xl relative select-none ${
+                          isMe
+                            ? "bg-primary/90 text-primary-foreground rounded-br-md"
+                            : "bg-card border border-border/50 rounded-bl-md"
+                        } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50" : ""}`}
+                        onTouchStart={(e) => handleLongPressStart(msg, e)}
+                        onTouchEnd={handleLongPressEnd}
+                        onTouchCancel={handleLongPressEnd}
+                        onContextMenu={(e) => {
+                          if (isMe) {
+                            e.preventDefault();
+                            setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
+                          }
+                        }}
+                      >
                         {showUsername && (
                           <p className="text-[11px] font-semibold text-primary mb-0.5 truncate">{msg.username}</p>
                         )}
@@ -278,6 +362,69 @@ const GroupChatPage = () => {
           <div ref={bottomRef} />
         </div>
       </ScrollArea>
+
+      {/* Context menu overlay */}
+      {contextMenu && (() => {
+        const msg = messages.find((m) => m.id === contextMenu.msgId);
+        if (!msg) return null;
+        // Position: clamp within viewport
+        const menuW = 180;
+        const menuH = 96;
+        const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
+        const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
+        return (
+          <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
+            <div
+              className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
+              style={{ left: x, top: y, width: menuW }}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+            >
+              {msg.message_type === "text" && (
+                <button
+                  className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                  onClick={() => handleEditStart(msg)}
+                >
+                  <Pencil size={16} className="text-primary" />
+                  Modifier
+                </button>
+              )}
+              <button
+                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                onClick={() => handleDeleteOwn(msg.id)}
+              >
+                <Trash2 size={16} />
+                Supprimer
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Edit modal */}
+      {editingMsg && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-4" onClick={() => setEditingMsg(null)}>
+          <div className="bg-card border border-border/60 rounded-2xl p-4 w-full max-w-sm shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-sm font-semibold text-foreground mb-3">Modifier le message</h3>
+            <textarea
+              value={editInput}
+              onChange={(e) => setEditInput(e.target.value.slice(0, 2000))}
+              maxLength={2000}
+              rows={3}
+              className="w-full resize-none bg-background/60 border border-border/50 rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
+              autoFocus
+            />
+            <div className="flex gap-2 mt-3 justify-end">
+              <Button variant="ghost" size="sm" onClick={() => setEditingMsg(null)} className="rounded-full">
+                Annuler
+              </Button>
+              <Button size="sm" onClick={handleEditConfirm} disabled={!editInput.trim()} className="rounded-full">
+                Enregistrer
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Image preview */}
       {imagePreview && (
