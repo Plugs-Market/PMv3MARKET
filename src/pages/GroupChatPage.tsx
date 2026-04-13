@@ -45,8 +45,11 @@ const GroupChatPage = () => {
 
   useEffect(() => {
     const load = async () => {
+      const token = localStorage.getItem("plugs_market_token");
       const [msgRes, statusRes] = await Promise.all([
-        supabase.functions.invoke("group-chat", { body: { action: "get_messages", limit: 100 } }),
+        token
+          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", session_token: token, limit: 100 } })
+          : Promise.resolve({ data: { success: true, messages: [] } }),
         supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
       ]);
       if (msgRes.data?.success) setMessages(msgRes.data.messages);
