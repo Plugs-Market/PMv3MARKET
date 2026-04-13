@@ -249,6 +249,9 @@ Deno.serve(async (req) => {
         (messages || []).map(async (m: any) => ({
           id: m.id, user_id: m.user_id, username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content), message_type: m.message_type, created_at: m.created_at,
+          reply_to_id: m.reply_to_id || null,
+          reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
+          reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
         }))
       );
       return json({ success: true, messages: decrypted.reverse() }, 200, cors);
