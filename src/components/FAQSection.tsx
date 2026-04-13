@@ -18,7 +18,7 @@ interface FAQItem {
 }
 
 const CACHE_KEY = "faq_cache";
-const CACHE_TTL = 5 * 60 * 1000; // 5 min
+const CACHE_TTL = 5 * 60 * 1000;
 
 function readCache(): FAQItem[] | null {
   try {
@@ -49,14 +49,18 @@ const FAQSection = () => {
       setLoading(false);
     }
 
-    supabase.functions.invoke("admin-faq", {
-      body: { action: "get_faq" },
-    }).then(({ data, error }) => {
-      if (!error && data?.success) {
-        setItems(data.items || []);
-        writeCache(data.items || []);
-      }
-    }).finally(() => setLoading(false));
+    supabase
+      .from("faq_items")
+      .select("id, question, answer, sort_order")
+      .order("sort_order")
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const mapped: FAQItem[] = data.map((r) => ({ id: r.id, question: r.question, answer: r.answer }));
+          setItems(mapped);
+          writeCache(mapped);
+        }
+        setLoading(false);
+      });
   }, []);
 
   return (

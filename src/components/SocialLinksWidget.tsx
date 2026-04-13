@@ -39,14 +39,25 @@ const SocialLinksWidget = () => {
     const cached = readCache();
     if (cached) { setLinks(cached); setLoading(false); }
 
-    supabase.functions.invoke("admin-website", {
-      body: { action: "get_social_links" },
-    }).then(({ data, error }) => {
-      if (!error && data?.success) {
-        setLinks(data.links || []);
-        writeCache(data.links || []);
-      }
-    }).finally(() => setLoading(false));
+    supabase
+      .from("social_links")
+      .select("id, title, url, description, icon_url, sort_order, is_active")
+      .eq("is_active", true)
+      .order("sort_order")
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const mapped: SocialLink[] = data.map((r) => ({
+            id: r.id,
+            title: r.title,
+            url: r.url,
+            description: r.description,
+            icon_url: r.icon_url,
+          }));
+          setLinks(mapped);
+          writeCache(mapped);
+        }
+        setLoading(false);
+      });
   }, []);
 
   if (loading && links.length === 0) return null;
