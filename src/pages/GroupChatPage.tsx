@@ -336,7 +336,7 @@ const GroupChatPage = () => {
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
-                          if (isMe) {
+                          if (user) {
                             e.preventDefault();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
