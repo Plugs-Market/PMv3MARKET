@@ -143,6 +143,30 @@ const GroupChatPage = () => {
     });
   };
 
+  const handleAdminDelete = async (messageId: string) => {
+    setContextMenu(null);
+    const token = localStorage.getItem("plugs_market_token");
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    await supabase.functions.invoke("group-chat", {
+      body: { action: "delete_message", session_token: token, message_id: messageId },
+    });
+  };
+
+  const handleAdminBan = async (msg: ChatMessage) => {
+    setContextMenu(null);
+    const reason = prompt("Raison du bannissement (optionnel) :");
+    if (reason === null) return;
+    const token = localStorage.getItem("plugs_market_token");
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "ban_user", session_token: token, username: msg.username, reason: reason || "" },
+    });
+    if (data?.success) {
+      alert(`${msg.username} a été banni du tchat.`);
+    } else {
+      alert(data?.error || "Erreur lors du bannissement");
+    }
+  };
+
   const handleEditStart = (msg: ChatMessage) => {
     setContextMenu(null);
     if (msg.message_type !== "text") return;
