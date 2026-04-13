@@ -4,6 +4,7 @@ const ALLOWED_ORIGINS = [
   "https://plugsmarketv2.lovable.app",
   "https://v2.plugs-market.fr",
   "https://id-preview--2ecb07db-826b-45a4-9373-69147cda69b7.lovable.app",
+  "https://2ecb07db-826b-45a4-9373-69147cda69b7.lovableproject.com",
 ];
 
 function getCorsHeaders(req: Request) {
