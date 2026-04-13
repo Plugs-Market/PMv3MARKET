@@ -461,6 +461,22 @@ const GroupChatPage = () => {
         </div>
       )}
 
+      {/* Reply bar */}
+      {replyTo && (
+        <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
+          <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-3 py-2 border-l-2 border-primary">
+            <Reply size={14} className="text-primary shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold text-primary truncate">{replyTo.username}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{replyTo.content}</p>
+            </div>
+            <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Input bar */}
       <div className="px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
         {!chatEnabled && !userBanned ? (
