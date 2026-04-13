@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Square, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
