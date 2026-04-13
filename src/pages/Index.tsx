@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { LayoutGrid, List } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { LayoutGrid, List, ShoppingCart } from "lucide-react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
