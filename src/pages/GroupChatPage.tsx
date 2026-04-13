@@ -58,7 +58,7 @@ const GroupChatPage = () => {
       scrollToBottom();
     };
     load();
-  }, [scrollToBottom]);
+  }, [scrollToBottom, user?.id]);
 
   useEffect(() => {
     const channel = supabase
