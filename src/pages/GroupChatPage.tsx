@@ -117,12 +117,11 @@ const GroupChatPage = () => {
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
-    if (msg.user_id !== user?.id) return;
+    if (!user) return;
     e.preventDefault();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     longPressTimer.current = setTimeout(() => {
-      // Vibrate for feedback if available
       if (navigator.vibrate) navigator.vibrate(30);
       setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
     }, 500);
