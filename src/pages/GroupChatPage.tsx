@@ -407,8 +407,13 @@ const GroupChatPage = () => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
         const isOwn = msg.user_id === user?.id;
+        const isAdmin = user?.grade === "Admin";
         const menuW = 180;
-        const menuH = isOwn ? (msg.message_type === "text" ? 144 : 96) : 48;
+        let itemCount = 1; // Reply always
+        if (isOwn && msg.message_type === "text") itemCount++; // Edit
+        if (isOwn) itemCount++; // Delete own
+        if (!isOwn && isAdmin) itemCount += 2; // Admin delete + ban
+        const menuH = itemCount * 48;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         return (
@@ -447,6 +452,24 @@ const GroupChatPage = () => {
                   <Trash2 size={16} />
                   Supprimer
                 </button>
+              )}
+              {!isOwn && isAdmin && (
+                <>
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                    onClick={() => handleAdminDelete(msg.id)}
+                  >
+                    <Trash2 size={16} />
+                    Supprimer (Admin)
+                  </button>
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                    onClick={() => handleAdminBan(msg)}
+                  >
+                    <Shield size={16} />
+                    Bannir l'utilisateur
+                  </button>
+                </>
               )}
             </div>
           </div>
