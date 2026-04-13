@@ -249,6 +249,9 @@ Deno.serve(async (req) => {
         (messages || []).map(async (m: any) => ({
           id: m.id, user_id: m.user_id, username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content), message_type: m.message_type, created_at: m.created_at,
+          reply_to_id: m.reply_to_id || null,
+          reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
+          reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
         }))
       );
       return json({ success: true, messages: decrypted.reverse() }, 200, cors);
@@ -276,14 +279,35 @@ Deno.serve(async (req) => {
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
       const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(content)]);
+
+      // Handle reply
+      let replyToId: string | null = null;
+      let replyToUsername: string | null = null;
+      let replyToContent: string | null = null;
+      if (isValidUUID(body.reply_to_id)) {
+        const { data: replyMsg } = await supabase.from("group_messages").select("id, encrypted_username, encrypted_content, message_type").eq("id", body.reply_to_id as string).maybeSingle();
+        if (replyMsg) {
+          replyToId = replyMsg.id;
+          const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
+          replyToUsername = await encrypt(decUser);
+          replyToContent = replyMsg.message_type === "image" ? await encrypt("📷 Image") : await encrypt(decContent.substring(0, 100));
+        }
+      }
+
       const { data: msg, error } = await supabase.from("group_messages").insert({
         user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
+        reply_to_id: replyToId, reply_to_username: replyToUsername, reply_to_content: replyToContent,
       }).select().single();
 
       if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
       return json({
         success: true,
-        message: { id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at },
+        message: {
+          id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at,
+          reply_to_id: replyToId,
+          reply_to_username: replyToId ? await decrypt(replyToUsername!) : null,
+          reply_to_content: replyToId ? await decrypt(replyToContent!) : null,
+        },
       }, 200, cors);
     }
 

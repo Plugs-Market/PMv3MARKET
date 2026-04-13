@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -15,6 +15,9 @@ interface ChatMessage {
   content: string;
   message_type: string;
   created_at: string;
+  reply_to_id?: string | null;
+  reply_to_username?: string | null;
+  reply_to_content?: string | null;
 }
 
 const CACHE_KEY = "site_settings_cache";
@@ -41,6 +44,7 @@ const GroupChatPage = () => {
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
+  const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -113,12 +117,11 @@ const GroupChatPage = () => {
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
-    if (msg.user_id !== user?.id) return;
+    if (!user) return;
     e.preventDefault();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     longPressTimer.current = setTimeout(() => {
-      // Vibrate for feedback if available
       if (navigator.vibrate) navigator.vibrate(30);
       setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
     }, 500);
@@ -230,13 +233,19 @@ const GroupChatPage = () => {
     const optimistic: ChatMessage = {
       id: "temp-" + Date.now(), user_id: user.id, username: user.username,
       content: text, message_type: "text", created_at: new Date().toISOString(),
+      reply_to_id: replyTo?.id || null,
+      reply_to_username: replyTo?.username || null,
+      reply_to_content: replyTo?.content || null,
     };
     setMessages((prev) => [...prev, optimistic]);
     scrollToBottom();
 
+    const currentReply = replyTo;
+    setReplyTo(null);
+
     const token = localStorage.getItem("plugs_market_token");
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "send_message", session_token: token, content: text },
+      body: { action: "send_message", session_token: token, content: text, reply_to_id: currentReply?.id || undefined },
     });
 
     if (data?.success) {
@@ -333,7 +342,7 @@ const GroupChatPage = () => {
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
-                          if (isMe) {
+                          if (user) {
                             e.preventDefault();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
@@ -341,6 +350,12 @@ const GroupChatPage = () => {
                       >
                         {showUsername && (
                           <p className="text-[11px] font-semibold text-primary mb-0.5 truncate">{msg.username}</p>
+                        )}
+                        {msg.reply_to_id && (
+                          <div className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
+                            <p className="text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
+                            <p className={`text-[11px] truncate ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{msg.reply_to_content}</p>
+                          </div>
                         )}
                         {msg.message_type === "image" ? (
                           <img src={msg.content} alt="Image partagée"
@@ -367,9 +382,9 @@ const GroupChatPage = () => {
       {contextMenu && (() => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
-        // Position: clamp within viewport
+        const isOwn = msg.user_id === user?.id;
         const menuW = 180;
-        const menuH = 96;
+        const menuH = isOwn ? (msg.message_type === "text" ? 144 : 96) : 48;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         return (
@@ -380,7 +395,18 @@ const GroupChatPage = () => {
               onClick={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
-              {msg.message_type === "text" && (
+              <button
+                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                onClick={() => {
+                  setContextMenu(null);
+                  const preview = msg.message_type === "image" ? "📷 Image" : msg.content.substring(0, 100);
+                  setReplyTo({ id: msg.id, username: msg.username, content: preview });
+                }}
+              >
+                <Reply size={16} className="text-primary" />
+                Répondre
+              </button>
+              {isOwn && msg.message_type === "text" && (
                 <button
                   className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                   onClick={() => handleEditStart(msg)}
@@ -389,13 +415,15 @@ const GroupChatPage = () => {
                   Modifier
                 </button>
               )}
-              <button
-                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
-                onClick={() => handleDeleteOwn(msg.id)}
-              >
-                <Trash2 size={16} />
-                Supprimer
-              </button>
+              {isOwn && (
+                <button
+                  className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                  onClick={() => handleDeleteOwn(msg.id)}
+                >
+                  <Trash2 size={16} />
+                  Supprimer
+                </button>
+              )}
             </div>
           </div>
         );
@@ -434,6 +462,22 @@ const GroupChatPage = () => {
             <button onClick={clearImage}
               className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
               <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Reply bar */}
+      {replyTo && (
+        <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
+          <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-3 py-2 border-l-2 border-primary">
+            <Reply size={14} className="text-primary shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold text-primary truncate">{replyTo.username}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{replyTo.content}</p>
+            </div>
+            <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
+              <X size={14} />
             </button>
           </div>
         </div>
