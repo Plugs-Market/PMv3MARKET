@@ -366,6 +366,9 @@ export type Database = {
           encrypted_username: string
           id: string
           message_type: string
+          reply_to_content: string | null
+          reply_to_id: string | null
+          reply_to_username: string | null
           user_id: string
         }
         Insert: {
@@ -374,6 +377,9 @@ export type Database = {
           encrypted_username: string
           id?: string
           message_type?: string
+          reply_to_content?: string | null
+          reply_to_id?: string | null
+          reply_to_username?: string | null
           user_id: string
         }
         Update: {
@@ -382,6 +388,9 @@ export type Database = {
           encrypted_username?: string
           id?: string
           message_type?: string
+          reply_to_content?: string | null
+          reply_to_id?: string | null
+          reply_to_username?: string | null
           user_id?: string
         }
         Relationships: []
