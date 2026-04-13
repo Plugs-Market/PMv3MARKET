@@ -44,6 +44,7 @@ const GroupChatPage = () => {
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
+  const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
