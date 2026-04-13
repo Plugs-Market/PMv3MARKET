@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { LayoutGrid, List } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { LayoutGrid, List, ShoppingCart } from "lucide-react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
@@ -13,6 +13,7 @@ import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
+import { useCart } from "@/hooks/useCart";
 
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
@@ -22,6 +23,8 @@ const Index = () => {
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
   const { user, savePreferredMenu } = useAuth();
+  const navigate = useNavigate();
+  const { count: cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "__all__");
@@ -162,6 +165,19 @@ const Index = () => {
                   >
                     {viewMode === "list" ? <LayoutGrid size={18} /> : <List size={18} />}
                   </button>
+                  {user && (
+                    <button
+                      onClick={() => navigate("/cart")}
+                      className="relative p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <ShoppingCart size={18} />
+                      {cartCount > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                          {cartCount}
+                        </span>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
 
