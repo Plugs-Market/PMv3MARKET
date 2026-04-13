@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Square, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -21,6 +21,59 @@ interface ChatMessage {
 }
 
 const CACHE_KEY = "site_settings_cache";
+
+/* ── Voice player component ── */
+const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+
+  useEffect(() => {
+    const a = audioRef.current;
+    if (!a) return;
+    const onMeta = () => setDuration(a.duration || 0);
+    const onTime = () => setCurrentTime(a.currentTime);
+    const onEnd = () => { setPlaying(false); setCurrentTime(0); };
+    a.addEventListener("loadedmetadata", onMeta);
+    a.addEventListener("timeupdate", onTime);
+    a.addEventListener("ended", onEnd);
+    return () => { a.removeEventListener("loadedmetadata", onMeta); a.removeEventListener("timeupdate", onTime); a.removeEventListener("ended", onEnd); };
+  }, []);
+
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (playing) { a.pause(); setPlaying(false); }
+    else { a.play(); setPlaying(true); }
+  };
+
+  const fmt = (s: number) => {
+    if (!s || !isFinite(s)) return "0:00";
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2, "0")}`;
+  };
+
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  return (
+    <div className="flex items-center gap-2 min-w-[160px]">
+      <audio ref={audioRef} src={src} preload="metadata" />
+      <button onClick={toggle} className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${isMe ? "bg-white/20 text-primary-foreground" : "bg-primary/20 text-primary"}`}>
+        {playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
+      </button>
+      <div className="flex-1 min-w-0">
+        <div className={`h-1 rounded-full overflow-hidden ${isMe ? "bg-white/20" : "bg-border"}`}>
+          <div className={`h-full rounded-full transition-all ${isMe ? "bg-white/70" : "bg-primary/60"}`} style={{ width: `${progress}%` }} />
+        </div>
+        <p className={`text-[10px] mt-0.5 ${isMe ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+          {playing ? fmt(currentTime) : fmt(duration)}
+        </p>
+      </div>
+    </div>
+  );
+};
 
 const GroupChatPage = () => {
   const { user } = useAuth();
@@ -45,6 +98,13 @@ const GroupChatPage = () => {
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
+
+  // Voice recording state
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -245,6 +305,92 @@ const GroupChatPage = () => {
     setUploadingImage(false);
   };
 
+  /* ── Voice recording ── */
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm" });
+      chunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mediaRecorder.onstop = () => { stream.getTracks().forEach((t) => t.stop()); };
+
+      mediaRecorder.start();
+      mediaRecorderRef.current = mediaRecorder;
+      setIsRecording(true);
+      setRecordingTime(0);
+      recordingTimerRef.current = setInterval(() => setRecordingTime((t) => t + 1), 1000);
+    } catch {
+      alert("Impossible d'accéder au microphone.");
+    }
+  };
+
+  const cancelRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.onstop = () => {
+        mediaRecorderRef.current?.stream.getTracks().forEach((t) => t.stop());
+      };
+      mediaRecorderRef.current.stop();
+    }
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    setIsRecording(false);
+    setRecordingTime(0);
+    chunksRef.current = [];
+  };
+
+  const stopAndSendRecording = async () => {
+    if (!mediaRecorderRef.current || !user) return;
+    const recorder = mediaRecorderRef.current;
+
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+
+    const blob = await new Promise<Blob>((resolve) => {
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      recorder.onstop = () => {
+        recorder.stream.getTracks().forEach((t) => t.stop());
+        resolve(new Blob(chunksRef.current, { type: "audio/webm" }));
+      };
+      recorder.stop();
+    });
+
+    setIsRecording(false);
+    setRecordingTime(0);
+
+    if (blob.size < 1000) return; // too short
+
+    setUploadingImage(true);
+    const token = localStorage.getItem("plugs_market_token");
+
+    const optimistic: ChatMessage = {
+      id: "temp-voice-" + Date.now(), user_id: user.id, username: user.username,
+      content: "", message_type: "voice", created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    scrollToBottom();
+
+    try {
+      const formData = new FormData();
+      formData.append("session_token", token || "");
+      formData.append("voice", blob, "voice.webm");
+
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+        body: formData,
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      }
+    } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+    }
+    setUploadingImage(false);
+  };
+
   const handleSend = async () => {
     if (!user) { setShowAuth(true); return; }
     if (imageFile) { await handleSendImage(); return; }
@@ -297,6 +443,8 @@ const GroupChatPage = () => {
     if (d.toDateString() === yesterday.toDateString()) return "Hier";
     return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   };
+
+  const fmtRecTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
   const groupedMessages: { date: string; messages: ChatMessage[] }[] = [];
   messages.forEach((msg) => {
@@ -385,6 +533,8 @@ const GroupChatPage = () => {
                           <img src={msg.content} alt="Image partagée"
                             className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
                             onClick={() => setLightboxUrl(msg.content)} />
+                        ) : msg.message_type === "voice" ? (
+                          <VoicePlayer src={msg.content} isMe={isMe} />
                         ) : (
                           <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                         )}
@@ -428,7 +578,7 @@ const GroupChatPage = () => {
                 className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                 onClick={() => {
                   setContextMenu(null);
-                  const preview = msg.message_type === "image" ? "📷 Image" : msg.content.substring(0, 100);
+                  const preview = msg.message_type === "image" ? "📷 Image" : msg.message_type === "voice" ? "🎤 Vocal" : msg.content.substring(0, 100);
                   setReplyTo({ id: msg.id, username: msg.username, content: preview });
                 }}
               >
@@ -545,24 +695,48 @@ const GroupChatPage = () => {
             </p>
           </div>
         ) : user ? (
-          <div className="flex items-end gap-2 max-w-2xl mx-auto">
-            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
-            <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
-              onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
-              <ImagePlus size={20} />
-            </Button>
-            <div className="flex-1 relative">
-              <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
-                placeholder="Message chiffré..." maxLength={2000} rows={1}
-                className="w-full resize-none bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
-                style={{ minHeight: 42 }}
-                onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+          isRecording ? (
+            /* Recording UI */
+            <div className="flex items-center gap-3 max-w-2xl mx-auto">
+              <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px] text-destructive" onClick={cancelRecording}>
+                <X size={20} />
+              </Button>
+              <div className="flex-1 flex items-center gap-2">
+                <div className="h-2.5 w-2.5 rounded-full bg-destructive animate-pulse" />
+                <span className="text-sm font-mono text-destructive">{fmtRecTime(recordingTime)}</span>
+                <span className="text-xs text-muted-foreground">Enregistrement...</span>
+              </div>
+              <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={stopAndSendRecording}>
+                <Send size={18} />
+              </Button>
             </div>
-            <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
-              disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
-              {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-            </Button>
-          </div>
+          ) : (
+            <div className="flex items-end gap-2 max-w-2xl mx-auto">
+              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
+              <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
+                onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
+                <ImagePlus size={20} />
+              </Button>
+              <div className="flex-1 relative">
+                <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
+                  placeholder="Message chiffré..." maxLength={2000} rows={1}
+                  className="w-full resize-none bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
+                  style={{ minHeight: 42 }}
+                  onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+              </div>
+              {input.trim() || imageFile ? (
+                <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
+                  disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
+                  {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                </Button>
+              ) : (
+                <Button variant="ghost" size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={startRecording}
+                  disabled={uploadingImage}>
+                  <Mic size={20} />
+                </Button>
+              )}
+            </div>
+          )
         ) : (
           <Button className="w-full rounded-full" onClick={() => setShowAuth(true)}>
             Connectez-vous pour discuter
