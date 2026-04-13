@@ -1,15 +1,27 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+const ALLOWED_ORIGINS = [
+  "https://plugsmarketv2.lovable.app",
+  "https://v2.plugs-market.fr",
+  "https://id-preview--2ecb07db-826b-45a4-9373-69147cda69b7.lovable.app",
+];
 
-function json(data: unknown, status = 200) {
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get("origin") || "";
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowedOrigin,
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function json(data: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...headers, "Content-Type": "application/json" },
   });
 }
 
@@ -22,6 +34,14 @@ function isString(v: unknown): v is string { return typeof v === "string"; }
 function isValidUUID(v: unknown): boolean { return isString(v) && UUID_RE.test(v); }
 function isValidISODate(v: unknown): boolean { return isString(v) && ISO_DATE_RE.test(v) && !isNaN(Date.parse(v)); }
 function sanitizeText(s: string): string { return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ""); }
+
+/* ── Origin check ── */
+function isOriginAllowed(req: Request): boolean {
+  const origin = req.headers.get("origin") || "";
+  // Allow empty origin for server-to-server / same-origin calls
+  if (!origin) return true;
+  return ALLOWED_ORIGINS.includes(origin);
+}
 
 /* ── AES helpers ── */
 function hexToBytes(hex: string): Uint8Array {
@@ -72,7 +92,6 @@ async function decrypt(encrypted: string): Promise<string> {
     const key = await getKey();
     const [ivB64, ctB64] = encrypted.split(":");
     if (!ivB64 || !ctB64) {
-      // Try legacy format (single base64)
       const raw = Uint8Array.from(atob(encrypted), (c) => c.charCodeAt(0));
       const iv = raw.slice(0, 12);
       const data = raw.slice(12);
@@ -128,7 +147,16 @@ async function isUserBanned(supabase: ReturnType<typeof createClient>, userId: s
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const cors = getCorsHeaders(req);
+
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  // Block requests from unauthorized origins
+  if (!isOriginAllowed(req)) {
+    return json({ success: false, error: "Origine non autorisée" }, 403, cors);
+  }
+
+  if (req.method !== "POST") return json({ success: false, error: "Méthode non autorisée" }, 405, cors);
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -141,21 +169,21 @@ Deno.serve(async (req) => {
       const sessionToken = formData.get("session_token") as string;
       const file = formData.get("image") as File | null;
 
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403);
+      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403);
+      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
       const allowed = await checkRateLimit(supabase, `chat_img:${user.id}`, 10, 1);
-      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429);
+      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
 
-      if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400);
-      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400);
-      if (file.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400);
+      if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400, cors);
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400, cors);
+      if (file.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400, cors);
 
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
@@ -163,7 +191,7 @@ Deno.serve(async (req) => {
 
       const arrayBuffer = await file.arrayBuffer();
       const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: file.type, upsert: false });
-      if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500);
+      if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500, cors);
 
       const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
       const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
@@ -172,41 +200,49 @@ Deno.serve(async (req) => {
         user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
       }).select().single();
 
-      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500);
+      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
 
       return json({
         success: true,
         message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
-      });
+      }, 200, cors);
     }
 
     /* ── JSON actions ── */
-    if (req.method !== "POST") return json({ success: false, error: "Méthode non autorisée" }, 405);
-
     let body: Record<string, unknown>;
-    try { body = await req.json(); } catch { return json({ success: false, error: "Corps de requête invalide" }, 400); }
+    try { body = await req.json(); } catch { return json({ success: false, error: "Corps de requête invalide" }, 400, cors); }
 
     const { action } = body;
-    if (!isString(action)) return json({ success: false, error: "Action requise" }, 400);
+    if (!isString(action)) return json({ success: false, error: "Action requise" }, 400, cors);
 
     if (action === "get_chat_status") {
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      return json({ success: true, chat_enabled: settings?.chat_enabled ?? true });
+      return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
     }
 
+    /* ── get_messages: AUTHENTIFICATION OBLIGATOIRE ── */
     if (action === "get_messages") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+
+      // Rate limit reads too
+      const readAllowed = await checkRateLimit(supabase, `chat_read:${user.id}`, 60, 1);
+      if (!readAllowed) return json({ success: false, error: "Trop de requêtes, réessayez dans un instant" }, 429, cors);
+
       const rawLimit = body.limit;
       const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
       const before = body.before;
 
       let query = supabase.from("group_messages").select("*").order("created_at", { ascending: false }).limit(limit);
       if (before !== undefined && before !== null) {
-        if (!isValidISODate(before)) return json({ success: false, error: "Paramètre 'before' invalide" }, 400);
+        if (!isValidISODate(before)) return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
         query = query.lt("created_at", before as string);
       }
 
       const { data: messages, error } = await query;
-      if (error) return json({ success: false, error: "Erreur de lecture" }, 500);
+      if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
 
       const decrypted = await Promise.all(
         (messages || []).map(async (m: any) => ({
@@ -214,79 +250,79 @@ Deno.serve(async (req) => {
           content: await decrypt(m.encrypted_content), message_type: m.message_type, created_at: m.created_at,
         }))
       );
-      return json({ success: true, messages: decrypted.reverse() });
+      return json({ success: true, messages: decrypted.reverse() }, 200, cors);
     }
 
     if (action === "send_message") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403);
+      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
       if (settings && !settings.chat_enabled && user.grade !== "Admin") {
-        return json({ success: false, error: "Le tchat est temporairement fermé" }, 403);
+        return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
       const allowed = await checkRateLimit(supabase, `chat_send:${user.id}`, 30, 1);
-      if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429);
+      if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429, cors);
 
       const rawContent = body.content;
-      if (!isString(rawContent)) return json({ success: false, error: "Contenu invalide" }, 400);
+      if (!isString(rawContent)) return json({ success: false, error: "Contenu invalide" }, 400, cors);
       const content = sanitizeText(rawContent.trim());
-      if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400);
+      if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
       const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(content)]);
       const { data: msg, error } = await supabase.from("group_messages").insert({
         user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
       }).select().single();
 
-      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500);
+      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
       return json({
         success: true,
         message: { id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at },
-      });
+      }, 200, cors);
     }
 
     if (action === "delete_message") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const messageId = body.message_id;
-      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400);
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
       const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
-      if (error) return json({ success: false, error: "Erreur de suppression" }, 500);
-      return json({ success: true });
+      if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
+      return json({ success: true }, 200, cors);
     }
 
     if (action === "toggle_chat") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const enabled = body.enabled === true;
       const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
-      if (error) return json({ success: false, error: "Erreur" }, 500);
-      return json({ success: true, chat_enabled: enabled });
+      if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+      return json({ success: true, chat_enabled: enabled }, 200, cors);
     }
 
     if (action === "ban_user") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const username = body.username;
-      if (!isString(username) || username.length < 1 || username.length > 100) return json({ success: false, error: "Pseudo invalide" }, 400);
+      if (!isString(username) || username.length < 1 || username.length > 100) return json({ success: false, error: "Pseudo invalide" }, 400, cors);
 
       const { data: targetUser } = await supabase.from("app_users").select("id, username").eq("username", username.trim()).maybeSingle();
-      if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404);
+      if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404, cors);
 
       const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
       const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
@@ -298,56 +334,56 @@ Deno.serve(async (req) => {
         user_id: targetUser.id, username: targetUser.username, reason, banned_by: user.id, expires_at: expiresAt, is_active: true,
       });
 
-      if (error) return json({ success: false, error: "Erreur de bannissement" }, 500);
-      return json({ success: true });
+      if (error) return json({ success: false, error: "Erreur de bannissement" }, 500, cors);
+      return json({ success: true }, 200, cors);
     }
 
     if (action === "unban_user") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const banId = body.ban_id;
-      if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400);
+      if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400, cors);
 
       const { error } = await supabase.from("chat_bans").update({ is_active: false }).eq("id", banId);
-      if (error) return json({ success: false, error: "Erreur" }, 500);
-      return json({ success: true });
+      if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+      return json({ success: true }, 200, cors);
     }
 
     if (action === "get_bans") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const { data: bans } = await supabase.from("chat_bans").select("*").order("banned_at", { ascending: false }).limit(50);
-      return json({ success: true, bans: bans || [] });
+      return json({ success: true, bans: bans || [] }, 200, cors);
     }
 
     if (action === "bulk_delete_messages") {
       const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401);
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403);
+      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const mode = body.mode;
       if (mode === "all") {
         const { data: deleted } = await supabase.from("group_messages").delete().neq("id", "00000000-0000-0000-0000-000000000000").select("id");
-        return json({ success: true, deleted_count: deleted?.length || 0 });
+        return json({ success: true, deleted_count: deleted?.length || 0 }, 200, cors);
       }
 
       if (mode === "period") {
         const days = typeof body.days === "number" && body.days > 0 ? Math.min(body.days, 365) : 7;
         const cutoff = new Date(Date.now() - days * 86400_000).toISOString();
         const { data: deleted } = await supabase.from("group_messages").delete().lt("created_at", cutoff).select("id");
-        return json({ success: true, deleted_count: deleted?.length || 0 });
+        return json({ success: true, deleted_count: deleted?.length || 0 }, 200, cors);
       }
 
-      return json({ success: false, error: "Mode invalide" }, 400);
+      return json({ success: false, error: "Mode invalide" }, 400, cors);
     }
 
-    return json({ success: false, error: "Action inconnue" }, 400);
-  } catch { return json({ success: false, error: "Erreur interne" }, 500); }
+    return json({ success: false, error: "Action inconnue" }, 400, cors);
+  } catch { return json({ success: false, error: "Erreur interne" }, 500, cors); }
 });
