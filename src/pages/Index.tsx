@@ -13,6 +13,7 @@ import ProfileSection from "@/components/ProfileSection";
 import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
+import { useCart } from "@/hooks/useCart";
 
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
