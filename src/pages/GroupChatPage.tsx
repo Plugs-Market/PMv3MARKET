@@ -370,9 +370,9 @@ const GroupChatPage = () => {
       {contextMenu && (() => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
-        // Position: clamp within viewport
+        const isOwn = msg.user_id === user?.id;
         const menuW = 180;
-        const menuH = 96;
+        const menuH = isOwn ? (msg.message_type === "text" ? 144 : 96) : 48;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         return (
@@ -383,7 +383,18 @@ const GroupChatPage = () => {
               onClick={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
-              {msg.message_type === "text" && (
+              <button
+                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                onClick={() => {
+                  setContextMenu(null);
+                  const preview = msg.message_type === "image" ? "📷 Image" : msg.content.substring(0, 100);
+                  setReplyTo({ id: msg.id, username: msg.username, content: preview });
+                }}
+              >
+                <Reply size={16} className="text-primary" />
+                Répondre
+              </button>
+              {isOwn && msg.message_type === "text" && (
                 <button
                   className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                   onClick={() => handleEditStart(msg)}
@@ -392,13 +403,15 @@ const GroupChatPage = () => {
                   Modifier
                 </button>
               )}
-              <button
-                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
-                onClick={() => handleDeleteOwn(msg.id)}
-              >
-                <Trash2 size={16} />
-                Supprimer
-              </button>
+              {isOwn && (
+                <button
+                  className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                  onClick={() => handleDeleteOwn(msg.id)}
+                >
+                  <Trash2 size={16} />
+                  Supprimer
+                </button>
+              )}
             </div>
           </div>
         );
