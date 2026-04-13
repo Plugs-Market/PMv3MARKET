@@ -24,6 +24,7 @@ const Index = () => {
   const initialOrders = searchParams.get("orders") === "1";
   const { user, savePreferredMenu } = useAuth();
   const navigate = useNavigate();
+  const { count: cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "__all__");
