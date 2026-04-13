@@ -143,6 +143,30 @@ const GroupChatPage = () => {
     });
   };
 
+  const handleAdminDelete = async (messageId: string) => {
+    setContextMenu(null);
+    const token = localStorage.getItem("plugs_market_token");
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    await supabase.functions.invoke("group-chat", {
+      body: { action: "delete_message", session_token: token, message_id: messageId },
+    });
+  };
+
+  const handleAdminBan = async (msg: ChatMessage) => {
+    setContextMenu(null);
+    const reason = prompt("Raison du bannissement (optionnel) :");
+    if (reason === null) return;
+    const token = localStorage.getItem("plugs_market_token");
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "ban_user", session_token: token, username: msg.username, reason: reason || "" },
+    });
+    if (data?.success) {
+      alert(`${msg.username} a été banni du tchat.`);
+    } else {
+      alert(data?.error || "Erreur lors du bannissement");
+    }
+  };
+
   const handleEditStart = (msg: ChatMessage) => {
     setContextMenu(null);
     if (msg.message_type !== "text") return;
@@ -383,8 +407,13 @@ const GroupChatPage = () => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
         const isOwn = msg.user_id === user?.id;
+        const isAdmin = user?.grade === "Admin";
         const menuW = 180;
-        const menuH = isOwn ? (msg.message_type === "text" ? 144 : 96) : 48;
+        let itemCount = 1; // Reply always
+        if (isOwn && msg.message_type === "text") itemCount++; // Edit
+        if (isOwn) itemCount++; // Delete own
+        if (!isOwn && isAdmin) itemCount += 2; // Admin delete + ban
+        const menuH = itemCount * 48;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         return (
@@ -423,6 +452,24 @@ const GroupChatPage = () => {
                   <Trash2 size={16} />
                   Supprimer
                 </button>
+              )}
+              {!isOwn && isAdmin && (
+                <>
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                    onClick={() => handleAdminDelete(msg.id)}
+                  >
+                    <Trash2 size={16} />
+                    Supprimer (Admin)
+                  </button>
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                    onClick={() => handleAdminBan(msg)}
+                  >
+                    <Shield size={16} />
+                    Bannir l'utilisateur
+                  </button>
+                </>
               )}
             </div>
           </div>
