@@ -233,13 +233,19 @@ const GroupChatPage = () => {
     const optimistic: ChatMessage = {
       id: "temp-" + Date.now(), user_id: user.id, username: user.username,
       content: text, message_type: "text", created_at: new Date().toISOString(),
+      reply_to_id: replyTo?.id || null,
+      reply_to_username: replyTo?.username || null,
+      reply_to_content: replyTo?.content || null,
     };
     setMessages((prev) => [...prev, optimistic]);
     scrollToBottom();
 
+    const currentReply = replyTo;
+    setReplyTo(null);
+
     const token = localStorage.getItem("plugs_market_token");
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "send_message", session_token: token, content: text },
+      body: { action: "send_message", session_token: token, content: text, reply_to_id: currentReply?.id || undefined },
     });
 
     if (data?.success) {
