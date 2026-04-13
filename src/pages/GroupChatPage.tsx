@@ -460,14 +460,14 @@ const GroupChatPage = () => {
                     onClick={() => handleAdminDelete(msg.id)}
                   >
                     <Trash2 size={16} />
-                    Supprimer (Admin)
+                    Supprimer
                   </button>
                   <button
                     className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
                     onClick={() => handleAdminBan(msg)}
                   >
                     <Shield size={16} />
-                    Bannir l'utilisateur
+                    Bannir
                   </button>
                 </>
               )}
