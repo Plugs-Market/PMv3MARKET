@@ -72,8 +72,9 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         {product.variants.length > 0 && (
           <div className="space-y-1">
             {product.variants.slice(0, 2).map((v, i) => (
-              <button key={i} onClick={goToProduct} className="w-full py-1 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
-                {v.label} — {v.price.toFixed(2)} €
+              <button key={i} onClick={goToProduct} className="w-full py-1 px-3 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors flex items-center justify-between gap-1">
+                <span className="truncate text-left">{v.label}</span>
+                <span className="shrink-0">{v.price.toFixed(2)} €</span>
               </button>
             ))}
             {product.variants.length > 2 && (
