@@ -14,20 +14,21 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
 interface ProductCardProps {
   product: DBProduct;
   index: number;
+  compact?: boolean;
 }
 
-const ProductCard = ({ product, index }: ProductCardProps) => {
+const ProductCard = ({ product, index, compact }: ProductCardProps) => {
   const navigate = useNavigate();
 
   const goToProduct = () => navigate(`/product/${product.id}`);
 
   return (
     <div
-      className="card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 flex flex-row sm:flex-col"
+      className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div
-        className="relative w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square overflow-hidden cursor-pointer"
+        className={`relative overflow-hidden cursor-pointer ${compact ? "w-full aspect-square" : "w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square"}`}
         onClick={goToProduct}
       >
         {product.image_url ? (

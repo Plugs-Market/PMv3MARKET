@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { LayoutGrid, List } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
@@ -30,6 +31,9 @@ const Index = () => {
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
+    return (localStorage.getItem("product_view_mode") as "list" | "grid") || "list";
+  });
 
   // Clear query params after reading them
   useEffect(() => {
@@ -126,6 +130,17 @@ const Index = () => {
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
                   Produits
                 </h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const next = viewMode === "list" ? "grid" : "list";
+                      setViewMode(next);
+                      localStorage.setItem("product_view_mode", next);
+                    }}
+                    className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {viewMode === "list" ? <LayoutGrid size={18} /> : <List size={18} />}
+                  </button>
                 <FiltersPopup
                   open={showFilters}
                   onOpenChange={setShowFilters}
@@ -147,14 +162,15 @@ const Index = () => {
                   resultCount={filteredProducts.length}
                   hasActiveFilters={!!effectiveCategoryId || !!selectedSubcategoryId || sortBy !== "default"}
                 />
+                </div>
               </div>
 
               {loading ? (
                 <p className="text-muted-foreground text-center py-12">Chargement...</p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"}>
                   {filteredProducts.map((product, i) => (
-                    <ProductCard key={product.id} product={product} index={i} />
+                    <ProductCard key={product.id} product={product} index={i} compact={viewMode === "grid"} />
                   ))}
                 </div>
               )}
