@@ -15,6 +15,9 @@ interface ChatMessage {
   content: string;
   message_type: string;
   created_at: string;
+  reply_to_id?: string | null;
+  reply_to_username?: string | null;
+  reply_to_content?: string | null;
 }
 
 const CACHE_KEY = "site_settings_cache";
