@@ -27,10 +27,16 @@ function applyTemplate(template: string, vars: Record<string, string | number | 
   return out;
 }
 
+export interface NotifyAdminButton {
+  text: string;
+  url: string;
+}
+
 export async function notifyAdmin(
   supabase: ReturnType<typeof createClient>,
   eventKey: string,
   vars: Record<string, string | number | null | undefined>,
+  miniAppButton?: NotifyAdminButton,
 ): Promise<void> {
   try {
     const { data: notif } = await supabase
