@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyAdmin } from "../_shared/notify-admin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -261,6 +262,36 @@ Deno.serve(async (req) => {
         });
 
       if (insertError) return json({ error: insertError.message }, 500);
+
+      // Notify admin via Telegram (fire-and-forget)
+      try {
+        const { data: prod } = await supabase
+          .from("products")
+          .select("name")
+          .eq("id", product_id)
+          .maybeSingle();
+        const { data: u } = await supabase
+          .from("app_users")
+          .select("username")
+          .eq("id", session.user_id)
+          .maybeSingle();
+        const productName = prod?.name ? await decryptAES(prod.name) : "Produit";
+        const displayName = is_anonymous ? "Anonyme" : (u?.username || "Utilisateur");
+        notifyAdmin(
+          supabase,
+          "review_created",
+          {
+            username: displayName,
+            product_name: productName,
+            rating: Math.round(rating),
+            message_preview: comment.trim().slice(0, 200),
+          },
+          {
+            text: "⭐ Voir les avis",
+            url: `https://v2.plugs-market.fr/?admin=reviews&product=${product_id}`,
+          },
+        );
+      } catch {}
 
       return json({ success: true });
     }
