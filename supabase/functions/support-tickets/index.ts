@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyAdmin } from "../_shared/notify-admin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -331,12 +332,24 @@ Deno.serve(async (req) => {
       if (isAdmin && ticket.status === "open") {
         await supabase.from("support_tickets").update({ status: "replied", updated_at: new Date().toISOString() }).eq("id", ticket_id);
       }
-      // If user sends message, set back to open
+      // If user sends message, set back to open + notify admin via Telegram
       if (!isAdmin && ticket.status === "replied") {
         await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket_id);
       }
+      if (!isAdmin) {
+        // Fire-and-forget admin notification
+        const preview = content.trim().slice(0, 200);
+        notifyAdmin(supabase, "ticket_user_reply", {
+          username: user.username,
+          ticket_id: ticket_id,
+          order_id: (await supabase.from("support_tickets").select("order_id").eq("id", ticket_id).maybeSingle()).data?.order_id || "",
+          message_preview: preview,
+        });
+      }
 
-      return json({ success: true });
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // === ADMIN: List all tickets ===
