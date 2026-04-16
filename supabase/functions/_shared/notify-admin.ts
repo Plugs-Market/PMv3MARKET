@@ -69,15 +69,22 @@ export async function notifyAdmin(
     const botToken = await decryptToken(cfg.bot_token_encrypted);
     const text = applyTemplate(notif.message_template, vars);
 
+    const body: Record<string, unknown> = {
+      chat_id: admin.telegram_id,
+      text,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    };
+    if (miniAppButton?.text && miniAppButton?.url) {
+      body.reply_markup = {
+        inline_keyboard: [[{ text: miniAppButton.text, web_app: { url: miniAppButton.url } }]],
+      };
+    }
+
     await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: admin.telegram_id,
-        text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     console.error("notifyAdmin error:", err);
