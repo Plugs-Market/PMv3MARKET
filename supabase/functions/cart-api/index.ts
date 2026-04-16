@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyAdmin } from "../_shared/notify-admin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -538,6 +539,22 @@ Deno.serve(async (req) => {
 
       // Clear cart
       await supabase.from("cart_items").delete().eq("user_id", user.id);
+
+      // Notify admin via Telegram (fire-and-forget)
+      notifyAdmin(
+        supabase,
+        "order_created",
+        {
+          username: user.username,
+          order_id: order.id,
+          total: total.toFixed(2),
+          items_count: cartItems.length,
+        },
+        {
+          text: "📦 Voir la commande",
+          url: `https://v2.plugs-market.fr/?admin=orders&order=${order.id}`,
+        },
+      );
 
       // Fire webhook event (non-blocking)
       try {
