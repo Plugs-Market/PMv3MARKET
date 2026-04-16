@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status"];
+    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
@@ -992,8 +992,77 @@ Deno.serve(async (req) => {
       );
     }
 
-    return new Response(
-      JSON.stringify({ error: "Action inconnue" }),
+    // === Get currently linked admin telegram_id ===
+    if (action === "get_admin_telegram_id") {
+      const { data: adminRow } = await supabase
+        .from("app_users")
+        .select("telegram_id, username")
+        .eq("grade", "Admin")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      return new Response(
+        JSON.stringify({
+          success: true,
+          telegram_id: adminRow?.telegram_id ?? null,
+          admin_username: adminRow?.username ?? null,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // === Set admin telegram_id manually (lié au compte Admin principal) ===
+    if (action === "set_admin_telegram_id") {
+      const raw = body.telegram_id;
+      let tgId: number | null = null;
+      if (raw === null || raw === "" || raw === undefined) {
+        tgId = null;
+      } else {
+        const n = typeof raw === "number" ? raw : parseInt(String(raw).trim(), 10);
+        if (!Number.isFinite(n) || n <= 0 || n > 9_999_999_999_999) {
+          return new Response(
+            JSON.stringify({ error: "Telegram ID invalide" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        tgId = n;
+      }
+
+      // Trouver le compte Admin principal (le plus ancien)
+      const { data: adminRow } = await supabase
+        .from("app_users")
+        .select("id")
+        .eq("grade", "Admin")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (!adminRow?.id) {
+        return new Response(
+          JSON.stringify({ error: "Aucun compte Admin trouvé" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ telegram_id: tgId, updated_at: new Date().toISOString() })
+        .eq("id", adminRow.id);
+
+      if (error) {
+        return new Response(
+          JSON.stringify({ error: "Erreur sauvegarde" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, telegram_id: tgId }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {

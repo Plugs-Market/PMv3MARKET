@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle, Send, Bot, BookOpen } from "lucide-react";
+import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle, Send, Bot, BookOpen, UserCircle2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,9 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [adminTelegramId, setAdminTelegramId] = useState<string>("");
+  const [adminUsername, setAdminUsername] = useState<string>("");
+  const [savingAdminId, setSavingAdminId] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   useEffect(() => {
@@ -26,15 +29,24 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
 
   const loadConfig = async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
-        body: { action: "get_config", session_token: sessionToken },
-      });
-      if (data?.config) {
-        if (data.config.bot_username) {
-          setBotInfo({ username: data.config.bot_username, first_name: data.config.bot_name || "" });
-          setIsConnected(data.config.is_connected);
+      const [cfgRes, adminRes] = await Promise.all([
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "get_config", session_token: sessionToken },
+        }),
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "get_admin_telegram_id", session_token: sessionToken },
+        }),
+      ]);
+      if (cfgRes.data?.config) {
+        if (cfgRes.data.config.bot_username) {
+          setBotInfo({ username: cfgRes.data.config.bot_username, first_name: cfgRes.data.config.bot_name || "" });
+          setIsConnected(cfgRes.data.config.is_connected);
         }
-        if (data.config.bot_token_masked) setBotToken(data.config.bot_token_masked);
+        if (cfgRes.data.config.bot_token_masked) setBotToken(cfgRes.data.config.bot_token_masked);
+      }
+      if (adminRes.data?.success) {
+        setAdminTelegramId(adminRes.data.telegram_id ? String(adminRes.data.telegram_id) : "");
+        setAdminUsername(adminRes.data.admin_username || "");
       }
     } catch {}
   };
@@ -85,6 +97,33 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
       toast.success("Le bot fonctionne correctement !");
     } catch { toast.error("Erreur de test"); }
     finally { setTestLoading(false); }
+  };
+
+  const handleSaveAdminTelegramId = async () => {
+    const trimmed = adminTelegramId.trim();
+    if (trimmed && !/^\d{4,15}$/.test(trimmed)) {
+      toast.error("Telegram ID invalide (chiffres uniquement)");
+      return;
+    }
+    setSavingAdminId(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: {
+          action: "set_admin_telegram_id",
+          session_token: sessionToken,
+          telegram_id: trimmed === "" ? null : Number(trimmed),
+        },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur sauvegarde");
+        return;
+      }
+      toast.success(trimmed ? "Telegram ID admin lié ✅" : "Liaison supprimée");
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setSavingAdminId(false);
+    }
   };
 
   return (
@@ -143,6 +182,42 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
         </CardContent>
       </Card>
 
+      {/* Admin Telegram ID */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCircle2 size={16} />
+            Telegram ID admin
+          </CardTitle>
+          <CardDescription>
+            Lie le compte admin {adminUsername ? <b>{adminUsername}</b> : "principal"} à votre compte Telegram personnel pour recevoir les notifications du bot.{" "}
+            Récupérez votre ID via <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@userinfobot</a>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="admin-tg-id">Votre Telegram ID</Label>
+            <Input
+              id="admin-tg-id"
+              type="text"
+              inputMode="numeric"
+              placeholder="123456789"
+              value={adminTelegramId}
+              onChange={(e) => setAdminTelegramId(e.target.value.replace(/[^\d]/g, ""))}
+              className="font-mono text-sm"
+              disabled={isReadOnly}
+              maxLength={15}
+            />
+          </div>
+          {!isReadOnly && (
+            <Button onClick={handleSaveAdminTelegramId} disabled={savingAdminId} className="w-full">
+              {savingAdminId ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              {adminTelegramId.trim() ? "Lier mon compte" : "Supprimer la liaison"}
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Actions */}
       <Card className="mb-4 bg-card card-neon-border">
         <CardHeader className="pb-3">
@@ -179,6 +254,7 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
             <li>Suivez les instructions pour créer votre bot</li>
             <li>Copiez le token fourni et collez-le dans la section Configuration</li>
             <li>Cliquez sur "Connecter" pour lier le bot</li>
+            <li>Récupérez votre Telegram ID via <span className="text-primary">@userinfobot</span> et collez-le dans "Telegram ID admin" pour recevoir les notifications</li>
           </ol>
         </CardContent>
       </Card>
