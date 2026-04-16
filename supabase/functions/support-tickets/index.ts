@@ -339,12 +339,21 @@ Deno.serve(async (req) => {
       if (!isAdmin) {
         // Fire-and-forget admin notification
         const preview = content.trim().slice(0, 200);
-        notifyAdmin(supabase, "ticket_user_reply", {
-          username: user.username,
-          ticket_id: ticket_id,
-          order_id: (await supabase.from("support_tickets").select("order_id").eq("id", ticket_id).maybeSingle()).data?.order_id || "",
-          message_preview: preview,
-        });
+        const orderId = (await supabase.from("support_tickets").select("order_id").eq("id", ticket_id).maybeSingle()).data?.order_id || "";
+        notifyAdmin(
+          supabase,
+          "ticket_user_reply",
+          {
+            username: user.username,
+            ticket_id: ticket_id,
+            order_id: orderId,
+            message_preview: preview,
+          },
+          {
+            text: "🎫 Ouvrir le ticket",
+            url: `https://v2.plugs-market.fr/?admin=tickets&ticket=${ticket_id}`,
+          },
+        );
       }
 
       return json({ success: true });
