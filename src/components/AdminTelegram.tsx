@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2 } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
@@ -7,6 +7,7 @@ import AdminTelegramWelcome from "@/components/AdminTelegramWelcome";
 import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
 import AdminTelegramGroups from "@/components/AdminTelegramGroups";
+import AdminTelegramNotifications from "@/components/AdminTelegramNotifications";
 
 interface AdminTelegramProps {
   onBack: () => void;
@@ -23,6 +24,7 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
     { id: "groups", label: "Canaux / Groupes", description: "Groupes et canaux du bot", icon: Users2, onClick: () => setActiveSection("groups") },
     { id: "announce", label: "Annonces", description: "Envoyer des messages groupés", icon: Megaphone, onClick: () => setActiveSection("announce") },
     { id: "welcome", label: "Message d'accueil", description: "Personnaliser le message de bienvenue", icon: MessageSquare, onClick: () => setActiveSection("welcome") },
+    { id: "notifications", label: "Notifications Bot", description: "Notifs admin envoyées par le bot", icon: Bell, onClick: () => setActiveSection("notifications") },
   ];
 
   // Filter widgets based on read-only
@@ -43,6 +45,9 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   }
   if (activeSection === "announce") {
     return <AdminTelegramAnnounce onBack={goHome} />;
+  }
+  if (activeSection === "notifications") {
+    return <AdminTelegramNotifications onBack={goHome} isReadOnly={isReadOnly} />;
   }
   if (activeSection === "welcome") {
     return (

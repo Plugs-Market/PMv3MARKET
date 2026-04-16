@@ -1128,6 +1128,39 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_admin_notifications: {
+        Row: {
+          created_at: string
+          description: string
+          event_key: string
+          id: string
+          is_enabled: boolean
+          label: string
+          message_template: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          event_key: string
+          id?: string
+          is_enabled?: boolean
+          label: string
+          message_template?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          event_key?: string
+          id?: string
+          is_enabled?: boolean
+          label?: string
+          message_template?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_captcha: {
         Row: {
           chat_id: number
