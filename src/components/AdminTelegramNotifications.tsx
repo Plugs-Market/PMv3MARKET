@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, Bell, RefreshCw, Save, Send, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface AdminNotification {
+  id: string;
+  event_key: string;
+  label: string;
+  description: string;
+  message_template: string;
+  is_enabled: boolean;
+}
+
+interface LinkStatus {
+  linked: boolean;
+  admin_username: string | null;
+  bot_username: string | null;
+  bot_connected: boolean;
+}
+
+const AdminTelegramNotifications = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+  const [items, setItems] = useState<AdminNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [link, setLink] = useState<LinkStatus | null>(null);
+  const sessionToken = localStorage.getItem("plugs_market_token");
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [notifsRes, linkRes] = await Promise.all([
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "list_admin_notifications", session_token: sessionToken },
+        }),
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "get_admin_link_status", session_token: sessionToken },
+        }),
+      ]);
+      if (notifsRes.data?.notifications) setItems(notifsRes.data.notifications);
+      if (linkRes.data?.success) setLink(linkRes.data);
+    } catch {
+      toast.error("Erreur de chargement");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const updateLocal = (id: string, patch: Partial<AdminNotification>) => {
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+  };
+
+  const save = async (n: AdminNotification) => {
+    setSavingId(n.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: {
+          action: "update_admin_notification",
+          session_token: sessionToken,
+          id: n.id,
+          message_template: n.message_template,
+          is_enabled: n.is_enabled,
+        },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur sauvegarde");
+        return;
+      }
+      toast.success("Notification sauvegardée");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const sendTest = async (n: AdminNotification) => {
+    setTestingId(n.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "test_admin_notification", session_token: sessionToken, id: n.id },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Échec du test");
+        return;
+      }
+      toast.success("Message test envoyé sur Telegram ✅");
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Bell className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Notifications Bot</h2>
+      </div>
+
+      {/* Status admin link */}
+      {link && (
+        <Card className={`bg-card card-neon-border mb-4 ${link.linked ? "" : "border-destructive/40"}`}>
+          <CardContent className="py-3 flex items-start gap-3">
+            {link.linked ? (
+              <CheckCircle2 className="text-primary shrink-0 mt-0.5" size={18} />
+            ) : (
+              <AlertTriangle className="text-destructive shrink-0 mt-0.5" size={18} />
+            )}
+            <div className="text-xs space-y-1">
+              {link.linked ? (
+                <p>
+                  Compte admin <b>{link.admin_username}</b> lié au bot Telegram. Les notifications seront envoyées en privé.
+                </p>
+              ) : (
+                <>
+                  <p className="font-semibold text-destructive">Aucun admin lié au bot.</p>
+                  <p className="text-muted-foreground">
+                    Ouvrez {link.bot_username ? <span className="font-mono">@{link.bot_username}</span> : "votre bot"} sur Telegram et envoyez <span className="font-mono">/start</span> depuis le compte admin pour activer les notifications.
+                  </p>
+                </>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {loading ? (
+        <Card className="bg-card card-neon-border">
+          <CardContent className="py-8 text-center text-muted-foreground">
+            <RefreshCw size={20} className="animate-spin mx-auto mb-2" />
+            Chargement...
+          </CardContent>
+        </Card>
+      ) : items.length === 0 ? (
+        <Card className="bg-card card-neon-border">
+          <CardContent className="py-8 text-center text-muted-foreground text-sm">
+            Aucune notification configurée
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {items.map((n) => (
+            <Card key={n.id} className="bg-card card-neon-border">
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-base">{n.label}</CardTitle>
+                    <CardDescription className="text-xs mt-1">{n.description}</CardDescription>
+                  </div>
+                  <Switch
+                    checked={n.is_enabled}
+                    onCheckedChange={(v) => updateLocal(n.id, { is_enabled: v })}
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Modèle du message</Label>
+                  <Textarea
+                    value={n.message_template}
+                    onChange={(e) => updateLocal(n.id, { message_template: e.target.value })}
+                    className="text-xs min-h-[120px] font-mono"
+                    disabled={isReadOnly}
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Variables disponibles : <span className="font-mono">{`{username}`}</span>{" "}
+                    <span className="font-mono">{`{ticket_id}`}</span>{" "}
+                    <span className="font-mono">{`{order_id}`}</span>{" "}
+                    <span className="font-mono">{`{message_preview}`}</span>. HTML : &lt;b&gt;, &lt;i&gt;, &lt;code&gt;.
+                  </p>
+                </div>
+                {!isReadOnly && (
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => save(n)}
+                      disabled={savingId === n.id}
+                      className="flex-1"
+                      size="sm"
+                    >
+                      {savingId === n.id ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+                      Sauvegarder
+                    </Button>
+                    <Button
+                      onClick={() => sendTest(n)}
+                      disabled={testingId === n.id || !link?.linked}
+                      variant="outline"
+                      size="sm"
+                    >
+                      {testingId === n.id ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
+                      Test
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminTelegramNotifications;
