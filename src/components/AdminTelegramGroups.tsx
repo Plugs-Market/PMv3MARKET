@@ -116,7 +116,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
   const inactiveGroups = groups.filter(g => g.bot_status === "left" || g.bot_status === "kicked");
 
   if (selectedGroup) {
-    return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} />;
+    return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} isReadOnly={isReadOnly} />;
   }
 
   return (
