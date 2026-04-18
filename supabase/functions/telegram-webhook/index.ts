@@ -306,6 +306,101 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // Handle callback_query (inline button presses) - used for "Verify subscription"
+    if (update?.callback_query) {
+      const cq = update.callback_query;
+      const data = cq.data || "";
+      const cbChatId = cq.message?.chat?.id;
+      const cbFrom = cq.from || {};
+
+      const supabaseCb = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      );
+
+      const { data: cbCfg } = await supabaseCb
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (cbCfg?.bot_token_encrypted && cbChatId) {
+        const tk = await decrypt(cbCfg.bot_token_encrypted);
+        const tgB = `https://api.telegram.org/bot${tk}`;
+
+        if (data === "verify_subscription") {
+          const { data: w } = await supabaseCb
+            .from("telegram_welcome")
+            .select("*")
+            .eq("id", 1)
+            .maybeSingle();
+
+          const targetId = w?.subscription_chat_id;
+          if (!targetId) {
+            await fetch(`${tgB}/answerCallbackQuery`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ callback_query_id: cq.id, text: "Configuration manquante." }),
+            });
+            return new Response("OK", { status: 200 });
+          }
+
+          // Check membership
+          const memberRes = await fetch(`${tgB}/getChatMember`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: targetId, user_id: cbFrom.id }),
+          });
+          const memberData = await memberRes.json();
+          const status = memberData?.result?.status;
+          const isMember = memberData.ok && ["creator", "administrator", "member", "restricted"].includes(status);
+
+          if (isMember) {
+            // Persist validation
+            await supabaseCb.from("telegram_subscription_validations").upsert(
+              { chat_id: cbChatId, target_chat_id: targetId, validated_at: new Date().toISOString() },
+              { onConflict: "chat_id,target_chat_id" }
+            );
+
+            // Delete the invitation message
+            try {
+              await fetch(`${tgB}/deleteMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: cbChatId, message_id: cq.message.message_id }),
+              });
+            } catch { /* ignore */ }
+
+            await fetch(`${tgB}/answerCallbackQuery`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ callback_query_id: cq.id, text: "✅ Abonnement vérifié !" }),
+            });
+
+            // Send welcome
+            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w);
+          } else {
+            await fetch(`${tgB}/answerCallbackQuery`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                callback_query_id: cq.id,
+                text: w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.",
+                show_alert: true,
+              }),
+            });
+          }
+        } else {
+          await fetch(`${tgB}/answerCallbackQuery`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ callback_query_id: cq.id }),
+          });
+        }
+      }
+      return new Response("OK", { status: 200 });
+    }
+
     // Handle my_chat_member updates (bot added/removed from groups/channels)
     if (update?.my_chat_member) {
       const mcm = update.my_chat_member;
@@ -486,10 +581,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Get welcome config (including captcha settings)
+    // Get welcome config (including captcha + subscription settings)
     const { data: welcome } = await supabase
       .from("telegram_welcome")
-      .select("image_url, message_text, buttons, captcha_enabled, captcha_message")
+      .select("*")
       .eq("id", 1)
       .maybeSingle();
 
@@ -664,6 +759,89 @@ Deno.serve(async (req) => {
 });
 
 async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any) {
+  // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
+  if (welcome?.subscription_enabled && welcome?.subscription_chat_id) {
+    const supa = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+    const targetId = Number(welcome.subscription_chat_id);
+
+    // Always re-verify membership at /start
+    let isMember = false;
+    try {
+      const memberRes = await fetch(`${tgBase}/getChatMember`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: targetId, user_id: from.id }),
+      });
+      const md = await memberRes.json();
+      const status = md?.result?.status;
+      isMember = md.ok && ["creator", "administrator", "member", "restricted"].includes(status);
+    } catch (e) {
+      console.error("getChatMember error:", e);
+    }
+
+    if (!isMember) {
+      // Get a fresh invite link
+      let inviteLink: string | null = null;
+      try {
+        const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: targetId }),
+        });
+        const linkData = await linkRes.json();
+        if (linkData.ok) inviteLink = linkData.result;
+      } catch (e) {
+        console.error("exportChatInviteLink error:", e);
+      }
+
+      // Fallback: try getChat to retrieve existing invite_link / username
+      if (!inviteLink) {
+        try {
+          const chatRes = await fetch(`${tgBase}/getChat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: targetId }),
+          });
+          const chatData = await chatRes.json();
+          if (chatData.ok) {
+            inviteLink = chatData.result.invite_link
+              || (chatData.result.username ? `https://t.me/${chatData.result.username}` : null);
+          }
+        } catch { /* ignore */ }
+      }
+
+      const inviteText = replaceTemplateTags(welcome.subscription_invite_text || "Merci de rejoindre notre canal puis de cliquer sur Vérifier.", from);
+      const joinLabel = welcome.subscription_join_button || "📢 Rejoindre";
+      const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
+
+      const keyboard: any[] = [];
+      if (inviteLink) keyboard.push([{ text: joinLabel, url: inviteLink }]);
+      keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
+
+      await fetch(`${tgBase}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: inviteText,
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: keyboard },
+        }),
+      });
+      return;
+    }
+    // user is member -> persist validation and proceed
+    try {
+      await supa.from("telegram_subscription_validations").upsert(
+        { chat_id: chatId, target_chat_id: targetId, validated_at: new Date().toISOString() },
+        { onConflict: "chat_id,target_chat_id" }
+      );
+    } catch { /* ignore */ }
+  }
+
   let text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
   const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string }>) || [];

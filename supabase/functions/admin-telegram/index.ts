@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id", "get_archive_status", "list_archived_messages"];
+    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "list_admin_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id", "get_archive_status", "list_archived_messages"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(
@@ -227,12 +227,52 @@ Deno.serve(async (req) => {
     if (action === "get_welcome") {
       const { data: welcome } = await supabase
         .from("telegram_welcome")
-        .select("image_url, message_text, buttons, captcha_enabled, captcha_message")
+        .select("*")
         .eq("id", 1)
         .maybeSingle();
 
       return new Response(
         JSON.stringify({ success: true, welcome: welcome || { image_url: null, message_text: "Bienvenue ! 👋", buttons: [], captcha_enabled: false, captcha_message: "Entrez le code : {captcha}" } }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "list_admin_groups") {
+      // Return groups/channels where the bot is administrator (with fresh status check)
+      const { data: groups } = await supabase
+        .from("telegram_groups")
+        .select("chat_id, chat_type, title, username, bot_status")
+        .order("last_seen_at", { ascending: false });
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      let admin: any[] = [];
+      if (cfg?.bot_token_encrypted) {
+        const tk = await decrypt(cfg.bot_token_encrypted);
+        const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then(r => r.json()).catch(() => null);
+        const botId = me?.result?.id;
+        for (const g of groups || []) {
+          if (!botId) break;
+          try {
+            const r = await fetch(`https://api.telegram.org/bot${tk}/getChatMember`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: g.chat_id, user_id: botId }),
+            });
+            const d = await r.json();
+            if (d.ok && d.result?.status === "administrator") {
+              admin.push({ ...g, bot_status: "administrator" });
+            }
+          } catch { /* skip */ }
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, groups: admin }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -275,6 +315,28 @@ Deno.serve(async (req) => {
       }
       if (body.captcha_message !== undefined) {
         updateData.captcha_message = body.captcha_message || "Entrez le code : {captcha}";
+      }
+      // Subscription gate fields
+      if (body.subscription_enabled !== undefined) {
+        updateData.subscription_enabled = body.subscription_enabled === true || body.subscription_enabled === "true";
+      }
+      if (body.subscription_chat_id !== undefined) {
+        updateData.subscription_chat_id = body.subscription_chat_id ? Number(body.subscription_chat_id) : null;
+      }
+      if (body.subscription_chat_title !== undefined) {
+        updateData.subscription_chat_title = body.subscription_chat_title || null;
+      }
+      if (body.subscription_invite_text !== undefined && body.subscription_invite_text) {
+        updateData.subscription_invite_text = body.subscription_invite_text;
+      }
+      if (body.subscription_join_button !== undefined && body.subscription_join_button) {
+        updateData.subscription_join_button = body.subscription_join_button;
+      }
+      if (body.subscription_verify_button !== undefined && body.subscription_verify_button) {
+        updateData.subscription_verify_button = body.subscription_verify_button;
+      }
+      if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
+        updateData.subscription_failed_message = body.subscription_failed_message;
       }
 
       const { error } = await supabase
@@ -432,7 +494,7 @@ Deno.serve(async (req) => {
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "my_chat_member"] }),
       });
       const setData = await setRes.json();
 
@@ -702,7 +764,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(

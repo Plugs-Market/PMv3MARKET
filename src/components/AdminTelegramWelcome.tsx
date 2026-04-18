@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,20 @@ interface WelcomeConfig {
   buttons: WelcomeButton[];
   captcha_enabled: boolean;
   captcha_message: string;
+  subscription_enabled: boolean;
+  subscription_chat_id: string;
+  subscription_chat_title: string;
+  subscription_invite_text: string;
+  subscription_join_button: string;
+  subscription_verify_button: string;
+  subscription_failed_message: string;
+}
+
+interface AdminGroup {
+  chat_id: number;
+  chat_type: string;
+  title: string | null;
+  username: string | null;
 }
 
 const TEMPLATE_TAGS = [
@@ -45,7 +59,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
     buttons: [],
     captcha_enabled: false,
     captcha_message: "Veuillez entrer le code affiché dans l'image : {captcha}",
+    subscription_enabled: false,
+    subscription_chat_id: "",
+    subscription_chat_title: "",
+    subscription_invite_text: "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
+    subscription_join_button: "📢 Rejoindre",
+    subscription_verify_button: "✅ Vérifier l'abonnement",
+    subscription_failed_message: "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
   });
+  const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -58,7 +81,22 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
 
   useEffect(() => {
     loadWelcome();
+    loadAdminGroups();
   }, []);
+
+  const loadAdminGroups = async () => {
+    setLoadingGroups(true);
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_admin_groups", session_token: sessionToken },
+      });
+      if (data?.groups) setAdminGroups(data.groups);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingGroups(false);
+    }
+  };
 
   const loadWelcome = async () => {
     setLoading(true);
@@ -73,6 +111,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
           buttons: (data.welcome.buttons as WelcomeButton[]) || [],
           captcha_enabled: data.welcome.captcha_enabled || false,
           captcha_message: data.welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
+          subscription_enabled: data.welcome.subscription_enabled || false,
+          subscription_chat_id: data.welcome.subscription_chat_id ? String(data.welcome.subscription_chat_id) : "",
+          subscription_chat_title: data.welcome.subscription_chat_title || "",
+          subscription_invite_text: data.welcome.subscription_invite_text || "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
+          subscription_join_button: data.welcome.subscription_join_button || "📢 Rejoindre",
+          subscription_verify_button: data.welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
+          subscription_failed_message: data.welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
@@ -99,6 +144,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
         formData.append("image_file", imageFile);
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
+        formData.append("subscription_enabled", String(config.subscription_enabled));
+        formData.append("subscription_chat_id", config.subscription_chat_id);
+        formData.append("subscription_chat_title", config.subscription_chat_title);
+        formData.append("subscription_invite_text", config.subscription_invite_text);
+        formData.append("subscription_join_button", config.subscription_join_button);
+        formData.append("subscription_verify_button", config.subscription_verify_button);
+        formData.append("subscription_failed_message", config.subscription_failed_message);
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -129,6 +181,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
             remove_image: !config.image_url && !imagePreview ? true : undefined,
             captcha_enabled: config.captcha_enabled,
             captcha_message: config.captcha_message,
+            subscription_enabled: config.subscription_enabled,
+            subscription_chat_id: config.subscription_chat_id || null,
+            subscription_chat_title: config.subscription_chat_title || null,
+            subscription_invite_text: config.subscription_invite_text,
+            subscription_join_button: config.subscription_join_button,
+            subscription_verify_button: config.subscription_verify_button,
+            subscription_failed_message: config.subscription_failed_message,
           },
         });
         if (error || data?.error) {
@@ -498,6 +557,177 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   </p>
                 </div>
               </div>
+            </>
+          )}
+
+          {/* Save */}
+          {!isReadOnly && (
+            <Button onClick={handleSave} disabled={saving} className="w-full">
+              {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              Sauvegarder
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Subscription gate Card */}
+      <Card className="bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck size={18} className="text-primary" />
+            Vérification d'abonnement
+          </CardTitle>
+          <CardDescription>
+            Obligez les utilisateurs à rejoindre un canal/groupe avant de recevoir le message d'accueil
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Toggle */}
+          <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background/50">
+            <div className="space-y-0.5">
+              <Label className="text-sm font-medium">Activer la vérification</Label>
+              <p className="text-xs text-muted-foreground">
+                Le bot envoie un message d'invitation puis vérifie l'abonnement
+              </p>
+            </div>
+            <Switch
+              checked={config.subscription_enabled}
+              onCheckedChange={(checked) =>
+                setConfig((prev) => ({ ...prev, subscription_enabled: checked }))
+              }
+              disabled={isReadOnly}
+            />
+          </div>
+
+          {config.subscription_enabled && (
+            <>
+              {/* Channel/group selector */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Users size={14} />
+                  Canal / Groupe cible
+                </Label>
+                {loadingGroups ? (
+                  <p className="text-xs text-muted-foreground flex items-center gap-2">
+                    <RefreshCw size={12} className="animate-spin" /> Chargement...
+                  </p>
+                ) : adminGroups.length === 0 ? (
+                  <div className="p-3 rounded-md border border-dashed border-border text-xs text-muted-foreground">
+                    Aucun canal/groupe trouvé où le bot est administrateur.
+                    <br />Ajoutez le bot comme admin dans un canal/groupe puis rafraîchissez.
+                    <Button variant="outline" size="sm" onClick={loadAdminGroups} className="w-full mt-2 text-xs">
+                      <RefreshCw size={12} /> Rafraîchir
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={config.subscription_chat_id}
+                    onValueChange={(val) => {
+                      const g = adminGroups.find((x) => String(x.chat_id) === val);
+                      setConfig((prev) => ({
+                        ...prev,
+                        subscription_chat_id: val,
+                        subscription_chat_title: g?.title || g?.username || val,
+                      }));
+                    }}
+                    disabled={isReadOnly}
+                  >
+                    <SelectTrigger className="text-sm">
+                      <SelectValue placeholder="Sélectionner un canal/groupe" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {adminGroups.map((g) => (
+                        <SelectItem key={g.chat_id} value={String(g.chat_id)}>
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                              {g.chat_type}
+                            </span>
+                            {g.title || g.username || `#${g.chat_id}`}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Button variant="ghost" size="sm" onClick={loadAdminGroups} className="text-xs h-7">
+                  <RefreshCw size={12} /> Rafraîchir la liste
+                </Button>
+              </div>
+
+              {/* Invitation message */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <MessageSquare size={14} />
+                  Message d'invitation
+                </Label>
+                <Textarea
+                  value={config.subscription_invite_text}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_invite_text: e.target.value }))}
+                  className="text-sm min-h-[80px] font-mono"
+                  disabled={isReadOnly}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Balises : {"{first_name}"}, {"{username}"} • HTML autorisé
+                </p>
+              </div>
+
+              {/* Buttons labels */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Bouton "Rejoindre"</Label>
+                  <Input
+                    value={config.subscription_join_button}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_join_button: e.target.value }))}
+                    className="text-xs"
+                    disabled={isReadOnly}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Bouton "Vérifier"</Label>
+                  <Input
+                    value={config.subscription_verify_button}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
+                    className="text-xs"
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </div>
+
+              {/* Failed message */}
+              <div className="space-y-2">
+                <Label className="text-xs">Message si non rejoint</Label>
+                <Textarea
+                  value={config.subscription_failed_message}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_failed_message: e.target.value }))}
+                  className="text-xs min-h-[60px] font-mono"
+                  disabled={isReadOnly}
+                />
+              </div>
+
+              {/* Preview */}
+              <div className="space-y-2">
+                <Label className="text-xs text-muted-foreground">Aperçu</Label>
+                <div className="rounded-lg border border-border bg-[hsl(var(--muted))]/30 p-3 space-y-2">
+                  <p className="text-sm whitespace-pre-wrap">
+                    {(config.subscription_invite_text || "Rejoignez notre canal !")
+                      .replace(/\{first_name\}/g, "Jean")
+                      .replace(/\{username\}/g, "@jean_dupont")}
+                  </p>
+                  <div className="space-y-1 pt-1">
+                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                      <ExternalLink size={12} />
+                      {config.subscription_join_button}
+                    </div>
+                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
+                      {config.subscription_verify_button}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui ne sont pas (ou plus) membres du canal sélectionné. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
+              </p>
             </>
           )}
 
