@@ -581,10 +581,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Get welcome config (including captcha settings)
+    // Get welcome config (including captcha + subscription settings)
     const { data: welcome } = await supabase
       .from("telegram_welcome")
-      .select("image_url, message_text, buttons, captcha_enabled, captcha_message")
+      .select("*")
       .eq("id", 1)
       .maybeSingle();
 
