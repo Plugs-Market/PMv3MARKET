@@ -59,7 +59,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
     buttons: [],
     captcha_enabled: false,
     captcha_message: "Veuillez entrer le code affiché dans l'image : {captcha}",
+    subscription_enabled: false,
+    subscription_chat_id: "",
+    subscription_chat_title: "",
+    subscription_invite_text: "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
+    subscription_join_button: "📢 Rejoindre",
+    subscription_verify_button: "✅ Vérifier l'abonnement",
+    subscription_failed_message: "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
   });
+  const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
