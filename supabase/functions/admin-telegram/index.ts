@@ -6,6 +6,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 async function hashTokenSHA256(value: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(value);
@@ -98,7 +102,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id"];
+    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id", "get_archive_status", "list_archived_messages"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
@@ -698,7 +702,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "my_chat_member"] }),
       });
 
       return new Response(
@@ -1060,6 +1064,208 @@ Deno.serve(async (req) => {
         JSON.stringify({ success: true, telegram_id: tgId }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // ====== ARCHIVE ACTIONS ======
+
+    if (action === "get_archive_status") {
+      const { chat_id } = body;
+      if (!chat_id) {
+        return new Response(JSON.stringify({ error: "chat_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: arch } = await supabase
+        .from("telegram_chat_archives")
+        .select("is_enabled, enabled_at")
+        .eq("chat_id", chat_id)
+        .maybeSingle();
+      const { count } = await supabase
+        .from("telegram_archived_messages")
+        .select("*", { count: "exact", head: true })
+        .eq("chat_id", chat_id);
+      return new Response(JSON.stringify({
+        success: true,
+        is_enabled: arch?.is_enabled || false,
+        enabled_at: arch?.enabled_at || null,
+        message_count: count || 0,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "toggle_archive") {
+      const { chat_id, enable } = body;
+      if (!chat_id) {
+        return new Response(JSON.stringify({ error: "chat_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      await supabase.from("telegram_chat_archives").upsert({
+        chat_id,
+        is_enabled: !!enable,
+        enabled_at: new Date().toISOString(),
+      }, { onConflict: "chat_id" });
+      return new Response(JSON.stringify({ success: true, is_enabled: !!enable }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "list_archived_messages") {
+      const { chat_id, limit = 50 } = body;
+      if (!chat_id) {
+        return new Response(JSON.stringify({ error: "chat_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: rows } = await supabase
+        .from("telegram_archived_messages")
+        .select("id, telegram_message_id, message_type, encrypted_payload, encrypted_media_path, original_date")
+        .eq("chat_id", chat_id)
+        .order("original_date", { ascending: false })
+        .limit(Math.min(Number(limit) || 50, 200));
+
+      const messages = await Promise.all((rows || []).map(async (r: any) => {
+        let payload: any = {};
+        try { payload = JSON.parse(await decrypt(r.encrypted_payload)); } catch { /* */ }
+        return {
+          id: r.id,
+          telegram_message_id: r.telegram_message_id,
+          message_type: r.message_type,
+          original_date: r.original_date,
+          has_media: !!r.encrypted_media_path,
+          text: payload.text || payload.caption || null,
+          sender_name: payload.sender_name || null,
+          file_name: payload.file_name || null,
+        };
+      }));
+
+      return new Response(JSON.stringify({ success: true, messages }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "delete_archive") {
+      const { chat_id } = body;
+      if (!chat_id) {
+        return new Response(JSON.stringify({ error: "chat_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      // List + remove media files in storage
+      const { data: rows } = await supabase
+        .from("telegram_archived_messages")
+        .select("encrypted_media_path")
+        .eq("chat_id", chat_id);
+      const paths = (rows || []).map((r: any) => r.encrypted_media_path).filter(Boolean);
+      if (paths.length) {
+        await supabase.storage.from("telegram-archives").remove(paths);
+      }
+      await supabase.from("telegram_archived_messages").delete().eq("chat_id", chat_id);
+      return new Response(JSON.stringify({ success: true, removed: paths.length }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "replay_archive") {
+      const { source_chat_id, target_chat_id } = body;
+      if (!source_chat_id || !target_chat_id) {
+        return new Response(JSON.stringify({ error: "Chats manquants" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(JSON.stringify({ error: "Aucun bot configuré" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const tk = await decrypt(cfg.bot_token_encrypted);
+      const tgBase = `https://api.telegram.org/bot${tk}`;
+
+      const { data: rows } = await supabase
+        .from("telegram_archived_messages")
+        .select("*")
+        .eq("chat_id", source_chat_id)
+        .order("original_date", { ascending: true });
+
+      let sent = 0;
+      let failed = 0;
+
+      for (const r of (rows || [])) {
+        try {
+          let payload: any = {};
+          try { payload = JSON.parse(await decrypt(r.encrypted_payload)); } catch { /* */ }
+          const sender = payload.sender_name || "?";
+          const dateStr = new Date(r.original_date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+          const header = `<b>📥 ${escapeHtml(sender)}</b> <i>· ${escapeHtml(dateStr)}</i>`;
+
+          // Decrypt media if any
+          let mediaBytes: Uint8Array | null = null;
+          if (r.encrypted_media_path) {
+            const { data: blob } = await supabase.storage.from("telegram-archives").download(r.encrypted_media_path);
+            if (blob) {
+              const enc = new Uint8Array(await blob.arrayBuffer());
+              const key = await getKey();
+              const iv = enc.slice(0, 12);
+              const data = enc.slice(12);
+              const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+              mediaBytes = new Uint8Array(plain);
+            }
+          }
+
+          if (r.message_type === "text" || !mediaBytes) {
+            const text = payload.text || payload.caption || "";
+            if (!text && !mediaBytes) { failed++; continue; }
+            const fullText = `${header}\n\n${escapeHtml(text)}`.slice(0, 4000);
+            const res = await fetch(`${tgBase}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: target_chat_id, text: fullText, parse_mode: "HTML" }),
+            });
+            if (res.ok) sent++; else failed++;
+          } else {
+            // Send media (photo/video/document) via multipart
+            const endpoint = r.message_type === "photo" ? "sendPhoto"
+              : r.message_type === "video" ? "sendVideo"
+              : r.message_type === "audio" ? "sendAudio"
+              : r.message_type === "voice" ? "sendVoice"
+              : r.message_type === "sticker" ? "sendSticker"
+              : "sendDocument";
+            const fieldName = r.message_type === "photo" ? "photo"
+              : r.message_type === "video" ? "video"
+              : r.message_type === "audio" ? "audio"
+              : r.message_type === "voice" ? "voice"
+              : r.message_type === "sticker" ? "sticker"
+              : "document";
+            const fileName = payload.file_name || `file.${r.message_type === "photo" ? "jpg" : r.message_type === "video" ? "mp4" : "bin"}`;
+            const mime = payload.mime_type || (r.message_type === "photo" ? "image/jpeg" : "application/octet-stream");
+            const captionTxt = payload.caption || payload.text || "";
+            const caption = `${header}${captionTxt ? `\n\n${escapeHtml(captionTxt)}` : ""}`.slice(0, 1000);
+
+            const boundary = "----ReplayBoundary" + Date.now() + "_" + sent;
+            const enc = new TextEncoder();
+            const parts: Uint8Array[] = [];
+            parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${target_chat_id}\r\n`));
+            if (r.message_type !== "sticker") {
+              parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n${caption}\r\n`));
+              parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="parse_mode"\r\n\r\nHTML\r\n`));
+            }
+            parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${fileName}"\r\nContent-Type: ${mime}\r\n\r\n`));
+            parts.push(mediaBytes);
+            parts.push(enc.encode(`\r\n--${boundary}--\r\n`));
+            const totalLen = parts.reduce((s, p) => s + p.length, 0);
+            const bodyBytes = new Uint8Array(totalLen);
+            let offset = 0;
+            for (const p of parts) { bodyBytes.set(p, offset); offset += p.length; }
+            const res = await fetch(`${tgBase}/${endpoint}`, {
+              method: "POST",
+              headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+              body: bodyBytes,
+            });
+            if (res.ok) sent++; else { failed++; console.error("Replay media failed:", await res.text()); }
+            // For stickers, send header separately (stickers don't accept caption)
+            if (r.message_type === "sticker") {
+              await fetch(`${tgBase}/sendMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: target_chat_id, text: header, parse_mode: "HTML" }),
+              });
+            }
+          }
+          // Throttle to respect Telegram rate limits (~30 msg/s, but use 50ms gap to be safe)
+          await new Promise((r) => setTimeout(r, 80));
+        } catch (e) {
+          console.error("Replay error for message:", e);
+          failed++;
+        }
+      }
+
+      return new Response(JSON.stringify({ success: true, sent, failed, total: (rows || []).length }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     return new Response(

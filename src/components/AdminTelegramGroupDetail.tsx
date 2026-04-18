@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Crown, Shield, Users2, Radio, Globe, Hash, RefreshCw } from "lucide-react";
+import { ArrowLeft, Crown, Shield, Users2, Radio, Globe, Hash, RefreshCw, Archive, Send, Trash2, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -30,12 +33,22 @@ interface GroupAdmin {
 interface AdminTelegramGroupDetailProps {
   group: TelegramGroup;
   onBack: () => void;
+  isReadOnly?: boolean;
 }
 
-const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailProps) => {
+const AdminTelegramGroupDetail = ({ group, onBack, isReadOnly = false }: AdminTelegramGroupDetailProps) => {
   const [admins, setAdmins] = useState<GroupAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Archive state
+  const [archiveEnabled, setArchiveEnabled] = useState(false);
+  const [archiveCount, setArchiveCount] = useState(0);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [replayOpen, setReplayOpen] = useState(false);
+  const [replayTarget, setReplayTarget] = useState<string>("");
+  const [replaying, setReplaying] = useState(false);
+  const [availableTargets, setAvailableTargets] = useState<TelegramGroup[]>([]);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -57,15 +70,101 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
     }
   };
 
+  const fetchArchiveStatus = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_archive_status", session_token: sessionToken, chat_id: group.chat_id },
+      });
+      if (data?.success) {
+        setArchiveEnabled(!!data.is_enabled);
+        setArchiveCount(data.message_count || 0);
+      }
+    } catch { /* ignore */ }
+  };
+
+  const fetchTargets = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_groups", session_token: sessionToken },
+      });
+      if (data?.success) {
+        setAvailableTargets((data.groups || []).filter((g: TelegramGroup) =>
+          g.chat_id !== group.chat_id && g.bot_status !== "left" && g.bot_status !== "kicked"
+        ));
+      }
+    } catch { /* ignore */ }
+  };
+
+  const toggleArchive = async (next: boolean) => {
+    setArchiveLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "toggle_archive", session_token: sessionToken, chat_id: group.chat_id, enable: next },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      setArchiveEnabled(next);
+      toast.success(next ? "Archivage activé" : "Archivage désactivé");
+    } finally {
+      setArchiveLoading(false);
+    }
+  };
+
+  const handleReplay = async () => {
+    if (!replayTarget) return;
+    setReplaying(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: {
+          action: "replay_archive",
+          session_token: sessionToken,
+          source_chat_id: group.chat_id,
+          target_chat_id: Number(replayTarget),
+        },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors du réimport");
+        return;
+      }
+      toast.success(`${data.sent}/${data.total} messages réimportés`);
+      setReplayOpen(false);
+      setReplayTarget("");
+    } finally {
+      setReplaying(false);
+    }
+  };
+
+  const handleDeleteArchive = async () => {
+    if (!confirm("Supprimer définitivement toutes les sauvegardes de ce chat ?")) return;
+    setArchiveLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "delete_archive", session_token: sessionToken, chat_id: group.chat_id },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      toast.success("Sauvegardes supprimées");
+      setArchiveCount(0);
+    } finally {
+      setArchiveLoading(false);
+    }
+  };
+
   const handleRefresh = async () => {
     setRefreshing(true);
-    await fetchDetail();
+    await Promise.all([fetchDetail(), fetchArchiveStatus()]);
     setRefreshing(false);
     toast.success("Informations actualisées");
   };
 
   useEffect(() => {
     fetchDetail();
+    fetchArchiveStatus();
+    fetchTargets();
   }, []);
 
   const formatDate = (iso: string) =>
@@ -141,8 +240,8 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Statut du bot</span>
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-              group.bot_status === "administrator" 
-                ? "bg-primary/20 text-primary" 
+              group.bot_status === "administrator"
+                ? "bg-primary/20 text-primary"
                 : group.bot_status === "left" || group.bot_status === "kicked"
                 ? "bg-destructive/20 text-destructive"
                 : "bg-primary/20 text-primary"
@@ -164,6 +263,102 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           </div>
         </CardContent>
       </Card>
+
+      {/* Archive card */}
+      <Card className="bg-card card-neon-border mb-4">
+        <CardContent className="p-4 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <Archive size={18} className="text-primary mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">Sauvegarde chiffrée</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Capture en continu des messages (texte + médias) chiffrés AES-256-GCM sur le cloud.
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={archiveEnabled}
+              disabled={archiveLoading || isReadOnly}
+              onCheckedChange={toggleArchive}
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/50">
+            <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Database size={12} /> Messages archivés
+            </span>
+            <span className="text-sm font-bold text-primary font-mono">{archiveCount}</span>
+          </div>
+
+          {!isReadOnly && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={archiveCount === 0 || availableTargets.length === 0}
+                onClick={() => setReplayOpen(true)}
+                className="gap-1"
+              >
+                <Send size={14} /> Réimporter
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={archiveCount === 0 || archiveLoading}
+                onClick={handleDeleteArchive}
+                className="gap-1 text-destructive hover:text-destructive"
+              >
+                <Trash2 size={14} /> Supprimer
+              </Button>
+            </div>
+          )}
+
+          {archiveEnabled && (
+            <p className="text-[11px] text-muted-foreground/70 italic">
+              ℹ️ Le bot doit être présent dans le {getTypeLabel(group.chat_type).toLowerCase()} pour capturer les messages. Pour les canaux, il doit être administrateur.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Replay dialog */}
+      <Dialog open={replayOpen} onOpenChange={setReplayOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Réimporter les messages</DialogTitle>
+            <DialogDescription>
+              Republie les <strong>{archiveCount}</strong> messages sauvegardés (avec auteur et date d'origine en préfixe) dans le {getTypeLabel(group.chat_type).toLowerCase()} cible.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Cible</label>
+            <Select value={replayTarget} onValueChange={setReplayTarget}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choisir un canal/groupe..." />
+              </SelectTrigger>
+              <SelectContent>
+                {availableTargets.map((t) => (
+                  <SelectItem key={t.chat_id} value={String(t.chat_id)}>
+                    {t.title || `Chat ${t.chat_id}`} <span className="text-xs text-muted-foreground ml-1">· {getTypeLabel(t.chat_type)}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableTargets.length === 0 && (
+              <p className="text-xs text-muted-foreground">Aucun autre canal/groupe disponible.</p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setReplayOpen(false)} disabled={replaying}>Annuler</Button>
+            <Button onClick={handleReplay} disabled={!replayTarget || replaying}>
+              {replaying ? "Envoi..." : "Lancer le réimport"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Admins / Members list */}
       <div className="mb-3">

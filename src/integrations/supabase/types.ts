@@ -1161,6 +1161,39 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_archived_messages: {
+        Row: {
+          chat_id: number
+          created_at: string
+          encrypted_media_path: string | null
+          encrypted_payload: string
+          id: string
+          message_type: string
+          original_date: string
+          telegram_message_id: number
+        }
+        Insert: {
+          chat_id: number
+          created_at?: string
+          encrypted_media_path?: string | null
+          encrypted_payload: string
+          id?: string
+          message_type?: string
+          original_date: string
+          telegram_message_id: number
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          encrypted_media_path?: string | null
+          encrypted_payload?: string
+          id?: string
+          message_type?: string
+          original_date?: string
+          telegram_message_id?: number
+        }
+        Relationships: []
+      }
       telegram_captcha: {
         Row: {
           chat_id: number
@@ -1185,6 +1218,30 @@ export type Database = {
           expires_at?: string
           id?: string
           message_id?: number | null
+        }
+        Relationships: []
+      }
+      telegram_chat_archives: {
+        Row: {
+          chat_id: number
+          created_at: string
+          enabled_at: string
+          id: string
+          is_enabled: boolean
+        }
+        Insert: {
+          chat_id: number
+          created_at?: string
+          enabled_at?: string
+          id?: string
+          is_enabled?: boolean
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          enabled_at?: string
+          id?: string
+          is_enabled?: boolean
         }
         Relationships: []
       }
