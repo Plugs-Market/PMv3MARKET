@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id"];
+    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id", "get_archive_status", "list_archived_messages"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
@@ -698,7 +698,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "my_chat_member"] }),
       });
 
       return new Response(
