@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,20 @@ interface WelcomeConfig {
   buttons: WelcomeButton[];
   captcha_enabled: boolean;
   captcha_message: string;
+  subscription_enabled: boolean;
+  subscription_chat_id: string;
+  subscription_chat_title: string;
+  subscription_invite_text: string;
+  subscription_join_button: string;
+  subscription_verify_button: string;
+  subscription_failed_message: string;
+}
+
+interface AdminGroup {
+  chat_id: number;
+  chat_type: string;
+  title: string | null;
+  username: string | null;
 }
 
 const TEMPLATE_TAGS = [
