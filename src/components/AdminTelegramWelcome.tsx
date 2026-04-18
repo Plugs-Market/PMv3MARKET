@@ -81,7 +81,22 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
 
   useEffect(() => {
     loadWelcome();
+    loadAdminGroups();
   }, []);
+
+  const loadAdminGroups = async () => {
+    setLoadingGroups(true);
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_admin_groups", session_token: sessionToken },
+      });
+      if (data?.groups) setAdminGroups(data.groups);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingGroups(false);
+    }
+  };
 
   const loadWelcome = async () => {
     setLoading(true);
@@ -96,6 +111,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
           buttons: (data.welcome.buttons as WelcomeButton[]) || [],
           captcha_enabled: data.welcome.captcha_enabled || false,
           captcha_message: data.welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
+          subscription_enabled: data.welcome.subscription_enabled || false,
+          subscription_chat_id: data.welcome.subscription_chat_id ? String(data.welcome.subscription_chat_id) : "",
+          subscription_chat_title: data.welcome.subscription_chat_title || "",
+          subscription_invite_text: data.welcome.subscription_invite_text || "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
+          subscription_join_button: data.welcome.subscription_join_button || "📢 Rejoindre",
+          subscription_verify_button: data.welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
+          subscription_failed_message: data.welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
