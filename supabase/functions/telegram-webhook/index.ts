@@ -233,17 +233,20 @@ Deno.serve(async (req) => {
       return new Response("OK", { status: 200 });
     }
 
-    const message = update?.message;
-    if (!message?.text && !message?.photo) {
-      console.log("No text message, ignoring");
+    // Support both regular messages and channel posts
+    const message = update?.message || update?.channel_post;
+    const isChannelPost = !!update?.channel_post;
+
+    if (!message) {
+      console.log("No message in update, ignoring");
       return new Response("OK", { status: 200 });
     }
 
     const chatId = message.chat.id;
     const text = message.text || "";
-    const from = message.from || {};
+    const from = message.from || message.sender_chat || {};
 
-    // Track group messages
+    // Group/supergroup/channel handling: track + archive (if enabled), then return
     if (message.chat.type === "group" || message.chat.type === "supergroup" || message.chat.type === "channel") {
       await supabaseForGroups
         .from("telegram_groups")
@@ -256,6 +259,22 @@ Deno.serve(async (req) => {
           last_seen_at: new Date().toISOString(),
           left_at: null,
         }, { onConflict: "chat_id" });
+
+      // Check if archiving is enabled for this chat
+      try {
+        const { data: archiveCfg } = await supabaseForGroups
+          .from("telegram_chat_archives")
+          .select("is_enabled")
+          .eq("chat_id", chatId)
+          .maybeSingle();
+
+        if (archiveCfg?.is_enabled) {
+          await archiveMessage(supabaseForGroups, message);
+        }
+      } catch (e) {
+        console.error("Archive error:", e);
+      }
+
       return new Response("OK", { status: 200 });
     }
 
