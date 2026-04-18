@@ -570,6 +570,177 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
         </CardContent>
       </Card>
 
+      {/* Subscription gate Card */}
+      <Card className="bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck size={18} className="text-primary" />
+            Vérification d'abonnement
+          </CardTitle>
+          <CardDescription>
+            Obligez les utilisateurs à rejoindre un canal/groupe avant de recevoir le message d'accueil
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Toggle */}
+          <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background/50">
+            <div className="space-y-0.5">
+              <Label className="text-sm font-medium">Activer la vérification</Label>
+              <p className="text-xs text-muted-foreground">
+                Le bot envoie un message d'invitation puis vérifie l'abonnement
+              </p>
+            </div>
+            <Switch
+              checked={config.subscription_enabled}
+              onCheckedChange={(checked) =>
+                setConfig((prev) => ({ ...prev, subscription_enabled: checked }))
+              }
+              disabled={isReadOnly}
+            />
+          </div>
+
+          {config.subscription_enabled && (
+            <>
+              {/* Channel/group selector */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Users size={14} />
+                  Canal / Groupe cible
+                </Label>
+                {loadingGroups ? (
+                  <p className="text-xs text-muted-foreground flex items-center gap-2">
+                    <RefreshCw size={12} className="animate-spin" /> Chargement...
+                  </p>
+                ) : adminGroups.length === 0 ? (
+                  <div className="p-3 rounded-md border border-dashed border-border text-xs text-muted-foreground">
+                    Aucun canal/groupe trouvé où le bot est administrateur.
+                    <br />Ajoutez le bot comme admin dans un canal/groupe puis rafraîchissez.
+                    <Button variant="outline" size="sm" onClick={loadAdminGroups} className="w-full mt-2 text-xs">
+                      <RefreshCw size={12} /> Rafraîchir
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={config.subscription_chat_id}
+                    onValueChange={(val) => {
+                      const g = adminGroups.find((x) => String(x.chat_id) === val);
+                      setConfig((prev) => ({
+                        ...prev,
+                        subscription_chat_id: val,
+                        subscription_chat_title: g?.title || g?.username || val,
+                      }));
+                    }}
+                    disabled={isReadOnly}
+                  >
+                    <SelectTrigger className="text-sm">
+                      <SelectValue placeholder="Sélectionner un canal/groupe" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {adminGroups.map((g) => (
+                        <SelectItem key={g.chat_id} value={String(g.chat_id)}>
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                              {g.chat_type}
+                            </span>
+                            {g.title || g.username || `#${g.chat_id}`}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Button variant="ghost" size="sm" onClick={loadAdminGroups} className="text-xs h-7">
+                  <RefreshCw size={12} /> Rafraîchir la liste
+                </Button>
+              </div>
+
+              {/* Invitation message */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <MessageSquare size={14} />
+                  Message d'invitation
+                </Label>
+                <Textarea
+                  value={config.subscription_invite_text}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_invite_text: e.target.value }))}
+                  className="text-sm min-h-[80px] font-mono"
+                  disabled={isReadOnly}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Balises : {"{first_name}"}, {"{username}"} • HTML autorisé
+                </p>
+              </div>
+
+              {/* Buttons labels */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Bouton "Rejoindre"</Label>
+                  <Input
+                    value={config.subscription_join_button}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_join_button: e.target.value }))}
+                    className="text-xs"
+                    disabled={isReadOnly}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Bouton "Vérifier"</Label>
+                  <Input
+                    value={config.subscription_verify_button}
+                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
+                    className="text-xs"
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </div>
+
+              {/* Failed message */}
+              <div className="space-y-2">
+                <Label className="text-xs">Message si non rejoint</Label>
+                <Textarea
+                  value={config.subscription_failed_message}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_failed_message: e.target.value }))}
+                  className="text-xs min-h-[60px] font-mono"
+                  disabled={isReadOnly}
+                />
+              </div>
+
+              {/* Preview */}
+              <div className="space-y-2">
+                <Label className="text-xs text-muted-foreground">Aperçu</Label>
+                <div className="rounded-lg border border-border bg-[hsl(var(--muted))]/30 p-3 space-y-2">
+                  <p className="text-sm whitespace-pre-wrap">
+                    {(config.subscription_invite_text || "Rejoignez notre canal !")
+                      .replace(/\{first_name\}/g, "Jean")
+                      .replace(/\{username\}/g, "@jean_dupont")}
+                  </p>
+                  <div className="space-y-1 pt-1">
+                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                      <ExternalLink size={12} />
+                      {config.subscription_join_button}
+                    </div>
+                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
+                      {config.subscription_verify_button}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui ne sont pas (ou plus) membres du canal sélectionné. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
+              </p>
+            </>
+          )}
+
+          {/* Save */}
+          {!isReadOnly && (
+            <Button onClick={handleSave} disabled={saving} className="w-full">
+              {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              Sauvegarder
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
     </div>
   );
 };
