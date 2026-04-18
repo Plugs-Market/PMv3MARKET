@@ -183,6 +183,115 @@ function replaceTemplateTags(text: string, from: any): string {
     .replace(/\{language\}/g, from.language_code || "");
 }
 
+// Archive a Telegram message (text + media metadata + media file if any) — encrypted
+async function archiveMessage(supabase: any, message: any): Promise<void> {
+  const chatId = message.chat.id;
+  const messageId = message.message_id;
+  const date = message.date ? new Date(message.date * 1000).toISOString() : new Date().toISOString();
+  const from = message.from || message.sender_chat || {};
+  const senderName = [from.first_name, from.last_name].filter(Boolean).join(" ")
+    || from.title
+    || (from.username ? `@${from.username}` : "")
+    || "Anonyme";
+
+  // Determine type + file_id
+  let messageType = "text";
+  let fileId: string | null = null;
+  let fileName: string | null = null;
+  let mimeType: string | null = null;
+
+  if (message.photo?.length) {
+    messageType = "photo";
+    fileId = message.photo[message.photo.length - 1].file_id; // largest
+  } else if (message.video) {
+    messageType = "video";
+    fileId = message.video.file_id;
+    fileName = message.video.file_name || null;
+    mimeType = message.video.mime_type || null;
+  } else if (message.document) {
+    messageType = "document";
+    fileId = message.document.file_id;
+    fileName = message.document.file_name || null;
+    mimeType = message.document.mime_type || null;
+  } else if (message.audio) {
+    messageType = "audio";
+    fileId = message.audio.file_id;
+    fileName = message.audio.file_name || null;
+    mimeType = message.audio.mime_type || null;
+  } else if (message.voice) {
+    messageType = "voice";
+    fileId = message.voice.file_id;
+    mimeType = message.voice.mime_type || null;
+  } else if (message.sticker) {
+    messageType = "sticker";
+    fileId = message.sticker.file_id;
+  }
+
+  const payload = {
+    text: message.text || null,
+    caption: message.caption || null,
+    sender_name: senderName,
+    file_name: fileName,
+    mime_type: mimeType,
+  };
+  const encryptedPayload = await encrypt(JSON.stringify(payload));
+
+  let encryptedMediaPath: string | null = null;
+
+  // Download + encrypt + upload media if present
+  if (fileId) {
+    try {
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (cfg?.bot_token_encrypted) {
+        const tk = await decrypt(cfg.bot_token_encrypted);
+        const fileRes = await fetch(`https://api.telegram.org/bot${tk}/getFile`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_id: fileId }),
+        });
+        const fileData = await fileRes.json();
+        if (fileData.ok && fileData.result?.file_path) {
+          const dl = await fetch(`https://api.telegram.org/file/bot${tk}/${fileData.result.file_path}`);
+          if (dl.ok) {
+            const bytes = new Uint8Array(await dl.arrayBuffer());
+            // Encrypt the bytes with AES-GCM
+            const key = await getKey();
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+            const combined = new Uint8Array(iv.length + new Uint8Array(cipher).length);
+            combined.set(iv);
+            combined.set(new Uint8Array(cipher), iv.length);
+            const path = `${chatId}/${messageId}-${crypto.randomUUID()}.bin`;
+            const { error: upErr } = await supabase.storage
+              .from("telegram-archives")
+              .upload(path, combined, { contentType: "application/octet-stream", upsert: false });
+            if (!upErr) {
+              encryptedMediaPath = path;
+            } else {
+              console.error("Storage upload error:", upErr);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Media archive error:", e);
+    }
+  }
+
+  await supabase.from("telegram_archived_messages").upsert({
+    chat_id: chatId,
+    telegram_message_id: messageId,
+    message_type: messageType,
+    encrypted_payload: encryptedPayload,
+    encrypted_media_path: encryptedMediaPath,
+    original_date: date,
+  }, { onConflict: "chat_id,telegram_message_id" });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
     return new Response("OK", { status: 200 });
