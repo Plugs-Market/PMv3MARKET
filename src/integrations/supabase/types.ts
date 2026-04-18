@@ -1359,6 +1359,27 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_subscription_validations: {
+        Row: {
+          chat_id: number
+          id: string
+          target_chat_id: number
+          validated_at: string
+        }
+        Insert: {
+          chat_id: number
+          id?: string
+          target_chat_id: number
+          validated_at?: string
+        }
+        Update: {
+          chat_id?: number
+          id?: string
+          target_chat_id?: number
+          validated_at?: string
+        }
+        Relationships: []
+      }
       telegram_welcome: {
         Row: {
           buttons: Json
@@ -1367,6 +1388,13 @@ export type Database = {
           id: number
           image_url: string | null
           message_text: string
+          subscription_chat_id: number | null
+          subscription_chat_title: string | null
+          subscription_enabled: boolean
+          subscription_failed_message: string
+          subscription_invite_text: string
+          subscription_join_button: string
+          subscription_verify_button: string
           updated_at: string
         }
         Insert: {
@@ -1376,6 +1404,13 @@ export type Database = {
           id: number
           image_url?: string | null
           message_text?: string
+          subscription_chat_id?: number | null
+          subscription_chat_title?: string | null
+          subscription_enabled?: boolean
+          subscription_failed_message?: string
+          subscription_invite_text?: string
+          subscription_join_button?: string
+          subscription_verify_button?: string
           updated_at?: string
         }
         Update: {
@@ -1385,6 +1420,13 @@ export type Database = {
           id?: number
           image_url?: string | null
           message_text?: string
+          subscription_chat_id?: number | null
+          subscription_chat_title?: string | null
+          subscription_enabled?: boolean
+          subscription_failed_message?: string
+          subscription_invite_text?: string
+          subscription_join_button?: string
+          subscription_verify_button?: string
           updated_at?: string
         }
         Relationships: []
