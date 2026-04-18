@@ -144,6 +144,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
         formData.append("image_file", imageFile);
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
+        formData.append("subscription_enabled", String(config.subscription_enabled));
+        formData.append("subscription_chat_id", config.subscription_chat_id);
+        formData.append("subscription_chat_title", config.subscription_chat_title);
+        formData.append("subscription_invite_text", config.subscription_invite_text);
+        formData.append("subscription_join_button", config.subscription_join_button);
+        formData.append("subscription_verify_button", config.subscription_verify_button);
+        formData.append("subscription_failed_message", config.subscription_failed_message);
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -174,6 +181,13 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
             remove_image: !config.image_url && !imagePreview ? true : undefined,
             captcha_enabled: config.captcha_enabled,
             captcha_message: config.captcha_message,
+            subscription_enabled: config.subscription_enabled,
+            subscription_chat_id: config.subscription_chat_id || null,
+            subscription_chat_title: config.subscription_chat_title || null,
+            subscription_invite_text: config.subscription_invite_text,
+            subscription_join_button: config.subscription_join_button,
+            subscription_verify_button: config.subscription_verify_button,
+            subscription_failed_message: config.subscription_failed_message,
           },
         });
         if (error || data?.error) {
