@@ -1327,13 +1327,15 @@ Deno.serve(async (req) => {
           if (r.message_type === "text" || !mediaBytes) {
             const text = payload.text || payload.caption || "";
             if (!text && !mediaBytes) { failed++; continue; }
-            const fullText = `${header}\n\n${escapeHtml(text)}`.slice(0, 4000);
+            const ents = payload.entities || payload.caption_entities || null;
+            const formatted = entitiesToHtml(text, ents);
+            const fullText = `${header}\n\n${formatted}`.slice(0, 4000);
             const res = await fetch(`${tgBase}/sendMessage`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: target_chat_id, text: fullText, parse_mode: "HTML" }),
+              body: JSON.stringify({ chat_id: target_chat_id, text: fullText, parse_mode: "HTML", disable_web_page_preview: false }),
             });
-            if (res.ok) sent++; else failed++;
+            if (res.ok) sent++; else { failed++; console.error("Replay text failed:", await res.text()); }
           } else {
             // Send media (photo/video/document) via multipart
             const endpoint = r.message_type === "photo" ? "sendPhoto"
@@ -1351,7 +1353,9 @@ Deno.serve(async (req) => {
             const fileName = payload.file_name || `file.${r.message_type === "photo" ? "jpg" : r.message_type === "video" ? "mp4" : "bin"}`;
             const mime = payload.mime_type || (r.message_type === "photo" ? "image/jpeg" : "application/octet-stream");
             const captionTxt = payload.caption || payload.text || "";
-            const caption = `${header}${captionTxt ? `\n\n${escapeHtml(captionTxt)}` : ""}`.slice(0, 1000);
+            const captionEnts = payload.caption_entities || payload.entities || null;
+            const captionFormatted = entitiesToHtml(captionTxt, captionEnts);
+            const caption = `${header}${captionFormatted ? `\n\n${captionFormatted}` : ""}`.slice(0, 1000);
 
             const boundary = "----ReplayBoundary" + Date.now() + "_" + sent;
             const enc = new TextEncoder();
