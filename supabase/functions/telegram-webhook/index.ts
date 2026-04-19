@@ -230,6 +230,8 @@ async function archiveMessage(supabase: any, message: any): Promise<void> {
   const payload = {
     text: message.text || null,
     caption: message.caption || null,
+    entities: message.entities || null,
+    caption_entities: message.caption_entities || null,
     sender_name: senderName,
     file_name: fileName,
     mime_type: mimeType,
