@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio, ChevronRight } from "lucide-react";
+import { ArrowLeft, Users2, RefreshCw, Hash, Globe, Lock, Radio, ChevronRight, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
