@@ -29,6 +29,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
   const [selectedGroup, setSelectedGroup] = useState<TelegramGroup | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -62,6 +63,30 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
       toast.error("Erreur");
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleCheckHealth = async () => {
+    setChecking(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "check_chats_health", session_token: sessionToken },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la vérification");
+        return;
+      }
+      const { total, banned, gone, ok } = data;
+      await fetchGroups();
+      if (banned === 0 && gone === 0) {
+        toast.success(`✅ ${ok}/${total} chats OK`);
+      } else {
+        toast.warning(`Vérifié ${total} chats — ${banned} banni(s) · ${gone} parti(s) · ${ok} OK`);
+      }
+    } catch {
+      toast.error("Erreur");
+    } finally {
+      setChecking(false);
     }
   };
 
