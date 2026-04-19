@@ -837,6 +837,101 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "check_chats_health") {
+      // Calls getChat / getChatMember on every known chat to detect bans, kicks, deletions, restrictions.
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(JSON.stringify({ error: "Aucun bot configuré" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const tk = await decrypt(cfg.bot_token_encrypted);
+      const tgBase = `https://api.telegram.org/bot${tk}`;
+
+      // Fetch bot id once
+      let botId: number | null = null;
+      try {
+        const me = await fetch(`${tgBase}/getMe`).then((r) => r.json());
+        botId = me?.result?.id ?? null;
+      } catch { /* ignore */ }
+
+      const { data: allGroups } = await supabase
+        .from("telegram_groups")
+        .select("id, chat_id, bot_status");
+
+      const results: Array<{ chat_id: number; status: string; previous: string; reason?: string }> = [];
+      let banned = 0, ok = 0, gone = 0;
+
+      for (const g of (allGroups || [])) {
+        let newStatus = g.bot_status;
+        let reason: string | undefined;
+        try {
+          const res = await fetch(`${tgBase}/getChat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: g.chat_id }),
+          });
+          const j = await res.json();
+
+          if (j.ok) {
+            // Chat reachable; verify bot membership for true status
+            if (botId) {
+              try {
+                const mr = await fetch(`${tgBase}/getChatMember`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ chat_id: g.chat_id, user_id: botId }),
+                });
+                const mj = await mr.json();
+                const ms = mj?.result?.status;
+                if (ms === "kicked") { newStatus = "kicked"; gone++; }
+                else if (ms === "left") { newStatus = "left"; gone++; }
+                else if (ms === "restricted") { newStatus = "restricted"; banned++; reason = "Bot restreint"; }
+                else if (ms) { newStatus = ms; ok++; }
+                else { ok++; }
+              } catch { ok++; }
+            } else { ok++; }
+          } else {
+            const desc = String(j.description || "").toLowerCase();
+            const code = j.error_code;
+            if (code === 403 && (desc.includes("kicked") || desc.includes("blocked"))) {
+              newStatus = "kicked"; gone++; reason = j.description;
+            } else if (code === 400 && (desc.includes("chat not found") || desc.includes("peer_id_invalid"))) {
+              newStatus = "not_found"; gone++; reason = "Chat introuvable / supprimé";
+            } else if (desc.includes("restricted") || desc.includes("banned") || desc.includes("channel_private")) {
+              newStatus = "banned"; banned++; reason = j.description;
+            } else if (code === 403) {
+              newStatus = "banned"; banned++; reason = j.description || "Accès refusé";
+            } else {
+              reason = j.description;
+            }
+          }
+
+          if (newStatus !== g.bot_status) {
+            const update: any = { bot_status: newStatus, last_seen_at: new Date().toISOString() };
+            if (["left", "kicked", "not_found", "banned"].includes(newStatus)) {
+              update.left_at = new Date().toISOString();
+            } else {
+              update.left_at = null;
+            }
+            await supabase.from("telegram_groups").update(update).eq("id", g.id);
+          }
+
+          results.push({ chat_id: g.chat_id, status: newStatus, previous: g.bot_status, reason });
+        } catch (e) {
+          results.push({ chat_id: g.chat_id, status: g.bot_status, previous: g.bot_status, reason: String(e) });
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, total: (allGroups || []).length, banned, gone, ok, results }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "publish_product") {
       const { product_id, product_name, product_description, product_price, product_image_url, product_variants, target_type, target_chat_id } = body;
 
