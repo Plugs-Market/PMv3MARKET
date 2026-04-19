@@ -292,6 +292,82 @@ async function archiveMessage(supabase: any, message: any): Promise<void> {
     encrypted_media_path: encryptedMediaPath,
     original_date: date,
   }, { onConflict: "chat_id,telegram_message_id" });
+
+  // Background cleanup: scan a small batch of older messages and remove those deleted from Telegram
+  cleanupDeletedMessages(supabase, chatId).catch((e) => console.error("Cleanup error:", e));
+}
+
+// Detect & remove archived messages that no longer exist on Telegram.
+// Strategy: call editMessageReplyMarkup on a batch of messages.
+//   - "message to edit not found" / "MESSAGE_ID_INVALID" → message deleted → remove from archive
+//   - "message can't be edited" / "MESSAGE_NOT_MODIFIED" / OK → message still exists → keep
+async function cleanupDeletedMessages(supabase: any, chatId: number): Promise<void> {
+  // Get bot token
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_token_encrypted")
+    .eq("id", 1)
+    .maybeSingle();
+  if (!cfg?.bot_token_encrypted) return;
+  const tk = await decrypt(cfg.bot_token_encrypted);
+
+  // Pick a small batch (oldest first to rotate through everything over time)
+  const BATCH = 8;
+  const { data: rows } = await supabase
+    .from("telegram_archived_messages")
+    .select("id, telegram_message_id, encrypted_media_path")
+    .eq("chat_id", chatId)
+    .order("original_date", { ascending: true })
+    .limit(BATCH);
+
+  if (!rows?.length) return;
+
+  const toDelete: { id: string; media_path: string | null }[] = [];
+
+  for (const row of rows) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${tk}/editMessageReplyMarkup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          message_id: row.telegram_message_id,
+          reply_markup: { inline_keyboard: [] },
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) continue; // exists (edit succeeded — unlikely for non-bot messages but ok)
+
+      const desc = String(data.description || "").toLowerCase();
+      // Definitive "deleted" signals
+      const isDeleted =
+        desc.includes("message to edit not found") ||
+        desc.includes("message_id_invalid") ||
+        desc.includes("message id is invalid") ||
+        desc.includes("message to be edited not found");
+
+      if (isDeleted) {
+        toDelete.push({ id: row.id, media_path: row.encrypted_media_path });
+      }
+      // Otherwise (e.g. "message can't be edited", "not modified", chat blocked): keep
+    } catch (e) {
+      console.error("Cleanup probe error:", e);
+    }
+  }
+
+  if (toDelete.length === 0) return;
+
+  // Remove encrypted media files from storage
+  const mediaPaths = toDelete.map((d) => d.media_path).filter((p): p is string => !!p);
+  if (mediaPaths.length > 0) {
+    await supabase.storage.from("telegram-archives").remove(mediaPaths);
+  }
+
+  // Delete archive rows
+  const ids = toDelete.map((d) => d.id);
+  await supabase.from("telegram_archived_messages").delete().in("id", ids);
+
+  console.log(`Cleanup: removed ${toDelete.length} deleted message(s) from chat ${chatId}`);
 }
 
 Deno.serve(async (req) => {
