@@ -18,8 +18,8 @@ const TelegramLinkWidget = () => {
   if (tgLoading || !isTelegram || !tgUser || !user) return null;
 
   const linkedId = (user as AppUserExt).telegram_id;
-  const isLinkedToCurrent = linkedId && Number(linkedId) === Number(tgUser.id);
-  const isLinkedToOther = linkedId && Number(linkedId) !== Number(tgUser.id);
+  const isLinkedToCurrent = !!linkedId && Number(linkedId) === Number(tgUser.id);
+  const hasDifferentLink = !!linkedId && Number(linkedId) !== Number(tgUser.id);
 
   const callAction = async (action: "link_telegram" | "unlink_telegram") => {
     const token = localStorage.getItem("plugs_market_token");
