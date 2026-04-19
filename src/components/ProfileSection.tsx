@@ -9,6 +9,7 @@ import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
+import TelegramLinkWidget from "@/components/TelegramLinkWidget";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -122,6 +123,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         </Button>
       </div>
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
+      <TelegramLinkWidget />
       <div className="space-y-2">
         {isAdmin && (
           <button
