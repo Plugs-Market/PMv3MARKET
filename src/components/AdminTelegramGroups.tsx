@@ -144,15 +144,20 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
+      <div className="flex items-center gap-2 mb-6">
+        <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors shrink-0">
           <ArrowLeft size={20} />
         </button>
-        <Users2 className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Canaux & Groupes</h2>
-        <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} className="ml-auto shrink-0">
-          <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
-        </Button>
+        <Users2 className="text-primary shrink-0" size={22} />
+        <h2 className="font-display text-xl font-bold neon-text truncate">Canaux & Groupes</h2>
+        <div className="ml-auto flex items-center gap-1 shrink-0">
+          <Button variant="ghost" size="icon" onClick={handleCheckHealth} disabled={checking || loading} title="Vérifier l'état des chats (banni/supprimé)">
+            <ShieldAlert size={18} className={checking ? "animate-pulse text-yellow-500" : ""} />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={handleRefresh} disabled={refreshing} title="Rafraîchir le webhook">
+            <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+          </Button>
+        </div>
       </div>
 
       <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
