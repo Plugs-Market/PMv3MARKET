@@ -10,6 +10,70 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// Convert Telegram message text + entities into HTML (preserves bold, italic,
+// links, code, etc. exactly as originally posted). Uses UTF-16 code-unit offsets
+// as required by the Telegram API.
+function entitiesToHtml(text: string, entities: any[] | null | undefined): string {
+  if (!text) return "";
+  if (!entities || entities.length === 0) return escapeHtml(text);
+
+  // Telegram offsets/lengths are in UTF-16 code units — JS strings are too.
+  const units: string[] = [];
+  for (let i = 0; i < text.length; i++) units.push(text[i]);
+
+  // Build open/close tag arrays per position
+  const opens: string[][] = Array.from({ length: units.length + 1 }, () => []);
+  const closes: string[][] = Array.from({ length: units.length + 1 }, () => []);
+
+  // Sort by offset asc, length desc so outer tags wrap inner ones
+  const sorted = [...entities].sort((a, b) => a.offset - b.offset || b.length - a.length);
+
+  for (const e of sorted) {
+    const start = e.offset;
+    const end = e.offset + e.length;
+    if (start < 0 || end > units.length) continue;
+    let openTag = "";
+    let closeTag = "";
+    switch (e.type) {
+      case "bold": openTag = "<b>"; closeTag = "</b>"; break;
+      case "italic": openTag = "<i>"; closeTag = "</i>"; break;
+      case "underline": openTag = "<u>"; closeTag = "</u>"; break;
+      case "strikethrough": openTag = "<s>"; closeTag = "</s>"; break;
+      case "spoiler": openTag = '<span class="tg-spoiler">'; closeTag = "</span>"; break;
+      case "code": openTag = "<code>"; closeTag = "</code>"; break;
+      case "pre": {
+        const lang = e.language ? ` class="language-${escapeHtml(e.language)}"` : "";
+        openTag = `<pre><code${lang}>`; closeTag = "</code></pre>"; break;
+      }
+      case "blockquote": openTag = "<blockquote>"; closeTag = "</blockquote>"; break;
+      case "text_link": {
+        const url = e.url || "";
+        openTag = `<a href="${escapeHtml(url)}">`; closeTag = "</a>"; break;
+      }
+      case "text_mention": {
+        const uid = e.user?.id;
+        openTag = uid ? `<a href="tg://user?id=${uid}">` : "";
+        closeTag = uid ? "</a>" : "";
+        break;
+      }
+      // url, mention, hashtag, email, phone_number, bot_command, cashtag — no formatting,
+      // Telegram auto-detects them on render.
+      default: continue;
+    }
+    if (!openTag) continue;
+    opens[start].push(openTag);
+    closes[end].unshift(closeTag);
+  }
+
+  let out = "";
+  for (let i = 0; i <= units.length; i++) {
+    for (const c of closes[i]) out += c;
+    for (const o of opens[i]) out += o;
+    if (i < units.length) out += escapeHtml(units[i]);
+  }
+  return out;
+}
+
 async function hashTokenSHA256(value: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(value);
