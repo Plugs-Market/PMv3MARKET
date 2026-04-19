@@ -18,8 +18,8 @@ const TelegramLinkWidget = () => {
   if (tgLoading || !isTelegram || !tgUser || !user) return null;
 
   const linkedId = (user as AppUserExt).telegram_id;
-  const isLinkedToCurrent = linkedId && Number(linkedId) === Number(tgUser.id);
-  const isLinkedToOther = linkedId && Number(linkedId) !== Number(tgUser.id);
+  const isLinkedToCurrent = !!linkedId && Number(linkedId) === Number(tgUser.id);
+  const hasDifferentLink = !!linkedId && Number(linkedId) !== Number(tgUser.id);
 
   const callAction = async (action: "link_telegram" | "unlink_telegram") => {
     const token = localStorage.getItem("plugs_market_token");
@@ -89,9 +89,9 @@ const TelegramLinkWidget = () => {
         </div>
       </div>
 
-      {isLinkedToOther ? (
-        <p className="text-xs text-destructive mb-2">
-          Votre compte est déjà lié à un autre profil Telegram. Déliez-le d'abord.
+      {hasDifferentLink && !isLinkedToCurrent ? (
+        <p className="text-xs text-muted-foreground mb-2">
+          Votre compte est actuellement lié à un autre Telegram (ID: {linkedId}). Cliquez ci-dessous pour le remplacer par ce profil.
         </p>
       ) : null}
 
@@ -110,11 +110,11 @@ const TelegramLinkWidget = () => {
         <Button
           size="sm"
           className="w-full gap-2"
-          disabled={busy || !!isLinkedToOther}
+          disabled={busy}
           onClick={() => callAction("link_telegram")}
         >
           <Link2 size={14} />
-          Lier ce profil Telegram
+          {hasDifferentLink ? "Remplacer par ce profil" : "Lier ce profil Telegram"}
         </Button>
       )}
     </div>
