@@ -11,7 +11,7 @@ interface AppUserExt {
 }
 
 const TelegramLinkWidget = () => {
-  const { user, refreshAuth } = useAuth() as any;
+  const { user } = useAuth() as any;
   const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
   const [busy, setBusy] = useState(false);
 
