@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
 
       const { data: freshUser } = await supabase
         .from("app_users")
-        .select("id, username, grade, balance_eur")
+        .select("id, username, grade, balance_eur, telegram_id")
         .eq("id", session.user_id)
         .maybeSingle();
 
@@ -155,6 +155,74 @@ Deno.serve(async (req) => {
 
       return new Response(
         JSON.stringify({ success: true, user: freshUser }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // --- link_telegram: associate a Telegram user id with current account ---
+    if (action === "link_telegram" || action === "unlink_telegram") {
+      const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
+      if (!sessionToken) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tokenHash = await hashTokenSHA256(sessionToken);
+      const { data: session } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (!session || new Date(session.expires_at) < new Date()) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Session invalide" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (action === "unlink_telegram") {
+        await supabase.from("app_users").update({ telegram_id: null }).eq("id", session.user_id);
+        return new Response(
+          JSON.stringify({ success: true }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const tgId = Number(payload?.telegram_id);
+      if (!Number.isFinite(tgId) || tgId <= 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Ensure not already linked to another account
+      const { data: existing } = await supabase
+        .from("app_users")
+        .select("id")
+        .eq("telegram_id", tgId)
+        .maybeSingle();
+      if (existing && existing.id !== session.user_id) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Ce compte Telegram est déjà lié à un autre utilisateur" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error: upErr } = await supabase
+        .from("app_users")
+        .update({ telegram_id: tgId })
+        .eq("id", session.user_id);
+      if (upErr) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Erreur lors de la liaison" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ success: true }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
