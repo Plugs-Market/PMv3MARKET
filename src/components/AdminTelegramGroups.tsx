@@ -114,31 +114,29 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
 
   const getStatusBadge = (status: string) => {
     if (status === "administrator") {
-      return (
-        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">
-          Admin
-        </span>
-      );
+      return (<span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">Admin</span>);
     }
     if (status === "member") {
-      return (
-        <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">
-          Membre
-        </span>
-      );
+      return (<span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">Membre</span>);
+    }
+    if (status === "restricted") {
+      return (<span className="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-500 text-[10px] font-bold uppercase">Restreint</span>);
+    }
+    if (status === "banned") {
+      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">⚠ Banni</span>);
+    }
+    if (status === "not_found") {
+      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Supprimé</span>);
     }
     if (status === "left" || status === "kicked") {
-      return (
-        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
-          {status === "kicked" ? "Expulsé" : "Quitté"}
-        </span>
-      );
+      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">{status === "kicked" ? "Expulsé" : "Quitté"}</span>);
     }
     return null;
   };
 
-  const activeGroups = groups.filter(g => g.bot_status !== "left" && g.bot_status !== "kicked");
-  const inactiveGroups = groups.filter(g => g.bot_status === "left" || g.bot_status === "kicked");
+  const inactiveStatuses = ["left", "kicked", "banned", "not_found"];
+  const activeGroups = groups.filter(g => !inactiveStatuses.includes(g.bot_status));
+  const inactiveGroups = groups.filter(g => inactiveStatuses.includes(g.bot_status));
 
   if (selectedGroup) {
     return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} isReadOnly={isReadOnly} />;
