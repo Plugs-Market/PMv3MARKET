@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -32,6 +32,8 @@ const AdminChangelogs = ({ onBack, isReadOnly = false }: AdminChangelogsProps) =
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [form, setForm] = useState({ version: "", title: "", content: "", is_published: false });
+
+  const token = localStorage.getItem("plugs_market_token");
 
   const callApi = async (body: any) => {
     const { data, error } = await supabase.functions.invoke("admin-changelogs", {
