@@ -1,4 +1,4 @@
-import { ArrowLeft, ScrollText } from "lucide-react";
+import { ArrowLeft, ScrollText, FileText, FilePlus, FileX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { changelogs } from "@/data/changelogs";
@@ -20,7 +20,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
       </div>
 
       <p className="text-xs text-muted-foreground mb-4">
-        Historique des mises à jour du projet — mis à jour automatiquement.
+        Historique des mises à jour — utilisé pour synchroniser les remix.
       </p>
 
       <div className="space-y-4">
@@ -33,7 +33,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
               <span className="text-[10px] text-muted-foreground/60">{entry.date}</span>
             </div>
             <h3 className="font-semibold text-sm mb-2">{entry.title}</h3>
-            <ul className="space-y-1">
+            <ul className="space-y-1 mb-3">
               {entry.changes.map((change, j) => (
                 <li key={j} className="text-xs text-muted-foreground flex gap-2">
                   <span className="text-primary shrink-0">•</span>
@@ -41,6 +41,29 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
                 </li>
               ))}
             </ul>
+
+            {(entry.files.created?.length || entry.files.modified?.length || entry.files.deleted?.length) && (
+              <div className="border-t border-border/40 pt-2 space-y-1">
+                {entry.files.created?.map((f, j) => (
+                  <div key={`c-${j}`} className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+                    <FilePlus size={10} className="text-primary shrink-0" />
+                    <span className="font-mono truncate">{f}</span>
+                  </div>
+                ))}
+                {entry.files.modified?.map((f, j) => (
+                  <div key={`m-${j}`} className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+                    <FileText size={10} className="text-accent-foreground shrink-0" />
+                    <span className="font-mono truncate">{f}</span>
+                  </div>
+                ))}
+                {entry.files.deleted?.map((f, j) => (
+                  <div key={`d-${j}`} className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+                    <FileX size={10} className="text-destructive shrink-0" />
+                    <span className="font-mono truncate">{f}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>

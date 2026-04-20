@@ -3,12 +3,19 @@ export interface ChangelogEntry {
   date: string;
   title: string;
   changes: string[];
+  /** Fichiers créés, modifiés ou supprimés pour cette version */
+  files: {
+    created?: string[];
+    modified?: string[];
+    deleted?: string[];
+  };
 }
 
 /**
  * Changelog statique du projet — mis à jour automatiquement par l'IA.
  * Chaque remix hérite de ce fichier et peut voir les nouveautés.
  * Les entrées sont classées de la plus récente à la plus ancienne.
+ * Le champ `files` permet de savoir exactement quels fichiers comparer lors d'une mise à jour cross-projet.
  */
 export const changelogs: ChangelogEntry[] = [
   {
@@ -19,7 +26,19 @@ export const changelogs: ChangelogEntry[] = [
       "Ajout d'un fichier de changelogs statique dans le code (src/data/changelogs.ts)",
       "Viewer changelogs dans Admin > Outils > Changelogs",
       "Mis à jour automatiquement par l'IA à chaque modification du projet",
+      "Chaque entrée inclut la liste des fichiers modifiés pour faciliter les mises à jour cross-projet",
     ],
+    files: {
+      created: [
+        "src/data/changelogs.ts",
+        "src/components/AdminChangelogs.tsx",
+      ],
+      modified: [
+        "src/components/AdminTools.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminBottomNav.tsx",
+      ],
+    },
   },
   {
     version: "2.7.0",
@@ -30,6 +49,15 @@ export const changelogs: ChangelogEntry[] = [
       "Visible uniquement depuis une Telegram Mini App",
       "Possibilité de lier/délier/remplacer le profil Telegram",
     ],
+    files: {
+      created: [
+        "src/components/TelegramLinkWidget.tsx",
+      ],
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "supabase/functions/auth-login/index.ts",
+      ],
+    },
   },
   {
     version: "2.6.0",
@@ -40,5 +68,11 @@ export const changelogs: ChangelogEntry[] = [
       "Détection et nettoyage automatique des messages supprimés sur Telegram",
       "Interface admin pour activer/désactiver l'archivage par groupe",
     ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/components/AdminTelegramGroupDetail.tsx",
+      ],
+    },
   },
 ];
