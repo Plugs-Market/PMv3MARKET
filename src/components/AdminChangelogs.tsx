@@ -27,7 +27,6 @@ interface AdminChangelogsProps {
 }
 
 const AdminChangelogs = ({ onBack, isReadOnly = false }: AdminChangelogsProps) => {
-  const { token } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
