@@ -208,7 +208,7 @@ const AdminChangelogs = ({ onBack, isReadOnly = false }: AdminChangelogsProps) =
                         className="h-7 w-7"
                         onClick={() => togglePublish.mutate({ id: entry.id, is_published: !entry.is_published })}
                       >
-                        {entry.is_published ? <Eye size={14} className="text-green-400" /> : <EyeOff size={14} className="text-muted-foreground" />}
+                        {entry.is_published ? <Eye size={14} className="text-primary" /> : <EyeOff size={14} className="text-muted-foreground" />}
                       </Button>
                     )}
                     {!isReadOnly && (
