@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, Wallet, BarChart3, Puzzle, Database, MessageSquare } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, Wallet, BarChart3, Puzzle, Database, MessageSquare, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -16,6 +16,7 @@ const AdminTools = ({ onBack, onNavigate, isReadOnly = false }: AdminToolsProps)
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "plugins", label: "Plugins & API", description: "Webhooks, clés API & intégrations", icon: Puzzle, onClick: () => onNavigate?.("plugins") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
+    { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
   ];
 
   return (
