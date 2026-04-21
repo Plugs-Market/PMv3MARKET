@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [pwaIconUrl, setPwaIconUrl] = useState("");
+  const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -66,6 +67,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setSiteSlogan(data.settings.site_slogan || "");
         setBannerUrl(data.settings.banner_url || "");
         setPwaIconUrl(data.settings.pwa_icon_url || "");
+        setDefaultViewMode(data.settings.default_view_mode || "list");
       }
     } catch {
       toast.error("Erreur de chargement");
@@ -147,7 +149,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null },
+        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       toast.success("Paramètres enregistrés");
@@ -359,6 +361,32 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground">Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.</p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <LayoutGrid size={16} className="text-primary" />
+                Affichage produits par défaut
+              </h3>
+              <p className="text-[11px] text-muted-foreground">Vue par défaut pour les nouveaux visiteurs avant qu'ils choisissent eux-mêmes.</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDefaultViewMode("list")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg border transition-colors ${defaultViewMode === "list" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <List size={18} />
+                  <span className="text-sm font-medium">Liste</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDefaultViewMode("grid")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg border transition-colors ${defaultViewMode === "grid" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <LayoutGrid size={18} />
+                  <span className="text-sm font-medium">Grille</span>
+                </button>
+              </div>
             </div>
 
             
