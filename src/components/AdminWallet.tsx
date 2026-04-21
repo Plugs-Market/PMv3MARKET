@@ -97,6 +97,45 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
     if (wallet) fetchBalance();
   }, [wallet]);
 
+  const handleWithdraw = async () => {
+    if (!withdrawAddr.startsWith("bc1")) {
+      toast.error("Adresse invalide (doit commencer par bc1)");
+      return;
+    }
+    const amountSats = parseInt(withdrawAmount);
+    if (!amountSats || amountSats < 546) {
+      toast.error("Montant minimum : 546 sats");
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: {
+          action: "withdraw",
+          session_token: getToken(),
+          destination: withdrawAddr.trim(),
+          amount_sats: amountSats,
+          fee_rate: parseInt(withdrawFeeRate) || 5,
+        },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur de retrait");
+      } else {
+        toast.success(`Transaction envoyée ! TXID: ${data.txid.slice(0, 16)}...`);
+        setShowWithdraw(false);
+        setConfirmWithdraw(false);
+        setWithdrawAddr("");
+        setWithdrawAmount("");
+        // Refresh balance
+        fetchBalance();
+      }
+    } catch {
+      toast.error("Erreur de retrait");
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
   const handleGenerate = async () => {
     setGenerating(true);
     try {
