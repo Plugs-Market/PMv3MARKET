@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
     // CREATE PLUGIN
     if (action === "create_plugin") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { name, description, plugin_type } = body;
       if (!name?.trim()) return json({ success: false, error: "Nom requis" }, 400);
       const { data, error } = await supabase.from("plugins").insert({
@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
     // UPDATE PLUGIN
     if (action === "update_plugin") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id, name, description, is_active, plugin_type } = body;
       if (!plugin_id) return json({ success: false, error: "ID requis" }, 400);
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
     // DELETE PLUGIN
     if (action === "delete_plugin") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id } = body;
       if (!plugin_id) return json({ success: false, error: "ID requis" }, 400);
       const { error } = await supabase.from("plugins").delete().eq("id", plugin_id);
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
 
     if (action === "create_webhook") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id, event_name, url, secret } = body;
       if (!plugin_id || !event_name || !url) return json({ success: false, error: "Données manquantes" }, 400);
       const { error } = await supabase.from("plugin_webhooks").insert({
@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
 
     if (action === "update_webhook") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { webhook_id, url, event_name, secret, is_active } = body;
       if (!webhook_id) return json({ success: false, error: "ID requis" }, 400);
       const updates: Record<string, unknown> = {};
@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
 
     if (action === "delete_webhook") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { webhook_id } = body;
       const { error } = await supabase.from("plugin_webhooks").delete().eq("id", webhook_id);
       if (error) throw error;
@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
     // --- API KEYS ---
     if (action === "generate_api_key") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id, label, permissions } = body;
       if (!plugin_id) return json({ success: false, error: "Plugin ID requis" }, 400);
       
@@ -260,7 +260,7 @@ Deno.serve(async (req) => {
 
     if (action === "delete_api_key") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { api_key_id } = body;
       const { error } = await supabase.from("plugin_api_keys").delete().eq("id", api_key_id);
       if (error) throw error;
@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
     // --- TEST WEBHOOK ---
     if (action === "test_webhook") {
       const admin = await validateAdmin(supabase, token);
-      if (!admin || admin.grade === "Demo Admin") return json({ success: false, error: "Non autorisé" }, 401);
+      if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { webhook_id } = body;
       if (!webhook_id) return json({ success: false, error: "ID requis" }, 400);
       const { data: wh } = await supabase.from("plugin_webhooks").select("*").eq("id", webhook_id).single();

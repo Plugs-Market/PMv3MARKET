@@ -325,7 +325,6 @@ Deno.serve(async (req) => {
 
     // WITHDRAW BTC — requires full Admin grade + password re-validation + rate limiting
     if (action === "withdraw") {
-      // SECURITY: Only full Admin can withdraw (not Demo Admin)
       if (admin.grade !== "Admin") {
         return jsonRes({ success: false, error: "Seul un administrateur complet peut effectuer un retrait" }, 403);
       }

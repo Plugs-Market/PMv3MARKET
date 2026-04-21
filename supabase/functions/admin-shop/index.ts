@@ -263,8 +263,6 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    // Allow list_orders for Demo Admin (read-only)
       // Junction rows deleted via CASCADE
       const { error } = await supabase.from("products").delete().eq("id", id);
       if (error) throw error;

@@ -64,8 +64,6 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    const READ_ACTIONS = ["get_stats", "list_users"];
     if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
       return new Response(
         JSON.stringify({ error: "Accès en lecture seule" }),
@@ -76,7 +74,6 @@ Deno.serve(async (req) => {
     if (action === "get_stats") {
       const { count: totalUsers } = await supabase.from("app_users").select("*", { count: "exact", head: true });
       const { count: admins } = await supabase.from("app_users").select("*", { count: "exact", head: true }).eq("grade", "Admin");
-      const { count: demoAdmins } = await supabase.from("app_users").select("*", { count: "exact", head: true }).eq("grade", "Demo Admin");
       const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
       const { count: recentSignups } = await supabase.from("app_users").select("*", { count: "exact", head: true }).gte("created_at", sevenDaysAgo);
       const { count: telegramLinked } = await supabase.from("app_users").select("*", { count: "exact", head: true }).not("telegram_id", "is", null);
@@ -84,8 +81,7 @@ Deno.serve(async (req) => {
       const stats = {
         totalUsers: totalUsers || 0,
         admins: admins || 0,
-        demoAdmins: demoAdmins || 0,
-        members: (totalUsers || 0) - (admins || 0) - (demoAdmins || 0),
+                members: (totalUsers || 0) - (admins || 0),
         recentSignups: recentSignups || 0,
         telegramLinked: telegramLinked || 0,
       };
