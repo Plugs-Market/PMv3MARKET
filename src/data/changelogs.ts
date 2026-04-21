@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.10.0",
+    date: "2026-04-21",
+    title: "Retrait Bitcoin vers wallet externe",
+    changes: [
+      "Nouvelle fonction de retrait BTC depuis le wallet admin vers une adresse externe",
+      "Collecte automatique des UTXOs et construction de transaction signée",
+      "Sélection du fee rate (sat/vB) personnalisable",
+      "Double confirmation avant envoi avec résumé de la transaction",
+      "Diffusion automatique via Blockstream API",
+      "Estimation des frais et conversion EUR en temps réel",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-wallet/index.ts",
+        "src/components/AdminWallet.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.9.0",
     date: "2026-04-21",
     title: "Solde Bitcoin en temps réel dans Admin Wallet",
