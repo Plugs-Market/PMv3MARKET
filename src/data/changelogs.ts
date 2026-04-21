@@ -19,6 +19,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.17.0",
+    date: "2026-04-21",
+    title: "Menu action wallet mobile — Dialog",
+    changes: [
+      "Remplacement du Popover par un Dialog pour le menu d'action wallet sur le pseudo utilisateur",
+      "Corrige le problème d'ouverture/affichage sur mobile",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminOrders.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+    version: "2.16.0",
+    date: "2026-04-21",
+    title: "Menu action wallet admin sur les commandes",
+    changes: [
+      "Pseudo utilisateur cliquable dans la liste des commandes admin",
+      "Menu d'action pour ajouter ou retirer de l'argent du solde wallet",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminOrders.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.15.0",
     date: "2026-04-21",
     title: "Rechargement par coupon PCS",
