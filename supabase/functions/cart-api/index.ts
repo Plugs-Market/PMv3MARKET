@@ -623,6 +623,77 @@ Deno.serve(async (req) => {
       });
     }
 
+    // PCS RECHARGE — creates order + ticket + system message
+    if (action === "pcs_recharge") {
+      const amount_eur = parseFloat(body.amount_eur);
+      if (!amount_eur || amount_eur < 5 || amount_eur > 10000) {
+        return new Response(JSON.stringify({ success: false, error: "Montant invalide (5-10000€)" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Create order with status en_attente
+      const { data: order, error: orderErr } = await supabase
+        .from("orders")
+        .insert({
+          user_id: user.id,
+          total: amount_eur,
+          status: "en_attente",
+        })
+        .select("id")
+        .single();
+      if (orderErr) throw orderErr;
+
+      // Create order item
+      const { error: itemErr } = await supabase.from("order_items").insert({
+        order_id: order.id,
+        product_id: "00000000-0000-0000-0000-000000000000",
+        product_name: `Rechargement PCS — ${amount_eur.toFixed(2)}€`,
+        variant_label: null,
+        quantity: 1,
+        price: amount_eur,
+      });
+      if (itemErr) throw itemErr;
+
+      // Create support ticket
+      const { data: ticket, error: ticketErr } = await supabase
+        .from("support_tickets")
+        .insert({ order_id: order.id, user_id: user.id })
+        .select("id")
+        .single();
+      if (ticketErr) throw ticketErr;
+
+      // Add system message instructing user to send PCS codes as photos
+      const systemMsg = `📸 Rechargement PCS de ${amount_eur.toFixed(2)}€\n\n⚠️ Veuillez envoyer vos codes/tickets PCS en PHOTO dans ce chat.\n\nPrenez une photo claire de chaque coupon PCS. Un administrateur vérifiera et créditera votre solde.\n\nMerci de ne pas envoyer les codes en texte pour des raisons de sécurité.`;
+      const encrypted = await encryptAES(systemMsg);
+      await supabase.from("ticket_messages").insert({
+        ticket_id: ticket.id,
+        sender_id: user.id,
+        sender_type: "admin",
+        encrypted_content: encrypted,
+      });
+
+      // Notify admin
+      notifyAdmin(
+        supabase,
+        "order_created",
+        {
+          username: user.username,
+          order_id: order.id,
+          total: amount_eur.toFixed(2),
+          items_count: 1,
+        },
+        {
+          text: "💳 Rechargement PCS",
+          url: `https://v2.plugs-market.fr/?admin=tickets&ticket=${ticket.id}`,
+        },
+      );
+
+      return new Response(JSON.stringify({ success: true, order_id: order.id }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // GET COUNT
     if (action === "get_count") {
       const { count } = await supabase
