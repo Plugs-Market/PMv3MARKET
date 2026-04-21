@@ -327,9 +327,71 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, invoices: enriched });
     }
 
-    // WITHDRAW BTC
+    // WITHDRAW BTC — requires full Admin grade + password re-validation + rate limiting
     if (action === "withdraw") {
-      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
+      // SECURITY: Only full Admin can withdraw (not Demo Admin)
+      if (admin.grade !== "Admin") {
+        return jsonRes({ success: false, error: "Seul un administrateur complet peut effectuer un retrait" }, 403);
+      }
+
+      // SECURITY: Rate limit withdrawals (max 3 attempts per 30 min)
+      const withdrawRateKey = `withdraw:${admin.id}`;
+      const windowStart30 = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      await supabase.from("rate_limits").delete().lt("window_start", windowStart30);
+      const { data: rateData } = await supabase
+        .from("rate_limits")
+        .select("id, attempts")
+        .eq("key", withdrawRateKey)
+        .gte("window_start", windowStart30)
+        .maybeSingle();
+      if (rateData && rateData.attempts >= 3) {
+        return jsonRes({ success: false, error: "Trop de tentatives de retrait. Réessayez dans 30 minutes." }, 429);
+      }
+      if (!rateData) {
+        await supabase.from("rate_limits").insert({ key: withdrawRateKey, attempts: 1, window_start: new Date().toISOString() });
+      } else {
+        await supabase.from("rate_limits").update({ attempts: rateData.attempts + 1 }).eq("id", rateData.id);
+      }
+
+      // SECURITY: Require password re-validation
+      const { admin_password } = body;
+      if (!admin_password || typeof admin_password !== "string") {
+        return jsonRes({ success: false, error: "Mot de passe administrateur requis pour valider le retrait" }, 400);
+      }
+
+      // Fetch admin's password hash
+      const { data: adminUser } = await supabase
+        .from("app_users")
+        .select("password_hash")
+        .eq("id", admin.id)
+        .maybeSingle();
+      if (!adminUser?.password_hash) {
+        return jsonRes({ success: false, error: "Erreur de vérification du compte" }, 500);
+      }
+
+      // Verify password (support bcrypt variants)
+      let passwordValid = false;
+      const hash = adminUser.password_hash;
+      if (hash.startsWith("$2")) {
+        try {
+          passwordValid = bcrypt.compareSync(admin_password, hash);
+          if (!passwordValid && hash.startsWith("$2y$")) {
+            passwordValid = bcrypt.compareSync(admin_password, `$2b$${hash.slice(4)}`);
+          }
+          if (!passwordValid && hash.startsWith("$2a$")) {
+            passwordValid = bcrypt.compareSync(admin_password, `$2b$${hash.slice(4)}`);
+          }
+        } catch {}
+      }
+
+      if (!passwordValid) {
+        return jsonRes({ success: false, error: "Mot de passe incorrect" }, 403);
+      }
+
+      // Reset rate limit on successful password validation
+      if (rateData) {
+        await supabase.from("rate_limits").delete().eq("id", rateData.id);
+      }
 
       const { destination, amount_sats, fee_rate } = body;
       if (!destination || typeof destination !== "string" || !destination.startsWith("bc1")) {
@@ -339,7 +401,10 @@ Deno.serve(async (req) => {
       if (!amountSats || amountSats < 546) {
         return jsonRes({ success: false, error: "Montant minimum: 546 sats (dust limit)" });
       }
-      const feeRate = parseInt(fee_rate) || 5; // sat/vB
+      if (amountSats > 100_000_000) {
+        return jsonRes({ success: false, error: "Montant maximum: 1 BTC par transaction" });
+      }
+      const feeRate = Math.min(Math.max(parseInt(fee_rate) || 5, 1), 500); // clamp 1-500 sat/vB
 
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
