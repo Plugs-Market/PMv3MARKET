@@ -23,6 +23,7 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const [showSeed, setShowSeed] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [tgBusy, setTgBusy] = useState(false);
 
   if (!user) return null;
 
