@@ -45,6 +45,8 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   const [siteInvoices, setSiteInvoices] = useState<any[]>([]);
   const [showSiteInvoices, setShowSiteInvoices] = useState(false);
   const [loadingSiteInvoices, setLoadingSiteInvoices] = useState(false);
+  const [balance, setBalance] = useState<{ total_sats: number; total_btc: string; btc_eur_rate: number; total_eur: number | null; scanned_addresses: number } | null>(null);
+  const [loadingBalance, setLoadingBalance] = useState(false);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
@@ -65,6 +67,28 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   };
 
   useEffect(() => { fetchWallet(); }, []);
+
+  const fetchBalance = async () => {
+    setLoadingBalance(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "get_balance", session_token: getToken() },
+      });
+      if (!error && data?.success) {
+        setBalance(data.balance);
+      } else {
+        toast.error(data?.error || "Erreur de chargement du solde");
+      }
+    } catch {
+      toast.error("Erreur de chargement du solde");
+    } finally {
+      setLoadingBalance(false);
+    }
+  };
+
+  useEffect(() => {
+    if (wallet) fetchBalance();
+  }, [wallet]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -299,6 +323,41 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
                 <CopyButton text={wallet.public_key} label="Clé publique" />
               </div>
             </div>
+          </div>
+
+          {/* Balance Widget */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-foreground">💰 Solde du wallet</span>
+              <Button variant="ghost" size="sm" onClick={fetchBalance} disabled={loadingBalance} className="h-7 px-2">
+                {loadingBalance ? <Loader2 className="animate-spin" size={14} /> : <RefreshCw size={14} />}
+              </Button>
+            </div>
+            {loadingBalance && !balance ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="animate-spin text-primary" size={20} />
+                <span className="text-xs text-muted-foreground ml-2">Scan des adresses...</span>
+              </div>
+            ) : balance ? (
+              <div className="space-y-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-primary font-mono">{balance.total_btc}</span>
+                  <span className="text-sm text-muted-foreground">BTC</span>
+                </div>
+                {balance.total_eur !== null && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-lg font-semibold text-foreground">{balance.total_eur.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €</span>
+                  </div>
+                )}
+                {balance.btc_eur_rate > 0 && (
+                  <div className="text-[10px] text-muted-foreground">
+                    1 BTC = {balance.btc_eur_rate.toLocaleString("fr-FR")} € • {balance.scanned_addresses} adresses scannées
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Impossible de charger le solde</p>
+            )}
           </div>
 
           {/* Reveal secrets */}

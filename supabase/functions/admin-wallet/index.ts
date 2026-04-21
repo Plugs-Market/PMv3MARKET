@@ -326,6 +326,68 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, invoices: enriched });
     }
 
+    // GET BALANCE
+    if (action === "get_balance") {
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      // Derive first N addresses to scan
+      const scanCount = 10;
+      const allAddresses: string[] = [];
+      for (let i = 0; i < scanCount; i++) {
+        const recv = master.derive(`m/84'/0'/0'/0/${i}`);
+        allAddresses.push(btc.p2wpkh(recv.publicKey!).address!);
+        const chg = master.derive(`m/84'/0'/0'/1/${i}`);
+        allAddresses.push(btc.p2wpkh(chg.publicKey!).address!);
+      }
+
+      let totalSats = 0;
+      for (const addr of allAddresses) {
+        try {
+          const res = await fetch(`https://blockstream.info/api/address/${addr}`);
+          if (!res.ok) continue;
+          const info = await res.json();
+          const funded = (info.chain_stats?.funded_txo_sum || 0) + (info.mempool_stats?.funded_txo_sum || 0);
+          const spent = (info.chain_stats?.spent_txo_sum || 0) + (info.mempool_stats?.spent_txo_sum || 0);
+          totalSats += funded - spent;
+        } catch {}
+      }
+
+      const totalBtc = totalSats / 1e8;
+
+      // Get BTC/EUR rate
+      let btcEurRate = 0;
+      try {
+        const rateRes = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur");
+        if (rateRes.ok) {
+          const rateData = await rateRes.json();
+          btcEurRate = rateData.bitcoin?.eur || 0;
+        }
+      } catch {}
+      if (!btcEurRate) {
+        try {
+          const rateRes2 = await fetch("https://blockchain.info/ticker");
+          const rateData2 = await rateRes2.json();
+          btcEurRate = rateData2?.EUR?.last || 0;
+        } catch {}
+      }
+
+      return jsonRes({
+        success: true,
+        balance: {
+          total_sats: totalSats,
+          total_btc: totalBtc.toFixed(8),
+          btc_eur_rate: btcEurRate,
+          total_eur: btcEurRate ? parseFloat((totalBtc * btcEurRate).toFixed(2)) : null,
+          scanned_addresses: allAddresses.length,
+        },
+      });
+    }
+
     // DELETE WALLET
     if (action === "delete_wallet") {
       if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
