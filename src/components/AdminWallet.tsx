@@ -68,6 +68,28 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
 
   useEffect(() => { fetchWallet(); }, []);
 
+  const fetchBalance = async () => {
+    setLoadingBalance(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: { action: "get_balance", session_token: getToken() },
+      });
+      if (!error && data?.success) {
+        setBalance(data.balance);
+      } else {
+        toast.error(data?.error || "Erreur de chargement du solde");
+      }
+    } catch {
+      toast.error("Erreur de chargement du solde");
+    } finally {
+      setLoadingBalance(false);
+    }
+  };
+
+  useEffect(() => {
+    if (wallet) fetchBalance();
+  }, [wallet]);
+
   const handleGenerate = async () => {
     setGenerating(true);
     try {
