@@ -158,18 +158,47 @@ Deno.serve(async (req) => {
 
     const { action, session_token, bot_token, image_url, message_text, buttons } = body;
 
-    const admin = await validateAdmin(supabase, session_token || null);
-    if (!admin) {
-      return new Response(
-        JSON.stringify({ error: "Accès refusé" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    // --- get_config: no admin required, just valid session ---
+    if (action === "get_config") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) {
+        return new Response(
+          JSON.stringify({ error: "Accès refusé" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_username, bot_name, is_connected, bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      const result: any = {
+        bot_username: cfg?.bot_username || null,
+        bot_name: cfg?.bot_name || null,
+        is_connected: cfg?.is_connected || false,
+        bot_token_masked: null,
+      };
+
+      if (cfg?.bot_token_encrypted) {
+        try {
+          const token = await decrypt(cfg.bot_token_encrypted);
+          result.bot_token_masked = "•".repeat(20) + token.slice(-4);
+        } catch {}
       }
 
       return new Response(
         JSON.stringify({ success: true, config: result }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const admin = await validateAdmin(supabase, session_token || null);
+    if (!admin) {
+      return new Response(
+        JSON.stringify({ error: "Accès refusé" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
