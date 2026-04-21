@@ -26,7 +26,7 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   ];
 
   // Filter widgets based on read-only
-  const visibleWidgets = isReadOnly
+  const visibleWidgets = false
     ? widgets.filter(w => !["users", "announce"].includes(w.id))
     : widgets;
 

@@ -366,7 +366,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isReadOnly ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
+              {false ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -402,12 +402,12 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                   <button
                     key={type}
                     type="button"
-                    onClick={() => !isReadOnly && setForm((f) => ({ ...f, product_type: type }))}
+                    onClick={() => !false && setForm((f) => ({ ...f, product_type: type }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
                       form.product_type === type
                         ? "bg-primary/20 border-primary text-primary"
                         : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
-                    } ${isReadOnly ? "cursor-default" : "cursor-pointer"}`}
+                    } ${false ? "cursor-default" : "cursor-pointer"}`}
                   >
                     <Tag size={12} className="inline mr-1.5" />
                     {type}
@@ -464,7 +464,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                   return cat ? (
                     <span key={cid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-medium border border-primary/20">
                       {cat.name}
-                      {!isReadOnly && <button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {!false && <button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}
@@ -473,7 +473,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                   return sub ? (
                     <span key={sid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary text-foreground text-[10px] font-medium border border-border">
                       {sub.name}
-                      {!isReadOnly && <button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {!false && <button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}
@@ -502,8 +502,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                     className="w-24"
                    
                   />
-                  {!isReadOnly && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
                       <Trash2 size={14} />
                     </Button>
                   )}
@@ -543,8 +542,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.video_url && (
                 <div className="relative">
                   <video src={form.video_url} className="w-full h-32 object-cover rounded-lg border border-border" controls />
-                  {!isReadOnly && (
-                    <button
+                                      <button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, video_url: "" }))}
                       className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
@@ -572,7 +570,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             </div>
           </div>
           <DialogFooter className="flex-col gap-2">
-            {!isReadOnly && editProduct && (
+            {!false && editProduct && (
               <Button
                 type="button"
                 variant="outline"
@@ -585,10 +583,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             )}
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
-                {isReadOnly ? "Fermer" : "Annuler"}
+                {false ? "Fermer" : "Annuler"}
               </Button>
-              {!isReadOnly && (
-                <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
                   {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
                 </Button>
               )}
@@ -624,8 +621,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               dragIndex === i ? "opacity-50 scale-95" : ""
             } ${overIndex === i && dragIndex !== i ? "ring-2 ring-primary" : ""}`}
           >
-            {!isReadOnly && (
-              <div
+                          <div
                 draggable
                 onDragStart={() => handleDragStart(i)}
                 onTouchStart={(e) => handleTouchStart(e, i)}
@@ -647,7 +643,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
               <p className="text-xs text-primary font-semibold">{p.price.toFixed(2)} €</p>
             </div>
-            {!isReadOnly ? (
+            {!false ? (
               <div className="flex gap-1 shrink-0">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
                   <Edit2 size={14} />

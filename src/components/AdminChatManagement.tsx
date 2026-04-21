@@ -59,7 +59,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   useEffect(() => { fetchStatus(); fetchBans(); }, []);
 
   const toggleChat = async () => {
-    if (isReadOnly) return;
+    if (false) return;
     setToggling(true);
     try {
       const { data } = await supabase.functions.invoke("group-chat", {
@@ -72,7 +72,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleBan = async () => {
-    if (isReadOnly || !banUsername.trim()) return;
+    if (false || !banUsername.trim()) return;
     setBanning(true);
     try {
       const durationHours = banDuration === "permanent" ? null :
@@ -89,7 +89,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleUnban = async (banId: string) => {
-    if (isReadOnly) return;
+    if (false) return;
     try {
       const { data } = await supabase.functions.invoke("group-chat", { body: { action: "unban_user", session_token: sessionToken, ban_id: banId } });
       if (data?.success) { toast.success("Utilisateur débanni"); fetchBans(); }
@@ -98,7 +98,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleDeleteMessages = async () => {
-    if (isReadOnly) return;
+    if (false) return;
     const confirmText = deleteMode === "all" ? "Supprimer TOUS les messages du tchat ?" : `Supprimer les messages de plus de ${deleteDays} jours ?`;
     if (!confirm(confirmText)) return;
 
@@ -137,7 +137,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
                 <p className="text-sm">{chatEnabled ? "Tchat ouvert" : "Tchat fermé"}</p>
                 <p className="text-xs text-muted-foreground">{chatEnabled ? "Les utilisateurs peuvent envoyer des messages" : "L'envoi de messages est désactivé"}</p>
               </div>
-              {!isReadOnly && <Switch checked={chatEnabled} onCheckedChange={toggleChat} disabled={toggling} />}
+              {!false && <Switch checked={chatEnabled} onCheckedChange={toggleChat} disabled={toggling} />}
             </div>
           )}
         </div>
@@ -147,8 +147,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <UserX size={16} className="text-orange-400" /> Bannir un utilisateur
           </h3>
-          {!isReadOnly && (
-            <>
+                      <>
               <div className="space-y-1">
                 <Label className="text-xs">Pseudo exact</Label>
                 <Input value={banUsername} onChange={(e) => setBanUsername(e.target.value)} placeholder="username" className="h-8 text-sm" />
@@ -189,8 +188,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
                       </p>
                       {ban.reason && <p className="text-[10px] text-muted-foreground truncate">{ban.reason}</p>}
                     </div>
-                    {!isReadOnly && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleUnban(ban.id)}>
+                                          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleUnban(ban.id)}>
                         <UserCheck size={14} className="text-green-400" />
                       </Button>
                     )}
@@ -206,8 +204,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <Trash2 size={16} className="text-destructive" /> Supprimer des messages
           </h3>
-          {!isReadOnly && (
-            <>
+                      <>
               <div className="flex gap-2">
                 <button onClick={() => setDeleteMode("period")}
                   className={`flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-all ${deleteMode === "period" ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground border border-border"}`}>Par période</button>

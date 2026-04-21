@@ -334,7 +334,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   </button>
                 
               </div>
-            ) : !isReadOnly ? (
+            ) : !false ? (
               <button
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full border-2 border-dashed border-border rounded-lg p-6 flex flex-col items-center gap-2 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
@@ -346,7 +346,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             ) : (
               <p className="text-xs text-muted-foreground">Aucune image configurée</p>
             )}
-            {!isReadOnly && imagePreview && (
+            {!false && imagePreview && (
               <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full text-xs">
                 <Upload size={12} />
                 Changer l'image
@@ -399,8 +399,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground font-medium">Bouton {index + 1}</span>
-                  {!isReadOnly && (
-                    <button onClick={() => removeButton(index)} className="text-destructive hover:text-destructive/80 transition-colors">
+                                      <button onClick={() => removeButton(index)} className="text-destructive hover:text-destructive/80 transition-colors">
                       <Trash2 size={14} />
                     </button>
                   )}

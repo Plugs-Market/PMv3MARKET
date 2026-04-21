@@ -140,8 +140,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
 
   return (
     <div className="space-y-4">
-      {!isReadOnly && (
-        <Button
+              <Button
           className="w-full gap-2"
           onClick={() => { setNewName(""); setShowAddModal(true); }}
         >
@@ -230,12 +229,12 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
           <div
             key={cat.id}
             data-drag-item
-            draggable={!isReadOnly}
+            draggable={!false}
             onDragStart={() => catDrag.onDragStart(catIdx)}
             onDragOver={(e) => catDrag.onDragOver(e, catIdx)}
             onDrop={() => catDrag.onDrop(catIdx)}
             onDragEnd={catDrag.onDragEnd}
-            onTouchStart={(e) => !isReadOnly && catDrag.onTouchStart(e, catIdx)}
+            onTouchStart={(e) => !false && catDrag.onTouchStart(e, catIdx)}
             onTouchMove={catDrag.onTouchMove}
             onTouchEnd={catDrag.onTouchEnd}
             className={`rounded-xl bg-card card-neon-border overflow-hidden transition-all ${
@@ -247,8 +246,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
               className="w-full flex items-center justify-between p-4 text-left"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                {!isReadOnly && (
-                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
+                                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
                     <GripVertical size={16} />
                   </div>
                 )}
@@ -273,8 +271,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                {!isReadOnly && (
-                  <>
+                                  <>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => {
                       e.stopPropagation();
                       setEditingId(cat.id);
@@ -313,7 +310,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
 
 // --- Subcategories Drag List ---
 const SubcategoriesDragList = ({
-  subcategories, isReadOnly, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
+  subcategories, false, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
 }: {
   subcategories: { id: string; name: string }[];catId: string;
   onDeleteSub: (id: string) => void;
@@ -329,30 +326,28 @@ const SubcategoriesDragList = ({
 
   return (
     <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
-      {!isReadOnly && (
-        <Button size="sm" variant="outline" className="gap-1 text-xs"
+              <Button size="sm" variant="outline" className="gap-1 text-xs"
           onClick={() => { setNewSubName(""); setShowAddSubModal(catId); }}>
           <Plus size={12} /> Ajouter sous-catégorie
         </Button>
       )}
       <div className="space-y-1.5" ref={subDrag.listRef}>
         {subcategories.map((sub, i) => (
-          <div key={sub.id} data-drag-item draggable={!isReadOnly}
+          <div key={sub.id} data-drag-item draggable={!false}
             onDragStart={() => subDrag.onDragStart(i)}
             onDragOver={(e) => subDrag.onDragOver(e, i)}
             onDrop={() => subDrag.onDrop(i)}
             onDragEnd={subDrag.onDragEnd}
-            onTouchStart={(e) => !isReadOnly && subDrag.onTouchStart(e, i)}
+            onTouchStart={(e) => !false && subDrag.onTouchStart(e, i)}
             onTouchMove={subDrag.onTouchMove}
             onTouchEnd={subDrag.onTouchEnd}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary border border-border text-xs font-medium text-foreground transition-all ${
               subDrag.dragIndex === i ? "opacity-50 scale-95" : ""
             } ${subDrag.overIndex === i && subDrag.dragIndex !== i ? "ring-2 ring-primary" : ""}`}
           >
-            {!isReadOnly && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
+            {!false && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
             {sub.name}
-            {!isReadOnly && (
-              <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
+                          <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
                 <Trash2 size={10} />
               </button>
             )}

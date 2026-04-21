@@ -277,7 +277,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
             </div>
             <Switch
               checked={archiveEnabled}
-              disabled={archiveLoading || isReadOnly}
+              disabled={archiveLoading || false}
               onCheckedChange={toggleArchive}
             />
           </div>
@@ -289,8 +289,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
             <span className="text-sm font-bold text-primary font-mono">{archiveCount}</span>
           </div>
 
-          {!isReadOnly && (
-            <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="outline"
                 size="sm"

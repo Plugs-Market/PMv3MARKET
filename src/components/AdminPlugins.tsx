@@ -498,8 +498,7 @@ console.log(data.products);
         {/* WEBHOOKS TAB */}
         {detailTab === "webhooks" && (
           <div className="space-y-3">
-            {!isReadOnly && (
-              <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => setShowAddWebhook(true)}>
+                          <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => setShowAddWebhook(true)}>
                 <Plus size={14} /> Ajouter un webhook
               </Button>
             )}
@@ -522,8 +521,7 @@ console.log(data.products);
                 </div>
                 <p className="text-xs text-muted-foreground font-mono truncate">{wh.url}</p>
                 <div className="flex items-center gap-2">
-                  {!isReadOnly && (
-                    <>
+                                      <>
                       <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => testWebhook(wh.id)}>
                         <Send size={12} /> Test
                       </Button>
@@ -575,8 +573,7 @@ console.log(data.products);
         {/* API KEYS TAB */}
         {detailTab === "apikeys" && (
           <div className="space-y-3">
-            {!isReadOnly && (
-              <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => { setShowGenerateKey(true); setGeneratedKey(null); setApiKeyLabel(""); }}>
+                          <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => { setShowGenerateKey(true); setGeneratedKey(null); setApiKeyLabel(""); }}>
                 <Plus size={14} /> Générer une clé API
               </Button>
             )}
@@ -602,8 +599,7 @@ console.log(data.products);
                   ) : (
                     <span className="text-[10px] text-muted-foreground">Jamais utilisée</span>
                   )}
-                  {!isReadOnly && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => deleteApiKey(ak.id)}>
+                                      <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => deleteApiKey(ak.id)}>
                       <Trash2 size={12} />
                     </Button>
                   )}
@@ -716,8 +712,7 @@ console.log(data.products);
       </div>
 
       <div className="flex gap-2 mb-4">
-        {!isReadOnly && (
-          <Button className="flex-1 gap-2" variant="outline" onClick={() => setShowCreate(true)}>
+                  <Button className="flex-1 gap-2" variant="outline" onClick={() => setShowCreate(true)}>
             <Plus size={16} /> Créer un plugin
           </Button>
         )}
@@ -744,8 +739,7 @@ console.log(data.products);
                   <span className="text-sm font-semibold text-foreground truncate">{p.name}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {!isReadOnly && (
-                    <button
+                                      <button
                       onClick={e => { e.stopPropagation(); togglePlugin(p); }}
                       className={`p-1 rounded ${p.is_active ? "text-green-500" : "text-muted-foreground"}`}
                     >

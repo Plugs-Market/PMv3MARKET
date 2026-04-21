@@ -230,10 +230,10 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                 <div key={u.id} className="p-4 rounded-xl bg-card card-neon-border">
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{isDemoAdmin ? maskText(u.username) : u.username}</p>
+                      <p className="font-semibold text-foreground truncate">{false ? maskText(u.username) : u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${isDemoAdmin ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
+                        {u.telegram_id ? ` • TG: ${false ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide shrink-0 ml-2">{u.grade}</span>
@@ -252,22 +252,21 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     ) : (
                       <div className="flex items-center gap-2 flex-1">
                         <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
-                        {!isReadOnly && (
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
+                                                  <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
                             onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
                         )}
                       </div>
                     )}
                   </div>
 
-                  {!isReadOnly && editingUser === u.id ? (
+                  {!false && editingUser === u.id ? (
                     <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
                       {GRADES.map((g) => (
                         <Button key={g} size="sm" variant={u.grade === g ? "default" : "outline"} className="text-xs" onClick={() => updateGrade(u.id, g)}>{g}</Button>
                       ))}
                       <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => setEditingUser(null)}>Annuler</Button>
                     </div>
-                  ) : !isReadOnly ? (
+                  ) : !false ? (
                     <div className="flex gap-2 mt-3 pt-3 border-t border-border">
                       <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1"
                         onClick={() => { setEditingUser(u.id); setEditingBalance(null); }}>
@@ -349,10 +348,10 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     <div className="flex items-start justify-between mb-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground truncate flex items-center gap-2">
-                          {isDemoAdmin ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}{u.last_name ? ` ${isDemoAdmin ? maskText(u.last_name) : u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${isDemoAdmin ? maskNumber(u.chat_id) : u.chat_id}` : ""}
+                          {false ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}{u.last_name ? ` ${false ? maskText(u.last_name) : u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${false ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                           {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                         </p>
-                        {u.username && <p className="text-xs text-primary font-mono">@{isDemoAdmin ? maskText(u.username) : u.username}</p>}
+                        {u.username && <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         <MessageSquare size={12} className="text-muted-foreground" />
@@ -372,14 +371,13 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     )}
 
                     <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
-                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{isDemoAdmin ? maskNumber(u.chat_id) : u.chat_id}</span></div>
+                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{false ? maskNumber(u.chat_id) : u.chat_id}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span><span>{u.language_code || "—"}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Premier message</span><span>{formatDate(u.first_seen_at)}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
                     </div>
 
-                    {!isReadOnly && (
-                      <div className="mt-3 pt-3 border-t border-border">
+                                          <div className="mt-3 pt-3 border-t border-border">
                         {u.is_banned ? (
                           <Button size="sm" variant="outline" className="w-full text-xs gap-1.5" onClick={() => handleUnban(u)} disabled={actionLoading === u.chat_id}>
                             {actionLoading === u.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Débannir

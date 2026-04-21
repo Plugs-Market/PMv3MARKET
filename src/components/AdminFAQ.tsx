@@ -148,7 +148,7 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isReadOnly ? "Détails" : editItem ? "Modifier la question" : "Nouvelle question"}
+              {false ? "Détails" : editItem ? "Modifier la question" : "Nouvelle question"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -179,10 +179,9 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowModal(false)}>
-              {isReadOnly ? "Fermer" : "Annuler"}
+              {false ? "Fermer" : "Annuler"}
             </Button>
-            {!isReadOnly && (
-              <Button disabled={!question.trim() || !answer.trim()} onClick={handleSave}>
+                          <Button disabled={!question.trim() || !answer.trim()} onClick={handleSave}>
                 <Save size={14} />
                 {editItem ? "Enregistrer" : "Créer"}
               </Button>
@@ -201,12 +200,12 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
             <div
               key={item.id}
               data-drag-item
-              draggable={!isReadOnly}
+              draggable={!false}
               onDragStart={() => faqDrag.onDragStart(index)}
               onDragOver={(e) => faqDrag.onDragOver(e, index)}
               onDrop={() => faqDrag.onDrop(index)}
               onDragEnd={faqDrag.onDragEnd}
-              onTouchStart={(e) => !isReadOnly && faqDrag.onTouchStart(e, index)}
+              onTouchStart={(e) => !false && faqDrag.onTouchStart(e, index)}
               onTouchMove={faqDrag.onTouchMove}
               onTouchEnd={faqDrag.onTouchEnd}
               className={`p-4 rounded-xl bg-card card-neon-border transition-all ${
@@ -227,10 +226,9 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
               <div className="flex gap-1 mt-3 pt-3 border-t border-border">
                 <Button variant="ghost" size="sm" className="text-xs gap-1.5 flex-1" onClick={() => openEdit(item)}>
                   <Edit2 size={12} />
-                  {isReadOnly ? "Voir" : "Modifier"}
+                  {false ? "Voir" : "Modifier"}
                 </Button>
-                {!isReadOnly && (
-                  <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id, item.question)}>
+                                  <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id, item.question)}>
                     <Trash2 size={12} />
                   </Button>
                 )}

@@ -256,9 +256,9 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                 <div className="flex items-start justify-between mb-2">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground truncate flex items-center gap-2">
-                      {isReadOnly ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}
-                      {u.last_name ? ` ${isReadOnly ? maskText(u.last_name) : u.last_name}` : ""}
-                      {!u.first_name && !u.last_name ? `Chat ${isReadOnly ? maskNumber(u.chat_id) : u.chat_id}` : ""}
+                      {false ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}
+                      {u.last_name ? ` ${false ? maskText(u.last_name) : u.last_name}` : ""}
+                      {!u.first_name && !u.last_name ? `Chat ${false ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                       {u.is_banned && (
                         <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
                           Banni
@@ -266,7 +266,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       )}
                     </p>
                     {u.username && (
-                      <p className="text-xs text-primary font-mono">@{isReadOnly ? maskText(u.username) : u.username}</p>
+                      <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 ml-2">
@@ -294,7 +294,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span>
-                    <span className="font-mono">{isReadOnly ? maskNumber(u.chat_id) : u.chat_id}</span>
+                    <span className="font-mono">{false ? maskNumber(u.chat_id) : u.chat_id}</span>
                   </div>
                   <div>
                     <span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span>
@@ -311,8 +311,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                 </div>
 
                 {/* Ban/Unban actions */}
-                {!isReadOnly && (
-                  <div className="mt-3 pt-3 border-t border-border">
+                                  <div className="mt-3 pt-3 border-t border-border">
                     {u.is_banned ? (
                       <Button
                         size="sm"

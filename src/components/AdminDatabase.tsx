@@ -178,7 +178,7 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
                 <AlertTriangle size={12} />Attention : écrase toutes les données existantes.
               </p>
               <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={onFileChange} />
-              <Button variant="destructive" onClick={() => fileInputRef.current?.click()} disabled={importing || isReadOnly} className="w-full">
+              <Button variant="destructive" onClick={() => fileInputRef.current?.click()} disabled={importing || false} className="w-full">
                 {importing ? <><Loader2 className="animate-spin mr-2" size={16} />Import en cours…</> : <><Upload size={16} className="mr-2" />Importer les données</>}
               </Button>
             </div>
@@ -253,7 +253,7 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
                 <AlertTriangle size={12} />Attention : écrase les fichiers existants.
               </p>
               <input ref={storageFileInputRef} type="file" accept=".json" className="hidden" onChange={onStorageFileChange} />
-              <Button variant="destructive" onClick={() => storageFileInputRef.current?.click()} disabled={importingStorage || isReadOnly} className="w-full">
+              <Button variant="destructive" onClick={() => storageFileInputRef.current?.click()} disabled={importingStorage || false} className="w-full">
                 {importingStorage ? <><Loader2 className="animate-spin mr-2" size={16} />Import en cours…</> : <><Upload size={16} className="mr-2" />Importer les fichiers</>}
               </Button>
             </div>

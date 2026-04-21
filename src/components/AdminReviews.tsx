@@ -105,8 +105,7 @@ const AdminReviews = ({ }: {}) => {
                   </div>
                 </div>
 
-                {!isReadOnly && (
-                  <Button
+                                  <Button
                     variant="ghost"
                     size="icon"
                     className="shrink-0 h-8 w-8 text-destructive hover:text-destructive"

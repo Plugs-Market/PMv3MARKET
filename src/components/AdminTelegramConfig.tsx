@@ -152,7 +152,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Token du Bot</CardTitle>
           <CardDescription>
-            {isReadOnly ? "Configuration actuelle du bot Telegram" : (
+            {false ? "Configuration actuelle du bot Telegram" : (
               <>Obtenez votre token depuis{" "}
               <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@BotFather</a>
               </>
@@ -206,8 +206,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
               maxLength={15}
             />
           </div>
-          {!isReadOnly && (
-            <Button onClick={handleSaveAdminTelegramId} disabled={savingAdminId} className="w-full">
+                      <Button onClick={handleSaveAdminTelegramId} disabled={savingAdminId} className="w-full">
               {savingAdminId ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               {adminTelegramId.trim() ? "Lier mon compte" : "Supprimer la liaison"}
             </Button>

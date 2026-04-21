@@ -242,12 +242,12 @@ const AdminShipping = ({ }: {}) => {
             <div
               key={method.id}
               data-drag-item
-              draggable={!isReadOnly}
+              draggable={!false}
               onDragStart={() => drag.onDragStart(idx)}
               onDragOver={(e) => drag.onDragOver(e, idx)}
               onDrop={() => drag.onDrop(idx)}
               onDragEnd={drag.onDragEnd}
-              onTouchStart={(e) => !isReadOnly && drag.onTouchStart(e, idx)}
+              onTouchStart={(e) => !false && drag.onTouchStart(e, idx)}
               onTouchMove={drag.onTouchMove}
               onTouchEnd={drag.onTouchEnd}
               className={`rounded-xl bg-card card-neon-border p-4 transition-all ${
@@ -283,8 +283,7 @@ const AdminShipping = ({ }: {}) => {
                     )}
                   </div>
                 </div>
-                {!isReadOnly && (
-                  <div className="flex items-center gap-1 shrink-0">
+                                  <div className="flex items-center gap-1 shrink-0">
                     <Switch
                       checked={method.is_active}
                       onCheckedChange={() => handleToggle(method)}

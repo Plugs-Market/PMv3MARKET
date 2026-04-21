@@ -178,8 +178,7 @@ const AdminCoupons = ({ }: {}) => {
                     <span className="text-xs bg-destructive/20 text-destructive px-2 py-0.5 rounded-full">Inactif</span>
                   )}
                 </div>
-                {!isReadOnly && (
-                  <div className="flex items-center gap-1">
+                                  <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(coupon)}>
                       <Edit2 size={14} />
                     </Button>

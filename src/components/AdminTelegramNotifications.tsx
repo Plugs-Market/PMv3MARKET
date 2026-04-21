@@ -179,8 +179,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void;}) => {
                     <span className="font-mono">{`{message_preview}`}</span>. HTML : &lt;b&gt;, &lt;i&gt;, &lt;code&gt;.
                   </p>
                 </div>
-                {!isReadOnly && (
-                  <div className="flex gap-2">
+                                  <div className="flex gap-2">
                     <Button
                       onClick={() => save(n)}
                       disabled={savingId === n.id}

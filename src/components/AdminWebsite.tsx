@@ -144,7 +144,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   };
 
   const handleSave = async () => {
-    if (isReadOnly) return;
+    if (false) return;
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
@@ -203,7 +203,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   };
 
   const saveSocialLinks = async () => {
-    if (isReadOnly) return;
+    if (false) return;
     setSavingSocial(true);
     try {
       const linksToSave = socialLinks.map((l, i) => ({
@@ -335,7 +335,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleUpload(file); e.target.value = ""; }} />
 
               {!bannerUrl ? (
-                <button type="button" disabled={isReadOnly || uploading} onClick={() => fileInputRef.current?.click()}
+                <button type="button" disabled={false || uploading} onClick={() => fileInputRef.current?.click()}
                   className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
                   {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
                     <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
@@ -350,8 +350,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                       <span className="text-white/70 text-[10px] tracking-widest uppercase">{siteSlogan || "SLOGAN"}</span>
                     </div>
                   </div>
-                  {!isReadOnly && (
-                    <div className="flex gap-2">
+                                      <div className="flex gap-2">
                       <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                         {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
                       </Button>
@@ -392,8 +391,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 <div className="flex items-center gap-2">
                   <GripVertical size={16} className="text-muted-foreground" />
                   <span className="text-xs text-muted-foreground font-medium">Lien {index + 1}</span>
-                  {!isReadOnly && (
-                    <Button variant="ghost" size="icon" className="ml-auto h-7 w-7 text-destructive" onClick={() => removeSocialLink(index)}>
+                                      <Button variant="ghost" size="icon" className="ml-auto h-7 w-7 text-destructive" onClick={() => removeSocialLink(index)}>
                       <Trash2 size={14} />
                     </Button>
                   )}
@@ -501,7 +499,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
               onChange={(e) => { const file = e.target.files?.[0]; if (file) handlePwaIconUpload(file); e.target.value = ""; }} />
 
             {!pwaIconUrl ? (
-              <button type="button" disabled={isReadOnly || uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
+              <button type="button" disabled={false || uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
                 className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
                 {uploadingPwaIcon ? <Loader2 size={24} className="animate-spin text-primary" /> : (
                   <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une icône</span><span className="text-[10px]">JPG, PNG, WebP · Carré 512×512 · Max 2 Mo</span></>
@@ -518,8 +516,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                     <p className="text-[11px] text-muted-foreground mt-0.5">Aperçu du raccourci écran d'accueil</p>
                   </div>
                 </div>
-                {!isReadOnly && (
-                  <div className="flex gap-2">
+                                  <div className="flex gap-2">
                     <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => pwaIconInputRef.current?.click()} disabled={uploadingPwaIcon}>
                       {uploadingPwaIcon ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
                     </Button>
