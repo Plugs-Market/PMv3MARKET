@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.11.0",
+    date: "2026-04-21",
+    title: "Sécurisation des retraits Bitcoin",
+    changes: [
+      "Re-validation obligatoire du mot de passe admin avant chaque retrait",
+      "Seuls les admins complets (grade Admin) peuvent retirer — Demo Admin bloqué",
+      "Rate limiting sur les retraits : max 3 tentatives par 30 min",
+      "Plafond de 1 BTC par transaction et fee rate limité (1-500 sat/vB)",
+      "Champ mot de passe dans l'UI de confirmation de retrait",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-wallet/index.ts",
+        "src/components/AdminWallet.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.10.0",
     date: "2026-04-21",
     title: "Retrait Bitcoin vers wallet externe",
