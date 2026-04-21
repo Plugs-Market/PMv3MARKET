@@ -35,8 +35,12 @@ const Index = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
-    const userChoice = localStorage.getItem("product_view_mode") as "list" | "grid" | null;
-    if (userChoice) return userChoice;
+    // Only respect user choice if they explicitly toggled it
+    const userExplicit = localStorage.getItem("product_view_mode_user_set");
+    if (userExplicit === "true") {
+      const saved = localStorage.getItem("product_view_mode") as "list" | "grid" | null;
+      if (saved) return saved;
+    }
     // Use admin default from cached site settings
     try {
       const raw = localStorage.getItem("site_settings_cache");
@@ -170,6 +174,7 @@ const Index = () => {
                       const next = viewMode === "list" ? "grid" : "list";
                       setViewMode(next);
                       localStorage.setItem("product_view_mode", next);
+                      localStorage.setItem("product_view_mode_user_set", "true");
                     }}
                     className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
                   >
