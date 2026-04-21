@@ -356,7 +356,6 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                         <X size={14} /> Supprimer
                       </Button>
                     </div>
-                  )}
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground">Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.</p>
@@ -392,7 +391,6 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                                       <Button variant="ghost" size="icon" className="ml-auto h-7 w-7 text-destructive" onClick={() => removeSocialLink(index)}>
                       <Trash2 size={14} />
                     </Button>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -522,7 +520,6 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                       <X size={14} /> Supprimer
                     </Button>
                   </div>
-                )}
               </div>
             )}
           </div>

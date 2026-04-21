@@ -296,7 +296,6 @@ const AdminShipping = ({ }: {}) => {
                       <Trash2 size={12} />
                     </Button>
                   </div>
-                )}
               </div>
             </div>
           ))}

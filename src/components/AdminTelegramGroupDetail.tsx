@@ -309,7 +309,6 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
                 <Trash2 size={14} /> Supprimer
               </Button>
             </div>
-          )}
 
           {archiveEnabled && (
             <p className="text-[11px] text-muted-foreground/70 italic">

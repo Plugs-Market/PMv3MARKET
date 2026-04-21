@@ -210,7 +210,6 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
               {savingAdminId ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               {adminTelegramId.trim() ? "Lier mon compte" : "Supprimer la liaison"}
             </Button>
-          )}
         </CardContent>
       </Card>
 

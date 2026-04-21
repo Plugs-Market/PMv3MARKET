@@ -146,7 +146,6 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
         >
           <Plus size={16} /> Ajouter un menu
         </Button>
-      )}
 
       {/* Add Menu Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
@@ -249,7 +248,6 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
                                   <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
                     <GripVertical size={16} />
                   </div>
-                )}
                 <FolderTree size={16} className="text-primary shrink-0" />
                 {editingId === cat.id ? (
                   <input
@@ -286,7 +284,6 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
                       <Trash2 size={12} />
                     </Button>
                   </>
-                )}
                 {expandedCat === cat.id ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
               </div>
             </button>
@@ -330,7 +327,6 @@ const SubcategoriesDragList = ({
           onClick={() => { setNewSubName(""); setShowAddSubModal(catId); }}>
           <Plus size={12} /> Ajouter sous-catégorie
         </Button>
-      )}
       <div className="space-y-1.5" ref={subDrag.listRef}>
         {subcategories.map((sub, i) => (
           <div key={sub.id} data-drag-item draggable={!false}
@@ -350,7 +346,6 @@ const SubcategoriesDragList = ({
                           <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
                 <Trash2 size={10} />
               </button>
-            )}
           </div>
         ))}
       </div>

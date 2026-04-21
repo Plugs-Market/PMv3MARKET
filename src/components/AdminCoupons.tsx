@@ -186,7 +186,6 @@ const AdminCoupons = ({ }: {}) => {
                       <Trash2 size={14} />
                     </Button>
                   </div>
-                )}
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="bg-primary/10 text-primary px-2 py-1 rounded-full flex items-center gap-1">

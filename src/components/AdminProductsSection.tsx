@@ -505,7 +505,6 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
                       <Trash2 size={14} />
                     </Button>
-                  )}
                 </div>
               ))}
               
@@ -549,7 +548,6 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                     >
                       <X size={12} />
                     </button>
-                  )}
                 </div>
               )}
               
@@ -588,7 +586,6 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                               <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
                   {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
                 </Button>
-              )}
             </div>
           </DialogFooter>
         </DialogContent>
@@ -631,7 +628,6 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               >
                 <GripVertical size={18} />
               </div>
-            )}
             {p.image_url ? (
               <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0 pointer-events-auto" />
             ) : (

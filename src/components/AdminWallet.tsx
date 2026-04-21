@@ -517,7 +517,6 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
                 </div>
               )}
             </div>
-          )}
 
           {/* Reveal secrets */}
           {showSecrets && secrets ? (
@@ -609,7 +608,6 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
                 </div>
               )}
             </div>
-          )}
 
           {/* Transactions */}
                     <div className="space-y-3">
@@ -701,7 +699,6 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
               </div>
             )}
           </div>
-          )}
 
           {/* Delete */}
                       confirmDelete ? (
@@ -722,7 +719,6 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
                 Supprimer le wallet
               </Button>
             )
-          )}
 
           {/* Site Invoices */}
                     <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
@@ -800,7 +796,6 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
               )
             )}
           </div>
-          )}
 
           {/* Tutorial */}
           <TutorialSection showTutorial={showTutorial} setShowTutorial={setShowTutorial} />

@@ -263,7 +263,6 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                 <SelectItem value="closed">Fermé</SelectItem>
               </SelectContent>
             </Select>
-          )}
         </div>
 
         {isMeetupTicket && (
@@ -288,7 +287,6 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
               >
                 {chatOrder.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
               </Button>
-            )}
           </div>
         )}
 
@@ -439,7 +437,6 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                           </SelectContent>
                         </Select>
                       </div>
-                    )}
 
                     <div className="space-y-2">
                       {order.items.map((item) => (
