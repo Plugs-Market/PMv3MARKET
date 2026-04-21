@@ -35,6 +35,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
+  {
     version: "2.12.0",
     date: "2026-04-21",
     title: "Suppression du grade Demo Admin",
