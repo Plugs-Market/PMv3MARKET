@@ -263,7 +263,10 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-      // Junction rows deleted via CASCADE
+
+    if (action === "delete_product") {
+      const { id } = body;
+      if (!id) return errResponse("ID manquant");
       const { error } = await supabase.from("products").delete().eq("id", id);
       if (error) throw error;
       return okResponse();
