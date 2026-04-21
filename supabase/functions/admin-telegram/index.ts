@@ -1216,6 +1216,124 @@ Deno.serve(async (req) => {
       );
     }
 
+    // === User notifications: list ===
+    if (action === "list_user_notifications") {
+      const { data, error } = await supabase
+        .from("telegram_user_notifications")
+        .select("id, event_key, label, description, message_template, is_enabled, updated_at")
+        .order("label", { ascending: true });
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, notifications: data || [] }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // === User notifications: update (template + enabled) ===
+    if (action === "update_user_notification") {
+      const { id, message_template, is_enabled } = body;
+      if (!id) {
+        return new Response(
+          JSON.stringify({ error: "ID manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const updateData: any = { updated_at: new Date().toISOString() };
+      if (typeof message_template === "string") updateData.message_template = message_template;
+      if (typeof is_enabled === "boolean") updateData.is_enabled = is_enabled;
+
+      const { error } = await supabase
+        .from("telegram_user_notifications")
+        .update(updateData)
+        .eq("id", id);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // === User notifications: send a test message to the admin (for preview) ===
+    if (action === "test_user_notification") {
+      const { id } = body;
+      if (!id) {
+        return new Response(
+          JSON.stringify({ error: "ID manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const { data: notif } = await supabase
+        .from("telegram_user_notifications")
+        .select("message_template, label")
+        .eq("id", id)
+        .maybeSingle();
+      if (!notif) {
+        return new Response(
+          JSON.stringify({ error: "Notification introuvable" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Send test to admin's Telegram
+      const { data: adminRow } = await supabase
+        .from("app_users")
+        .select("telegram_id")
+        .eq("grade", "Admin")
+        .not("telegram_id", "is", null)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (!adminRow?.telegram_id) {
+        return new Response(
+          JSON.stringify({ error: "Aucun admin lié à Telegram." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!cfg?.bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Bot non configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const botTk = await decrypt(cfg.bot_token_encrypted);
+      const previewVars: Record<string, string> = {
+        order_id_short: "a1b2c3d4",
+        new_status: "Livrée",
+        ticket_id: "demo-ticket",
+        amount: "25.00",
+        new_balance: "75.50",
+      };
+      let text = notif.message_template;
+      for (const [k, v] of Object.entries(previewVars)) {
+        text = text.replace(new RegExp(`\\{${k}\\}`, "g"), v);
+      }
+      const r = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: adminRow.telegram_id,
+          text: `🧪 [TEST USER NOTIF] ${notif.label}\n\n${text}`,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      });
+      const r2 = await r.json();
+      if (!r2.ok) {
+        return new Response(
+          JSON.stringify({ error: `Telegram: ${r2.description || "échec"}` }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // === Get currently linked admin telegram_id ===
     if (action === "get_admin_telegram_id") {
       const { data: adminRow } = await supabase
