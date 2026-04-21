@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.14.0",
+    date: "2026-04-21",
+    title: "Notifications Telegram pour les utilisateurs",
+    changes: [
+      "Notification Telegram envoyée à l'utilisateur quand le statut d'une commande change",
+      "Notification Telegram envoyée quand un admin répond à un ticket de support",
+      "Notification Telegram envoyée quand un rechargement de wallet est crédité",
+      "Panel admin : onglet 'Utilisateurs' dans les notifications bot pour personnaliser les messages",
+      "Les notifications ne sont envoyées qu'aux utilisateurs ayant lié leur compte Telegram",
+    ],
+    files: {
+      created: ["supabase/functions/_shared/notify-user.ts"],
+      modified: [
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/support-tickets/index.ts",
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramNotifications.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.13.0",
     date: "2026-04-21",
     title: "Liaison Telegram dans les Paramètres",
