@@ -202,7 +202,6 @@ const AdminTickets = ({ }: {}) => {
                 <SelectItem value="closed">Fermé</SelectItem>
               </SelectContent>
             </Select>
-          )}
         </div>
 
         {/* Verified toggle bar */}
@@ -226,7 +225,6 @@ const AdminTickets = ({ }: {}) => {
               {selectedTicket.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
             </Button>
           </div>
-        )}
 
         {/* Pinned order details */}
         {orderDetails && (

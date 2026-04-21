@@ -254,7 +254,6 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
                                                   <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
                             onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
-                        )}
                       </div>
                     )}
                   </div>
@@ -389,7 +388,6 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                           </Button>
                         )}
                       </div>
-                    )}
                   </CardContent>
                 </Card>
               ))}

@@ -343,7 +343,6 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       </Button>
                     )}
                   </div>
-                )}
               </CardContent>
             </Card>
           ))}

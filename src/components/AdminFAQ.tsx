@@ -185,7 +185,6 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
                 <Save size={14} />
                 {editItem ? "Enregistrer" : "Créer"}
               </Button>
-            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -231,7 +230,6 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
                                   <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id, item.question)}>
                     <Trash2 size={12} />
                   </Button>
-                )}
               </div>
             </div>
           ))}

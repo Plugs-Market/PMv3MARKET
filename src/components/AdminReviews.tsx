@@ -118,7 +118,6 @@ const AdminReviews = ({ }: {}) => {
                       <Trash2 size={14} />
                     )}
                   </Button>
-                )}
               </div>
 
               <div className="flex items-center gap-2">

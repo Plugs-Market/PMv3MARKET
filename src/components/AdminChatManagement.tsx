@@ -168,7 +168,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
                 <Ban size={14} /> {banning ? "Bannissement..." : "Bannir"}
               </Button>
             </>
-          )}
           <div className="pt-2 border-t border-border/50">
             <p className="text-xs text-muted-foreground mb-2">Bans actifs ({bans.filter(b => b.is_active).length})</p>
             {loadingBans ? <Loader2 size={16} className="animate-spin text-primary" /> : bans.filter(b => b.is_active).length === 0 ? (
@@ -188,7 +187,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
                                           <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleUnban(ban.id)}>
                         <UserCheck size={14} className="text-green-400" />
                       </Button>
-                    )}
                   </div>
                 ))}
               </div>
@@ -225,7 +223,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
                 <Trash2 size={14} /> {deleting ? "Suppression..." : deleteMode === "all" ? "Supprimer tous les messages" : `Supprimer les messages > ${deleteDays}j`}
               </Button>
             </>
-          )}
         </div>
       </div>
     </div>

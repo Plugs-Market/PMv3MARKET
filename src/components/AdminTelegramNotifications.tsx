@@ -199,7 +199,6 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void;}) => {
                       Test
                     </Button>
                   </div>
-                )}
               </CardContent>
             </Card>
           ))}

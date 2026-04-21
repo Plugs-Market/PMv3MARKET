@@ -501,7 +501,6 @@ console.log(data.products);
                           <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => setShowAddWebhook(true)}>
                 <Plus size={14} /> Ajouter un webhook
               </Button>
-            )}
             {webhooks.length === 0 ? (
               <p className="text-center text-sm text-muted-foreground py-8">Aucun webhook configuré</p>
             ) : webhooks.map(wh => (
@@ -529,7 +528,6 @@ console.log(data.products);
                         <Trash2 size={12} />
                       </Button>
                     </>
-                  )}
                   {wh.last_triggered_at && (
                     <span className="text-[10px] text-muted-foreground ml-auto">
                       Dernier: {new Date(wh.last_triggered_at).toLocaleString("fr-FR")}
@@ -576,7 +574,6 @@ console.log(data.products);
                           <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => { setShowGenerateKey(true); setGeneratedKey(null); setApiKeyLabel(""); }}>
                 <Plus size={14} /> Générer une clé API
               </Button>
-            )}
             {apiKeys.length === 0 ? (
               <p className="text-center text-sm text-muted-foreground py-8">Aucune clé API</p>
             ) : apiKeys.map(ak => (
@@ -602,7 +599,6 @@ console.log(data.products);
                                       <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => deleteApiKey(ak.id)}>
                       <Trash2 size={12} />
                     </Button>
-                  )}
                 </div>
               </div>
             ))}
@@ -715,7 +711,6 @@ console.log(data.products);
                   <Button className="flex-1 gap-2" variant="outline" onClick={() => setShowCreate(true)}>
             <Plus size={16} /> Créer un plugin
           </Button>
-        )}
         <Button variant="outline" className="gap-2 shrink-0" onClick={downloadApiDoc}>
           <Download size={16} /> Doc API
         </Button>
@@ -745,7 +740,6 @@ console.log(data.products);
                     >
                       {p.is_active ? <Power size={16} /> : <PowerOff size={16} />}
                     </button>
-                  )}
                   <ChevronRight size={16} className="text-muted-foreground" />
                 </div>
               </div>

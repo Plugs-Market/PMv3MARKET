@@ -402,7 +402,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                                       <button onClick={() => removeButton(index)} className="text-destructive hover:text-destructive/80 transition-colors">
                       <Trash2 size={14} />
                     </button>
-                  )}
                 </div>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
                   <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
