@@ -54,7 +54,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   const [withdrawFeeRate, setWithdrawFeeRate] = useState("5");
   const [withdrawing, setWithdrawing] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
-
+  const [adminPassword, setAdminPassword] = useState("");
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   const fetchWallet = async () => {
