@@ -264,10 +264,128 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- ADD PRODUCT ---
+    if (action === "add_product") {
+      const { name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      if (!name?.trim()) return errResponse("Nom requis");
+      const encName = await encryptAES(name.trim());
+      const encDesc = description ? await encryptAES(description) : null;
+      const { data: maxOrder } = await supabase.from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { data: newProd, error } = await supabase.from("products").insert({
+        name: encName,
+        description: encDesc,
+        price: price || 0,
+        image_url: image_url || null,
+        video_url: video_url || null,
+        product_type: product_type || "MEET-UP",
+        sort_order: (maxOrder?.sort_order ?? 0) + 1,
+      }).select("id").single();
+      if (error) throw error;
+      const prodId = newProd.id;
+      if (Array.isArray(category_ids) && category_ids.length > 0) {
+        await supabase.from("product_categories").insert(category_ids.map((cid: string) => ({ product_id: prodId, category_id: cid })));
+      }
+      if (Array.isArray(subcategory_ids) && subcategory_ids.length > 0) {
+        await supabase.from("product_subcategories").insert(subcategory_ids.map((sid: string) => ({ product_id: prodId, subcategory_id: sid })));
+      }
+      if (Array.isArray(variants) && variants.length > 0) {
+        await supabase.from("product_variants").insert(variants.map((v: any, i: number) => ({
+          product_id: prodId, label: v.label, price: v.price || 0, sort_order: i,
+        })));
+      }
+      return new Response(JSON.stringify({ success: true, id: prodId }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // --- UPDATE PRODUCT ---
+    if (action === "update_product") {
+      const { id, name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, unknown> = {};
+      if (name !== undefined) updates.name = await encryptAES(name.trim());
+      if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
+      if (price !== undefined) updates.price = price;
+      if (image_url !== undefined) updates.image_url = image_url || null;
+      if (video_url !== undefined) updates.video_url = video_url || null;
+      if (product_type !== undefined) updates.product_type = product_type;
+      if (Object.keys(updates).length > 0) {
+        const { error } = await supabase.from("products").update(updates).eq("id", id);
+        if (error) throw error;
+      }
+      if (Array.isArray(category_ids)) {
+        await supabase.from("product_categories").delete().eq("product_id", id);
+        if (category_ids.length > 0) {
+          await supabase.from("product_categories").insert(category_ids.map((cid: string) => ({ product_id: id, category_id: cid })));
+        }
+      }
+      if (Array.isArray(subcategory_ids)) {
+        await supabase.from("product_subcategories").delete().eq("product_id", id);
+        if (subcategory_ids.length > 0) {
+          await supabase.from("product_subcategories").insert(subcategory_ids.map((sid: string) => ({ product_id: id, subcategory_id: sid })));
+        }
+      }
+      if (Array.isArray(variants)) {
+        await supabase.from("product_variants").delete().eq("product_id", id);
+        if (variants.length > 0) {
+          await supabase.from("product_variants").insert(variants.map((v: any, i: number) => ({
+            product_id: id, label: v.label, price: v.price || 0, sort_order: i,
+          })));
+        }
+      }
+      return okResponse();
+    }
+
+    // --- DELETE PRODUCT ---
     if (action === "delete_product") {
       const { id } = body;
       if (!id) return errResponse("ID manquant");
       const { error } = await supabase.from("products").delete().eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    // --- CATEGORY MANAGEMENT ---
+    if (action === "add_category") {
+      const { name } = body;
+      if (!name?.trim()) return errResponse("Nom requis");
+      const encName = await encryptAES(name.trim());
+      const { data: maxOrder } = await supabase.from("categories").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { error } = await supabase.from("categories").insert({ name: encName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "rename_category") {
+      const { id, name } = body;
+      if (!id || !name?.trim()) return errResponse("Paramètres manquants");
+      const encName = await encryptAES(name.trim());
+      const { error } = await supabase.from("categories").update({ name: encName }).eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "delete_category") {
+      const { id } = body;
+      if (!id) return errResponse("ID manquant");
+      const { error } = await supabase.from("categories").delete().eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    // --- SUBCATEGORY MANAGEMENT ---
+    if (action === "add_subcategory") {
+      const { category_id, name } = body;
+      if (!category_id || !name?.trim()) return errResponse("Paramètres manquants");
+      const encName = await encryptAES(name.trim());
+      const { data: maxOrder } = await supabase.from("subcategories").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { error } = await supabase.from("subcategories").insert({ category_id, name: encName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "delete_subcategory") {
+      const { id } = body;
+      if (!id) return errResponse("ID manquant");
+      const { error } = await supabase.from("subcategories").delete().eq("id", id);
       if (error) throw error;
       return okResponse();
     }
