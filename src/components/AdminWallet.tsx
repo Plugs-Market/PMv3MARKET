@@ -361,6 +361,18 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
           </div>
 
           {/* Reveal secrets */}
+          {showSecrets && secrets ? (
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 flex gap-2">
+                <AlertTriangle size={16} className="text-destructive shrink-0 mt-0.5" />
+                <p className="text-xs text-destructive">Ne partagez jamais ces informations. Quiconque y accède peut voler vos fonds.</p>
+              </div>
+              <SecretField label="Phrase de récupération (24 mots)" value={secrets.mnemonic} />
+              <SecretField label="Clé privée (hex)" value={secrets.private_key} />
+              <Button variant="outline" onClick={() => { setShowSecrets(false); setSecrets(null); }} className="w-full">
+                <EyeOff size={16} className="mr-2" />
+                Masquer les secrets
+              </Button>
             </div>
           ) : (
             !isReadOnly && (
