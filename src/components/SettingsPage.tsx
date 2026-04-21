@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useTelegram } from "@/hooks/useTelegram";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 
