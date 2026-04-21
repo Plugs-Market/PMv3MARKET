@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink, Users, Send } from "lucide-react";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -47,6 +48,12 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   const [loadingSiteInvoices, setLoadingSiteInvoices] = useState(false);
   const [balance, setBalance] = useState<{ total_sats: number; total_btc: string; btc_eur_rate: number; total_eur: number | null; scanned_addresses: number } | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawAddr, setWithdrawAddr] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawFeeRate, setWithdrawFeeRate] = useState("5");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
@@ -89,6 +96,45 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   useEffect(() => {
     if (wallet) fetchBalance();
   }, [wallet]);
+
+  const handleWithdraw = async () => {
+    if (!withdrawAddr.startsWith("bc1")) {
+      toast.error("Adresse invalide (doit commencer par bc1)");
+      return;
+    }
+    const amountSats = parseInt(withdrawAmount);
+    if (!amountSats || amountSats < 546) {
+      toast.error("Montant minimum : 546 sats");
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+        body: {
+          action: "withdraw",
+          session_token: getToken(),
+          destination: withdrawAddr.trim(),
+          amount_sats: amountSats,
+          fee_rate: parseInt(withdrawFeeRate) || 5,
+        },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur de retrait");
+      } else {
+        toast.success(`Transaction envoyée ! TXID: ${data.txid.slice(0, 16)}...`);
+        setShowWithdraw(false);
+        setConfirmWithdraw(false);
+        setWithdrawAddr("");
+        setWithdrawAmount("");
+        // Refresh balance
+        fetchBalance();
+      }
+    } catch {
+      toast.error("Erreur de retrait");
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -359,6 +405,105 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
               <p className="text-xs text-muted-foreground">Impossible de charger le solde</p>
             )}
           </div>
+          {/* Withdraw BTC */}
+          {!isReadOnly && (
+            <div className="space-y-3">
+              {!showWithdraw ? (
+                <Button variant="outline" onClick={() => setShowWithdraw(true)} className="w-full">
+                  <Send size={16} className="mr-2" />
+                  Retirer des BTC
+                </Button>
+              ) : (
+                <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-foreground">🔄 Retrait Bitcoin</span>
+                    <Button variant="ghost" size="sm" onClick={() => { setShowWithdraw(false); setConfirmWithdraw(false); }} className="h-7 px-2 text-xs">
+                      Annuler
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Adresse destination (bc1...)</label>
+                      <Input
+                        value={withdrawAddr}
+                        onChange={e => setWithdrawAddr(e.target.value)}
+                        placeholder="bc1q..."
+                        className="font-mono text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Montant (sats)</label>
+                        <Input
+                          type="number"
+                          value={withdrawAmount}
+                          onChange={e => setWithdrawAmount(e.target.value)}
+                          placeholder="100000"
+                          min={546}
+                        />
+                        {withdrawAmount && balance?.btc_eur_rate ? (
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            ≈ {((parseInt(withdrawAmount) / 1e8) * balance.btc_eur_rate).toFixed(2)} €
+                          </p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Frais (sat/vB)</label>
+                        <Input
+                          type="number"
+                          value={withdrawFeeRate}
+                          onChange={e => setWithdrawFeeRate(e.target.value)}
+                          placeholder="5"
+                          min={1}
+                        />
+                      </div>
+                    </div>
+                    {balance && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Solde disponible : {balance.total_sats.toLocaleString("fr-FR")} sats ({balance.total_btc} BTC)
+                      </p>
+                    )}
+                  </div>
+
+                  {!confirmWithdraw ? (
+                    <Button
+                      onClick={() => setConfirmWithdraw(true)}
+                      disabled={!withdrawAddr || !withdrawAmount || parseInt(withdrawAmount) < 546}
+                      className="w-full"
+                    >
+                      <Send size={16} className="mr-2" />
+                      Vérifier le retrait
+                    </Button>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 flex gap-2">
+                        <AlertTriangle size={16} className="text-yellow-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-xs font-semibold text-yellow-400">⚠️ CONFIRMER LE RETRAIT</p>
+                          <p className="text-[10px] text-yellow-400/80 mt-1">
+                            Envoyer <strong>{parseInt(withdrawAmount).toLocaleString("fr-FR")} sats</strong> vers <span className="font-mono">{withdrawAddr.slice(0, 12)}...{withdrawAddr.slice(-6)}</span>
+                          </p>
+                          <p className="text-[10px] text-yellow-400/60 mt-0.5">
+                            Cette opération est irréversible.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button variant="outline" onClick={() => setConfirmWithdraw(false)} disabled={withdrawing}>
+                          Annuler
+                        </Button>
+                        <Button variant="destructive" onClick={handleWithdraw} disabled={withdrawing}>
+                          {withdrawing ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
+                          Confirmer
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Reveal secrets */}
           {showSecrets && secrets ? (
