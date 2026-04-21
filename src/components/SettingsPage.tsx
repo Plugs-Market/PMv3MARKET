@@ -14,6 +14,7 @@ interface SettingsPageProps {
 
 const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const { user, recover } = useAuth();
+  const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
 
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [seedPhrase, setSeedPhrase] = useState("");
