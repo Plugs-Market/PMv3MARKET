@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import { notifyUser } from "../_shared/notify-user.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -328,6 +329,13 @@ Deno.serve(async (req) => {
       // Reopen ticket if admin responds to open ticket
       if (isAdmin && ticket.status === "open") {
         await supabase.from("support_tickets").update({ status: "replied", updated_at: new Date().toISOString() }).eq("id", ticket_id);
+        // Notify user via Telegram
+        notifyUser(supabase, ticket.user_id, "ticket_admin_reply", {
+          ticket_id: ticket_id.slice(0, 8),
+        }, {
+          text: "🎫 Voir le ticket",
+          url: "https://v2.plugs-market.fr/?page=orders",
+        });
       }
       // If user sends message, set back to open + notify admin via Telegram
       if (!isAdmin && ticket.status === "replied") {

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyUser } from "../_shared/notify-user.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -550,6 +551,20 @@ Deno.serve(async (req) => {
         .update({ status })
         .eq("id", order_id);
       if (error) throw error;
+
+      // Notify user via Telegram (fire-and-forget)
+      const { data: orderData } = await supabase.from("orders").select("user_id").eq("id", order_id).maybeSingle();
+      if (orderData?.user_id) {
+        const statusLabels: Record<string, string> = { en_attente: "En attente", payee: "Payée", livree: "Livrée", annulee: "Annulée" };
+        notifyUser(supabase, orderData.user_id, "order_status_changed", {
+          order_id_short: order_id.slice(0, 8),
+          new_status: statusLabels[status] || status,
+        }, {
+          text: "📦 Voir ma commande",
+          url: "https://v2.plugs-market.fr/?page=orders",
+        });
+      }
+
       return okResponse();
     }
 
