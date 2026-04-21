@@ -210,6 +210,128 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
           </div>
         )}
       </div>
+
+      {/* Telegram linking section */}
+      <div className="space-y-3 mt-6">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
+          Telegram
+        </h3>
+
+        <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+              <Send className="text-primary" size={18} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-foreground font-semibold text-sm">Lier un compte Telegram</p>
+              <p className="text-xs text-muted-foreground">
+                {(user as any)?.telegram_id
+                  ? `Telegram ID: ${(user as any).telegram_id}`
+                  : "Associez votre profil Telegram pour recevoir des notifications"}
+              </p>
+            </div>
+          </div>
+
+          {!isTelegram && !tgLoading ? (
+            <>
+              <Button variant="outline" className="w-full gap-2" disabled>
+                <Link2 size={14} />
+                Lier mon compte Telegram
+              </Button>
+              <p className="text-xs text-center text-muted-foreground">
+                Veuillez ouvrir ce site via la <strong className="text-foreground">Mini App Telegram</strong> pour lier votre compte.
+              </p>
+            </>
+          ) : tgLoading ? (
+            <p className="text-xs text-muted-foreground text-center">Chargement…</p>
+          ) : tgUser ? (
+            <>
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-background/40">
+                {tgUser.photo_url ? (
+                  <img src={tgUser.photo_url} alt="" className="w-9 h-9 rounded-full" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-primary/30 flex items-center justify-center text-xs font-bold text-primary">
+                    {tgUser.first_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-foreground truncate">
+                    {tgUser.username ? `@${tgUser.username}` : tgUser.first_name}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">ID: {tgUser.id}</p>
+                </div>
+              </div>
+
+              {(user as any)?.telegram_id && Number((user as any).telegram_id) === Number(tgUser.id) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full gap-2"
+                  disabled={tgBusy}
+                  onClick={async () => {
+                    const token = localStorage.getItem("plugs_market_token");
+                    if (!token) return;
+                    setTgBusy(true);
+                    try {
+                      const { data } = await supabase.functions.invoke("auth-login", {
+                        body: { action: "unlink_telegram", session_token: token },
+                      });
+                      if (data?.success) {
+                        toast.success("Compte Telegram délié");
+                        const { data: prof } = await supabase.functions.invoke("auth-login", {
+                          body: { action: "get_profile", session_token: token },
+                        });
+                        if (prof?.success && prof.user) {
+                          localStorage.setItem("plugs_market_user", JSON.stringify(prof.user));
+                          window.location.reload();
+                        }
+                      } else {
+                        toast.error(data?.error || "Erreur");
+                      }
+                    } catch { toast.error("Erreur"); }
+                    finally { setTgBusy(false); }
+                  }}
+                >
+                  <Unlink size={14} />
+                  Délier le compte Telegram
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="w-full gap-2"
+                  disabled={tgBusy}
+                  onClick={async () => {
+                    const token = localStorage.getItem("plugs_market_token");
+                    if (!token) return;
+                    setTgBusy(true);
+                    try {
+                      const { data } = await supabase.functions.invoke("auth-login", {
+                        body: { action: "link_telegram", session_token: token, telegram_id: tgUser.id },
+                      });
+                      if (data?.success) {
+                        toast.success("Compte Telegram lié avec succès");
+                        const { data: prof } = await supabase.functions.invoke("auth-login", {
+                          body: { action: "get_profile", session_token: token },
+                        });
+                        if (prof?.success && prof.user) {
+                          localStorage.setItem("plugs_market_user", JSON.stringify(prof.user));
+                          window.location.reload();
+                        }
+                      } else {
+                        toast.error(data?.error || "Erreur lors de la liaison");
+                      }
+                    } catch { toast.error("Erreur"); }
+                    finally { setTgBusy(false); }
+                  }}
+                >
+                  <Link2 size={14} />
+                  {(user as any)?.telegram_id ? "Remplacer par ce profil" : "Lier ce profil Telegram"}
+                </Button>
+              )}
+            </>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 };
