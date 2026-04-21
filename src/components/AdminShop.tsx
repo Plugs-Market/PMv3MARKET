@@ -307,9 +307,9 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
 
 // --- Subcategories Drag List ---
 const SubcategoriesDragList = ({
-  subcategories, false, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
+  subcategories, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
 }: {
-  subcategories: { id: string; name: string }[];catId: string;
+  subcategories: { id: string; name: string }[]; catId: string;
   onDeleteSub: (id: string) => void;
   onReorderSubs: (ids: string[]) => void;
   setNewSubName: (v: string) => void;
