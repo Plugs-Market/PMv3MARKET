@@ -3,6 +3,7 @@ import * as bip39 from "https://esm.sh/bip39@3.1.0";
 import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
 import { hex } from "https://esm.sh/@scure/base@1.1.5";
+import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
