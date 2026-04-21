@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { notifyUser } from "../_shared/notify-user.ts";
 import * as bip39 from "https://esm.sh/bip39@3.1.0";
 import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
@@ -213,8 +214,9 @@ Deno.serve(async (req) => {
               const eurToCredit = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
 
               // Credit user balance
+              const newBalance = user.balance_eur + eurToCredit;
               await supabase.from("app_users").update({
-                balance_eur: user.balance_eur + eurToCredit,
+                balance_eur: newBalance,
               }).eq("id", user.id);
 
               // Update invoice
@@ -225,6 +227,12 @@ Deno.serve(async (req) => {
                 confirmed_at: new Date().toISOString(),
                 amount_eur: eurToCredit, // actual EUR credited
               }).eq("id", invoice.id);
+
+              // Notify user via Telegram (fire-and-forget)
+              notifyUser(supabase, user.id, "wallet_credited", {
+                amount: eurToCredit.toFixed(2),
+                new_balance: newBalance.toFixed(2),
+              });
 
               return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurToCredit });
             }
