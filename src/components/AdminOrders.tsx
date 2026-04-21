@@ -69,7 +69,7 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({, onFullScreenChange }: {onFullScreenChange?: (fs: boolean) => void }) => {
+const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean) => void }) => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);

@@ -166,7 +166,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           </div>
           
             <div className="flex gap-2">
-              <Button onClick={handleSaveToken} disabled={loading || !botToken.trim( className="flex-1">
+              <Button onClick={handleSaveToken} disabled={loading || !botToken.trim()} className="flex-1">
                 {loading ? <RefreshCw size={16} className="animate-spin" /> : <Link size={16} />}
                 {isConnected ? "Mettre à jour" : "Connecter"}
               </Button>
@@ -176,7 +176,6 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
                 </Button>
               )}
             </div>
-          )}
         </CardContent>
       </Card>
 
