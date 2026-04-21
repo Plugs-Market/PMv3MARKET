@@ -35,7 +35,17 @@ const Index = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
-    return (localStorage.getItem("product_view_mode") as "list" | "grid") || "list";
+    const userChoice = localStorage.getItem("product_view_mode") as "list" | "grid" | null;
+    if (userChoice) return userChoice;
+    // Use admin default from cached site settings
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c.default_view_mode === "grid" || c.default_view_mode === "list") return c.default_view_mode;
+      }
+    } catch {}
+    return "list";
   });
 
   // Clear query params after reading them
