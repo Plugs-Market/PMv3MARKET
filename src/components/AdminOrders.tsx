@@ -419,7 +419,53 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                 >
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-semibold text-foreground truncate">{false ? maskText(order.username) : order.username}</span>
+                      <Popover open={walletUserId === order.user_id} onOpenChange={(open) => { if (!open) { setWalletUserId(null); setWalletAmount(""); } }}>
+                        <PopoverTrigger asChild>
+                          <span
+                            className="text-sm font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors underline decoration-dotted underline-offset-2"
+                            onClick={(e) => { e.stopPropagation(); setWalletUserId(order.user_id); setWalletAmount(""); }}
+                          >
+                            {order.username}
+                          </span>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-64 p-3 space-y-3" align="start" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-2">
+                            <Wallet size={14} className="text-primary" />
+                            <span className="text-xs font-semibold text-foreground">Solde de {order.username}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="Montant (€)"
+                              value={walletAmount}
+                              onChange={(e) => setWalletAmount(e.target.value)}
+                              className="flex-1 text-xs h-8"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 gap-1 text-xs h-8 border-green-500/30 text-green-400 hover:bg-green-500/10"
+                              disabled={!walletAmount || walletLoading}
+                              onClick={(e) => { e.stopPropagation(); const v = parseFloat(walletAmount); if (v > 0) adjustWallet(order.user_id, v); else toast.error("Montant positif requis"); }}
+                            >
+                              <Plus size={12} /> Ajouter
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 gap-1 text-xs h-8 border-destructive/30 text-destructive hover:bg-destructive/10"
+                              disabled={!walletAmount || walletLoading}
+                              onClick={(e) => { e.stopPropagation(); const v = parseFloat(walletAmount); if (v > 0) adjustWallet(order.user_id, -v); else toast.error("Montant positif requis"); }}
+                            >
+                              <Minus size={12} /> Retirer
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                       {order.has_meetup && order.is_verified && <ShieldCheck size={14} className="text-green-400 shrink-0" />}
                     </div>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
