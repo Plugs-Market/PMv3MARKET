@@ -33,7 +33,7 @@ async function verifyAdmin(supabase: any, sessionToken: string) {
     .eq("id", session.user_id)
     .maybeSingle();
 
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -58,7 +58,6 @@ Deno.serve(async (req) => {
 
       const user = await verifyAdmin(supabase, sessionToken);
       if (!user) return json({ success: false, error: "Accès refusé" }, 403);
-      if (user.grade === "Demo Admin") return json({ success: false, error: "Lecture seule" }, 403);
 
       const file = formData.get("file") as File | null;
       if (!file) return json({ success: false, error: "Fichier requis" }, 400);
@@ -175,7 +174,6 @@ Deno.serve(async (req) => {
 
     const user = await verifyAdmin(supabase, session_token);
     if (!user) return json({ success: false, error: "Accès refusé" }, 403);
-    if (user.grade === "Demo Admin") return json({ success: false, error: "Lecture seule" }, 403);
 
     if (action === "update_settings") {
       const { site_title, site_slogan, banner_url, pwa_icon_url } = body;

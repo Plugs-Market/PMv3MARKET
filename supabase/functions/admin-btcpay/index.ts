@@ -90,7 +90,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .select("id, username, grade")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -114,8 +114,6 @@ Deno.serve(async (req) => {
         status: 401,
       });
     }
-
-    const isReadOnly = admin.grade === "Demo Admin";
 
     // GET CONFIG
     if (action === "get_config") {

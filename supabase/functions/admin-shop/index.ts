@@ -91,7 +91,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .select("id, grade")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -265,183 +265,6 @@ Deno.serve(async (req) => {
     }
 
     // Allow list_orders for Demo Admin (read-only)
-    const READ_ACTIONS = ["list_orders", "list_shipping"];
-    
-    if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
-      return new Response(
-        JSON.stringify({ error: "Accès en lecture seule" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // --- CATEGORIES ---
-    if (action === "add_category") {
-      const { name } = body;
-      if (!name?.trim()) return errResponse("Nom requis");
-      const encryptedName = await encryptAES(name.trim());
-      const { data: maxOrder } = await supabase.from("categories").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { error } = await supabase.from("categories").insert({ name: encryptedName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
-      if (error) throw error;
-      return okResponse();
-    }
-
-    if (action === "rename_category") {
-      const { id, name } = body;
-      if (!id || !name?.trim()) return errResponse("Paramètres manquants");
-      const encryptedName = await encryptAES(name.trim());
-      const { error } = await supabase.from("categories").update({ name: encryptedName }).eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
-
-
-    if (action === "delete_category") {
-      const { id } = body;
-      if (!id) return errResponse("ID manquant");
-      await supabase.from("subcategories").delete().eq("category_id", id);
-      const { error } = await supabase.from("categories").delete().eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
-
-    // --- SUBCATEGORIES ---
-    if (action === "add_subcategory") {
-      const { category_id, name } = body;
-      if (!category_id || !name?.trim()) return errResponse("Paramètres manquants");
-      const encryptedName = await encryptAES(name.trim());
-      const { data: maxOrder } = await supabase.from("subcategories").select("sort_order").eq("category_id", category_id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { error } = await supabase.from("subcategories").insert({ category_id, name: encryptedName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
-      if (error) throw error;
-      return okResponse();
-    }
-
-    if (action === "delete_subcategory") {
-      const { id } = body;
-      if (!id) return errResponse("ID manquant");
-      const { error } = await supabase.from("subcategories").delete().eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
-
-    // --- FARMS ---
-    if (action === "add_farm") {
-      const { name } = body;
-      if (!name?.trim()) return errResponse("Nom requis");
-      const encryptedName = await encryptAES(name.trim());
-      const { data: maxOrder } = await supabase.from("farms").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { error } = await supabase.from("farms").insert({ name: encryptedName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
-      if (error) throw error;
-      return okResponse();
-    }
-
-    if (action === "rename_farm") {
-      const { id, name } = body;
-      if (!id || !name?.trim()) return errResponse("Paramètres manquants");
-      const encryptedName = await encryptAES(name.trim());
-      const { error } = await supabase.from("farms").update({ name: encryptedName }).eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
-
-    if (action === "delete_farm") {
-      const { id } = body;
-      if (!id) return errResponse("ID manquant");
-      const { error } = await supabase.from("farms").delete().eq("id", id);
-      if (error) throw error;
-      return okResponse();
-    }
-
-    // --- PRODUCTS ---
-    if (action === "add_product") {
-      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
-      if (!name?.trim()) return errResponse("Nom requis");
-      const encName = await encryptAES(name.trim());
-      const encDesc = description?.trim() ? await encryptAES(description.trim()) : null;
-      const { data: maxOrder } = await supabase.from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { data: newProduct, error } = await supabase.from("products").insert({
-        name: encName,
-        description: encDesc,
-        price: price || 0,
-        image_url: image_url || null,
-        video_url: video_url || null,
-        video_urls: video_urls || [],
-        product_type: product_type || "MEET-UP",
-        sort_order: (maxOrder?.sort_order ?? 0) + 1,
-      }).select("id").single();
-      if (error) throw error;
-
-      const pid = newProduct.id;
-      if (category_ids?.length) {
-        await supabase.from("product_categories").insert(
-          category_ids.map((cid: string) => ({ product_id: pid, category_id: cid }))
-        );
-      }
-      if (subcategory_ids?.length) {
-        await supabase.from("product_subcategories").insert(
-          subcategory_ids.map((sid: string) => ({ product_id: pid, subcategory_id: sid }))
-        );
-      }
-      // Insert variants
-      if (variants?.length) {
-        await supabase.from("product_variants").insert(
-          variants.map((v: any, i: number) => ({ product_id: pid, label: v.label, price: v.price || 0, sort_order: i }))
-        );
-      }
-      return okResponse();
-    }
-
-    if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
-      if (!id) return errResponse("ID manquant");
-      const updates: Record<string, unknown> = {};
-      if (name?.trim()) updates.name = await encryptAES(name.trim());
-      if (description !== undefined) updates.description = description?.trim() ? await encryptAES(description.trim()) : null;
-      if (price !== undefined) updates.price = price;
-      if (image_url !== undefined) updates.image_url = image_url;
-      if (video_url !== undefined) updates.video_url = video_url;
-      if (video_urls !== undefined) updates.video_urls = video_urls;
-      if (product_type !== undefined) updates.product_type = product_type;
-      if (Object.keys(updates).length > 0) {
-        const { error } = await supabase.from("products").update(updates).eq("id", id);
-        if (error) throw error;
-      }
-
-      if (category_ids !== undefined) {
-        await supabase.from("product_categories").delete().eq("product_id", id);
-        if (category_ids?.length) {
-          await supabase.from("product_categories").insert(
-            category_ids.map((cid: string) => ({ product_id: id, category_id: cid }))
-          );
-        }
-      }
-      if (subcategory_ids !== undefined) {
-        await supabase.from("product_subcategories").delete().eq("product_id", id);
-        if (subcategory_ids?.length) {
-          await supabase.from("product_subcategories").insert(
-            subcategory_ids.map((sid: string) => ({ product_id: id, subcategory_id: sid }))
-          );
-        }
-      }
-      // Replace variants
-      if (variants !== undefined) {
-        await supabase.from("product_variants").delete().eq("product_id", id);
-        if (variants?.length) {
-          await supabase.from("product_variants").insert(
-            variants.map((v: any, i: number) => ({ product_id: id, label: v.label, price: v.price || 0, sort_order: i }))
-          );
-        }
-      }
-      return okResponse();
-    }
-
-    if (action === "delete_product") {
-      const { id } = body;
-      if (!id) return errResponse("ID manquant");
-      const { data: product } = await supabase.from("products").select("image_url").eq("id", id).maybeSingle();
-      if (product?.image_url) {
-        const path = product.image_url.split("/product-images/")[1];
-        if (path) await supabase.storage.from("product-images").remove([path]);
-      }
       // Junction rows deleted via CASCADE
       const { error } = await supabase.from("products").delete().eq("id", id);
       if (error) throw error;
@@ -741,7 +564,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "create_coupon") {
-      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
       const { code, discount_type, discount_value, usage_limit, scope, product_ids, is_active } = body;
       if (!code || !discount_type || !discount_value) return errResponse("Données manquantes");
       const { error } = await supabase.from("coupons").insert({
@@ -761,7 +583,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_coupon") {
-      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
       const { coupon_id, code, discount_type, discount_value, usage_limit, scope, product_ids, is_active } = body;
       if (!coupon_id) return errResponse("ID manquant");
       const { error } = await supabase.from("coupons").update({
@@ -781,7 +602,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete_coupon") {
-      if (admin.grade === "Demo Admin") return errResponse("Accès lecture seule");
       const { coupon_id } = body;
       if (!coupon_id) return errResponse("ID manquant");
       const { error } = await supabase.from("coupons").delete().eq("id", coupon_id);

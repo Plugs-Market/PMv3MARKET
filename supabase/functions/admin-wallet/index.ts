@@ -73,7 +73,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   const { data: user } = await supabase.from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -91,8 +91,6 @@ Deno.serve(async (req) => {
 
     const admin = await validateAdmin(supabase, session_token);
     if (!admin) return jsonRes({ success: false, error: "Non autorisé" }, 401);
-
-    const isReadOnly = admin.grade === "Demo Admin";
 
     // GET WALLET
     if (action === "get_wallet") {
@@ -114,7 +112,6 @@ Deno.serve(async (req) => {
 
     // GENERATE WALLET
     if (action === "generate_wallet") {
-      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
 
       // Check if wallet already exists
       const { data: existing } = await supabase.from("bitcoin_wallet").select("id").eq("id", 1).maybeSingle();
@@ -163,7 +160,6 @@ Deno.serve(async (req) => {
 
     // REVEAL SEED (one-time reveal)
     if (action === "reveal_seed") {
-      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
 
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, private_key_encrypted, public_key, address").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
@@ -588,7 +584,6 @@ Deno.serve(async (req) => {
 
     // DELETE WALLET
     if (action === "delete_wallet") {
-      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
 
       await supabase.from("bitcoin_wallet").delete().eq("id", 1);
       return jsonRes({ success: true });

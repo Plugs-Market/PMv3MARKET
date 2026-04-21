@@ -353,7 +353,7 @@ Deno.serve(async (req) => {
         .select("grade")
         .eq("id", sess.user_id)
         .maybeSingle();
-      if (!admin || (admin.grade !== "Admin" && admin.grade !== "Demo Admin"))
+      if (!admin || (admin.grade !== "Admin"))
         return json({ error: "Accès refusé" }, 403);
 
       const { data: reviews, error } = await supabase
