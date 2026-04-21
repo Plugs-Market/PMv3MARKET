@@ -144,7 +144,6 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   };
 
   const handleSave = async () => {
-    if (false) return;
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
@@ -203,7 +202,6 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   };
 
   const saveSocialLinks = async () => {
-    if (false) return;
     setSavingSocial(true);
     try {
       const linksToSave = socialLinks.map((l, i) => ({

@@ -59,7 +59,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
   useEffect(() => { fetchStatus(); fetchBans(); }, []);
 
   const toggleChat = async () => {
-    if (false) return;
     setToggling(true);
     try {
       const { data } = await supabase.functions.invoke("group-chat", {
@@ -72,7 +71,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleBan = async () => {
-    if (false || !banUsername.trim()) return;
+    if (!banUsername.trim()) return;
     setBanning(true);
     try {
       const durationHours = banDuration === "permanent" ? null :
@@ -89,7 +88,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleUnban = async (banId: string) => {
-    if (false) return;
     try {
       const { data } = await supabase.functions.invoke("group-chat", { body: { action: "unban_user", session_token: sessionToken, ban_id: banId } });
       if (data?.success) { toast.success("Utilisateur débanni"); fetchBans(); }
@@ -98,7 +96,6 @@ const AdminChatManagement = ({ onBack }: Props) => {
   };
 
   const handleDeleteMessages = async () => {
-    if (false) return;
     const confirmText = deleteMode === "all" ? "Supprimer TOUS les messages du tchat ?" : `Supprimer les messages de plus de ${deleteDays} jours ?`;
     if (!confirm(confirmText)) return;
 
