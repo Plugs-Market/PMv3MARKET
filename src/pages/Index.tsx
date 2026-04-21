@@ -174,6 +174,7 @@ const Index = () => {
                       const next = viewMode === "list" ? "grid" : "list";
                       setViewMode(next);
                       localStorage.setItem("product_view_mode", next);
+                      localStorage.setItem("product_view_mode_user_set", "true");
                     }}
                     className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
                   >
