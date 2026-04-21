@@ -54,7 +54,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   const [withdrawFeeRate, setWithdrawFeeRate] = useState("5");
   const [withdrawing, setWithdrawing] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
-
+  const [adminPassword, setAdminPassword] = useState("");
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   const fetchWallet = async () => {
@@ -107,6 +107,10 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
       toast.error("Montant minimum : 546 sats");
       return;
     }
+    if (!adminPassword) {
+      toast.error("Mot de passe requis pour confirmer le retrait");
+      return;
+    }
     setWithdrawing(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-wallet", {
@@ -116,6 +120,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
           destination: withdrawAddr.trim(),
           amount_sats: amountSats,
           fee_rate: parseInt(withdrawFeeRate) || 5,
+          admin_password: adminPassword,
         },
       });
       if (error || !data?.success) {
@@ -126,7 +131,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
         setConfirmWithdraw(false);
         setWithdrawAddr("");
         setWithdrawAmount("");
-        // Refresh balance
+        setAdminPassword("");
         fetchBalance();
       }
     } catch {
@@ -489,11 +494,21 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
                           </p>
                         </div>
                       </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">🔒 Mot de passe administrateur</label>
+                        <Input
+                          type="password"
+                          value={adminPassword}
+                          onChange={e => setAdminPassword(e.target.value)}
+                          placeholder="Entrez votre mot de passe pour confirmer"
+                          autoComplete="current-password"
+                        />
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <Button variant="outline" onClick={() => setConfirmWithdraw(false)} disabled={withdrawing}>
+                        <Button variant="outline" onClick={() => { setConfirmWithdraw(false); setAdminPassword(""); }} disabled={withdrawing}>
                           Annuler
                         </Button>
-                        <Button variant="destructive" onClick={handleWithdraw} disabled={withdrawing}>
+                        <Button variant="destructive" onClick={handleWithdraw} disabled={withdrawing || !adminPassword}>
                           {withdrawing ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
                           Confirmer
                         </Button>
