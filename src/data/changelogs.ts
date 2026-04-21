@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.15.0",
+    date: "2026-04-21",
+    title: "Rechargement par coupon PCS",
+    changes: [
+      "Nouvelle méthode de rechargement via coupon PCS dans la boîte de dialogue de recharge",
+      "Choix entre Bitcoin (automatique) et PCS (validation manuelle)",
+      "Création automatique d'une commande + ticket support avec message d'instruction",
+      "L'utilisateur est redirigé vers le ticket pour envoyer ses codes PCS en photo",
+      "L'administrateur valide manuellement et crédite le solde",
+    ],
+    files: {
+      modified: [
+        "src/components/RechargeDialog.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.14.0",
     date: "2026-04-21",
     title: "Notifications Telegram pour les utilisateurs",
