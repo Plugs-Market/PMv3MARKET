@@ -176,12 +176,13 @@ Deno.serve(async (req) => {
     if (!user) return json({ success: false, error: "Accès refusé" }, 403);
 
     if (action === "update_settings") {
-      const { site_title, site_slogan, banner_url, pwa_icon_url } = body;
+      const { site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode } = body;
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
       if (site_title !== undefined) updates.site_title = site_title;
       if (site_slogan !== undefined) updates.site_slogan = site_slogan;
       if (banner_url !== undefined) updates.banner_url = banner_url;
       if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
+      if (default_view_mode !== undefined && (default_view_mode === "list" || default_view_mode === "grid")) updates.default_view_mode = default_view_mode;
 
       const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
       if (error) return json({ success: false, error: error.message }, 500);
