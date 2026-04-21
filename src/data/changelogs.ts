@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.9.0",
+    date: "2026-04-21",
+    title: "Solde Bitcoin en temps réel dans Admin Wallet",
+    changes: [
+      "Affichage du solde total du wallet en BTC et EUR",
+      "Scan automatique des 20 adresses dérivées (réception + change) via Blockstream API",
+      "Taux BTC/EUR en temps réel (CoinGecko + fallback blockchain.info)",
+      "Bouton de rafraîchissement du solde",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-wallet/index.ts",
+        "src/components/AdminWallet.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.8.0",
     date: "2026-04-20",
     title: "Système de changelogs intégré",
