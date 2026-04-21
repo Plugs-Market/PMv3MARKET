@@ -100,6 +100,10 @@ export const useSiteMeta = () => {
         const t = data.settings.site_title || "PLUGS MARKET v2";
         const s = data.settings.site_slogan || "";
         applyMeta(t, s, data.settings.banner_url, data.settings.pwa_icon_url);
+        // Update cache with all settings including default_view_mode
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(data.settings));
+        } catch {}
       }
     });
   }, []);
