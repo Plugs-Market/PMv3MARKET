@@ -107,6 +107,10 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
       toast.error("Montant minimum : 546 sats");
       return;
     }
+    if (!adminPassword) {
+      toast.error("Mot de passe requis pour confirmer le retrait");
+      return;
+    }
     setWithdrawing(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-wallet", {
@@ -116,6 +120,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
           destination: withdrawAddr.trim(),
           amount_sats: amountSats,
           fee_rate: parseInt(withdrawFeeRate) || 5,
+          admin_password: adminPassword,
         },
       });
       if (error || !data?.success) {
@@ -126,7 +131,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
         setConfirmWithdraw(false);
         setWithdrawAddr("");
         setWithdrawAmount("");
-        // Refresh balance
+        setAdminPassword("");
         fetchBalance();
       }
     } catch {
