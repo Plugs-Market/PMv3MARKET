@@ -13,9 +13,7 @@ import { toast } from "sonner";
 interface Props {
   products: DBProduct[];
   categories: DBCategory[];
-  onRefetch: () => void;
-  isReadOnly?: boolean;
-}
+  onRefetch: () => void;}
 
 interface VariantForm {
   label: string;
@@ -46,7 +44,7 @@ const emptyForm: ProductForm = {
   variants: [],
 };
 
-const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = false }: Props) => {
+const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showModal, setShowModal] = useState(false);
   const [editProduct, setEditProduct] = useState<DBProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
@@ -358,17 +356,17 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
         placeholder="🔍 Rechercher un produit..."
         className="w-full"
       />
-      {!isReadOnly && (
+      
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
         </Button>
-      )}
+      
 
       <Dialog open={showModal} onOpenChange={setShowModal}>
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isReadOnly ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
+              {false ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -377,14 +375,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="Nom du produit..."
               autoFocus
-              disabled={isReadOnly}
+             
             />
             <Textarea
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               placeholder="Description..."
               rows={3}
-              disabled={isReadOnly}
+             
             />
             <Input
               type="number"
@@ -393,7 +391,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               placeholder="Prix (€)..."
               step="0.01"
               min="0"
-              disabled={isReadOnly}
+             
             />
 
             {/* Product Type */}
@@ -404,12 +402,12 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                   <button
                     key={type}
                     type="button"
-                    onClick={() => !isReadOnly && setForm((f) => ({ ...f, product_type: type }))}
+                    onClick={() => !false && setForm((f) => ({ ...f, product_type: type }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
                       form.product_type === type
                         ? "bg-primary/20 border-primary text-primary"
                         : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
-                    } ${isReadOnly ? "cursor-default" : "cursor-pointer"}`}
+                    } ${false ? "cursor-default" : "cursor-pointer"}`}
                   >
                     <Tag size={12} className="inline mr-1.5" />
                     {type}
@@ -427,7 +425,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                     <Checkbox
                       checked={form.category_ids.includes(c.id)}
                       onCheckedChange={() => toggleCategoryId(c.id)}
-                      disabled={isReadOnly}
+                     
                     />
                     <span className="text-sm text-foreground">{c.name}</span>
                   </label>
@@ -448,7 +446,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                       <Checkbox
                         checked={form.subcategory_ids.includes(s.id)}
                         onCheckedChange={() => toggleSubcategoryId(s.id)}
-                        disabled={isReadOnly}
+                       
                       />
                       <span className="text-sm text-foreground">{s.name}</span>
                       <span className="text-[10px] text-muted-foreground ml-auto">{s.categoryName}</span>
@@ -466,7 +464,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                   return cat ? (
                     <span key={cid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-medium border border-primary/20">
                       {cat.name}
-                      {!isReadOnly && <button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {!false && <button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}
@@ -475,7 +473,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                   return sub ? (
                     <span key={sid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary text-foreground text-[10px] font-medium border border-border">
                       {sub.name}
-                      {!isReadOnly && <button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {!false && <button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}
@@ -492,7 +490,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                     onChange={(e) => updateVariant(i, "label", e.target.value)}
                     placeholder="Paramètre (ex: 1g, 3.5g...)"
                     className="flex-1"
-                    disabled={isReadOnly}
+                   
                   />
                   <Input
                     type="number"
@@ -502,20 +500,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                     step="0.01"
                     min="0"
                     className="w-24"
-                    disabled={isReadOnly}
+                   
                   />
-                  {!isReadOnly && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
                       <Trash2 size={14} />
                     </Button>
                   )}
                 </div>
               ))}
-              {!isReadOnly && (
+              
                 <Button type="button" variant="outline" size="sm" className="w-full gap-1" onClick={addVariant}>
                   <Plus size={14} /> Ajouter une déclinaison
                 </Button>
-              )}
+              
             </div>
 
             {/* Image */}
@@ -523,7 +520,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               {form.image_url && (
                 <img src={form.image_url} alt="Preview" className="w-full h-32 object-cover rounded-lg border border-border" />
               )}
-              {!isReadOnly && (
+              
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <ImageIcon size={16} className="text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">
@@ -537,7 +534,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                     disabled={uploading}
                   />
                 </label>
-              )}
+              
             </div>
 
             {/* Video */}
@@ -545,8 +542,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               {form.video_url && (
                 <div className="relative">
                   <video src={form.video_url} className="w-full h-32 object-cover rounded-lg border border-border" controls />
-                  {!isReadOnly && (
-                    <button
+                                      <button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, video_url: "" }))}
                       className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
@@ -556,7 +552,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                   )}
                 </div>
               )}
-              {!isReadOnly && (
+              
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <Video size={16} className="text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">
@@ -570,11 +566,11 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
                     disabled={uploadingVideo}
                   />
                 </label>
-              )}
+              
             </div>
           </div>
           <DialogFooter className="flex-col gap-2">
-            {!isReadOnly && editProduct && (
+            {!false && editProduct && (
               <Button
                 type="button"
                 variant="outline"
@@ -587,10 +583,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
             )}
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
-                {isReadOnly ? "Fermer" : "Annuler"}
+                {false ? "Fermer" : "Annuler"}
               </Button>
-              {!isReadOnly && (
-                <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
                   {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
                 </Button>
               )}
@@ -626,8 +621,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               dragIndex === i ? "opacity-50 scale-95" : ""
             } ${overIndex === i && dragIndex !== i ? "ring-2 ring-primary" : ""}`}
           >
-            {!isReadOnly && (
-              <div
+                          <div
                 draggable
                 onDragStart={() => handleDragStart(i)}
                 onTouchStart={(e) => handleTouchStart(e, i)}
@@ -649,7 +643,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, isReadOnly = fa
               <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
               <p className="text-xs text-primary font-semibold">{p.price.toFixed(2)} €</p>
             </div>
-            {!isReadOnly ? (
+            {!false ? (
               <div className="flex gap-1 shrink-0">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
                   <Edit2 size={14} />

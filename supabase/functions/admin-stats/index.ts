@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       .select("grade")
       .eq("id", session.user_id)
       .single();
-    if (!adminUser || (adminUser.grade !== "Admin" && adminUser.grade !== "Demo Admin")) {
+    if (!adminUser || (adminUser.grade !== "Admin")) {
       throw new Error("Accès refusé");
     }
 
@@ -85,8 +85,7 @@ Deno.serve(async (req) => {
     // Users stats
     const totalUsers = users.length;
     const adminCount = users.filter((u: any) => u.grade === "Admin").length;
-    const demoAdminCount = users.filter((u: any) => u.grade === "Demo Admin").length;
-    const memberCount = users.filter((u: any) => u.grade === "membre").length;
+        const memberCount = users.filter((u: any) => u.grade === "membre").length;
     const totalBalance = users.reduce((s: number, u: any) => s + Number(u.balance_eur || 0), 0);
     const avgBalance = totalUsers > 0 ? totalBalance / totalUsers : 0;
 
@@ -168,7 +167,7 @@ Deno.serve(async (req) => {
       users: {
         total: totalUsers,
         admins: adminCount,
-        demoAdmins: demoAdminCount,
+        demoAdmins: 0,
         members: memberCount,
         totalBalance: Math.round(totalBalance * 100) / 100,
         avgBalance: Math.round(avgBalance * 100) / 100,

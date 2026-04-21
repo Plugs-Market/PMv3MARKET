@@ -24,7 +24,7 @@ interface LinkStatus {
   bot_connected: boolean;
 }
 
-const AdminTelegramNotifications = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+const AdminTelegramNotifications = ({ onBack }: { onBack: () => void;}) => {
   const [items, setItems] = useState<AdminNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -159,7 +159,7 @@ const AdminTelegramNotifications = ({ onBack, isReadOnly = false }: { onBack: ()
                   <Switch
                     checked={n.is_enabled}
                     onCheckedChange={(v) => updateLocal(n.id, { is_enabled: v })}
-                    disabled={isReadOnly}
+                   
                   />
                 </div>
               </CardHeader>
@@ -170,7 +170,7 @@ const AdminTelegramNotifications = ({ onBack, isReadOnly = false }: { onBack: ()
                     value={n.message_template}
                     onChange={(e) => updateLocal(n.id, { message_template: e.target.value })}
                     className="text-xs min-h-[120px] font-mono"
-                    disabled={isReadOnly}
+                   
                   />
                   <p className="text-[10px] text-muted-foreground">
                     Variables disponibles : <span className="font-mono">{`{username}`}</span>{" "}
@@ -179,8 +179,7 @@ const AdminTelegramNotifications = ({ onBack, isReadOnly = false }: { onBack: ()
                     <span className="font-mono">{`{message_preview}`}</span>. HTML : &lt;b&gt;, &lt;i&gt;, &lt;code&gt;.
                   </p>
                 </div>
-                {!isReadOnly && (
-                  <div className="flex gap-2">
+                                  <div className="flex gap-2">
                     <Button
                       onClick={() => save(n)}
                       disabled={savingId === n.id}

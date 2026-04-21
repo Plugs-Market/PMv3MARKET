@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     const user = await validateUser(supabase, authToken);
     if (!user) return json({ success: false, error: "Non authentifié" }, 401);
 
-    const isAdmin = user.grade === "Admin" || user.grade === "Demo Admin";
+    const isAdmin = user.grade === "Admin";
 
     // === USER: Create ticket for an order ===
     if (action === "create_ticket") {
@@ -314,9 +314,6 @@ Deno.serve(async (req) => {
       if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
       if (ticket.status === "closed") return json({ success: false, error: "Ticket fermé" });
 
-      // Demo admin can't send
-      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
-
       const encrypted = await encryptAES(content.trim());
 
       const { error } = await supabase.from("ticket_messages").insert({
@@ -405,7 +402,6 @@ Deno.serve(async (req) => {
     // === ADMIN: Close/reopen ticket ===
     if (action === "update_ticket_status") {
       if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
-      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
 
       const { ticket_id, status } = body;
       if (!ticket_id || !status) return json({ success: false, error: "Paramètres manquants" });
@@ -471,7 +467,6 @@ Deno.serve(async (req) => {
     // === ADMIN: Toggle user verified status ===
     if (action === "toggle_verified") {
       if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
-      if (user.grade === "Demo Admin") return json({ success: false, error: "Accès en lecture seule" });
 
       const { user_id, verified } = body;
       if (!user_id || typeof verified !== "boolean") return json({ success: false, error: "Paramètres manquants" });

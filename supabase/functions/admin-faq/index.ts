@@ -35,7 +35,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .select("id, grade")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -66,11 +66,6 @@ Deno.serve(async (req) => {
     // ADMIN actions
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
-
-    // Demo Admin = read only
-    if (admin.grade === "Demo Admin") {
-      return json({ error: "Accès en lecture seule" }, 403);
-    }
 
     if (action === "add_faq") {
       const { question, answer } = body;

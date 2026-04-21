@@ -16,13 +16,13 @@ import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
-const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+const AdminShop = ({ onBack }: { onBack: () => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
-  if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
+  if (user?.grade !== "Admin") return null;
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -88,7 +88,6 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
       ) : activeSection === "categories" ? (
         <CategoriesSection
           categories={categories}
-          isReadOnly={isReadOnly}
           onAdd={async (name) => { if (await callAdmin("add_category", { name })) { toast.success("Menu ajouté"); refetch(); } }}
           onRename={async (id, name) => { if (await callAdmin("rename_category", { id, name })) { toast.success("Menu renommé"); refetch(); } }}
           onDelete={async (id) => { if (await callAdmin("delete_category", { id })) { toast.success("Menu supprimé"); refetch(); } }}
@@ -98,17 +97,17 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
           onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
         />
       ) : activeSection === "products" ? (
-        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} isReadOnly={isReadOnly} />
+        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} />
       ) : activeSection === "reviews" ? (
-        <AdminReviews isReadOnly={isReadOnly} />
+        <AdminReviews />
       ) : activeSection === "tickets" ? (
-        <AdminTickets isReadOnly={isReadOnly} />
+        <AdminTickets />
       ) : activeSection === "shipping" ? (
-        <AdminShipping isReadOnly={isReadOnly} />
+        <AdminShipping />
       ) : activeSection === "coupons" ? (
-        <AdminCoupons isReadOnly={isReadOnly} />
+        <AdminCoupons />
       ) : (
-        <AdminOrders isReadOnly={isReadOnly} onFullScreenChange={setIsChildFullScreen} />
+        <AdminOrders onFullScreenChange={setIsChildFullScreen} />
       )}
     </div>
   );
@@ -116,9 +115,7 @@ const AdminShop = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadO
 
 // --- Categories Section ---
 interface CatSectionProps {
-  categories: { id: string; name: string; subcategories: { id: string; name: string }[] }[];
-  isReadOnly?: boolean;
-  onAdd: (name: string) => void;
+  categories: { id: string; name: string; subcategories: { id: string; name: string }[] }[];onAdd: (name: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onAddSub: (categoryId: string, name: string) => void;
@@ -127,7 +124,7 @@ interface CatSectionProps {
   onReorderSubs: (ids: string[]) => void;
 }
 
-const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs }: CatSectionProps) => {
+const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
@@ -143,8 +140,7 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
 
   return (
     <div className="space-y-4">
-      {!isReadOnly && (
-        <Button
+              <Button
           className="w-full gap-2"
           onClick={() => { setNewName(""); setShowAddModal(true); }}
         >
@@ -233,12 +229,12 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
           <div
             key={cat.id}
             data-drag-item
-            draggable={!isReadOnly}
+            draggable={!false}
             onDragStart={() => catDrag.onDragStart(catIdx)}
             onDragOver={(e) => catDrag.onDragOver(e, catIdx)}
             onDrop={() => catDrag.onDrop(catIdx)}
             onDragEnd={catDrag.onDragEnd}
-            onTouchStart={(e) => !isReadOnly && catDrag.onTouchStart(e, catIdx)}
+            onTouchStart={(e) => !false && catDrag.onTouchStart(e, catIdx)}
             onTouchMove={catDrag.onTouchMove}
             onTouchEnd={catDrag.onTouchEnd}
             className={`rounded-xl bg-card card-neon-border overflow-hidden transition-all ${
@@ -250,8 +246,7 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
               className="w-full flex items-center justify-between p-4 text-left"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                {!isReadOnly && (
-                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
+                                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
                     <GripVertical size={16} />
                   </div>
                 )}
@@ -276,8 +271,7 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                {!isReadOnly && (
-                  <>
+                                  <>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => {
                       e.stopPropagation();
                       setEditingId(cat.id);
@@ -299,7 +293,6 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
             {expandedCat === cat.id && (
               <SubcategoriesDragList
                 subcategories={cat.subcategories}
-                isReadOnly={isReadOnly}
                 catId={cat.id}
                 onAddSub={onAddSub}
                 onDeleteSub={onDeleteSub}
@@ -317,11 +310,9 @@ const CategoriesSection = ({ categories, isReadOnly = false, onAdd, onRename, on
 
 // --- Subcategories Drag List ---
 const SubcategoriesDragList = ({
-  subcategories, isReadOnly, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
+  subcategories, false, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
 }: {
-  subcategories: { id: string; name: string }[];
-  isReadOnly: boolean;
-  catId: string;
+  subcategories: { id: string; name: string }[];catId: string;
   onDeleteSub: (id: string) => void;
   onReorderSubs: (ids: string[]) => void;
   setNewSubName: (v: string) => void;
@@ -335,30 +326,28 @@ const SubcategoriesDragList = ({
 
   return (
     <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
-      {!isReadOnly && (
-        <Button size="sm" variant="outline" className="gap-1 text-xs"
+              <Button size="sm" variant="outline" className="gap-1 text-xs"
           onClick={() => { setNewSubName(""); setShowAddSubModal(catId); }}>
           <Plus size={12} /> Ajouter sous-catégorie
         </Button>
       )}
       <div className="space-y-1.5" ref={subDrag.listRef}>
         {subcategories.map((sub, i) => (
-          <div key={sub.id} data-drag-item draggable={!isReadOnly}
+          <div key={sub.id} data-drag-item draggable={!false}
             onDragStart={() => subDrag.onDragStart(i)}
             onDragOver={(e) => subDrag.onDragOver(e, i)}
             onDrop={() => subDrag.onDrop(i)}
             onDragEnd={subDrag.onDragEnd}
-            onTouchStart={(e) => !isReadOnly && subDrag.onTouchStart(e, i)}
+            onTouchStart={(e) => !false && subDrag.onTouchStart(e, i)}
             onTouchMove={subDrag.onTouchMove}
             onTouchEnd={subDrag.onTouchEnd}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary border border-border text-xs font-medium text-foreground transition-all ${
               subDrag.dragIndex === i ? "opacity-50 scale-95" : ""
             } ${subDrag.overIndex === i && subDrag.dragIndex !== i ? "ring-2 ring-primary" : ""}`}
           >
-            {!isReadOnly && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
+            {!false && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
             {sub.name}
-            {!isReadOnly && (
-              <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
+                          <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
                 <Trash2 size={10} />
               </button>
             )}

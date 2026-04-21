@@ -8,11 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface AdminTelegramConfigProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfigProps) => {
+const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
@@ -154,7 +152,7 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Token du Bot</CardTitle>
           <CardDescription>
-            {isReadOnly ? "Configuration actuelle du bot Telegram" : (
+            {false ? "Configuration actuelle du bot Telegram" : (
               <>Obtenez votre token depuis{" "}
               <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@BotFather</a>
               </>
@@ -164,9 +162,9 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="bot-token">Token</Label>
-            <Input id="bot-token" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" value={botToken} onChange={(e) => setBotToken(e.target.value)} className="font-mono text-xs" disabled={isReadOnly} />
+            <Input id="bot-token" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" value={botToken} onChange={(e) => setBotToken(e.target.value)} className="font-mono text-xs" />
           </div>
-          {!isReadOnly && (
+          
             <div className="flex gap-2">
               <Button onClick={handleSaveToken} disabled={loading || !botToken.trim()} className="flex-1">
                 {loading ? <RefreshCw size={16} className="animate-spin" /> : <Link size={16} />}
@@ -178,7 +176,6 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
                 </Button>
               )}
             </div>
-          )}
         </CardContent>
       </Card>
 
@@ -205,12 +202,11 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
               value={adminTelegramId}
               onChange={(e) => setAdminTelegramId(e.target.value.replace(/[^\d]/g, ""))}
               className="font-mono text-sm"
-              disabled={isReadOnly}
+             
               maxLength={15}
             />
           </div>
-          {!isReadOnly && (
-            <Button onClick={handleSaveAdminTelegramId} disabled={savingAdminId} className="w-full">
+                      <Button onClick={handleSaveAdminTelegramId} disabled={savingAdminId} className="w-full">
               {savingAdminId ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               {adminTelegramId.trim() ? "Lier mon compte" : "Supprimer la liaison"}
             </Button>

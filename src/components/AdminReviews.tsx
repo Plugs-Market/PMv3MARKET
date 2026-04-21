@@ -16,7 +16,7 @@ interface Review {
   product_image: string | null;
 }
 
-const AdminReviews = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminReviews = ({ }: {}) => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -105,8 +105,7 @@ const AdminReviews = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                   </div>
                 </div>
 
-                {!isReadOnly && (
-                  <Button
+                                  <Button
                     variant="ghost"
                     size="icon"
                     className="shrink-0 h-8 w-8 text-destructive hover:text-destructive"

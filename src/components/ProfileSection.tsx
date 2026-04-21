@@ -35,7 +35,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     }
   }, [initialShowOrders]);
 
-  if (showAdminPanel && (appUser?.grade === "Admin" || appUser?.grade === "Demo Admin") && onAdminBack) {
+  if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
   }
 
@@ -93,7 +93,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   const displayName = appUser.username;
   const initials = appUser.username.slice(0, 2).toUpperCase();
-  const isAdmin = appUser.grade === "Admin" || appUser.grade === "Demo Admin";
+  const isAdmin = appUser.grade === "Admin";
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">

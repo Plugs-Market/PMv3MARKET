@@ -95,7 +95,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .select("id, grade")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -165,36 +165,6 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    const READ_ACTIONS = ["get_config", "get_welcome", "list_telegram_users", "check_webhook", "list_groups", "list_admin_groups", "get_group_detail", "list_admin_notifications", "get_admin_link_status", "get_admin_telegram_id", "get_archive_status", "list_archived_messages"];
-    if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
-      return new Response(
-        JSON.stringify({ error: "Accès en lecture seule" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    if (action === "get_config") {
-      const { data: config } = await supabase
-        .from("telegram_config")
-        .select("bot_username, bot_name, is_connected, bot_token_encrypted")
-        .eq("id", 1)
-        .maybeSingle();
-
-      const result: any = {
-        bot_username: config?.bot_username || "",
-        bot_name: config?.bot_name || "",
-        is_connected: config?.is_connected || false,
-        bot_token_masked: "",
-      };
-
-      if (config?.bot_token_encrypted) {
-        try {
-          const token = await decrypt(config.bot_token_encrypted);
-          result.bot_token_masked = "•".repeat(20) + token.slice(-4);
-        } catch {
-          result.bot_token_masked = "•••• (erreur déchiffrement)";
-        }
       }
 
       return new Response(

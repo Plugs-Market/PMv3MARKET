@@ -90,7 +90,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .select("id, username, grade")
     .eq("id", session.user_id)
     .maybeSingle();
-  if (!user || (user.grade !== "Admin" && user.grade !== "Demo Admin")) return null;
+  if (!user || (user.grade !== "Admin")) return null;
   return user;
 }
 
@@ -114,8 +114,6 @@ Deno.serve(async (req) => {
         status: 401,
       });
     }
-
-    const isReadOnly = admin.grade === "Demo Admin";
 
     // GET CONFIG
     if (action === "get_config") {
@@ -150,11 +148,6 @@ Deno.serve(async (req) => {
 
     // SAVE CONFIG
     if (action === "save_config") {
-      if (isReadOnly) {
-        return new Response(JSON.stringify({ success: false, error: "Mode lecture seule" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
 
       if (!server_url || !store_id) {
         return new Response(JSON.stringify({ success: false, error: "URL et Store ID requis" }), {
@@ -227,11 +220,6 @@ Deno.serve(async (req) => {
 
     // DISCONNECT
     if (action === "disconnect") {
-      if (isReadOnly) {
-        return new Response(JSON.stringify({ success: false, error: "Mode lecture seule" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
 
       await supabase.from("btcpay_config").update({
         is_connected: false,

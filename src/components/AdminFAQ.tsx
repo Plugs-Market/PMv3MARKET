@@ -16,12 +16,10 @@ interface FAQItem {
 }
 
 interface AdminFAQProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-  embedded?: boolean;
+  onBack: () => void;embedded?: boolean;
 }
 
-const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProps) => {
+const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
   const [items, setItems] = useState<FAQItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -140,17 +138,17 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
           </Button>
         </div>
       )}
-      {!isReadOnly && (
+      
         <Button className="w-full gap-2 mb-4" onClick={openAdd}>
           <Plus size={16} /> Ajouter une question
         </Button>
-      )}
+      
 
       <Dialog open={showModal} onOpenChange={setShowModal}>
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {isReadOnly ? "Détails" : editItem ? "Modifier la question" : "Nouvelle question"}
+              {false ? "Détails" : editItem ? "Modifier la question" : "Nouvelle question"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -161,7 +159,7 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="La question..."
                 autoFocus
-                disabled={isReadOnly}
+               
               />
             </div>
             <div className="space-y-2">
@@ -172,7 +170,7 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
                 placeholder="La réponse..."
                 rows={8}
                 className="resize-none font-mono text-xs"
-                disabled={isReadOnly}
+               
               />
               <p className="text-[10px] text-muted-foreground leading-relaxed">
                 BBCode : [b]gras[/b] [i]italique[/i] [u]souligné[/u] [s]barré[/s] [color=red]couleur[/color] [url=lien]texte[/url] [list][*]item[/list]
@@ -181,10 +179,9 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowModal(false)}>
-              {isReadOnly ? "Fermer" : "Annuler"}
+              {false ? "Fermer" : "Annuler"}
             </Button>
-            {!isReadOnly && (
-              <Button disabled={!question.trim() || !answer.trim()} onClick={handleSave}>
+                          <Button disabled={!question.trim() || !answer.trim()} onClick={handleSave}>
                 <Save size={14} />
                 {editItem ? "Enregistrer" : "Créer"}
               </Button>
@@ -203,12 +200,12 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
             <div
               key={item.id}
               data-drag-item
-              draggable={!isReadOnly}
+              draggable={!false}
               onDragStart={() => faqDrag.onDragStart(index)}
               onDragOver={(e) => faqDrag.onDragOver(e, index)}
               onDrop={() => faqDrag.onDrop(index)}
               onDragEnd={faqDrag.onDragEnd}
-              onTouchStart={(e) => !isReadOnly && faqDrag.onTouchStart(e, index)}
+              onTouchStart={(e) => !false && faqDrag.onTouchStart(e, index)}
               onTouchMove={faqDrag.onTouchMove}
               onTouchEnd={faqDrag.onTouchEnd}
               className={`p-4 rounded-xl bg-card card-neon-border transition-all ${
@@ -216,11 +213,11 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
               } ${faqDrag.overIndex === index && faqDrag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
             >
               <div className="flex items-start gap-3">
-                {!isReadOnly && (
+                
                   <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground mt-1">
                     <GripVertical size={16} />
                   </div>
-                )}
+                
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground">{item.question}</p>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.answer}</p>
@@ -229,10 +226,9 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
               <div className="flex gap-1 mt-3 pt-3 border-t border-border">
                 <Button variant="ghost" size="sm" className="text-xs gap-1.5 flex-1" onClick={() => openEdit(item)}>
                   <Edit2 size={12} />
-                  {isReadOnly ? "Voir" : "Modifier"}
+                  {false ? "Voir" : "Modifier"}
                 </Button>
-                {!isReadOnly && (
-                  <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id, item.question)}>
+                                  <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id, item.question)}>
                     <Trash2 size={12} />
                   </Button>
                 )}

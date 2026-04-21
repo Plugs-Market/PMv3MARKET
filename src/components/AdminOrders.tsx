@@ -69,9 +69,8 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: boolean; onFullScreenChange?: (fs: boolean) => void }) => {
+const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean) => void }) => {
   const { user } = useAuth();
-  const isDemoAdmin = user?.grade === "Demo Admin";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
@@ -241,17 +240,16 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
           </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(chatOrder.username) : chatOrder.username}</p>
+              <p className="text-sm font-semibold text-foreground truncate">{false ? maskText(chatOrder.username) : chatOrder.username}</p>
               {isMeetupTicket && chatOrder.is_verified && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-green-500/20 text-green-400 border border-green-500/30">
                   Vérifié
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">Commande #{isDemoAdmin ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
+            <p className="text-xs text-muted-foreground">Commande #{false ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
           </div>
-          {!isReadOnly && (
-            <Select
+                      <Select
               value={ticket.status}
               onValueChange={(val) => updateTicketStatus(ticket.id, val)}
               disabled={updatingTicketStatus}
@@ -281,13 +279,12 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
               </span>
             </div>
 
-            {!isReadOnly && (
-              <Button
+                          <Button
                 variant="outline"
                 size="sm"
                 className={`h-7 text-xs gap-1 ${chatOrder.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
                 onClick={() => toggleVerified(chatOrder.user_id, chatOrder.is_verified)}
-                disabled={isDemoAdmin}
+               
               >
                 {chatOrder.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
               </Button>
@@ -330,7 +327,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
           <div ref={messagesEndRef} />
         </div>
 
-        {!isReadOnly && ticket.status !== "closed" ? (
+        {!false && ticket.status !== "closed" ? (
           <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
             <Input
               value={newMessage}
@@ -389,7 +386,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                 >
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-semibold text-foreground truncate">{isDemoAdmin ? maskText(order.username) : order.username}</span>
+                      <span className="text-sm font-semibold text-foreground truncate">{false ? maskText(order.username) : order.username}</span>
                       {order.has_meetup && order.is_verified && <ShieldCheck size={14} className="text-green-400 shrink-0" />}
                     </div>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
@@ -421,11 +418,10 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                 {expandedOrder === order.id && (
                   <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs text-muted-foreground">ID: {isDemoAdmin ? maskId(order.id) : order.id.slice(0, 8)}...</p>
+                      <p className="text-xs text-muted-foreground">ID: {false ? maskId(order.id) : order.id.slice(0, 8)}...</p>
                     </div>
 
-                    {!isReadOnly && (
-                      <div className="flex items-center gap-2">
+                                          <div className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground shrink-0">Statut :</span>
                         <Select
                           value={order.status}
@@ -462,7 +458,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                       ))}
                     </div>
 
-                    {order.ticket && !isDemoAdmin && (
+                    {order.ticket && !false && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -473,7 +469,7 @@ const AdminOrders = ({ isReadOnly = false, onFullScreenChange }: { isReadOnly?: 
                         Voir le ticket ({order.ticket.message_count} msg)
                       </Button>
                     )}
-                    {order.ticket && isDemoAdmin && (
+                    {order.ticket && false && (
                       <div className="text-xs text-muted-foreground text-center py-2 px-3 rounded-lg bg-secondary/50">
                         🔒 Ticket support ({order.ticket.message_count} msg) — accès restreint
                       </div>

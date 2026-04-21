@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 interface Stats {
   users: {
-    total: number; admins: number; demoAdmins: number; members: number;
+    total: number; admins: number; members: number;
     totalBalance: number; avgBalance: number; last7d: number; last30d: number;
     monthly: { month: string; count: number }[];
   };
@@ -137,7 +137,7 @@ const AdminStats = ({ onBack }: { onBack: () => void }) => {
               <MiniList title="Répartition par grade" items={[
                 { label: "Membres", value: stats.users.members },
                 { label: "Admins", value: stats.users.admins },
-                { label: "Demo Admins", value: stats.users.demoAdmins },
+                
               ]} />
             </div>
 

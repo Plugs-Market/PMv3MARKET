@@ -32,11 +32,9 @@ interface GroupAdmin {
 
 interface AdminTelegramGroupDetailProps {
   group: TelegramGroup;
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminTelegramGroupDetail = ({ group, onBack, isReadOnly = false }: AdminTelegramGroupDetailProps) => {
+const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailProps) => {
   const [admins, setAdmins] = useState<GroupAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -279,7 +277,7 @@ const AdminTelegramGroupDetail = ({ group, onBack, isReadOnly = false }: AdminTe
             </div>
             <Switch
               checked={archiveEnabled}
-              disabled={archiveLoading || isReadOnly}
+              disabled={archiveLoading || false}
               onCheckedChange={toggleArchive}
             />
           </div>
@@ -291,8 +289,7 @@ const AdminTelegramGroupDetail = ({ group, onBack, isReadOnly = false }: AdminTe
             <span className="text-sm font-bold text-primary font-mono">{archiveCount}</span>
           </div>
 
-          {!isReadOnly && (
-            <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="outline"
                 size="sm"

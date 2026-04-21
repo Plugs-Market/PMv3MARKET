@@ -56,7 +56,7 @@ const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
 };
 
-const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminTickets = ({ }: {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -188,8 +188,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
             </div>
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
-          {!isReadOnly && (
-            <Select
+                      <Select
               value={selectedTicket.status}
               onValueChange={(val) => updateTicketStatus(selectedTicket.id, val)}
               disabled={updatingStatus}
@@ -207,8 +206,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         </div>
 
         {/* Verified toggle bar */}
-        {!isReadOnly && (
-          <div className="px-3 py-2 border-b border-border flex items-center justify-between">
+                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs">
               {selectedTicket.is_verified ? (
                 <ShieldCheck size={14} className="text-green-400" />
@@ -322,7 +320,7 @@ const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
         </div>
 
         {/* Input */}
-        {!isReadOnly && selectedTicket.status !== "closed" ? (
+        {!false && selectedTicket.status !== "closed" ? (
           <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
             <Input
               value={newMessage}

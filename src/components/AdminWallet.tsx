@@ -22,7 +22,7 @@ interface WalletSecrets {
   address: string;
 }
 
-const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack: () => void; isReadOnly?: boolean; embedded?: boolean }) => {
+const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded?: boolean }) => {
   const { user } = useAuth();
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [secrets, setSecrets] = useState<WalletSecrets | null>(null);
@@ -295,7 +295,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
     </div>
   );
 
-  if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
+  if (user?.grade !== "Admin") return null;
 
   return (
     <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
@@ -340,12 +340,12 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
                 <p className="text-sm font-semibold text-foreground">Aucun wallet configuré</p>
                 <p className="text-xs text-muted-foreground mt-1">Créez un portefeuille Bitcoin HD (BIP84 SegWit) pour recevoir et envoyer des paiements.</p>
               </div>
-              {!isReadOnly && (
+              
                 <Button onClick={handleGenerate} disabled={generating} className="w-full">
                   {generating ? <Loader2 className="animate-spin mr-2" size={16} /> : <Plus size={16} className="mr-2" />}
                   Créer un nouveau wallet
                 </Button>
-              )}
+              
             </div>
           )}
 
@@ -411,8 +411,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
             )}
           </div>
           {/* Withdraw BTC */}
-          {!isReadOnly && (
-            <div className="space-y-3">
+                      <div className="space-y-3">
               {!showWithdraw ? (
                 <Button variant="outline" onClick={() => setShowWithdraw(true)} className="w-full">
                   <Send size={16} className="mr-2" />
@@ -535,7 +534,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
               </Button>
             </div>
           ) : (
-            !isReadOnly && (
+            !false && (
               <Button variant="outline" onClick={handleReveal} disabled={revealing} className="w-full">
                 {revealing ? <Loader2 className="animate-spin mr-2" size={16} /> : <Eye size={16} className="mr-2" />}
                 Afficher la seed & clé privée
@@ -544,8 +543,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
           )}
 
           {/* Derived Addresses */}
-          {!isReadOnly && (
-            <div className="space-y-3">
+                      <div className="space-y-3">
               {!showAddresses ? (
                 <Button variant="outline" onClick={handleListAddresses} disabled={loadingAddresses} className="w-full">
                   {loadingAddresses ? <Loader2 className="animate-spin mr-2" size={16} /> : <List size={16} className="mr-2" />}
@@ -613,9 +611,8 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
             </div>
           )}
 
-          {/* Transactions - hidden for Demo Admin */}
-          {!isReadOnly && (
-          <div className="space-y-3">
+          {/* Transactions */}
+                    <div className="space-y-3">
             {!showTransactions ? (
               <Button variant="outline" onClick={handleListTransactions} disabled={loadingTxs} className="w-full">
                 {loadingTxs ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2" />}
@@ -707,8 +704,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
           )}
 
           {/* Delete */}
-          {!isReadOnly && (
-            confirmDelete ? (
+                      confirmDelete ? (
               <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 space-y-3">
                 <p className="text-sm text-destructive font-semibold">⚠️ Êtes-vous sûr ?</p>
                 <p className="text-xs text-destructive/80">Cette action est irréversible. Assurez-vous d'avoir sauvegardé votre phrase de récupération.</p>
@@ -728,9 +724,8 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
             )
           )}
 
-          {/* Site Invoices - hidden for Demo Admin */}
-          {!isReadOnly && (
-          <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
+          {/* Site Invoices */}
+                    <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="font-semibold text-foreground flex items-center gap-2">
                 <Users size={16} className="text-primary" />

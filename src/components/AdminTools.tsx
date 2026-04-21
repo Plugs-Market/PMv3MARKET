@@ -4,11 +4,9 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 
 interface AdminToolsProps {
   onBack: () => void;
-  onNavigate?: (tab: string) => void;
-  isReadOnly?: boolean;
-}
+  onNavigate?: (tab: string) => void;}
 
-const AdminTools = ({ onBack, onNavigate, isReadOnly = false }: AdminToolsProps) => {
+const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
   const widgets: WidgetItem[] = [
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
     { id: "chat", label: "Tchat Groupe", description: "Gérer le tchat communautaire", icon: MessageSquare, onClick: () => onNavigate?.("chat") },
