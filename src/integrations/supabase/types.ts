@@ -989,6 +989,7 @@ export type Database = {
         Row: {
           banner_url: string | null
           chat_enabled: boolean
+          default_view_mode: string
           id: number
           pwa_icon_url: string | null
           site_slogan: string
@@ -998,6 +999,7 @@ export type Database = {
         Insert: {
           banner_url?: string | null
           chat_enabled?: boolean
+          default_view_mode?: string
           id?: number
           pwa_icon_url?: string | null
           site_slogan?: string
@@ -1007,6 +1009,7 @@ export type Database = {
         Update: {
           banner_url?: string | null
           chat_enabled?: boolean
+          default_view_mode?: string
           id?: number
           pwa_icon_url?: string | null
           site_slogan?: string
