@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 interface OrderItem {
@@ -76,6 +77,11 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Wallet action state
+  const [walletUserId, setWalletUserId] = useState<string | null>(null);
+  const [walletAmount, setWalletAmount] = useState("");
+  const [walletLoading, setWalletLoading] = useState(false);
 
   // Ticket chat state
   const [chatOrder, setChatOrder] = useState<Order | null>(null);
@@ -196,6 +202,35 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
       }
     } catch {
       toast.error("Erreur");
+    }
+  };
+
+  const adjustWallet = async (userId: string, amount: number) => {
+    if (!amount || amount === 0) return;
+    setWalletLoading(true);
+    try {
+      // First get current balance
+      const { data: listData } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_users", session_token: token },
+      });
+      const targetUser = listData?.users?.find((u: any) => u.id === userId);
+      if (!targetUser) { toast.error("Utilisateur introuvable"); return; }
+
+      const newBalance = Math.max(0, Number(targetUser.balance_eur) + amount);
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "update_balance", session_token: token, target_user_id: userId, new_balance: newBalance },
+      });
+      if (error || !data?.success) {
+        toast.error("Erreur lors de la mise à jour du solde");
+        return;
+      }
+      toast.success(`Solde mis à jour : ${amount > 0 ? "+" : ""}${amount.toFixed(2)}€ → ${newBalance.toFixed(2)}€`);
+      setWalletAmount("");
+      setWalletUserId(null);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setWalletLoading(false);
     }
   };
 
@@ -384,7 +419,53 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                 >
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-semibold text-foreground truncate">{false ? maskText(order.username) : order.username}</span>
+                      <Popover open={walletUserId === order.user_id} onOpenChange={(open) => { if (!open) { setWalletUserId(null); setWalletAmount(""); } }}>
+                        <PopoverTrigger asChild>
+                          <span
+                            className="text-sm font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors underline decoration-dotted underline-offset-2"
+                            onClick={(e) => { e.stopPropagation(); setWalletUserId(order.user_id); setWalletAmount(""); }}
+                          >
+                            {order.username}
+                          </span>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-64 p-3 space-y-3" align="start" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-2">
+                            <Wallet size={14} className="text-primary" />
+                            <span className="text-xs font-semibold text-foreground">Solde de {order.username}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="Montant (€)"
+                              value={walletAmount}
+                              onChange={(e) => setWalletAmount(e.target.value)}
+                              className="flex-1 text-xs h-8"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 gap-1 text-xs h-8 border-green-500/30 text-green-400 hover:bg-green-500/10"
+                              disabled={!walletAmount || walletLoading}
+                              onClick={(e) => { e.stopPropagation(); const v = parseFloat(walletAmount); if (v > 0) adjustWallet(order.user_id, v); else toast.error("Montant positif requis"); }}
+                            >
+                              <Plus size={12} /> Ajouter
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 gap-1 text-xs h-8 border-destructive/30 text-destructive hover:bg-destructive/10"
+                              disabled={!walletAmount || walletLoading}
+                              onClick={(e) => { e.stopPropagation(); const v = parseFloat(walletAmount); if (v > 0) adjustWallet(order.user_id, -v); else toast.error("Montant positif requis"); }}
+                            >
+                              <Minus size={12} /> Retirer
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                       {order.has_meetup && order.is_verified && <ShieldCheck size={14} className="text-green-400 shrink-0" />}
                     </div>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
