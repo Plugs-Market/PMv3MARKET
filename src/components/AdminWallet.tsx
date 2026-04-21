@@ -494,11 +494,21 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
                           </p>
                         </div>
                       </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">🔒 Mot de passe administrateur</label>
+                        <Input
+                          type="password"
+                          value={adminPassword}
+                          onChange={e => setAdminPassword(e.target.value)}
+                          placeholder="Entrez votre mot de passe pour confirmer"
+                          autoComplete="current-password"
+                        />
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <Button variant="outline" onClick={() => setConfirmWithdraw(false)} disabled={withdrawing}>
+                        <Button variant="outline" onClick={() => { setConfirmWithdraw(false); setAdminPassword(""); }} disabled={withdrawing}>
                           Annuler
                         </Button>
-                        <Button variant="destructive" onClick={handleWithdraw} disabled={withdrawing}>
+                        <Button variant="destructive" onClick={handleWithdraw} disabled={withdrawing || !adminPassword}>
                           {withdrawing ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
                           Confirmer
                         </Button>
