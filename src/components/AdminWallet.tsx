@@ -325,19 +325,42 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
             </div>
           </div>
 
-          {/* Reveal secrets */}
-          {showSecrets && secrets ? (
-            <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 flex gap-2">
-                <AlertTriangle size={16} className="text-destructive shrink-0 mt-0.5" />
-                <p className="text-xs text-destructive">Ne partagez jamais ces informations. Quiconque y accède peut voler vos fonds.</p>
-              </div>
-              <SecretField label="Phrase de récupération (24 mots)" value={secrets.mnemonic} />
-              <SecretField label="Clé privée (hex)" value={secrets.private_key} />
-              <Button variant="outline" onClick={() => { setShowSecrets(false); setSecrets(null); }} className="w-full">
-                <EyeOff size={16} className="mr-2" />
-                Masquer les secrets
+          {/* Balance Widget */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-foreground">💰 Solde du wallet</span>
+              <Button variant="ghost" size="sm" onClick={fetchBalance} disabled={loadingBalance} className="h-7 px-2">
+                {loadingBalance ? <Loader2 className="animate-spin" size={14} /> : <RefreshCw size={14} />}
               </Button>
+            </div>
+            {loadingBalance && !balance ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="animate-spin text-primary" size={20} />
+                <span className="text-xs text-muted-foreground ml-2">Scan des adresses...</span>
+              </div>
+            ) : balance ? (
+              <div className="space-y-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-primary font-mono">{balance.total_btc}</span>
+                  <span className="text-sm text-muted-foreground">BTC</span>
+                </div>
+                {balance.total_eur !== null && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-lg font-semibold text-foreground">{balance.total_eur.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €</span>
+                  </div>
+                )}
+                {balance.btc_eur_rate > 0 && (
+                  <div className="text-[10px] text-muted-foreground">
+                    1 BTC = {balance.btc_eur_rate.toLocaleString("fr-FR")} € • {balance.scanned_addresses} adresses scannées
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Impossible de charger le solde</p>
+            )}
+          </div>
+
+          {/* Reveal secrets */}
             </div>
           ) : (
             !isReadOnly && (
