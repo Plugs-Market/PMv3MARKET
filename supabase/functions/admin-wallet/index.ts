@@ -326,6 +326,138 @@ Deno.serve(async (req) => {
       return jsonRes({ success: true, invoices: enriched });
     }
 
+    // WITHDRAW BTC
+    if (action === "withdraw") {
+      if (isReadOnly) return jsonRes({ success: false, error: "Mode lecture seule" });
+
+      const { destination, amount_sats, fee_rate } = body;
+      if (!destination || typeof destination !== "string" || !destination.startsWith("bc1")) {
+        return jsonRes({ success: false, error: "Adresse de destination invalide (bc1... requis)" });
+      }
+      const amountSats = parseInt(amount_sats);
+      if (!amountSats || amountSats < 546) {
+        return jsonRes({ success: false, error: "Montant minimum: 546 sats (dust limit)" });
+      }
+      const feeRate = parseInt(fee_rate) || 5; // sat/vB
+
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      // Derive addresses + private keys
+      const scanCount = 10;
+      const addrKeys: { address: string; privKey: Uint8Array; pubKey: Uint8Array; path: string }[] = [];
+      for (let i = 0; i < scanCount; i++) {
+        for (const change of [0, 1]) {
+          const path = `m/84'/0'/0'/${change}/${i}`;
+          const child = master.derive(path);
+          const payment = btc.p2wpkh(child.publicKey!);
+          addrKeys.push({ address: payment.address!, privKey: child.privateKey!, pubKey: child.publicKey!, path });
+        }
+      }
+      const addrMap = new Map(addrKeys.map(a => [a.address, a]));
+
+      // Collect UTXOs
+      interface UTXO { txid: string; vout: number; value: number; address: string; }
+      const utxos: UTXO[] = [];
+      for (const ak of addrKeys) {
+        try {
+          const res = await fetch(`https://blockstream.info/api/address/${ak.address}/utxo`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          for (const u of data) {
+            utxos.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
+          }
+        } catch {}
+      }
+
+      // Sort UTXOs by value desc for efficient selection
+      utxos.sort((a, b) => b.value - a.value);
+
+      const totalAvailable = utxos.reduce((s, u) => s + u.value, 0);
+      // Estimate fee: ~68 vB per input + 31 vB per output + 10 overhead
+      const estimateVsize = (inputs: number, outputs: number) => inputs * 68 + outputs * 31 + 10;
+
+      // Select UTXOs (simple greedy)
+      const selectedUtxos: UTXO[] = [];
+      let selectedValue = 0;
+      for (const u of utxos) {
+        selectedUtxos.push(u);
+        selectedValue += u.value;
+        const estFee = estimateVsize(selectedUtxos.length, 2) * feeRate;
+        if (selectedValue >= amountSats + estFee) break;
+      }
+
+      const numOutputs = 2; // destination + change
+      const estFee = estimateVsize(selectedUtxos.length, numOutputs) * feeRate;
+      if (selectedValue < amountSats + estFee) {
+        return jsonRes({
+          success: false,
+          error: `Solde insuffisant. Disponible: ${totalAvailable} sats, Requis: ${amountSats + estFee} sats (dont ~${estFee} frais)`,
+        });
+      }
+
+      const changeValue = selectedValue - amountSats - estFee;
+
+      // Build transaction
+      const tx = new btc.Transaction();
+
+      // Add inputs - fetch raw tx hex for each input
+      for (const u of selectedUtxos) {
+        const ak = addrMap.get(u.address)!;
+        const payment = btc.p2wpkh(ak.pubKey);
+        tx.addInput({
+          txid: u.txid,
+          index: u.vout,
+          witnessUtxo: {
+            script: payment.script,
+            amount: BigInt(u.value),
+          },
+        });
+      }
+
+      // Add outputs
+      tx.addOutputAddress(destination, BigInt(amountSats));
+
+      // Add change output if > dust
+      if (changeValue > 546) {
+        // Use first change address
+        const changeAddr = addrKeys.find(a => a.path.includes("/1/"))?.address || addrKeys[0].address;
+        tx.addOutputAddress(changeAddr, BigInt(changeValue));
+      }
+
+      // Sign inputs
+      for (let i = 0; i < selectedUtxos.length; i++) {
+        const ak = addrMap.get(selectedUtxos[i].address)!;
+        tx.sign(ak.privKey);
+      }
+      tx.finalize();
+
+      // Broadcast
+      const rawHex = hex.encode(tx.extract());
+      const broadcastRes = await fetch("https://blockstream.info/api/tx", {
+        method: "POST",
+        body: rawHex,
+      });
+
+      if (!broadcastRes.ok) {
+        const errText = await broadcastRes.text();
+        return jsonRes({ success: false, error: `Erreur de diffusion: ${errText}` });
+      }
+
+      const txid = await broadcastRes.text();
+      return jsonRes({
+        success: true,
+        txid: txid.trim(),
+        amount_sats: amountSats,
+        fee_sats: estFee,
+        change_sats: changeValue > 546 ? changeValue : 0,
+      });
+    }
+
     // GET BALANCE
     if (action === "get_balance") {
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
