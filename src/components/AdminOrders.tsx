@@ -78,6 +78,11 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Wallet action state
+  const [walletUserId, setWalletUserId] = useState<string | null>(null);
+  const [walletAmount, setWalletAmount] = useState("");
+  const [walletLoading, setWalletLoading] = useState(false);
+
   // Ticket chat state
   const [chatOrder, setChatOrder] = useState<Order | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
