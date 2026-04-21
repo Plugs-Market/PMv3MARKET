@@ -205,6 +205,35 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
     }
   };
 
+  const adjustWallet = async (userId: string, amount: number) => {
+    if (!amount || amount === 0) return;
+    setWalletLoading(true);
+    try {
+      // First get current balance
+      const { data: listData } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_users", session_token: token },
+      });
+      const targetUser = listData?.users?.find((u: any) => u.id === userId);
+      if (!targetUser) { toast.error("Utilisateur introuvable"); return; }
+
+      const newBalance = Math.max(0, Number(targetUser.balance_eur) + amount);
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "update_balance", session_token: token, target_user_id: userId, new_balance: newBalance },
+      });
+      if (error || !data?.success) {
+        toast.error("Erreur lors de la mise à jour du solde");
+        return;
+      }
+      toast.success(`Solde mis à jour : ${amount > 0 ? "+" : ""}${amount.toFixed(2)}€ → ${newBalance.toFixed(2)}€`);
+      setWalletAmount("");
+      setWalletUserId(null);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setWalletLoading(false);
+    }
+  };
+
   useEffect(() => { fetchOrders(); }, []);
 
   useEffect(() => {
