@@ -39,7 +39,7 @@ const FIELD_TYPES = [
 
 const generateId = () => Math.random().toString(36).substring(2, 10);
 
-const AdminShipping = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminShipping = ({ }: {}) => {
   const [methods, setMethods] = useState<ShippingMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -131,11 +131,11 @@ const AdminShipping = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
 
   return (
     <div className="space-y-4">
-      {!isReadOnly && (
+      
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter une méthode d'envoi
         </Button>
-      )}
+      
 
       <Dialog open={showModal} onOpenChange={(open) => { if (!open) { setShowModal(false); setEditingMethod(null); } }}>
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
@@ -257,11 +257,11 @@ const AdminShipping = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
               }`}
             >
               <div className="flex items-start gap-3">
-                {!isReadOnly && (
+                
                   <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground mt-1">
                     <GripVertical size={16} />
                   </div>
-                )}
+                
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <Truck size={14} className="text-primary shrink-0" />

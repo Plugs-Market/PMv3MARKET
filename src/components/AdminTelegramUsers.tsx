@@ -26,9 +26,7 @@ interface TelegramUser {
 }
 
 interface AdminTelegramUsersProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
 const BAN_DURATIONS = [
   { value: "1", label: "1 heure" },
@@ -50,7 +48,7 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
-const AdminTelegramUsers = ({ onBack, isReadOnly = false }: AdminTelegramUsersProps) => {
+const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
   const [users, setUsers] = useState<TelegramUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");

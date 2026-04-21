@@ -56,7 +56,7 @@ const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
 };
 
-const AdminTickets = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminTickets = ({ }: {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);

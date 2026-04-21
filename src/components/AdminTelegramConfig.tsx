@@ -8,11 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface AdminTelegramConfigProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfigProps) => {
+const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
@@ -164,11 +162,11 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="bot-token">Token</Label>
-            <Input id="bot-token" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" value={botToken} onChange={(e) => setBotToken(e.target.value)} className="font-mono text-xs" disabled={isReadOnly} />
+            <Input id="bot-token" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" value={botToken} onChange={(e) => setBotToken(e.target.value)} className="font-mono text-xs" />
           </div>
-          {!isReadOnly && (
+          
             <div className="flex gap-2">
-              <Button onClick={handleSaveToken} disabled={loading || !botToken.trim()} className="flex-1">
+              <Button onClick={handleSaveToken} disabled={loading || !botToken.trim( className="flex-1">
                 {loading ? <RefreshCw size={16} className="animate-spin" /> : <Link size={16} />}
                 {isConnected ? "Mettre à jour" : "Connecter"}
               </Button>
@@ -205,7 +203,7 @@ const AdminTelegramConfig = ({ onBack, isReadOnly = false }: AdminTelegramConfig
               value={adminTelegramId}
               onChange={(e) => setAdminTelegramId(e.target.value.replace(/[^\d]/g, ""))}
               className="font-mono text-sm"
-              disabled={isReadOnly}
+             
               maxLength={15}
             />
           </div>

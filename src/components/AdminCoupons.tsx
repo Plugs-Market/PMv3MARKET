@@ -28,7 +28,7 @@ interface Product {
   name: string;
 }
 
-const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminCoupons = ({ }: {}) => {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -153,11 +153,11 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
 
   return (
     <div className="space-y-4">
-      {!isReadOnly && (
+      
         <Button className="w-full gap-2" onClick={openCreate}>
           <Plus size={16} /> Créer un coupon
         </Button>
-      )}
+      
 
       {loading ? (
         <p className="text-center text-muted-foreground py-8">Chargement...</p>
@@ -223,7 +223,7 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="EX: PROMO20"
                 className="mt-1 font-mono"
-                disabled={isReadOnly}
+               
               />
             </div>
 
@@ -233,7 +233,7 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 value={discountType}
                 onValueChange={(v) => setDiscountType(v as "percent" | "fixed")}
                 className="flex gap-4 mt-2"
-                disabled={isReadOnly}
+               
               >
                 <label className="flex items-center gap-2 cursor-pointer">
                   <RadioGroupItem value="percent" />
@@ -259,13 +259,13 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                 min="0"
                 max={discountType === "percent" ? "100" : undefined}
                 step={discountType === "percent" ? "1" : "0.01"}
-                disabled={isReadOnly}
+               
               />
             </div>
 
             <div>
               <Label className="text-xs text-muted-foreground">Utilisation</Label>
-              <Select value={usageLimit} onValueChange={(v) => setUsageLimit(v as "single" | "unlimited")} disabled={isReadOnly}>
+              <Select value={usageLimit} onValueChange={(v) => setUsageLimit(v as "single" | "unlimited")}>
                 <SelectTrigger className="mt-1">
                   <SelectValue />
                 </SelectTrigger>
@@ -278,7 +278,7 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
 
             <div>
               <Label className="text-xs text-muted-foreground">Applicable sur</Label>
-              <Select value={scope} onValueChange={(v) => setScope(v as "cart" | "products")} disabled={isReadOnly}>
+              <Select value={scope} onValueChange={(v) => setScope(v as "cart" | "products")}>
                 <SelectTrigger className="mt-1">
                   <SelectValue />
                 </SelectTrigger>
@@ -310,7 +310,7 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
                           checked={selectedProducts.includes(p.id)}
                           onChange={() => toggleProduct(p.id)}
                           className="rounded"
-                          disabled={isReadOnly}
+                         
                         />
                         <span className="text-foreground truncate">{p.name}</span>
                       </label>
@@ -322,17 +322,17 @@ const AdminCoupons = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
 
             <div className="flex items-center justify-between">
               <Label className="text-xs text-muted-foreground">Actif</Label>
-              <Switch checked={isActive} onCheckedChange={setIsActive} disabled={isReadOnly} />
+              <Switch checked={isActive} onCheckedChange={setIsActive} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowModal(false)}>Annuler</Button>
-            {!isReadOnly && (
+            
               <Button onClick={handleSave} disabled={saving}>
                 {saving && <Loader2 size={14} className="animate-spin mr-1" />}
                 {editingCoupon ? "Modifier" : "Créer"}
               </Button>
-            )}
+            
           </DialogFooter>
         </DialogContent>
       </Dialog>

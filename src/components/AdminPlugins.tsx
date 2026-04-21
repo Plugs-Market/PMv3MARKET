@@ -72,7 +72,7 @@ const PERMISSIONS = [
 
 const getToken = () => localStorage.getItem("plugs_market_token");
 
-const AdminPlugins = ({ onBack, isReadOnly = false }: { onBack: () => void; isReadOnly?: boolean }) => {
+const AdminPlugins = ({ onBack }: { onBack: () => void;}) => {
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlugin, setSelectedPlugin] = useState<Plugin | null>(null);

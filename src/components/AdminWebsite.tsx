@@ -17,9 +17,7 @@ interface IconPreset {
 
 interface AdminWebsiteProps {
   onBack: () => void;
-  onNavigate?: (tab: string) => void;
-  isReadOnly?: boolean;
-}
+  onNavigate?: (tab: string) => void;}
 
 type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa";
 
@@ -33,7 +31,7 @@ interface SocialLink {
   is_new?: boolean;
 }
 
-const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsiteProps) => {
+const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [activeSection, setActiveSection] = useState<WebsiteSection>("home");
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
@@ -320,11 +318,11 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
               </h3>
               <div className="space-y-2">
                 <Label htmlFor="site-title">Titre du site</Label>
-                <Input id="site-title" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} placeholder="PLUGS MARKET" disabled={isReadOnly} />
+                <Input id="site-title" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} placeholder="PLUGS MARKET" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="site-slogan">Slogan</Label>
-                <Input id="site-slogan" value={siteSlogan} onChange={(e) => setSiteSlogan(e.target.value)} placeholder="DEMO TESTING APP" disabled={isReadOnly} />
+                <Input id="site-slogan" value={siteSlogan} onChange={(e) => setSiteSlogan(e.target.value)} placeholder="DEMO TESTING APP" />
               </div>
             </div>
 
@@ -367,11 +365,11 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
               <p className="text-[10px] text-muted-foreground">Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.</p>
             </div>
 
-            {!isReadOnly && (
+            
               <Button className="w-full gap-2" onClick={handleSave} disabled={saving}>
                 <Save size={16} /> {saving ? "Enregistrement..." : "Enregistrer les modifications"}
               </Button>
-            )}
+            
           </div>
         )
       ) : activeSection === "social" ? (
@@ -406,7 +404,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        disabled={isReadOnly}
+                       
                         className="w-12 h-12 rounded-lg border border-border hover:border-primary/50 transition-colors flex items-center justify-center overflow-hidden shrink-0 disabled:opacity-50"
                       >
                         {uploadingIcon === link.id ? (
@@ -460,23 +458,23 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                   </Popover>
                   <div className="flex-1 space-y-1">
                     <Label className="text-xs">Titre</Label>
-                    <Input value={link.title} onChange={(e) => updateSocialLink(index, "title", e.target.value)} placeholder="Telegram" disabled={isReadOnly} className="h-8 text-sm" />
+                    <Input value={link.title} onChange={(e) => updateSocialLink(index, "title", e.target.value)} placeholder="Telegram" className="h-8 text-sm" />
                   </div>
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-xs">Lien (URL)</Label>
-                  <Input value={link.url} onChange={(e) => updateSocialLink(index, "url", e.target.value)} placeholder="https://t.me/..." disabled={isReadOnly} className="h-8 text-sm" />
+                  <Input value={link.url} onChange={(e) => updateSocialLink(index, "url", e.target.value)} placeholder="https://t.me/..." className="h-8 text-sm" />
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-xs">Description</Label>
-                  <Input value={link.description} onChange={(e) => updateSocialLink(index, "description", e.target.value)} placeholder="Rejoignez notre communauté" disabled={isReadOnly} className="h-8 text-sm" />
+                  <Input value={link.description} onChange={(e) => updateSocialLink(index, "description", e.target.value)} placeholder="Rejoignez notre communauté" className="h-8 text-sm" />
                 </div>
               </div>
             ))}
 
-            {!isReadOnly && (
+            
               <>
                 <Button variant="outline" className="w-full gap-2" onClick={addSocialLink}>
                   <Plus size={16} /> Ajouter un lien
@@ -485,7 +483,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
                   <Save size={16} /> {savingSocial ? "Enregistrement..." : "Enregistrer les liens"}
                 </Button>
               </>
-            )}
+            
           </div>
         )
       ) : activeSection === "pwa" ? (
@@ -535,7 +533,7 @@ const AdminWebsite = ({ onBack, onNavigate, isReadOnly = false }: AdminWebsitePr
           </div>
         </div>
       ) : (
-        <AdminFAQ onBack={goBackToHome} isReadOnly={isReadOnly} embedded />
+        <AdminFAQ onBack={goBackToHome} embedded />
       )}
     </div>
   );

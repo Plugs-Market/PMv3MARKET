@@ -22,7 +22,7 @@ interface WalletSecrets {
   address: string;
 }
 
-const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack: () => void; isReadOnly?: boolean; embedded?: boolean }) => {
+const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded?: boolean }) => {
   const { user } = useAuth();
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [secrets, setSecrets] = useState<WalletSecrets | null>(null);
@@ -295,7 +295,7 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
     </div>
   );
 
-  if (user?.grade !== "Admin" && user?.grade !== "Demo Admin") return null;
+  if (user?.grade !== "Admin") return null;
 
   return (
     <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
@@ -340,12 +340,12 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
                 <p className="text-sm font-semibold text-foreground">Aucun wallet configuré</p>
                 <p className="text-xs text-muted-foreground mt-1">Créez un portefeuille Bitcoin HD (BIP84 SegWit) pour recevoir et envoyer des paiements.</p>
               </div>
-              {!isReadOnly && (
+              
                 <Button onClick={handleGenerate} disabled={generating} className="w-full">
                   {generating ? <Loader2 className="animate-spin mr-2" size={16} /> : <Plus size={16} className="mr-2" />}
                   Créer un nouveau wallet
                 </Button>
-              )}
+              
             </div>
           )}
 

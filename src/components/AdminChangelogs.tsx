@@ -4,9 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { changelogs } from "@/data/changelogs";
 
 interface AdminChangelogsProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
 const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
   return (

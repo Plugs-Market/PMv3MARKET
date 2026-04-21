@@ -6,11 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface AdminDatabaseProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminDatabase = ({ onBack, isReadOnly = false }: AdminDatabaseProps) => {
+const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exportingStorage, setExportingStorage] = useState(false);

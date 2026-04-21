@@ -57,9 +57,8 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
-const AdminUsersList = ({ isReadOnly = false, onBack }: { isReadOnly?: boolean; onBack?: () => void }) => {
+const AdminUsersList = ({, onBack }: {onBack?: () => void }) => {
   const { user } = useAuth();
-  const isDemoAdmin = user?.grade === "Demo Admin";
 
   // Site users state
   const [users, setUsers] = useState<AdminUser[]>([]);

@@ -52,7 +52,7 @@ const CAPTCHA_TAGS = [
   { tag: "{username}", label: "Username", desc: "@username Telegram" },
 ];
 
-const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onShowTelegramUsers?: () => void; isReadOnly?: boolean }) => {
+const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: () => void;}) => {
   const [config, setConfig] = useState<WelcomeConfig>({
     image_url: "",
     message_text: "Bienvenue ! 👋",
@@ -325,14 +325,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
             {imagePreview ? (
               <div className="relative rounded-lg overflow-hidden border border-border">
                 <img src={imagePreview} alt="Aperçu" className="w-full max-h-40 object-cover" />
-                {!isReadOnly && (
+                
                   <button
                     onClick={removeImage}
                     className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
                   >
                     <X size={14} />
                   </button>
-                )}
+                
               </div>
             ) : !isReadOnly ? (
               <button
@@ -385,7 +385,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
               value={config.message_text}
               onChange={(e) => setConfig((prev) => ({ ...prev, message_text: e.target.value }))}
               className="text-sm min-h-[100px] font-mono"
-              disabled={isReadOnly}
+             
             />
             <p className="text-xs text-muted-foreground">
               HTML : &lt;b&gt;gras&lt;/b&gt;, &lt;i&gt;italique&lt;/i&gt;, &lt;a href=""&gt;lien&lt;/a&gt;
@@ -406,8 +406,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   )}
                 </div>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" disabled={isReadOnly} />
-                  <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)} disabled={isReadOnly}>
+                  <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
+                  <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
                     <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
@@ -420,16 +420,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   value={btn.url}
                   onChange={(e) => updateButton(index, "url", e.target.value)}
                   className="text-xs"
-                  disabled={isReadOnly}
+                 
                 />
               </div>
             ))}
-            {!isReadOnly && (
+            
               <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
                 <Plus size={14} />
                 Ajouter un bouton
               </Button>
-            )}
+            
           </div>
 
           {/* Preview */}
@@ -463,12 +463,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
           </div>
 
           {/* Save */}
-          {!isReadOnly && (
+          
             <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               Sauvegarder
             </Button>
-          )}
+          
         </CardContent>
       </Card>
 
@@ -497,7 +497,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
               onCheckedChange={(checked) =>
                 setConfig((prev) => ({ ...prev, captcha_enabled: checked }))
               }
-              disabled={isReadOnly}
+             
             />
           </div>
 
@@ -533,7 +533,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   value={config.captcha_message}
                   onChange={(e) => setConfig((prev) => ({ ...prev, captcha_message: e.target.value }))}
                   className="text-sm min-h-[80px] font-mono"
-                  disabled={isReadOnly}
+                 
                 />
                 <p className="text-xs text-muted-foreground">
                   ⚠️ La balise <code className="text-primary font-mono">{"{captcha}"}</code> affiche le code en format copiable (<code>&lt;code&gt;</code>) dans le message Telegram.
@@ -561,12 +561,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
           )}
 
           {/* Save */}
-          {!isReadOnly && (
+          
             <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               Sauvegarder
             </Button>
-          )}
+          
         </CardContent>
       </Card>
 
@@ -595,7 +595,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
               onCheckedChange={(checked) =>
                 setConfig((prev) => ({ ...prev, subscription_enabled: checked }))
               }
-              disabled={isReadOnly}
+             
             />
           </div>
 
@@ -630,7 +630,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                         subscription_chat_title: g?.title || g?.username || val,
                       }));
                     }}
-                    disabled={isReadOnly}
+                   
                   >
                     <SelectTrigger className="text-sm">
                       <SelectValue placeholder="Sélectionner un canal/groupe" />
@@ -664,7 +664,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   value={config.subscription_invite_text}
                   onChange={(e) => setConfig((prev) => ({ ...prev, subscription_invite_text: e.target.value }))}
                   className="text-sm min-h-[80px] font-mono"
-                  disabled={isReadOnly}
+                 
                 />
                 <p className="text-xs text-muted-foreground">
                   Balises : {"{first_name}"}, {"{username}"} • HTML autorisé
@@ -679,7 +679,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                     value={config.subscription_join_button}
                     onChange={(e) => setConfig((prev) => ({ ...prev, subscription_join_button: e.target.value }))}
                     className="text-xs"
-                    disabled={isReadOnly}
+                   
                   />
                 </div>
                 <div className="space-y-1">
@@ -688,7 +688,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                     value={config.subscription_verify_button}
                     onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
                     className="text-xs"
-                    disabled={isReadOnly}
+                   
                   />
                 </div>
               </div>
@@ -700,7 +700,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
                   value={config.subscription_failed_message}
                   onChange={(e) => setConfig((prev) => ({ ...prev, subscription_failed_message: e.target.value }))}
                   className="text-xs min-h-[60px] font-mono"
-                  disabled={isReadOnly}
+                 
                 />
               </div>
 
@@ -732,12 +732,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers, isReadOnly = false }: { onS
           )}
 
           {/* Save */}
-          {!isReadOnly && (
+          
             <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               Sauvegarder
             </Button>
-          )}
+          
         </CardContent>
       </Card>
 

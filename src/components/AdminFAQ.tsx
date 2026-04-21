@@ -16,12 +16,10 @@ interface FAQItem {
 }
 
 interface AdminFAQProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-  embedded?: boolean;
+  onBack: () => void;embedded?: boolean;
 }
 
-const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProps) => {
+const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
   const [items, setItems] = useState<FAQItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -140,11 +138,11 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
           </Button>
         </div>
       )}
-      {!isReadOnly && (
+      
         <Button className="w-full gap-2 mb-4" onClick={openAdd}>
           <Plus size={16} /> Ajouter une question
         </Button>
-      )}
+      
 
       <Dialog open={showModal} onOpenChange={setShowModal}>
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
@@ -161,7 +159,7 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="La question..."
                 autoFocus
-                disabled={isReadOnly}
+               
               />
             </div>
             <div className="space-y-2">
@@ -172,7 +170,7 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
                 placeholder="La réponse..."
                 rows={8}
                 className="resize-none font-mono text-xs"
-                disabled={isReadOnly}
+               
               />
               <p className="text-[10px] text-muted-foreground leading-relaxed">
                 BBCode : [b]gras[/b] [i]italique[/i] [u]souligné[/u] [s]barré[/s] [color=red]couleur[/color] [url=lien]texte[/url] [list][*]item[/list]
@@ -216,11 +214,11 @@ const AdminFAQ = ({ onBack, isReadOnly = false, embedded = false }: AdminFAQProp
               } ${faqDrag.overIndex === index && faqDrag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
             >
               <div className="flex items-start gap-3">
-                {!isReadOnly && (
+                
                   <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground mt-1">
                     <GripVertical size={16} />
                   </div>
-                )}
+                
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground">{item.question}</p>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.answer}</p>

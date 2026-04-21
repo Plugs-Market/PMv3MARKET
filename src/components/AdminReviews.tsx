@@ -16,7 +16,7 @@ interface Review {
   product_image: string | null;
 }
 
-const AdminReviews = ({ isReadOnly = false }: { isReadOnly?: boolean }) => {
+const AdminReviews = ({ }: {}) => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);

@@ -10,12 +10,10 @@ import AdminTelegramGroups from "@/components/AdminTelegramGroups";
 import AdminTelegramNotifications from "@/components/AdminTelegramNotifications";
 
 interface AdminTelegramProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-  embedded?: boolean;
+  onBack: () => void;embedded?: boolean;
 }
 
-const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTelegramProps) => {
+const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   const [activeSection, setActiveSection] = useState<string>("home");
 
   const widgets: WidgetItem[] = [
@@ -35,19 +33,19 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
   const goHome = () => setActiveSection("home");
 
   if (activeSection === "config") {
-    return <AdminTelegramConfig onBack={goHome} isReadOnly={isReadOnly} />;
+    return <AdminTelegramConfig onBack={goHome} />;
   }
   if (activeSection === "users") {
-    return <AdminTelegramUsers onBack={goHome} isReadOnly={isReadOnly} />;
+    return <AdminTelegramUsers onBack={goHome} />;
   }
   if (activeSection === "groups") {
-    return <AdminTelegramGroups onBack={goHome} isReadOnly={isReadOnly} />;
+    return <AdminTelegramGroups onBack={goHome} />;
   }
   if (activeSection === "announce") {
     return <AdminTelegramAnnounce onBack={goHome} />;
   }
   if (activeSection === "notifications") {
-    return <AdminTelegramNotifications onBack={goHome} isReadOnly={isReadOnly} />;
+    return <AdminTelegramNotifications onBack={goHome} />;
   }
   if (activeSection === "welcome") {
     return (
@@ -59,7 +57,7 @@ const AdminTelegram = ({ onBack, isReadOnly = false, embedded = false }: AdminTe
           <MessageSquare className="text-primary" size={24} />
           <h2 className="font-display text-xl font-bold neon-text">Message d'accueil</h2>
         </div>
-        <AdminTelegramWelcome onShowTelegramUsers={() => setActiveSection("users")} isReadOnly={isReadOnly} />
+        <AdminTelegramWelcome onShowTelegramUsers={() => setActiveSection("users")} />
       </div>
     );
   }

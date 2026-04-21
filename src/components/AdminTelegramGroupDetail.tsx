@@ -32,11 +32,9 @@ interface GroupAdmin {
 
 interface AdminTelegramGroupDetailProps {
   group: TelegramGroup;
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminTelegramGroupDetail = ({ group, onBack, isReadOnly = false }: AdminTelegramGroupDetailProps) => {
+const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailProps) => {
   const [admins, setAdmins] = useState<GroupAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

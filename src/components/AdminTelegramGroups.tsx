@@ -20,11 +20,9 @@ interface TelegramGroup {
 }
 
 interface AdminTelegramGroupsProps {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
-const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroupsProps) => {
+const AdminTelegramGroups = ({ onBack }: AdminTelegramGroupsProps) => {
   const [groups, setGroups] = useState<TelegramGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<TelegramGroup | null>(null);
   const [loading, setLoading] = useState(true);
@@ -139,7 +137,7 @@ const AdminTelegramGroups = ({ onBack, isReadOnly = false }: AdminTelegramGroups
   const inactiveGroups = groups.filter(g => inactiveStatuses.includes(g.bot_status));
 
   if (selectedGroup) {
-    return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} isReadOnly={isReadOnly} />;
+    return <AdminTelegramGroupDetail group={selectedGroup} onBack={() => setSelectedGroup(null)} />;
   }
 
   return (

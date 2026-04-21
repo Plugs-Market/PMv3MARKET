@@ -8,9 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface Props {
-  onBack: () => void;
-  isReadOnly?: boolean;
-}
+  onBack: () => void;}
 
 interface ChatBan {
   id: string;
@@ -22,7 +20,7 @@ interface ChatBan {
   is_active: boolean;
 }
 
-const AdminChatManagement = ({ onBack, isReadOnly = false }: Props) => {
+const AdminChatManagement = ({ onBack }: Props) => {
   const [chatEnabled, setChatEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
