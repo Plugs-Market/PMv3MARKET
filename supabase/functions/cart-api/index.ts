@@ -665,7 +665,7 @@ Deno.serve(async (req) => {
       if (ticketErr) throw ticketErr;
 
       // Add system message instructing user to send PCS codes as photos
-      const systemMsg = `📸 Rechargement PCS de ${amount_eur.toFixed(2)}€\n\n⚠️ Veuillez envoyer vos codes/tickets PCS en PHOTO dans ce chat.\n\nPrenez une photo claire de chaque coupon PCS. Un administrateur vérifiera et créditera votre solde.\n\nMerci de ne pas envoyer les codes en texte pour des raisons de sécurité.`;
+      const systemMsg = `📸 Rechargement PCS de ${amount_eur.toFixed(2)}€\n\n⚠️ Veuillez envoyer vos codes/tickets PCS en PHOTO et/ou en TEXTE dans ce chat.\n\nPrenez une photo claire de chaque coupon PCS. Un administrateur vérifiera et créditera votre solde.`;
       const encrypted = await encryptAES(systemMsg);
       await supabase.from("ticket_messages").insert({
         ticket_id: ticket.id,
