@@ -48,6 +48,12 @@ const AdminWallet = ({ onBack, isReadOnly = false, embedded = false }: { onBack:
   const [loadingSiteInvoices, setLoadingSiteInvoices] = useState(false);
   const [balance, setBalance] = useState<{ total_sats: number; total_btc: string; btc_eur_rate: number; total_eur: number | null; scanned_addresses: number } | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawAddr, setWithdrawAddr] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawFeeRate, setWithdrawFeeRate] = useState("5");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
