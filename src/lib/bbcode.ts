@@ -40,13 +40,14 @@ export function parseBBCode(input: string): string {
   );
 
   // [url=X]...[/url] and [url]...[/url]
+  const isSafeUrl = (u: string) => /^https?:\/\//i.test(u.trim());
   s = s.replace(
     /\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi,
-    (_, url, text) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${text}</a>`
+    (_, url, text) => isSafeUrl(url) ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${text}</a>` : text
   );
   s = s.replace(
     /\[url\]([\s\S]*?)\[\/url\]/gi,
-    (_, url) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${url}</a>`
+    (_, url) => isSafeUrl(url) ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${url}</a>` : escapeHtml(url)
   );
 
   // [img]...[/img]
