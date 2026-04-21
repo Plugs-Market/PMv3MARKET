@@ -35,7 +35,7 @@ interface TelegramUser {
   banned_at: string | null;
 }
 
-const GRADES = ["membre", "Demo Admin", "Admin"];
+const GRADES = ["membre", "Admin"];
 const BAN_DURATIONS = [
   { value: "1", label: "1 heure" },
   { value: "6", label: "6 heures" },

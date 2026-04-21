@@ -613,7 +613,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
             </div>
           )}
 
-          {/* Transactions - hidden for Demo Admin */}
+          {/* Transactions */}
           {!isReadOnly && (
           <div className="space-y-3">
             {!showTransactions ? (
@@ -728,7 +728,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
             )
           )}
 
-          {/* Site Invoices - hidden for Demo Admin */}
+          {/* Site Invoices */}
           {!isReadOnly && (
           <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
             <div className="flex items-center justify-between">

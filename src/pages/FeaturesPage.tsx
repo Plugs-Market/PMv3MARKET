@@ -81,7 +81,7 @@ const sections: FeatureSection[] = [
       { icon: <MessageCircle size={16} />, title: "Support & Tickets", description: "Répondez aux tickets de support et gérez les demandes clients." },
       { icon: <HelpCircle size={16} />, title: "Gestion de la FAQ", description: "Ajoutez, modifiez et réorganisez les questions fréquentes." },
       { icon: <Puzzle size={16} />, title: "Plugins & API", description: "Gérez les plugins, webhooks, clés API et téléchargez la documentation développeur." },
-      { icon: <Shield size={16} />, title: "Mode Demo Admin", description: "Accès en lecture seule au panel pour découvrir les fonctionnalités sans risque." },
+      
     ],
   },
 ];
