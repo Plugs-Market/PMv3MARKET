@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
+import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
 interface Invoice {
@@ -19,6 +20,8 @@ interface Invoice {
 const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
+  const navigate = useNavigate();
+  const [method, setMethod] = useState<"choose" | "btc" | "pcs">("choose");
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,6 +52,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           setPaymentStatus(data.invoice.status === "detected" ? "detected" : "pending");
           setConfirmations(data.invoice.confirmations || 0);
           if (data.invoice.txid) setTxid(data.invoice.txid);
+          setMethod("btc");
           setStep("invoice");
         }
       } catch {}
@@ -78,9 +82,29 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     }
   };
 
+  const createPcsRecharge = async (amount: number) => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("cart-api", {
+        body: { action: "pcs_recharge", token: getToken(), amount_eur: amount },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la création");
+        return;
+      }
+      toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
+      handleClose();
+      navigate("/?tab=contact&orders=1", { replace: true });
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Poll payment status
   useEffect(() => {
-    if (step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if (method !== "btc" || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
 
     const checkPayment = async () => {
       try {
@@ -99,13 +123,13 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       } catch {}
     };
 
-    pollRef.current = setInterval(checkPayment, 15000); // every 15s
-    checkPayment(); // immediate first check
+    pollRef.current = setInterval(checkPayment, 15000);
+    checkPayment();
 
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [step, invoice, paymentStatus]);
+  }, [method, step, invoice, paymentStatus]);
 
   // Timer
   useEffect(() => {
@@ -128,6 +152,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   const handleClose = () => {
     if (pollRef.current) clearInterval(pollRef.current);
+    setMethod("choose");
     setStep("select");
     setInvoice(null);
     setPaymentStatus("pending");
@@ -143,68 +168,135 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     else { setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }
   };
 
+  const renderAmountSelector = (onSelect: (amount: number) => void) => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {AMOUNTS.map((a) => (
+          <Button
+            key={a}
+            variant="outline"
+            className="h-12 text-base font-bold"
+            onClick={() => onSelect(a)}
+            disabled={loading}
+          >
+            {a}€
+          </Button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          type="number"
+          min={5}
+          max={10000}
+          placeholder="Montant personnalisé (€)"
+          className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm [font-size:16px_!important]"
+          value={customAmount}
+          onChange={(e) => setCustomAmount(e.target.value)}
+        />
+        <Button
+          onClick={() => {
+            const v = parseFloat(customAmount);
+            if (v >= 5 && v <= 10000) onSelect(v);
+            else toast.error("Montant entre 5€ et 10 000€");
+          }}
+          disabled={loading || !customAmount}
+        >
+          {loading ? <Loader2 className="animate-spin" size={16} /> : <ArrowRight size={16} />}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Bitcoin className="text-primary" size={22} />
+            {method === "btc" ? <Bitcoin className="text-primary" size={22} /> :
+             method === "pcs" ? <CreditCard className="text-primary" size={22} /> :
+             <ArrowRight className="text-primary" size={22} />}
             Recharger mon solde
           </DialogTitle>
           <DialogDescription>
-            {step === "select" ? "Sélectionnez le montant à recharger" : "Envoyez le paiement Bitcoin"}
+            {method === "choose" ? "Choisissez votre méthode de rechargement" :
+             method === "pcs" ? "Sélectionnez le montant à recharger via PCS" :
+             step === "select" ? "Sélectionnez le montant à recharger" : "Envoyez le paiement Bitcoin"}
           </DialogDescription>
         </DialogHeader>
 
-        {loadingPending && step === "select" && (
+        {/* METHOD CHOOSER */}
+        {method === "choose" && !loadingPending && (
+          <div className="space-y-3">
+            <button
+              onClick={() => setMethod("btc")}
+              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
+                <Bitcoin size={24} className="text-orange-500" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Bitcoin (BTC)</p>
+                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+              </div>
+            </button>
+            <button
+              onClick={() => setMethod("pcs")}
+              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
+                <CreditCard size={24} className="text-blue-500" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Coupon PCS</p>
+                <p className="text-xs text-muted-foreground">Validation manuelle par un administrateur</p>
+              </div>
+            </button>
+          </div>
+        )}
+
+        {loadingPending && method === "choose" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
         )}
 
-        {!loadingPending && step === "select" && (
+        {/* PCS FLOW */}
+        {method === "pcs" && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              {AMOUNTS.map((a) => (
-                <Button
-                  key={a}
-                  variant="outline"
-                  className="h-12 text-base font-bold"
-                  onClick={() => createInvoice(a)}
-                  disabled={loading}
-                >
-                  {a}€
-                </Button>
-              ))}
+            {renderAmountSelector(createPcsRecharge)}
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-500/10 border border-blue-500/20">
+              <CreditCard className="text-blue-500 shrink-0" size={14} />
+              <p className="text-xs text-blue-400">
+                Une commande sera créée avec un ticket de support. Envoyez vos codes PCS en photo dans le ticket.
+              </p>
             </div>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min={1}
-                max={10000}
-                placeholder="Montant personnalisé (€)"
-                className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={customAmount}
-                onChange={(e) => setCustomAmount(e.target.value)}
-              />
-              <Button
-                onClick={() => {
-                  const v = parseFloat(customAmount);
-                  if (v >= 1 && v <= 10000) createInvoice(v);
-                  else toast.error("Montant entre 1€ et 10 000€");
-                }}
-                disabled={loading || !customAmount}
-              >
-                {loading ? <Loader2 className="animate-spin" size={16} /> : <ArrowRight size={16} />}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground text-center">
-              Le montant sera converti en BTC au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
-            </p>
+            <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
+              ← Changer de méthode
+            </Button>
           </div>
         )}
 
-        {step === "invoice" && invoice && (
+        {/* BTC FLOW — SELECT */}
+        {method === "btc" && step === "select" && !loadingPending && (
+          <div className="space-y-4">
+            {renderAmountSelector(createInvoice)}
+            <p className="text-xs text-muted-foreground text-center">
+              Le montant sera converti en BTC au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
+            </p>
+            <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
+              ← Changer de méthode
+            </Button>
+          </div>
+        )}
+
+        {loadingPending && method === "btc" && step === "select" && (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="animate-spin text-primary" size={24} />
+          </div>
+        )}
+
+        {/* BTC FLOW — INVOICE */}
+        {method === "btc" && step === "invoice" && invoice && (
           <div className="space-y-4">
             {/* Status */}
             <div className="flex items-center justify-between">
