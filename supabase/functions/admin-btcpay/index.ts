@@ -148,11 +148,6 @@ Deno.serve(async (req) => {
 
     // SAVE CONFIG
     if (action === "save_config") {
-      if (isReadOnly) {
-        return new Response(JSON.stringify({ success: false, error: "Mode lecture seule" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
 
       if (!server_url || !store_id) {
         return new Response(JSON.stringify({ success: false, error: "URL et Store ID requis" }), {
@@ -225,11 +220,6 @@ Deno.serve(async (req) => {
 
     // DISCONNECT
     if (action === "disconnect") {
-      if (isReadOnly) {
-        return new Response(JSON.stringify({ success: false, error: "Mode lecture seule" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
 
       await supabase.from("btcpay_config").update({
         is_connected: false,

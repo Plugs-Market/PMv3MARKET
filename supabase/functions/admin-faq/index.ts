@@ -66,9 +66,6 @@ Deno.serve(async (req) => {
     // ADMIN actions
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
-    if (admin.grade === "Demo Admin") {
-      return json({ error: "Accès en lecture seule" }, 403);
-    }
 
     if (action === "add_faq") {
       const { question, answer } = body;

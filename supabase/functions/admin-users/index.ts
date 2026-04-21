@@ -64,12 +64,6 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    if (admin.grade === "Demo Admin" && !READ_ACTIONS.includes(action)) {
-      return new Response(
-        JSON.stringify({ error: "Accès en lecture seule" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
 
     if (action === "get_stats") {
       const { count: totalUsers } = await supabase.from("app_users").select("*", { count: "exact", head: true });
