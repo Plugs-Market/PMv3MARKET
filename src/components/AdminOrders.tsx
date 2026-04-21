@@ -419,20 +419,20 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                 >
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Popover open={walletUserId === order.user_id} onOpenChange={(open) => { if (!open) { setWalletUserId(null); setWalletAmount(""); } }}>
-                        <PopoverTrigger asChild>
-                          <span
-                            className="text-sm font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors underline decoration-dotted underline-offset-2"
-                            onClick={(e) => { e.stopPropagation(); setWalletUserId(order.user_id); setWalletAmount(""); }}
-                          >
-                            {order.username}
-                          </span>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64 p-3 space-y-3" align="start" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center gap-2">
-                            <Wallet size={14} className="text-primary" />
-                            <span className="text-xs font-semibold text-foreground">Solde de {order.username}</span>
-                          </div>
+                      <span
+                        className="text-sm font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors underline decoration-dotted underline-offset-2"
+                        onClick={(e) => { e.stopPropagation(); setWalletUserId(order.user_id); setWalletAmount(""); }}
+                      >
+                        {order.username}
+                      </span>
+                      <Dialog open={walletUserId === order.user_id} onOpenChange={(open) => { if (!open) { setWalletUserId(null); setWalletAmount(""); } }}>
+                        <DialogContent className="w-[90vw] max-w-xs p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+                          <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-sm">
+                              <Wallet size={14} className="text-primary" />
+                              Solde de {order.username}
+                            </DialogTitle>
+                          </DialogHeader>
                           <div className="flex gap-2">
                             <Input
                               type="number"
@@ -464,8 +464,8 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                               <Minus size={12} /> Retirer
                             </Button>
                           </div>
-                        </PopoverContent>
-                      </Popover>
+                        </DialogContent>
+                      </Dialog>
                       {order.has_meetup && order.is_verified && <ShieldCheck size={14} className="text-green-400 shrink-0" />}
                     </div>
                     <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
