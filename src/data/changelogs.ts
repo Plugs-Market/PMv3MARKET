@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.13.0",
+    date: "2026-04-21",
+    title: "Liaison Telegram dans les Paramètres",
+    changes: [
+      "Section Telegram ajoutée dans la page Paramètres (sous Sécurité)",
+      "Bouton désactivé avec message si l'utilisateur n'est pas sur la Mini App Telegram",
+      "Liaison/déliaison du compte Telegram depuis les paramètres",
+      "Un telegram_id ne peut être lié qu'à un seul compte à la fois",
+    ],
+    files: {
+      modified: [
+        "src/components/SettingsPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
     version: "2.12.0",
     date: "2026-04-21",
     title: "Suppression du grade Demo Admin",
