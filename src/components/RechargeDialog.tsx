@@ -228,7 +228,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <DialogDescription>
             {method === "choose" ? "Choisissez votre méthode de rechargement" :
              method === "pcs" ? "Sélectionnez le montant à recharger via PCS" :
-             step === "select" ? "Sélectionnez le montant à recharger" : "Envoyez le paiement Bitcoin"}
+             step === "select" ? "Sélectionnez le montant à recharger" : `Envoyez le paiement ${method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}`}
           </DialogDescription>
         </DialogHeader>
 
