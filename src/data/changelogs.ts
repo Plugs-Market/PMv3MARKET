@@ -19,6 +19,18 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.22.1",
+    date: "2026-04-22",
+    title: "Correction affichage — Wallet Bitcoin Admin",
+    changes: [
+      "Correction du widget de suppression du wallet Bitcoin qui s'affichait en permanence",
+      "Suppression du texte brut parasite (confirmDelete, ternaire JSX non enveloppé)",
+    ],
+    files: {
+      modified: ["src/components/AdminWallet.tsx"],
+    },
+  },
+  {
     version: "2.22.0",
     date: "2026-04-22",
     title: "Wallet Ethereum (ETH) — Système complet",
