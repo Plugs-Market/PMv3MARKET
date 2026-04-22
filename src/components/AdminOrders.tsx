@@ -418,7 +418,7 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-primary font-medium">{orders.length} commande{orders.length > 1 ? "s" : ""}</p>
+        <p className="text-sm text-primary font-medium">{filteredOrders.length} commande{filteredOrders.length > 1 ? "s" : ""}</p>
         <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
           <RefreshCw size={16} />
         </Button>
@@ -430,7 +430,40 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
         className="w-full"
       />
 
-      {loading ? (
+      {/* Filters row */}
+      <div className="grid grid-cols-3 gap-2">
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="all">📦 Tous statuts</option>
+          {STATUS_OPTIONS.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
+
+        <select
+          value={filterTicketStatus}
+          onChange={(e) => setFilterTicketStatus(e.target.value)}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="all">🎫 Tous tickets</option>
+          <option value="open">Ouvert</option>
+          <option value="replied">Répondu</option>
+          <option value="closed">Fermé</option>
+          <option value="none">Sans ticket</option>
+        </select>
+
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="newest">🕐 Récents</option>
+          <option value="oldest">🕐 Anciens</option>
+        </select>
+      </div>
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
