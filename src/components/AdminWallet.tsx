@@ -701,7 +701,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
           </div>
 
           {/* Delete */}
-                      confirmDelete ? (
+          {confirmDelete ? (
               <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 space-y-3">
                 <p className="text-sm text-destructive font-semibold">⚠️ Êtes-vous sûr ?</p>
                 <p className="text-xs text-destructive/80">Cette action est irréversible. Assurez-vous d'avoir sauvegardé votre phrase de récupération.</p>
@@ -718,7 +718,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
                 <Trash2 size={16} className="mr-2" />
                 Supprimer le wallet
               </Button>
-            )
+            )}
 
           {/* Site Invoices */}
                     <div className="rounded-xl bg-card card-neon-border p-4 space-y-3">
