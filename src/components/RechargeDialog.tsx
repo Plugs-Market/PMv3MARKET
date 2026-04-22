@@ -340,7 +340,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 <p className="text-lg font-bold text-foreground">+{eurCredited.toFixed(2)}€ crédités</p>
                 {txid && (
                   <a
-                    href={`https://blockstream.info/tx/${txid}`}
+                    href={method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary flex items-center justify-center gap-1 hover:underline"
