@@ -63,7 +63,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   const createInvoice = async (amount: number) => {
     setLoading(true);
-    const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
+    const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
     try {
       const { data, error } = await supabase.functions.invoke(fnName, {
         body: { action: "create_invoice", session_token: getToken(), amount_eur: amount },
@@ -72,12 +72,13 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         toast.error(data?.error || "Erreur lors de la création de la facture");
         return;
       }
-      setInvoice(method === "ltc" ? {
-        ...data.invoice,
-        btc_amount: data.invoice.ltc_amount,
-        btc_address: data.invoice.ltc_address,
-        btc_eur_rate: data.invoice.ltc_eur_rate,
-      } : data.invoice);
+      if (method === "ltc") {
+        setInvoice({ ...data.invoice, btc_amount: data.invoice.ltc_amount, btc_address: data.invoice.ltc_address, btc_eur_rate: data.invoice.ltc_eur_rate });
+      } else if (method === "eth") {
+        setInvoice({ ...data.invoice, btc_amount: data.invoice.eth_amount, btc_address: data.invoice.eth_address, btc_eur_rate: data.invoice.eth_eur_rate });
+      } else {
+        setInvoice(data.invoice);
+      }
       setPaymentStatus("pending");
       setConfirmations(0);
       setStep("invoice");
@@ -110,11 +111,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   // Poll payment status
   useEffect(() => {
-    if ((method !== "btc" && method !== "ltc") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if ((method !== "btc" && method !== "ltc" && method !== "eth") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
 
     const checkPayment = async () => {
       try {
-        const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
+        const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
         const { data } = await supabase.functions.invoke(fnName, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
