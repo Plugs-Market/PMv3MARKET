@@ -77,6 +77,9 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterTicketStatus, setFilterTicketStatus] = useState("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
   // Wallet action state
   const [walletUserId, setWalletUserId] = useState<string | null>(null);
@@ -252,14 +255,41 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   }, [messages]);
 
   const filteredOrders = useMemo(() => {
-    if (!searchQuery.trim()) return orders;
-    const q = searchQuery.toLowerCase().trim();
-    return orders.filter((o) =>
-      o.username.toLowerCase().includes(q) ||
-      o.id.toLowerCase().includes(q) ||
-      o.items.some((item) => item.product_name.toLowerCase().includes(q))
-    );
-  }, [orders, searchQuery]);
+    let result = [...orders];
+
+    // Status filter
+    if (filterStatus !== "all") {
+      result = result.filter((o) => o.status === filterStatus);
+    }
+
+    // Ticket status filter
+    if (filterTicketStatus !== "all") {
+      if (filterTicketStatus === "none") {
+        result = result.filter((o) => !o.ticket);
+      } else {
+        result = result.filter((o) => o.ticket?.status === filterTicketStatus);
+      }
+    }
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter((o) =>
+        o.username.toLowerCase().includes(q) ||
+        o.id.toLowerCase().includes(q) ||
+        o.items.some((item) => item.product_name.toLowerCase().includes(q))
+      );
+    }
+
+    // Sort
+    result.sort((a, b) => {
+      const da = new Date(a.created_at).getTime();
+      const db = new Date(b.created_at).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+
+    return result;
+  }, [orders, searchQuery, filterStatus, filterTicketStatus, sortOrder]);
 
   // Ticket chat view
   if (chatOrder?.ticket) {
@@ -388,7 +418,7 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-primary font-medium">{orders.length} commande{orders.length > 1 ? "s" : ""}</p>
+        <p className="text-sm text-primary font-medium">{filteredOrders.length} commande{filteredOrders.length > 1 ? "s" : ""}</p>
         <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
           <RefreshCw size={16} />
         </Button>
@@ -399,6 +429,41 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
         placeholder="🔍 Rechercher par nom, ID ou produit..."
         className="w-full"
       />
+
+      {/* Filters row */}
+      <div className="grid grid-cols-3 gap-2">
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="all">📦 Tous statuts</option>
+          {STATUS_OPTIONS.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
+
+        <select
+          value={filterTicketStatus}
+          onChange={(e) => setFilterTicketStatus(e.target.value)}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="all">🎫 Tous tickets</option>
+          <option value="open">Ouvert</option>
+          <option value="replied">Répondu</option>
+          <option value="closed">Fermé</option>
+          <option value="none">Sans ticket</option>
+        </select>
+
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+          className="h-9 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="newest">🕐 Récents</option>
+          <option value="oldest">🕐 Anciens</option>
+        </select>
+      </div>
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
