@@ -12,6 +12,7 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
     { id: "chat", label: "Tchat Groupe", description: "Gérer le tchat communautaire", icon: MessageSquare, onClick: () => onNavigate?.("chat") },
     { id: "wallet", label: "Wallet Bitcoin", description: "Gérer le portefeuille BTC", icon: Wallet, onClick: () => onNavigate?.("wallet") },
     { id: "ltcwallet", label: "Wallet Litecoin", description: "Gérer le portefeuille LTC", icon: Wallet, onClick: () => onNavigate?.("ltcwallet") },
+    { id: "ethwallet", label: "Wallet Ethereum", description: "Gérer le portefeuille ETH", icon: Wallet, onClick: () => onNavigate?.("ethwallet") },
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "plugins", label: "Plugins & API", description: "Webhooks, clés API & intégrations", icon: Puzzle, onClick: () => onNavigate?.("plugins") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
