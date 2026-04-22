@@ -110,11 +110,12 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   // Poll payment status
   useEffect(() => {
-    if (method !== "btc" || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if ((method !== "btc" && method !== "ltc") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
 
     const checkPayment = async () => {
       try {
-        const { data } = await supabase.functions.invoke("invoice-api", {
+        const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
+        const { data } = await supabase.functions.invoke(fnName, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
         if (data?.success) {
