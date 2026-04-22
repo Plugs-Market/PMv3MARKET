@@ -19,6 +19,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.18.0",
+    date: "2026-04-22",
+    title: "Filtres de tri sur la page admin produits",
+    changes: [
+      "Ajout des filtres menu, catégorie et tri sur la gestion des produits admin",
+      "Réutilisation du composant FiltersPopup existant",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.17.0",
     date: "2026-04-21",
     title: "Menu action wallet mobile — Dialog",
