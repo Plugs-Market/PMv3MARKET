@@ -309,11 +309,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         )}
 
         {/* BTC/LTC FLOW — SELECT */}
-        {(method === "btc" || method === "ltc") && step === "select" && !loadingPending && (
+        {(method === "btc" || method === "ltc" || method === "eth") && step === "select" && !loadingPending && (
           <div className="space-y-4">
             {renderAmountSelector(createInvoice)}
             <p className="text-xs text-muted-foreground text-center">
-              Le montant sera converti en {method === "ltc" ? "LTC" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
+              Le montant sera converti en {method === "ltc" ? "LTC" : method === "eth" ? "ETH" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
             </p>
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
               ← Changer de méthode
