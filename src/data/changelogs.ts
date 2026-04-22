@@ -19,6 +19,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.19.0",
+    date: "2026-04-22",
+    title: "Filtres de tri sur la page admin des commandes",
+    changes: [
+      "Ajout de filtres par statut de commande, statut de ticket et tri chronologique",
+      "Filtrage combinable avec la recherche textuelle existante",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminOrders.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.18.0",
     date: "2026-04-22",
     title: "Filtres de tri sur la page admin produits",
