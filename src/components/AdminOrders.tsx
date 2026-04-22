@@ -77,6 +77,9 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterTicketStatus, setFilterTicketStatus] = useState("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
   // Wallet action state
   const [walletUserId, setWalletUserId] = useState<string | null>(null);
