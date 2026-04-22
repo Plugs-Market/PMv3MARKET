@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,8 @@ const TICKET_STATUS: Record<string, { label: string; color: string }> = {
 const AdminTickets = ({ }: {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filterTicketStatus, setFilterTicketStatus] = useState("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
@@ -167,6 +169,19 @@ const AdminTickets = ({ }: {}) => {
       toast.error("Erreur");
     }
   };
+
+  const filteredTickets = useMemo(() => {
+    let result = [...tickets];
+    if (filterTicketStatus !== "all") {
+      result = result.filter((t) => t.status === filterTicketStatus);
+    }
+    result.sort((a, b) => {
+      const da = new Date(a.updated_at).getTime();
+      const db = new Date(b.updated_at).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+    return result;
+  }, [tickets, filterTicketStatus, sortOrder]);
 
   // Chat view
   if (selectedTicket) {
@@ -345,22 +360,44 @@ const AdminTickets = ({ }: {}) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-primary font-medium">{tickets.length} ticket{tickets.length > 1 ? "s" : ""}</p>
+        <p className="text-sm text-primary font-medium">{filteredTickets.length}/{tickets.length} ticket{tickets.length > 1 ? "s" : ""}</p>
         <Button variant="ghost" size="icon" onClick={fetchTickets} className="shrink-0">
           <RefreshCw size={16} />
         </Button>
       </div>
 
+      {/* Filters */}
+      <div className="flex gap-2">
+        <select
+          value={filterTicketStatus}
+          onChange={(e) => setFilterTicketStatus(e.target.value)}
+          className="flex-1 h-9 rounded-xl bg-card border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="all">📋 Tous les statuts</option>
+          <option value="open">🟡 Ouvert</option>
+          <option value="replied">🟢 Répondu</option>
+          <option value="closed">⚫ Fermé</option>
+        </select>
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+          className="flex-1 h-9 rounded-xl bg-card border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+        >
+          <option value="newest">🕐 Plus récents</option>
+          <option value="oldest">🕐 Plus anciens</option>
+        </select>
+      </div>
+
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
-      ) : tickets.length === 0 ? (
+      ) : filteredTickets.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
           <MessageCircle size={40} className="text-muted-foreground" />
           <p className="text-muted-foreground text-sm">Aucun ticket</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {tickets.map((ticket) => {
+          {filteredTickets.map((ticket) => {
             const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
             return (
               <button
