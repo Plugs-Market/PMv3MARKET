@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -169,6 +169,19 @@ const AdminTickets = ({ }: {}) => {
       toast.error("Erreur");
     }
   };
+
+  const filteredTickets = useMemo(() => {
+    let result = [...tickets];
+    if (filterTicketStatus !== "all") {
+      result = result.filter((t) => t.status === filterTicketStatus);
+    }
+    result.sort((a, b) => {
+      const da = new Date(a.updated_at).getTime();
+      const db = new Date(b.updated_at).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+    return result;
+  }, [tickets, filterTicketStatus, sortOrder]);
 
   // Chat view
   if (selectedTicket) {
