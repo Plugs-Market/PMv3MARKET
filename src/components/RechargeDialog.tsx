@@ -21,7 +21,7 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
-  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "pcs">("choose");
+  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs">("choose");
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
   const [loading, setLoading] = useState(false);
@@ -63,7 +63,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   const createInvoice = async (amount: number) => {
     setLoading(true);
-    const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
+    const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
     try {
       const { data, error } = await supabase.functions.invoke(fnName, {
         body: { action: "create_invoice", session_token: getToken(), amount_eur: amount },
@@ -72,12 +72,13 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         toast.error(data?.error || "Erreur lors de la création de la facture");
         return;
       }
-      setInvoice(method === "ltc" ? {
-        ...data.invoice,
-        btc_amount: data.invoice.ltc_amount,
-        btc_address: data.invoice.ltc_address,
-        btc_eur_rate: data.invoice.ltc_eur_rate,
-      } : data.invoice);
+      if (method === "ltc") {
+        setInvoice({ ...data.invoice, btc_amount: data.invoice.ltc_amount, btc_address: data.invoice.ltc_address, btc_eur_rate: data.invoice.ltc_eur_rate });
+      } else if (method === "eth") {
+        setInvoice({ ...data.invoice, btc_amount: data.invoice.eth_amount, btc_address: data.invoice.eth_address, btc_eur_rate: data.invoice.eth_eur_rate });
+      } else {
+        setInvoice(data.invoice);
+      }
       setPaymentStatus("pending");
       setConfirmations(0);
       setStep("invoice");
@@ -110,11 +111,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   // Poll payment status
   useEffect(() => {
-    if ((method !== "btc" && method !== "ltc") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if ((method !== "btc" && method !== "ltc" && method !== "eth") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
 
     const checkPayment = async () => {
       try {
-        const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
+        const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
         const { data } = await supabase.functions.invoke(fnName, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
@@ -227,7 +228,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <DialogDescription>
             {method === "choose" ? "Choisissez votre méthode de rechargement" :
              method === "pcs" ? "Sélectionnez le montant à recharger via PCS" :
-             step === "select" ? "Sélectionnez le montant à recharger" : "Envoyez le paiement Bitcoin"}
+             step === "select" ? "Sélectionnez le montant à recharger" : `Envoyez le paiement ${method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -255,6 +256,18 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
               </div>
               <div>
                 <p className="font-semibold text-foreground">Litecoin (LTC)</p>
+                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+              </div>
+            </button>
+            <button
+              onClick={() => setMethod("eth")}
+              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-indigo-400/20 flex items-center justify-center shrink-0">
+                <span className="text-2xl">Ξ</span>
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Ethereum (ETH)</p>
                 <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
               </div>
             </button>
@@ -296,11 +309,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         )}
 
         {/* BTC/LTC FLOW — SELECT */}
-        {(method === "btc" || method === "ltc") && step === "select" && !loadingPending && (
+        {(method === "btc" || method === "ltc" || method === "eth") && step === "select" && !loadingPending && (
           <div className="space-y-4">
             {renderAmountSelector(createInvoice)}
             <p className="text-xs text-muted-foreground text-center">
-              Le montant sera converti en {method === "ltc" ? "LTC" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
+              Le montant sera converti en {method === "ltc" ? "LTC" : method === "eth" ? "ETH" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
             </p>
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
               ← Changer de méthode
@@ -308,14 +321,14 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
 
-        {loadingPending && (method === "btc" || method === "ltc") && step === "select" && (
+        {loadingPending && (method === "btc" || method === "ltc" || method === "eth") && step === "select" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
         )}
 
         {/* BTC FLOW — INVOICE */}
-        {(method === "btc" || method === "ltc") && step === "invoice" && invoice && (
+        {(method === "btc" || method === "ltc" || method === "eth") && step === "invoice" && invoice && (
           <div className="space-y-4">
             {/* Status */}
             <div className="flex items-center justify-between">
@@ -340,7 +353,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 <p className="text-lg font-bold text-foreground">+{eurCredited.toFixed(2)}€ crédités</p>
                 {txid && (
                   <a
-                    href={method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
+                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary flex items-center justify-center gap-1 hover:underline"
@@ -367,16 +380,16 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                     <span className="font-bold">{invoice.amount_eur.toFixed(2)}€</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Cours BTC/EUR</span>
+                    <span className="text-muted-foreground">Cours {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}/EUR</span>
                     <span className="font-mono text-xs">{invoice.btc_eur_rate?.toLocaleString()}€</span>
                   </div>
                 </div>
 
                 {/* Crypto Amount */}
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/20">
-                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
+                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "ltc" ? "LTC" : "BTC"}</span>
+                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}</span>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_amount, "amount")} className="h-8 w-8">
                       {copied ? <Check size={14} /> : <Copy size={14} />}
                     </Button>
@@ -385,7 +398,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
                 {/* Address */}
                 <div className="p-3 rounded-xl bg-card border">
-                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "ltc" ? "Litecoin" : "Bitcoin"} (SegWit)</p>
+                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}{method !== "eth" ? " (SegWit)" : ""}</p>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs break-all font-mono text-foreground">{invoice.btc_address}</code>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_address, "address")} className="h-8 w-8 shrink-0">
@@ -406,7 +419,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   className="w-full text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
                     try {
-                      await supabase.functions.invoke(method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
+                      await supabase.functions.invoke(method === "eth" ? "eth-invoice-api" : method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
                         body: { action: "cancel_invoice", session_token: getToken(), invoice_id: invoice.id },
                       });
                       toast.success("Facture annulée");

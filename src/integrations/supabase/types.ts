@@ -314,6 +314,84 @@ export type Database = {
         }
         Relationships: []
       }
+      eth_invoices: {
+        Row: {
+          amount_eur: number
+          confirmations: number
+          confirmed_at: string | null
+          created_at: string
+          derivation_index: number
+          eth_address: string
+          eth_amount: string
+          expires_at: string
+          id: string
+          status: string
+          txid: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index: number
+          eth_address: string
+          eth_amount?: string
+          expires_at?: string
+          id?: string
+          status?: string
+          txid?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index?: number
+          eth_address?: string
+          eth_amount?: string
+          expires_at?: string
+          id?: string
+          status?: string
+          txid?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ethereum_wallet: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: number
+          next_derivation_index: number
+          private_key_encrypted: string | null
+          public_key: string | null
+          seed_encrypted: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       faq_items: {
         Row: {
           answer: string

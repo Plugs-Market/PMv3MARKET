@@ -19,6 +19,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.22.0",
+    date: "2026-04-22",
+    title: "Wallet Ethereum (ETH) — Système complet",
+    changes: [
+      "Nouveau wallet Ethereum HD (BIP44, coin type 60)",
+      "Génération, révélation seed, suppression, liste adresses dérivées",
+      "Consultation solde et transactions blockchain via Blockscout",
+      "Système de facturation ETH pour recharge solde utilisateur",
+      "Option Ethereum ajoutée dans le dialog de recharge",
+      "Page admin Wallet ETH accessible depuis Outils",
+    ],
+    files: {
+      created: [
+        "supabase/functions/admin-eth-wallet/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "src/components/AdminEthWallet.tsx",
+      ],
+      modified: [
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminTools.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/components/RechargeDialog.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.21.0",
     date: "2026-04-22",
     title: "Wallet Litecoin (LTC) — Système complet",

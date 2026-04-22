@@ -1,6 +1,6 @@
 import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, LucideIcon } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "plugins" | "database" | "chat" | "changelogs";
+export type AdminTab = "dashboard" | "users" | "shop" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs";
 
 interface AdminBottomNavProps {
   activeTab: AdminTab;
@@ -20,6 +20,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   tools: { label: "Outils", icon: Wrench },
   wallet: { label: "Wallet BTC", icon: Wallet },
   ltcwallet: { label: "Wallet LTC", icon: Wallet },
+  ethwallet: { label: "Wallet ETH", icon: Wallet },
   plugins: { label: "Plugins", icon: Puzzle },
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
