@@ -419,7 +419,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   className="w-full text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
                     try {
-                      await supabase.functions.invoke(method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
+                      await supabase.functions.invoke(method === "eth" ? "eth-invoice-api" : method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
                         body: { action: "cancel_invoice", session_token: getToken(), invoice_id: invoice.id },
                       });
                       toast.success("Facture annulée");
