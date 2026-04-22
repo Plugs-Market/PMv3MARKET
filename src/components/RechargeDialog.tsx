@@ -321,14 +321,14 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
 
-        {loadingPending && (method === "btc" || method === "ltc") && step === "select" && (
+        {loadingPending && (method === "btc" || method === "ltc" || method === "eth") && step === "select" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
         )}
 
         {/* BTC FLOW — INVOICE */}
-        {(method === "btc" || method === "ltc") && step === "invoice" && invoice && (
+        {(method === "btc" || method === "ltc" || method === "eth") && step === "invoice" && invoice && (
           <div className="space-y-4">
             {/* Status */}
             <div className="flex items-center justify-between">
@@ -353,7 +353,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 <p className="text-lg font-bold text-foreground">+{eurCredited.toFixed(2)}€ crédités</p>
                 {txid && (
                   <a
-                    href={method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
+                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary flex items-center justify-center gap-1 hover:underline"
@@ -380,16 +380,16 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                     <span className="font-bold">{invoice.amount_eur.toFixed(2)}€</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Cours BTC/EUR</span>
+                    <span className="text-muted-foreground">Cours {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}/EUR</span>
                     <span className="font-mono text-xs">{invoice.btc_eur_rate?.toLocaleString()}€</span>
                   </div>
                 </div>
 
                 {/* Crypto Amount */}
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/20">
-                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
+                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "ltc" ? "LTC" : "BTC"}</span>
+                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}</span>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_amount, "amount")} className="h-8 w-8">
                       {copied ? <Check size={14} /> : <Copy size={14} />}
                     </Button>
@@ -398,7 +398,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
                 {/* Address */}
                 <div className="p-3 rounded-xl bg-card border">
-                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "ltc" ? "Litecoin" : "Bitcoin"} (SegWit)</p>
+                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}{method !== "eth" ? " (SegWit)" : ""}</p>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs break-all font-mono text-foreground">{invoice.btc_address}</code>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_address, "address")} className="h-8 w-8 shrink-0">
