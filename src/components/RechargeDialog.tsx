@@ -21,7 +21,7 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
-  const [method, setMethod] = useState<"choose" | "btc" | "pcs">("choose");
+  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "pcs">("choose");
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
   const [loading, setLoading] = useState(false);
@@ -63,15 +63,21 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   const createInvoice = async (amount: number) => {
     setLoading(true);
+    const fnName = method === "ltc" ? "ltc-invoice-api" : "invoice-api";
     try {
-      const { data, error } = await supabase.functions.invoke("invoice-api", {
+      const { data, error } = await supabase.functions.invoke(fnName, {
         body: { action: "create_invoice", session_token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de la création de la facture");
         return;
       }
-      setInvoice(data.invoice);
+      setInvoice(method === "ltc" ? {
+        ...data.invoice,
+        btc_amount: data.invoice.ltc_amount,
+        btc_address: data.invoice.ltc_address,
+        btc_eur_rate: data.invoice.ltc_eur_rate,
+      } : data.invoice);
       setPaymentStatus("pending");
       setConfirmations(0);
       setStep("invoice");
