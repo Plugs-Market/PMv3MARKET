@@ -56,7 +56,10 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
   const [reordering, setReordering] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [filterCategoryId, setFilterCategoryId] = useState("");
+  const [filterSubcategoryId, setFilterSubcategoryId] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [showFilters, setShowFilters] = useState(false);
   const [showTelegramPublish, setShowTelegramPublish] = useState(false);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
