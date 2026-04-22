@@ -20,6 +20,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   tools: { label: "Outils", icon: Wrench },
   wallet: { label: "Wallet BTC", icon: Wallet },
   ltcwallet: { label: "Wallet LTC", icon: Wallet },
+  ethwallet: { label: "Wallet ETH", icon: Wallet },
   plugins: { label: "Plugins", icon: Puzzle },
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
