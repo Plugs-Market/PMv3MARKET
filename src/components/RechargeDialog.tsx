@@ -260,6 +260,18 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
               </div>
             </button>
             <button
+              onClick={() => setMethod("eth")}
+              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-indigo-400/20 flex items-center justify-center shrink-0">
+                <span className="text-2xl">Ξ</span>
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Ethereum (ETH)</p>
+                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+              </div>
+            </button>
+            <button
               onClick={() => setMethod("pcs")}
               className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
             >
