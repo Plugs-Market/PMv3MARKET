@@ -440,6 +440,84 @@ export type Database = {
         }
         Relationships: []
       }
+      litecoin_wallet: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: number
+          next_derivation_index: number
+          private_key_encrypted: string | null
+          public_key: string | null
+          seed_encrypted: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ltc_invoices: {
+        Row: {
+          amount_eur: number
+          confirmations: number
+          confirmed_at: string | null
+          created_at: string
+          derivation_index: number
+          expires_at: string
+          id: string
+          ltc_address: string
+          ltc_amount: string
+          status: string
+          txid: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index: number
+          expires_at?: string
+          id?: string
+          ltc_address: string
+          ltc_amount?: string
+          status?: string
+          txid?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index?: number
+          expires_at?: string
+          id?: string
+          ltc_address?: string
+          ltc_amount?: string
+          status?: string
+          txid?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string

@@ -19,6 +19,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.21.0",
+    date: "2026-04-22",
+    title: "Wallet Litecoin (LTC) — Système complet",
+    changes: [
+      "Nouveau wallet Litecoin HD (BIP84 SegWit natif, coin type 2)",
+      "Génération, révélation seed, suppression, liste adresses dérivées",
+      "Consultation solde, transactions blockchain via litecoinspace.org",
+      "Retrait LTC avec vérification mot de passe et rate-limiting",
+      "Système de facturation LTC pour recharge solde utilisateur",
+      "Option Litecoin ajoutée dans le dialog de recharge",
+      "Page admin Wallet LTC accessible depuis Outils",
+    ],
+    files: {
+      created: [
+        "supabase/functions/admin-ltc-wallet/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "src/components/AdminLtcWallet.tsx",
+      ],
+      modified: [
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/components/AdminTools.tsx",
+        "src/components/RechargeDialog.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.20.0",
     date: "2026-04-22",
     title: "Filtres de tri sur la page admin tickets",
