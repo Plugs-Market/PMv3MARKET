@@ -464,6 +464,8 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
           <option value="oldest">🕐 Anciens</option>
         </select>
       </div>
+
+      {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
