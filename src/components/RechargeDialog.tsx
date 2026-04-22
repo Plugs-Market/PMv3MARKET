@@ -308,14 +308,14 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
 
-        {loadingPending && method === "btc" && step === "select" && (
+        {loadingPending && (method === "btc" || method === "ltc") && step === "select" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
         )}
 
         {/* BTC FLOW — INVOICE */}
-        {method === "btc" && step === "invoice" && invoice && (
+        {(method === "btc" || method === "ltc") && step === "invoice" && invoice && (
           <div className="space-y-4">
             {/* Status */}
             <div className="flex items-center justify-between">
@@ -372,11 +372,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   </div>
                 </div>
 
-                {/* BTC Amount */}
+                {/* Crypto Amount */}
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/20">
-                  <p className="text-xs text-muted-foreground mb-1">Montant BTC à envoyer</p>
+                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} BTC</span>
+                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "ltc" ? "LTC" : "BTC"}</span>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_amount, "amount")} className="h-8 w-8">
                       {copied ? <Check size={14} /> : <Copy size={14} />}
                     </Button>
@@ -385,7 +385,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
                 {/* Address */}
                 <div className="p-3 rounded-xl bg-card border">
-                  <p className="text-xs text-muted-foreground mb-1">Adresse Bitcoin (SegWit)</p>
+                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "ltc" ? "Litecoin" : "Bitcoin"} (SegWit)</p>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs break-all font-mono text-foreground">{invoice.btc_address}</code>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_address, "address")} className="h-8 w-8 shrink-0">
@@ -406,7 +406,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   className="w-full text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
                     try {
-                      await supabase.functions.invoke("invoice-api", {
+                      await supabase.functions.invoke(method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
                         body: { action: "cancel_invoice", session_token: getToken(), invoice_id: invoice.id },
                       });
                       toast.success("Facture annulée");
