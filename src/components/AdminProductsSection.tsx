@@ -346,21 +346,59 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const filteredProducts = useMemo(() => {
-    if (!searchQuery.trim()) return displayProducts;
-    const q = searchQuery.toLowerCase().trim();
-    return displayProducts.filter((p) =>
-      p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
-    );
-  }, [displayProducts, searchQuery]);
+    let result = displayProducts;
+
+    // Category / subcategory filter
+    if (filterCategoryId) {
+      result = result.filter((p) => p.category_ids.includes(filterCategoryId));
+    }
+    if (filterSubcategoryId) {
+      result = result.filter((p) => p.subcategory_ids.includes(filterSubcategoryId));
+    }
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter((p) =>
+        p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
+      );
+    }
+
+    // Sort
+    if (sortBy === "alpha") {
+      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "recent") {
+      result = [...result].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+    }
+
+    return result;
+  }, [displayProducts, searchQuery, filterCategoryId, filterSubcategoryId, sortBy]);
+
+  const hasActiveFilters = filterCategoryId !== "" || filterSubcategoryId !== "" || sortBy !== "default";
 
   return (
     <div className="space-y-4">
-      <Input
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        placeholder="🔍 Rechercher un produit..."
-        className="w-full"
-      />
+      <div className="flex items-center gap-2">
+        <Input
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="🔍 Rechercher un produit..."
+          className="flex-1"
+        />
+        <FiltersPopup
+          open={showFilters}
+          onOpenChange={setShowFilters}
+          categories={categories}
+          selectedCategoryId={filterCategoryId}
+          onCategoryChange={setFilterCategoryId}
+          selectedSubcategoryId={filterSubcategoryId}
+          onSubcategoryChange={setFilterSubcategoryId}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          resultCount={filteredProducts.length}
+          hasActiveFilters={hasActiveFilters}
+        />
+      </div>
       
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
