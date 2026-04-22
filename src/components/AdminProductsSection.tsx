@@ -60,6 +60,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [filterSubcategoryId, setFilterSubcategoryId] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [showFilters, setShowFilters] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [showTelegramPublish, setShowTelegramPublish] = useState(false);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
