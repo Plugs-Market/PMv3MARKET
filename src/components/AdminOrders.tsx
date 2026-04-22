@@ -255,14 +255,41 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
   }, [messages]);
 
   const filteredOrders = useMemo(() => {
-    if (!searchQuery.trim()) return orders;
-    const q = searchQuery.toLowerCase().trim();
-    return orders.filter((o) =>
-      o.username.toLowerCase().includes(q) ||
-      o.id.toLowerCase().includes(q) ||
-      o.items.some((item) => item.product_name.toLowerCase().includes(q))
-    );
-  }, [orders, searchQuery]);
+    let result = [...orders];
+
+    // Status filter
+    if (filterStatus !== "all") {
+      result = result.filter((o) => o.status === filterStatus);
+    }
+
+    // Ticket status filter
+    if (filterTicketStatus !== "all") {
+      if (filterTicketStatus === "none") {
+        result = result.filter((o) => !o.ticket);
+      } else {
+        result = result.filter((o) => o.ticket?.status === filterTicketStatus);
+      }
+    }
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter((o) =>
+        o.username.toLowerCase().includes(q) ||
+        o.id.toLowerCase().includes(q) ||
+        o.items.some((item) => item.product_name.toLowerCase().includes(q))
+      );
+    }
+
+    // Sort
+    result.sort((a, b) => {
+      const da = new Date(a.created_at).getTime();
+      const db = new Date(b.created_at).getTime();
+      return sortOrder === "newest" ? db - da : da - db;
+    });
+
+    return result;
+  }, [orders, searchQuery, filterStatus, filterTicketStatus, sortOrder]);
 
   // Ticket chat view
   if (chatOrder?.ticket) {
