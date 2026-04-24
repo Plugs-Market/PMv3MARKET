@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
-import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -15,6 +15,7 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
   "DIGITAL KEYS": { label: "Digital Keys", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
   "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
   "ABONNEMENTS": { label: "Abonnement", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
+  "VITRINE": { label: "Vitrine", icon: Eye, color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
 };
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
