@@ -24,6 +24,7 @@ interface CartContextType {
     variant_id?: string;
     variant_label?: string;
     price: number;
+    selected_product_type?: string;
   }) => Promise<{ success: boolean; error?: string }>;
   removeFromCart: (itemId: string) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
