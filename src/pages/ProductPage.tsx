@@ -38,6 +38,11 @@ const ProductPage = () => {
     c.subcategories.filter((s) => product?.subcategory_ids.includes(s.id)),
   );
 
+  const productTypes = useMemo(
+    () => (product?.product_type || "MEET-UP").split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]),
+    [product?.product_type]
+  );
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -61,10 +66,6 @@ const ProductPage = () => {
   const hasVariants = product.variants.length > 0;
   const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
-  const productTypes = useMemo(
-    () => (product.product_type || "MEET-UP").split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]),
-    [product.product_type]
-  );
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
   const canAdd = (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
