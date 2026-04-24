@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json();
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code } = body;
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code, selected_product_type } = body;
 
     const user = await validateUser(supabase, token);
     if (!user) {
