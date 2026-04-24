@@ -208,14 +208,53 @@ const ProductPage = () => {
           </div>
         )}
 
+        {/* Type selector when product has multiple types */}
+        {hasMultipleTypes && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-muted-foreground">
+              Choisir le type de commande
+            </h3>
+            <div className="grid gap-2">
+              {productTypes.map((type) => {
+                const cfg = PRODUCT_TYPE_CONFIG[type];
+                const Icon = cfg.icon;
+                const isSelected = selectedType === type;
+                return (
+                  <button
+                    key={type}
+                    onClick={() => setSelectedType(type)}
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
+                      isSelected
+                        ? "bg-primary/10 border-primary ring-1 ring-primary"
+                        : "bg-secondary border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {isSelected && <Check size={16} className="text-primary" />}
+                      <Icon size={16} className="text-primary" />
+                      <span className="text-sm font-medium text-foreground">{cfg.label}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Add to cart button - MOVED ABOVE description */}
         <Button
           onClick={handleAddToCart}
-          disabled={adding || (hasVariants && selectedVariantIdx === null)}
+          disabled={adding || !canAdd}
           className="w-full h-12 text-base font-bold gap-2"
         >
           <ShoppingCart size={20} />
-          {adding ? "Ajout..." : hasVariants && selectedVariantIdx === null ? "Sélectionnez une déclinaison" : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+          {adding
+            ? "Ajout..."
+            : hasVariants && selectedVariantIdx === null
+              ? "Sélectionnez une déclinaison"
+              : hasMultipleTypes && !selectedType
+                ? "Sélectionnez un type"
+                : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
         </Button>
 
         {product.description && (
