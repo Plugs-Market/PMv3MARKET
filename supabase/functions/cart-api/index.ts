@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Check if same product+variant already in cart
+      // Check if same product+variant+selected_type already in cart
       let query = supabase
         .from("cart_items")
         .select("id, quantity")
@@ -186,6 +186,12 @@ Deno.serve(async (req) => {
         query = query.eq("variant_id", variant_id);
       } else {
         query = query.is("variant_id", null);
+      }
+
+      if (selected_product_type) {
+        query = query.eq("selected_product_type", selected_product_type);
+      } else {
+        query = query.is("selected_product_type", null);
       }
 
       const { data: existing } = await query.maybeSingle();
@@ -204,6 +210,7 @@ Deno.serve(async (req) => {
           variant_label: variant_label || null,
           quantity: quantity || 1,
           price,
+          selected_product_type: selected_product_type || null,
         });
         if (error) throw error;
       }
