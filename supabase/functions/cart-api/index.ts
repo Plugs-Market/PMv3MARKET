@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
       // Get cart items
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
         .eq("user_id", user.id);
 
       if (cartErr) throw cartErr;
@@ -341,7 +341,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Check if any product is postal type
+      // Check if any product is postal type — prefer per-item selected type when defined
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
       if (productIds.length > 0) {
@@ -352,10 +352,14 @@ Deno.serve(async (req) => {
         }
       }
 
-      const hasPostal = cartItems.some((i: any) => {
-        const pt = productsMap[i.product_id]?.product_type;
-        return pt === "ENVOIE POSTAL";
-      });
+      const itemEffectiveType = (i: any): string => {
+        if (i.selected_product_type) return i.selected_product_type;
+        const pt = productsMap[i.product_id]?.product_type || "";
+        const types = pt.split(",").map((t: string) => t.trim()).filter(Boolean);
+        return types[0] || "";
+      };
+
+      const hasPostal = cartItems.some((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL");
 
       let shippingCost = 0;
       let shippingMethodTitle = "";
