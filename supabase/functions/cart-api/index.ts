@@ -175,6 +175,20 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Block VITRINE products from being added to cart
+      const { data: productCheck } = await supabase
+        .from("products")
+        .select("product_type")
+        .eq("id", product_id)
+        .maybeSingle();
+      const productTypes = (productCheck?.product_type || "").split(",").map((s: string) => s.trim()).filter(Boolean);
+      const allVitrine = productTypes.length > 0 && productTypes.every((t: string) => t === "VITRINE");
+      if (allVitrine || selected_product_type === "VITRINE") {
+        return new Response(JSON.stringify({ success: false, error: "Ce produit est en vitrine et n'est pas disponible à l'achat." }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       // Check if same product+variant+selected_type already in cart
       let query = supabase
         .from("cart_items")
