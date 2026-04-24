@@ -80,7 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [user, refreshCart]);
 
   const addToCart = useCallback(
-    async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number }) => {
+    async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number; selected_product_type?: string }) => {
       // Optimistic count update
       setCount((c) => c + 1);
 
