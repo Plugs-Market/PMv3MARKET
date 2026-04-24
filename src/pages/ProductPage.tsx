@@ -61,15 +61,25 @@ const ProductPage = () => {
   const hasVariants = product.variants.length > 0;
   const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
-  const canAdd = !hasVariants || selectedVariantIdx !== null;
+  const productTypes = useMemo(
+    () => (product.product_type || "MEET-UP").split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]),
+    [product.product_type]
+  );
+  const hasMultipleTypes = productTypes.length > 1;
+  const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
+  const canAdd = (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
       toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
       return;
     }
-    if (!canAdd) {
+    if (hasVariants && selectedVariantIdx === null) {
       toast({ title: "Sélectionnez une déclinaison", variant: "destructive" });
+      return;
+    }
+    if (hasMultipleTypes && !selectedType) {
+      toast({ title: "Sélectionnez un type de produit", variant: "destructive" });
       return;
     }
 
@@ -79,6 +89,7 @@ const ProductPage = () => {
       variant_id: selectedVariant?.id,
       variant_label: selectedVariant?.label,
       price: displayPrice,
+      selected_product_type: effectiveType || undefined,
     });
     setAdding(false);
 
