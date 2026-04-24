@@ -120,6 +120,7 @@ export type Database = {
           price: number
           product_id: string
           quantity: number
+          selected_product_type: string | null
           user_id: string
           variant_id: string | null
           variant_label: string | null
@@ -130,6 +131,7 @@ export type Database = {
           price?: number
           product_id: string
           quantity?: number
+          selected_product_type?: string | null
           user_id: string
           variant_id?: string | null
           variant_label?: string | null
@@ -140,6 +142,7 @@ export type Database = {
           price?: number
           product_id?: string
           quantity?: number
+          selected_product_type?: string | null
           user_id?: string
           variant_id?: string | null
           variant_label?: string | null

@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json();
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code } = body;
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code, selected_product_type } = body;
 
     const user = await validateUser(supabase, token);
     if (!user) {
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     if (action === "get_cart") {
       const { data: items, error } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price, created_at")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
             product_name: productName,
             product_image: product?.image_url || null,
             product_type: product?.product_type || "MEET-UP",
+            selected_product_type: item.selected_product_type || null,
           };
         })
       );
@@ -174,7 +175,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Check if same product+variant already in cart
+      // Check if same product+variant+selected_type already in cart
       let query = supabase
         .from("cart_items")
         .select("id, quantity")
@@ -185,6 +186,12 @@ Deno.serve(async (req) => {
         query = query.eq("variant_id", variant_id);
       } else {
         query = query.is("variant_id", null);
+      }
+
+      if (selected_product_type) {
+        query = query.eq("selected_product_type", selected_product_type);
+      } else {
+        query = query.is("selected_product_type", null);
       }
 
       const { data: existing } = await query.maybeSingle();
@@ -203,6 +210,7 @@ Deno.serve(async (req) => {
           variant_label: variant_label || null,
           quantity: quantity || 1,
           price,
+          selected_product_type: selected_product_type || null,
         });
         if (error) throw error;
       }
@@ -323,7 +331,7 @@ Deno.serve(async (req) => {
       // Get cart items
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
         .eq("user_id", user.id);
 
       if (cartErr) throw cartErr;
@@ -333,7 +341,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Check if any product is postal type
+      // Check if any product is postal type — prefer per-item selected type when defined
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
       if (productIds.length > 0) {
@@ -344,10 +352,14 @@ Deno.serve(async (req) => {
         }
       }
 
-      const hasPostal = cartItems.some((i: any) => {
-        const pt = productsMap[i.product_id]?.product_type;
-        return pt === "ENVOIE POSTAL";
-      });
+      const itemEffectiveType = (i: any): string => {
+        if (i.selected_product_type) return i.selected_product_type;
+        const pt = productsMap[i.product_id]?.product_type || "";
+        const types = pt.split(",").map((t: string) => t.trim()).filter(Boolean);
+        return types[0] || "";
+      };
+
+      const hasPostal = cartItems.some((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL");
 
       let shippingCost = 0;
       let shippingMethodTitle = "";

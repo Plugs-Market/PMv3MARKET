@@ -43,15 +43,21 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             <Package size={32} className="text-muted-foreground" />
           </div>
         )}
-        {product.product_type && PRODUCT_TYPE_CONFIG[product.product_type] && (() => {
-          const cfg = PRODUCT_TYPE_CONFIG[product.product_type];
-          const Icon = cfg.icon;
+        {product.product_type && (() => {
+          const types = product.product_type.split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]);
+          if (types.length === 0) return null;
           return (
-            <div className="absolute top-2 left-2">
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm ${cfg.color}`}>
-                <Icon size={10} />
-                {cfg.label}
-              </span>
+            <div className="absolute top-2 left-2 flex flex-wrap gap-1 max-w-[calc(100%-1rem)]">
+              {types.map((type) => {
+                const cfg = PRODUCT_TYPE_CONFIG[type];
+                const Icon = cfg.icon;
+                return (
+                  <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm ${cfg.color}`}>
+                    <Icon size={10} />
+                    {cfg.label}
+                  </span>
+                );
+              })}
             </div>
           );
         })()}

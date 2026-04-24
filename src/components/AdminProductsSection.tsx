@@ -437,25 +437,40 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
              
             />
 
-            {/* Product Type */}
+            {/* Product Types (multi-select) */}
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Type de produit</label>
+              <label className="text-sm font-medium text-foreground">
+                Type(s) de produit{" "}
+                <span className="text-muted-foreground font-normal">— sélection multiple possible</span>
+              </label>
               <div className="grid grid-cols-2 gap-1.5">
-                {PRODUCT_TYPES.map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => !false && setForm((f) => ({ ...f, product_type: type }))}
-                    className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
-                      form.product_type === type
-                        ? "bg-primary/20 border-primary text-primary"
-                        : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
-                    } ${false ? "cursor-default" : "cursor-pointer"}`}
-                  >
-                    <Tag size={12} className="inline mr-1.5" />
-                    {type}
-                  </button>
-                ))}
+                {PRODUCT_TYPES.map((type) => {
+                  const selected = form.product_type.split(",").map((s) => s.trim()).filter(Boolean);
+                  const isOn = selected.includes(type);
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                        const next = isOn
+                          ? selected.filter((t) => t !== type)
+                          : [...selected, type];
+                        setForm((f) => ({
+                          ...f,
+                          product_type: next.length > 0 ? next.join(",") : "MEET-UP",
+                        }));
+                      }}
+                      className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left ${
+                        isOn
+                          ? "bg-primary/20 border-primary text-primary"
+                          : "bg-secondary border-border text-muted-foreground hover:border-primary/50"
+                      }`}
+                    >
+                      <Tag size={12} className="inline mr-1.5" />
+                      {type}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -19,6 +19,35 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.23.0",
+    date: "2026-04-24",
+    title: "Produits multi-types — sélection à l'ajout au panier",
+    changes: [
+      "Admin produits : sélection multiple des types (Meet-up, Postal, Service) sur un même produit (cases à cocher)",
+      "Page produit : badges multiples affichés pour chaque type configuré",
+      "Page produit : sélecteur de type obligatoire sous les déclinaisons quand le produit a plusieurs types",
+      "Le type choisi est mémorisé par ligne du panier (selected_product_type) — chaque ligne est dédupliquée par produit + variante + type",
+      "Panier : affichage du type choisi sous le nom du produit",
+      "Checkout : la détection 'Envoi postal' utilise désormais le type choisi par l'utilisateur (et non plus le 1er type du produit)",
+      "Stockage côté DB : product_type stocke plusieurs types séparés par virgules ; nouvelle colonne cart_items.selected_product_type",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260424_add_selected_product_type_to_cart_items.sql",
+      ],
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/components/ProductCard.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/hooks/useCart.tsx",
+        "src/pages/CartPage.tsx",
+        "src/components/CartDrawer.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.22.1",
     date: "2026-04-22",
     title: "Correction affichage — Wallet Bitcoin Admin",

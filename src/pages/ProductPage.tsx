@@ -27,6 +27,7 @@ const ProductPage = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const product = products.find((p) => p.id === id);
@@ -60,15 +61,25 @@ const ProductPage = () => {
   const hasVariants = product.variants.length > 0;
   const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
-  const canAdd = !hasVariants || selectedVariantIdx !== null;
+  const productTypes = useMemo(
+    () => (product.product_type || "MEET-UP").split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]),
+    [product.product_type]
+  );
+  const hasMultipleTypes = productTypes.length > 1;
+  const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
+  const canAdd = (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
       toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
       return;
     }
-    if (!canAdd) {
+    if (hasVariants && selectedVariantIdx === null) {
       toast({ title: "Sélectionnez une déclinaison", variant: "destructive" });
+      return;
+    }
+    if (hasMultipleTypes && !selectedType) {
+      toast({ title: "Sélectionnez un type de produit", variant: "destructive" });
       return;
     }
 
@@ -78,6 +89,7 @@ const ProductPage = () => {
       variant_id: selectedVariant?.id,
       variant_label: selectedVariant?.label,
       price: displayPrice,
+      selected_product_type: effectiveType || undefined,
     });
     setAdding(false);
 
@@ -132,16 +144,20 @@ const ProductPage = () => {
             <h2 className="font-display text-xl font-bold text-foreground">
               {product.name}
             </h2>
-            {product.product_type && PRODUCT_TYPE_CONFIG[product.product_type] && (() => {
-              const cfg = PRODUCT_TYPE_CONFIG[product.product_type];
-              const Icon = cfg.icon;
-              return (
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${cfg.color}`}>
-                  <Icon size={12} />
-                  {cfg.label}
-                </span>
-              );
-            })()}
+            {productTypes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {productTypes.map((type) => {
+                  const cfg = PRODUCT_TYPE_CONFIG[type];
+                  const Icon = cfg.icon;
+                  return (
+                    <span key={type} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${cfg.color}`}>
+                      <Icon size={12} />
+                      {cfg.label}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <span className="text-lg font-bold text-primary whitespace-nowrap">
             {displayPrice.toFixed(2)} €
@@ -192,14 +208,53 @@ const ProductPage = () => {
           </div>
         )}
 
+        {/* Type selector when product has multiple types */}
+        {hasMultipleTypes && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-muted-foreground">
+              Choisir le type de commande
+            </h3>
+            <div className="grid gap-2">
+              {productTypes.map((type) => {
+                const cfg = PRODUCT_TYPE_CONFIG[type];
+                const Icon = cfg.icon;
+                const isSelected = selectedType === type;
+                return (
+                  <button
+                    key={type}
+                    onClick={() => setSelectedType(type)}
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
+                      isSelected
+                        ? "bg-primary/10 border-primary ring-1 ring-primary"
+                        : "bg-secondary border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {isSelected && <Check size={16} className="text-primary" />}
+                      <Icon size={16} className="text-primary" />
+                      <span className="text-sm font-medium text-foreground">{cfg.label}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Add to cart button - MOVED ABOVE description */}
         <Button
           onClick={handleAddToCart}
-          disabled={adding || (hasVariants && selectedVariantIdx === null)}
+          disabled={adding || !canAdd}
           className="w-full h-12 text-base font-bold gap-2"
         >
           <ShoppingCart size={20} />
-          {adding ? "Ajout..." : hasVariants && selectedVariantIdx === null ? "Sélectionnez une déclinaison" : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+          {adding
+            ? "Ajout..."
+            : hasVariants && selectedVariantIdx === null
+              ? "Sélectionnez une déclinaison"
+              : hasMultipleTypes && !selectedType
+                ? "Sélectionnez un type"
+                : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
         </Button>
 
         {product.description && (

@@ -50,7 +50,10 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
     discount_value: number; scope: string; product_ids: string[];
   } | null>(null);
 
-  const hasPostalProducts = items.some((item) => item.product_type === "ENVOIE POSTAL");
+  const hasPostalProducts = items.some((item) => {
+    const effective = item.selected_product_type || (item.product_type || "").split(",").map((s) => s.trim())[0];
+    return effective === "ENVOIE POSTAL";
+  });
 
   useEffect(() => {
     if (!hasPostalProducts) {
@@ -244,6 +247,11 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
                     <p className="text-sm font-semibold text-foreground truncate">{item.product_name}</p>
                     {item.variant_label && (
                       <p className="text-xs text-muted-foreground">{item.variant_label}</p>
+                    )}
+                    {item.selected_product_type && (
+                      <p className="text-[10px] uppercase font-bold text-primary tracking-wide">
+                        {item.selected_product_type}
+                      </p>
                     )}
                     <p className="text-sm font-bold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
                   </div>

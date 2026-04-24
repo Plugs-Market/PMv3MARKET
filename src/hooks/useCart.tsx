@@ -12,6 +12,7 @@ export interface CartItem {
   product_name: string;
   product_image: string | null;
   product_type: string;
+  selected_product_type: string | null;
 }
 
 interface CartContextType {
@@ -23,6 +24,7 @@ interface CartContextType {
     variant_id?: string;
     variant_label?: string;
     price: number;
+    selected_product_type?: string;
   }) => Promise<{ success: boolean; error?: string }>;
   removeFromCart: (itemId: string) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
@@ -78,7 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [user, refreshCart]);
 
   const addToCart = useCallback(
-    async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number }) => {
+    async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number; selected_product_type?: string }) => {
       // Optimistic count update
       setCount((c) => c + 1);
 
