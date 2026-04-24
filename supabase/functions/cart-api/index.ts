@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     if (action === "get_cart") {
       const { data: items, error } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price, created_at")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
