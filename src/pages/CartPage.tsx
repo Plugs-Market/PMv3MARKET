@@ -258,6 +258,11 @@ const CartPage = () => {
                 {item.variant_label && (
                   <p className="text-xs text-muted-foreground">{item.variant_label}</p>
                 )}
+                {item.selected_product_type && (
+                  <p className="text-[10px] uppercase font-bold text-primary tracking-wide">
+                    {item.selected_product_type}
+                  </p>
+                )}
                 <p className="text-sm font-bold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
               </div>
               <div className="flex flex-col items-end justify-between">
