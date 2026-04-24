@@ -69,7 +69,9 @@ const ProductPage = () => {
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
-  const canAdd = (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
+  const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
+  const isSelectedVitrine = effectiveType === "VITRINE";
+  const canAdd = !isVitrineOnly && !isSelectedVitrine && (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
