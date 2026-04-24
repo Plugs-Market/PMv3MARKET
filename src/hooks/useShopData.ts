@@ -47,7 +47,7 @@ export interface DBProduct {
   variants: DBProductVariant[];
 }
 
-export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES"] as const;
+export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
 
 const CACHE_KEY = "shop_data_cache";
 const CACHE_TTL = 5 * 60 * 1000;
