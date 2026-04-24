@@ -50,7 +50,10 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
     discount_value: number; scope: string; product_ids: string[];
   } | null>(null);
 
-  const hasPostalProducts = items.some((item) => item.product_type === "ENVOIE POSTAL");
+  const hasPostalProducts = items.some((item) => {
+    const effective = item.selected_product_type || (item.product_type || "").split(",").map((s) => s.trim())[0];
+    return effective === "ENVOIE POSTAL";
+  });
 
   useEffect(() => {
     if (!hasPostalProducts) {
