@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { DBProduct } from "@/hooks/useShopData";
-import { Package, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+import { Package, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
@@ -9,6 +9,7 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
   "DIGITAL KEYS": { label: "Digital", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
   "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
   "ABONNEMENTS": { label: "Abo", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
+  "VITRINE": { label: "Vitrine", icon: Eye, color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
 };
 
 interface ProductCardProps {
