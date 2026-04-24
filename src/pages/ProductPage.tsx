@@ -27,6 +27,7 @@ const ProductPage = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const product = products.find((p) => p.id === id);
