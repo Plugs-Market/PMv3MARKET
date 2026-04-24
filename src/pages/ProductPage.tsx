@@ -245,21 +245,30 @@ const ProductPage = () => {
           </div>
         )}
 
-        {/* Add to cart button - MOVED ABOVE description */}
-        <Button
-          onClick={handleAddToCart}
-          disabled={adding || !canAdd}
-          className="w-full h-12 text-base font-bold gap-2"
-        >
-          <ShoppingCart size={20} />
-          {adding
-            ? "Ajout..."
-            : hasVariants && selectedVariantIdx === null
-              ? "Sélectionnez une déclinaison"
-              : hasMultipleTypes && !selectedType
-                ? "Sélectionnez un type"
-                : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
-        </Button>
+        {/* Add to cart button — hidden for produits Vitrine */}
+        {isVitrineOnly ? (
+          <div className="w-full h-12 flex items-center justify-center gap-2 rounded-md border border-slate-500/30 bg-slate-500/10 text-slate-300 text-sm font-semibold">
+            <Eye size={18} />
+            Produit vitrine — non disponible à l'achat
+          </div>
+        ) : (
+          <Button
+            onClick={handleAddToCart}
+            disabled={adding || !canAdd}
+            className="w-full h-12 text-base font-bold gap-2"
+          >
+            <ShoppingCart size={20} />
+            {adding
+              ? "Ajout..."
+              : hasVariants && selectedVariantIdx === null
+                ? "Sélectionnez une déclinaison"
+                : hasMultipleTypes && !selectedType
+                  ? "Sélectionnez un type"
+                  : isSelectedVitrine
+                    ? "Type vitrine — non achetable"
+                    : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+          </Button>
+        )}
 
         {product.description && (
           <div
