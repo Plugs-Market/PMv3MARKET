@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
             product_name: productName,
             product_image: product?.image_url || null,
             product_type: product?.product_type || "MEET-UP",
+            selected_product_type: item.selected_product_type || null,
           };
         })
       );
