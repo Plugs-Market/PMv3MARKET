@@ -144,16 +144,20 @@ const ProductPage = () => {
             <h2 className="font-display text-xl font-bold text-foreground">
               {product.name}
             </h2>
-            {product.product_type && PRODUCT_TYPE_CONFIG[product.product_type] && (() => {
-              const cfg = PRODUCT_TYPE_CONFIG[product.product_type];
-              const Icon = cfg.icon;
-              return (
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${cfg.color}`}>
-                  <Icon size={12} />
-                  {cfg.label}
-                </span>
-              );
-            })()}
+            {productTypes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {productTypes.map((type) => {
+                  const cfg = PRODUCT_TYPE_CONFIG[type];
+                  const Icon = cfg.icon;
+                  return (
+                    <span key={type} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${cfg.color}`}>
+                      <Icon size={12} />
+                      {cfg.label}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <span className="text-lg font-bold text-primary whitespace-nowrap">
             {displayPrice.toFixed(2)} €
