@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
-import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -15,6 +15,7 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
   "DIGITAL KEYS": { label: "Digital Keys", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
   "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
   "ABONNEMENTS": { label: "Abonnement", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
+  "VITRINE": { label: "Vitrine", icon: Eye, color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
 };
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -68,7 +69,9 @@ const ProductPage = () => {
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
-  const canAdd = (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
+  const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
+  const isSelectedVitrine = effectiveType === "VITRINE";
+  const canAdd = !isVitrineOnly && !isSelectedVitrine && (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
@@ -242,21 +245,30 @@ const ProductPage = () => {
           </div>
         )}
 
-        {/* Add to cart button - MOVED ABOVE description */}
-        <Button
-          onClick={handleAddToCart}
-          disabled={adding || !canAdd}
-          className="w-full h-12 text-base font-bold gap-2"
-        >
-          <ShoppingCart size={20} />
-          {adding
-            ? "Ajout..."
-            : hasVariants && selectedVariantIdx === null
-              ? "Sélectionnez une déclinaison"
-              : hasMultipleTypes && !selectedType
-                ? "Sélectionnez un type"
-                : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
-        </Button>
+        {/* Add to cart button — hidden for produits Vitrine */}
+        {isVitrineOnly ? (
+          <div className="w-full h-12 flex items-center justify-center gap-2 rounded-md border border-slate-500/30 bg-slate-500/10 text-slate-300 text-sm font-semibold">
+            <Eye size={18} />
+            Produit vitrine — non disponible à l'achat
+          </div>
+        ) : (
+          <Button
+            onClick={handleAddToCart}
+            disabled={adding || !canAdd}
+            className="w-full h-12 text-base font-bold gap-2"
+          >
+            <ShoppingCart size={20} />
+            {adding
+              ? "Ajout..."
+              : hasVariants && selectedVariantIdx === null
+                ? "Sélectionnez une déclinaison"
+                : hasMultipleTypes && !selectedType
+                  ? "Sélectionnez un type"
+                  : isSelectedVitrine
+                    ? "Type vitrine — non achetable"
+                    : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+          </Button>
+        )}
 
         {product.description && (
           <div

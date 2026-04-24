@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.24.0",
+    date: "2026-04-24",
+    title: "Nouveau type de produit — Vitrine (non achetable)",
+    changes: [
+      "Ajout du type de produit 'VITRINE' sélectionnable depuis l'admin (cases à cocher)",
+      "Page produit : badge 'Vitrine' affiché et bouton 'Ajouter au panier' remplacé par un message 'Produit vitrine — non disponible à l'achat'",
+      "Si le produit propose plusieurs types incluant Vitrine, sélectionner Vitrine désactive l'achat",
+      "Sécurité : l'API cart-api refuse l'ajout d'un produit Vitrine au panier (défense côté serveur)",
+      "ProductCard : badge Vitrine visible dans la grille",
+    ],
+    files: {
+      modified: [
+        "src/hooks/useShopData.ts",
+        "src/pages/ProductPage.tsx",
+        "src/components/ProductCard.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.23.0",
     date: "2026-04-24",
     title: "Produits multi-types — sélection à l'ajout au panier",
