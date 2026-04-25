@@ -14,8 +14,7 @@ import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
-
-
+import { supabase } from "@/integrations/supabase/client";
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
@@ -57,6 +56,26 @@ const Index = () => {
     if (searchParams.has("tab") || searchParams.has("orders")) {
       setSearchParams({}, { replace: true });
     }
+  }, []);
+
+  // Sync default view mode from admin settings if user hasn't explicitly chosen
+  useEffect(() => {
+    const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
+    if (userExplicit) return;
+
+    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
+      if (data?.success && data.settings) {
+        const mode = data.settings.default_view_mode;
+        if (mode === "grid" || mode === "list") {
+          setViewMode(mode);
+          try {
+            const raw = localStorage.getItem("site_settings_cache");
+            const cached = raw ? JSON.parse(raw) : {};
+            localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
+          } catch {}
+        }
+      }
+    });
   }, []);
 
   // Sync preferred menu when user changes (login/logout)
