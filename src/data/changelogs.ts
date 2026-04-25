@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.25.0",
+    date: "2026-04-25",
+    title: "Vidéos d'arrière-plan dans l'en-tête du site",
+    changes: [
+      "Admin → Website → Site : nouvelle section 'Vidéos d'arrière-plan' permettant d'uploader plusieurs vidéos (MP4, WebM, MOV — max 50 Mo)",
+      "HeroBanner : lecture automatique en boucle ; si plusieurs vidéos, enchaînement séquentiel auto",
+      "Les vidéos remplacent l'image de bannière lorsqu'elles sont présentes (overlay sombre conservé pour la lisibilité du titre)",
+      "Backend : nouveau bucket public 'site-banner-videos', actions upload_banner_video et remove_banner_video",
+      "Base de données : nouvelle colonne banner_videos (liste d'URLs) dans site_settings",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/[timestamp]_add_banner_videos.sql",
+      ],
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/components/HeroBanner.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.24.0",
     date: "2026-04-24",
     title: "Nouveau type de produit — Vitrine (non achetable)",
