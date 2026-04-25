@@ -70,6 +70,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setSiteTitle(data.settings.site_title || "");
         setSiteSlogan(data.settings.site_slogan || "");
         setBannerUrl(data.settings.banner_url || "");
+        setBannerVideos(Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : []);
         setPwaIconUrl(data.settings.pwa_icon_url || "");
         setDefaultViewMode(data.settings.default_view_mode || "list");
       }
