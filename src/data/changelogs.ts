@@ -19,6 +19,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.28.0",
+    date: "2026-04-25",
+    title: "Notifications mentions tchat",
+    changes: [
+      "Navbar : badge rouge avec compteur au-dessus de l'icône Tchat lorsqu'un autre utilisateur répond à un de vos messages ou vous mentionne via @pseudo",
+      "Le badge n'apparaît que si vous êtes connecté et qu'il y a des messages non lus vous concernant",
+      "Le compteur se réinitialise automatiquement à l'ouverture de la page Tchat",
+      "Mise à jour en temps réel grâce à Realtime + polling de secours toutes les 30 s",
+    ],
+    files: {
+      created: ["src/hooks/useChatMentions.tsx"],
+      modified: ["src/components/BottomNav.tsx", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.27.0",
     date: "2026-04-25",
     title: "Photo de profil personnalisable",
