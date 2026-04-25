@@ -138,6 +138,8 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
     }
     setAvatarLoading(false);
   };
+
+  return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
@@ -147,11 +149,29 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
       </div>
 
       <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-card card-neon-border mb-6">
-        <Avatar className="h-20 w-20 ring-2 ring-primary/30">
-          <AvatarFallback className="bg-primary/20 text-primary font-display text-xl font-bold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
+        <div className="relative">
+          <Avatar className="h-20 w-20 ring-2 ring-primary/30">
+            {user.avatar_url && <AvatarImage src={user.avatar_url} alt={user.username} />}
+            <AvatarFallback className="bg-primary/20 text-primary font-display text-xl font-bold">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={avatarLoading}
+            className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:opacity-90 transition-opacity"
+            aria-label="Modifier l'avatar"
+          >
+            {avatarLoading ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handleAvatarUpload}
+          />
+        </div>
         <p className="text-foreground font-semibold text-lg">{user.username}</p>
         <span className="px-3 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide">
           {user.grade || "membre"}
