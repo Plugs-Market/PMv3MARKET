@@ -234,6 +234,27 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "remove_banner_video") {
+      const { video_url } = body;
+      if (!video_url || typeof video_url !== "string") return json({ success: false, error: "URL requise" }, 400);
+
+      const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
+      const currentVideos: string[] = (current as any)?.banner_videos || [];
+      const next = currentVideos.filter((u) => u !== video_url);
+      await supabase.from("site_settings").update({ banner_videos: next, updated_at: new Date().toISOString() }).eq("id", 1);
+
+      try {
+        const marker = "/site-banner-videos/";
+        const idx = video_url.indexOf(marker);
+        if (idx >= 0) {
+          const path = video_url.substring(idx + marker.length);
+          await supabase.storage.from("site-banner-videos").remove([path]);
+        }
+      } catch {}
+
+      return json({ success: true, banner_videos: next });
+    }
+
     if (action === "save_social_links") {
       const { links } = body;
       if (!Array.isArray(links)) return json({ success: false, error: "Format invalide" }, 400);
