@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.25.2",
+    date: "2026-04-25",
+    title: "Correction affichage par défaut produits & résilience panier",
+    changes: [
+      "Page d'accueil : application correcte du mode d'affichage par défaut (grille/liste) configuré dans l'admin, tant que l'utilisateur n'a pas choisi manuellement",
+      "useCart : ajout d'un retry automatique (jusqu'à 3 tentatives avec backoff progressif) sur l'appel cart-api pour absorber les erreurs 503 transitoires (cold start Edge)",
+    ],
+    files: {
+      modified: [
+        "src/pages/Index.tsx",
+        "src/hooks/useCart.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.25.0",
     date: "2026-04-25",
     title: "Vidéos d'arrière-plan dans l'en-tête du site",
