@@ -87,7 +87,17 @@ export const useChatMentions = () => {
       setLastSeenNow();
       setCount(0);
     }, 2000);
-    return () => clearInterval(interval);
+    // Also update on tab hide/close so reload doesn't re-show old notifs
+    const onHide = () => setLastSeenNow();
+    window.addEventListener("beforeunload", onHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      clearInterval(interval);
+      // Final mark-as-seen when leaving /chat
+      setLastSeenNow();
+      window.removeEventListener("beforeunload", onHide);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, [onChatPage]);
 
   // Initial + poll (skip when on chat page)
