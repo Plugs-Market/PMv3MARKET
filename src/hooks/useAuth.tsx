@@ -7,6 +7,8 @@ interface AppUser {
   grade: string;
   balance_eur: number;
   preferred_menu_id?: string | null;
+  avatar_url?: string | null;
+  telegram_id?: number | null;
 }
 
 interface AuthContextType {
