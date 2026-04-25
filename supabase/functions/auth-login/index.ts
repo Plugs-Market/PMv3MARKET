@@ -108,13 +108,88 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const payload = await req.json();
-    const action = payload?.action;
-
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    const contentType = req.headers.get("content-type") || "";
+
+    // --- upload_avatar: multipart form upload ---
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const sessionToken = formData.get("session_token") as string;
+      const file = formData.get("avatar") as File;
+
+      if (!sessionToken || !file) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Données manquantes" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const tokenHash = await hashTokenSHA256(sessionToken);
+      const { data: session } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+
+      if (!session || new Date(session.expires_at) < new Date()) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Session invalide" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Format non supporté (JPG, PNG, WebP)" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Image trop volumineuse (max 2 Mo)" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const ext = file.type.split("/")[1] === "jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = `${session.user_id}/avatar.${ext}`;
+
+      // Delete old avatars
+      const { data: existing } = await supabase.storage.from("avatars").list(session.user_id);
+      if (existing?.length) {
+        await supabase.storage.from("avatars").remove(existing.map((f: { name: string }) => `${session.user_id}/${f.name}`));
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(path, arrayBuffer, { contentType: file.type, upsert: true });
+
+      if (uploadError) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Erreur d'upload" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
+      const avatarUrl = urlData.publicUrl + "?t=" + Date.now();
+
+      await supabase.from("app_users").update({ avatar_url: avatarUrl }).eq("id", session.user_id);
+
+      return new Response(
+        JSON.stringify({ success: true, avatar_url: avatarUrl }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const payload = await req.json();
+    const action = payload?.action;
 
     // --- get_profile: refresh user data from session token ---
     if (action === "get_profile") {
