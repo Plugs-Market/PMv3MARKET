@@ -102,7 +102,42 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
     }
   };
 
-  return (
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Image trop volumineuse (max 2 Mo)"); return; }
+
+    setAvatarLoading(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const formData = new FormData();
+    formData.append("session_token", token || "");
+    formData.append("avatar", file);
+
+    try {
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth-login`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+        body: formData,
+      });
+      const data = await res.json();
+      if (data?.success) {
+        const updated = { ...user, avatar_url: data.avatar_url };
+        localStorage.setItem("plugs_market_user", JSON.stringify(updated));
+        toast.success("Avatar mis à jour");
+        window.location.reload();
+      } else {
+        toast.error(data?.error || "Erreur lors de l'upload");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    }
+    setAvatarLoading(false);
+  };
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
