@@ -62,8 +62,16 @@ Deno.serve(async (req) => {
       const file = formData.get("file") as File | null;
       if (!file) return json({ success: false, error: "Fichier requis" }, 400);
 
-      const allowed = ["image/jpeg", "image/png", "image/webp"];
-      if (!allowed.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP)" }, 400);
+      const isVideoAction = action === "upload_banner_video";
+      const allowed = isVideoAction
+        ? ["video/mp4", "video/webm", "video/quicktime"]
+        : ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        return json({
+          success: false,
+          error: isVideoAction ? "Format vidéo non supporté (MP4, WebM, MOV)" : "Format non supporté (JPG, PNG, WebP)",
+        }, 400);
+      }
 
       if (action === "upload_banner") {
         if (file.size > 5 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 5 Mo)" }, 400);
