@@ -19,6 +19,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.28.1",
+    date: "2026-04-25",
+    title: "Fix persistance badge tchat après refresh",
+    changes: [
+      "Correction : le badge de notification du tchat ne réapparaît plus après un rafraîchissement de la page si les messages ont déjà été vus",
+      "Mise à jour du timestamp de dernière lecture lors de la fermeture de l'onglet, du refresh ou de la sortie de la page Tchat",
+    ],
+    files: {
+      modified: [
+        "src/hooks/useChatMentions.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.28.0",
     date: "2026-04-25",
     title: "Notifications mentions tchat",
