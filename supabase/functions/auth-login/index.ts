@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
 
     const { data: user, error } = await supabase
       .from("app_users")
-      .select("id, username, grade, password_hash, balance_eur")
+      .select("id, username, grade, password_hash, balance_eur, avatar_url")
       .eq("username", normalizedUsername)
       .maybeSingle();
 
@@ -438,7 +438,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        user: { id: user.id, username: user.username, grade: user.grade, balance_eur: user.balance_eur },
+        user: { id: user.id, username: user.username, grade: user.grade, balance_eur: user.balance_eur, avatar_url: (user as any).avatar_url ?? null },
         session_token: sessionToken,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
