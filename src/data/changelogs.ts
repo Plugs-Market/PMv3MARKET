@@ -19,6 +19,20 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.25.3",
+    date: "2026-04-25",
+    title: "Correction upload vidéo bannière (admin)",
+    changes: [
+      "admin-website : la validation du type de fichier est désormais conditionnelle à l'action (image vs vidéo). L'upload de vidéos de bannière (MP4/WebM/MOV) ne renvoie plus l'erreur 'Format non supporté (JPG, PNG, WebP)'",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-website/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.25.2",
     date: "2026-04-25",
     title: "Correction affichage par défaut produits & résilience panier",
