@@ -54,10 +54,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     try {
       if (!initialLoadDone.current) setLoading(true);
-      const { data, error } = await supabase.functions.invoke("cart-api", {
-        body: { action: "get_cart", token: getToken() },
-      });
-      if (!error && data?.success) {
+
+      // Retry on transient 503 (edge runtime cold start / temporarily unavailable)
+      let data: any = null;
+      let lastError: any = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await supabase.functions.invoke("cart-api", {
+          body: { action: "get_cart", token: getToken() },
+        });
+        if (!res.error && res.data?.success) {
+          data = res.data;
+          lastError = null;
+          break;
+        }
+        lastError = res.error;
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+
+      if (data?.success) {
         setItems(data.items || []);
         setCount((data.items || []).length);
       }
