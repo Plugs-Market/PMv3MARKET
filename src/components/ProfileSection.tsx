@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -100,6 +100,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
       <h2 className="font-display text-2xl font-bold neon-text mb-6">Mon Profil</h2>
       <div className="flex items-center gap-4 p-5 rounded-2xl bg-card card-neon-border mb-4">
         <Avatar className="h-16 w-16 ring-2 ring-primary/30">
+          {appUser.avatar_url && <AvatarImage src={appUser.avatar_url} alt={displayName} />}
           <AvatarFallback className="bg-primary/20 text-primary font-display text-lg font-bold">
             {initials}
           </AvatarFallback>
