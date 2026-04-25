@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.26.0",
+    date: "2026-04-25",
+    title: "Modification du pseudo depuis les paramètres",
+    changes: [
+      "Profil → Paramètres : nouveau bouton crayon sur la ligne 'Nom d'utilisateur' permettant de modifier son pseudo",
+      "Le changement requiert la phrase de récupération (16 mots) + le mot de passe actuel pour des raisons de sécurité",
+      "Vérification de l'unicité du pseudo (3-30 caractères, normalisé en minuscules)",
+      "Toutes les sessions actives sont invalidées après le changement → reconnexion automatique",
+    ],
+    files: {
+      modified: [
+        "src/components/SettingsPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.25.3",
     date: "2026-04-25",
     title: "Correction upload vidéo bannière (admin)",
