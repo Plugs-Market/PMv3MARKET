@@ -31,13 +31,21 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const [loading, setLoading] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
 
+  // Username change
+  const [showUsernameDialog, setShowUsernameDialog] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [usernameSeed, setUsernameSeed] = useState("");
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [showUsernameSeed, setShowUsernameSeed] = useState(false);
+  const [showUsernamePass, setShowUsernamePass] = useState(false);
+  const [usernameLoading, setUsernameLoading] = useState(false);
+
   if (!user) return null;
 
   const initials = user.username.slice(0, 2).toUpperCase();
 
   const infoItems = [
     { icon: Hash, label: "Identifiant", value: user.id.slice(0, 8) + "…" },
-    { icon: User, label: "Nom d'utilisateur", value: user.username },
     { icon: Shield, label: "Grade", value: user.grade || "membre" },
   ];
 
