@@ -412,6 +412,45 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Film size={16} className="text-primary" />
+                Vidéos d'arrière-plan
+              </h3>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Ajoutez une ou plusieurs vidéos qui défileront en boucle dans l'en-tête. Si plusieurs vidéos sont présentes, elles s'enchaîneront automatiquement. Les vidéos prennent le pas sur l'image de bannière.
+              </p>
+
+              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) handleVideoUpload(file); e.target.value = ""; }} />
+
+              {bannerVideos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {bannerVideos.map((url) => (
+                    <div key={url} className="relative rounded-lg overflow-hidden border border-border bg-black">
+                      <video src={url} className="w-full h-24 object-cover" muted playsInline preload="metadata" />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVideo(url)}
+                        disabled={removingVideo === url}
+                        className="absolute top-1 right-1 h-7 w-7 rounded-md bg-black/70 hover:bg-destructive text-white flex items-center justify-center disabled:opacity-50"
+                        title="Supprimer"
+                      >
+                        {removingVideo === url ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
+                className="w-full h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
+                  <><Upload size={18} /><span className="text-xs">Ajouter une vidéo</span><span className="text-[10px]">MP4, WebM, MOV · Max 50 Mo</span></>
+                )}
+              </button>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <LayoutGrid size={16} className="text-primary" />
                 Affichage produits par défaut
               </h3>
