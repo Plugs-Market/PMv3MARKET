@@ -2,11 +2,17 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink } from "lucide-react";
+import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface SettingsPageProps {
   onBack: () => void;
@@ -25,13 +31,21 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const [loading, setLoading] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
 
+  // Username change
+  const [showUsernameDialog, setShowUsernameDialog] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [usernameSeed, setUsernameSeed] = useState("");
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [showUsernameSeed, setShowUsernameSeed] = useState(false);
+  const [showUsernamePass, setShowUsernamePass] = useState(false);
+  const [usernameLoading, setUsernameLoading] = useState(false);
+
   if (!user) return null;
 
   const initials = user.username.slice(0, 2).toUpperCase();
 
   const infoItems = [
     { icon: Hash, label: "Identifiant", value: user.id.slice(0, 8) + "…" },
-    { icon: User, label: "Nom d'utilisateur", value: user.username },
     { icon: Shield, label: "Grade", value: user.grade || "membre" },
   ];
 
@@ -64,6 +78,27 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
     }
   };
 
+  const handleChangeUsername = async () => {
+    if (!usernameSeed.trim()) { toast.error("Veuillez entrer votre phrase de récupération"); return; }
+    if (!usernamePassword.trim()) { toast.error("Veuillez entrer votre mot de passe actuel"); return; }
+    if (!newUsername.trim() || newUsername.trim().length < 3) { toast.error("Le pseudo doit contenir au moins 3 caractères"); return; }
+    if (newUsername.trim().toLowerCase() === user.username.toLowerCase()) { toast.error("C'est déjà votre pseudo actuel"); return; }
+    setUsernameLoading(true);
+    const result = await recover(usernameSeed, usernamePassword, newUsername.trim());
+    setUsernameLoading(false);
+    if (result.success) {
+      toast.success("Pseudo modifié avec succès. Veuillez vous reconnecter.");
+      setNewUsername(""); setUsernameSeed(""); setUsernamePassword("");
+      setShowUsernameDialog(false);
+      // Sessions invalidated by backend → force re-login
+      localStorage.removeItem("plugs_market_token");
+      localStorage.removeItem("plugs_market_user");
+      setTimeout(() => window.location.reload(), 800);
+    } else {
+      toast.error(result.error || "Erreur lors de la modification");
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -89,6 +124,23 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
           Informations du compte
         </h3>
+
+        {/* Username row with edit button */}
+        <div className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border">
+          <User className="text-primary shrink-0" size={20} />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground">Nom d'utilisateur</p>
+            <p className="text-foreground font-medium truncate">{user.username}</p>
+          </div>
+          <button
+            onClick={() => { setNewUsername(""); setUsernameSeed(""); setUsernamePassword(""); setShowUsernameDialog(true); }}
+            className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary hover:bg-primary/20 transition-colors shrink-0"
+            aria-label="Modifier le pseudo"
+          >
+            <Pencil size={14} />
+          </button>
+        </div>
+
         {infoItems.map(({ icon: Icon, label, value }) => (
           <div
             key={label}
@@ -332,6 +384,61 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
           ) : null}
         </div>
       </div>
+
+      {/* Username change dialog */}
+      <Dialog open={showUsernameDialog} onOpenChange={setShowUsernameDialog}>
+        <DialogContent className="bg-card border-primary/20 max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-foreground font-display">Modifier le pseudo</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Nouveau pseudo</label>
+              <Input
+                placeholder="Min. 3 caractères"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Phrase de récupération</label>
+              <div className="relative">
+                <Input
+                  type={showUsernameSeed ? "text" : "password"}
+                  placeholder="Vos 16 mots…"
+                  value={usernameSeed}
+                  onChange={(e) => setUsernameSeed(e.target.value)}
+                  className="pr-10"
+                />
+                <button type="button" onClick={() => setShowUsernameSeed(!showUsernameSeed)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  {showUsernameSeed ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Mot de passe actuel</label>
+              <div className="relative">
+                <Input
+                  type={showUsernamePass ? "text" : "password"}
+                  placeholder="Votre mot de passe"
+                  value={usernamePassword}
+                  onChange={(e) => setUsernamePassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button type="button" onClick={() => setShowUsernamePass(!showUsernamePass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  {showUsernamePass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              ⚠️ Pour des raisons de sécurité, vos sessions actives seront déconnectées après modification.
+            </p>
+            <Button onClick={handleChangeUsername} disabled={usernameLoading} className="w-full">
+              {usernameLoading ? "Modification…" : "Confirmer"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
