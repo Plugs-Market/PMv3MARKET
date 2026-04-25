@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.27.0",
+    date: "2026-04-25",
+    title: "Photo de profil personnalisable",
+    changes: [
+      "Profil → Paramètres : nouveau bouton appareil photo sur l'avatar permettant d'uploader une image (JPG, PNG, WebP — max 2 Mo)",
+      "L'avatar est affiché sur la page Profil et dans les Paramètres",
+      "Backend : nouvelle action upload_avatar dans auth-login (gestion automatique du remplacement de l'ancien avatar)",
+      "Base de données : ajout du champ avatar_url sur les utilisateurs et création du bucket public 'avatars'",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/[timestamp]_add_user_avatars.sql",
+      ],
+      modified: [
+        "src/components/SettingsPage.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/hooks/useAuth.tsx",
+        "supabase/functions/auth-login/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.26.0",
     date: "2026-04-25",
     title: "Modification du pseudo depuis les paramètres",
