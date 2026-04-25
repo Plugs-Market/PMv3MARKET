@@ -1147,6 +1147,7 @@ export type Database = {
       site_settings: {
         Row: {
           banner_url: string | null
+          banner_videos: string[]
           chat_enabled: boolean
           default_view_mode: string
           id: number
@@ -1157,6 +1158,7 @@ export type Database = {
         }
         Insert: {
           banner_url?: string | null
+          banner_videos?: string[]
           chat_enabled?: boolean
           default_view_mode?: string
           id?: number
@@ -1167,6 +1169,7 @@ export type Database = {
         }
         Update: {
           banner_url?: string | null
+          banner_videos?: string[]
           chat_enabled?: boolean
           default_view_mode?: string
           id?: number
