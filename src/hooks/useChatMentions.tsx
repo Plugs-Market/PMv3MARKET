@@ -75,24 +75,31 @@ export const useChatMentions = () => {
     }
   }, [user?.id, user?.username]);
 
-  // Reset counter when user visits /chat
+  const onChatPage = location.pathname === "/chat";
+
+  // While on /chat: continuously suppress badge and update lastSeen
   useEffect(() => {
-    if (location.pathname === "/chat") {
+    if (!onChatPage) return;
+    setLastSeenNow();
+    setCount(0);
+    // Keep lastSeen fresh so any incoming message stays "seen"
+    const interval = setInterval(() => {
       setLastSeenNow();
       setCount(0);
-    }
-  }, [location.pathname]);
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [onChatPage]);
 
-  // Initial + poll
+  // Initial + poll (skip when on chat page)
   useEffect(() => {
-    if (!user?.id) {
-      setCount(0);
+    if (!user?.id || onChatPage) {
+      if (!user?.id) setCount(0);
       return;
     }
     fetchCount();
     const interval = setInterval(fetchCount, POLL_INTERVAL);
     return () => clearInterval(interval);
-  }, [user?.id, fetchCount]);
+  }, [user?.id, fetchCount, onChatPage]);
 
   // Realtime: refetch on new messages (skip when on chat page)
   useEffect(() => {
@@ -103,8 +110,9 @@ export const useChatMentions = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
         () => {
-          if (location.pathname === "/chat") {
+          if (onChatPage) {
             setLastSeenNow();
+            setCount(0);
             return;
           }
           fetchCount();
@@ -114,7 +122,7 @@ export const useChatMentions = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id, fetchCount, location.pathname]);
+  }, [user?.id, fetchCount, onChatPage]);
 
   return count;
 };
