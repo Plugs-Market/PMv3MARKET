@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,9 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const [showUsernamePass, setShowUsernamePass] = useState(false);
   const [usernameLoading, setUsernameLoading] = useState(false);
 
+  // Avatar
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   if (!user) return null;
 
   const initials = user.username.slice(0, 2).toUpperCase();
@@ -99,6 +102,43 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
     }
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Image trop volumineuse (max 2 Mo)"); return; }
+
+    setAvatarLoading(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const formData = new FormData();
+    formData.append("session_token", token || "");
+    formData.append("avatar", file);
+
+    try {
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth-login`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+        body: formData,
+      });
+      const data = await res.json();
+      if (data?.success) {
+        const updated = { ...user, avatar_url: data.avatar_url };
+        localStorage.setItem("plugs_market_user", JSON.stringify(updated));
+        toast.success("Avatar mis à jour");
+        window.location.reload();
+      } else {
+        toast.error(data?.error || "Erreur lors de l'upload");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    }
+    setAvatarLoading(false);
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -109,11 +149,29 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
       </div>
 
       <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-card card-neon-border mb-6">
-        <Avatar className="h-20 w-20 ring-2 ring-primary/30">
-          <AvatarFallback className="bg-primary/20 text-primary font-display text-xl font-bold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
+        <div className="relative">
+          <Avatar className="h-20 w-20 ring-2 ring-primary/30">
+            {user.avatar_url && <AvatarImage src={user.avatar_url} alt={user.username} />}
+            <AvatarFallback className="bg-primary/20 text-primary font-display text-xl font-bold">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={avatarLoading}
+            className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:opacity-90 transition-opacity"
+            aria-label="Modifier l'avatar"
+          >
+            {avatarLoading ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handleAvatarUpload}
+          />
+        </div>
         <p className="text-foreground font-semibold text-lg">{user.username}</p>
         <span className="px-3 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide">
           {user.grade || "membre"}
