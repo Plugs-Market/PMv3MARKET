@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const CACHE_KEY = "site_settings_cache";
@@ -7,6 +7,7 @@ interface SiteSettings {
   site_title: string;
   site_slogan: string;
   banner_url: string | null;
+  banner_videos?: string[] | null;
   pwa_icon_url?: string | null;
 }
 
@@ -15,7 +16,7 @@ const getCached = (): SiteSettings => {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null };
+  return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null, banner_videos: [] };
 };
 
 const HeroBanner = () => {
@@ -23,6 +24,9 @@ const HeroBanner = () => {
   const [title, setTitle] = useState(cached.site_title);
   const [slogan, setSlogan] = useState(cached.site_slogan);
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
+  const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
+  const [videoIdx, setVideoIdx] = useState(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
@@ -31,23 +35,56 @@ const HeroBanner = () => {
           site_title: data.settings.site_title || "PLUGS MARKET v2",
           site_slogan: data.settings.site_slogan || "DEMO TESTING APP",
           banner_url: data.settings.banner_url || null,
+          banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
           pwa_icon_url: data.settings.pwa_icon_url || null,
         };
         setTitle(s.site_title);
         setSlogan(s.site_slogan);
         setBannerUrl(s.banner_url);
-        localStorage.setItem(CACHE_KEY, JSON.stringify(s));
+        setVideos(s.banner_videos || []);
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
       }
     });
   }, []);
 
+  // Reset index when videos change
+  useEffect(() => {
+    setVideoIdx(0);
+  }, [videos.join("|")]);
+
+  const hasVideo = videos.length > 0;
+  const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
+
+  const handleVideoEnded = () => {
+    if (videos.length > 1) {
+      setVideoIdx((i) => (i + 1) % videos.length);
+    } else if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current.play().catch(() => {});
+    }
+  };
+
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
-      style={bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      style={!hasVideo && bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
-      {bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
-      {!bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />}
+      {hasVideo && currentVideo && (
+        <video
+          ref={videoRef}
+          key={currentVideo}
+          src={currentVideo}
+          autoPlay
+          muted
+          playsInline
+          loop={videos.length === 1}
+          onEnded={handleVideoEnded}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      )}
+      {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
+      {!hasVideo && bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
+      {!hasVideo && !bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />}
       <h1
         className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-wider neon-text relative z-10"
         style={{
