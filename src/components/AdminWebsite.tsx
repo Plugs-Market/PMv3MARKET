@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,13 +36,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
+  const [bannerVideos, setBannerVideos] = useState<string[]>([]);
   const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [removingVideo, setRemovingVideo] = useState<string | null>(null);
   const [uploadingPwaIcon, setUploadingPwaIcon] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const pwaIconInputRef = useRef<HTMLInputElement>(null);
 
   // Social links state
@@ -66,6 +70,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setSiteTitle(data.settings.site_title || "");
         setSiteSlogan(data.settings.site_slogan || "");
         setBannerUrl(data.settings.banner_url || "");
+        setBannerVideos(Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : []);
         setPwaIconUrl(data.settings.pwa_icon_url || "");
         setDefaultViewMode(data.settings.default_view_mode || "list");
       }
@@ -143,6 +148,48 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur réseau"); }
     finally { setUploading(false); }
+  };
+
+  const handleVideoUpload = async (file: File) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const allowed = ["video/mp4", "video/webm", "video/quicktime"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (MP4, WebM, MOV)"); return; }
+    if (file.size > 50 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 50 Mo)"); return; }
+
+    setUploadingVideo(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_banner_video");
+      formData.append("session_token", sessionToken);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/admin-website`,
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
+      );
+      const data = await res.json();
+      if (data.success) {
+        setBannerVideos(data.banner_videos || []);
+        toast.success("Vidéo ajoutée !");
+      } else toast.error(data.error || "Erreur d'upload");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingVideo(false); }
+  };
+
+  const handleRemoveVideo = async (url: string) => {
+    if (!sessionToken) return;
+    setRemovingVideo(url);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "remove_banner_video", session_token: sessionToken, video_url: url },
+      });
+      if (!error && data?.success) {
+        setBannerVideos(data.banner_videos || []);
+        toast.success("Vidéo supprimée");
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setRemovingVideo(null); }
   };
 
   const handleSave = async () => {
@@ -361,6 +408,45 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground">Laisser vide pour un fond uni. Formats : JPG, PNG, WebP.</p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Film size={16} className="text-primary" />
+                Vidéos d'arrière-plan
+              </h3>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Ajoutez une ou plusieurs vidéos qui défileront en boucle dans l'en-tête. Si plusieurs vidéos sont présentes, elles s'enchaîneront automatiquement. Les vidéos prennent le pas sur l'image de bannière.
+              </p>
+
+              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) handleVideoUpload(file); e.target.value = ""; }} />
+
+              {bannerVideos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {bannerVideos.map((url) => (
+                    <div key={url} className="relative rounded-lg overflow-hidden border border-border bg-black">
+                      <video src={url} className="w-full h-24 object-cover" muted playsInline preload="metadata" />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVideo(url)}
+                        disabled={removingVideo === url}
+                        className="absolute top-1 right-1 h-7 w-7 rounded-md bg-black/70 hover:bg-destructive text-white flex items-center justify-center disabled:opacity-50"
+                        title="Supprimer"
+                      >
+                        {removingVideo === url ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
+                className="w-full h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
+                  <><Upload size={18} /><span className="text-xs">Ajouter une vidéo</span><span className="text-[10px]">MP4, WebM, MOV · Max 50 Mo</span></>
+                )}
+              </button>
             </div>
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
