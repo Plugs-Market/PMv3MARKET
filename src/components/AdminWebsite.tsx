@@ -36,13 +36,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
+  const [bannerVideos, setBannerVideos] = useState<string[]>([]);
   const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [removingVideo, setRemovingVideo] = useState<string | null>(null);
   const [uploadingPwaIcon, setUploadingPwaIcon] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const pwaIconInputRef = useRef<HTMLInputElement>(null);
 
   // Social links state
