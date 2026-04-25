@@ -40,6 +40,9 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   const [showUsernamePass, setShowUsernamePass] = useState(false);
   const [usernameLoading, setUsernameLoading] = useState(false);
 
+  // Avatar
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   if (!user) return null;
 
   const initials = user.username.slice(0, 2).toUpperCase();
