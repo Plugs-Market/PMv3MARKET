@@ -150,6 +150,48 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploading(false); }
   };
 
+  const handleVideoUpload = async (file: File) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const allowed = ["video/mp4", "video/webm", "video/quicktime"];
+    if (!allowed.includes(file.type)) { toast.error("Format non supporté (MP4, WebM, MOV)"); return; }
+    if (file.size > 50 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 50 Mo)"); return; }
+
+    setUploadingVideo(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_banner_video");
+      formData.append("session_token", sessionToken);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/admin-website`,
+        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
+      );
+      const data = await res.json();
+      if (data.success) {
+        setBannerVideos(data.banner_videos || []);
+        toast.success("Vidéo ajoutée !");
+      } else toast.error(data.error || "Erreur d'upload");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setUploadingVideo(false); }
+  };
+
+  const handleRemoveVideo = async (url: string) => {
+    if (!sessionToken) return;
+    setRemovingVideo(url);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "remove_banner_video", session_token: sessionToken, video_url: url },
+      });
+      if (!error && data?.success) {
+        setBannerVideos(data.banner_videos || []);
+        toast.success("Vidéo supprimée");
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setRemovingVideo(null); }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
