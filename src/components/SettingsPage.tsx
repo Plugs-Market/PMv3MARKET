@@ -98,6 +98,8 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
       toast.error(result.error || "Erreur lors de la modification");
     }
   };
+
+  return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
@@ -122,6 +124,23 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
           Informations du compte
         </h3>
+
+        {/* Username row with edit button */}
+        <div className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border">
+          <User className="text-primary shrink-0" size={20} />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground">Nom d'utilisateur</p>
+            <p className="text-foreground font-medium truncate">{user.username}</p>
+          </div>
+          <button
+            onClick={() => { setNewUsername(""); setUsernameSeed(""); setUsernamePassword(""); setShowUsernameDialog(true); }}
+            className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary hover:bg-primary/20 transition-colors shrink-0"
+            aria-label="Modifier le pseudo"
+          >
+            <Pencil size={14} />
+          </button>
+        </div>
+
         {infoItems.map(({ icon: Icon, label, value }) => (
           <div
             key={label}
