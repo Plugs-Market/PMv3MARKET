@@ -14,8 +14,7 @@ import AllReviews from "@/components/AllReviews";
 import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
-
-
+import { supabase } from "@/integrations/supabase/client";
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
