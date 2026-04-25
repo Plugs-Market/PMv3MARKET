@@ -78,7 +78,26 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
     }
   };
 
-  return (
+  const handleChangeUsername = async () => {
+    if (!usernameSeed.trim()) { toast.error("Veuillez entrer votre phrase de récupération"); return; }
+    if (!usernamePassword.trim()) { toast.error("Veuillez entrer votre mot de passe actuel"); return; }
+    if (!newUsername.trim() || newUsername.trim().length < 3) { toast.error("Le pseudo doit contenir au moins 3 caractères"); return; }
+    if (newUsername.trim().toLowerCase() === user.username.toLowerCase()) { toast.error("C'est déjà votre pseudo actuel"); return; }
+    setUsernameLoading(true);
+    const result = await recover(usernameSeed, usernamePassword, newUsername.trim());
+    setUsernameLoading(false);
+    if (result.success) {
+      toast.success("Pseudo modifié avec succès. Veuillez vous reconnecter.");
+      setNewUsername(""); setUsernameSeed(""); setUsernamePassword("");
+      setShowUsernameDialog(false);
+      // Sessions invalidated by backend → force re-login
+      localStorage.removeItem("plugs_market_token");
+      localStorage.removeItem("plugs_market_user");
+      setTimeout(() => window.location.reload(), 800);
+    } else {
+      toast.error(result.error || "Erreur lors de la modification");
+    }
+  };
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
