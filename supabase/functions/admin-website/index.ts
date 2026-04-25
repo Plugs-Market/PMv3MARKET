@@ -119,6 +119,32 @@ Deno.serve(async (req) => {
         return json({ success: true, pwa_icon_url: publicUrl });
       }
 
+      if (action === "upload_banner_video") {
+        const allowedVideo = ["video/mp4", "video/webm", "video/quicktime"];
+        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté (MP4, WebM, MOV)" }, 400);
+        if (file.size > 50 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 50 Mo)" }, 400);
+
+        const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
+        const fileName = `banner_video_${Date.now()}.${ext}`;
+
+        const arrayBuffer = await file.arrayBuffer();
+        const { error: uploadError } = await supabase.storage
+          .from("site-banner-videos")
+          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+
+        if (uploadError) return json({ success: false, error: uploadError.message }, 500);
+
+        const { data: urlData } = supabase.storage.from("site-banner-videos").getPublicUrl(fileName);
+        const publicUrl = urlData.publicUrl;
+
+        const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
+        const currentVideos: string[] = (current as any)?.banner_videos || [];
+        const next = [...currentVideos, publicUrl];
+        await supabase.from("site_settings").update({ banner_videos: next, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        return json({ success: true, video_url: publicUrl, banner_videos: next });
+      }
+
       if (action === "upload_social_icon") {
         if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (max 2 Mo)" }, 400);
 
