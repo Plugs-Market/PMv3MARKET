@@ -21,6 +21,17 @@ interface ChatMessage {
 }
 
 const CACHE_KEY = "site_settings_cache";
+const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
+
+const markMessagesAsSeen = (messages: ChatMessage[]) => {
+  const latestSeenAt = messages.reduce((latest, message) => {
+    const timestamp = new Date(message.created_at).getTime();
+    return Number.isFinite(timestamp) ? Math.max(latest, timestamp) : latest;
+  }, Date.now());
+
+  const currentSeenAt = parseInt(localStorage.getItem(CHAT_LAST_SEEN_KEY) || "0", 10) || 0;
+  localStorage.setItem(CHAT_LAST_SEEN_KEY, String(Math.max(currentSeenAt, latestSeenAt, Date.now())));
+};
 
 /* ── Voice player component ── */
 const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
@@ -133,7 +144,10 @@ const GroupChatPage = () => {
           : Promise.resolve({ data: { success: true, messages: [] } }),
         supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
       ]);
-      if (msgRes.data?.success) setMessages(msgRes.data.messages);
+      if (msgRes.data?.success) {
+        setMessages(msgRes.data.messages);
+        markMessagesAsSeen(msgRes.data.messages);
+      }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
       scrollToBottom();
@@ -157,6 +171,7 @@ const GroupChatPage = () => {
             const newMsg = data.messages[data.messages.length - 1];
             setMessages((prev) => {
               if (prev.some((m) => m.id === newMsg.id)) return prev;
+              markMessagesAsSeen([...prev, newMsg]);
               return [...prev, newMsg];
             });
             scrollToBottom();
