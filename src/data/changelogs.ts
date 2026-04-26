@@ -19,6 +19,16 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.6",
+    date: "2026-04-26",
+    title: "Sécurité : suppression de l'upload public sur chat-images",
+    changes: [
+      "Suppression de la policy RLS 'Service role uploads chat images' qui autorisait n'importe qui (rôle public/anon) à uploader dans le bucket chat-images",
+      "Les uploads d'images du tchat continuent de fonctionner via l'edge function group-chat (clé de service, qui contourne RLS)",
+    ],
+    files: {},
+  },
+  {
     version: "2.29.5",
     date: "2026-04-26",
     title: "Résilience : retry automatique sur admin-shop",
