@@ -113,7 +113,7 @@ const Index = () => {
     }
 
     return result;
-  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy]);
+  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
