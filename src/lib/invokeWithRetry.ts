@@ -27,11 +27,11 @@ const isTransientError = (err: unknown): boolean => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function invokeWithRetry<T = unknown>(
+export async function invokeWithRetry<T = any>(
   functionName: string,
   options?: Parameters<typeof supabase.functions.invoke>[1],
   { retries = 2, baseDelayMs = 400 }: { retries?: number; baseDelayMs?: number } = {},
-): Promise<{ data: T | null; error: any }> {
+): Promise<{ data: T; error: any }> {
   let lastError: any = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
