@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 
 export interface DBCategory {
   id: string;
@@ -155,9 +156,9 @@ export function useShopData() {
     if (!skipCache) setLoading(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("admin-shop", {
+      const { data, error } = await invokeWithRetry("admin-shop", {
         body: { action: "get_public_shop_data" },
-      });
+      }, { retries: 3, baseDelayMs: 500 });
       if (error || !data?.success) throw new Error(error?.message || data?.error || "fetch failed");
 
       const transformed = transformData(data);
