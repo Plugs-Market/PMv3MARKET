@@ -33,6 +33,7 @@ const Index = () => {
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
     // Only respect user choice if they explicitly toggled it
     const userExplicit = localStorage.getItem("product_view_mode_user_set");
