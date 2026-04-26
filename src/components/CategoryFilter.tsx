@@ -48,7 +48,7 @@ const CategoryFilter = ({
   const activeCategory = categories.find((c) => c.id === selectedCategoryId);
 
   return (
-    <div className="px-4 py-1 flex gap-2">
+    <div className="px-4 pt-1 pb-2 flex gap-2">
       <Pill
         value={selectedCategoryId}
         onChange={(v) => {
