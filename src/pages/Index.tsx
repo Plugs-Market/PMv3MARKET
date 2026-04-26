@@ -153,7 +153,7 @@ const Index = () => {
         ) : (
           <>
             <div className="px-4 mb-[25px]">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mt-4 mb-1">
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
                   Produits
                 </h2>
