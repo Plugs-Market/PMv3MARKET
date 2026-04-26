@@ -68,6 +68,8 @@
     -moz-user-select: none;
     -ms-user-select: none;
     user-select: none;
+    /* Réserve un espace global en bas pour la navbar flottante (h-24 = 96px) + safe-area iOS */
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 
   h1, h2, h3, h4, h5, h6 {
