@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.4",
+    date: "2026-04-26",
+    title: "Sécurité : interdiction du listing des buckets publics",
+    changes: [
+      "Suppression des règles RLS de SELECT trop permissives sur storage.objects pour les buckets publics (avatars, chat-images, product-images, site-banners, site-banner-videos, telegram-images)",
+      "Les fichiers restent accessibles via leur URL publique directe, mais l'énumération du contenu des buckets depuis le client n'est plus possible",
+      "Les opérations admin (upload/listing/suppression) continuent de fonctionner via les edge functions avec la clé de service",
+    ],
+    files: {
+      modified: ["src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.29.3",
     date: "2026-04-26",
     title: "Résilience aux erreurs 503 transitoires (cart-api)",
