@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.1",
+    date: "2026-04-26",
+    title: "Correction notification persistante du tchat",
+    changes: [
+      "Correction du badge de notification du tchat qui restait affiché même après consultation des messages",
+      "Les messages sont désormais marqués comme vus dès leur affichage sur la page de tchat (sans nécessiter de réponse)",
+      "Synchronisation immédiate du timestamp de lecture lors de la réception d'un nouveau message en temps réel si l'utilisateur est déjà sur la page",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.29.0",
     date: "2026-04-26",
     title: "Recherche rapide & réorganisation page d'accueil",
