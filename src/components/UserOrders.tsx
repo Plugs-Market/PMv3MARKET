@@ -51,7 +51,7 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
       const token = localStorage.getItem("plugs_market_token");
       if (!token) return;
       try {
-        const { data, error } = await supabase.functions.invoke("cart-api", {
+        const { data, error } = await invokeWithRetry("cart-api", {
           body: { action: "my_orders", token },
         });
         if (!error && data?.success) {

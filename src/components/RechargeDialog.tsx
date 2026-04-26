@@ -92,7 +92,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const createPcsRecharge = async (amount: number) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: { action: "pcs_recharge", token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {

@@ -116,7 +116,7 @@ const CartPage = () => {
     setValidatingCoupon(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
       });
       if (error || !data?.success) {
@@ -163,7 +163,7 @@ const CartPage = () => {
         shippingInfo[field.label] = (formValues[field.id] || "").trim();
       }
 
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: {
           action: "checkout",
           token,
