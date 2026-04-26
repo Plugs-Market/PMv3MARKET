@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.0",
+    date: "2026-04-26",
+    title: "Recherche rapide & réorganisation page d'accueil",
+    changes: [
+      "Ajout d'une barre de recherche rapide de produits sur la page d'accueil (filtre par nom et description, avec bouton pour effacer)",
+      "Réorganisation : les filtres de catégorie sont désormais affichés sous le titre 'Produits' et au-dessus de l'input de recherche",
+      "Ajustements d'espacement : marge ajoutée au-dessus du titre 'Produits', padding réduit entre le titre et les filtres, légère marge entre les filtres et la barre de recherche",
+    ],
+    files: {
+      modified: [
+        "src/pages/Index.tsx",
+        "src/components/CategoryFilter.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.28.1",
     date: "2026-04-25",
     title: "Fix persistance badge tchat après refresh",
