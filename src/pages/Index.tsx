@@ -206,6 +206,24 @@ const Index = () => {
                 </div>
               </div>
 
+              <div className="-mx-4">
+                <CategoryFilter
+                  categories={categories}
+                  selectedCategoryId={effectiveCategoryId}
+                  selectedSubcategoryId={selectedSubcategoryId}
+                  onCategoryChange={(id) => {
+                    if (!id) {
+                      setSelectedCategoryId("");
+                      setSelectedSubcategoryId("");
+                      return;
+                    }
+                    setSelectedCategoryId(id);
+                    setSelectedSubcategoryId("");
+                  }}
+                  onSubcategoryChange={setSelectedSubcategoryId}
+                />
+              </div>
+
               <div className="relative mb-4">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 <input
