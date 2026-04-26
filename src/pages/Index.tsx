@@ -152,22 +152,6 @@ const Index = () => {
           />
         ) : (
           <>
-            <CategoryFilter
-              categories={categories}
-              selectedCategoryId={effectiveCategoryId}
-              selectedSubcategoryId={selectedSubcategoryId}
-              onCategoryChange={(id) => {
-                if (!id) {
-                  setSelectedCategoryId("");
-                  setSelectedSubcategoryId("");
-                  return;
-                }
-                setSelectedCategoryId(id);
-                setSelectedSubcategoryId("");
-              }}
-              onSubcategoryChange={setSelectedSubcategoryId}
-            />
-
             <div className="px-4 mb-[25px]">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
