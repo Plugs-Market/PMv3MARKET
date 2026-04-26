@@ -19,6 +19,18 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.5",
+    date: "2026-04-26",
+    title: "Résilience : retry automatique sur admin-shop",
+    changes: [
+      "Le chargement initial du catalogue (useShopData) utilise désormais invokeWithRetry avec 3 tentatives et backoff exponentiel",
+      "Évite les écrans blancs lors des erreurs 503 transitoires (cold start) de l'edge function admin-shop",
+    ],
+    files: {
+      modified: ["src/hooks/useShopData.ts"],
+    },
+  },
+  {
     version: "2.29.4",
     date: "2026-04-26",
     title: "Sécurité : interdiction du listing des buckets publics",
