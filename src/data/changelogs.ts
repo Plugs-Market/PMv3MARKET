@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.2",
+    date: "2026-04-26",
+    title: "Espace global réservé sous la navbar flottante",
+    changes: [
+      "Ajout d'un padding-bottom global sur le body pour empêcher tout bouton ou contenu d'être masqué par la navbar flottante en bas de page",
+      "Prise en compte de la safe-area iOS (env(safe-area-inset-bottom)) pour les appareils à encoche",
+      "Correctif applicable à l'ensemble du site (pas uniquement à un bouton spécifique)",
+    ],
+    files: {
+      modified: [
+        "src/index.css",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.29.1",
     date: "2026-04-26",
     title: "Correction notification persistante du tchat",
