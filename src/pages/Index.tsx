@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { LayoutGrid, List, ShoppingCart } from "lucide-react";
+import { LayoutGrid, List, ShoppingCart, Search, X } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryFilter";
@@ -33,6 +33,7 @@ const Index = () => {
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
     // Only respect user choice if they explicitly toggled it
     const userExplicit = localStorage.getItem("product_view_mode_user_set");
@@ -90,10 +91,16 @@ const Index = () => {
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
   const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     let result = products
       .filter((p) => {
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
+        if (q) {
+          const inName = p.name.toLowerCase().includes(q);
+          const inDesc = (p.description || "").toLowerCase().includes(q);
+          if (!inName && !inDesc) return false;
+        }
         return true;
       });
 
@@ -106,7 +113,7 @@ const Index = () => {
     }
 
     return result;
-  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy]);
+  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
@@ -162,6 +169,26 @@ const Index = () => {
             />
 
             <div className="px-4 mb-[25px]">
+              <div className="relative mb-4">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  inputMode="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher un produit..."
+                  className="w-full h-10 pl-9 pr-9 rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground"
+                    aria-label="Effacer la recherche"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
                   Produits
