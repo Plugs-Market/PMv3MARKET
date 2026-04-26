@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.3",
+    date: "2026-04-26",
+    title: "Résilience aux erreurs 503 transitoires (cart-api)",
+    changes: [
+      "Ajout d'un wrapper invokeWithRetry avec retry automatique et backoff exponentiel sur les erreurs transitoires (503, timeout, network)",
+      "Application du wrapper à tous les appels de l'edge function cart-api (panier, commandes, recharge) pour éviter les écrans blancs lors des cold starts",
+    ],
+    files: {
+      created: ["src/lib/invokeWithRetry.ts"],
+      modified: [
+        "src/hooks/useCart.tsx",
+        "src/pages/CartPage.tsx",
+        "src/components/CartDrawer.tsx",
+        "src/components/RechargeDialog.tsx",
+        "src/components/UserOrders.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.29.2",
     date: "2026-04-26",
     title: "Espace global réservé sous la navbar flottante",

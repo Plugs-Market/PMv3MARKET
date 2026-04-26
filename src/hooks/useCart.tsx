@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { useAuth } from "@/hooks/useAuth";
 
 export interface CartItem {
@@ -59,7 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       let data: any = null;
       let lastError: any = null;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const res = await supabase.functions.invoke("cart-api", {
+        const res = await invokeWithRetry("cart-api", {
           body: { action: "get_cart", token: getToken() },
         });
         if (!res.error && res.data?.success) {
@@ -98,7 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // Optimistic count update
       setCount((c) => c + 1);
 
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: { action: "add_to_cart", token: getToken(), ...params },
       });
       if (error || !data?.success) {
@@ -119,7 +120,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setItems((prev) => prev.filter((i) => i.id !== itemId));
       setCount((c) => Math.max(0, c - 1));
 
-      await supabase.functions.invoke("cart-api", {
+      await invokeWithRetry("cart-api", {
         body: { action: "remove_from_cart", token: getToken(), item_id: itemId },
       });
       // Sync in background
@@ -133,7 +134,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // Optimistic update
       setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, quantity } : i));
 
-      await supabase.functions.invoke("cart-api", {
+      await invokeWithRetry("cart-api", {
         body: { action: "update_quantity", token: getToken(), item_id: itemId, quantity },
       });
       refreshCart();
@@ -144,7 +145,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCart = useCallback(async () => {
     setItems([]);
     setCount(0);
-    await supabase.functions.invoke("cart-api", {
+    await invokeWithRetry("cart-api", {
       body: { action: "clear_cart", token: getToken() },
     });
   }, []);

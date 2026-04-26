@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
@@ -92,7 +93,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const createPcsRecharge = async (amount: number) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: { action: "pcs_recharge", token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {

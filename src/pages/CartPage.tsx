@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,7 +117,7 @@ const CartPage = () => {
     setValidatingCoupon(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
       });
       if (error || !data?.success) {
@@ -163,7 +164,7 @@ const CartPage = () => {
         shippingInfo[field.label] = (formValues[field.id] || "").trim();
       }
 
-      const { data, error } = await supabase.functions.invoke("cart-api", {
+      const { data, error } = await invokeWithRetry("cart-api", {
         body: {
           action: "checkout",
           token,
