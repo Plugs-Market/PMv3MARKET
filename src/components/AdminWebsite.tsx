@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette } from "lucide-react";
+import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ interface AdminWebsiteProps {
   onBack: () => void;
   onNavigate?: (tab: string) => void;}
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme";
 
 interface SocialLink {
   id?: string;
@@ -311,6 +312,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
 
   const websiteWidgets: WidgetItem[] = [
     { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => setActiveSection("site") },
+    { id: "theme", label: "Thème & couleurs", description: "Personnaliser les couleurs du site", icon: Palette, onClick: () => setActiveSection("theme") },
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => setActiveSection("social") },
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => setActiveSection("pwa") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => setActiveSection("faq") },
@@ -342,6 +344,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         <Globe className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">
           {activeSection === "site" && "Site"}
+          {activeSection === "theme" && "Thème & couleurs"}
           {activeSection === "social" && "Liens sociaux"}
           {activeSection === "pwa" && "Application"}
           {activeSection === "faq" && "Infos & FAQ"}
@@ -638,6 +641,8 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
             )}
           </div>
         </div>
+      ) : activeSection === "theme" ? (
+        <AdminTheme />
       ) : (
         <AdminFAQ onBack={goBackToHome} embedded />
       )}
