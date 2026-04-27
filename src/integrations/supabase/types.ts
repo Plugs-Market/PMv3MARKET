@@ -1632,6 +1632,60 @@ export type Database = {
         }
         Relationships: []
       }
+      theme_settings: {
+        Row: {
+          accent: string
+          background: string
+          border: string
+          foreground: string
+          glow_blue: string
+          glow_violet: string
+          gradient_from: string
+          gradient_to: string
+          id: number
+          muted: string
+          muted_foreground: string
+          primary_color: string
+          primary_foreground: string
+          secondary: string
+          updated_at: string
+        }
+        Insert: {
+          accent?: string
+          background?: string
+          border?: string
+          foreground?: string
+          glow_blue?: string
+          glow_violet?: string
+          gradient_from?: string
+          gradient_to?: string
+          id?: number
+          muted?: string
+          muted_foreground?: string
+          primary_color?: string
+          primary_foreground?: string
+          secondary?: string
+          updated_at?: string
+        }
+        Update: {
+          accent?: string
+          background?: string
+          border?: string
+          foreground?: string
+          glow_blue?: string
+          glow_violet?: string
+          gradient_from?: string
+          gradient_to?: string
+          id?: number
+          muted?: string
+          muted_foreground?: string
+          primary_color?: string
+          primary_foreground?: string
+          secondary?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ticket_messages: {
         Row: {
           created_at: string
