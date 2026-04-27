@@ -22,6 +22,9 @@ interface ChatMessage {
 
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
+const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
+const INITIAL_LIMIT = 100;
+const PAGE_SIZE = 50;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
@@ -32,6 +35,22 @@ const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const currentSeenAt = parseInt(localStorage.getItem(CHAT_LAST_SEEN_KEY) || "0", 10) || 0;
   localStorage.setItem(CHAT_LAST_SEEN_KEY, String(Math.max(currentSeenAt, latestSeenAt, Date.now())));
 };
+
+const readCachedMessages = (): ChatMessage[] => {
+  try {
+    const raw = sessionStorage.getItem(CHAT_MESSAGES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(-INITIAL_LIMIT) : [];
+  } catch { return []; }
+};
+
+const writeCachedMessages = (msgs: ChatMessage[]) => {
+  try {
+    sessionStorage.setItem(CHAT_MESSAGES_CACHE_KEY, JSON.stringify(msgs.slice(-INITIAL_LIMIT)));
+  } catch { /* ignore quota */ }
+};
+
 
 /* ── Voice player component ── */
 const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
