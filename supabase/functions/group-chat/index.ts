@@ -268,30 +268,38 @@ Deno.serve(async (req) => {
     if (action === "get_messages") {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
-
-      // Rate limit reads too
-      const readAllowed = await checkRateLimit(supabase, `chat_read:${user.id}`, 60, 1);
-      if (!readAllowed) return json({ success: false, error: "Trop de requêtes, réessayez dans un instant" }, 429, cors);
 
       const rawLimit = body.limit;
       const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
       const before = body.before;
-
-      let query = supabase.from("group_messages").select("*").order("created_at", { ascending: false }).limit(limit);
-      if (before !== undefined && before !== null) {
-        if (!isValidISODate(before)) return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
-        query = query.lt("created_at", before as string);
+      if (before !== undefined && before !== null && !isValidISODate(before)) {
+        return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
       }
 
-      const { data: messages, error } = await query;
-      if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
+      // Auth + messages query in PARALLEL — auth gates the response but messages query starts immediately
+      const authPromise = authenticateUser(supabase, sessionToken);
 
+      let msgQuery = supabase
+        .from("group_messages")
+        .select("id, user_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (before) msgQuery = msgQuery.lt("created_at", before as string);
+
+      const [user, msgRes] = await Promise.all([authPromise, msgQuery]);
+      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      if (msgRes.error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
+
+      // Rate limit fire-and-forget (non-blocking) — won't block the response
+      checkRateLimit(supabase, `chat_read:${user.id}`, 60, 1).catch(() => {});
+
+      const messages = msgRes.data || [];
       const decrypted = await Promise.all(
-        (messages || []).map(async (m: any) => ({
-          id: m.id, user_id: m.user_id, username: await decrypt(m.encrypted_username),
-          content: await decrypt(m.encrypted_content), message_type: m.message_type, created_at: m.created_at,
+        messages.map(async (m: any) => ({
+          id: m.id, user_id: m.user_id,
+          username: await decrypt(m.encrypted_username),
+          content: await decrypt(m.encrypted_content),
+          message_type: m.message_type, created_at: m.created_at,
           reply_to_id: m.reply_to_id || null,
           reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
           reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
@@ -299,6 +307,7 @@ Deno.serve(async (req) => {
       );
       return json({ success: true, messages: decrypted.reverse() }, 200, cors);
     }
+
 
     if (action === "send_message") {
       const sessionToken = body.session_token;
