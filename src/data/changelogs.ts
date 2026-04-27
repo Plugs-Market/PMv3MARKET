@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.9",
+    date: "2026-04-27",
+    title: "Tchat : chargement plus rapide + scroll bas instantané + pagination infinie",
+    changes: [
+      "Cache sessionStorage des 100 derniers messages : affichage immédiat à l'ouverture, sans attendre le réseau",
+      "Atterrissage direct sur le dernier message reçu (scroll instantané, plus de défilement smooth au chargement)",
+      "Pagination infinie vers le haut : remontée près du sommet → chargement automatique des 50 messages plus anciens (préservation de la position visible)",
+      "Charge initiale limitée à 100 messages côté front (paramètre INITIAL_LIMIT)",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.29.8",
     date: "2026-04-27",
     title: "Performance : chargement images & vidéo header optimisé",
