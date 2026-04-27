@@ -22,6 +22,9 @@ interface ChatMessage {
 
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
+const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
+const INITIAL_LIMIT = 100;
+const PAGE_SIZE = 50;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
@@ -32,6 +35,22 @@ const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const currentSeenAt = parseInt(localStorage.getItem(CHAT_LAST_SEEN_KEY) || "0", 10) || 0;
   localStorage.setItem(CHAT_LAST_SEEN_KEY, String(Math.max(currentSeenAt, latestSeenAt, Date.now())));
 };
+
+const readCachedMessages = (): ChatMessage[] => {
+  try {
+    const raw = sessionStorage.getItem(CHAT_MESSAGES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(-INITIAL_LIMIT) : [];
+  } catch { return []; }
+};
+
+const writeCachedMessages = (msgs: ChatMessage[]) => {
+  try {
+    sessionStorage.setItem(CHAT_MESSAGES_CACHE_KEY, JSON.stringify(msgs.slice(-INITIAL_LIMIT)));
+  } catch { /* ignore quota */ }
+};
+
 
 /* ── Voice player component ── */
 const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
@@ -117,12 +136,18 @@ const GroupChatPage = () => {
   const chunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Pagination state (infinite scroll up)
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const scrollViewportRef = useRef<HTMLDivElement | null>(null);
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialScrolledRef = useRef(false);
 
-  const scrollToBottom = useCallback(() => {
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+  const scrollToBottom = useCallback((smooth: boolean = true) => {
+    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" }), 30);
   }, []);
 
   // Close context menu on outside click
@@ -135,25 +160,104 @@ const GroupChatPage = () => {
     }
   }, [contextMenu]);
 
+  // Hydrate from cache instantly so the user lands at the bottom right away
+  useEffect(() => {
+    const cached = readCachedMessages();
+    if (cached.length) {
+      setMessages(cached);
+      setLoading(false);
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const load = async () => {
       const token = localStorage.getItem("plugs_market_token");
       const [msgRes, statusRes] = await Promise.all([
         token
-          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", session_token: token, limit: 100 } })
+          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", session_token: token, limit: INITIAL_LIMIT } })
           : Promise.resolve({ data: { success: true, messages: [] } }),
         supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
       ]);
       if (msgRes.data?.success) {
-        setMessages(msgRes.data.messages);
-        markMessagesAsSeen(msgRes.data.messages);
+        const fresh: ChatMessage[] = msgRes.data.messages || [];
+        setMessages(fresh);
+        writeCachedMessages(fresh);
+        markMessagesAsSeen(fresh);
+        setHasMore(fresh.length >= INITIAL_LIMIT);
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
-      scrollToBottom();
+      // Initial jump to bottom: instant (not smooth) for snappy UX
+      if (!initialScrolledRef.current) {
+        initialScrolledRef.current = true;
+        requestAnimationFrame(() => {
+          bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+        });
+      }
     };
     load();
-  }, [scrollToBottom, user?.id]);
+  }, [user?.id]);
+
+  // Load older messages when scrolling near top
+  const loadOlderMessages = useCallback(async () => {
+    if (loadingMore || !hasMore || messages.length === 0) return;
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+
+    setLoadingMore(true);
+    const oldestCreatedAt = messages[0].created_at;
+    const viewport = scrollViewportRef.current;
+    const prevScrollHeight = viewport?.scrollHeight ?? 0;
+    const prevScrollTop = viewport?.scrollTop ?? 0;
+
+    try {
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: { action: "get_messages", session_token: token, limit: PAGE_SIZE, before: oldestCreatedAt },
+      });
+      if (data?.success) {
+        const older: ChatMessage[] = data.messages || [];
+        if (older.length === 0) {
+          setHasMore(false);
+        } else {
+          setMessages((prev) => {
+            const ids = new Set(prev.map((m) => m.id));
+            return [...older.filter((m) => !ids.has(m.id)), ...prev];
+          });
+          if (older.length < PAGE_SIZE) setHasMore(false);
+          // Restore scroll position so the user stays on the same visible message
+          requestAnimationFrame(() => {
+            if (viewport) {
+              const diff = viewport.scrollHeight - prevScrollHeight;
+              viewport.scrollTop = prevScrollTop + diff;
+            }
+          });
+        }
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMore, messages]);
+
+  // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
+  useEffect(() => {
+    const root = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    if (!root) return;
+    scrollViewportRef.current = root;
+    const onScroll = () => {
+      if (root.scrollTop < 80) loadOlderMessages();
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => root.removeEventListener("scroll", onScroll);
+  }, [loadOlderMessages]);
+
+  // Persist messages to cache as they change
+  useEffect(() => {
+    if (!loading && messages.length > 0) writeCachedMessages(messages);
+  }, [messages, loading]);
 
   useEffect(() => {
     const channel = supabase
