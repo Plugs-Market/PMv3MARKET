@@ -77,9 +77,11 @@ const HeroBanner = () => {
           autoPlay
           muted
           playsInline
+          preload="metadata"
           loop={videos.length === 1}
           onEnded={handleVideoEnded}
           className="absolute inset-0 w-full h-full object-cover"
+          poster={bannerUrl || undefined}
         />
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}

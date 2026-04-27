@@ -26,7 +26,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
   return (
     <div
       className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
-      style={{ animationDelay: `${index * 80}ms` }}
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <div
         className={`relative overflow-hidden cursor-pointer ${compact ? "w-full aspect-square" : "w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square"}`}
@@ -36,7 +36,10 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           <img
             src={product.image_url}
             alt={product.name}
-            loading="lazy"
+            loading={index < 4 ? "eager" : "lazy"}
+            decoding="async"
+            // @ts-ignore - fetchpriority is valid HTML attribute
+            fetchpriority={index < 2 ? "high" : "low"}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
           />
         ) : (

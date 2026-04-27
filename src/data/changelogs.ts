@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.8",
+    date: "2026-04-27",
+    title: "Performance : chargement images & vidéo header optimisé",
+    changes: [
+      "ProductCard : decoding=async + fetchpriority high pour les 2 premières images, lazy loading à partir de la 5ème",
+      "Réduction de l'animation cascade des cartes (max 8 × 40ms au lieu de N × 80ms) pour un rendu visible plus rapide",
+      "HeroBanner : preload=metadata + poster sur la vidéo pour différer le téléchargement du flux complet",
+    ],
+    files: {
+      modified: [
+        "src/components/ProductCard.tsx",
+        "src/components/HeroBanner.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.29.7",
     date: "2026-04-27",
     title: "UI : alignement uniforme des cartes produits (grid & list)",
