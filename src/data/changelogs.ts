@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.29.7",
+    date: "2026-04-27",
+    title: "UI : alignement uniforme des cartes produits (grid & list)",
+    changes: [
+      "Hauteurs réservées pour la description (min-h 28px = 2 lignes) et la zone variantes (min-h 58px = 2 lignes)",
+      "Ajout d'un spacer quand un produit n'a qu'une seule variante ou aucune (prix unique) pour éviter les décalages",
+      "Bouton 'Voir le produit' poussé en bas via mt-auto + h-full sur la carte pour aligner le bas de toutes les cartes d'une rangée",
+    ],
+    files: {
+      modified: ["src/components/ProductCard.tsx", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.29.6",
     date: "2026-04-26",
     title: "Sécurité : suppression de l'upload public sur chat-images",

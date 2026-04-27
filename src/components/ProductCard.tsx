@@ -25,7 +25,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   return (
     <div
-      className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
+      className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div
@@ -63,44 +63,43 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           );
         })()}
       </div>
-      <div className="p-3 space-y-2 flex-1 min-w-0">
+      <div className="p-3 flex flex-col flex-1 min-w-0 gap-2">
         <h3
           className="font-display font-semibold text-xs sm:text-sm text-foreground truncate cursor-pointer hover:text-primary transition-colors"
           onClick={goToProduct}
         >
           {product.name}
         </h3>
-        {product.description && (
-          <div
-            className="text-[10px] text-muted-foreground line-clamp-2"
-            dangerouslySetInnerHTML={{ __html: parseBBCode(product.description) }}
-          />
-        )}
-        {product.variants.length > 0 && (
-          <div className="space-y-1">
-            {product.variants.slice(0, 2).map((v, i) => (
-              <button key={i} onClick={goToProduct} className="w-full py-1 px-3 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors flex items-center justify-between gap-1">
-                <span className="truncate text-left">{v.label}</span>
-                <span className="shrink-0">{v.price.toFixed(2)} €</span>
-              </button>
-            ))}
-            {product.variants.length > 2 && (
-              <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
-                Voir tous les prix ({product.variants.length})
-              </button>
-            )}
-          </div>
-        )}
-        {product.variants.length === 0 && (
-          <div className="card-neon-border rounded-full px-2.5 py-1 text-center text-[10px] text-primary">
-            <span className="font-bold">{product.price.toFixed(2)} €</span>
-          </div>
-        )}
-        {product.variants.length <= 2 && (
-          <button onClick={goToProduct} className="w-full py-1 rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center">
-            Voir le produit
-          </button>
-        )}
+        <div
+          className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
+          dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
+        />
+        <div className="flex flex-col gap-1 min-h-[58px]">
+          {product.variants.length > 0 ? (
+            <>
+              {product.variants.slice(0, 2).map((v, i) => (
+                <button key={i} onClick={goToProduct} className="w-full h-[26px] px-3 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors flex items-center justify-between gap-1">
+                  <span className="truncate text-left">{v.label}</span>
+                  <span className="shrink-0">{v.price.toFixed(2)} €</span>
+                </button>
+              ))}
+              {product.variants.length === 1 && <div className="h-[26px]" aria-hidden />}
+            </>
+          ) : (
+            <>
+              <div className="card-neon-border rounded-full px-2.5 h-[26px] flex items-center justify-center text-[10px] text-primary">
+                <span className="font-bold">{product.price.toFixed(2)} €</span>
+              </div>
+              <div className="h-[26px]" aria-hidden />
+            </>
+          )}
+        </div>
+        <button
+          onClick={goToProduct}
+          className="mt-auto w-full h-[24px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
+        >
+          {product.variants.length > 2 ? `Voir tous les prix (${product.variants.length})` : "Voir le produit"}
+        </button>
       </div>
     </div>
   );
