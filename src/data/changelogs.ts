@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.30.1",
+    date: "2026-04-27",
+    title: "Sécurité : verrouillage du bucket chat-images contre les uploads directs",
+    changes: [
+      "Ajout de policies storage explicites bloquant INSERT/UPDATE/DELETE sur le bucket chat-images pour les rôles anon et authenticated",
+      "Seule l'edge function group-chat (via service_role) peut désormais écrire dans ce bucket — validation type/taille/auth déjà en place côté serveur",
+      "Aucun impact utilisateur : l'envoi d'images et de vocaux du tchat continue de fonctionner normalement",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260427_chat_images_bucket_lockdown.sql",
+      ],
+      modified: [
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.30.0",
     date: "2026-04-27",
     title: "Tchat : edge function get_messages drastiquement accélérée",
