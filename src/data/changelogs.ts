@@ -19,6 +19,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.31.0",
+    date: "2026-04-27",
+    title: "Admin : personnalisation des couleurs du thème depuis le panel",
+    changes: [
+      "Nouvelle table theme_settings (lecture publique, écriture admin uniquement) pré-remplie avec les couleurs actuelles cyan/violet de PLUGS MARKET",
+      "Nouvelle section 'Thème & couleurs' dans le panel Website avec 4 palettes prédéfinies (Cyan & Violet, Néon Cyber, Magie Noire, Océan Profond)",
+      "Color picker + champs HSL pour personnaliser : fond, texte, couleur principale, secondaire, accent, atténué, bordures, lueurs, dégradés",
+      "Aperçu en temps réel dans le panel + sauvegarde via edge function admin-website (actions get_theme / update_theme)",
+      "Application instantanée au boot via script inline dans index.html (cache localStorage) → aucun flash de couleurs au chargement",
+      "Hook useThemeSettings hydrate les valeurs depuis la DB et synchronise le cache",
+    ],
+    files: {
+      created: [
+        "src/hooks/useThemeSettings.ts",
+        "src/components/AdminTheme.tsx",
+        "supabase/migrations/<theme_settings_table>.sql",
+      ],
+      modified: [
+        "src/App.tsx",
+        "src/components/AdminWebsite.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "index.html",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.30.2",
     date: "2026-04-27",
     title: "Sécurité : verrouillage des lectures directes sur group_messages",
