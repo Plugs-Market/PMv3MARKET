@@ -7,6 +7,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { CartProvider } from "@/hooks/useCart";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { useSiteMeta } from "@/hooks/useSiteMeta";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
 import Index from "./pages/Index.tsx";
 import ProductPage from "./pages/ProductPage.tsx";
 import CartPage from "./pages/CartPage.tsx";
@@ -21,6 +22,7 @@ const queryClient = new QueryClient();
 
 const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
   useSiteMeta();
+  useThemeSettings();
   return <>{children}</>;
 };
 
