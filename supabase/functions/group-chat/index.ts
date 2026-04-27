@@ -125,17 +125,22 @@ async function authenticateUser(supabase: ReturnType<typeof createClient>, sessi
 /* ── Rate limiting ── */
 async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
   const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
-  await supabase.from("rate_limits").delete().lt("window_start", windowStart);
-  const { data: existing } = await supabase.from("rate_limits").select("id, attempts, window_start").eq("key", key).gte("window_start", windowStart).maybeSingle();
+  const { data: existing } = await supabase.from("rate_limits").select("id, attempts").eq("key", key).gte("window_start", windowStart).maybeSingle();
 
   if (existing) {
     if (existing.attempts >= maxAttempts) return false;
-    await supabase.from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id);
+    // Fire-and-forget update — we already have the count, no need to await
+    supabase.from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id).then(() => {});
     return true;
   }
-  await supabase.from("rate_limits").insert({ key, attempts: 1 });
+  // Fire-and-forget insert + occasional cleanup (1% chance)
+  supabase.from("rate_limits").insert({ key, attempts: 1 }).then(() => {});
+  if (Math.random() < 0.01) {
+    supabase.from("rate_limits").delete().lt("window_start", windowStart).then(() => {});
+  }
   return true;
 }
+
 
 /* ── Check ban ── */
 async function isUserBanned(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
