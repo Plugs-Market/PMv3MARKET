@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.30.2",
+    date: "2026-04-27",
+    title: "Sécurité : verrouillage des lectures directes sur group_messages",
+    changes: [
+      "Suppression de la policy permissive 'Authenticated users can read group messages' (USING true) qui exposait toutes les lignes à n'importe quel rôle authenticated",
+      "Ajout d'une policy RESTRICTIVE deny-all SELECT sur public.group_messages pour anon et authenticated",
+      "Toutes les lectures du tchat passent désormais exclusivement par l'edge function group-chat (service_role + validation du session token custom)",
+      "Aucun impact utilisateur : seuls les comptes connectés via la seed phrase voient les messages, comme avant",
+    ],
+    files: {
+      modified: [
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.30.1",
     date: "2026-04-27",
     title: "Sécurité : verrouillage du bucket chat-images contre les uploads directs",
