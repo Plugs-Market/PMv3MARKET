@@ -204,10 +204,37 @@ Deno.serve(async (req) => {
       return json({ success: true, presets: data || [] });
     }
 
+    if (action === "get_theme") {
+      const { data, error } = await supabase.from("theme_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, theme: data });
+    }
+
     if (!session_token) return json({ success: false, error: "Non authentifié" }, 401);
 
     const user = await verifyAdmin(supabase, session_token);
     if (!user) return json({ success: false, error: "Accès refusé" }, 403);
+
+    if (action === "update_theme") {
+      const { theme } = body;
+      if (!theme || typeof theme !== "object") return json({ success: false, error: "Thème invalide" }, 400);
+      const allowed = [
+        "background","foreground","primary_color","primary_foreground","secondary","accent",
+        "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to"
+      ];
+      const hslRe = /^\d{1,3}\s+\d{1,3}%\s+\d{1,3}%$/;
+      const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+      for (const k of allowed) {
+        if (theme[k] !== undefined) {
+          const v = String(theme[k]).trim();
+          if (!hslRe.test(v)) return json({ success: false, error: `Format HSL invalide pour ${k} (ex: "262 83% 58%")` }, 400);
+          updates[k] = v;
+        }
+      }
+      const { error } = await supabase.from("theme_settings").upsert({ id: 1, ...updates }, { onConflict: "id" });
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
 
     if (action === "update_settings") {
       const { site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode } = body;

@@ -24,12 +24,27 @@
     <meta name="twitter:image" content="https://storage.googleapis.com/gpt-engineer-file-uploads/o03onIHkZnUc60t1Z3VCpltQ95L2/social-images/social-1774718619989-IMG_0112.webp">
     
   
-  
-  
-  
-  
-  
-  
+    <script>
+      // Apply saved theme synchronously BEFORE app render to prevent flash
+      (function(){
+        try {
+          var raw = localStorage.getItem('theme_settings_cache');
+          if (!raw) return;
+          var t = JSON.parse(raw);
+          var map = {
+            background: '--background', foreground: '--foreground',
+            primary_color: '--primary', primary_foreground: '--primary-foreground',
+            secondary: '--secondary', accent: '--accent',
+            muted: '--muted', muted_foreground: '--muted-foreground',
+            border: '--border', glow_violet: '--glow-violet', glow_blue: '--glow-blue',
+            gradient_from: '--gradient-from', gradient_to: '--gradient-to'
+          };
+          var s = document.documentElement.style;
+          Object.keys(map).forEach(function(k){ if (t[k]) s.setProperty(map[k], t[k]); });
+          if (t.primary_color) s.setProperty('--ring', t.primary_color);
+        } catch(e){}
+      })();
+    </script>
   <meta property="og:title" content="PLUGS MARKET v2">
   <meta name="twitter:title" content="PLUGS MARKET v2">
   <meta property="og:description" content="PLUGS MARKET APPLICATION OPEN SOURCE">
