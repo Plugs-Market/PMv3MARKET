@@ -469,8 +469,15 @@ const GroupChatPage = () => {
     else { groupedMessages.push({ date: dateKey, messages: [msg] }); }
   });
 
+  // Neutralize global body padding-bottom (used for floating BottomNav) on this fullscreen page
+  useEffect(() => {
+    const prev = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "0px";
+    return () => { document.body.style.paddingBottom = prev; };
+  }, []);
+
   return (
-    <div className="flex flex-col h-screen bg-background">
+    <div className="fixed inset-0 flex flex-col bg-background">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
