@@ -25,7 +25,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   return (
     <div
-      className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
+      className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div
