@@ -1500,6 +1500,8 @@ export type Database = {
           last_name: string | null
           last_seen_at: string
           message_count: number
+          used_backup_bot: boolean
+          used_main_bot: boolean
           username: string | null
         }
         Insert: {
@@ -1516,6 +1518,8 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          used_backup_bot?: boolean
+          used_main_bot?: boolean
           username?: string | null
         }
         Update: {
@@ -1532,6 +1536,8 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          used_backup_bot?: boolean
+          used_main_bot?: boolean
           username?: string | null
         }
         Relationships: []
