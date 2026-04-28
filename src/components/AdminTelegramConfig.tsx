@@ -222,6 +222,45 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
         </CardContent>
       </Card>
 
+      {/* Backup Token */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Token de secours</CardTitle>
+          <CardDescription>
+            Stockez un 2ème token (créé via @BotFather) pour dupliquer rapidement le bot. Ce token est conservé chiffré ; il n'est pas utilisé tant que vous ne le copiez pas dans le champ « Token » principal.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="backup-bot-token">Token de secours</Label>
+            <Input
+              id="backup-bot-token"
+              type="password"
+              placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+              value={backupBotToken}
+              onChange={(e) => setBackupBotToken(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={handleSaveBackupToken}
+              disabled={backupLoading || !backupBotToken.trim() || backupBotToken.includes("•")}
+              className="flex-1"
+              variant="secondary"
+            >
+              {backupLoading ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              {hasBackup ? "Mettre à jour" : "Enregistrer"}
+            </Button>
+            {hasBackup && (
+              <Button variant="destructive" onClick={handleClearBackupToken} disabled={backupLoading}>
+                <Unlink size={16} /> Supprimer
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Admin Telegram ID */}
       <Card className="mb-4 bg-card card-neon-border">
         <CardHeader className="pb-3">
