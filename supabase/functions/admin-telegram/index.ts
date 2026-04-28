@@ -262,6 +262,8 @@ Deno.serve(async (req) => {
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
     if (action === "save_backup_token") {
       if (!bot_token) {
         return new Response(
