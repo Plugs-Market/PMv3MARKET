@@ -210,7 +210,7 @@ function replaceTemplateTags(text: string, from: any): string {
 }
 
 // Archive a Telegram message (text + media metadata + media file if any) — encrypted
-async function archiveMessage(supabase: any, message: any): Promise<void> {
+async function archiveMessage(supabase: any, message: any, botToken: string | null = null): Promise<void> {
   const chatId = message.chat.id;
   const messageId = message.message_id;
   const date = message.date ? new Date(message.date * 1000).toISOString() : new Date().toISOString();
