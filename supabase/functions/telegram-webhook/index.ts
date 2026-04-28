@@ -615,17 +615,20 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (existing) {
+        const update: Record<string, unknown> = {
+          username: encUsername,
+          first_name: encFirstName,
+          last_name: encLastName,
+          language_code: encLangCode,
+          last_seen_at: new Date().toISOString(),
+          message_count: existing.message_count + 1,
+          bot_source: botSource,
+        };
+        if (botSource === "backup") update.used_backup_bot = true;
+        else update.used_main_bot = true;
         await supabase
           .from("telegram_interactions")
-          .update({
-            username: encUsername,
-            first_name: encFirstName,
-            last_name: encLastName,
-            language_code: encLangCode,
-            last_seen_at: new Date().toISOString(),
-            message_count: existing.message_count + 1,
-            bot_source: botSource,
-          })
+          .update(update)
           .eq("chat_id", chatId);
       } else {
         await supabase
@@ -637,6 +640,8 @@ Deno.serve(async (req) => {
             last_name: encLastName,
             language_code: encLangCode,
             bot_source: botSource,
+            used_main_bot: botSource === "main",
+            used_backup_bot: botSource === "backup",
           });
       }
     } catch (e) {

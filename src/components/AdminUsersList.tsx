@@ -34,6 +34,8 @@ interface TelegramUser {
   ban_until: string | null;
   banned_at: string | null;
   bot_source?: string | null;
+  used_main_bot?: boolean;
+  used_backup_bot?: boolean;
 }
 
 const GRADES = ["membre", "Admin"];
@@ -358,15 +360,24 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                           <MessageSquare size={12} className="text-muted-foreground" />
                           <span className="text-xs font-bold text-muted-foreground">{u.message_count}</span>
                         </div>
-                        {u.bot_source === "backup" ? (
-                          <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-                            Bot secours
-                          </span>
-                        ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-                            Bot principal
-                          </span>
-                        )}
+                        {(() => {
+                          const usedMain = u.used_main_bot ?? (u.bot_source !== "backup");
+                          const usedBackup = u.used_backup_bot ?? (u.bot_source === "backup");
+                          return (
+                            <div className="flex flex-col items-end gap-1">
+                              {usedMain && (
+                                <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                  Bot principal
+                                </span>
+                              )}
+                              {usedBackup && (
+                                <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                  Bot secours
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
