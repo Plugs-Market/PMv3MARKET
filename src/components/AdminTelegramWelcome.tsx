@@ -332,38 +332,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
   return (
     <div className="space-y-4">
-      {/* Backup bot reception toggle */}
-      {hasBackupToken && (
-        <Card className="bg-card card-neon-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <ShieldCheck size={18} className="text-primary" />
-              Réception du bot de secours
-            </CardTitle>
-            <CardDescription>
-              Active la réception des messages sur le bot de secours. Les mêmes messages d'accueil, captcha et règles d'abonnement s'appliqueront aux deux bots.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
-              <div className="space-y-0.5">
-                <Label className="text-sm">Activer la réception</Label>
-                <p className="text-xs text-muted-foreground">
-                  {backupEnabled
-                    ? "Le bot de secours répond également aux utilisateurs."
-                    : "Le bot de secours est en attente (aucun webhook actif)."}
-                </p>
-              </div>
-              <Switch
-                checked={backupEnabled}
-                onCheckedChange={handleToggleBackup}
-                disabled={backupToggling}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Welcome Message Card */}
       <Card className="bg-card card-neon-border">
         <CardHeader className="pb-3">
