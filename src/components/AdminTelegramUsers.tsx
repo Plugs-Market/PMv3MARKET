@@ -267,7 +267,31 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       )}
                     </p>
                     {u.username && (
-                      <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>
+                      <p className="text-xs text-primary font-mono flex items-center gap-2 flex-wrap">
+                        <span>@{false ? maskText(u.username) : u.username}</span>
+                        {u.bot_source === "backup" ? (
+                          <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider">
+                            Bot secours
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider">
+                            Bot principal
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    {!u.username && (
+                      <p className="text-xs flex items-center gap-2 flex-wrap">
+                        {u.bot_source === "backup" ? (
+                          <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider">
+                            Bot secours
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider">
+                            Bot principal
+                          </span>
+                        )}
+                      </p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 ml-2">
