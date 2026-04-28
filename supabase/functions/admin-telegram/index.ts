@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
 
       const { data: cfg } = await supabase
         .from("telegram_config")
-        .select("bot_username, bot_name, is_connected, bot_token_encrypted, backup_bot_token_encrypted")
+        .select("bot_username, bot_name, is_connected, bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
         .eq("id", 1)
         .maybeSingle();
 
@@ -180,6 +180,7 @@ Deno.serve(async (req) => {
         is_connected: cfg?.is_connected || false,
         bot_token_masked: null,
         backup_bot_token_masked: null,
+        backup_bot_enabled: cfg?.backup_bot_enabled || false,
       };
 
       if (cfg?.bot_token_encrypted) {
@@ -296,13 +297,93 @@ Deno.serve(async (req) => {
     }
 
     if (action === "clear_backup_token") {
+      // Try to remove backup webhook before clearing
+      try {
+        const { data: prev } = await supabase
+          .from("telegram_config")
+          .select("backup_bot_token_encrypted")
+          .eq("id", 1)
+          .maybeSingle();
+        if (prev?.backup_bot_token_encrypted) {
+          const tk = await decrypt(prev.backup_bot_token_encrypted);
+          await fetch(`https://api.telegram.org/bot${tk}/deleteWebhook`, { method: "POST" });
+        }
+      } catch (e) {
+        console.error("backup deleteWebhook failed:", e);
+      }
+
       const { error } = await supabase
         .from("telegram_config")
-        .update({ backup_bot_token_encrypted: null, updated_at: new Date().toISOString() })
+        .update({
+          backup_bot_token_encrypted: null,
+          backup_bot_enabled: false,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", 1);
       if (error) throw error;
       return new Response(
         JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "set_backup_enabled") {
+      const enabled = !!(body as any).enabled;
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("backup_bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (enabled && !cfg?.backup_bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun token de secours enregistré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (cfg?.backup_bot_token_encrypted) {
+        try {
+          const tk = await decrypt(cfg.backup_bot_token_encrypted);
+          const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+          if (enabled) {
+            const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                url: webhookUrl,
+                secret_token: "backup",
+                allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
+              }),
+            });
+            const setData = await setRes.json();
+            if (!setRes.ok || !setData.ok) {
+              return new Response(
+                JSON.stringify({ error: setData?.description || "Echec setWebhook backup" }),
+                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+          } else {
+            await fetch(`https://api.telegram.org/bot${tk}/deleteWebhook`, { method: "POST" });
+          }
+        } catch (e) {
+          console.error("backup webhook toggle failed:", e);
+          return new Response(
+            JSON.stringify({ error: "Erreur webhook backup" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
+
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ backup_bot_enabled: enabled, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+
+      return new Response(
+        JSON.stringify({ success: true, backup_bot_enabled: enabled }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

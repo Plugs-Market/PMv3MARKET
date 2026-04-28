@@ -76,13 +76,48 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const captchaTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [hasBackupToken, setHasBackupToken] = useState(false);
+  const [backupEnabled, setBackupEnabled] = useState(false);
+  const [backupToggling, setBackupToggling] = useState(false);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   useEffect(() => {
     loadWelcome();
     loadAdminGroups();
+    loadBackupStatus();
   }, []);
+
+  const loadBackupStatus = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_config", session_token: sessionToken },
+      });
+      if (data?.config) {
+        setHasBackupToken(!!data.config.backup_bot_token_masked);
+        setBackupEnabled(!!data.config.backup_bot_enabled);
+      }
+    } catch {}
+  };
+
+  const handleToggleBackup = async (next: boolean) => {
+    setBackupToggling(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "set_backup_enabled", session_token: sessionToken, enabled: next },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      setBackupEnabled(next);
+      toast.success(next ? "Réception du bot de secours activée" : "Réception du bot de secours désactivée");
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setBackupToggling(false);
+    }
+  };
 
   const loadAdminGroups = async () => {
     setLoadingGroups(true);
@@ -297,6 +332,38 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
   return (
     <div className="space-y-4">
+      {/* Backup bot reception toggle */}
+      {hasBackupToken && (
+        <Card className="bg-card card-neon-border">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ShieldCheck size={18} className="text-primary" />
+              Réception du bot de secours
+            </CardTitle>
+            <CardDescription>
+              Active la réception des messages sur le bot de secours. Les mêmes messages d'accueil, captcha et règles d'abonnement s'appliqueront aux deux bots.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
+              <div className="space-y-0.5">
+                <Label className="text-sm">Activer la réception</Label>
+                <p className="text-xs text-muted-foreground">
+                  {backupEnabled
+                    ? "Le bot de secours répond également aux utilisateurs."
+                    : "Le bot de secours est en attente (aucun webhook actif)."}
+                </p>
+              </div>
+              <Switch
+                checked={backupEnabled}
+                onCheckedChange={handleToggleBackup}
+                disabled={backupToggling}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Welcome Message Card */}
       <Card className="bg-card card-neon-border">
         <CardHeader className="pb-3">

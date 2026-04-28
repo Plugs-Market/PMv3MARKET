@@ -1415,6 +1415,7 @@ export type Database = {
       }
       telegram_config: {
         Row: {
+          backup_bot_enabled: boolean
           backup_bot_token_encrypted: string | null
           bot_name: string | null
           bot_token_encrypted: string | null
@@ -1424,6 +1425,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null
           bot_token_encrypted?: string | null
@@ -1433,6 +1435,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null
           bot_token_encrypted?: string | null

@@ -32,6 +32,32 @@ async function decrypt(b64: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
+// Resolve which bot token to use for the current incoming update.
+// We use the X-Telegram-Bot-Api-Secret-Token header that Telegram adds when
+// the webhook was registered with a `secret_token`. The backup bot is
+// registered with secret_token = "backup" so we can route its updates to
+// the backup token when "Réception backup" is enabled.
+async function resolveBotTokenEncrypted(
+  supabase: any,
+  req: Request | null,
+): Promise<string | null> {
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+  if (!cfg) return null;
+  const secret = req?.headers.get("x-telegram-bot-api-secret-token") || "";
+  if (
+    secret === "backup" &&
+    cfg.backup_bot_enabled &&
+    cfg.backup_bot_token_encrypted
+  ) {
+    return cfg.backup_bot_token_encrypted as string;
+  }
+  return (cfg.bot_token_encrypted as string) || null;
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
@@ -184,7 +210,7 @@ function replaceTemplateTags(text: string, from: any): string {
 }
 
 // Archive a Telegram message (text + media metadata + media file if any) — encrypted
-async function archiveMessage(supabase: any, message: any): Promise<void> {
+async function archiveMessage(supabase: any, message: any, botToken: string | null = null): Promise<void> {
   const chatId = message.chat.id;
   const messageId = message.message_id;
   const date = message.date ? new Date(message.date * 1000).toISOString() : new Date().toISOString();
@@ -243,13 +269,12 @@ async function archiveMessage(supabase: any, message: any): Promise<void> {
   // Download + encrypt + upload media if present
   if (fileId) {
     try {
-      const { data: cfg } = await supabase
-        .from("telegram_config")
-        .select("bot_token_encrypted")
-        .eq("id", 1)
-        .maybeSingle();
-      if (cfg?.bot_token_encrypted) {
-        const tk = await decrypt(cfg.bot_token_encrypted);
+      let tk: string | null = botToken;
+      if (!tk) {
+        const enc = await resolveBotTokenEncrypted(supabase, null);
+        if (enc) tk = await decrypt(enc);
+      }
+      if (tk) {
         const fileRes = await fetch(`https://api.telegram.org/bot${tk}/getFile`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -294,22 +319,20 @@ async function archiveMessage(supabase: any, message: any): Promise<void> {
   }, { onConflict: "chat_id,telegram_message_id" });
 
   // Background cleanup: scan a small batch of older messages and remove those deleted from Telegram
-  cleanupDeletedMessages(supabase, chatId).catch((e) => console.error("Cleanup error:", e));
+  cleanupDeletedMessages(supabase, chatId, botToken).catch((e) => console.error("Cleanup error:", e));
 }
 
 // Detect & remove archived messages that no longer exist on Telegram.
 // Strategy: call editMessageReplyMarkup on a batch of messages.
 //   - "message to edit not found" / "MESSAGE_ID_INVALID" → message deleted → remove from archive
 //   - "message can't be edited" / "MESSAGE_NOT_MODIFIED" / OK → message still exists → keep
-async function cleanupDeletedMessages(supabase: any, chatId: number): Promise<void> {
-  // Get bot token
-  const { data: cfg } = await supabase
-    .from("telegram_config")
-    .select("bot_token_encrypted")
-    .eq("id", 1)
-    .maybeSingle();
-  if (!cfg?.bot_token_encrypted) return;
-  const tk = await decrypt(cfg.bot_token_encrypted);
+async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: string | null = null): Promise<void> {
+  let tk: string | null = botToken;
+  if (!tk) {
+    const enc = await resolveBotTokenEncrypted(supabase, null);
+    if (!enc) return;
+    tk = await decrypt(enc);
+  }
 
   // Pick a small batch (oldest first to rotate through everything over time)
   const BATCH = 8;
@@ -396,14 +419,10 @@ Deno.serve(async (req) => {
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
       );
 
-      const { data: cbCfg } = await supabaseCb
-        .from("telegram_config")
-        .select("bot_token_encrypted")
-        .eq("id", 1)
-        .maybeSingle();
+      const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
 
-      if (cbCfg?.bot_token_encrypted && cbChatId) {
-        const tk = await decrypt(cbCfg.bot_token_encrypted);
+      if (cbTokenEnc && cbChatId) {
+        const tk = await decrypt(cbTokenEnc);
         const tgB = `https://api.telegram.org/bot${tk}`;
 
         if (data === "verify_subscription") {
@@ -551,7 +570,9 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (archiveCfg?.is_enabled) {
-          await archiveMessage(supabaseForGroups, message);
+          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+          const tk = enc ? await decrypt(enc) : null;
+          await archiveMessage(supabaseForGroups, message, tk);
         }
       } catch (e) {
         console.error("Archive error:", e);
@@ -565,19 +586,15 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Get bot token
-    const { data: config } = await supabase
-      .from("telegram_config")
-      .select("bot_token_encrypted")
-      .eq("id", 1)
-      .maybeSingle();
+    // Get bot token (primary or backup depending on which bot delivered the update)
+    const tokenEnc = await resolveBotTokenEncrypted(supabase, req);
 
-    if (!config?.bot_token_encrypted) {
+    if (!tokenEnc) {
       console.log("No bot token found in config");
       return new Response("OK", { status: 200 });
     }
 
-    const botToken = await decrypt(config.bot_token_encrypted);
+    const botToken = await decrypt(tokenEnc);
     const tgBase = `https://api.telegram.org/bot${botToken}`;
 
     // Track user interaction with encrypted PII
