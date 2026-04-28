@@ -570,7 +570,9 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (archiveCfg?.is_enabled) {
-          await archiveMessage(supabaseForGroups, message);
+          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+          const tk = enc ? await decrypt(enc) : null;
+          await archiveMessage(supabaseForGroups, message, tk);
         }
       } catch (e) {
         console.error("Archive error:", e);
