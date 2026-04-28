@@ -76,6 +76,9 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const captchaTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [hasBackupToken, setHasBackupToken] = useState(false);
+  const [backupEnabled, setBackupEnabled] = useState(false);
+  const [backupToggling, setBackupToggling] = useState(false);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
