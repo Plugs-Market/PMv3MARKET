@@ -588,6 +588,10 @@ Deno.serve(async (req) => {
 
     // Get bot token (primary or backup depending on which bot delivered the update)
     const tokenEnc = await resolveBotTokenEncrypted(supabase, req);
+    const botSource =
+      (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup"
+        ? "backup"
+        : "main";
 
     if (!tokenEnc) {
       console.log("No bot token found in config");
