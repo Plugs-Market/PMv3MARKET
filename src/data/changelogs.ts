@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.31.1",
+    date: "2026-04-28",
+    title: "Admin Telegram : token de bot de secours",
+    changes: [
+      "Nouveau champ 'Token de secours' dans la page de configuration du bot Telegram",
+      "Permet de stocker un 2ème token (chiffré AES-256-GCM) pour dupliquer rapidement le bot sur un autre token",
+      "Validation du token via l'API Telegram (getMe) avant enregistrement",
+      "Boutons Enregistrer / Mettre à jour / Supprimer le token de secours",
+      "Le token de secours est seulement stocké en référence — non utilisé tant qu'il n'est pas copié dans le champ Token principal",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/<add_backup_bot_token_to_telegram_config>.sql",
+      ],
+      modified: [
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramConfig.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.31.0",
     date: "2026-04-27",
     title: "Admin : personnalisation des couleurs du thème depuis le panel",

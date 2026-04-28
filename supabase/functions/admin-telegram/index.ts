@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
 
       const { data: cfg } = await supabase
         .from("telegram_config")
-        .select("bot_username, bot_name, is_connected, bot_token_encrypted")
+        .select("bot_username, bot_name, is_connected, bot_token_encrypted, backup_bot_token_encrypted")
         .eq("id", 1)
         .maybeSingle();
 
@@ -179,12 +179,20 @@ Deno.serve(async (req) => {
         bot_name: cfg?.bot_name || null,
         is_connected: cfg?.is_connected || false,
         bot_token_masked: null,
+        backup_bot_token_masked: null,
       };
 
       if (cfg?.bot_token_encrypted) {
         try {
           const token = await decrypt(cfg.bot_token_encrypted);
           result.bot_token_masked = "•".repeat(20) + token.slice(-4);
+        } catch {}
+      }
+
+      if (cfg?.backup_bot_token_encrypted) {
+        try {
+          const token = await decrypt(cfg.backup_bot_token_encrypted);
+          result.backup_bot_token_masked = "•".repeat(20) + token.slice(-4);
         } catch {}
       }
 
@@ -252,6 +260,47 @@ Deno.serve(async (req) => {
             first_name: tgData.result.first_name,
           },
         }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    if (action === "save_backup_token") {
+      if (!bot_token) {
+        return new Response(
+          JSON.stringify({ error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Validate token via Telegram getMe (don't activate webhook)
+      const tgRes = await fetch(`https://api.telegram.org/bot${bot_token}/getMe`);
+      const tgData = await tgRes.json();
+      if (!tgRes.ok || !tgData.ok) {
+        return new Response(
+          JSON.stringify({ error: "Token de secours invalide — vérifiez avec @BotFather" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const encrypted = await encrypt(bot_token);
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ backup_bot_token_encrypted: encrypted, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({
+          success: true,
+          backup_bot_info: { username: tgData.result.username, first_name: tgData.result.first_name },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "clear_backup_token") {
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ backup_bot_token_encrypted: null, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

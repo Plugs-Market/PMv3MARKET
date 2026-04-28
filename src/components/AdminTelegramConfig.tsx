@@ -12,7 +12,10 @@ interface AdminTelegramConfigProps {
 
 const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
+  const [backupBotToken, setBackupBotToken] = useState("");
+  const [hasBackup, setHasBackup] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -41,6 +44,10 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           setIsConnected(cfgRes.data.config.is_connected);
         }
         if (cfgRes.data.config.bot_token_masked) setBotToken(cfgRes.data.config.bot_token_masked);
+        if (cfgRes.data.config.backup_bot_token_masked) {
+          setBackupBotToken(cfgRes.data.config.backup_bot_token_masked);
+          setHasBackup(true);
+        }
       }
       if (adminRes.data?.success) {
         setAdminTelegramId(adminRes.data.telegram_id ? String(adminRes.data.telegram_id) : "");
@@ -83,6 +90,42 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       toast.success("Bot déconnecté");
     } catch { toast.error("Erreur"); }
     finally { setLoading(false); }
+  };
+
+  const handleSaveBackupToken = async () => {
+    if (!backupBotToken.trim() || backupBotToken.includes("•")) {
+      toast.error("Entrez un token de secours valide");
+      return;
+    }
+    setBackupLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "save_backup_token", session_token: sessionToken, bot_token: backupBotToken.trim() },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBackupBotToken("•".repeat(20) + backupBotToken.slice(-4));
+      setHasBackup(true);
+      toast.success(
+        data?.backup_bot_info?.username
+          ? `Token de secours enregistré (@${data.backup_bot_info.username})`
+          : "Token de secours enregistré"
+      );
+    } catch { toast.error("Erreur de connexion"); }
+    finally { setBackupLoading(false); }
+  };
+
+  const handleClearBackupToken = async () => {
+    setBackupLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "clear_backup_token", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBackupBotToken("");
+      setHasBackup(false);
+      toast.success("Token de secours supprimé");
+    } catch { toast.error("Erreur"); }
+    finally { setBackupLoading(false); }
   };
 
   const handleTestBot = async () => {
@@ -176,6 +219,45 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
                 </Button>
               )}
             </div>
+        </CardContent>
+      </Card>
+
+      {/* Backup Token */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Token de secours</CardTitle>
+          <CardDescription>
+            Stockez un 2ème token (créé via @BotFather) pour dupliquer rapidement le bot. Ce token est conservé chiffré ; il n'est pas utilisé tant que vous ne le copiez pas dans le champ « Token » principal.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="backup-bot-token">Token de secours</Label>
+            <Input
+              id="backup-bot-token"
+              type="password"
+              placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+              value={backupBotToken}
+              onChange={(e) => setBackupBotToken(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={handleSaveBackupToken}
+              disabled={backupLoading || !backupBotToken.trim() || backupBotToken.includes("•")}
+              className="flex-1"
+              variant="secondary"
+            >
+              {backupLoading ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              {hasBackup ? "Mettre à jour" : "Enregistrer"}
+            </Button>
+            {hasBackup && (
+              <Button variant="destructive" onClick={handleClearBackupToken} disabled={backupLoading}>
+                <Unlink size={16} /> Supprimer
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
 
