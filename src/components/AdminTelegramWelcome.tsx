@@ -85,7 +85,43 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   useEffect(() => {
     loadWelcome();
     loadAdminGroups();
+    loadBackupStatus();
   }, []);
+
+  const loadBackupStatus = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_config", session_token: sessionToken },
+      });
+      if (data?.config) {
+        setHasBackupToken(!!data.config.backup_bot_token_masked);
+        setBackupEnabled(!!data.config.backup_bot_enabled);
+      }
+    } catch {}
+  };
+
+  const handleToggleBackup = async (next: boolean) => {
+    setBackupToggling(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "set_backup_enabled", session_token: sessionToken, enabled: next },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      setBackupEnabled(next);
+      toast.success(next ? "Réception du bot de secours activée" : "Réception du bot de secours désactivée");
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setBackupToggling(false);
+    }
+  };
+
+  const loadAdminGroups = async () => {
+    setLoadingGroups(true);
+    try {
 
   const loadAdminGroups = async () => {
     setLoadingGroups(true);
