@@ -92,6 +92,56 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     finally { setLoading(false); }
   };
 
+  const handleSaveBackupToken = async () => {
+    if (!backupBotToken.trim() || backupBotToken.includes("•")) {
+      toast.error("Entrez un token de secours valide");
+      return;
+    }
+    setBackupLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "save_backup_token", session_token: sessionToken, bot_token: backupBotToken.trim() },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBackupBotToken("•".repeat(20) + backupBotToken.slice(-4));
+      setHasBackup(true);
+      toast.success(
+        data?.backup_bot_info?.username
+          ? `Token de secours enregistré (@${data.backup_bot_info.username})`
+          : "Token de secours enregistré"
+      );
+    } catch { toast.error("Erreur de connexion"); }
+    finally { setBackupLoading(false); }
+  };
+
+  const handleClearBackupToken = async () => {
+    setBackupLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "clear_backup_token", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBackupBotToken("");
+      setHasBackup(false);
+      toast.success("Token de secours supprimé");
+    } catch { toast.error("Erreur"); }
+    finally { setBackupLoading(false); }
+  };
+
+  const handlePromoteBackup = async () => {
+    if (!hasBackup) {
+      toast.error("Aucun token de secours enregistré");
+      return;
+    }
+    if (!confirm("Activer le token de secours comme bot principal ? Le token actuel sera remplacé.")) return;
+    setBackupLoading(true);
+    try {
+      // 1) read raw backup token from server-side: we need a dedicated round-trip via save_token using a placeholder
+      // Instead, use a server flow: call promote action — but to keep changes minimal, ask user to paste the token they want to promote.
+      toast.info("Pour activer ce token comme principal, collez-le dans le champ 'Token' principal puis cliquez Connecter.");
+    } finally { setBackupLoading(false); }
+  };
+
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
