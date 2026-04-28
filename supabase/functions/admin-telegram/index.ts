@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       );
     }
 
-
+    if (action === "test_bot") {
       const { data: config } = await supabase
         .from("telegram_config")
         .select("bot_token_encrypted")
