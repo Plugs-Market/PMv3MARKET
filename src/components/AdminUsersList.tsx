@@ -33,6 +33,7 @@ interface TelegramUser {
   ban_reason: string | null;
   ban_until: string | null;
   banned_at: string | null;
+  bot_source?: string | null;
 }
 
 const GRADES = ["membre", "Admin"];
