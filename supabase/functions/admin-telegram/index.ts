@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
 
       const { data: cfg } = await supabase
         .from("telegram_config")
-        .select("bot_username, bot_name, is_connected, bot_token_encrypted")
+        .select("bot_username, bot_name, is_connected, bot_token_encrypted, backup_bot_token_encrypted")
         .eq("id", 1)
         .maybeSingle();
 
@@ -179,12 +179,20 @@ Deno.serve(async (req) => {
         bot_name: cfg?.bot_name || null,
         is_connected: cfg?.is_connected || false,
         bot_token_masked: null,
+        backup_bot_token_masked: null,
       };
 
       if (cfg?.bot_token_encrypted) {
         try {
           const token = await decrypt(cfg.bot_token_encrypted);
           result.bot_token_masked = "•".repeat(20) + token.slice(-4);
+        } catch {}
+      }
+
+      if (cfg?.backup_bot_token_encrypted) {
+        try {
+          const token = await decrypt(cfg.backup_bot_token_encrypted);
+          result.backup_bot_token_masked = "•".repeat(20) + token.slice(-4);
         } catch {}
       }
 
