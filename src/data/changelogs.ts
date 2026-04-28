@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.31.3",
+    date: "2026-04-28",
+    title: "Admin Telegram : badge bot principal / bot secours sur les utilisateurs",
+    changes: [
+      "Nouveau badge 'Bot principal' / 'Bot secours' sur chaque utilisateur dans la liste Telegram",
+      "Affiché sous le compteur de messages, à droite, à côté du username",
+      "Suivi automatique via la colonne bot_source de telegram_interactions, alimentée par le webhook selon le secret_token",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/add_bot_source_telegram_interactions.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegramUsers.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.31.2",
     date: "2026-04-28",
     title: "Admin Telegram : activation de la réception du bot de secours",
