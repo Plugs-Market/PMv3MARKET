@@ -24,6 +24,8 @@ interface TelegramUser {
   ban_until: string | null;
   banned_at: string | null;
   bot_source?: string | null;
+  used_main_bot?: boolean;
+  used_backup_bot?: boolean;
 }
 
 interface AdminTelegramUsersProps {
