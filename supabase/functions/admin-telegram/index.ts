@@ -262,9 +262,50 @@ Deno.serve(async (req) => {
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    if (action === "save_backup_token") {
+      if (!bot_token) {
+        return new Response(
+          JSON.stringify({ error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Validate token via Telegram getMe (don't activate webhook)
+      const tgRes = await fetch(`https://api.telegram.org/bot${bot_token}/getMe`);
+      const tgData = await tgRes.json();
+      if (!tgRes.ok || !tgData.ok) {
+        return new Response(
+          JSON.stringify({ error: "Token de secours invalide — vérifiez avec @BotFather" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const encrypted = await encrypt(bot_token);
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ backup_bot_token_encrypted: encrypted, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({
+          success: true,
+          backup_bot_info: { username: tgData.result.username, first_name: tgData.result.first_name },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
-    if (action === "test_bot") {
+    if (action === "clear_backup_token") {
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ backup_bot_token_encrypted: null, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+
       const { data: config } = await supabase
         .from("telegram_config")
         .select("bot_token_encrypted")
