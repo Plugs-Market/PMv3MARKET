@@ -128,20 +128,6 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     finally { setBackupLoading(false); }
   };
 
-  const handlePromoteBackup = async () => {
-    if (!hasBackup) {
-      toast.error("Aucun token de secours enregistré");
-      return;
-    }
-    if (!confirm("Activer le token de secours comme bot principal ? Le token actuel sera remplacé.")) return;
-    setBackupLoading(true);
-    try {
-      // 1) read raw backup token from server-side: we need a dedicated round-trip via save_token using a placeholder
-      // Instead, use a server flow: call promote action — but to keep changes minimal, ask user to paste the token they want to promote.
-      toast.info("Pour activer ce token comme principal, collez-le dans le champ 'Token' principal puis cliquez Connecter.");
-    } finally { setBackupLoading(false); }
-  };
-
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
