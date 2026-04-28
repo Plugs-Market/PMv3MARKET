@@ -624,6 +624,7 @@ Deno.serve(async (req) => {
             language_code: encLangCode,
             last_seen_at: new Date().toISOString(),
             message_count: existing.message_count + 1,
+            bot_source: botSource,
           })
           .eq("chat_id", chatId);
       } else {
@@ -635,6 +636,7 @@ Deno.serve(async (req) => {
             first_name: encFirstName,
             last_name: encLastName,
             language_code: encLangCode,
+            bot_source: botSource,
           });
       }
     } catch (e) {
