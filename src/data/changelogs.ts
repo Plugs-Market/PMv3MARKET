@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.31.2",
+    date: "2026-04-28",
+    title: "Admin Telegram : activation de la réception du bot de secours",
+    changes: [
+      "Nouveau toggle 'Réception du bot de secours' dans la page Message d'accueil",
+      "Quand activé, le bot de secours reçoit les mêmes messages que le bot principal (accueil, captcha, abonnement)",
+      "Le webhook du bot backup est posé/retiré dynamiquement avec un secret_token pour différencier les deux bots",
+      "Le webhook unique route automatiquement chaque update vers le bon token (principal ou backup)",
+      "Désactivation automatique de la réception backup quand le token de secours est supprimé",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.31.1",
     date: "2026-04-28",
     title: "Admin Telegram : token de bot de secours",
