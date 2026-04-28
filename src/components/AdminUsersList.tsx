@@ -33,6 +33,7 @@ interface TelegramUser {
   ban_reason: string | null;
   ban_until: string | null;
   banned_at: string | null;
+  bot_source?: string | null;
 }
 
 const GRADES = ["membre", "Admin"];
@@ -352,9 +353,20 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         </p>
                         {u.username && <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                        <MessageSquare size={12} className="text-muted-foreground" />
-                        <span className="text-xs font-bold text-muted-foreground">{u.message_count}</span>
+                      <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                        <div className="flex items-center gap-1.5">
+                          <MessageSquare size={12} className="text-muted-foreground" />
+                          <span className="text-xs font-bold text-muted-foreground">{u.message_count}</span>
+                        </div>
+                        {u.bot_source === "backup" ? (
+                          <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            Bot secours
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            Bot principal
+                          </span>
+                        )}
                       </div>
                     </div>
 
