@@ -1490,6 +1490,7 @@ export type Database = {
           ban_reason: string | null
           ban_until: string | null
           banned_at: string | null
+          bot_source: string
           chat_id: number
           first_name: string | null
           first_seen_at: string
@@ -1505,6 +1506,7 @@ export type Database = {
           ban_reason?: string | null
           ban_until?: string | null
           banned_at?: string | null
+          bot_source?: string
           chat_id: number
           first_name?: string | null
           first_seen_at?: string
@@ -1520,6 +1522,7 @@ export type Database = {
           ban_reason?: string | null
           ban_until?: string | null
           banned_at?: string | null
+          bot_source?: string
           chat_id?: number
           first_name?: string | null
           first_seen_at?: string
