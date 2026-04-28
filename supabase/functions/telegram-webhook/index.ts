@@ -269,13 +269,12 @@ async function archiveMessage(supabase: any, message: any, botToken: string | nu
   // Download + encrypt + upload media if present
   if (fileId) {
     try {
-      const { data: cfg } = await supabase
-        .from("telegram_config")
-        .select("bot_token_encrypted")
-        .eq("id", 1)
-        .maybeSingle();
-      if (cfg?.bot_token_encrypted) {
-        const tk = await decrypt(cfg.bot_token_encrypted);
+      let tk: string | null = botToken;
+      if (!tk) {
+        const enc = await resolveBotTokenEncrypted(supabase, null);
+        if (enc) tk = await decrypt(enc);
+      }
+      if (tk) {
         const fileRes = await fetch(`https://api.telegram.org/bot${tk}/getFile`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
