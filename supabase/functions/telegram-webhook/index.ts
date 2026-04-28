@@ -584,19 +584,15 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Get bot token
-    const { data: config } = await supabase
-      .from("telegram_config")
-      .select("bot_token_encrypted")
-      .eq("id", 1)
-      .maybeSingle();
+    // Get bot token (primary or backup depending on which bot delivered the update)
+    const tokenEnc = await resolveBotTokenEncrypted(supabase, req);
 
-    if (!config?.bot_token_encrypted) {
+    if (!tokenEnc) {
       console.log("No bot token found in config");
       return new Response("OK", { status: 200 });
     }
 
-    const botToken = await decrypt(config.bot_token_encrypted);
+    const botToken = await decrypt(tokenEnc);
     const tgBase = `https://api.telegram.org/bot${botToken}`;
 
     // Track user interaction with encrypted PII
