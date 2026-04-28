@@ -122,10 +122,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const loadAdminGroups = async () => {
     setLoadingGroups(true);
     try {
-
-  const loadAdminGroups = async () => {
-    setLoadingGroups(true);
-    try {
       const { data } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "list_admin_groups", session_token: sessionToken },
       });
