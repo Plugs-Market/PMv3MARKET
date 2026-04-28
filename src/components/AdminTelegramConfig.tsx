@@ -44,6 +44,10 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           setIsConnected(cfgRes.data.config.is_connected);
         }
         if (cfgRes.data.config.bot_token_masked) setBotToken(cfgRes.data.config.bot_token_masked);
+        if (cfgRes.data.config.backup_bot_token_masked) {
+          setBackupBotToken(cfgRes.data.config.backup_bot_token_masked);
+          setHasBackup(true);
+        }
       }
       if (adminRes.data?.success) {
         setAdminTelegramId(adminRes.data.telegram_id ? String(adminRes.data.telegram_id) : "");
