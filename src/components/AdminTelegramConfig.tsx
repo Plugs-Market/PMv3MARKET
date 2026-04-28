@@ -12,7 +12,10 @@ interface AdminTelegramConfigProps {
 
 const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
+  const [backupBotToken, setBackupBotToken] = useState("");
+  const [hasBackup, setHasBackup] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
