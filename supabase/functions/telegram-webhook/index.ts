@@ -319,22 +319,20 @@ async function archiveMessage(supabase: any, message: any, botToken: string | nu
   }, { onConflict: "chat_id,telegram_message_id" });
 
   // Background cleanup: scan a small batch of older messages and remove those deleted from Telegram
-  cleanupDeletedMessages(supabase, chatId).catch((e) => console.error("Cleanup error:", e));
+  cleanupDeletedMessages(supabase, chatId, botToken).catch((e) => console.error("Cleanup error:", e));
 }
 
 // Detect & remove archived messages that no longer exist on Telegram.
 // Strategy: call editMessageReplyMarkup on a batch of messages.
 //   - "message to edit not found" / "MESSAGE_ID_INVALID" → message deleted → remove from archive
 //   - "message can't be edited" / "MESSAGE_NOT_MODIFIED" / OK → message still exists → keep
-async function cleanupDeletedMessages(supabase: any, chatId: number): Promise<void> {
-  // Get bot token
-  const { data: cfg } = await supabase
-    .from("telegram_config")
-    .select("bot_token_encrypted")
-    .eq("id", 1)
-    .maybeSingle();
-  if (!cfg?.bot_token_encrypted) return;
-  const tk = await decrypt(cfg.bot_token_encrypted);
+async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: string | null = null): Promise<void> {
+  let tk: string | null = botToken;
+  if (!tk) {
+    const enc = await resolveBotTokenEncrypted(supabase, null);
+    if (!enc) return;
+    tk = await decrypt(enc);
+  }
 
   // Pick a small batch (oldest first to rotate through everything over time)
   const BATCH = 8;
