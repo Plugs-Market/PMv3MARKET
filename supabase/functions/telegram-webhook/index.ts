@@ -419,14 +419,10 @@ Deno.serve(async (req) => {
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
       );
 
-      const { data: cbCfg } = await supabaseCb
-        .from("telegram_config")
-        .select("bot_token_encrypted")
-        .eq("id", 1)
-        .maybeSingle();
+      const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
 
-      if (cbCfg?.bot_token_encrypted && cbChatId) {
-        const tk = await decrypt(cbCfg.bot_token_encrypted);
+      if (cbTokenEnc && cbChatId) {
+        const tk = await decrypt(cbTokenEnc);
         const tgB = `https://api.telegram.org/bot${tk}`;
 
         if (data === "verify_subscription") {
