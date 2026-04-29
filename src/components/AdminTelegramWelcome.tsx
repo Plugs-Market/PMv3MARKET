@@ -280,6 +280,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_join_button", config.subscription_join_button);
         formData.append("subscription_verify_button", config.subscription_verify_button);
         formData.append("subscription_failed_message", config.subscription_failed_message);
+        formData.append("subscription_success_message", config.subscription_success_message);
         formData.append("backup_captcha_enabled", String(config.backup_captcha_enabled));
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
