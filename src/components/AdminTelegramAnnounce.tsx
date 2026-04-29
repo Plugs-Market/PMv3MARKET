@@ -365,8 +365,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
               onChange={(e) => setTemplateName(e.target.value)}
               className="text-sm flex-1"
             />
-            <Button variant="outline" onClick={handleSaveTemplate} disabled={!message.trim() || !templateName.trim()} className="gap-1 shrink-0">
-              <Save size={14} />
+            <Button variant="outline" onClick={handleSaveTemplate} disabled={savingTemplate || !message.trim() || !templateName.trim()} className="gap-1 shrink-0">
+              {savingTemplate ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               Sauvegarder
             </Button>
           </div>
