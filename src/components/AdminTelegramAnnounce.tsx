@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText, Bot } from "lucide-react";
+import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText, Bot, ArrowUp, ArrowDown, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ interface AnnounceButton {
   text: string;
   url: string;
   type: "url" | "web_app";
+  row: number;
 }
 
 interface SavedTemplate {
