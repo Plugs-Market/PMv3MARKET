@@ -191,17 +191,37 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   const addButton = () => {
     if (buttons.length >= MAX_BUTTONS) return;
-    setButtons([...buttons, { text: "", url: "", type: "url" }]);
+    const nextRow = buttons.length === 0 ? 0 : Math.max(...buttons.map((b) => b.row)) + 1;
+    setButtons([...buttons, { text: "", url: "", type: "url", row: nextRow }]);
   };
 
-  const updateButton = (index: number, field: keyof AnnounceButton, value: string) => {
+  const updateButton = (index: number, field: keyof AnnounceButton, value: string | number) => {
     const updated = [...buttons];
-    updated[index] = { ...updated[index], [field]: value };
+    updated[index] = { ...updated[index], [field]: value } as AnnounceButton;
     setButtons(updated);
   };
 
   const removeButton = (index: number) => {
     setButtons(buttons.filter((_, i) => i !== index));
+  };
+
+  const moveButton = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= buttons.length) return;
+    const updated = [...buttons];
+    [updated[index], updated[target]] = [updated[target], updated[index]];
+    setButtons(updated);
+  };
+
+  // Lignes disponibles pour un bouton donné : lignes existantes + une nouvelle ligne en plus
+  const getRowOptions = (currentIndex: number): number[] => {
+    const rowsInUse = Array.from(new Set(buttons.map((b) => b.row))).sort((a, b) => a - b);
+    const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
+    // Renumérotation visuelle plus tard à l'envoi — ici on expose des index 0..max+1
+    const opts = new Set<number>(rowsInUse);
+    opts.add(max + 1);
+    opts.add(buttons[currentIndex].row);
+    return Array.from(opts).sort((a, b) => a - b);
   };
 
   const toggleButtonType = (index: number) => {
