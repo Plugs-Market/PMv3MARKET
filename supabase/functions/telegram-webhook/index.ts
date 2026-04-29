@@ -1081,7 +1081,6 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       );
 
       const inviteText = replaceTemplateTags(welcome.subscription_invite_text || "Merci de rejoindre notre canal puis de cliquer sur Vérifier.", from);
-      const defaultJoinLabel = welcome.subscription_join_button || "📢 Rejoindre";
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
       // Group join buttons by row (channels first, then bots)
@@ -1092,7 +1091,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       channelsSorted.forEach((m, idx) => {
         const r = typeof m.target.row === "number" ? m.target.row : idx;
         const label = m.target.button_label?.trim()
-          || (m.target.title ? `${defaultJoinLabel.replace(/^[^\p{L}]+/u, "📢 ").split(" ")[0]} ${m.target.title}` : defaultJoinLabel);
+          || (m.target.title ? `📢 ${m.target.title}` : "📢 Rejoindre");
         const cell = { text: label, url: m.inviteLink! };
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
