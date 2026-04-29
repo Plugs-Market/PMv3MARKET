@@ -183,8 +183,11 @@ function buildSubscriptionTargets(welcome: any): SubscriptionTarget[] {
   return targets;
 }
 
-function isTelegramMember(status: string | undefined): boolean {
-  return ["creator", "administrator", "member", "restricted"].includes(status || "");
+function isTelegramMember(member: any): boolean {
+  const status = member?.status;
+  if (["creator", "administrator", "member"].includes(status || "")) return true;
+  if (status === "restricted") return member?.is_member !== false;
+  return false;
 }
 
 async function checkChannelMemberships(tgBases: string[], targets: SubscriptionTarget[], userId: number) {
@@ -204,7 +207,7 @@ async function checkChannelMemberships(tgBases: string[], targets: SubscriptionT
           if (md.ok) {
             lastStatus = status || null;
             lastOk = true;
-            if (isTelegramMember(status)) return { target: t, isMember: true, status, ok: true };
+            if (isTelegramMember(md.result)) return { target: t, isMember: true, status, ok: true };
           } else {
             console.warn("[subscription] getChatMember failed", t.chat_id, md);
           }
