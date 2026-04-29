@@ -413,15 +413,40 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         </Card>
       )}
 
+      {/* Bot selector */}
+      {(mainBotAvailable || backupBotAvailable) && (
+        <div className="space-y-2 mb-3">
+          <Label className="text-xs flex items-center gap-1.5">
+            <Bot size={14} />
+            Bot émetteur
+          </Label>
+          {mainBotAvailable && backupBotAvailable ? (
+            <Select value={botTarget} onValueChange={(v) => setBotTarget(v as "main" | "backup")}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="main">Bot principal</SelectItem>
+                <SelectItem value="backup">Bot de secours</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="text-xs text-muted-foreground px-1">
+              Envoi via le {botTarget === "backup" ? "bot de secours" : "bot principal"} (seul bot configuré)
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Send */}
       <Button
         onClick={handleSend}
-        disabled={sending || !message.trim()}
+        disabled={sending || !message.trim() || (!mainBotAvailable && !backupBotAvailable)}
         className="w-full gap-2"
         size="lg"
       >
         {sending ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
-        {sending ? "Envoi en cours..." : "Envoyer l'annonce"}
+        {sending ? "Envoi en cours..." : `Envoyer via ${botTarget === "backup" ? "bot de secours" : "bot principal"}`}
       </Button>
     </div>
   );
