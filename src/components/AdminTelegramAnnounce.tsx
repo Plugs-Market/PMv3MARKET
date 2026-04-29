@@ -118,7 +118,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   const handleLoadTemplate = (t: SavedTemplate) => {
     setMessage(t.message);
-    setButtons(t.buttons);
+    // Backward-compat: anciens modèles sans `row` -> chaque bouton sur sa propre ligne
+    setButtons((t.buttons || []).map((b, i) => ({ ...b, row: typeof b.row === "number" ? b.row : i })));
     setShowTemplates(false);
     toast.success(`Modèle "${t.name}" chargé`);
   };
