@@ -1179,6 +1179,50 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 </p>
               </div>
 
+              {/* Subscription Image Upload */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Image size={14} />
+                  Image du message de vérification
+                </Label>
+                <input
+                  ref={subFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSubFileSelect}
+                  className="hidden"
+                />
+                {subImagePreview ? (
+                  <div className="relative rounded-lg overflow-hidden border border-border">
+                    <img src={subImagePreview} alt="Aperçu" className="w-full max-h-40 object-cover" />
+                    <button
+                      onClick={removeSubImage}
+                      className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => subFileInputRef.current?.click()}
+                    className="w-full border-2 border-dashed border-border rounded-lg p-6 flex flex-col items-center gap-2 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                  >
+                    <Upload size={24} />
+                    <span className="text-xs font-medium">Cliquer pour uploader une image</span>
+                    <span className="text-xs opacity-60">JPG, PNG, WEBP • Max 5 Mo</span>
+                  </button>
+                )}
+                {subImagePreview && (
+                  <Button variant="outline" size="sm" onClick={() => subFileInputRef.current?.click()} className="w-full text-xs">
+                    <Upload size={12} />
+                    Changer l'image
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Optionnel — affichée en haut du message de vérification (envoyé via sendPhoto).
+                </p>
+              </div>
+
               {/* Buttons labels */}
               <div className="space-y-1">
                 <Label className="text-xs">Bouton "Vérifier"</Label>
