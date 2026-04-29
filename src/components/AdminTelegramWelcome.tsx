@@ -1033,6 +1033,15 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                               className="text-xs h-8"
                             />
                           </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Lien du bouton</Label>
+                            <Input
+                              value={t.invite_url || ""}
+                              onChange={(e) => update({ invite_url: e.target.value })}
+                              placeholder="https://t.me/... ou lien d'invitation"
+                              className="text-xs h-8"
+                            />
+                          </div>
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
                               <Rows3 size={10} /> Ligne
