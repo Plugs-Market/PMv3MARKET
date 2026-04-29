@@ -196,6 +196,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           }))
         : [],
       subscription_require_all: welcome.subscription_require_all ?? true,
+      subscription_bot_targets: Array.isArray(welcome.subscription_bot_targets)
+        ? welcome.subscription_bot_targets.map((t: any, i: number) => ({
+            kind: t.kind === "backup" ? "backup" : "main",
+            button_label: t.button_label ?? "",
+            row: typeof t.row === "number" ? t.row : i,
+            sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+          }))
+        : [],
     });
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
