@@ -886,16 +886,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             onChange={(e) => update({ button_label: e.target.value })}
                             className="text-sm"
                           />
-                          <div className="flex items-center gap-2">
-                            <Label className="text-xs text-muted-foreground">Ligne</Label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={b.row}
-                              onChange={(e) => update({ row: Number(e.target.value) || 0 })}
-                              className="text-sm h-8 w-20"
-                            />
-                          </div>
                         </div>
                       );
                     })}
