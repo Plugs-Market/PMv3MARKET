@@ -1165,7 +1165,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="space-y-1 pt-1">
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
                       <ExternalLink size={12} />
-                      {config.subscription_join_button}
+                      <span>📢 [Canal/Bot personnalisé]</span>
                     </div>
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
                       {config.subscription_verify_button}
