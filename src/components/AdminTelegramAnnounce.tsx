@@ -140,21 +140,51 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     }
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image trop volumineuse (max 10 Mo)");
+  const MAX_MEDIA = 9;
+  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 Mo (vidéos comprises)
+
+  const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const remaining = MAX_MEDIA - mediaFiles.length;
+    if (remaining <= 0) {
+      toast.error(`Maximum ${MAX_MEDIA} médias`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const accepted: File[] = [];
+    const previews: { url: string; type: "image" | "video" }[] = [];
+    for (const file of files.slice(0, remaining)) {
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`"${file.name}" dépasse 50 Mo`);
+        continue;
+      }
+      const isVideo = file.type.startsWith("video/");
+      const isImage = file.type.startsWith("image/");
+      if (!isVideo && !isImage) {
+        toast.error(`"${file.name}" n'est ni une image ni une vidéo`);
+        continue;
+      }
+      accepted.push(file);
+      previews.push({ url: URL.createObjectURL(file), type: isVideo ? "video" : "image" });
+    }
+    if (accepted.length > 0) {
+      setMediaFiles((prev) => [...prev, ...accepted]);
+      setMediaPreviews((prev) => [...prev, ...previews]);
+    }
+    if (files.length > remaining) {
+      toast.warning(`Seuls les ${remaining} premiers fichiers ont été ajoutés (max ${MAX_MEDIA})`);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const removeImage = () => {
-    setImageFile(null);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const removeMedia = (index: number) => {
+    setMediaFiles((prev) => prev.filter((_, i) => i !== index));
+    setMediaPreviews((prev) => {
+      const removed = prev[index];
+      if (removed) URL.revokeObjectURL(removed.url);
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const addButton = () => {
