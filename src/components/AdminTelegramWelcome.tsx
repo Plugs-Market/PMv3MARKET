@@ -886,16 +886,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             onChange={(e) => update({ button_label: e.target.value })}
                             className="text-sm"
                           />
-                          <div className="flex items-center gap-2">
-                            <Label className="text-xs text-muted-foreground">Ligne</Label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={b.row}
-                              onChange={(e) => update({ row: Number(e.target.value) || 0 })}
-                              className="text-sm h-8 w-20"
-                            />
-                          </div>
                         </div>
                       );
                     })}
@@ -978,12 +968,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 {config.subscription_targets.length > 0 && (
                   <div className="space-y-2">
                     {config.subscription_targets.map((t, idx) => {
-                      const rowOptions = Array.from(
-                        new Set([
-                          ...config.subscription_targets.map((x) => x.row),
-                          (config.subscription_targets[config.subscription_targets.length - 1]?.row ?? 0) + 1,
-                        ])
-                      ).sort((a, b) => a - b);
                       const move = (dir: -1 | 1) => {
                         const j = idx + dir;
                         if (j < 0 || j >= config.subscription_targets.length) return;
@@ -1021,36 +1005,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                               <Trash2 size={12} />
                             </Button>
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground">Libellé du bouton</Label>
-                              <Input
-                                value={t.button_label}
-                                onChange={(e) => update({ button_label: e.target.value })}
-                                placeholder={config.subscription_join_button}
-                                className="text-xs h-8"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                <Rows3 size={10} /> Ligne
-                              </Label>
-                              <Select
-                                value={String(t.row)}
-                                onValueChange={(v) => update({ row: Number(v) })}
-                              >
-                                <SelectTrigger className="h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {rowOptions.map((r) => (
-                                    <SelectItem key={r} value={String(r)}>
-                                      Ligne {r + 1}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Libellé du bouton</Label>
+                            <Input
+                              value={t.button_label}
+                              onChange={(e) => update({ button_label: e.target.value })}
+                              placeholder="📢 Rejoindre"
+                              className="text-xs h-8"
+                            />
                           </div>
                         </div>
                       );
@@ -1138,7 +1100,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   className="text-xs"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Le libellé des boutons "Rejoindre" se personnalise par canal/bot ci-dessus.
+                  Chaque canal/bot ajouté apparaît sur sa propre ligne (1 bouton par ligne) dans l'ordre configuré ci-dessus.
                 </p>
               </div>
 
@@ -1163,10 +1125,23 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       .replace(/\{username\}/g, "@jean_dupont")}
                   </p>
                   <div className="space-y-1 pt-1">
-                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                      <ExternalLink size={12} />
-                      <span>📢 [Canal/Bot personnalisé]</span>
-                    </div>
+                    {config.subscription_targets.map((t, i) => (
+                      <div key={`pc-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                        <ExternalLink size={12} />
+                        <span>{t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre")}</span>
+                      </div>
+                    ))}
+                    {config.subscription_bot_targets.map((b, i) => (
+                      <div key={`pb-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                        <ExternalLink size={12} />
+                        <span>{b.button_label?.trim() || (b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours")}</span>
+                      </div>
+                    ))}
+                    {config.subscription_targets.length === 0 && config.subscription_bot_targets.length === 0 && (
+                      <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
+                        Aucun canal/bot configuré
+                      </div>
+                    )}
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
                       {config.subscription_verify_button}
                     </div>

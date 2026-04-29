@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.36.0",
+    date: "2026-04-29",
+    title: "Vérification Telegram : 1 bouton par ligne + fallback liens canaux",
+    changes: [
+      "Chaque canal/bot ajouté à la vérification d'abonnement génère désormais 1 bouton sur sa propre ligne (suppression du contrôle 'Ligne')",
+      "Fallback automatique vers t.me/c/<id> quand exportChatInviteLink échoue (bot non admin) — les boutons ne sont plus invisibles",
+      "Aperçu admin : affiche dynamiquement les vrais boutons configurés (canaux + bots)",
+      "Logs ajoutés côté webhook pour diagnostiquer les liens manquants",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.34.0",
     date: "2026-04-29",
     title: "Vérification d'abonnement Telegram : multi-canaux/groupes",
