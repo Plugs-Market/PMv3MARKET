@@ -1185,9 +1185,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
       });
 
-      // Always show all configured bot buttons that have a resolvable username.
-      // Filtering "used" ones is handled at verification time only — the buttons
-      // themselves must remain visible so the user can re-launch the bot easily.
+      // Show only bot buttons that are still missing.
       const botsToShow = missingBots;
       botsToShow.forEach((b, i) => {
         if (!b.resolvable || !b.url) {
