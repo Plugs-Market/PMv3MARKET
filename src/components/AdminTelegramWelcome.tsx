@@ -17,6 +17,14 @@ interface WelcomeButton {
   row: number;
 }
 
+interface SubscriptionTarget {
+  chat_id: string;
+  title: string;
+  button_label: string;
+  row: number;
+  sort_order: number;
+}
+
 interface WelcomeConfig {
   image_url: string;
   message_text: string;
@@ -30,6 +38,8 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  subscription_targets: SubscriptionTarget[];
+  subscription_require_all: boolean;
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
