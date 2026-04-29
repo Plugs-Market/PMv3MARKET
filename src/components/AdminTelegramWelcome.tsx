@@ -29,6 +29,8 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  backup_captcha_enabled: boolean;
+  backup_welcome_enabled: boolean;
 }
 
 interface AdminGroup {
