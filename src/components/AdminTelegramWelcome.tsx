@@ -1286,7 +1286,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               <p className="text-xs text-muted-foreground">
-                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui ne sont pas (ou plus) membres du canal sélectionné. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
+                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui n'ont pas encore complété toutes les cibles. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
               </p>
             </>
           )}
