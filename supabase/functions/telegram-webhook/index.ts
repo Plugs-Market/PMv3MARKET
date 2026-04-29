@@ -877,9 +877,11 @@ Deno.serve(async (req) => {
   }
 });
 
-async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any) {
+async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false) {
+  // Per-bot toggle: backup bot can opt-out of sending the subscription gate
+  const subscriptionAllowedForBot = isBackup ? (welcome?.backup_subscription_enabled ?? true) : true;
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
-  if (welcome?.subscription_enabled && welcome?.subscription_chat_id) {
+  if (subscriptionAllowedForBot && welcome?.subscription_enabled && welcome?.subscription_chat_id) {
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
