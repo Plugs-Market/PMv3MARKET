@@ -567,6 +567,7 @@ Deno.serve(async (req) => {
           .map((t: any, i: number) => ({
             chat_id: Number(t.chat_id),
             title: typeof t.title === "string" ? t.title : null,
+            username: typeof t.username === "string" ? t.username.replace(/^@/, "") : null,
             button_label: typeof t.button_label === "string" ? t.button_label : "",
             row: typeof t.row === "number" ? t.row : i,
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
