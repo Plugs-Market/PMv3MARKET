@@ -315,16 +315,19 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       toast.error("Maximum 6 boutons");
       return;
     }
-    setConfig((prev) => ({
-      ...prev,
-      buttons: [...prev.buttons, { text: "", url: "", type: "link" }],
-    }));
+    setConfig((prev) => {
+      const nextRow = prev.buttons.length === 0 ? 0 : Math.max(...prev.buttons.map((b) => b.row)) + 1;
+      return {
+        ...prev,
+        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow }],
+      };
+    });
   };
 
-  const updateButton = (index: number, field: keyof WelcomeButton, value: string) => {
+  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number) => {
     setConfig((prev) => ({
       ...prev,
-      buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } : b)),
+      buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)),
     }));
   };
 
@@ -333,6 +336,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       ...prev,
       buttons: prev.buttons.filter((_, i) => i !== index),
     }));
+  };
+
+  const moveButton = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= config.buttons.length) return;
+    setConfig((prev) => {
+      const updated = [...prev.buttons];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, buttons: updated };
+    });
+  };
+
+  const getRowOptions = (currentIndex: number): number[] => {
+    const rowsInUse = Array.from(new Set(config.buttons.map((b) => b.row))).sort((a, b) => a - b);
+    const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
+    const opts = new Set<number>(rowsInUse);
+    opts.add(max + 1);
+    opts.add(config.buttons[currentIndex].row);
+    return Array.from(opts).sort((a, b) => a - b);
   };
 
   if (loading) {
