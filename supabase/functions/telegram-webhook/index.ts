@@ -1203,7 +1203,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
       console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
 
-      await fetch(`${tgBase}/sendMessage`, {
+      const inviteRes = await fetch(`${tgBase}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1213,6 +1213,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           reply_markup: { inline_keyboard: keyboard },
         }),
       });
+      console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
       return;
     }
     // user passes -> persist validations and proceed
