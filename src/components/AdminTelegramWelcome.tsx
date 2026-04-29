@@ -331,6 +331,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             subscription_join_button: config.subscription_join_button,
             subscription_verify_button: config.subscription_verify_button,
             subscription_failed_message: config.subscription_failed_message,
+            subscription_success_message: config.subscription_success_message,
             subscription_image_url: config.subscription_image_url || null,
             remove_subscription_image: !config.subscription_image_url && !subImagePreview ? true : undefined,
             backup_captcha_enabled: config.backup_captcha_enabled,
