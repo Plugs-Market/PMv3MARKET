@@ -148,6 +148,8 @@ Deno.serve(async (req) => {
         message_text: formData.get("message_text") as string,
         buttons: formData.get("buttons") ? JSON.parse(formData.get("buttons") as string) : undefined,
         image_file: formData.get("image_file") as File | null,
+        media_files: formData.getAll("media_files").filter((f) => f instanceof File) as File[],
+        bot_target: formData.get("bot_target") as string | null,
         remove_image: formData.get("remove_image") === "true",
         captcha_enabled: formData.get("captcha_enabled") as string | null,
         captcha_message: formData.get("captcha_message") as string | null,
