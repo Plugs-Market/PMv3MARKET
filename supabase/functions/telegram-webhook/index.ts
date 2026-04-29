@@ -993,8 +993,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     });
   }
   const requireAll = welcome?.subscription_require_all ?? true;
+  const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
 
-  if (subscriptionAllowedForBot && welcome?.subscription_enabled && targets.length > 0) {
+  if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
