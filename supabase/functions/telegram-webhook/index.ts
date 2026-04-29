@@ -439,8 +439,17 @@ Deno.serve(async (req) => {
             ? (w?.backup_subscription_enabled ?? true)
             : (w?.main_subscription_enabled ?? true);
 
-          const targetId = w?.subscription_chat_id;
-          if (!targetId || !subscriptionAllowedForBot) {
+          // Build target list: prefer multi-targets, fallback to single chat_id
+          const multiTargets = Array.isArray(w?.subscription_targets) ? w.subscription_targets : [];
+          const targets: Array<{ chat_id: number; title?: string }> = multiTargets
+            .filter((t: any) => t?.chat_id)
+            .map((t: any) => ({ chat_id: Number(t.chat_id), title: t.title }));
+          if (targets.length === 0 && w?.subscription_chat_id) {
+            targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
+          }
+          const requireAll = w?.subscription_require_all ?? true;
+
+          if (targets.length === 0 || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -449,22 +458,40 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership
-          const memberRes = await fetch(`${tgB}/getChatMember`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: targetId, user_id: cbFrom.id }),
-          });
-          const memberData = await memberRes.json();
-          const status = memberData?.result?.status;
-          const isMember = memberData.ok && ["creator", "administrator", "member", "restricted"].includes(status);
+          // Check membership for each target
+          const memberships = await Promise.all(
+            targets.map(async (t) => {
+              try {
+                const r = await fetch(`${tgB}/getChatMember`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ chat_id: t.chat_id, user_id: cbFrom.id }),
+                });
+                const md = await r.json();
+                const status = md?.result?.status;
+                return {
+                  target: t,
+                  isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
+                };
+              } catch {
+                return { target: t, isMember: false };
+              }
+            })
+          );
 
-          if (isMember) {
-            // Persist validation
-            await supabaseCb.from("telegram_subscription_validations").upsert(
-              { chat_id: cbChatId, target_chat_id: targetId, validated_at: new Date().toISOString() },
-              { onConflict: "chat_id,target_chat_id" }
-            );
+          const allMember = memberships.every((m) => m.isMember);
+          const anyMember = memberships.some((m) => m.isMember);
+          const passes = requireAll ? allMember : anyMember;
+          const missing = memberships.filter((m) => !m.isMember).map((m) => m.target);
+
+          if (passes) {
+            // Persist validations for all members
+            for (const m of memberships.filter((x) => x.isMember)) {
+              await supabaseCb.from("telegram_subscription_validations").upsert(
+                { chat_id: cbChatId, target_chat_id: m.target.chat_id, validated_at: new Date().toISOString() },
+                { onConflict: "chat_id,target_chat_id" }
+              );
+            }
 
             // Delete the invitation message
             try {
@@ -484,12 +511,14 @@ Deno.serve(async (req) => {
             // Send welcome
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
           } else {
+            const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
+            const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 callback_query_id: cq.id,
-                text: w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.",
+                text: missing.length > 1 ? `${baseMsg}\nManquant : ${missingNames}` : baseMsg,
                 show_alert: true,
               }),
             });
