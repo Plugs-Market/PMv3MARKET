@@ -1050,30 +1050,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     ? (welcome?.backup_subscription_enabled ?? true)
     : (welcome?.main_subscription_enabled ?? true);
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
-  // Build target list: prefer multi-targets, fallback to single chat_id
-  const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
-  const targets: Array<{ chat_id: number; title?: string; username?: string | null; invite_url?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
-    .filter((t: any) => t?.chat_id)
-    .map((t: any, i: number) => ({
-      chat_id: Number(t.chat_id),
-      title: t.title,
-      username: t.username || null,
-      invite_url: typeof t.invite_url === "string" ? t.invite_url.trim() : "",
-      button_label: t.button_label,
-      row: typeof t.row === "number" ? t.row : i,
-      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
-    }));
-  if (targets.length === 0 && welcome?.subscription_chat_id) {
-    targets.push({
-      chat_id: Number(welcome.subscription_chat_id),
-      title: welcome?.subscription_chat_title,
-      username: null,
-      invite_url: "",
-      row: 0,
-      sort_order: 0,
-    });
-  }
-  const requireAll = welcome?.subscription_require_all ?? true;
+  const targets = buildSubscriptionTargets(welcome);
   const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
 
   if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
@@ -1094,42 +1071,16 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       });
     }
 
-    // Always re-verify membership at /start for each target
-    const memberships = await Promise.all(
-      targets.map(async (t) => {
-        try {
-          const memberRes = await fetch(`${tgBase}/getChatMember`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: t.chat_id, user_id: from.id }),
-          });
-          const md = await memberRes.json();
-          const status = md?.result?.status;
-          return {
-            target: t,
-            isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
-          };
-        } catch (e) {
-          console.error("getChatMember error:", e);
-          return { target: t, isMember: false };
-        }
-      })
-    );
+    // Always re-verify every channel/group and every bot target.
+    const memberships = await checkChannelMemberships(tgBase, targets, from.id);
 
     // Resolve bot targets and check usage
     const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
-
-    const allChannelsMember = memberships.every((m) => m.isMember);
-    const anyChannelsMember = memberships.some((m) => m.isMember);
-    const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
-    const allBotsUsed = botTargets.every((b) => b.used);
-    const anyBotUsed = botTargets.some((b) => b.used);
-    const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
-    const passes = channelsPass && botsPass;
+    const { passes, missingChannels, missingBots } = evaluateSubscriptionStatus(memberships, botTargets);
 
     if (!passes) {
-      // Build join buttons for missing targets (or all if requireAll=false and none joined)
-      const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
+      // Build join buttons only for what is still missing.
+      const toShow = missingChannels;
 
       const telegramBases = await getTelegramBases(supa, tgBase);
 
@@ -1228,8 +1179,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Always show all configured bot buttons that have a resolvable username.
       // Filtering "used" ones is handled at verification time only — the buttons
       // themselves must remain visible so the user can re-launch the bot easily.
-      const botsToShow = botTargets;
+      const botsToShow = missingBots;
       botsToShow.forEach((b, i) => {
+        if (!b.resolvable || !b.url) {
+          console.warn("[subscription] bot target username unavailable", b.kind);
+          return;
+        }
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
         allBtns.push({
           text: b.button_label?.trim() || defaultBotLabel,
