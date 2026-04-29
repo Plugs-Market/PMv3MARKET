@@ -92,6 +92,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     subscription_join_button: "📢 Rejoindre",
     subscription_verify_button: "✅ Vérifier l'abonnement",
     subscription_failed_message: "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+    subscription_image_url: "",
     backup_captcha_enabled: true,
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
