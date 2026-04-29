@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.6",
+    date: "2026-04-29",
+    title: "Limite d'upload vidéo augmentée à 1000 Mo",
+    changes: [
+      "Augmentation de la limite d'upload vidéo de 50 Mo à 1000 Mo pour les annonces Telegram, l'ajout/édition de produits et les bannières vidéo du site",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-website/index.ts",
+        "src/components/AdminTelegramAnnounce.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/components/AdminProductsSection.tsx",
+      ],
+    },
+  },
+  {
     version: "2.38.5",
     date: "2026-04-29",
     title: "Bouton BOT PRINCIPAL dans la confirmation",
