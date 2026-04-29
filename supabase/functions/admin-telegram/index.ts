@@ -578,6 +578,9 @@ Deno.serve(async (req) => {
       if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
         updateData.subscription_failed_message = body.subscription_failed_message;
       }
+      if (body.subscription_success_message !== undefined && body.subscription_success_message !== null) {
+        updateData.subscription_success_message = body.subscription_success_message;
+      }
       if (body.backup_captcha_enabled !== undefined) {
         updateData.backup_captcha_enabled = body.backup_captcha_enabled === true || body.backup_captcha_enabled === "true";
       }
