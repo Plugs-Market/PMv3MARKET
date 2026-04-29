@@ -141,8 +141,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error("Vidéo trop lourde (max 50MB)");
+    if (file.size > 1000 * 1024 * 1024) {
+      toast.error("Vidéo trop lourde (max 1000MB)");
       return;
     }
     setUploadingVideo(true);

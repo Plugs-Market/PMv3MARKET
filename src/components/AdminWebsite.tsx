@@ -155,7 +155,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
     const allowed = ["video/mp4", "video/webm", "video/quicktime"];
     if (!allowed.includes(file.type)) { toast.error("Format non supporté (MP4, WebM, MOV)"); return; }
-    if (file.size > 50 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 50 Mo)"); return; }
+    if (file.size > 1000 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 1000 Mo)"); return; }
 
     setUploadingVideo(true);
     try {

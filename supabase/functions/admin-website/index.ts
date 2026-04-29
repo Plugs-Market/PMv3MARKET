@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
       if (action === "upload_banner_video") {
         const allowedVideo = ["video/mp4", "video/webm", "video/quicktime"];
         if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté (MP4, WebM, MOV)" }, 400);
-        if (file.size > 50 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 50 Mo)" }, 400);
+        if (file.size > 1000 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 1000 Mo)" }, 400);
 
         const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
         const fileName = `banner_video_${Date.now()}.${ext}`;
