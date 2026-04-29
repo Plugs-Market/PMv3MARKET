@@ -218,6 +218,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
     }
+    if (welcome.subscription_image_url) {
+      setSubImagePreview(welcome.subscription_image_url);
+    } else {
+      setSubImagePreview("");
+    }
   };
 
   const loadWelcome = async () => {
