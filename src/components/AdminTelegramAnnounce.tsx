@@ -416,42 +416,92 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
               )}
             </div>
 
-            {buttons.map((btn, i) => (
-              <div key={i} className="p-3 rounded-lg bg-secondary/50 border border-border space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground font-medium shrink-0">#{i + 1}</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => toggleButtonType(i)}
-                    className="text-xs gap-1 shrink-0"
-                  >
-                    {btn.type === "url" ? <Link2 size={12} /> : <AppWindow size={12} />}
-                    {btn.type === "url" ? "Lien" : "Mini App"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeButton(i)}
-                    className="ml-auto text-destructive hover:bg-destructive/10 shrink-0"
-                  >
-                    <Trash2 size={14} />
-                  </Button>
+            {buttons.length > 0 && (
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Mettez plusieurs boutons sur la <b>même ligne</b> pour les afficher côte à côte sur Telegram. Utilisez ↑/↓ pour réorganiser.
+              </p>
+            )}
+
+            {buttons.map((btn, i) => {
+              const rowOptions = getRowOptions(i);
+              return (
+                <div key={i} className="p-3 rounded-lg bg-secondary/50 border border-border space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground font-medium shrink-0">#{i + 1}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => toggleButtonType(i)}
+                      className="text-xs gap-1 shrink-0"
+                    >
+                      {btn.type === "url" ? <Link2 size={12} /> : <AppWindow size={12} />}
+                      {btn.type === "url" ? "Lien" : "Mini App"}
+                    </Button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Rows3 size={12} className="text-muted-foreground" />
+                      <Select
+                        value={String(btn.row)}
+                        onValueChange={(v) => updateButton(i, "row", Number(v))}
+                      >
+                        <SelectTrigger className="h-8 w-[110px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {rowOptions.map((r) => (
+                            <SelectItem key={r} value={String(r)} className="text-xs">
+                              Ligne {r + 1}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(i, -1)}
+                        disabled={i === 0}
+                        className="h-8 w-8 p-0"
+                        title="Monter"
+                      >
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(i, 1)}
+                        disabled={i === buttons.length - 1}
+                        className="h-8 w-8 p-0"
+                        title="Descendre"
+                      >
+                        <ArrowDown size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeButton(i)}
+                        className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"
+                        title="Supprimer"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                  <Input
+                    placeholder="Texte du bouton"
+                    value={btn.text}
+                    onChange={(e) => updateButton(i, "text", e.target.value)}
+                    className="text-sm"
+                  />
+                  <Input
+                    placeholder={btn.type === "url" ? "https://example.com" : "https://t.me/bot/app"}
+                    value={btn.url}
+                    onChange={(e) => updateButton(i, "url", e.target.value)}
+                    className="text-sm font-mono"
+                  />
                 </div>
-                <Input
-                  placeholder="Texte du bouton"
-                  value={btn.text}
-                  onChange={(e) => updateButton(i, "text", e.target.value)}
-                  className="text-sm"
-                />
-                <Input
-                  placeholder={btn.type === "url" ? "https://example.com" : "https://t.me/bot/app"}
-                  value={btn.url}
-                  onChange={(e) => updateButton(i, "url", e.target.value)}
-                  className="text-sm font-mono"
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Save Template */}
