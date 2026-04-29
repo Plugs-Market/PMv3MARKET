@@ -1100,7 +1100,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   className="text-xs"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Le libellé des boutons "Rejoindre" se personnalise par canal/bot ci-dessus.
+                  Chaque canal/bot ajouté apparaît sur sa propre ligne (1 bouton par ligne) dans l'ordre configuré ci-dessus.
                 </p>
               </div>
 
