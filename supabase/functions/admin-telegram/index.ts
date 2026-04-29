@@ -518,8 +518,26 @@ Deno.serve(async (req) => {
         finalImageUrl = null;
       }
 
+      // Subscription image upload / removal
+      let finalSubscriptionImageUrl = body.subscription_image_url ?? null;
+      if (body.subscription_image_file && body.subscription_image_file instanceof File) {
+        const file = body.subscription_image_file as File;
+        const ext = file.name.split(".").pop() || "jpg";
+        const fileName = `subscription_${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("telegram-images")
+          .upload(fileName, file, { contentType: file.type, upsert: true });
+        if (upErr) throw upErr;
+        const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
+        finalSubscriptionImageUrl = pub.publicUrl;
+      }
+      if (body.remove_subscription_image) {
+        finalSubscriptionImageUrl = null;
+      }
+
       const updateData: any = {
         image_url: finalImageUrl,
+        subscription_image_url: finalSubscriptionImageUrl,
         message_text: message_text || "Bienvenue ! 👋",
         buttons: buttons || [],
         updated_at: new Date().toISOString(),
