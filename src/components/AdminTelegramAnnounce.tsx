@@ -43,6 +43,25 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
 
+  const [mainBotAvailable, setMainBotAvailable] = useState(false);
+  const [backupBotAvailable, setBackupBotAvailable] = useState(false);
+  const [botTarget, setBotTarget] = useState<"main" | "backup">("main");
+
+  const fetchBots = async () => {
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_config", session_token: token },
+      });
+      const cfg = data?.config;
+      const main = !!cfg?.bot_token_masked;
+      const backup = !!cfg?.backup_bot_token_masked && !!cfg?.backup_bot_enabled;
+      setMainBotAvailable(main);
+      setBackupBotAvailable(backup);
+      if (!main && backup) setBotTarget("backup");
+    } catch {}
+  };
+
   const fetchTemplates = async () => {
     setLoadingTemplates(true);
     try {
