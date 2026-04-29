@@ -548,6 +548,9 @@ Deno.serve(async (req) => {
       if (body.backup_subscription_enabled !== undefined) {
         updateData.backup_subscription_enabled = body.backup_subscription_enabled === true || body.backup_subscription_enabled === "true";
       }
+      if (body.main_subscription_enabled !== undefined) {
+        updateData.main_subscription_enabled = body.main_subscription_enabled === true || body.main_subscription_enabled === "true";
+      }
 
       const { error } = await supabase
         .from("telegram_welcome")
