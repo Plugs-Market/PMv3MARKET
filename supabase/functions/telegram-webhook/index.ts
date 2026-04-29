@@ -143,10 +143,10 @@ async function getTelegramBases(supabase: any, currentBase: string): Promise<str
   try {
     const { data: cfg } = await supabase
       .from("telegram_config")
-      .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+      .select("bot_token_encrypted, backup_bot_token_encrypted")
       .eq("id", 1)
       .maybeSingle();
-    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_enabled ? cfg?.backup_bot_token_encrypted : null].filter(Boolean);
+    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_token_encrypted].filter(Boolean);
     for (const enc of encryptedTokens) {
       const token = await decrypt(enc as string);
       bases.push(`https://api.telegram.org/bot${token}`);
