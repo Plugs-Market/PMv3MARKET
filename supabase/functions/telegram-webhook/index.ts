@@ -1188,8 +1188,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
       });
 
-      // Show only bot buttons that are still missing.
-      const botsToShow = missingBots;
+      // Bot targets must stay visible in the verification message even if the
+      // user already started one of them; verification still uses missingBots,
+      // but the keyboard reflects the admin-configured button layout.
+      const botsToShow = botTargets;
       botsToShow.forEach((b, i) => {
         if (!b.resolvable || !b.url) {
           console.warn("[subscription] bot target username unavailable", b.kind);
@@ -1216,7 +1218,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
       );
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
-      console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
+      console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length, "missingBots:", missingBots.length);
 
       const subImageUrl = (welcome as any)?.subscription_image_url || null;
       const inviteRes = subImageUrl
