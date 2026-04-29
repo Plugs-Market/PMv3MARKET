@@ -30,8 +30,8 @@ const MAX_BUTTONS = 6;
 
 const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [message, setMessage] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const [mediaPreviews, setMediaPreviews] = useState<{ url: string; type: "image" | "video" }[]>([]);
   const [buttons, setButtons] = useState<AnnounceButton[]>([]);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
