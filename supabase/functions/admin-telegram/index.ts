@@ -644,7 +644,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       return new Response(
-        JSON.stringify({ success: true, image_url: finalImageUrl, welcome: fresh }),
+        JSON.stringify({ success: true, image_url: finalImageUrl, subscription_image_url: finalSubscriptionImageUrl, welcome: fresh }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
