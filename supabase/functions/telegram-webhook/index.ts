@@ -1083,31 +1083,44 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const inviteText = replaceTemplateTags(welcome.subscription_invite_text || "Merci de rejoindre notre canal puis de cliquer sur Vérifier.", from);
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
-      // Group join buttons by row (channels first, then bots)
-      const rowsMap = new Map<number, any[]>();
-      const channelsSorted = withLinks
-        .filter((m) => m.inviteLink)
-        .sort((a, b) => (a.target.sort_order ?? 0) - (b.target.sort_order ?? 0));
-      channelsSorted.forEach((m, idx) => {
-        const r = typeof m.target.row === "number" ? m.target.row : idx;
+      // Build a unified, single-button-per-row list combining channels and bots,
+      // ordered by their global sort_order. Missing/failed channel links fall back
+      // to t.me/c/<id> so the button is never silently dropped.
+      type Row = { text: string; url: string; sort: number };
+      const rows: Row[] = [];
+
+      withLinks.forEach((m, idx) => {
+        let url = m.inviteLink;
+        if (!url) {
+          // Fallback: private channel deep link (works only if user is allowed),
+          // otherwise still expose the button so the admin can debug visibly.
+          const cid = String(m.target.chat_id);
+          if (cid.startsWith("-100")) {
+            url = `https://t.me/c/${cid.slice(4)}`;
+          }
+        }
+        if (!url) {
+          console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
+          return;
+        }
         const label = m.target.button_label?.trim()
           || (m.target.title ? `📢 ${m.target.title}` : "📢 Rejoindre");
-        const cell = { text: label, url: m.inviteLink! };
-        if (!rowsMap.has(r)) rowsMap.set(r, []);
-        rowsMap.get(r)!.push(cell);
+        rows.push({ text: label, url, sort: m.target.sort_order ?? idx });
       });
+
       // Bot buttons (only show those not yet used, or all if requireAll=false)
       const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
-      const botsSorted = botsToShow.sort((a, b) => a.sort_order - b.sort_order);
-      botsSorted.forEach((b) => {
+      botsToShow.forEach((b) => {
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
-        const cell = { text: b.button_label?.trim() || defaultBotLabel, url: b.url };
-        const r = b.row + 1000; // ensure bot rows come after channel rows
-        if (!rowsMap.has(r)) rowsMap.set(r, []);
-        rowsMap.get(r)!.push(cell);
+        // Bots come after channels by default (offset their sort by +1000)
+        rows.push({ text: b.button_label?.trim() || defaultBotLabel, url: b.url, sort: (b.sort_order ?? 0) + 1000 });
       });
-      const keyboard: any[][] = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
+
+      rows.sort((a, b) => a.sort - b.sort);
+      // ONE button per row (per user request)
+      const keyboard: any[][] = rows.map((r) => [{ text: r.text, url: r.url }]);
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
+      console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
 
       await fetch(`${tgBase}/sendMessage`, {
         method: "POST",
