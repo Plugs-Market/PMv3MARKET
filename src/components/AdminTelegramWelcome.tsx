@@ -968,12 +968,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 {config.subscription_targets.length > 0 && (
                   <div className="space-y-2">
                     {config.subscription_targets.map((t, idx) => {
-                      const rowOptions = Array.from(
-                        new Set([
-                          ...config.subscription_targets.map((x) => x.row),
-                          (config.subscription_targets[config.subscription_targets.length - 1]?.row ?? 0) + 1,
-                        ])
-                      ).sort((a, b) => a - b);
                       const move = (dir: -1 | 1) => {
                         const j = idx + dir;
                         if (j < 0 || j >= config.subscription_targets.length) return;
