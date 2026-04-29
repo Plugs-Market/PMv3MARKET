@@ -1130,25 +1130,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               {/* Buttons labels */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Bouton "Rejoindre"</Label>
-                  <Input
-                    value={config.subscription_join_button}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_join_button: e.target.value }))}
-                    className="text-xs"
-                   
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Bouton "Vérifier"</Label>
-                  <Input
-                    value={config.subscription_verify_button}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
-                    className="text-xs"
-                   
-                  />
-                </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Bouton "Vérifier"</Label>
+                <Input
+                  value={config.subscription_verify_button}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
+                  className="text-xs"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Le libellé des boutons "Rejoindre" se personnalise par canal/bot ci-dessus.
+                </p>
               </div>
 
               {/* Failed message */}
