@@ -1252,6 +1252,21 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 />
               </div>
 
+              {/* Success / confirmation message */}
+              <div className="space-y-2">
+                <Label className="text-xs">Message de confirmation après vérification réussie</Label>
+                <Textarea
+                  value={config.subscription_success_message}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_success_message: e.target.value }))}
+                  className="text-xs min-h-[60px] font-mono"
+                  placeholder="✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis."
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Envoyé à l'utilisateur dès que la vérification réussit, avant le message de bienvenue. Si le message de bienvenue est désactivé pour ce bot, seul ce message sera envoyé. Laissez vide pour n'envoyer aucun message de confirmation.
+                </p>
+              </div>
+
+
               {/* Preview */}
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground">Aperçu</Label>
