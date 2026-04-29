@@ -157,6 +157,68 @@ async function getTelegramBases(supabase: any, currentBase: string): Promise<str
   return [...new Set(bases)];
 }
 
+function buildSubscriptionTargets(welcome: any): SubscriptionTarget[] {
+  const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
+  const targets: SubscriptionTarget[] = multiTargets
+    .filter((t: any) => t?.chat_id)
+    .map((t: any, i: number) => ({
+      chat_id: Number(t.chat_id),
+      title: t.title,
+      username: t.username || null,
+      invite_url: typeof t.invite_url === "string" ? t.invite_url.trim() : "",
+      button_label: t.button_label,
+      row: typeof t.row === "number" ? t.row : i,
+      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+    }));
+  if (targets.length === 0 && welcome?.subscription_chat_id) {
+    targets.push({
+      chat_id: Number(welcome.subscription_chat_id),
+      title: welcome?.subscription_chat_title,
+      username: null,
+      invite_url: "",
+      row: 0,
+      sort_order: 0,
+    });
+  }
+  return targets;
+}
+
+function isTelegramMember(status: string | undefined): boolean {
+  return ["creator", "administrator", "member", "restricted"].includes(status || "");
+}
+
+async function checkChannelMemberships(tgBase: string, targets: SubscriptionTarget[], userId: number) {
+  return Promise.all(
+    targets.map(async (t) => {
+      try {
+        const r = await fetch(`${tgBase}/getChatMember`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: t.chat_id, user_id: userId }),
+        });
+        const md = await r.json();
+        const status = md?.result?.status;
+        const isMember = md.ok && isTelegramMember(status);
+        if (!md.ok) console.warn("[subscription] getChatMember failed", t.chat_id, md);
+        return { target: t, isMember, status, ok: !!md.ok };
+      } catch (e) {
+        console.error("[subscription] getChatMember error:", t.chat_id, e);
+        return { target: t, isMember: false, status: null, ok: false };
+      }
+    })
+  );
+}
+
+function evaluateSubscriptionStatus(memberships: Array<{ isMember: boolean }>, botTargets: BotTarget[]) {
+  const missingChannels = memberships.filter((m) => !m.isMember);
+  const missingBots = botTargets.filter((b) => !b.used);
+  return {
+    passes: missingChannels.length === 0 && missingBots.length === 0,
+    missingChannels,
+    missingBots,
+  };
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
