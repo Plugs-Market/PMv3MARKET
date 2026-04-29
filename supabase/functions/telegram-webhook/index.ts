@@ -1033,6 +1033,18 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    const targetIds = targets.map((t) => t.chat_id);
+    if (targetIds.length > 0) {
+      const { data: storedGroups } = await supa
+        .from("telegram_groups")
+        .select("chat_id, username")
+        .in("chat_id", targetIds);
+      const usernames = new Map((storedGroups || []).map((g: any) => [Number(g.chat_id), g.username || null]));
+      targets.forEach((t) => {
+        if (!t.username && usernames.has(t.chat_id)) t.username = usernames.get(t.chat_id);
+      });
+    }
+
     // Always re-verify membership at /start for each target
     const memberships = await Promise.all(
       targets.map(async (t) => {
