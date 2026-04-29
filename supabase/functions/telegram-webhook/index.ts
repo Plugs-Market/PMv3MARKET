@@ -58,14 +58,34 @@ async function resolveBotTokenEncrypted(
   return (cfg.bot_token_encrypted as string) || null;
 }
 
+type SubscriptionTarget = {
+  chat_id: number;
+  title?: string;
+  username?: string | null;
+  invite_url?: string;
+  button_label?: string;
+  row?: number;
+  sort_order?: number;
+};
+
+type BotTarget = {
+  kind: "main" | "backup";
+  username: string | null;
+  url: string;
+  button_label: string;
+  row: number;
+  sort_order: number;
+  used: boolean;
+  resolvable: boolean;
+};
+
 // Resolve bot usernames + check whether a Telegram user has already used each bot.
-// "Used" = present in telegram_interactions with the corresponding flag,
-// AND no pending captcha row remains (captcha was validated).
+// "Used" = present in telegram_interactions with the corresponding flag.
 async function resolveBotTargets(
   supabase: any,
   botTargets: Array<{ kind: "main" | "backup"; button_label?: string; row?: number; sort_order?: number }>,
   userId: number,
-) {
+) : Promise<BotTarget[]> {
   if (!botTargets || botTargets.length === 0) return [];
   const { data: cfg } = await supabase
     .from("telegram_config")
@@ -73,7 +93,17 @@ async function resolveBotTargets(
     .eq("id", 1)
     .maybeSingle();
 
-  // Resolve backup username (not stored): call getMe lazily
+  // Resolve usernames lazily when needed. The backup username is not stored.
+  let mainUsername: string | null = cfg?.bot_username || null;
+  const needsMain = botTargets.some((t) => t.kind === "main");
+  if (needsMain && !mainUsername && cfg?.bot_token_encrypted) {
+    try {
+      const tk = await decrypt(cfg.bot_token_encrypted);
+      const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then((r) => r.json()).catch(() => null);
+      mainUsername = me?.result?.username || null;
+    } catch { /* ignore */ }
+  }
+
   let backupUsername: string | null = null;
   const needsBackup = botTargets.some((t) => t.kind === "backup");
   if (needsBackup && cfg?.backup_bot_token_encrypted) {
@@ -91,28 +121,19 @@ async function resolveBotTargets(
     .eq("chat_id", userId)
     .maybeSingle();
 
-  // Pending captcha rows for this user (any bot)
-  const { data: pendingCap } = await supabase
-    .from("telegram_captcha")
-    .select("id")
-    .eq("chat_id", userId);
-  const captchaPending = (pendingCap?.length || 0) > 0;
-
   return botTargets
-    .filter((t) => (t.kind === "main" ? !!cfg?.bot_username : !!backupUsername))
     .map((t, i) => {
-      const username = t.kind === "main" ? cfg?.bot_username : backupUsername;
+      const username = t.kind === "main" ? mainUsername : backupUsername;
       const usedFlag = t.kind === "main" ? !!inter?.used_main_bot : !!inter?.used_backup_bot;
-      // "Used" requires both: has interacted AND no pending captcha (captcha cleared = passed)
-      const used = usedFlag && !captchaPending;
       return {
         kind: t.kind,
-        username: username as string,
-        url: `https://t.me/${username}`,
+        username,
+        url: username ? `https://t.me/${username}` : "",
         button_label: t.button_label || "",
         row: typeof t.row === "number" ? t.row : i,
         sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
-        used,
+        used: usedFlag,
+        resolvable: !!username,
       };
     });
 }
@@ -122,10 +143,10 @@ async function getTelegramBases(supabase: any, currentBase: string): Promise<str
   try {
     const { data: cfg } = await supabase
       .from("telegram_config")
-      .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+      .select("bot_token_encrypted, backup_bot_token_encrypted")
       .eq("id", 1)
       .maybeSingle();
-    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_enabled ? cfg?.backup_bot_token_encrypted : null].filter(Boolean);
+    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_token_encrypted].filter(Boolean);
     for (const enc of encryptedTokens) {
       const token = await decrypt(enc as string);
       bases.push(`https://api.telegram.org/bot${token}`);
@@ -134,6 +155,79 @@ async function getTelegramBases(supabase: any, currentBase: string): Promise<str
     console.warn("[subscription] bot base resolution failed", e);
   }
   return [...new Set(bases)];
+}
+
+function buildSubscriptionTargets(welcome: any): SubscriptionTarget[] {
+  const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
+  const targets: SubscriptionTarget[] = multiTargets
+    .filter((t: any) => t?.chat_id)
+    .map((t: any, i: number) => ({
+      chat_id: Number(t.chat_id),
+      title: t.title,
+      username: t.username || null,
+      invite_url: typeof t.invite_url === "string" ? t.invite_url.trim() : "",
+      button_label: t.button_label,
+      row: typeof t.row === "number" ? t.row : i,
+      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+    }));
+  if (targets.length === 0 && welcome?.subscription_chat_id) {
+    targets.push({
+      chat_id: Number(welcome.subscription_chat_id),
+      title: welcome?.subscription_chat_title,
+      username: null,
+      invite_url: "",
+      row: 0,
+      sort_order: 0,
+    });
+  }
+  return targets;
+}
+
+function isTelegramMember(member: any): boolean {
+  const status = member?.status;
+  if (["creator", "administrator", "member"].includes(status || "")) return true;
+  if (status === "restricted") return member?.is_member !== false;
+  return false;
+}
+
+async function checkChannelMemberships(tgBases: string[], targets: SubscriptionTarget[], userId: number) {
+  return Promise.all(
+    targets.map(async (t) => {
+      let lastStatus: string | null = null;
+      let lastOk = false;
+      for (const tgBase of tgBases) {
+        try {
+          const r = await fetch(`${tgBase}/getChatMember`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: t.chat_id, user_id: userId }),
+          });
+          const md = await r.json();
+          const status = md?.result?.status;
+          if (md.ok) {
+            lastStatus = status || null;
+            lastOk = true;
+            if (isTelegramMember(md.result)) return { target: t, isMember: true, status, ok: true };
+          } else {
+            console.warn("[subscription] getChatMember failed", t.chat_id, md);
+          }
+        } catch (e) {
+          console.error("[subscription] getChatMember error:", t.chat_id, e);
+        }
+      }
+      return { target: t, isMember: false, status: lastStatus, ok: lastOk };
+    })
+  );
+}
+
+function evaluateSubscriptionStatus<T extends { isMember: boolean }>(memberships: T[], botTargets: BotTarget[]) {
+  const missingChannels = memberships.filter((m) => !m.isMember);
+  const missingBots = botTargets.filter((b) => !b.used);
+  return {
+    passes: missingChannels.length === 0 && missingBots.length === 0,
+    missingChannels,
+    missingBots,
+  };
 }
 
 // Simple pixel font for captcha (5x7 per character)
@@ -517,15 +611,7 @@ Deno.serve(async (req) => {
             ? (w?.backup_subscription_enabled ?? true)
             : (w?.main_subscription_enabled ?? true);
 
-          // Build target list: prefer multi-targets, fallback to single chat_id
-          const multiTargets = Array.isArray(w?.subscription_targets) ? w.subscription_targets : [];
-          const targets: Array<{ chat_id: number; title?: string }> = multiTargets
-            .filter((t: any) => t?.chat_id)
-            .map((t: any) => ({ chat_id: Number(t.chat_id), title: t.title }));
-          if (targets.length === 0 && w?.subscription_chat_id) {
-            targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
-          }
-          const requireAll = w?.subscription_require_all ?? true;
+          const targets = buildSubscriptionTargets(w);
           const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
 
           if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
@@ -537,39 +623,12 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership for each channel target
-          const memberships = await Promise.all(
-            targets.map(async (t) => {
-              try {
-                const r = await fetch(`${tgB}/getChatMember`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ chat_id: t.chat_id, user_id: cbFrom.id }),
-                });
-                const md = await r.json();
-                const status = md?.result?.status;
-                return {
-                  target: t,
-                  isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
-                };
-              } catch {
-                return { target: t, isMember: false };
-              }
-            })
-          );
+          const telegramBases = await getTelegramBases(supabaseCb, tgB);
+          const memberships = await checkChannelMemberships(telegramBases, targets, cbFrom.id);
 
           // Resolve bot targets and check usage
           const botTargets = await resolveBotTargets(supabaseCb, botTargetsRaw, cbFrom.id);
-
-          const allChannelsMember = memberships.every((m) => m.isMember);
-          const anyChannelsMember = memberships.some((m) => m.isMember);
-          const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
-          const allBotsUsed = botTargets.every((b) => b.used);
-          const anyBotUsed = botTargets.some((b) => b.used);
-          const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
-          const passes = channelsPass && botsPass;
-          const missingChannels = memberships.filter((m) => !m.isMember).map((m) => m.target);
-          const missingBots = botTargets.filter((b) => !b.used);
+          const { passes, missingChannels, missingBots } = evaluateSubscriptionStatus(memberships, botTargets);
 
           if (passes) {
             // Persist validations for all members
@@ -599,8 +658,8 @@ Deno.serve(async (req) => {
             const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
-            const missingChanNames = missingChannels.map((t) => t.title || `#${t.chat_id}`);
-            const missingBotNames = missingBots.map((b) => b.kind === "main" ? "Bot principal" : "Bot de secours");
+            const missingChanNames = missingChannels.map((m) => m.target.title || `#${m.target.chat_id}`);
+            const missingBotNames = missingBots.map((b) => b.button_label?.trim() || (b.kind === "main" ? "Bot principal" : "Bot de secours"));
             const allMissingNames = [...missingChanNames, ...missingBotNames].join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
@@ -1003,30 +1062,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     ? (welcome?.backup_subscription_enabled ?? true)
     : (welcome?.main_subscription_enabled ?? true);
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
-  // Build target list: prefer multi-targets, fallback to single chat_id
-  const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
-  const targets: Array<{ chat_id: number; title?: string; username?: string | null; invite_url?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
-    .filter((t: any) => t?.chat_id)
-    .map((t: any, i: number) => ({
-      chat_id: Number(t.chat_id),
-      title: t.title,
-      username: t.username || null,
-      invite_url: typeof t.invite_url === "string" ? t.invite_url.trim() : "",
-      button_label: t.button_label,
-      row: typeof t.row === "number" ? t.row : i,
-      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
-    }));
-  if (targets.length === 0 && welcome?.subscription_chat_id) {
-    targets.push({
-      chat_id: Number(welcome.subscription_chat_id),
-      title: welcome?.subscription_chat_title,
-      username: null,
-      invite_url: "",
-      row: 0,
-      sort_order: 0,
-    });
-  }
-  const requireAll = welcome?.subscription_require_all ?? true;
+  const targets = buildSubscriptionTargets(welcome);
   const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
 
   if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
@@ -1047,44 +1083,18 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       });
     }
 
-    // Always re-verify membership at /start for each target
-    const memberships = await Promise.all(
-      targets.map(async (t) => {
-        try {
-          const memberRes = await fetch(`${tgBase}/getChatMember`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: t.chat_id, user_id: from.id }),
-          });
-          const md = await memberRes.json();
-          const status = md?.result?.status;
-          return {
-            target: t,
-            isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
-          };
-        } catch (e) {
-          console.error("getChatMember error:", e);
-          return { target: t, isMember: false };
-        }
-      })
-    );
+    const telegramBases = await getTelegramBases(supa, tgBase);
+
+    // Always re-verify every channel/group and every bot target.
+    const memberships = await checkChannelMemberships(telegramBases, targets, from.id);
 
     // Resolve bot targets and check usage
     const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
-
-    const allChannelsMember = memberships.every((m) => m.isMember);
-    const anyChannelsMember = memberships.some((m) => m.isMember);
-    const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
-    const allBotsUsed = botTargets.every((b) => b.used);
-    const anyBotUsed = botTargets.some((b) => b.used);
-    const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
-    const passes = channelsPass && botsPass;
+    const { passes, missingChannels, missingBots } = evaluateSubscriptionStatus(memberships, botTargets);
 
     if (!passes) {
-      // Build join buttons for missing targets (or all if requireAll=false and none joined)
-      const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
-
-      const telegramBases = await getTelegramBases(supa, tgBase);
+      // Build join buttons only for what is still missing.
+      const toShow = missingChannels;
 
       // Resolve invite links per target with multiple fallbacks:
       // 1) Public username -> https://t.me/<username>  (always works)
@@ -1178,11 +1188,13 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
       });
 
-      // Always show all configured bot buttons that have a resolvable username.
-      // Filtering "used" ones is handled at verification time only — the buttons
-      // themselves must remain visible so the user can re-launch the bot easily.
-      const botsToShow = botTargets;
+      // Show only bot buttons that are still missing.
+      const botsToShow = missingBots;
       botsToShow.forEach((b, i) => {
+        if (!b.resolvable || !b.url) {
+          console.warn("[subscription] bot target username unavailable", b.kind);
+          return;
+        }
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
         allBtns.push({
           text: b.button_label?.trim() || defaultBotLabel,
@@ -1246,7 +1258,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // Skip welcome message body (used when bot has welcome disabled but subscription still required)
   if (skipWelcomeContent) return;
 
-  let text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
+  const text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
   const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string; row?: number }>) || [];
 

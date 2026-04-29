@@ -270,7 +270,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
-        formData.append("subscription_require_all", String(config.subscription_require_all));
+        formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
 
         const res = await fetch(
@@ -322,7 +322,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
-            subscription_require_all: config.subscription_require_all,
+            subscription_require_all: true,
             subscription_bot_targets: config.subscription_bot_targets,
           },
         });
@@ -1008,22 +1008,10 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   </div>
                 )}
 
-                {/* Mode requireAll */}
-                <div className="flex items-center justify-between gap-3 p-2 rounded-md border border-border/50 bg-background/40">
-                  <div className="space-y-0.5">
-                    <Label className="text-xs">Exiger TOUS les canaux</Label>
-                    <p className="text-[11px] text-muted-foreground">
-                      {config.subscription_require_all
-                        ? "L'utilisateur doit rejoindre TOUS les canaux ci-dessous."
-                        : "L'utilisateur doit rejoindre AU MOINS UN canal."}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={config.subscription_require_all}
-                    onCheckedChange={(checked) =>
-                      setConfig((prev) => ({ ...prev, subscription_require_all: checked }))
-                    }
-                  />
+                <div className="p-2 rounded-md border border-border/50 bg-background/40">
+                  <p className="text-[11px] text-muted-foreground">
+                    La vérification exige toutes les cibles ajoutées : chaque canal/groupe rejoint et chaque bot démarré.
+                  </p>
                 </div>
 
                 {/* Liste des cibles */}
@@ -1298,7 +1286,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               <p className="text-xs text-muted-foreground">
-                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui ne sont pas (ou plus) membres du canal sélectionné. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
+                ℹ️ Le message d'invitation est envoyé uniquement aux utilisateurs qui n'ont pas encore complété toutes les cibles. La vérification est refaite à chaque <code className="text-primary font-mono">/start</code>.
               </p>
             </>
           )}
