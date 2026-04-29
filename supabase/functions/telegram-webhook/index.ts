@@ -620,7 +620,8 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          const memberships = await checkChannelMemberships(tgB, targets, cbFrom.id);
+          const telegramBases = await getTelegramBases(supabaseCb, tgB);
+          const memberships = await checkChannelMemberships(telegramBases, targets, cbFrom.id);
 
           // Resolve bot targets and check usage
           const botTargets = await resolveBotTargets(supabaseCb, botTargetsRaw, cbFrom.id);
