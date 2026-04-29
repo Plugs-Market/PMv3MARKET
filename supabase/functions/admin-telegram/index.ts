@@ -741,20 +741,31 @@ Deno.serve(async (req) => {
 
       const botTk = await decrypt(tokenEncrypted);
 
-      // Upload image to Telegram if provided
-      let photoFileId: string | null = null;
-      if (body.image_file && body.image_file instanceof File) {
-        const file = body.image_file as File;
-        // We'll send the photo with the first message and reuse file_id for the rest
-        // Store the file for later use
-        const ext = file.name.split(".").pop() || "jpg";
-        const fileName = `broadcast_${Date.now()}.${ext}`;
+      // Collect media files (up to 9). Backward-compat: single image_file still supported.
+      const incomingMedia: File[] = [];
+      if (Array.isArray(body.media_files)) {
+        for (const f of body.media_files) {
+          if (f instanceof File) incomingMedia.push(f);
+        }
+      }
+      if (incomingMedia.length === 0 && body.image_file instanceof File) {
+        incomingMedia.push(body.image_file as File);
+      }
+      const mediaFiles = incomingMedia.slice(0, 9);
+
+      // Upload each media to Storage and classify as photo/video.
+      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string };
+      const mediaItems: MediaItem[] = [];
+      for (const file of mediaFiles) {
+        const ext = (file.name.split(".").pop() || "bin").toLowerCase();
+        const fileName = `broadcast_${Date.now()}_${mediaItems.length}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
           .upload(fileName, file, { contentType: file.type, upsert: true });
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
-        photoFileId = pubUrl.publicUrl;
+        const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
+        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl });
       }
 
       // Build inline keyboard
@@ -788,25 +799,26 @@ Deno.serve(async (req) => {
       let sent = 0;
       let failed = 0;
 
+      const captureFileIds = (results: any[]) => {
+        // results is an array of Telegram Message objects (from sendMediaGroup or single send)
+        for (let i = 0; i < results.length && i < mediaItems.length; i++) {
+          const m = results[i];
+          if (mediaItems[i].file_id) continue;
+          if (m?.photo && Array.isArray(m.photo) && m.photo.length > 0) {
+            mediaItems[i].file_id = m.photo[m.photo.length - 1].file_id;
+          } else if (m?.video?.file_id) {
+            mediaItems[i].file_id = m.video.file_id;
+          }
+        }
+      };
+
+      const refOf = (m: MediaItem) => m.file_id || m.url;
+
       for (const u of (users || [])) {
         try {
-          let tgRes: Response;
-          if (photoFileId) {
-            // Send photo with caption
-            tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendPhoto`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chat_id: u.chat_id,
-                photo: photoFileId,
-                caption: broadcastText.trim(),
-                parse_mode: "HTML",
-                ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
-              }),
-            });
-          } else {
-            // Send text only
-            tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
+          if (mediaItems.length === 0) {
+            // Text only
+            const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -816,19 +828,63 @@ Deno.serve(async (req) => {
                 ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
               }),
             });
-          }
-
-          const tgResult = await tgRes.json();
-          if (tgResult.ok) {
-            sent++;
-            // Capture file_id from first successful photo send to reuse
-            if (photoFileId && tgResult.result?.photo && sent === 1) {
-              const photos = tgResult.result.photo;
-              photoFileId = photos[photos.length - 1].file_id;
-            }
+            const tgResult = await tgRes.json();
+            if (tgResult.ok) sent++;
+            else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
+          } else if (mediaItems.length === 1) {
+            // Single media: caption + buttons in same message
+            const m = mediaItems[0];
+            const endpoint = m.type === "video" ? "sendVideo" : "sendPhoto";
+            const payload: any = {
+              chat_id: u.chat_id,
+              caption: broadcastText.trim(),
+              parse_mode: "HTML",
+              ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+            };
+            payload[m.type] = refOf(m);
+            const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            const tgResult = await tgRes.json();
+            if (tgResult.ok) {
+              sent++;
+              if (tgResult.result) captureFileIds([tgResult.result]);
+            } else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
           } else {
-            failed++;
-            console.error(`Broadcast failed for ${u.chat_id}:`, tgResult);
+            // Media group (2-9). Caption goes on the first item. Buttons not supported by sendMediaGroup —
+            // send them in a follow-up text message if present.
+            const mediaPayload = mediaItems.map((m, idx) => {
+              const item: any = { type: m.type, media: refOf(m) };
+              if (idx === 0) {
+                item.caption = broadcastText.trim();
+                item.parse_mode = "HTML";
+              }
+              return item;
+            });
+            const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMediaGroup`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: u.chat_id, media: mediaPayload }),
+            });
+            const tgResult = await tgRes.json();
+            if (tgResult.ok) {
+              sent++;
+              if (Array.isArray(tgResult.result)) captureFileIds(tgResult.result);
+              if (replyMarkup) {
+                // Follow-up message just to deliver buttons (Telegram limitation)
+                await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    chat_id: u.chat_id,
+                    text: "⬆️",
+                    reply_markup: replyMarkup,
+                  }),
+                });
+              }
+            } else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
           }
         } catch (e) {
           failed++;
