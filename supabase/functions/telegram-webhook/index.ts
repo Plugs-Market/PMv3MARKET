@@ -507,8 +507,9 @@ Deno.serve(async (req) => {
             targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
           }
           const requireAll = w?.subscription_require_all ?? true;
+          const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
 
-          if (targets.length === 0 || !subscriptionAllowedForBot) {
+          if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -517,7 +518,7 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership for each target
+          // Check membership for each channel target
           const memberships = await Promise.all(
             targets.map(async (t) => {
               try {
@@ -538,10 +539,18 @@ Deno.serve(async (req) => {
             })
           );
 
-          const allMember = memberships.every((m) => m.isMember);
-          const anyMember = memberships.some((m) => m.isMember);
-          const passes = requireAll ? allMember : anyMember;
-          const missing = memberships.filter((m) => !m.isMember).map((m) => m.target);
+          // Resolve bot targets and check usage
+          const botTargets = await resolveBotTargets(supabaseCb, botTargetsRaw, cbFrom.id);
+
+          const allChannelsMember = memberships.every((m) => m.isMember);
+          const anyChannelsMember = memberships.some((m) => m.isMember);
+          const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
+          const allBotsUsed = botTargets.every((b) => b.used);
+          const anyBotUsed = botTargets.some((b) => b.used);
+          const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
+          const passes = channelsPass && botsPass;
+          const missingChannels = memberships.filter((m) => !m.isMember).map((m) => m.target);
+          const missingBots = botTargets.filter((b) => !b.used);
 
           if (passes) {
             // Persist validations for all members
@@ -571,14 +580,16 @@ Deno.serve(async (req) => {
             const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
-            const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
+            const missingChanNames = missingChannels.map((t) => t.title || `#${t.chat_id}`);
+            const missingBotNames = missingBots.map((b) => b.kind === "main" ? "Bot principal" : "Bot de secours");
+            const allMissingNames = [...missingChanNames, ...missingBotNames].join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 callback_query_id: cq.id,
-                text: missing.length > 1 ? `${baseMsg}\nManquant : ${missingNames}` : baseMsg,
+                text: allMissingNames ? `${baseMsg}\nManquant : ${allMissingNames}` : baseMsg,
                 show_alert: true,
               }),
             });
