@@ -1068,6 +1068,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Build join buttons for missing targets (or all if requireAll=false and none joined)
       const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
 
+      const telegramBases = await getTelegramBases(supa, tgBase);
+
       // Resolve invite links per target with multiple fallbacks:
       // 1) Public username -> https://t.me/<username>  (always works)
       // 2) exportChatInviteLink (bot must be admin with can_invite_users)
@@ -1078,31 +1080,32 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           let inviteLink: string | null = null;
           let publicUsername: string | null = null;
 
-          // First, try getChat to know if it's public + grab existing invite_link
-          try {
-            const chatRes = await fetch(`${tgBase}/getChat`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: m.target.chat_id }),
-            });
-            const chatData = await chatRes.json();
-            if (chatData.ok) {
-              if (chatData.result.username) publicUsername = chatData.result.username;
-              if (chatData.result.invite_link) inviteLink = chatData.result.invite_link;
-            } else {
+          for (const base of telegramBases) {
+            try {
+              const chatRes = await fetch(`${base}/getChat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: m.target.chat_id }),
+              });
+              const chatData = await chatRes.json();
+              if (chatData.ok) {
+                if (chatData.result.username) publicUsername = chatData.result.username;
+                if (chatData.result.invite_link) inviteLink = chatData.result.invite_link;
+                break;
+              }
               console.warn("[subscription] getChat failed for", m.target.chat_id, chatData);
-            }
-          } catch (e) { console.warn("[subscription] getChat error", e); }
+            } catch (e) { console.warn("[subscription] getChat error", e); }
+          }
 
           // Public channel/group -> direct username link is the most reliable
           if (publicUsername) {
             inviteLink = `https://t.me/${publicUsername}`;
           }
 
-          // Try export only if we still don't have one
-          if (!inviteLink) {
+          for (const base of telegramBases) {
+            if (inviteLink) break;
             try {
-              const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
+              const linkRes = await fetch(`${base}/exportChatInviteLink`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: m.target.chat_id }),
@@ -1113,10 +1116,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
             } catch (e) { console.warn("[subscription] export error", e); }
           }
 
-          // Last resort: createChatInviteLink (works even if previous link revoked)
-          if (!inviteLink) {
+          for (const base of telegramBases) {
+            if (inviteLink) break;
             try {
-              const createRes = await fetch(`${tgBase}/createChatInviteLink`, {
+              const createRes = await fetch(`${base}/createChatInviteLink`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: m.target.chat_id, name: "PlugsMarket Welcome" }),
