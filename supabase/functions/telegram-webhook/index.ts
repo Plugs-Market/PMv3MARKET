@@ -963,19 +963,23 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
 
   let text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
-  const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string }>) || [];
+  const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string; row?: number }>) || [];
 
   let reply_markup: any = undefined;
   if (buttons.length > 0) {
-    const keyboard = buttons
-      .filter((b) => b.text && b.url)
-      .map((b) => {
-        if (b.type === "miniapp") {
-          return [{ text: b.text, web_app: { url: b.url } }];
-        }
-        return [{ text: b.text, url: b.url }];
+    const valid = buttons.filter((b) => b.text && b.url);
+    if (valid.length > 0) {
+      // Group by row (backward-compat: missing row => unique row per button)
+      const rowsMap = new Map<number, any[]>();
+      valid.forEach((b, i) => {
+        const r = typeof b.row === "number" ? b.row : i;
+        const cell = b.type === "miniapp"
+          ? { text: b.text, web_app: { url: b.url } }
+          : { text: b.text, url: b.url };
+        if (!rowsMap.has(r)) rowsMap.set(r, []);
+        rowsMap.get(r)!.push(cell);
       });
-    if (keyboard.length > 0) {
+      const keyboard = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
       reply_markup = { inline_keyboard: keyboard };
     }
   }

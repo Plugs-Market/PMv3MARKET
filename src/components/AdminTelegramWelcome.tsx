@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,7 @@ interface WelcomeButton {
   text: string;
   url: string;
   type: "link" | "miniapp";
+  row: number;
 }
 
 interface WelcomeConfig {
@@ -147,7 +148,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         setConfig({
           image_url: data.welcome.image_url || "",
           message_text: data.welcome.message_text || "Bienvenue ! 👋",
-          buttons: (data.welcome.buttons as WelcomeButton[]) || [],
+          buttons: ((data.welcome.buttons as any[]) || []).map((b: any, i: number) => ({
+            text: b.text || "",
+            url: b.url || "",
+            type: b.type === "miniapp" ? "miniapp" : "link",
+            row: typeof b.row === "number" ? b.row : i,
+          })),
           captcha_enabled: data.welcome.captcha_enabled || false,
           captcha_message: data.welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
           subscription_enabled: data.welcome.subscription_enabled || false,
@@ -309,16 +315,19 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       toast.error("Maximum 6 boutons");
       return;
     }
-    setConfig((prev) => ({
-      ...prev,
-      buttons: [...prev.buttons, { text: "", url: "", type: "link" }],
-    }));
+    setConfig((prev) => {
+      const nextRow = prev.buttons.length === 0 ? 0 : Math.max(...prev.buttons.map((b) => b.row)) + 1;
+      return {
+        ...prev,
+        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow }],
+      };
+    });
   };
 
-  const updateButton = (index: number, field: keyof WelcomeButton, value: string) => {
+  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number) => {
     setConfig((prev) => ({
       ...prev,
-      buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } : b)),
+      buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)),
     }));
   };
 
@@ -327,6 +336,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       ...prev,
       buttons: prev.buttons.filter((_, i) => i !== index),
     }));
+  };
+
+  const moveButton = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= config.buttons.length) return;
+    setConfig((prev) => {
+      const updated = [...prev.buttons];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, buttons: updated };
+    });
+  };
+
+  const getRowOptions = (currentIndex: number): number[] => {
+    const rowsInUse = Array.from(new Set(config.buttons.map((b) => b.row))).sort((a, b) => a - b);
+    const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
+    const opts = new Set<number>(rowsInUse);
+    opts.add(max + 1);
+    opts.add(config.buttons[currentIndex].row);
+    return Array.from(opts).sort((a, b) => a - b);
   };
 
   if (loading) {
@@ -440,39 +468,90 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           {/* Buttons */}
           <div className="space-y-3">
             <Label className="flex items-center gap-2">Boutons interactifs</Label>
-            {config.buttons.map((btn, index) => (
-              <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground font-medium">Bouton {index + 1}</span>
-                                      <button onClick={() => removeButton(index)} className="text-destructive hover:text-destructive/80 transition-colors">
-                      <Trash2 size={14} />
-                    </button>
+            {config.buttons.length > 0 && (
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Mettez plusieurs boutons sur la <b>même ligne</b> pour les afficher côte à côte. Utilisez ↑/↓ pour réorganiser.
+              </p>
+            )}
+            {config.buttons.map((btn, index) => {
+              const rowOptions = getRowOptions(index);
+              return (
+                <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground font-medium shrink-0">#{index + 1}</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Rows3 size={12} className="text-muted-foreground" />
+                      <Select
+                        value={String(btn.row)}
+                        onValueChange={(v) => updateButton(index, "row", Number(v))}
+                      >
+                        <SelectTrigger className="h-8 w-[110px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {rowOptions.map((r) => (
+                            <SelectItem key={r} value={String(r)} className="text-xs">
+                              Ligne {r + 1}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(index, -1)}
+                        disabled={index === 0}
+                        className="h-8 w-8 p-0"
+                        title="Monter"
+                      >
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(index, 1)}
+                        disabled={index === config.buttons.length - 1}
+                        className="h-8 w-8 p-0"
+                        title="Descendre"
+                      >
+                        <ArrowDown size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeButton(index)}
+                        className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"
+                        title="Supprimer"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
+                    <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
+                      <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
+                        <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Input
+                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                    value={btn.url}
+                    onChange={(e) => updateButton(index, "url", e.target.value)}
+                    className="text-xs"
+                  />
                 </div>
-                <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
-                  <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                    <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
-                      <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Input
-                  placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                  value={btn.url}
-                  onChange={(e) => updateButton(index, "url", e.target.value)}
-                  className="text-xs"
-                 
-                />
-              </div>
-            ))}
-            
-              <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
-                <Plus size={14} />
-                Ajouter un bouton
-              </Button>
-            
+              );
+            })}
+            <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
+              <Plus size={14} />
+              Ajouter un bouton
+            </Button>
           </div>
 
           {/* Preview */}
@@ -494,12 +573,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </p>
               {config.buttons.filter((b) => b.text.trim()).length > 0 && (
                 <div className="space-y-1 pt-1">
-                  {config.buttons.filter((b) => b.text.trim()).map((btn, i) => (
-                    <div key={i} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                      {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
-                      {btn.text}
-                    </div>
-                  ))}
+                  {(() => {
+                    const valid = config.buttons.filter((b) => b.text.trim());
+                    const rows = new Map<number, typeof valid>();
+                    valid.forEach((b) => {
+                      const arr = rows.get(b.row) || [];
+                      arr.push(b);
+                      rows.set(b.row, arr);
+                    });
+                    return Array.from(rows.keys()).sort((a, b) => a - b).map((rk) => (
+                      <div key={rk} className="flex gap-1">
+                        {rows.get(rk)!.map((btn, i) => (
+                          <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
+                            {btn.text}
+                          </div>
+                        ))}
+                      </div>
+                    ));
+                  })()}
                 </div>
               )}
             </div>
