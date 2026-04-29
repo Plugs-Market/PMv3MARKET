@@ -1029,6 +1029,21 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                               className="text-xs h-8"
                             />
                           </div>
+                          <div className="flex items-center gap-2">
+                            <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                              <Rows3 size={10} /> Ligne
+                            </Label>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={t.row ?? 0}
+                              onChange={(e) => update({ row: Math.max(0, Number(e.target.value) || 0) })}
+                              className="text-xs h-7 w-20"
+                            />
+                            <span className="text-[10px] text-muted-foreground">
+                              Même numéro = même ligne
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
