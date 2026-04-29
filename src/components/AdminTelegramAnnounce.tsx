@@ -30,8 +30,8 @@ const MAX_BUTTONS = 6;
 
 const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [message, setMessage] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const [mediaPreviews, setMediaPreviews] = useState<{ url: string; type: "image" | "video" }[]>([]);
   const [buttons, setButtons] = useState<AnnounceButton[]>([]);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
@@ -140,21 +140,51 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     }
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image trop volumineuse (max 10 Mo)");
+  const MAX_MEDIA = 9;
+  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 Mo (vidéos comprises)
+
+  const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const remaining = MAX_MEDIA - mediaFiles.length;
+    if (remaining <= 0) {
+      toast.error(`Maximum ${MAX_MEDIA} médias`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const accepted: File[] = [];
+    const previews: { url: string; type: "image" | "video" }[] = [];
+    for (const file of files.slice(0, remaining)) {
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`"${file.name}" dépasse 50 Mo`);
+        continue;
+      }
+      const isVideo = file.type.startsWith("video/");
+      const isImage = file.type.startsWith("image/");
+      if (!isVideo && !isImage) {
+        toast.error(`"${file.name}" n'est ni une image ni une vidéo`);
+        continue;
+      }
+      accepted.push(file);
+      previews.push({ url: URL.createObjectURL(file), type: isVideo ? "video" : "image" });
+    }
+    if (accepted.length > 0) {
+      setMediaFiles((prev) => [...prev, ...accepted]);
+      setMediaPreviews((prev) => [...prev, ...previews]);
+    }
+    if (files.length > remaining) {
+      toast.warning(`Seuls les ${remaining} premiers fichiers ont été ajoutés (max ${MAX_MEDIA})`);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const removeImage = () => {
-    setImageFile(null);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const removeMedia = (index: number) => {
+    setMediaFiles((prev) => prev.filter((_, i) => i !== index));
+    setMediaPreviews((prev) => {
+      const removed = prev[index];
+      if (removed) URL.revokeObjectURL(removed.url);
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const addButton = () => {
@@ -200,8 +230,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       formData.append("buttons", JSON.stringify(validButtons));
       formData.append("bot_target", botTarget);
 
-      if (imageFile) {
-        formData.append("image_file", imageFile);
+      for (const f of mediaFiles) {
+        formData.append("media_files", f);
       }
 
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -287,35 +317,54 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Image Upload */}
+          {/* Media Upload (photos / vidéos, jusqu'à 9) */}
           <div className="space-y-2">
-            <Label>Image (optionnel)</Label>
-            {imagePreview ? (
-              <div className="relative rounded-xl overflow-hidden border border-border">
-                <img src={imagePreview} alt="Aperçu" className="w-full max-h-48 object-cover" />
-                <button
-                  onClick={removeImage}
-                  className="absolute top-2 right-2 p-1.5 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                >
-                  <X size={16} />
-                </button>
+            <Label>Médias (optionnel — {mediaPreviews.length}/{MAX_MEDIA})</Label>
+            {mediaPreviews.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {mediaPreviews.map((m, i) => (
+                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-secondary/40">
+                    {m.type === "video" ? (
+                      <video src={m.url} className="w-full h-full object-cover" muted />
+                    ) : (
+                      <img src={m.url} alt={`Aperçu ${i + 1}`} className="w-full h-full object-cover" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeMedia(i)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ) : (
+            )}
+            {mediaPreviews.length < MAX_MEDIA && (
               <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full h-28 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary transition-colors"
+                className="w-full h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
               >
-                <ImagePlus size={24} />
-                <span className="text-xs font-medium">Ajouter une image</span>
+                <ImagePlus size={22} />
+                <span className="text-xs font-medium">
+                  Ajouter photos / vidéos ({MAX_MEDIA - mediaPreviews.length} restant{MAX_MEDIA - mediaPreviews.length > 1 ? "s" : ""})
+                </span>
               </button>
             )}
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
-              onChange={handleImageSelect}
+              accept="image/*,video/*"
+              multiple
+              onChange={handleMediaSelect}
               className="hidden"
             />
+            {mediaPreviews.length > 1 && (
+              <p className="text-[10px] text-muted-foreground">
+                Astuce : avec plusieurs médias, les boutons sont envoyés dans un message complémentaire (limitation Telegram).
+              </p>
+            )}
           </div>
 
           {/* Message */}
