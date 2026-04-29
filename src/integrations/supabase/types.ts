@@ -1637,6 +1637,7 @@ export type Database = {
           subscription_chat_title: string | null
           subscription_enabled: boolean
           subscription_failed_message: string
+          subscription_image_url: string | null
           subscription_invite_text: string
           subscription_join_button: string
           subscription_require_all: boolean
@@ -1660,6 +1661,7 @@ export type Database = {
           subscription_chat_title?: string | null
           subscription_enabled?: boolean
           subscription_failed_message?: string
+          subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
           subscription_require_all?: boolean
@@ -1683,6 +1685,7 @@ export type Database = {
           subscription_chat_title?: string | null
           subscription_enabled?: boolean
           subscription_failed_message?: string
+          subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
           subscription_require_all?: boolean
