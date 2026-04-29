@@ -1130,25 +1130,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               {/* Buttons labels */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Bouton "Rejoindre"</Label>
-                  <Input
-                    value={config.subscription_join_button}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_join_button: e.target.value }))}
-                    className="text-xs"
-                   
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Bouton "Vérifier"</Label>
-                  <Input
-                    value={config.subscription_verify_button}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
-                    className="text-xs"
-                   
-                  />
-                </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Bouton "Vérifier"</Label>
+                <Input
+                  value={config.subscription_verify_button}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_verify_button: e.target.value }))}
+                  className="text-xs"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Le libellé des boutons "Rejoindre" se personnalise par canal/bot ci-dessus.
+                </p>
               </div>
 
               {/* Failed message */}
@@ -1174,7 +1165,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="space-y-1 pt-1">
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
                       <ExternalLink size={12} />
-                      {config.subscription_join_button}
+                      <span>📢 [Canal/Bot personnalisé]</span>
                     </div>
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
                       {config.subscription_verify_button}
