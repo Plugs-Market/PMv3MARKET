@@ -739,10 +739,8 @@ Deno.serve(async (req) => {
     // Handle /start command
     if (text.startsWith("/start")) {
 
-      if (!welcomeAllowedForBot && !captchaEnabled) {
-        // Backup bot has welcome disabled and captcha disabled — stay silent on /start
-        return new Response("OK", { status: 200 });
-      }
+      // Note: even if welcome+captcha are disabled for this bot, the subscription gate
+      // is still evaluated below via sendWelcomeMessage (with skipWelcomeContent=true).
 
       if (captchaEnabled) {
         // Delete any existing captcha for this chat
