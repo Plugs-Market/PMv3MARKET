@@ -533,6 +533,12 @@ Deno.serve(async (req) => {
       if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
         updateData.subscription_failed_message = body.subscription_failed_message;
       }
+      if (body.backup_captcha_enabled !== undefined) {
+        updateData.backup_captcha_enabled = body.backup_captcha_enabled === true || body.backup_captcha_enabled === "true";
+      }
+      if (body.backup_welcome_enabled !== undefined) {
+        updateData.backup_welcome_enabled = body.backup_welcome_enabled === true || body.backup_welcome_enabled === "true";
+      }
 
       const { error } = await supabase
         .from("telegram_welcome")
