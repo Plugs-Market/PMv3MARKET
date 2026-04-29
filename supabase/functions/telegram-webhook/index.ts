@@ -1080,8 +1080,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       });
     }
 
+    const telegramBases = await getTelegramBases(supa, tgBase);
+
     // Always re-verify every channel/group and every bot target.
-    const memberships = await checkChannelMemberships(tgBase, targets, from.id);
+    const memberships = await checkChannelMemberships(telegramBases, targets, from.id);
 
     // Resolve bot targets and check usage
     const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
@@ -1090,8 +1092,6 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     if (!passes) {
       // Build join buttons only for what is still missing.
       const toShow = missingChannels;
-
-      const telegramBases = await getTelegramBases(supa, tgBase);
 
       // Resolve invite links per target with multiple fallbacks:
       // 1) Public username -> https://t.me/<username>  (always works)
