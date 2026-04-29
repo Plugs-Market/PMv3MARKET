@@ -716,21 +716,28 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Get bot token
+      // Determine bot target (main | backup)
+      const botTarget = (body.bot_target || "main") === "backup" ? "backup" : "main";
+
+      // Get bot tokens
       const { data: cfg } = await supabase
         .from("telegram_config")
-        .select("bot_token_encrypted")
+        .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
         .eq("id", 1)
         .maybeSingle();
 
-      if (!cfg?.bot_token_encrypted) {
+      const tokenEncrypted = botTarget === "backup"
+        ? cfg?.backup_bot_token_encrypted
+        : cfg?.bot_token_encrypted;
+
+      if (!tokenEncrypted) {
         return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
+          JSON.stringify({ error: botTarget === "backup" ? "Aucun bot de secours configuré" : "Aucun bot configuré" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const botTk = await decrypt(cfg.bot_token_encrypted);
+      const botTk = await decrypt(tokenEncrypted);
 
       // Upload image to Telegram if provided
       let photoFileId: string | null = null;
