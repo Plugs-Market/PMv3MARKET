@@ -1750,6 +1750,60 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true, sent, failed, total: (rows || []).length }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ========== Announce Templates (encrypted at rest) ==========
+    if (action === "list_announce_templates") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: rows, error } = await supabase
+        .from("telegram_announce_templates")
+        .select("id, name, encrypted_payload, updated_at")
+        .order("updated_at", { ascending: false });
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const templates: any[] = [];
+      for (const r of rows || []) {
+        try {
+          const json = await decrypt(r.encrypted_payload);
+          const payload = JSON.parse(json);
+          templates.push({
+            id: r.id,
+            name: r.name,
+            message: payload.message || "",
+            buttons: Array.isArray(payload.buttons) ? payload.buttons : [],
+            savedAt: r.updated_at,
+          });
+        } catch (e) {
+          console.error("Decrypt template failed:", r.id, e);
+        }
+      }
+      return new Response(JSON.stringify({ success: true, templates }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "save_announce_template") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const name = (body.name || "").toString().trim();
+      const message = (body.message || "").toString();
+      const btns = Array.isArray(body.buttons) ? body.buttons : [];
+      if (!name) return new Response(JSON.stringify({ error: "Nom requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!message.trim()) return new Response(JSON.stringify({ error: "Message vide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const encrypted = await encrypt(JSON.stringify({ message, buttons: btns }));
+      const { error } = await supabase
+        .from("telegram_announce_templates")
+        .upsert({ name, encrypted_payload: encrypted, updated_at: new Date().toISOString() }, { onConflict: "name" });
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "delete_announce_template") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const name = (body.name || "").toString().trim();
+      if (!name) return new Response(JSON.stringify({ error: "Nom requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { error } = await supabase.from("telegram_announce_templates").delete().eq("name", name);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
