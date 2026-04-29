@@ -1329,6 +1329,30 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_announce_templates: {
+        Row: {
+          created_at: string
+          encrypted_payload: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          encrypted_payload: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          encrypted_payload?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_archived_messages: {
         Row: {
           chat_id: number
