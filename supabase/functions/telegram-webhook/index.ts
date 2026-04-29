@@ -1005,11 +1005,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
   // Build target list: prefer multi-targets, fallback to single chat_id
   const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
-  const targets: Array<{ chat_id: number; title?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
+  const targets: Array<{ chat_id: number; title?: string; username?: string | null; button_label?: string; row?: number; sort_order?: number }> = multiTargets
     .filter((t: any) => t?.chat_id)
     .map((t: any, i: number) => ({
       chat_id: Number(t.chat_id),
       title: t.title,
+      username: t.username || null,
       button_label: t.button_label,
       row: typeof t.row === "number" ? t.row : i,
       sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
@@ -1018,6 +1019,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     targets.push({
       chat_id: Number(welcome.subscription_chat_id),
       title: welcome?.subscription_chat_title,
+      username: null,
       row: 0,
       sort_order: 0,
     });
