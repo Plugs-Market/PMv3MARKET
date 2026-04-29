@@ -117,6 +117,25 @@ async function resolveBotTargets(
     });
 }
 
+async function getTelegramBases(supabase: any, currentBase: string): Promise<string[]> {
+  const bases = [currentBase];
+  try {
+    const { data: cfg } = await supabase
+      .from("telegram_config")
+      .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_enabled ? cfg?.backup_bot_token_encrypted : null].filter(Boolean);
+    for (const enc of encryptedTokens) {
+      const token = await decrypt(enc as string);
+      bases.push(`https://api.telegram.org/bot${token}`);
+    }
+  } catch (e) {
+    console.warn("[subscription] bot base resolution failed", e);
+  }
+  return [...new Set(bases)];
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
@@ -986,11 +1005,13 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
   // Build target list: prefer multi-targets, fallback to single chat_id
   const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
-  const targets: Array<{ chat_id: number; title?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
+  const targets: Array<{ chat_id: number; title?: string; username?: string | null; invite_url?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
     .filter((t: any) => t?.chat_id)
     .map((t: any, i: number) => ({
       chat_id: Number(t.chat_id),
       title: t.title,
+      username: t.username || null,
+      invite_url: typeof t.invite_url === "string" ? t.invite_url.trim() : "",
       button_label: t.button_label,
       row: typeof t.row === "number" ? t.row : i,
       sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
@@ -999,6 +1020,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     targets.push({
       chat_id: Number(welcome.subscription_chat_id),
       title: welcome?.subscription_chat_title,
+      username: null,
+      invite_url: "",
       row: 0,
       sort_order: 0,
     });
@@ -1011,6 +1034,18 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    const targetIds = targets.map((t) => t.chat_id);
+    if (targetIds.length > 0) {
+      const { data: storedGroups } = await supa
+        .from("telegram_groups")
+        .select("chat_id, username")
+        .in("chat_id", targetIds);
+      const usernames = new Map((storedGroups || []).map((g: any) => [Number(g.chat_id), g.username || null]));
+      targets.forEach((t) => {
+        if (!t.username && usernames.has(t.chat_id)) t.username = usernames.get(t.chat_id);
+      });
+    }
 
     // Always re-verify membership at /start for each target
     const memberships = await Promise.all(
@@ -1049,6 +1084,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Build join buttons for missing targets (or all if requireAll=false and none joined)
       const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
 
+      const telegramBases = await getTelegramBases(supa, tgBase);
+
       // Resolve invite links per target with multiple fallbacks:
       // 1) Public username -> https://t.me/<username>  (always works)
       // 2) exportChatInviteLink (bot must be admin with can_invite_users)
@@ -1059,31 +1096,32 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           let inviteLink: string | null = null;
           let publicUsername: string | null = null;
 
-          // First, try getChat to know if it's public + grab existing invite_link
-          try {
-            const chatRes = await fetch(`${tgBase}/getChat`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: m.target.chat_id }),
-            });
-            const chatData = await chatRes.json();
-            if (chatData.ok) {
-              if (chatData.result.username) publicUsername = chatData.result.username;
-              if (chatData.result.invite_link) inviteLink = chatData.result.invite_link;
-            } else {
+          for (const base of telegramBases) {
+            try {
+              const chatRes = await fetch(`${base}/getChat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: m.target.chat_id }),
+              });
+              const chatData = await chatRes.json();
+              if (chatData.ok) {
+                if (chatData.result.username) publicUsername = chatData.result.username;
+                if (chatData.result.invite_link) inviteLink = chatData.result.invite_link;
+                break;
+              }
               console.warn("[subscription] getChat failed for", m.target.chat_id, chatData);
-            }
-          } catch (e) { console.warn("[subscription] getChat error", e); }
+            } catch (e) { console.warn("[subscription] getChat error", e); }
+          }
 
           // Public channel/group -> direct username link is the most reliable
           if (publicUsername) {
             inviteLink = `https://t.me/${publicUsername}`;
           }
 
-          // Try export only if we still don't have one
-          if (!inviteLink) {
+          for (const base of telegramBases) {
+            if (inviteLink) break;
             try {
-              const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
+              const linkRes = await fetch(`${base}/exportChatInviteLink`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: m.target.chat_id }),
@@ -1094,10 +1132,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
             } catch (e) { console.warn("[subscription] export error", e); }
           }
 
-          // Last resort: createChatInviteLink (works even if previous link revoked)
-          if (!inviteLink) {
+          for (const base of telegramBases) {
+            if (inviteLink) break;
             try {
-              const createRes = await fetch(`${tgBase}/createChatInviteLink`, {
+              const createRes = await fetch(`${base}/createChatInviteLink`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: m.target.chat_id, name: "PlugsMarket Welcome" }),
@@ -1120,7 +1158,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const allBtns: Btn[] = [];
 
       withLinks.forEach((m, idx) => {
-        const url = m.inviteLink;
+        const storedUsername = (m.target.username || "").replace(/^@/, "");
+        const fallbackChatPath = String(m.target.chat_id).startsWith("-100")
+          ? `https://t.me/c/${String(m.target.chat_id).slice(4)}`
+          : null;
+        const configuredUrl = m.target.invite_url?.trim();
+        const url = configuredUrl || m.inviteLink || (storedUsername ? `https://t.me/${storedUsername}` : fallbackChatPath);
         if (!url) {
           console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
           return;
@@ -1138,7 +1181,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Always show all configured bot buttons that have a resolvable username.
       // Filtering "used" ones is handled at verification time only — the buttons
       // themselves must remain visible so the user can re-launch the bot easily.
-      const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
+      const botsToShow = botTargets;
       botsToShow.forEach((b, i) => {
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
         allBtns.push({
@@ -1163,7 +1206,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
       console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
 
-      await fetch(`${tgBase}/sendMessage`, {
+      const inviteRes = await fetch(`${tgBase}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1173,6 +1216,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           reply_markup: { inline_keyboard: keyboard },
         }),
       });
+      console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
       return;
     }
     // user passes -> persist validations and proceed

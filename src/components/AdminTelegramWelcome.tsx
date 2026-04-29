@@ -20,6 +20,8 @@ interface WelcomeButton {
 interface SubscriptionTarget {
   chat_id: string;
   title: string;
+  username?: string | null;
+  invite_url?: string;
   button_label: string;
   row: number;
   sort_order: number;
@@ -190,6 +192,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         ? welcome.subscription_targets.map((t: any, i: number) => ({
             chat_id: String(t.chat_id ?? ""),
             title: t.title ?? "",
+            username: t.username ?? null,
+            invite_url: t.invite_url ?? "",
             button_label: t.button_label ?? "",
             row: typeof t.row === "number" ? t.row : i,
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
@@ -1029,6 +1033,15 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                               className="text-xs h-8"
                             />
                           </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Lien du bouton</Label>
+                            <Input
+                              value={t.invite_url || ""}
+                              onChange={(e) => update({ invite_url: e.target.value })}
+                              placeholder="https://t.me/... ou lien d'invitation"
+                              className="text-xs h-8"
+                            />
+                          </div>
                           <div className="flex items-center gap-2">
                             <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
                               <Rows3 size={10} /> Ligne
@@ -1068,6 +1081,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                           {
                             chat_id: val,
                             title: g?.title || g?.username || val,
+                            username: g?.username || null,
+                            invite_url: g?.username ? `https://t.me/${g.username}` : "",
                             button_label: "",
                             row: config.subscription_targets.length,
                             sort_order: config.subscription_targets.length,
@@ -1155,18 +1170,34 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       .replace(/\{username\}/g, "@jean_dupont")}
                   </p>
                   <div className="space-y-1 pt-1">
-                    {config.subscription_targets.map((t, i) => (
-                      <div key={`pc-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                        <ExternalLink size={12} />
-                        <span>{t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre")}</span>
-                      </div>
-                    ))}
-                    {config.subscription_bot_targets.map((b, i) => (
-                      <div key={`pb-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                        <ExternalLink size={12} />
-                        <span>{b.button_label?.trim() || (b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours")}</span>
-                      </div>
-                    ))}
+                    {(() => {
+                      const previewButtons = [
+                        ...config.subscription_targets.map((t, i) => ({
+                          key: `pc-${i}`,
+                          row: t.row ?? i,
+                          sort: t.sort_order ?? i,
+                          label: t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre"),
+                        })),
+                        ...config.subscription_bot_targets.map((b, i) => ({
+                          key: `pb-${i}`,
+                          row: b.row ?? i,
+                          sort: b.sort_order ?? i,
+                          label: b.button_label?.trim() || (b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours"),
+                        })),
+                      ];
+                      const rows = new Map<number, typeof previewButtons>();
+                      previewButtons.forEach((btn) => rows.set(btn.row, [...(rows.get(btn.row) || []), btn]));
+                      return Array.from(rows.keys()).sort((a, b) => a - b).map((row) => (
+                        <div key={`row-${row}`} className="flex gap-1">
+                          {rows.get(row)!.sort((a, b) => a.sort - b.sort).map((btn) => (
+                            <div key={btn.key} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                              <ExternalLink size={12} />
+                              <span>{btn.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ));
+                    })()}
                     {config.subscription_targets.length === 0 && config.subscription_bot_targets.length === 0 && (
                       <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
                         Aucun canal/bot configuré
