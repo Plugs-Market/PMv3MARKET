@@ -508,8 +508,9 @@ Deno.serve(async (req) => {
               body: JSON.stringify({ callback_query_id: cq.id, text: "✅ Abonnement vérifié !" }),
             });
 
-            // Send welcome
-            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
+            // Send welcome (respect per-bot welcome toggle)
+            const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
+            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
             const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
@@ -739,10 +740,8 @@ Deno.serve(async (req) => {
     // Handle /start command
     if (text.startsWith("/start")) {
 
-      if (!welcomeAllowedForBot && !captchaEnabled) {
-        // Backup bot has welcome disabled and captcha disabled — stay silent on /start
-        return new Response("OK", { status: 200 });
-      }
+      // Note: even if welcome+captcha are disabled for this bot, the subscription gate
+      // is still evaluated below via sendWelcomeMessage (with skipWelcomeContent=true).
 
       if (captchaEnabled) {
         // Delete any existing captcha for this chat
@@ -825,10 +824,8 @@ Deno.serve(async (req) => {
         return new Response("OK", { status: 200 });
       }
 
-      // No captcha - send welcome directly (if allowed for this bot)
-      if (welcomeAllowedForBot) {
-        await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup);
-      }
+      // No captcha - send welcome (and/or subscription gate)
+      await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowedForBot);
       return new Response("OK", { status: 200 });
     }
 
@@ -887,10 +884,8 @@ Deno.serve(async (req) => {
           // Delete captcha from DB
           await supabase.from("telegram_captcha").delete().eq("id", pending.id);
 
-          // Send welcome (if allowed for this bot)
-          if (welcomeAllowedForBot) {
-            await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup);
-          }
+          // Send welcome (and/or subscription gate)
+          await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowedForBot);
         } else {
           await fetch(`${tgBase}/sendMessage`, {
             method: "POST",
@@ -913,7 +908,7 @@ Deno.serve(async (req) => {
   }
 });
 
-async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false) {
+async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false, skipWelcomeContent: boolean = false) {
   // Per-bot toggle: each bot can opt-out of sending the subscription gate
   const subscriptionAllowedForBot = isBackup
     ? (welcome?.backup_subscription_enabled ?? true)
@@ -1048,7 +1043,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         );
       }
     } catch { /* ignore */ }
-  }
+
+  // Skip welcome message body (used when bot has welcome disabled but subscription still required)
+  if (skipWelcomeContent) return;
 
   let text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
