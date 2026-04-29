@@ -291,6 +291,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           setImagePreview(data.image_url);
           setImageFile(null);
         }
+        if (data.subscription_image_url !== undefined) {
+          setConfig((prev) => ({ ...prev, subscription_image_url: data.subscription_image_url || "" }));
+          setSubImagePreview(data.subscription_image_url || "");
+          setSubImageFile(null);
+        }
         if (data.welcome) hydrateFromWelcome(data.welcome);
       } else {
         const { data, error } = await supabase.functions.invoke("admin-telegram", {
