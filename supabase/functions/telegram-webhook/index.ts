@@ -1296,10 +1296,26 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     );
     if (successMsg.trim()) {
       try {
+        const { data: cfgUname } = await supa
+          .from("telegram_config")
+          .select("bot_username")
+          .eq("id", 1)
+          .maybeSingle();
+        const mainUname = (cfgUname?.bot_username || "").replace(/^@/, "");
+        const successBody: Record<string, unknown> = {
+          chat_id: chatId,
+          text: successMsg,
+          parse_mode: "HTML",
+        };
+        if (mainUname) {
+          successBody.reply_markup = {
+            inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
+          };
+        }
         const sRes = await fetch(`${tgBase}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: chatId, text: successMsg, parse_mode: "HTML" }),
+          body: JSON.stringify(successBody),
         });
         console.log("[subscription] sendMessage success:", sRes.status, await sRes.text());
       } catch (e) {
