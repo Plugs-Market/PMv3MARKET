@@ -270,7 +270,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
-        formData.append("subscription_require_all", String(config.subscription_require_all));
+        formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
 
         const res = await fetch(
@@ -322,7 +322,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
-            subscription_require_all: config.subscription_require_all,
+            subscription_require_all: true,
             subscription_bot_targets: config.subscription_bot_targets,
           },
         });
