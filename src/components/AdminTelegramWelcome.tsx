@@ -573,12 +573,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </p>
               {config.buttons.filter((b) => b.text.trim()).length > 0 && (
                 <div className="space-y-1 pt-1">
-                  {config.buttons.filter((b) => b.text.trim()).map((btn, i) => (
-                    <div key={i} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                      {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
-                      {btn.text}
-                    </div>
-                  ))}
+                  {(() => {
+                    const valid = config.buttons.filter((b) => b.text.trim());
+                    const rows = new Map<number, typeof valid>();
+                    valid.forEach((b) => {
+                      const arr = rows.get(b.row) || [];
+                      arr.push(b);
+                      rows.set(b.row, arr);
+                    });
+                    return Array.from(rows.keys()).sort((a, b) => a - b).map((rk) => (
+                      <div key={rk} className="flex gap-1">
+                        {rows.get(rk)!.map((btn, i) => (
+                          <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
+                            {btn.text}
+                          </div>
+                        ))}
+                      </div>
+                    ));
+                  })()}
                 </div>
               )}
             </div>
