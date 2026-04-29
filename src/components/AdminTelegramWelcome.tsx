@@ -47,6 +47,7 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  subscription_success_message: string;
   subscription_image_url: string;
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
