@@ -148,7 +148,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         setConfig({
           image_url: data.welcome.image_url || "",
           message_text: data.welcome.message_text || "Bienvenue ! 👋",
-          buttons: (data.welcome.buttons as WelcomeButton[]) || [],
+          buttons: ((data.welcome.buttons as any[]) || []).map((b: any, i: number) => ({
+            text: b.text || "",
+            url: b.url || "",
+            type: b.type === "miniapp" ? "miniapp" : "link",
+            row: typeof b.row === "number" ? b.row : i,
+          })),
           captcha_enabled: data.welcome.captcha_enabled || false,
           captcha_message: data.welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
           subscription_enabled: data.welcome.subscription_enabled || false,
