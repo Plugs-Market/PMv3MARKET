@@ -580,10 +580,23 @@ Deno.serve(async (req) => {
         .update(updateData)
         .eq("id", 1);
 
-      if (error) throw error;
+      if (error) {
+        console.error("save_welcome update error:", error);
+        return new Response(
+          JSON.stringify({ error: error.message || "Erreur lors de la sauvegarde" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Re-fetch to confirm and return fresh state to client
+      const { data: fresh } = await supabase
+        .from("telegram_welcome")
+        .select("*")
+        .eq("id", 1)
+        .maybeSingle();
 
       return new Response(
-        JSON.stringify({ success: true, image_url: finalImageUrl }),
+        JSON.stringify({ success: true, image_url: finalImageUrl, welcome: fresh }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
