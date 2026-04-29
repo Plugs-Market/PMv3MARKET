@@ -167,6 +167,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           subscription_failed_message: data.welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
           backup_captcha_enabled: data.welcome.backup_captcha_enabled ?? true,
           backup_welcome_enabled: data.welcome.backup_welcome_enabled ?? true,
+          backup_subscription_enabled: data.welcome.backup_subscription_enabled ?? true,
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
