@@ -19,6 +19,17 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.5",
+    date: "2026-04-29",
+    title: "Bouton BOT PRINCIPAL dans la confirmation",
+    changes: [
+      "Ajout d'un bouton inline '🤖 BOT PRINCIPAL' dans le message de confirmation d'abonnement (lien vers le bot principal configuré)",
+    ],
+    files: {
+      modified: ["supabase/functions/telegram-webhook/index.ts"],
+    },
+  },
+  {
     version: "2.38.4",
     date: "2026-04-29",
     title: "Confirmation envoyée même quand l'utilisateur a déjà tout rejoint",
