@@ -1630,6 +1630,7 @@ export type Database = {
           captcha_message: string
           id: number
           image_url: string | null
+          main_subscription_enabled: boolean
           message_text: string
           subscription_chat_id: number | null
           subscription_chat_title: string | null
@@ -1649,6 +1650,7 @@ export type Database = {
           captcha_message?: string
           id: number
           image_url?: string | null
+          main_subscription_enabled?: boolean
           message_text?: string
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
@@ -1668,6 +1670,7 @@ export type Database = {
           captcha_message?: string
           id?: number
           image_url?: string | null
+          main_subscription_enabled?: boolean
           message_text?: string
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
