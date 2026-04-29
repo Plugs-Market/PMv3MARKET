@@ -166,6 +166,7 @@ Deno.serve(async (req) => {
         subscription_join_button: formData.get("subscription_join_button") as string | null,
         subscription_verify_button: formData.get("subscription_verify_button") as string | null,
         subscription_failed_message: formData.get("subscription_failed_message") as string | null,
+        subscription_success_message: formData.get("subscription_success_message") as string | null,
         subscription_image_url: formData.get("subscription_image_url") as string | null,
         subscription_targets: formData.get("subscription_targets") as string | null,
         subscription_require_all: formData.get("subscription_require_all") as string | null,
