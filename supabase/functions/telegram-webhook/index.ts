@@ -1144,10 +1144,11 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const allBtns: Btn[] = [];
 
       withLinks.forEach((m, idx) => {
+        const storedUsername = (m.target.username || "").replace(/^@/, "");
         const fallbackChatPath = String(m.target.chat_id).startsWith("-100")
           ? `https://t.me/c/${String(m.target.chat_id).slice(4)}`
           : null;
-        const url = m.inviteLink || fallbackChatPath;
+        const url = m.inviteLink || (storedUsername ? `https://t.me/${storedUsername}` : fallbackChatPath);
         if (!url) {
           console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
           return;
