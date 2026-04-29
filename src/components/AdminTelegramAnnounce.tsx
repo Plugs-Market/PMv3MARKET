@@ -26,17 +26,6 @@ interface AdminTelegramAnnounceProps {
 }
 
 const MAX_BUTTONS = 6;
-const STORAGE_KEY = "plugs_announce_templates";
-
-const loadTemplates = (): SavedTemplate[] => {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  } catch { return []; }
-};
-
-const saveTemplates = (templates: SavedTemplate[]) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
-};
 
 const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [message, setMessage] = useState("");
@@ -50,26 +39,59 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
   const [showTemplates, setShowTemplates] = useState(false);
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const fetchTemplates = async () => {
+    setLoadingTemplates(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_announce_templates", session_token: token },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur de chargement des modèles");
+        return;
+      }
+      setTemplates(data?.templates || []);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setLoadingTemplates(false);
+    }
+  };
 
   useEffect(() => {
-    setTemplates(loadTemplates());
+    fetchTemplates();
   }, []);
 
-  const handleSaveTemplate = () => {
+  const handleSaveTemplate = async () => {
     const name = templateName.trim();
     if (!name) { toast.error("Donnez un nom au modèle"); return; }
     if (!message.trim()) { toast.error("Le message est vide"); return; }
 
-    const updated = [...templates.filter(t => t.name !== name), {
-      name,
-      message: message.trim(),
-      buttons: buttons.filter(b => b.text.trim() && b.url.trim()),
-      savedAt: new Date().toISOString(),
-    }];
-    saveTemplates(updated);
-    setTemplates(updated);
-    setTemplateName("");
-    toast.success(`Modèle "${name}" sauvegardé`);
+    setSavingTemplate(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: {
+          action: "save_announce_template",
+          session_token: token,
+          name,
+          message: message.trim(),
+          buttons: buttons.filter(b => b.text.trim() && b.url.trim()),
+        },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur sauvegarde");
+        return;
+      }
+      setTemplateName("");
+      toast.success(`Modèle "${name}" sauvegardé`);
+      await fetchTemplates();
+    } finally {
+      setSavingTemplate(false);
+    }
   };
 
   const handleLoadTemplate = (t: SavedTemplate) => {
@@ -79,11 +101,22 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     toast.success(`Modèle "${t.name}" chargé`);
   };
 
-  const handleDeleteTemplate = (name: string) => {
-    const updated = templates.filter(t => t.name !== name);
-    saveTemplates(updated);
-    setTemplates(updated);
-    toast.success("Modèle supprimé");
+  const handleDeleteTemplate = async (name: string) => {
+    if (!confirm(`Supprimer le modèle "${name}" ?`)) return;
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "delete_announce_template", session_token: token, name },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur suppression");
+        return;
+      }
+      toast.success("Modèle supprimé");
+      await fetchTemplates();
+    } catch {
+      toast.error("Erreur de connexion");
+    }
   };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -198,7 +231,11 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         </CardHeader>
         {showTemplates && (
           <CardContent className="pt-0 space-y-2">
-            {templates.length === 0 ? (
+            {loadingTemplates ? (
+              <p className="text-xs text-muted-foreground text-center py-3 flex items-center justify-center gap-2">
+                <RefreshCw size={12} className="animate-spin" /> Chargement…
+              </p>
+            ) : templates.length === 0 ? (
               <p className="text-xs text-muted-foreground text-center py-3">Aucun modèle sauvegardé</p>
             ) : (
               templates.map((t) => (
@@ -332,8 +369,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
               onChange={(e) => setTemplateName(e.target.value)}
               className="text-sm flex-1"
             />
-            <Button variant="outline" onClick={handleSaveTemplate} disabled={!message.trim() || !templateName.trim()} className="gap-1 shrink-0">
-              <Save size={14} />
+            <Button variant="outline" onClick={handleSaveTemplate} disabled={savingTemplate || !message.trim() || !templateName.trim()} className="gap-1 shrink-0">
+              {savingTemplate ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               Sauvegarder
             </Button>
           </div>
