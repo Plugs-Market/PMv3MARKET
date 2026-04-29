@@ -170,6 +170,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           backup_captcha_enabled: data.welcome.backup_captcha_enabled ?? true,
           backup_welcome_enabled: data.welcome.backup_welcome_enabled ?? true,
           backup_subscription_enabled: data.welcome.backup_subscription_enabled ?? true,
+          main_subscription_enabled: data.welcome.main_subscription_enabled ?? true,
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
