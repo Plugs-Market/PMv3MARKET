@@ -317,35 +317,54 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Image Upload */}
+          {/* Media Upload (photos / vidéos, jusqu'à 9) */}
           <div className="space-y-2">
-            <Label>Image (optionnel)</Label>
-            {imagePreview ? (
-              <div className="relative rounded-xl overflow-hidden border border-border">
-                <img src={imagePreview} alt="Aperçu" className="w-full max-h-48 object-cover" />
-                <button
-                  onClick={removeImage}
-                  className="absolute top-2 right-2 p-1.5 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                >
-                  <X size={16} />
-                </button>
+            <Label>Médias (optionnel — {mediaPreviews.length}/{MAX_MEDIA})</Label>
+            {mediaPreviews.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {mediaPreviews.map((m, i) => (
+                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-secondary/40">
+                    {m.type === "video" ? (
+                      <video src={m.url} className="w-full h-full object-cover" muted />
+                    ) : (
+                      <img src={m.url} alt={`Aperçu ${i + 1}`} className="w-full h-full object-cover" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeMedia(i)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ) : (
+            )}
+            {mediaPreviews.length < MAX_MEDIA && (
               <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full h-28 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary transition-colors"
+                className="w-full h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
               >
-                <ImagePlus size={24} />
-                <span className="text-xs font-medium">Ajouter une image</span>
+                <ImagePlus size={22} />
+                <span className="text-xs font-medium">
+                  Ajouter photos / vidéos ({MAX_MEDIA - mediaPreviews.length} restant{MAX_MEDIA - mediaPreviews.length > 1 ? "s" : ""})
+                </span>
               </button>
             )}
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
-              onChange={handleImageSelect}
+              accept="image/*,video/*"
+              multiple
+              onChange={handleMediaSelect}
               className="hidden"
             />
+            {mediaPreviews.length > 1 && (
+              <p className="text-[10px] text-muted-foreground">
+                Astuce : avec plusieurs médias, les boutons sont envoyés dans un message complémentaire (limitation Telegram).
+              </p>
+            )}
           </div>
 
           {/* Message */}
