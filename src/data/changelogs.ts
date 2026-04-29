@@ -19,6 +19,20 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.4",
+    date: "2026-04-29",
+    title: "Confirmation envoyée même quand l'utilisateur a déjà tout rejoint",
+    changes: [
+      "Le message de confirmation d'abonnement est désormais aussi envoyé lors d'un /start si l'utilisateur a déjà rejoint tous les canaux/bots requis",
+      "Correction du cas où aucun message n'était envoyé après une vérification implicite réussie",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.38.3",
     date: "2026-04-29",
     title: "Message de confirmation après vérification d'abonnement Telegram",
