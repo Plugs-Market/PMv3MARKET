@@ -1262,7 +1262,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
       return;
     }
-    // user passes -> persist validations and proceed
+    // user passes -> persist validations and send confirmation
     try {
       for (const m of memberships.filter((x) => x.isMember)) {
         await supa.from("telegram_subscription_validations").upsert(
@@ -1271,6 +1271,24 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         );
       }
     } catch { /* ignore */ }
+
+    // Send subscription success confirmation message
+    const successMsg = replaceTemplateTags(
+      welcome?.subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
+      from
+    );
+    if (successMsg.trim()) {
+      try {
+        const sRes = await fetch(`${tgBase}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: successMsg, parse_mode: "HTML" }),
+        });
+        console.log("[subscription] sendMessage success:", sRes.status, await sRes.text());
+      } catch (e) {
+        console.warn("[subscription] success message error", e);
+      }
+    }
   }
 
   // Skip welcome message body (used when bot has welcome disabled but subscription still required)
