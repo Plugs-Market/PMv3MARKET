@@ -248,6 +248,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_captcha_enabled: config.backup_captcha_enabled,
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
+            main_subscription_enabled: config.main_subscription_enabled,
           },
         });
         if (error || data?.error) {
