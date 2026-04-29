@@ -1011,36 +1011,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                               <Trash2 size={12} />
                             </Button>
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground">Libellé du bouton</Label>
-                              <Input
-                                value={t.button_label}
-                                onChange={(e) => update({ button_label: e.target.value })}
-                                placeholder={config.subscription_join_button}
-                                className="text-xs h-8"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                <Rows3 size={10} /> Ligne
-                              </Label>
-                              <Select
-                                value={String(t.row)}
-                                onValueChange={(v) => update({ row: Number(v) })}
-                              >
-                                <SelectTrigger className="h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {rowOptions.map((r) => (
-                                    <SelectItem key={r} value={String(r)}>
-                                      Ligne {r + 1}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Libellé du bouton</Label>
+                            <Input
+                              value={t.button_label}
+                              onChange={(e) => update({ button_label: e.target.value })}
+                              placeholder="📢 Rejoindre"
+                              className="text-xs h-8"
+                            />
                           </div>
                         </div>
                       );
