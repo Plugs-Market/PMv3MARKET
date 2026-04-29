@@ -746,7 +746,49 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
           {config.subscription_enabled && (
             <>
-              {/* Channel/group selector */}
+              {/* Bot scope toggles */}
+              <div className="space-y-2 p-3 rounded-lg border border-border/60 bg-background/40">
+                <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Activer la vérification sur :
+                </Label>
+                <div className="flex items-center justify-between gap-3 py-1">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm">🤖 Bot principal</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {config.main_subscription_enabled
+                        ? "Le bot principal exigera la vérification."
+                        : "Le bot principal n'exigera PAS la vérification."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.main_subscription_enabled}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, main_subscription_enabled: checked }))
+                    }
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 py-1 border-t border-border/40 pt-2">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm">🛟 Bot de secours</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {hasBackupToken
+                        ? config.backup_subscription_enabled
+                          ? "Le bot de secours exigera la vérification."
+                          : "Le bot de secours n'exigera PAS la vérification."
+                        : "Aucun bot de secours configuré."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.backup_subscription_enabled}
+                    disabled={!hasBackupToken}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, backup_subscription_enabled: checked }))
+                    }
+                  />
+                </div>
+              </div>
+
+
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Users size={14} />
