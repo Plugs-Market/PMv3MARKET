@@ -187,24 +187,32 @@ function isTelegramMember(status: string | undefined): boolean {
   return ["creator", "administrator", "member", "restricted"].includes(status || "");
 }
 
-async function checkChannelMemberships(tgBase: string, targets: SubscriptionTarget[], userId: number) {
+async function checkChannelMemberships(tgBases: string[], targets: SubscriptionTarget[], userId: number) {
   return Promise.all(
     targets.map(async (t) => {
-      try {
-        const r = await fetch(`${tgBase}/getChatMember`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: t.chat_id, user_id: userId }),
-        });
-        const md = await r.json();
-        const status = md?.result?.status;
-        const isMember = md.ok && isTelegramMember(status);
-        if (!md.ok) console.warn("[subscription] getChatMember failed", t.chat_id, md);
-        return { target: t, isMember, status, ok: !!md.ok };
-      } catch (e) {
-        console.error("[subscription] getChatMember error:", t.chat_id, e);
-        return { target: t, isMember: false, status: null, ok: false };
+      let lastStatus: string | null = null;
+      let lastOk = false;
+      for (const tgBase of tgBases) {
+        try {
+          const r = await fetch(`${tgBase}/getChatMember`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: t.chat_id, user_id: userId }),
+          });
+          const md = await r.json();
+          const status = md?.result?.status;
+          if (md.ok) {
+            lastStatus = status || null;
+            lastOk = true;
+            if (isTelegramMember(status)) return { target: t, isMember: true, status, ok: true };
+          } else {
+            console.warn("[subscription] getChatMember failed", t.chat_id, md);
+          }
+        } catch (e) {
+          console.error("[subscription] getChatMember error:", t.chat_id, e);
+        }
       }
+      return { target: t, isMember: false, status: lastStatus, ok: lastOk };
     })
   );
 }
