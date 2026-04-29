@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.1",
+    date: "2026-04-29",
+    title: "Correction vérification Telegram multi-cibles",
+    changes: [
+      "Le bouton Vérifier contrôle maintenant chaque cible séparément : tous les canaux/groupes et tous les bots configurés doivent être validés",
+      "Le bot indique précisément les cibles encore manquantes au lieu de refuser globalement",
+      "Les boutons d'invitation ne réapparaissent que pour les canaux/bots encore manquants",
+      "La validation d'un bot ne dépend plus d'un captcha en attente sur un autre bot",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.38.0",
     date: "2026-04-29",
     title: "Image personnalisable dans le message de vérification Telegram",
