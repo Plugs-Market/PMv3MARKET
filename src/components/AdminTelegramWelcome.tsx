@@ -33,6 +33,7 @@ interface WelcomeConfig {
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
+  main_subscription_enabled: boolean;
 }
 
 interface AdminGroup {
