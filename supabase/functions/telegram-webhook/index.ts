@@ -439,8 +439,17 @@ Deno.serve(async (req) => {
             ? (w?.backup_subscription_enabled ?? true)
             : (w?.main_subscription_enabled ?? true);
 
-          const targetId = w?.subscription_chat_id;
-          if (!targetId || !subscriptionAllowedForBot) {
+          // Build target list: prefer multi-targets, fallback to single chat_id
+          const multiTargets = Array.isArray(w?.subscription_targets) ? w.subscription_targets : [];
+          const targets: Array<{ chat_id: number; title?: string }> = multiTargets
+            .filter((t: any) => t?.chat_id)
+            .map((t: any) => ({ chat_id: Number(t.chat_id), title: t.title }));
+          if (targets.length === 0 && w?.subscription_chat_id) {
+            targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
+          }
+          const requireAll = w?.subscription_require_all ?? true;
+
+          if (targets.length === 0 || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -449,22 +458,40 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership
-          const memberRes = await fetch(`${tgB}/getChatMember`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: targetId, user_id: cbFrom.id }),
-          });
-          const memberData = await memberRes.json();
-          const status = memberData?.result?.status;
-          const isMember = memberData.ok && ["creator", "administrator", "member", "restricted"].includes(status);
+          // Check membership for each target
+          const memberships = await Promise.all(
+            targets.map(async (t) => {
+              try {
+                const r = await fetch(`${tgB}/getChatMember`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ chat_id: t.chat_id, user_id: cbFrom.id }),
+                });
+                const md = await r.json();
+                const status = md?.result?.status;
+                return {
+                  target: t,
+                  isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
+                };
+              } catch {
+                return { target: t, isMember: false };
+              }
+            })
+          );
 
-          if (isMember) {
-            // Persist validation
-            await supabaseCb.from("telegram_subscription_validations").upsert(
-              { chat_id: cbChatId, target_chat_id: targetId, validated_at: new Date().toISOString() },
-              { onConflict: "chat_id,target_chat_id" }
-            );
+          const allMember = memberships.every((m) => m.isMember);
+          const anyMember = memberships.some((m) => m.isMember);
+          const passes = requireAll ? allMember : anyMember;
+          const missing = memberships.filter((m) => !m.isMember).map((m) => m.target);
+
+          if (passes) {
+            // Persist validations for all members
+            for (const m of memberships.filter((x) => x.isMember)) {
+              await supabaseCb.from("telegram_subscription_validations").upsert(
+                { chat_id: cbChatId, target_chat_id: m.target.chat_id, validated_at: new Date().toISOString() },
+                { onConflict: "chat_id,target_chat_id" }
+              );
+            }
 
             // Delete the invitation message
             try {
@@ -484,12 +511,14 @@ Deno.serve(async (req) => {
             // Send welcome
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
           } else {
+            const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
+            const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 callback_query_id: cq.id,
-                text: w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.",
+                text: missing.length > 1 ? `${baseMsg}\nManquant : ${missingNames}` : baseMsg,
                 show_alert: true,
               }),
             });
@@ -890,65 +919,112 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     ? (welcome?.backup_subscription_enabled ?? true)
     : (welcome?.main_subscription_enabled ?? true);
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
-  if (subscriptionAllowedForBot && welcome?.subscription_enabled && welcome?.subscription_chat_id) {
+  // Build target list: prefer multi-targets, fallback to single chat_id
+  const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
+  const targets: Array<{ chat_id: number; title?: string; button_label?: string; row?: number; sort_order?: number }> = multiTargets
+    .filter((t: any) => t?.chat_id)
+    .map((t: any, i: number) => ({
+      chat_id: Number(t.chat_id),
+      title: t.title,
+      button_label: t.button_label,
+      row: typeof t.row === "number" ? t.row : i,
+      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+    }));
+  if (targets.length === 0 && welcome?.subscription_chat_id) {
+    targets.push({
+      chat_id: Number(welcome.subscription_chat_id),
+      title: welcome?.subscription_chat_title,
+      row: 0,
+      sort_order: 0,
+    });
+  }
+  const requireAll = welcome?.subscription_require_all ?? true;
+
+  if (subscriptionAllowedForBot && welcome?.subscription_enabled && targets.length > 0) {
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
-    const targetId = Number(welcome.subscription_chat_id);
 
-    // Always re-verify membership at /start
-    let isMember = false;
-    try {
-      const memberRes = await fetch(`${tgBase}/getChatMember`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: targetId, user_id: from.id }),
-      });
-      const md = await memberRes.json();
-      const status = md?.result?.status;
-      isMember = md.ok && ["creator", "administrator", "member", "restricted"].includes(status);
-    } catch (e) {
-      console.error("getChatMember error:", e);
-    }
-
-    if (!isMember) {
-      // Get a fresh invite link
-      let inviteLink: string | null = null;
-      try {
-        const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: targetId }),
-        });
-        const linkData = await linkRes.json();
-        if (linkData.ok) inviteLink = linkData.result;
-      } catch (e) {
-        console.error("exportChatInviteLink error:", e);
-      }
-
-      // Fallback: try getChat to retrieve existing invite_link / username
-      if (!inviteLink) {
+    // Always re-verify membership at /start for each target
+    const memberships = await Promise.all(
+      targets.map(async (t) => {
         try {
-          const chatRes = await fetch(`${tgBase}/getChat`, {
+          const memberRes = await fetch(`${tgBase}/getChatMember`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: targetId }),
+            body: JSON.stringify({ chat_id: t.chat_id, user_id: from.id }),
           });
-          const chatData = await chatRes.json();
-          if (chatData.ok) {
-            inviteLink = chatData.result.invite_link
-              || (chatData.result.username ? `https://t.me/${chatData.result.username}` : null);
+          const md = await memberRes.json();
+          const status = md?.result?.status;
+          return {
+            target: t,
+            isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
+          };
+        } catch (e) {
+          console.error("getChatMember error:", e);
+          return { target: t, isMember: false };
+        }
+      })
+    );
+
+    const allMember = memberships.every((m) => m.isMember);
+    const anyMember = memberships.some((m) => m.isMember);
+    const passes = requireAll ? allMember : anyMember;
+
+    if (!passes) {
+      // Build join buttons for missing targets (or all if requireAll=false and none joined)
+      const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
+
+      // Resolve invite links per target
+      const withLinks = await Promise.all(
+        toShow.map(async (m) => {
+          let inviteLink: string | null = null;
+          try {
+            const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: m.target.chat_id }),
+            });
+            const linkData = await linkRes.json();
+            if (linkData.ok) inviteLink = linkData.result;
+          } catch { /* ignore */ }
+          if (!inviteLink) {
+            try {
+              const chatRes = await fetch(`${tgBase}/getChat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: m.target.chat_id }),
+              });
+              const chatData = await chatRes.json();
+              if (chatData.ok) {
+                inviteLink = chatData.result.invite_link
+                  || (chatData.result.username ? `https://t.me/${chatData.result.username}` : null);
+              }
+            } catch { /* ignore */ }
           }
-        } catch { /* ignore */ }
-      }
+          return { ...m, inviteLink };
+        })
+      );
 
       const inviteText = replaceTemplateTags(welcome.subscription_invite_text || "Merci de rejoindre notre canal puis de cliquer sur Vérifier.", from);
-      const joinLabel = welcome.subscription_join_button || "📢 Rejoindre";
+      const defaultJoinLabel = welcome.subscription_join_button || "📢 Rejoindre";
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
-      const keyboard: any[] = [];
-      if (inviteLink) keyboard.push([{ text: joinLabel, url: inviteLink }]);
+      // Group join buttons by row (preserve target order within row by sort_order)
+      const sorted = withLinks
+        .filter((m) => m.inviteLink)
+        .sort((a, b) => (a.target.sort_order ?? 0) - (b.target.sort_order ?? 0));
+      const rowsMap = new Map<number, any[]>();
+      sorted.forEach((m, idx) => {
+        const r = typeof m.target.row === "number" ? m.target.row : idx;
+        const label = m.target.button_label?.trim()
+          || (m.target.title ? `${defaultJoinLabel.replace(/^[^\p{L}]+/u, "📢 ").split(" ")[0]} ${m.target.title}` : defaultJoinLabel);
+        const cell = { text: label, url: m.inviteLink! };
+        if (!rowsMap.has(r)) rowsMap.set(r, []);
+        rowsMap.get(r)!.push(cell);
+      });
+      const keyboard: any[][] = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
 
       await fetch(`${tgBase}/sendMessage`, {
@@ -963,12 +1039,14 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       });
       return;
     }
-    // user is member -> persist validation and proceed
+    // user passes -> persist validations and proceed
     try {
-      await supa.from("telegram_subscription_validations").upsert(
-        { chat_id: chatId, target_chat_id: targetId, validated_at: new Date().toISOString() },
-        { onConflict: "chat_id,target_chat_id" }
-      );
+      for (const m of memberships.filter((x) => x.isMember)) {
+        await supa.from("telegram_subscription_validations").upsert(
+          { chat_id: chatId, target_chat_id: m.target.chat_id, validated_at: new Date().toISOString() },
+          { onConflict: "chat_id,target_chat_id" }
+        );
+      }
     } catch { /* ignore */ }
   }
 

@@ -17,6 +17,14 @@ interface WelcomeButton {
   row: number;
 }
 
+interface SubscriptionTarget {
+  chat_id: string;
+  title: string;
+  button_label: string;
+  row: number;
+  sort_order: number;
+}
+
 interface WelcomeConfig {
   image_url: string;
   message_text: string;
@@ -30,6 +38,8 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  subscription_targets: SubscriptionTarget[];
+  subscription_require_all: boolean;
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
@@ -75,6 +85,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
     main_subscription_enabled: true,
+    subscription_targets: [],
+    subscription_require_all: true,
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
@@ -171,6 +183,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           backup_welcome_enabled: data.welcome.backup_welcome_enabled ?? true,
           backup_subscription_enabled: data.welcome.backup_subscription_enabled ?? true,
           main_subscription_enabled: data.welcome.main_subscription_enabled ?? true,
+          subscription_targets: Array.isArray(data.welcome.subscription_targets)
+            ? data.welcome.subscription_targets.map((t: any, i: number) => ({
+                chat_id: String(t.chat_id ?? ""),
+                title: t.title ?? "",
+                button_label: t.button_label ?? "",
+                row: typeof t.row === "number" ? t.row : i,
+                sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+              }))
+            : [],
+          subscription_require_all: data.welcome.subscription_require_all ?? true,
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
@@ -208,6 +230,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
+        formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
+        formData.append("subscription_require_all", String(config.subscription_require_all));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -249,6 +273,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
+            subscription_targets: config.subscription_targets,
+            subscription_require_all: config.subscription_require_all,
           },
         });
         if (error || data?.error) {
@@ -789,56 +815,184 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
 
-              <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <Users size={14} />
-                  Canal / Groupe cible
-                </Label>
-                {loadingGroups ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label className="flex items-center gap-2">
+                    <Users size={14} />
+                    Canaux / Groupes à rejoindre
+                  </Label>
+                  <Button variant="ghost" size="sm" onClick={loadAdminGroups} className="text-xs h-7">
+                    <RefreshCw size={12} /> Rafraîchir
+                  </Button>
+                </div>
+
+                {loadingGroups && (
                   <p className="text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" /> Chargement...
                   </p>
-                ) : adminGroups.length === 0 ? (
+                )}
+
+                {!loadingGroups && adminGroups.length === 0 && config.subscription_targets.length === 0 && (
                   <div className="p-3 rounded-md border border-dashed border-border text-xs text-muted-foreground">
                     Aucun canal/groupe trouvé où le bot est administrateur.
                     <br />Ajoutez le bot comme admin dans un canal/groupe puis rafraîchissez.
-                    <Button variant="outline" size="sm" onClick={loadAdminGroups} className="w-full mt-2 text-xs">
-                      <RefreshCw size={12} /> Rafraîchir
-                    </Button>
                   </div>
-                ) : (
-                  <Select
-                    value={config.subscription_chat_id}
-                    onValueChange={(val) => {
-                      const g = adminGroups.find((x) => String(x.chat_id) === val);
-                      setConfig((prev) => ({
-                        ...prev,
-                        subscription_chat_id: val,
-                        subscription_chat_title: g?.title || g?.username || val,
-                      }));
-                    }}
-                   
-                  >
-                    <SelectTrigger className="text-sm">
-                      <SelectValue placeholder="Sélectionner un canal/groupe" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {adminGroups.map((g) => (
-                        <SelectItem key={g.chat_id} value={String(g.chat_id)}>
-                          <span className="flex items-center gap-2">
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                              {g.chat_type}
-                            </span>
-                            {g.title || g.username || `#${g.chat_id}`}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 )}
-                <Button variant="ghost" size="sm" onClick={loadAdminGroups} className="text-xs h-7">
-                  <RefreshCw size={12} /> Rafraîchir la liste
-                </Button>
+
+                {/* Mode requireAll */}
+                <div className="flex items-center justify-between gap-3 p-2 rounded-md border border-border/50 bg-background/40">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs">Exiger TOUS les canaux</Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      {config.subscription_require_all
+                        ? "L'utilisateur doit rejoindre TOUS les canaux ci-dessous."
+                        : "L'utilisateur doit rejoindre AU MOINS UN canal."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.subscription_require_all}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, subscription_require_all: checked }))
+                    }
+                  />
+                </div>
+
+                {/* Liste des cibles */}
+                {config.subscription_targets.length > 0 && (
+                  <div className="space-y-2">
+                    {config.subscription_targets.map((t, idx) => {
+                      const rowOptions = Array.from(
+                        new Set([
+                          ...config.subscription_targets.map((x) => x.row),
+                          (config.subscription_targets[config.subscription_targets.length - 1]?.row ?? 0) + 1,
+                        ])
+                      ).sort((a, b) => a - b);
+                      const move = (dir: -1 | 1) => {
+                        const j = idx + dir;
+                        if (j < 0 || j >= config.subscription_targets.length) return;
+                        const arr = [...config.subscription_targets];
+                        [arr[idx], arr[j]] = [arr[j], arr[idx]];
+                        arr.forEach((x, i) => (x.sort_order = i));
+                        setConfig((p) => ({ ...p, subscription_targets: arr }));
+                      };
+                      const update = (patch: Partial<SubscriptionTarget>) => {
+                        const arr = [...config.subscription_targets];
+                        arr[idx] = { ...arr[idx], ...patch };
+                        setConfig((p) => ({ ...p, subscription_targets: arr }));
+                      };
+                      const remove = () => {
+                        const arr = config.subscription_targets.filter((_, i) => i !== idx);
+                        arr.forEach((x, i) => (x.sort_order = i));
+                        setConfig((p) => ({ ...p, subscription_targets: arr }));
+                      };
+                      return (
+                        <div key={`${t.chat_id}-${idx}`} className="rounded-md border border-border bg-background/60 p-2 space-y-2">
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xs font-medium truncate flex-1">
+                              {t.title || `Chat ${t.chat_id}`}
+                            </span>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(-1)} disabled={idx === 0}>
+                              <ArrowUp size={12} />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(1)} disabled={idx === config.subscription_targets.length - 1}>
+                              <ArrowDown size={12} />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={remove}>
+                              <Trash2 size={12} />
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <Label className="text-[10px] text-muted-foreground">Libellé du bouton</Label>
+                              <Input
+                                value={t.button_label}
+                                onChange={(e) => update({ button_label: e.target.value })}
+                                placeholder={config.subscription_join_button}
+                                className="text-xs h-8"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                <Rows3 size={10} /> Ligne
+                              </Label>
+                              <Select
+                                value={String(t.row)}
+                                onValueChange={(v) => update({ row: Number(v) })}
+                              >
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {rowOptions.map((r) => (
+                                    <SelectItem key={r} value={String(r)}>
+                                      Ligne {r + 1}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Ajouter un canal */}
+                {adminGroups.length > 0 && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Ajouter un canal/groupe</Label>
+                    <Select
+                      value=""
+                      onValueChange={(val) => {
+                        if (!val) return;
+                        if (config.subscription_targets.some((t) => t.chat_id === val)) {
+                          toast.error("Ce canal est déjà ajouté");
+                          return;
+                        }
+                        const g = adminGroups.find((x) => String(x.chat_id) === val);
+                        const next = [
+                          ...config.subscription_targets,
+                          {
+                            chat_id: val,
+                            title: g?.title || g?.username || val,
+                            button_label: "",
+                            row: config.subscription_targets.length,
+                            sort_order: config.subscription_targets.length,
+                          } satisfies SubscriptionTarget,
+                        ];
+                        setConfig((p) => ({
+                          ...p,
+                          subscription_targets: next,
+                          // Sync legacy single field for backward compatibility
+                          subscription_chat_id: next[0].chat_id,
+                          subscription_chat_title: next[0].title,
+                        }));
+                      }}
+                    >
+                      <SelectTrigger className="text-sm">
+                        <SelectValue placeholder="Sélectionner un canal/groupe" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {adminGroups
+                          .filter((g) => !config.subscription_targets.some((t) => t.chat_id === String(g.chat_id)))
+                          .map((g) => (
+                            <SelectItem key={g.chat_id} value={String(g.chat_id)}>
+                              <span className="flex items-center gap-2">
+                                <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                                  {g.chat_type}
+                                </span>
+                                {g.title || g.username || `#${g.chat_id}`}
+                              </span>
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
 
               {/* Invitation message */}
