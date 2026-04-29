@@ -151,6 +151,8 @@ Deno.serve(async (req) => {
         remove_image: formData.get("remove_image") === "true",
         captcha_enabled: formData.get("captcha_enabled") as string | null,
         captcha_message: formData.get("captcha_message") as string | null,
+        backup_captcha_enabled: formData.get("backup_captcha_enabled") as string | null,
+        backup_welcome_enabled: formData.get("backup_welcome_enabled") as string | null,
       };
     } else {
       body = await req.json();
@@ -532,6 +534,12 @@ Deno.serve(async (req) => {
       }
       if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
         updateData.subscription_failed_message = body.subscription_failed_message;
+      }
+      if (body.backup_captcha_enabled !== undefined) {
+        updateData.backup_captcha_enabled = body.backup_captcha_enabled === true || body.backup_captcha_enabled === "true";
+      }
+      if (body.backup_welcome_enabled !== undefined) {
+        updateData.backup_welcome_enabled = body.backup_welcome_enabled === true || body.backup_welcome_enabled === "true";
       }
 
       const { error } = await supabase
