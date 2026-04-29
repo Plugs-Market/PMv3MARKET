@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.37.0",
+    date: "2026-04-29",
+    title: "Vérification Telegram : liens canaux fiables + retour du choix de ligne",
+    changes: [
+      "Liens d'invitation canaux : nouvelle chaîne de fallback (username public → exportChatInviteLink → createChatInviteLink → getChat.invite_link) — fini les boutons qui ouvrent t.me sans rien",
+      "Boutons de bot toujours affichés tant que l'utilisateur n'a pas validé (au lieu d'être masqués)",
+      "Retour du contrôle 'Ligne' pour grouper plusieurs boutons (canaux + bots) sur la même rangée du clavier inline",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.36.0",
     date: "2026-04-29",
     title: "Vérification Telegram : 1 bouton par ligne + fallback liens canaux",
