@@ -14,6 +14,7 @@ interface WelcomeButton {
   text: string;
   url: string;
   type: "link" | "miniapp";
+  row: number;
 }
 
 interface WelcomeConfig {
