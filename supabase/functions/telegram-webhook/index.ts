@@ -1162,7 +1162,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         const fallbackChatPath = String(m.target.chat_id).startsWith("-100")
           ? `https://t.me/c/${String(m.target.chat_id).slice(4)}`
           : null;
-        const url = m.inviteLink || (storedUsername ? `https://t.me/${storedUsername}` : fallbackChatPath);
+        const configuredUrl = m.target.invite_url?.trim();
+        const url = configuredUrl || m.inviteLink || (storedUsername ? `https://t.me/${storedUsername}` : fallbackChatPath);
         if (!url) {
           console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
           return;
