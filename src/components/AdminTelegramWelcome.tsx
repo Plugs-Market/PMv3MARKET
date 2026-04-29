@@ -33,6 +33,7 @@ interface WelcomeConfig {
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
+  main_subscription_enabled: boolean;
 }
 
 interface AdminGroup {
@@ -73,6 +74,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     backup_captcha_enabled: true,
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
+    main_subscription_enabled: true,
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
@@ -168,6 +170,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           backup_captcha_enabled: data.welcome.backup_captcha_enabled ?? true,
           backup_welcome_enabled: data.welcome.backup_welcome_enabled ?? true,
           backup_subscription_enabled: data.welcome.backup_subscription_enabled ?? true,
+          main_subscription_enabled: data.welcome.main_subscription_enabled ?? true,
         });
         if (data.welcome.image_url) {
           setImagePreview(data.welcome.image_url);
@@ -204,6 +207,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_captcha_enabled", String(config.backup_captcha_enabled));
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
+        formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -244,6 +248,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_captcha_enabled: config.backup_captcha_enabled,
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
+            main_subscription_enabled: config.main_subscription_enabled,
           },
         });
         if (error || data?.error) {
@@ -741,7 +746,49 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
           {config.subscription_enabled && (
             <>
-              {/* Channel/group selector */}
+              {/* Bot scope toggles */}
+              <div className="space-y-2 p-3 rounded-lg border border-border/60 bg-background/40">
+                <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Activer la vérification sur :
+                </Label>
+                <div className="flex items-center justify-between gap-3 py-1">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm">🤖 Bot principal</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {config.main_subscription_enabled
+                        ? "Le bot principal exigera la vérification."
+                        : "Le bot principal n'exigera PAS la vérification."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.main_subscription_enabled}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, main_subscription_enabled: checked }))
+                    }
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 py-1 border-t border-border/40 pt-2">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm">🛟 Bot de secours</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {hasBackupToken
+                        ? config.backup_subscription_enabled
+                          ? "Le bot de secours exigera la vérification."
+                          : "Le bot de secours n'exigera PAS la vérification."
+                        : "Aucun bot de secours configuré."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.backup_subscription_enabled}
+                    disabled={!hasBackupToken}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, backup_subscription_enabled: checked }))
+                    }
+                  />
+                </div>
+              </div>
+
+
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Users size={14} />
@@ -946,25 +993,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     checked={config.backup_welcome_enabled}
                     onCheckedChange={(checked) =>
                       setConfig((prev) => ({ ...prev, backup_welcome_enabled: checked }))
-                    }
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
-                  <div className="space-y-0.5">
-                    <Label className="text-sm flex items-center gap-2">
-                      <ShieldCheck size={14} /> Vérification d'abonnement sur le bot de secours
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {config.backup_subscription_enabled
-                        ? "Le bot de secours envoie l'invitation et exige la vérification d'abonnement."
-                        : "Le bot de secours n'envoie PAS l'invitation d'abonnement (même si elle est activée pour le bot principal)."}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={config.backup_subscription_enabled}
-                    onCheckedChange={(checked) =>
-                      setConfig((prev) => ({ ...prev, backup_subscription_enabled: checked }))
                     }
                   />
                 </div>

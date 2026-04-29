@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.33.0",
+    date: "2026-04-29",
+    title: "Vérification d'abonnement : sélection du/des bots dans la même section",
+    changes: [
+      "Dans la carte 'Vérification d'abonnement', deux switches permettent désormais de cibler le bot principal et/ou le bot de secours",
+      "Nouvelle colonne main_subscription_enabled (default true) pour activer/désactiver côté bot principal indépendamment",
+      "Switch backup déplacé : il fait maintenant partie de la section subscription (plus de doublon dans la carte 'bot de secours')",
+      "Webhook : chaque bot consulte son propre toggle (main/backup) pour décider d'envoyer l'invitation et de traiter le callback verify_subscription",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+      created: ["supabase/migrations/20260429_main_subscription_enabled.sql"],
+    },
+  },
+  {
     version: "2.32.0",
     date: "2026-04-29",
     title: "Bot de secours Telegram : toggle vérification d'abonnement",

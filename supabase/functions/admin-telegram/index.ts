@@ -156,6 +156,7 @@ Deno.serve(async (req) => {
         backup_captcha_enabled: formData.get("backup_captcha_enabled") as string | null,
         backup_welcome_enabled: formData.get("backup_welcome_enabled") as string | null,
         backup_subscription_enabled: formData.get("backup_subscription_enabled") as string | null,
+        main_subscription_enabled: formData.get("main_subscription_enabled") as string | null,
       };
     } else {
       body = await req.json();
@@ -546,6 +547,9 @@ Deno.serve(async (req) => {
       }
       if (body.backup_subscription_enabled !== undefined) {
         updateData.backup_subscription_enabled = body.backup_subscription_enabled === true || body.backup_subscription_enabled === "true";
+      }
+      if (body.main_subscription_enabled !== undefined) {
+        updateData.main_subscription_enabled = body.main_subscription_enabled === true || body.main_subscription_enabled === "true";
       }
 
       const { error } = await supabase
