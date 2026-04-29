@@ -1142,7 +1142,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const allBtns: Btn[] = [];
 
       withLinks.forEach((m, idx) => {
-        const url = m.inviteLink;
+        const storedUsername = (adminGroupsUsername(m.target) || "").replace(/^@/, "");
+        const url = m.inviteLink || (storedUsername ? `https://t.me/${storedUsername}` : null);
         if (!url) {
           console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
           return;
@@ -1160,7 +1161,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Always show all configured bot buttons that have a resolvable username.
       // Filtering "used" ones is handled at verification time only — the buttons
       // themselves must remain visible so the user can re-launch the bot easily.
-      const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
+      const botsToShow = botTargets;
       botsToShow.forEach((b, i) => {
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
         allBtns.push({
