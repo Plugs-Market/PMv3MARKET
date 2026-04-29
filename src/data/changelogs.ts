@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.0",
+    date: "2026-04-29",
+    title: "Image personnalisable dans le message de vérification Telegram",
+    changes: [
+      "Nouveau champ image dans Admin > Telegram > Message d'accueil > section Vérification d'abonnement",
+      "Le webhook envoie le message via sendPhoto (caption + boutons) quand une image est configurée",
+      "Migration: ajout de la colonne subscription_image_url sur telegram_welcome",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260429_add_subscription_image.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.37.0",
     date: "2026-04-29",
     title: "Vérification Telegram : liens canaux fiables + retour du choix de ligne",
