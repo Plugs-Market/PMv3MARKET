@@ -768,18 +768,35 @@ Deno.serve(async (req) => {
         mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl });
       }
 
-      // Build inline keyboard
+      // Build inline keyboard — boutons groupés par `row` (compat: si pas de row -> 1 par ligne)
       const broadcastButtons = body.buttons ? (typeof body.buttons === "string" ? JSON.parse(body.buttons) : body.buttons) : [];
       let replyMarkup: any = undefined;
       if (broadcastButtons.length > 0) {
-        const keyboard = broadcastButtons
+        const valid = broadcastButtons
           .filter((b: any) => b.text?.trim() && b.url?.trim())
-          .map((b: any) => {
-            if (b.type === "web_app") {
-              return [{ text: b.text, web_app: { url: b.url } }];
-            }
-            return [{ text: b.text, url: b.url }];
-          });
+          .map((b: any, idx: number) => ({
+            ...b,
+            _row: typeof b.row === "number" ? b.row : idx,
+            _idx: idx,
+          }));
+
+        // Regrouper par row puis trier les rows
+        const rowsMap = new Map<number, any[]>();
+        for (const b of valid) {
+          if (!rowsMap.has(b._row)) rowsMap.set(b._row, []);
+          rowsMap.get(b._row)!.push(b);
+        }
+        const sortedRowKeys = Array.from(rowsMap.keys()).sort((a, b) => a - b);
+        const keyboard = sortedRowKeys.map((rk) =>
+          rowsMap
+            .get(rk)!
+            .sort((a, b) => a._idx - b._idx)
+            .map((b: any) =>
+              b.type === "web_app"
+                ? { text: b.text, web_app: { url: b.url } }
+                : { text: b.text, url: b.url }
+            )
+        );
         if (keyboard.length > 0) {
           replyMarkup = { inline_keyboard: keyboard };
         }
