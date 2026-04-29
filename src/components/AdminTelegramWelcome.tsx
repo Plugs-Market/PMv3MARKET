@@ -362,6 +362,28 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleSubFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Veuillez sélectionner une image");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("L'image ne doit pas dépasser 5 Mo");
+      return;
+    }
+    setSubImageFile(file);
+    setSubImagePreview(URL.createObjectURL(file));
+  };
+
+  const removeSubImage = () => {
+    setSubImageFile(null);
+    setSubImagePreview("");
+    setConfig((prev) => ({ ...prev, subscription_image_url: "" }));
+    if (subFileInputRef.current) subFileInputRef.current.value = "";
+  };
+
   const insertTag = (tag: string) => {
     const textarea = textareaRef.current;
     if (!textarea) {
