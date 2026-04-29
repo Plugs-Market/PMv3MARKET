@@ -600,15 +600,7 @@ Deno.serve(async (req) => {
             ? (w?.backup_subscription_enabled ?? true)
             : (w?.main_subscription_enabled ?? true);
 
-          // Build target list: prefer multi-targets, fallback to single chat_id
-          const multiTargets = Array.isArray(w?.subscription_targets) ? w.subscription_targets : [];
-          const targets: Array<{ chat_id: number; title?: string }> = multiTargets
-            .filter((t: any) => t?.chat_id)
-            .map((t: any) => ({ chat_id: Number(t.chat_id), title: t.title }));
-          if (targets.length === 0 && w?.subscription_chat_id) {
-            targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
-          }
-          const requireAll = w?.subscription_require_all ?? true;
+          const targets = buildSubscriptionTargets(w);
           const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
 
           if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
@@ -620,39 +612,11 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership for each channel target
-          const memberships = await Promise.all(
-            targets.map(async (t) => {
-              try {
-                const r = await fetch(`${tgB}/getChatMember`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ chat_id: t.chat_id, user_id: cbFrom.id }),
-                });
-                const md = await r.json();
-                const status = md?.result?.status;
-                return {
-                  target: t,
-                  isMember: md.ok && ["creator", "administrator", "member", "restricted"].includes(status),
-                };
-              } catch {
-                return { target: t, isMember: false };
-              }
-            })
-          );
+          const memberships = await checkChannelMemberships(tgB, targets, cbFrom.id);
 
           // Resolve bot targets and check usage
           const botTargets = await resolveBotTargets(supabaseCb, botTargetsRaw, cbFrom.id);
-
-          const allChannelsMember = memberships.every((m) => m.isMember);
-          const anyChannelsMember = memberships.some((m) => m.isMember);
-          const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
-          const allBotsUsed = botTargets.every((b) => b.used);
-          const anyBotUsed = botTargets.some((b) => b.used);
-          const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
-          const passes = channelsPass && botsPass;
-          const missingChannels = memberships.filter((m) => !m.isMember).map((m) => m.target);
-          const missingBots = botTargets.filter((b) => !b.used);
+          const { passes, missingChannels, missingBots } = evaluateSubscriptionStatus(memberships, botTargets);
 
           if (passes) {
             // Persist validations for all members
@@ -682,8 +646,8 @@ Deno.serve(async (req) => {
             const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
-            const missingChanNames = missingChannels.map((t) => t.title || `#${t.chat_id}`);
-            const missingBotNames = missingBots.map((b) => b.kind === "main" ? "Bot principal" : "Bot de secours");
+            const missingChanNames = missingChannels.map((m) => m.target.title || `#${m.target.chat_id}`);
+            const missingBotNames = missingBots.map((b) => b.button_label?.trim() || (b.kind === "main" ? "Bot principal" : "Bot de secours"));
             const allMissingNames = [...missingChanNames, ...missingBotNames].join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
