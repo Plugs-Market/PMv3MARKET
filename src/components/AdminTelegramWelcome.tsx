@@ -47,6 +47,7 @@ interface WelcomeConfig {
   subscription_failed_message: string;
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
+  subscription_bot_targets: SubscriptionBotTarget[];
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
