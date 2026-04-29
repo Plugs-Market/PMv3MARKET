@@ -420,6 +420,8 @@ Deno.serve(async (req) => {
       );
 
       const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
+      const cbIsBackup =
+        (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup";
 
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
@@ -432,8 +434,13 @@ Deno.serve(async (req) => {
             .eq("id", 1)
             .maybeSingle();
 
+          // Per-bot toggle: backup bot may have subscription disabled
+          const subscriptionAllowedForBot = cbIsBackup
+            ? (w?.backup_subscription_enabled ?? true)
+            : true;
+
           const targetId = w?.subscription_chat_id;
-          if (!targetId) {
+          if (!targetId || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -475,7 +482,7 @@ Deno.serve(async (req) => {
             });
 
             // Send welcome
-            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w);
+            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
           } else {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
@@ -791,7 +798,7 @@ Deno.serve(async (req) => {
 
       // No captcha - send welcome directly (if allowed for this bot)
       if (welcomeAllowedForBot) {
-        await sendWelcomeMessage(tgBase, chatId, from, welcome);
+        await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup);
       }
       return new Response("OK", { status: 200 });
     }
@@ -853,7 +860,7 @@ Deno.serve(async (req) => {
 
           // Send welcome (if allowed for this bot)
           if (welcomeAllowedForBot) {
-            await sendWelcomeMessage(tgBase, chatId, from, welcome);
+            await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup);
           }
         } else {
           await fetch(`${tgBase}/sendMessage`, {
@@ -877,9 +884,11 @@ Deno.serve(async (req) => {
   }
 });
 
-async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any) {
+async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false) {
+  // Per-bot toggle: backup bot can opt-out of sending the subscription gate
+  const subscriptionAllowedForBot = isBackup ? (welcome?.backup_subscription_enabled ?? true) : true;
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
-  if (welcome?.subscription_enabled && welcome?.subscription_chat_id) {
+  if (subscriptionAllowedForBot && welcome?.subscription_enabled && welcome?.subscription_chat_id) {
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!

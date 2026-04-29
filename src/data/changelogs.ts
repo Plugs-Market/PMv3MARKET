@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.32.0",
+    date: "2026-04-29",
+    title: "Bot de secours Telegram : toggle vérification d'abonnement",
+    changes: [
+      "Nouveau toggle 'Vérification d'abonnement sur le bot de secours' dans la carte 'Réception du bot de secours'",
+      "Permet de choisir indépendamment si le bot de secours envoie l'invitation + bouton 'Vérifier' ou non",
+      "Bot principal toujours piloté par ses propres réglages (subscription_enabled)",
+      "Webhook : le bouton 'Vérifier l'abonnement' est ignoré côté bot de secours si désactivé",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+      created: [
+        "supabase/migrations/20260429_backup_subscription_enabled.sql",
+      ],
+    },
+  },
+  {
     version: "2.31.4",
     date: "2026-04-29",
     title: "Bot de secours Telegram : toggles indépendants captcha & message d'accueil",
