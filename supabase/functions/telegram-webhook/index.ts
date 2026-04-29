@@ -420,6 +420,8 @@ Deno.serve(async (req) => {
       );
 
       const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
+      const cbIsBackup =
+        (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup";
 
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
@@ -432,8 +434,13 @@ Deno.serve(async (req) => {
             .eq("id", 1)
             .maybeSingle();
 
+          // Per-bot toggle: backup bot may have subscription disabled
+          const subscriptionAllowedForBot = cbIsBackup
+            ? (w?.backup_subscription_enabled ?? true)
+            : true;
+
           const targetId = w?.subscription_chat_id;
-          if (!targetId) {
+          if (!targetId || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
