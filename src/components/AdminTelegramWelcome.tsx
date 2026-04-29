@@ -154,6 +154,45 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     }
   };
 
+  const hydrateFromWelcome = (welcome: any) => {
+    setConfig({
+      image_url: welcome.image_url || "",
+      message_text: welcome.message_text || "Bienvenue ! 👋",
+      buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
+        text: b.text || "",
+        url: b.url || "",
+        type: b.type === "miniapp" ? "miniapp" : "link",
+        row: typeof b.row === "number" ? b.row : i,
+      })),
+      captcha_enabled: welcome.captcha_enabled || false,
+      captcha_message: welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
+      subscription_enabled: welcome.subscription_enabled || false,
+      subscription_chat_id: welcome.subscription_chat_id ? String(welcome.subscription_chat_id) : "",
+      subscription_chat_title: welcome.subscription_chat_title || "",
+      subscription_invite_text: welcome.subscription_invite_text || "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
+      subscription_join_button: welcome.subscription_join_button || "📢 Rejoindre",
+      subscription_verify_button: welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
+      subscription_failed_message: welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+      backup_captcha_enabled: welcome.backup_captcha_enabled ?? true,
+      backup_welcome_enabled: welcome.backup_welcome_enabled ?? true,
+      backup_subscription_enabled: welcome.backup_subscription_enabled ?? true,
+      main_subscription_enabled: welcome.main_subscription_enabled ?? true,
+      subscription_targets: Array.isArray(welcome.subscription_targets)
+        ? welcome.subscription_targets.map((t: any, i: number) => ({
+            chat_id: String(t.chat_id ?? ""),
+            title: t.title ?? "",
+            button_label: t.button_label ?? "",
+            row: typeof t.row === "number" ? t.row : i,
+            sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+          }))
+        : [],
+      subscription_require_all: welcome.subscription_require_all ?? true,
+    });
+    if (welcome.image_url) {
+      setImagePreview(welcome.image_url);
+    }
+  };
+
   const loadWelcome = async () => {
     setLoading(true);
     try {
@@ -161,42 +200,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         body: { action: "get_welcome", session_token: sessionToken },
       });
       if (data?.welcome) {
-        setConfig({
-          image_url: data.welcome.image_url || "",
-          message_text: data.welcome.message_text || "Bienvenue ! 👋",
-          buttons: ((data.welcome.buttons as any[]) || []).map((b: any, i: number) => ({
-            text: b.text || "",
-            url: b.url || "",
-            type: b.type === "miniapp" ? "miniapp" : "link",
-            row: typeof b.row === "number" ? b.row : i,
-          })),
-          captcha_enabled: data.welcome.captcha_enabled || false,
-          captcha_message: data.welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
-          subscription_enabled: data.welcome.subscription_enabled || false,
-          subscription_chat_id: data.welcome.subscription_chat_id ? String(data.welcome.subscription_chat_id) : "",
-          subscription_chat_title: data.welcome.subscription_chat_title || "",
-          subscription_invite_text: data.welcome.subscription_invite_text || "Pour continuer, merci de rejoindre notre canal officiel puis de cliquer sur \"Vérifier l'abonnement\".",
-          subscription_join_button: data.welcome.subscription_join_button || "📢 Rejoindre",
-          subscription_verify_button: data.welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
-          subscription_failed_message: data.welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
-          backup_captcha_enabled: data.welcome.backup_captcha_enabled ?? true,
-          backup_welcome_enabled: data.welcome.backup_welcome_enabled ?? true,
-          backup_subscription_enabled: data.welcome.backup_subscription_enabled ?? true,
-          main_subscription_enabled: data.welcome.main_subscription_enabled ?? true,
-          subscription_targets: Array.isArray(data.welcome.subscription_targets)
-            ? data.welcome.subscription_targets.map((t: any, i: number) => ({
-                chat_id: String(t.chat_id ?? ""),
-                title: t.title ?? "",
-                button_label: t.button_label ?? "",
-                row: typeof t.row === "number" ? t.row : i,
-                sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
-              }))
-            : [],
-          subscription_require_all: data.welcome.subscription_require_all ?? true,
-        });
-        if (data.welcome.image_url) {
-          setImagePreview(data.welcome.image_url);
-        }
+        hydrateFromWelcome(data.welcome);
       }
     } catch {
       // defaults
