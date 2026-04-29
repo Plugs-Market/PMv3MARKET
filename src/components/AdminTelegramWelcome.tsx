@@ -252,10 +252,22 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("session_token", sessionToken || "");
         formData.append("message_text", config.message_text);
         formData.append("buttons", JSON.stringify(filteredButtons));
-        if (imageFile) formData.append("image_file", imageFile);
-        if (subImageFile) formData.append("subscription_image_file", subImageFile);
-        if (!subImageFile && !subImagePreview) formData.append("remove_subscription_image", "true");
-        if (config.subscription_image_url && !subImageFile) formData.append("subscription_image_url", config.subscription_image_url);
+        // Welcome image: new file > preserve URL > explicit removal
+        if (imageFile) {
+          formData.append("image_file", imageFile);
+        } else if (config.image_url) {
+          formData.append("image_url", config.image_url);
+        } else if (!imagePreview) {
+          formData.append("remove_image", "true");
+        }
+        // Subscription image: new file > preserve URL > explicit removal
+        if (subImageFile) {
+          formData.append("subscription_image_file", subImageFile);
+        } else if (config.subscription_image_url) {
+          formData.append("subscription_image_url", config.subscription_image_url);
+        } else if (!subImagePreview) {
+          formData.append("remove_subscription_image", "true");
+        }
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
         formData.append("subscription_enabled", String(config.subscription_enabled));
