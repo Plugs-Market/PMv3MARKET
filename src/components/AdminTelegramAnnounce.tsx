@@ -143,7 +143,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   };
 
   const MAX_MEDIA = 9;
-  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 Mo (vidéos comprises)
+  const MAX_FILE_SIZE = 1000 * 1024 * 1024; // 1000 Mo (vidéos comprises)
 
   const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
