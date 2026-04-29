@@ -1023,9 +1023,16 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       })
     );
 
-    const allMember = memberships.every((m) => m.isMember);
-    const anyMember = memberships.some((m) => m.isMember);
-    const passes = requireAll ? allMember : anyMember;
+    // Resolve bot targets and check usage
+    const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
+
+    const allChannelsMember = memberships.every((m) => m.isMember);
+    const anyChannelsMember = memberships.some((m) => m.isMember);
+    const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
+    const allBotsUsed = botTargets.every((b) => b.used);
+    const anyBotUsed = botTargets.some((b) => b.used);
+    const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
+    const passes = channelsPass && botsPass;
 
     if (!passes) {
       // Build join buttons for missing targets (or all if requireAll=false and none joined)
@@ -1066,16 +1073,26 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const defaultJoinLabel = welcome.subscription_join_button || "📢 Rejoindre";
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
-      // Group join buttons by row (preserve target order within row by sort_order)
-      const sorted = withLinks
+      // Group join buttons by row (channels first, then bots)
+      const rowsMap = new Map<number, any[]>();
+      const channelsSorted = withLinks
         .filter((m) => m.inviteLink)
         .sort((a, b) => (a.target.sort_order ?? 0) - (b.target.sort_order ?? 0));
-      const rowsMap = new Map<number, any[]>();
-      sorted.forEach((m, idx) => {
+      channelsSorted.forEach((m, idx) => {
         const r = typeof m.target.row === "number" ? m.target.row : idx;
         const label = m.target.button_label?.trim()
           || (m.target.title ? `${defaultJoinLabel.replace(/^[^\p{L}]+/u, "📢 ").split(" ")[0]} ${m.target.title}` : defaultJoinLabel);
         const cell = { text: label, url: m.inviteLink! };
+        if (!rowsMap.has(r)) rowsMap.set(r, []);
+        rowsMap.get(r)!.push(cell);
+      });
+      // Bot buttons (only show those not yet used, or all if requireAll=false)
+      const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
+      const botsSorted = botsToShow.sort((a, b) => a.sort_order - b.sort_order);
+      botsSorted.forEach((b) => {
+        const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
+        const cell = { text: b.button_label?.trim() || defaultBotLabel, url: b.url };
+        const r = b.row + 1000; // ensure bot rows come after channel rows
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });
