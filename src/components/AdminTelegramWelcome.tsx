@@ -192,6 +192,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_join_button", config.subscription_join_button);
         formData.append("subscription_verify_button", config.subscription_verify_button);
         formData.append("subscription_failed_message", config.subscription_failed_message);
+        formData.append("backup_captcha_enabled", String(config.backup_captcha_enabled));
+        formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
