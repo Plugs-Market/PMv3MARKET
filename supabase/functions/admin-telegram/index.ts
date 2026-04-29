@@ -148,15 +148,25 @@ Deno.serve(async (req) => {
         message_text: formData.get("message_text") as string,
         buttons: formData.get("buttons") ? JSON.parse(formData.get("buttons") as string) : undefined,
         image_file: formData.get("image_file") as File | null,
+        subscription_image_file: formData.get("subscription_image_file") as File | null,
         media_files: formData.getAll("media_files").filter((f) => f instanceof File) as File[],
         bot_target: formData.get("bot_target") as string | null,
         remove_image: formData.get("remove_image") === "true",
+        remove_subscription_image: formData.get("remove_subscription_image") === "true",
         captcha_enabled: formData.get("captcha_enabled") as string | null,
         captcha_message: formData.get("captcha_message") as string | null,
         backup_captcha_enabled: formData.get("backup_captcha_enabled") as string | null,
         backup_welcome_enabled: formData.get("backup_welcome_enabled") as string | null,
         backup_subscription_enabled: formData.get("backup_subscription_enabled") as string | null,
         main_subscription_enabled: formData.get("main_subscription_enabled") as string | null,
+        subscription_enabled: formData.get("subscription_enabled") as string | null,
+        subscription_chat_id: formData.get("subscription_chat_id") as string | null,
+        subscription_chat_title: formData.get("subscription_chat_title") as string | null,
+        subscription_invite_text: formData.get("subscription_invite_text") as string | null,
+        subscription_join_button: formData.get("subscription_join_button") as string | null,
+        subscription_verify_button: formData.get("subscription_verify_button") as string | null,
+        subscription_failed_message: formData.get("subscription_failed_message") as string | null,
+        subscription_image_url: formData.get("subscription_image_url") as string | null,
         subscription_targets: formData.get("subscription_targets") as string | null,
         subscription_require_all: formData.get("subscription_require_all") as string | null,
         subscription_bot_targets: formData.get("subscription_bot_targets") as string | null,
@@ -508,8 +518,26 @@ Deno.serve(async (req) => {
         finalImageUrl = null;
       }
 
+      // Subscription image upload / removal
+      let finalSubscriptionImageUrl = body.subscription_image_url ?? null;
+      if (body.subscription_image_file && body.subscription_image_file instanceof File) {
+        const file = body.subscription_image_file as File;
+        const ext = file.name.split(".").pop() || "jpg";
+        const fileName = `subscription_${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("telegram-images")
+          .upload(fileName, file, { contentType: file.type, upsert: true });
+        if (upErr) throw upErr;
+        const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
+        finalSubscriptionImageUrl = pub.publicUrl;
+      }
+      if (body.remove_subscription_image) {
+        finalSubscriptionImageUrl = null;
+      }
+
       const updateData: any = {
         image_url: finalImageUrl,
+        subscription_image_url: finalSubscriptionImageUrl,
         message_text: message_text || "Bienvenue ! 👋",
         buttons: buttons || [],
         updated_at: new Date().toISOString(),
@@ -616,7 +644,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       return new Response(
-        JSON.stringify({ success: true, image_url: finalImageUrl, welcome: fresh }),
+        JSON.stringify({ success: true, image_url: finalImageUrl, subscription_image_url: finalSubscriptionImageUrl, welcome: fresh }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

@@ -1206,16 +1206,29 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
       console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
 
-      const inviteRes = await fetch(`${tgBase}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: inviteText,
-          parse_mode: "HTML",
-          reply_markup: { inline_keyboard: keyboard },
-        }),
-      });
+      const subImageUrl = (welcome as any)?.subscription_image_url || null;
+      const inviteRes = subImageUrl
+        ? await fetch(`${tgBase}/sendPhoto`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              photo: subImageUrl,
+              caption: inviteText,
+              parse_mode: "HTML",
+              reply_markup: { inline_keyboard: keyboard },
+            }),
+          })
+        : await fetch(`${tgBase}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: inviteText,
+              parse_mode: "HTML",
+              reply_markup: { inline_keyboard: keyboard },
+            }),
+          });
       console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
       return;
     }

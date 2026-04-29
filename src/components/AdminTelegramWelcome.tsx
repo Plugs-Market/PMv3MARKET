@@ -47,6 +47,7 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  subscription_image_url: string;
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
   subscription_bot_targets: SubscriptionBotTarget[];
@@ -91,6 +92,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     subscription_join_button: "📢 Rejoindre",
     subscription_verify_button: "✅ Vérifier l'abonnement",
     subscription_failed_message: "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+    subscription_image_url: "",
     backup_captcha_enabled: true,
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
@@ -106,6 +108,9 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [subImageFile, setSubImageFile] = useState<File | null>(null);
+  const [subImagePreview, setSubImagePreview] = useState<string>("");
+  const subFileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const captchaTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [hasBackupToken, setHasBackupToken] = useState(false);
@@ -184,6 +189,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       subscription_join_button: welcome.subscription_join_button || "📢 Rejoindre",
       subscription_verify_button: welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
       subscription_failed_message: welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+      subscription_image_url: welcome.subscription_image_url || "",
       backup_captcha_enabled: welcome.backup_captcha_enabled ?? true,
       backup_welcome_enabled: welcome.backup_welcome_enabled ?? true,
       backup_subscription_enabled: welcome.backup_subscription_enabled ?? true,
@@ -212,6 +218,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
     }
+    if (welcome.subscription_image_url) {
+      setSubImagePreview(welcome.subscription_image_url);
+    } else {
+      setSubImagePreview("");
+    }
   };
 
   const loadWelcome = async () => {
@@ -235,13 +246,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     try {
       const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
 
-      if (imageFile) {
+      if (imageFile || subImageFile) {
         const formData = new FormData();
         formData.append("action", "save_welcome");
         formData.append("session_token", sessionToken || "");
         formData.append("message_text", config.message_text);
         formData.append("buttons", JSON.stringify(filteredButtons));
-        formData.append("image_file", imageFile);
+        if (imageFile) formData.append("image_file", imageFile);
+        if (subImageFile) formData.append("subscription_image_file", subImageFile);
+        if (!subImageFile && !subImagePreview) formData.append("remove_subscription_image", "true");
+        if (config.subscription_image_url && !subImageFile) formData.append("subscription_image_url", config.subscription_image_url);
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
         formData.append("subscription_enabled", String(config.subscription_enabled));
@@ -277,6 +291,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           setImagePreview(data.image_url);
           setImageFile(null);
         }
+        if (data.subscription_image_url !== undefined) {
+          setConfig((prev) => ({ ...prev, subscription_image_url: data.subscription_image_url || "" }));
+          setSubImagePreview(data.subscription_image_url || "");
+          setSubImageFile(null);
+        }
         if (data.welcome) hydrateFromWelcome(data.welcome);
       } else {
         const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -296,6 +315,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             subscription_join_button: config.subscription_join_button,
             subscription_verify_button: config.subscription_verify_button,
             subscription_failed_message: config.subscription_failed_message,
+            subscription_image_url: config.subscription_image_url || null,
+            remove_subscription_image: !config.subscription_image_url && !subImagePreview ? true : undefined,
             backup_captcha_enabled: config.backup_captcha_enabled,
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
@@ -339,6 +360,28 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     setImagePreview("");
     setConfig((prev) => ({ ...prev, image_url: "" }));
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleSubFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Veuillez sélectionner une image");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("L'image ne doit pas dépasser 5 Mo");
+      return;
+    }
+    setSubImageFile(file);
+    setSubImagePreview(URL.createObjectURL(file));
+  };
+
+  const removeSubImage = () => {
+    setSubImageFile(null);
+    setSubImagePreview("");
+    setConfig((prev) => ({ ...prev, subscription_image_url: "" }));
+    if (subFileInputRef.current) subFileInputRef.current.value = "";
   };
 
   const insertTag = (tag: string) => {
@@ -1133,6 +1176,50 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 />
                 <p className="text-xs text-muted-foreground">
                   Balises : {"{first_name}"}, {"{username}"} • HTML autorisé
+                </p>
+              </div>
+
+              {/* Subscription Image Upload */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Image size={14} />
+                  Image du message de vérification
+                </Label>
+                <input
+                  ref={subFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSubFileSelect}
+                  className="hidden"
+                />
+                {subImagePreview ? (
+                  <div className="relative rounded-lg overflow-hidden border border-border">
+                    <img src={subImagePreview} alt="Aperçu" className="w-full max-h-40 object-cover" />
+                    <button
+                      onClick={removeSubImage}
+                      className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => subFileInputRef.current?.click()}
+                    className="w-full border-2 border-dashed border-border rounded-lg p-6 flex flex-col items-center gap-2 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                  >
+                    <Upload size={24} />
+                    <span className="text-xs font-medium">Cliquer pour uploader une image</span>
+                    <span className="text-xs opacity-60">JPG, PNG, WEBP • Max 5 Mo</span>
+                  </button>
+                )}
+                {subImagePreview && (
+                  <Button variant="outline" size="sm" onClick={() => subFileInputRef.current?.click()} className="w-full text-xs">
+                    <Upload size={12} />
+                    Changer l'image
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Optionnel — affichée en haut du message de vérification (envoyé via sendPhoto).
                 </p>
               </div>
 
