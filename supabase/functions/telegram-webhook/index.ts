@@ -58,6 +58,65 @@ async function resolveBotTokenEncrypted(
   return (cfg.bot_token_encrypted as string) || null;
 }
 
+// Resolve bot usernames + check whether a Telegram user has already used each bot.
+// "Used" = present in telegram_interactions with the corresponding flag,
+// AND no pending captcha row remains (captcha was validated).
+async function resolveBotTargets(
+  supabase: any,
+  botTargets: Array<{ kind: "main" | "backup"; button_label?: string; row?: number; sort_order?: number }>,
+  userId: number,
+) {
+  if (!botTargets || botTargets.length === 0) return [];
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_username, backup_bot_token_encrypted, bot_token_encrypted, backup_bot_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+
+  // Resolve backup username (not stored): call getMe lazily
+  let backupUsername: string | null = null;
+  const needsBackup = botTargets.some((t) => t.kind === "backup");
+  if (needsBackup && cfg?.backup_bot_token_encrypted) {
+    try {
+      const tk = await decrypt(cfg.backup_bot_token_encrypted);
+      const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then((r) => r.json()).catch(() => null);
+      backupUsername = me?.result?.username || null;
+    } catch { /* ignore */ }
+  }
+
+  // Get user interaction record once
+  const { data: inter } = await supabase
+    .from("telegram_interactions")
+    .select("used_main_bot, used_backup_bot")
+    .eq("chat_id", userId)
+    .maybeSingle();
+
+  // Pending captcha rows for this user (any bot)
+  const { data: pendingCap } = await supabase
+    .from("telegram_captcha")
+    .select("id")
+    .eq("chat_id", userId);
+  const captchaPending = (pendingCap?.length || 0) > 0;
+
+  return botTargets
+    .filter((t) => (t.kind === "main" ? !!cfg?.bot_username : !!backupUsername))
+    .map((t, i) => {
+      const username = t.kind === "main" ? cfg?.bot_username : backupUsername;
+      const usedFlag = t.kind === "main" ? !!inter?.used_main_bot : !!inter?.used_backup_bot;
+      // "Used" requires both: has interacted AND no pending captcha (captcha cleared = passed)
+      const used = usedFlag && !captchaPending;
+      return {
+        kind: t.kind,
+        username: username as string,
+        url: `https://t.me/${username}`,
+        button_label: t.button_label || "",
+        row: typeof t.row === "number" ? t.row : i,
+        sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+        used,
+      };
+    });
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
