@@ -83,6 +83,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   useEffect(() => {
     fetchTemplates();
+    fetchBots();
   }, []);
 
   const handleSaveTemplate = async () => {
