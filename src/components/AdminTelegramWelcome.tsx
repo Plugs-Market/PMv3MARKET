@@ -74,6 +74,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     backup_captcha_enabled: true,
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
+    main_subscription_enabled: true,
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
