@@ -853,7 +853,7 @@ Deno.serve(async (req) => {
 
           // Send welcome (if allowed for this bot)
           if (welcomeAllowedForBot) {
-            await sendWelcomeMessage(tgBase, chatId, from, welcome);
+            await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup);
           }
         } else {
           await fetch(`${tgBase}/sendMessage`, {
