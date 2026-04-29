@@ -19,6 +19,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.31.4",
+    date: "2026-04-29",
+    title: "Bot de secours Telegram : toggles indépendants captcha & message d'accueil",
+    changes: [
+      "Deux nouveaux toggles dans la carte 'Réception du bot de secours' (Message d'accueil) :",
+      "  • Activer/désactiver l'envoi du captcha de vérification sur le bot de secours",
+      "  • Activer/désactiver l'envoi du message d'accueil au /start sur le bot de secours",
+      "Le bot principal reste piloté par ses propres réglages (inchangés)",
+      "Si les deux sont désactivés, le bot de secours reste totalement silencieux au /start",
+      "Nouvelles colonnes backup_captcha_enabled / backup_welcome_enabled sur telegram_welcome",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260429000000_add_backup_welcome_toggles.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.31.3",
     date: "2026-04-28",
     title: "Admin Telegram : badge bot principal / bot secours sur les utilisateurs",
