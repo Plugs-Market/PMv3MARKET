@@ -298,6 +298,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
             subscription_require_all: config.subscription_require_all,
+            subscription_bot_targets: config.subscription_bot_targets,
           },
         });
         if (error || data?.error) {
