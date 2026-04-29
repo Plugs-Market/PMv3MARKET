@@ -772,11 +772,14 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Get all users who interacted with the bot (not banned)
-      const { data: users, error: usersErr } = await supabase
+      // Get all users who interacted with the selected bot (not banned)
+      const usersQuery = supabase
         .from("telegram_interactions")
         .select("chat_id")
-        .eq("is_banned", false);
+        .eq("is_banned", false)
+        .eq(botTarget === "backup" ? "used_backup_bot" : "used_main_bot", true);
+
+      const { data: users, error: usersErr } = await usersQuery;
 
       if (usersErr) throw usersErr;
 
