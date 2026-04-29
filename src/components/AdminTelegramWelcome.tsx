@@ -255,6 +255,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           setImagePreview(data.image_url);
           setImageFile(null);
         }
+        if (data.welcome) hydrateFromWelcome(data.welcome);
       } else {
         const { data, error } = await supabase.functions.invoke("admin-telegram", {
           body: {
@@ -285,6 +286,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           toast.error(data?.error || "Erreur lors de la sauvegarde");
           return;
         }
+        if (data?.welcome) hydrateFromWelcome(data.welcome);
       }
       toast.success("Message d'accueil sauvegardé !");
     } catch {
