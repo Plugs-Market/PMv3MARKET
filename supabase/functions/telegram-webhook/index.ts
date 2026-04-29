@@ -660,10 +660,27 @@ Deno.serve(async (req) => {
               cbFrom
             );
             if (successMsg.trim()) {
+              // Build "BOT PRINCIPAL" button if main bot username is configured
+              const { data: cfgUname } = await supabaseCb
+                .from("telegram_config")
+                .select("bot_username")
+                .eq("id", 1)
+                .maybeSingle();
+              const mainUname = (cfgUname?.bot_username || "").replace(/^@/, "");
+              const successBody: Record<string, unknown> = {
+                chat_id: cbChatId,
+                text: successMsg,
+                parse_mode: "HTML",
+              };
+              if (mainUname) {
+                successBody.reply_markup = {
+                  inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
+                };
+              }
               await fetch(`${tgB}/sendMessage`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chat_id: cbChatId, text: successMsg, parse_mode: "HTML" }),
+                body: JSON.stringify(successBody),
               });
             }
 
