@@ -217,7 +217,7 @@ async function checkChannelMemberships(tgBases: string[], targets: SubscriptionT
   );
 }
 
-function evaluateSubscriptionStatus(memberships: Array<{ isMember: boolean }>, botTargets: BotTarget[]) {
+function evaluateSubscriptionStatus<T extends { isMember: boolean }>(memberships: T[], botTargets: BotTarget[]) {
   const missingChannels = memberships.filter((m) => !m.isMember);
   const missingBots = botTargets.filter((b) => !b.used);
   return {
