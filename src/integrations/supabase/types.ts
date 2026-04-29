@@ -1623,6 +1623,7 @@ export type Database = {
       telegram_welcome: {
         Row: {
           backup_captcha_enabled: boolean
+          backup_subscription_enabled: boolean
           backup_welcome_enabled: boolean
           buttons: Json
           captcha_enabled: boolean
@@ -1641,6 +1642,7 @@ export type Database = {
         }
         Insert: {
           backup_captcha_enabled?: boolean
+          backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
           buttons?: Json
           captcha_enabled?: boolean
@@ -1659,6 +1661,7 @@ export type Database = {
         }
         Update: {
           backup_captcha_enabled?: boolean
+          backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
           buttons?: Json
           captcha_enabled?: boolean
