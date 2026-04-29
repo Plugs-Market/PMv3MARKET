@@ -551,6 +551,27 @@ Deno.serve(async (req) => {
       if (body.main_subscription_enabled !== undefined) {
         updateData.main_subscription_enabled = body.main_subscription_enabled === true || body.main_subscription_enabled === "true";
       }
+      if (body.subscription_targets !== undefined) {
+        let arr: any[] = [];
+        try {
+          arr = typeof body.subscription_targets === "string"
+            ? JSON.parse(body.subscription_targets)
+            : body.subscription_targets;
+        } catch { arr = []; }
+        if (!Array.isArray(arr)) arr = [];
+        updateData.subscription_targets = arr
+          .filter((t: any) => t && t.chat_id)
+          .map((t: any, i: number) => ({
+            chat_id: Number(t.chat_id),
+            title: typeof t.title === "string" ? t.title : null,
+            button_label: typeof t.button_label === "string" ? t.button_label : "",
+            row: typeof t.row === "number" ? t.row : i,
+            sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+          }));
+      }
+      if (body.subscription_require_all !== undefined) {
+        updateData.subscription_require_all = body.subscription_require_all === true || body.subscription_require_all === "true";
+      }
 
       const { error } = await supabase
         .from("telegram_welcome")
