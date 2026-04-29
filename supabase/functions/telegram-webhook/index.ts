@@ -1255,7 +1255,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // Skip welcome message body (used when bot has welcome disabled but subscription still required)
   if (skipWelcomeContent) return;
 
-  let text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
+  const text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
   const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string; row?: number }>) || [];
 
