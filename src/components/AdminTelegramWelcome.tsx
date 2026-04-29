@@ -21,6 +21,7 @@ interface SubscriptionTarget {
   chat_id: string;
   title: string;
   username?: string | null;
+  invite_url?: string;
   button_label: string;
   row: number;
   sort_order: number;
@@ -192,6 +193,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             chat_id: String(t.chat_id ?? ""),
             title: t.title ?? "",
             username: t.username ?? null,
+            invite_url: t.invite_url ?? "",
             button_label: t.button_label ?? "",
             row: typeof t.row === "number" ? t.row : i,
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
@@ -1071,6 +1073,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             chat_id: val,
                             title: g?.title || g?.username || val,
                             username: g?.username || null,
+                            invite_url: g?.username ? `https://t.me/${g.username}` : "",
                             button_label: "",
                             row: config.subscription_targets.length,
                             sort_order: config.subscription_targets.length,
