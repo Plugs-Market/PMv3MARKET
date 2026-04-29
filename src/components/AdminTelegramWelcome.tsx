@@ -468,39 +468,90 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           {/* Buttons */}
           <div className="space-y-3">
             <Label className="flex items-center gap-2">Boutons interactifs</Label>
-            {config.buttons.map((btn, index) => (
-              <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground font-medium">Bouton {index + 1}</span>
-                                      <button onClick={() => removeButton(index)} className="text-destructive hover:text-destructive/80 transition-colors">
-                      <Trash2 size={14} />
-                    </button>
+            {config.buttons.length > 0 && (
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Mettez plusieurs boutons sur la <b>même ligne</b> pour les afficher côte à côte. Utilisez ↑/↓ pour réorganiser.
+              </p>
+            )}
+            {config.buttons.map((btn, index) => {
+              const rowOptions = getRowOptions(index);
+              return (
+                <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground font-medium shrink-0">#{index + 1}</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Rows3 size={12} className="text-muted-foreground" />
+                      <Select
+                        value={String(btn.row)}
+                        onValueChange={(v) => updateButton(index, "row", Number(v))}
+                      >
+                        <SelectTrigger className="h-8 w-[110px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {rowOptions.map((r) => (
+                            <SelectItem key={r} value={String(r)} className="text-xs">
+                              Ligne {r + 1}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(index, -1)}
+                        disabled={index === 0}
+                        className="h-8 w-8 p-0"
+                        title="Monter"
+                      >
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => moveButton(index, 1)}
+                        disabled={index === config.buttons.length - 1}
+                        className="h-8 w-8 p-0"
+                        title="Descendre"
+                      >
+                        <ArrowDown size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeButton(index)}
+                        className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"
+                        title="Supprimer"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
+                    <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
+                      <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
+                        <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Input
+                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                    value={btn.url}
+                    onChange={(e) => updateButton(index, "url", e.target.value)}
+                    className="text-xs"
+                  />
                 </div>
-                <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
-                  <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                    <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
-                      <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Input
-                  placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                  value={btn.url}
-                  onChange={(e) => updateButton(index, "url", e.target.value)}
-                  className="text-xs"
-                 
-                />
-              </div>
-            ))}
-            
-              <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
-                <Plus size={14} />
-                Ajouter un bouton
-              </Button>
-            
+              );
+            })}
+            <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
+              <Plus size={14} />
+              Ajouter un bouton
+            </Button>
           </div>
 
           {/* Preview */}
