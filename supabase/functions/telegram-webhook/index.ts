@@ -508,8 +508,9 @@ Deno.serve(async (req) => {
               body: JSON.stringify({ callback_query_id: cq.id, text: "✅ Abonnement vérifié !" }),
             });
 
-            // Send welcome
-            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
+            // Send welcome (respect per-bot welcome toggle)
+            const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
+            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
             const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
