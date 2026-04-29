@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.34.0",
+    date: "2026-04-29",
+    title: "Vérification d'abonnement Telegram : multi-canaux/groupes",
+    changes: [
+      "Possibilité d'ajouter PLUSIEURS canaux/groupes à rejoindre dans le message de vérification d'abonnement",
+      "Chaque cible : libellé du bouton personnalisable + numéro de ligne (regroupement) + ordre",
+      "Nouveau toggle 'Exiger TOUS les canaux' (sinon un seul suffit)",
+      "Webhook : vérification d'appartenance sur tous les canaux + clavier inline généré dynamiquement",
+      "Rétrocompatible : l'ancien champ subscription_chat_id reste utilisé en fallback",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+      created: ["supabase/migrations/20260429_subscription_targets.sql"],
+    },
+  },
+  {
     version: "2.33.0",
     date: "2026-04-29",
     title: "Vérification d'abonnement : sélection du/des bots dans la même section",
