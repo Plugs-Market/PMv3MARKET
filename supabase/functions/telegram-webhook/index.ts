@@ -694,10 +694,19 @@ Deno.serve(async (req) => {
       .eq("id", 1)
       .maybeSingle();
 
-    const captchaEnabled = welcome?.captcha_enabled || false;
+    // Per-bot toggles for captcha & welcome message (backup bot only)
+    const isBackup = botSource === "backup";
+    const captchaAllowedForBot = isBackup ? (welcome?.backup_captcha_enabled ?? true) : true;
+    const welcomeAllowedForBot = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
+    const captchaEnabled = (welcome?.captcha_enabled || false) && captchaAllowedForBot;
 
     // Handle /start command
     if (text.startsWith("/start")) {
+
+      if (!welcomeAllowedForBot && !captchaEnabled) {
+        // Backup bot has welcome disabled and captcha disabled — stay silent on /start
+        return new Response("OK", { status: 200 });
+      }
 
       if (captchaEnabled) {
         // Delete any existing captcha for this chat
