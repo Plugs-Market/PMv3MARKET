@@ -231,7 +231,11 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         </CardHeader>
         {showTemplates && (
           <CardContent className="pt-0 space-y-2">
-            {templates.length === 0 ? (
+            {loadingTemplates ? (
+              <p className="text-xs text-muted-foreground text-center py-3 flex items-center justify-center gap-2">
+                <RefreshCw size={12} className="animate-spin" /> Chargement…
+              </p>
+            ) : templates.length === 0 ? (
               <p className="text-xs text-muted-foreground text-center py-3">Aucun modèle sauvegardé</p>
             ) : (
               templates.map((t) => (
