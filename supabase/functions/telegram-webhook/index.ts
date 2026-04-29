@@ -58,6 +58,65 @@ async function resolveBotTokenEncrypted(
   return (cfg.bot_token_encrypted as string) || null;
 }
 
+// Resolve bot usernames + check whether a Telegram user has already used each bot.
+// "Used" = present in telegram_interactions with the corresponding flag,
+// AND no pending captcha row remains (captcha was validated).
+async function resolveBotTargets(
+  supabase: any,
+  botTargets: Array<{ kind: "main" | "backup"; button_label?: string; row?: number; sort_order?: number }>,
+  userId: number,
+) {
+  if (!botTargets || botTargets.length === 0) return [];
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_username, backup_bot_token_encrypted, bot_token_encrypted, backup_bot_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+
+  // Resolve backup username (not stored): call getMe lazily
+  let backupUsername: string | null = null;
+  const needsBackup = botTargets.some((t) => t.kind === "backup");
+  if (needsBackup && cfg?.backup_bot_token_encrypted) {
+    try {
+      const tk = await decrypt(cfg.backup_bot_token_encrypted);
+      const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then((r) => r.json()).catch(() => null);
+      backupUsername = me?.result?.username || null;
+    } catch { /* ignore */ }
+  }
+
+  // Get user interaction record once
+  const { data: inter } = await supabase
+    .from("telegram_interactions")
+    .select("used_main_bot, used_backup_bot")
+    .eq("chat_id", userId)
+    .maybeSingle();
+
+  // Pending captcha rows for this user (any bot)
+  const { data: pendingCap } = await supabase
+    .from("telegram_captcha")
+    .select("id")
+    .eq("chat_id", userId);
+  const captchaPending = (pendingCap?.length || 0) > 0;
+
+  return botTargets
+    .filter((t) => (t.kind === "main" ? !!cfg?.bot_username : !!backupUsername))
+    .map((t, i) => {
+      const username = t.kind === "main" ? cfg?.bot_username : backupUsername;
+      const usedFlag = t.kind === "main" ? !!inter?.used_main_bot : !!inter?.used_backup_bot;
+      // "Used" requires both: has interacted AND no pending captcha (captcha cleared = passed)
+      const used = usedFlag && !captchaPending;
+      return {
+        kind: t.kind,
+        username: username as string,
+        url: `https://t.me/${username}`,
+        button_label: t.button_label || "",
+        row: typeof t.row === "number" ? t.row : i,
+        sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+        used,
+      };
+    });
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
@@ -448,8 +507,9 @@ Deno.serve(async (req) => {
             targets.push({ chat_id: Number(w.subscription_chat_id), title: w?.subscription_chat_title });
           }
           const requireAll = w?.subscription_require_all ?? true;
+          const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
 
-          if (targets.length === 0 || !subscriptionAllowedForBot) {
+          if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -458,7 +518,7 @@ Deno.serve(async (req) => {
             return new Response("OK", { status: 200 });
           }
 
-          // Check membership for each target
+          // Check membership for each channel target
           const memberships = await Promise.all(
             targets.map(async (t) => {
               try {
@@ -479,10 +539,18 @@ Deno.serve(async (req) => {
             })
           );
 
-          const allMember = memberships.every((m) => m.isMember);
-          const anyMember = memberships.some((m) => m.isMember);
-          const passes = requireAll ? allMember : anyMember;
-          const missing = memberships.filter((m) => !m.isMember).map((m) => m.target);
+          // Resolve bot targets and check usage
+          const botTargets = await resolveBotTargets(supabaseCb, botTargetsRaw, cbFrom.id);
+
+          const allChannelsMember = memberships.every((m) => m.isMember);
+          const anyChannelsMember = memberships.some((m) => m.isMember);
+          const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
+          const allBotsUsed = botTargets.every((b) => b.used);
+          const anyBotUsed = botTargets.some((b) => b.used);
+          const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
+          const passes = channelsPass && botsPass;
+          const missingChannels = memberships.filter((m) => !m.isMember).map((m) => m.target);
+          const missingBots = botTargets.filter((b) => !b.used);
 
           if (passes) {
             // Persist validations for all members
@@ -512,14 +580,16 @@ Deno.serve(async (req) => {
             const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
             await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
           } else {
-            const missingNames = missing.map((t) => t.title || `#${t.chat_id}`).join(", ");
+            const missingChanNames = missingChannels.map((t) => t.title || `#${t.chat_id}`);
+            const missingBotNames = missingBots.map((b) => b.kind === "main" ? "Bot principal" : "Bot de secours");
+            const allMissingNames = [...missingChanNames, ...missingBotNames].join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 callback_query_id: cq.id,
-                text: missing.length > 1 ? `${baseMsg}\nManquant : ${missingNames}` : baseMsg,
+                text: allMissingNames ? `${baseMsg}\nManquant : ${allMissingNames}` : baseMsg,
                 show_alert: true,
               }),
             });
@@ -934,8 +1004,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     });
   }
   const requireAll = welcome?.subscription_require_all ?? true;
+  const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
 
-  if (subscriptionAllowedForBot && welcome?.subscription_enabled && targets.length > 0) {
+  if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -963,9 +1034,16 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       })
     );
 
-    const allMember = memberships.every((m) => m.isMember);
-    const anyMember = memberships.some((m) => m.isMember);
-    const passes = requireAll ? allMember : anyMember;
+    // Resolve bot targets and check usage
+    const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
+
+    const allChannelsMember = memberships.every((m) => m.isMember);
+    const anyChannelsMember = memberships.some((m) => m.isMember);
+    const channelsPass = memberships.length === 0 ? true : (requireAll ? allChannelsMember : anyChannelsMember);
+    const allBotsUsed = botTargets.every((b) => b.used);
+    const anyBotUsed = botTargets.some((b) => b.used);
+    const botsPass = botTargets.length === 0 ? true : (requireAll ? allBotsUsed : anyBotUsed);
+    const passes = channelsPass && botsPass;
 
     if (!passes) {
       // Build join buttons for missing targets (or all if requireAll=false and none joined)
@@ -1006,16 +1084,26 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const defaultJoinLabel = welcome.subscription_join_button || "📢 Rejoindre";
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
-      // Group join buttons by row (preserve target order within row by sort_order)
-      const sorted = withLinks
+      // Group join buttons by row (channels first, then bots)
+      const rowsMap = new Map<number, any[]>();
+      const channelsSorted = withLinks
         .filter((m) => m.inviteLink)
         .sort((a, b) => (a.target.sort_order ?? 0) - (b.target.sort_order ?? 0));
-      const rowsMap = new Map<number, any[]>();
-      sorted.forEach((m, idx) => {
+      channelsSorted.forEach((m, idx) => {
         const r = typeof m.target.row === "number" ? m.target.row : idx;
         const label = m.target.button_label?.trim()
           || (m.target.title ? `${defaultJoinLabel.replace(/^[^\p{L}]+/u, "📢 ").split(" ")[0]} ${m.target.title}` : defaultJoinLabel);
         const cell = { text: label, url: m.inviteLink! };
+        if (!rowsMap.has(r)) rowsMap.set(r, []);
+        rowsMap.get(r)!.push(cell);
+      });
+      // Bot buttons (only show those not yet used, or all if requireAll=false)
+      const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
+      const botsSorted = botsToShow.sort((a, b) => a.sort_order - b.sort_order);
+      botsSorted.forEach((b) => {
+        const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
+        const cell = { text: b.button_label?.trim() || defaultBotLabel, url: b.url };
+        const r = b.row + 1000; // ensure bot rows come after channel rows
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });

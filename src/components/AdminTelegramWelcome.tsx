@@ -25,6 +25,13 @@ interface SubscriptionTarget {
   sort_order: number;
 }
 
+interface SubscriptionBotTarget {
+  kind: "main" | "backup";
+  button_label: string;
+  row: number;
+  sort_order: number;
+}
+
 interface WelcomeConfig {
   image_url: string;
   message_text: string;
@@ -40,6 +47,7 @@ interface WelcomeConfig {
   subscription_failed_message: string;
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
+  subscription_bot_targets: SubscriptionBotTarget[];
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
@@ -87,6 +95,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     main_subscription_enabled: true,
     subscription_targets: [],
     subscription_require_all: true,
+    subscription_bot_targets: [],
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
@@ -187,6 +196,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           }))
         : [],
       subscription_require_all: welcome.subscription_require_all ?? true,
+      subscription_bot_targets: Array.isArray(welcome.subscription_bot_targets)
+        ? welcome.subscription_bot_targets.map((t: any, i: number) => ({
+            kind: t.kind === "backup" ? "backup" : "main",
+            button_label: t.button_label ?? "",
+            row: typeof t.row === "number" ? t.row : i,
+            sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+          }))
+        : [],
     });
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
@@ -236,6 +253,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
         formData.append("subscription_require_all", String(config.subscription_require_all));
+        formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -280,6 +298,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
             subscription_require_all: config.subscription_require_all,
+            subscription_bot_targets: config.subscription_bot_targets,
           },
         });
         if (error || data?.error) {
@@ -820,6 +839,98 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 </div>
               </div>
 
+              {/* Bots à démarrer (cibles supplémentaires) */}
+              <div className="space-y-3 p-3 rounded-lg border border-border/60 bg-background/40">
+                <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                  🤖 Bots à démarrer (cibles supplémentaires)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Exigez que l'utilisateur ait déjà démarré l'autre bot (et passé son captcha) avant validation.
+                </p>
+
+                {config.subscription_bot_targets.length > 0 && (
+                  <div className="space-y-2">
+                    {config.subscription_bot_targets.map((b, idx) => {
+                      const move = (dir: number) => {
+                        const j = idx + dir;
+                        if (j < 0 || j >= config.subscription_bot_targets.length) return;
+                        const arr = [...config.subscription_bot_targets];
+                        [arr[idx], arr[j]] = [arr[j], arr[idx]];
+                        arr.forEach((x, i) => (x.sort_order = i));
+                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
+                      };
+                      const update = (patch: Partial<SubscriptionBotTarget>) => {
+                        const arr = [...config.subscription_bot_targets];
+                        arr[idx] = { ...arr[idx], ...patch };
+                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
+                      };
+                      const remove = () => {
+                        const arr = config.subscription_bot_targets.filter((_, i) => i !== idx);
+                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
+                      };
+                      return (
+                        <div key={idx} className="p-2 rounded-md border border-border/40 bg-background/40 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">
+                              {b.kind === "main" ? "🤖 Bot principal" : "🛟 Bot de secours"}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(-1)} disabled={idx === 0}>↑</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(1)} disabled={idx === config.subscription_bot_targets.length - 1}>↓</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={remove}>✕</Button>
+                            </div>
+                          </div>
+                          <Input
+                            placeholder="Libellé du bouton (ex: 🤖 Démarrer le bot)"
+                            value={b.button_label}
+                            onChange={(e) => update({ button_label: e.target.value })}
+                            className="text-sm"
+                          />
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs text-muted-foreground">Ligne</Label>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={b.row}
+                              onChange={(e) => update({ row: Number(e.target.value) || 0 })}
+                              className="text-sm h-8 w-20"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <Select
+                  value=""
+                  onValueChange={(val) => {
+                    if (config.subscription_bot_targets.some((t) => t.kind === val)) return;
+                    const next = [
+                      ...config.subscription_bot_targets,
+                      {
+                        kind: val as "main" | "backup",
+                        button_label: "",
+                        row: config.subscription_bot_targets.length,
+                        sort_order: config.subscription_bot_targets.length,
+                      },
+                    ];
+                    setConfig((p) => ({ ...p, subscription_bot_targets: next }));
+                  }}
+                >
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="Ajouter un bot..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {!config.subscription_bot_targets.some((t) => t.kind === "main") && (
+                      <SelectItem value="main">🤖 Bot principal</SelectItem>
+                    )}
+                    {hasBackupToken && !config.subscription_bot_targets.some((t) => t.kind === "backup") && (
+                      <SelectItem value="backup">🛟 Bot de secours</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">

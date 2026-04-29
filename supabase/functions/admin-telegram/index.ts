@@ -159,6 +159,7 @@ Deno.serve(async (req) => {
         main_subscription_enabled: formData.get("main_subscription_enabled") as string | null,
         subscription_targets: formData.get("subscription_targets") as string | null,
         subscription_require_all: formData.get("subscription_require_all") as string | null,
+        subscription_bot_targets: formData.get("subscription_bot_targets") as string | null,
       };
     } else {
       body = await req.json();
@@ -573,6 +574,23 @@ Deno.serve(async (req) => {
       }
       if (body.subscription_require_all !== undefined) {
         updateData.subscription_require_all = body.subscription_require_all === true || body.subscription_require_all === "true";
+      }
+      if (body.subscription_bot_targets !== undefined) {
+        let arr: any[] = [];
+        try {
+          arr = typeof body.subscription_bot_targets === "string"
+            ? JSON.parse(body.subscription_bot_targets)
+            : body.subscription_bot_targets;
+        } catch { arr = []; }
+        if (!Array.isArray(arr)) arr = [];
+        updateData.subscription_bot_targets = arr
+          .filter((t: any) => t && (t.kind === "main" || t.kind === "backup"))
+          .map((t: any, i: number) => ({
+            kind: t.kind === "backup" ? "backup" : "main",
+            button_label: typeof t.button_label === "string" ? t.button_label : "",
+            row: typeof t.row === "number" ? t.row : i,
+            sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+          }));
       }
 
       const { error } = await supabase

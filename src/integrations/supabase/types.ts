@@ -1632,6 +1632,7 @@ export type Database = {
           image_url: string | null
           main_subscription_enabled: boolean
           message_text: string
+          subscription_bot_targets: Json
           subscription_chat_id: number | null
           subscription_chat_title: string | null
           subscription_enabled: boolean
@@ -1654,6 +1655,7 @@ export type Database = {
           image_url?: string | null
           main_subscription_enabled?: boolean
           message_text?: string
+          subscription_bot_targets?: Json
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
           subscription_enabled?: boolean
@@ -1676,6 +1678,7 @@ export type Database = {
           image_url?: string | null
           main_subscription_enabled?: boolean
           message_text?: string
+          subscription_bot_targets?: Json
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
           subscription_enabled?: boolean
