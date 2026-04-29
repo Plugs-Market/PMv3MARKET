@@ -796,7 +796,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               Active la réception des messages sur le bot de secours. Les mêmes messages d'accueil, captcha et règles d'abonnement s'appliqueront aux deux bots.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
               <div className="space-y-0.5">
                 <Label className="text-sm">Activer la réception</Label>
@@ -812,6 +812,57 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 disabled={backupToggling}
               />
             </div>
+
+            {backupEnabled && (
+              <>
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm flex items-center gap-2">
+                      <ShieldCheck size={14} /> Captcha sur le bot de secours
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {config.backup_captcha_enabled
+                        ? "Le bot de secours envoie le captcha de vérification."
+                        : "Le bot de secours n'envoie PAS le captcha (même s'il est activé pour le bot principal)."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.backup_captcha_enabled}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, backup_captcha_enabled: checked }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm flex items-center gap-2">
+                      <MessageSquare size={14} /> Message d'accueil sur le bot de secours
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {config.backup_welcome_enabled
+                        ? "Le bot de secours envoie le message d'accueil au /start."
+                        : "Le bot de secours n'envoie PAS le message d'accueil au /start."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.backup_welcome_enabled}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, backup_welcome_enabled: checked }))
+                    }
+                  />
+                </div>
+
+                <Button onClick={handleSave} disabled={saving} className="w-full">
+                  {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+                  Sauvegarder
+                </Button>
+
+                <p className="text-xs text-muted-foreground">
+                  ℹ️ Ces réglages s'appliquent uniquement au bot de secours. Le bot principal envoie toujours selon ses propres réglages ci-dessus.
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
