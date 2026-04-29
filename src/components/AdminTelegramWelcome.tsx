@@ -246,13 +246,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     try {
       const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
 
-      if (imageFile) {
+      if (imageFile || subImageFile) {
         const formData = new FormData();
         formData.append("action", "save_welcome");
         formData.append("session_token", sessionToken || "");
         formData.append("message_text", config.message_text);
         formData.append("buttons", JSON.stringify(filteredButtons));
-        formData.append("image_file", imageFile);
+        if (imageFile) formData.append("image_file", imageFile);
+        if (subImageFile) formData.append("subscription_image_file", subImageFile);
+        if (!subImageFile && !subImagePreview) formData.append("remove_subscription_image", "true");
+        if (config.subscription_image_url && !subImageFile) formData.append("subscription_image_url", config.subscription_image_url);
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
         formData.append("subscription_enabled", String(config.subscription_enabled));
