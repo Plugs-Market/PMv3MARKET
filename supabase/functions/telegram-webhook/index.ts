@@ -913,7 +913,7 @@ Deno.serve(async (req) => {
   }
 });
 
-async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false) {
+async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false, skipWelcomeContent: boolean = false) {
   // Per-bot toggle: each bot can opt-out of sending the subscription gate
   const subscriptionAllowedForBot = isBackup
     ? (welcome?.backup_subscription_enabled ?? true)
