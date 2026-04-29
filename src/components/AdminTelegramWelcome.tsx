@@ -950,6 +950,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   />
                 </div>
 
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-background/40 p-3">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm flex items-center gap-2">
+                      <ShieldCheck size={14} /> Vérification d'abonnement sur le bot de secours
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {config.backup_subscription_enabled
+                        ? "Le bot de secours envoie l'invitation et exige la vérification d'abonnement."
+                        : "Le bot de secours n'envoie PAS l'invitation d'abonnement (même si elle est activée pour le bot principal)."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config.backup_subscription_enabled}
+                    onCheckedChange={(checked) =>
+                      setConfig((prev) => ({ ...prev, backup_subscription_enabled: checked }))
+                    }
+                  />
+                </div>
+
                 <Button onClick={handleSave} disabled={saving} className="w-full">
                   {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
                   Sauvegarder
