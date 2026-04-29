@@ -789,8 +789,10 @@ Deno.serve(async (req) => {
         return new Response("OK", { status: 200 });
       }
 
-      // No captcha - send welcome directly
-      await sendWelcomeMessage(tgBase, chatId, from, welcome);
+      // No captcha - send welcome directly (if allowed for this bot)
+      if (welcomeAllowedForBot) {
+        await sendWelcomeMessage(tgBase, chatId, from, welcome);
+      }
       return new Response("OK", { status: 200 });
     }
 
