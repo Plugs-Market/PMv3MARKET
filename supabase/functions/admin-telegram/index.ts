@@ -157,6 +157,8 @@ Deno.serve(async (req) => {
         backup_welcome_enabled: formData.get("backup_welcome_enabled") as string | null,
         backup_subscription_enabled: formData.get("backup_subscription_enabled") as string | null,
         main_subscription_enabled: formData.get("main_subscription_enabled") as string | null,
+        subscription_targets: formData.get("subscription_targets") as string | null,
+        subscription_require_all: formData.get("subscription_require_all") as string | null,
       };
     } else {
       body = await req.json();
