@@ -1125,10 +1125,23 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       .replace(/\{username\}/g, "@jean_dupont")}
                   </p>
                   <div className="space-y-1 pt-1">
-                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                      <ExternalLink size={12} />
-                      <span>📢 [Canal/Bot personnalisé]</span>
-                    </div>
+                    {config.subscription_targets.map((t, i) => (
+                      <div key={`pc-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                        <ExternalLink size={12} />
+                        <span>{t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre")}</span>
+                      </div>
+                    ))}
+                    {config.subscription_bot_targets.map((b, i) => (
+                      <div key={`pb-${i}`} className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                        <ExternalLink size={12} />
+                        <span>{b.button_label?.trim() || (b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours")}</span>
+                      </div>
+                    ))}
+                    {config.subscription_targets.length === 0 && config.subscription_bot_targets.length === 0 && (
+                      <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
+                        Aucun canal/bot configuré
+                      </div>
+                    )}
                     <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
                       {config.subscription_verify_button}
                     </div>
