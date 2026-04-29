@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText } from "lucide-react";
+import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -42,6 +43,25 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
 
+  const [mainBotAvailable, setMainBotAvailable] = useState(false);
+  const [backupBotAvailable, setBackupBotAvailable] = useState(false);
+  const [botTarget, setBotTarget] = useState<"main" | "backup">("main");
+
+  const fetchBots = async () => {
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_config", session_token: token },
+      });
+      const cfg = data?.config;
+      const main = !!cfg?.bot_token_masked;
+      const backup = !!cfg?.backup_bot_token_masked && !!cfg?.backup_bot_enabled;
+      setMainBotAvailable(main);
+      setBackupBotAvailable(backup);
+      if (!main && backup) setBotTarget("backup");
+    } catch {}
+  };
+
   const fetchTemplates = async () => {
     setLoadingTemplates(true);
     try {
@@ -63,6 +83,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   useEffect(() => {
     fetchTemplates();
+    fetchBots();
   }, []);
 
   const handleSaveTemplate = async () => {
@@ -177,6 +198,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       formData.append("session_token", token || "");
       formData.append("message_text", message.trim());
       formData.append("buttons", JSON.stringify(validButtons));
+      formData.append("bot_target", botTarget);
 
       if (imageFile) {
         formData.append("image_file", imageFile);
@@ -391,15 +413,40 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         </Card>
       )}
 
+      {/* Bot selector */}
+      {(mainBotAvailable || backupBotAvailable) && (
+        <div className="space-y-2 mb-3">
+          <Label className="text-xs flex items-center gap-1.5">
+            <Bot size={14} />
+            Bot émetteur
+          </Label>
+          {mainBotAvailable && backupBotAvailable ? (
+            <Select value={botTarget} onValueChange={(v) => setBotTarget(v as "main" | "backup")}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="main">Bot principal</SelectItem>
+                <SelectItem value="backup">Bot de secours</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="text-xs text-muted-foreground px-1">
+              Envoi via le {botTarget === "backup" ? "bot de secours" : "bot principal"} (seul bot configuré)
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Send */}
       <Button
         onClick={handleSend}
-        disabled={sending || !message.trim()}
+        disabled={sending || !message.trim() || (!mainBotAvailable && !backupBotAvailable)}
         className="w-full gap-2"
         size="lg"
       >
         {sending ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
-        {sending ? "Envoi en cours..." : "Envoyer l'annonce"}
+        {sending ? "Envoi en cours..." : `Envoyer via ${botTarget === "backup" ? "bot de secours" : "bot principal"}`}
       </Button>
     </div>
   );

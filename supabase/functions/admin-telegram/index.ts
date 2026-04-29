@@ -716,21 +716,28 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Get bot token
+      // Determine bot target (main | backup)
+      const botTarget = (body.bot_target || "main") === "backup" ? "backup" : "main";
+
+      // Get bot tokens
       const { data: cfg } = await supabase
         .from("telegram_config")
-        .select("bot_token_encrypted")
+        .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
         .eq("id", 1)
         .maybeSingle();
 
-      if (!cfg?.bot_token_encrypted) {
+      const tokenEncrypted = botTarget === "backup"
+        ? cfg?.backup_bot_token_encrypted
+        : cfg?.bot_token_encrypted;
+
+      if (!tokenEncrypted) {
         return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
+          JSON.stringify({ error: botTarget === "backup" ? "Aucun bot de secours configuré" : "Aucun bot configuré" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const botTk = await decrypt(cfg.bot_token_encrypted);
+      const botTk = await decrypt(tokenEncrypted);
 
       // Upload image to Telegram if provided
       let photoFileId: string | null = null;
@@ -765,11 +772,14 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Get all users who interacted with the bot (not banned)
-      const { data: users, error: usersErr } = await supabase
+      // Get all users who interacted with the selected bot (not banned)
+      const usersQuery = supabase
         .from("telegram_interactions")
         .select("chat_id")
-        .eq("is_banned", false);
+        .eq("is_banned", false)
+        .eq(botTarget === "backup" ? "used_backup_bot" : "used_main_bot", true);
+
+      const { data: users, error: usersErr } = await usersQuery;
 
       if (usersErr) throw usersErr;
 
