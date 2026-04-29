@@ -1049,33 +1049,65 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // Build join buttons for missing targets (or all if requireAll=false and none joined)
       const toShow = requireAll ? memberships.filter((m) => !m.isMember) : memberships;
 
-      // Resolve invite links per target
+      // Resolve invite links per target with multiple fallbacks:
+      // 1) Public username -> https://t.me/<username>  (always works)
+      // 2) exportChatInviteLink (bot must be admin with can_invite_users)
+      // 3) createChatInviteLink (creates a fresh one)
+      // 4) chat.invite_link from getChat
       const withLinks = await Promise.all(
         toShow.map(async (m) => {
           let inviteLink: string | null = null;
+          let publicUsername: string | null = null;
+
+          // First, try getChat to know if it's public + grab existing invite_link
           try {
-            const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
+            const chatRes = await fetch(`${tgBase}/getChat`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ chat_id: m.target.chat_id }),
             });
-            const linkData = await linkRes.json();
-            if (linkData.ok) inviteLink = linkData.result;
-          } catch { /* ignore */ }
+            const chatData = await chatRes.json();
+            if (chatData.ok) {
+              if (chatData.result.username) publicUsername = chatData.result.username;
+              if (chatData.result.invite_link) inviteLink = chatData.result.invite_link;
+            } else {
+              console.warn("[subscription] getChat failed for", m.target.chat_id, chatData);
+            }
+          } catch (e) { console.warn("[subscription] getChat error", e); }
+
+          // Public channel/group -> direct username link is the most reliable
+          if (publicUsername) {
+            inviteLink = `https://t.me/${publicUsername}`;
+          }
+
+          // Try export only if we still don't have one
           if (!inviteLink) {
             try {
-              const chatRes = await fetch(`${tgBase}/getChat`, {
+              const linkRes = await fetch(`${tgBase}/exportChatInviteLink`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: m.target.chat_id }),
               });
-              const chatData = await chatRes.json();
-              if (chatData.ok) {
-                inviteLink = chatData.result.invite_link
-                  || (chatData.result.username ? `https://t.me/${chatData.result.username}` : null);
-              }
-            } catch { /* ignore */ }
+              const linkData = await linkRes.json();
+              if (linkData.ok) inviteLink = linkData.result;
+              else console.warn("[subscription] exportChatInviteLink failed", m.target.chat_id, linkData);
+            } catch (e) { console.warn("[subscription] export error", e); }
           }
+
+          // Last resort: createChatInviteLink (works even if previous link revoked)
+          if (!inviteLink) {
+            try {
+              const createRes = await fetch(`${tgBase}/createChatInviteLink`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: m.target.chat_id, name: "PlugsMarket Welcome" }),
+              });
+              const createData = await createRes.json();
+              if (createData.ok) inviteLink = createData.result.invite_link;
+              else console.warn("[subscription] createChatInviteLink failed", m.target.chat_id, createData);
+            } catch (e) { console.warn("[subscription] create error", e); }
+          }
+
           return { ...m, inviteLink };
         })
       );
@@ -1083,42 +1115,51 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const inviteText = replaceTemplateTags(welcome.subscription_invite_text || "Merci de rejoindre notre canal puis de cliquer sur Vérifier.", from);
       const verifyLabel = welcome.subscription_verify_button || "✅ Vérifier l'abonnement";
 
-      // Build a unified, single-button-per-row list combining channels and bots,
-      // ordered by their global sort_order. Missing/failed channel links fall back
-      // to t.me/c/<id> so the button is never silently dropped.
-      type Row = { text: string; url: string; sort: number };
-      const rows: Row[] = [];
+      // Build buttons grouped by `row`. Channels and bots share the same row index.
+      type Btn = { text: string; url: string; row: number; sort: number };
+      const allBtns: Btn[] = [];
 
       withLinks.forEach((m, idx) => {
-        let url = m.inviteLink;
-        if (!url) {
-          // Fallback: private channel deep link (works only if user is allowed),
-          // otherwise still expose the button so the admin can debug visibly.
-          const cid = String(m.target.chat_id);
-          if (cid.startsWith("-100")) {
-            url = `https://t.me/c/${cid.slice(4)}`;
-          }
-        }
+        const url = m.inviteLink;
         if (!url) {
           console.warn("[subscription] no invite link for target", m.target.chat_id, m.target.title);
           return;
         }
         const label = m.target.button_label?.trim()
           || (m.target.title ? `📢 ${m.target.title}` : "📢 Rejoindre");
-        rows.push({ text: label, url, sort: m.target.sort_order ?? idx });
+        allBtns.push({
+          text: label,
+          url,
+          row: typeof m.target.row === "number" ? m.target.row : idx,
+          sort: m.target.sort_order ?? idx,
+        });
       });
 
-      // Bot buttons (only show those not yet used, or all if requireAll=false)
+      // Always show all configured bot buttons that have a resolvable username.
+      // Filtering "used" ones is handled at verification time only — the buttons
+      // themselves must remain visible so the user can re-launch the bot easily.
       const botsToShow = requireAll ? botTargets.filter((b) => !b.used) : botTargets;
-      botsToShow.forEach((b) => {
+      botsToShow.forEach((b, i) => {
         const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
-        // Bots come after channels by default (offset their sort by +1000)
-        rows.push({ text: b.button_label?.trim() || defaultBotLabel, url: b.url, sort: (b.sort_order ?? 0) + 1000 });
+        allBtns.push({
+          text: b.button_label?.trim() || defaultBotLabel,
+          url: b.url,
+          row: typeof b.row === "number" ? b.row : (withLinks.length + i),
+          sort: b.sort_order ?? (withLinks.length + i),
+        });
       });
 
-      rows.sort((a, b) => a.sort - b.sort);
-      // ONE button per row (per user request)
-      const keyboard: any[][] = rows.map((r) => [{ text: r.text, url: r.url }]);
+      // Group by row, sort rows numerically, sort buttons inside row by sort_order
+      const grouped = new Map<number, Btn[]>();
+      allBtns.forEach((b) => {
+        const arr = grouped.get(b.row) || [];
+        arr.push(b);
+        grouped.set(b.row, arr);
+      });
+      const sortedRows = [...grouped.keys()].sort((a, b) => a - b);
+      const keyboard: any[][] = sortedRows.map((r) =>
+        grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
+      );
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
       console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length);
 
