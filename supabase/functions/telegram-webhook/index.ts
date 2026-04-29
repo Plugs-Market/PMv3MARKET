@@ -482,7 +482,7 @@ Deno.serve(async (req) => {
             });
 
             // Send welcome
-            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w);
+            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup);
           } else {
             await fetch(`${tgB}/answerCallbackQuery`, {
               method: "POST",
