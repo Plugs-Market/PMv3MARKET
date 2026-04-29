@@ -231,6 +231,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             subscription_join_button: config.subscription_join_button,
             subscription_verify_button: config.subscription_verify_button,
             subscription_failed_message: config.subscription_failed_message,
+            backup_captcha_enabled: config.backup_captcha_enabled,
+            backup_welcome_enabled: config.backup_welcome_enabled,
           },
         });
         if (error || data?.error) {
