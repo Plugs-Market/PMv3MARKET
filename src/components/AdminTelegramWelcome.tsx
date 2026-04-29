@@ -25,6 +25,13 @@ interface SubscriptionTarget {
   sort_order: number;
 }
 
+interface SubscriptionBotTarget {
+  kind: "main" | "backup";
+  button_label: string;
+  row: number;
+  sort_order: number;
+}
+
 interface WelcomeConfig {
   image_url: string;
   message_text: string;
