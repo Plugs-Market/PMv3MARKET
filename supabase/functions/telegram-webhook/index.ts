@@ -434,10 +434,10 @@ Deno.serve(async (req) => {
             .eq("id", 1)
             .maybeSingle();
 
-          // Per-bot toggle: backup bot may have subscription disabled
+          // Per-bot toggle: each bot can opt-out
           const subscriptionAllowedForBot = cbIsBackup
             ? (w?.backup_subscription_enabled ?? true)
-            : true;
+            : (w?.main_subscription_enabled ?? true);
 
           const targetId = w?.subscription_chat_id;
           if (!targetId || !subscriptionAllowedForBot) {
