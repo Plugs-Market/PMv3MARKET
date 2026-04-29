@@ -654,9 +654,24 @@ Deno.serve(async (req) => {
               body: JSON.stringify({ callback_query_id: cq.id, text: "✅ Abonnement vérifié !" }),
             });
 
-            // Send welcome (respect per-bot welcome toggle)
+            // Send confirmation message (always sent when verification succeeds)
+            const successMsg = replaceTemplateTags(
+              w?.subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
+              cbFrom
+            );
+            if (successMsg.trim()) {
+              await fetch(`${tgB}/sendMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: cbChatId, text: successMsg, parse_mode: "HTML" }),
+              });
+            }
+
+            // Send welcome (respect per-bot welcome toggle) - skip entirely if disabled
             const welcomeAllowedForCbBot = cbIsBackup ? (w?.backup_welcome_enabled ?? true) : true;
-            await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, !welcomeAllowedForCbBot);
+            if (welcomeAllowedForCbBot) {
+              await sendWelcomeMessage(tgB, cbChatId, cbFrom, w, cbIsBackup, false);
+            }
           } else {
             const missingChanNames = missingChannels.map((m) => m.target.title || `#${m.target.chat_id}`);
             const missingBotNames = missingBots.map((b) => b.button_label?.trim() || (b.kind === "main" ? "Bot principal" : "Bot de secours"));
