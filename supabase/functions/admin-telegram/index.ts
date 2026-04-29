@@ -492,34 +492,40 @@ Deno.serve(async (req) => {
     }
 
     if (action === "save_welcome") {
-      let finalImageUrl = image_url ?? null;
+      // Read existing values to preserve them when client doesn't send anything
+      const { data: existing } = await supabase
+        .from("telegram_welcome")
+        .select("image_url, subscription_image_url")
+        .eq("id", 1)
+        .maybeSingle();
 
-      // Handle file upload
+      // --- Welcome image ---
+      // Priority: new uploaded file > explicit removal > explicit URL provided > existing
+      let finalImageUrl: string | null = existing?.image_url ?? null;
+
       if (body.image_file && body.image_file instanceof File) {
         const file = body.image_file as File;
         const ext = file.name.split(".").pop() || "jpg";
         const fileName = `welcome_${Date.now()}.${ext}`;
-
         const { error: uploadError } = await supabase.storage
           .from("telegram-images")
           .upload(fileName, file, { contentType: file.type, upsert: true });
-
         if (uploadError) throw uploadError;
-
         const { data: publicUrl } = supabase.storage
           .from("telegram-images")
           .getPublicUrl(fileName);
-
         finalImageUrl = publicUrl.publicUrl;
-      }
-
-      // Handle image removal
-      if (body.remove_image) {
+      } else if (body.remove_image) {
         finalImageUrl = null;
+      } else if (typeof image_url === "string" && image_url.length > 0) {
+        finalImageUrl = image_url;
+      } else if (typeof body.image_url === "string" && body.image_url.length > 0) {
+        finalImageUrl = body.image_url;
       }
 
-      // Subscription image upload / removal
-      let finalSubscriptionImageUrl = body.subscription_image_url ?? null;
+      // --- Subscription image ---
+      let finalSubscriptionImageUrl: string | null = existing?.subscription_image_url ?? null;
+
       if (body.subscription_image_file && body.subscription_image_file instanceof File) {
         const file = body.subscription_image_file as File;
         const ext = file.name.split(".").pop() || "jpg";
@@ -530,9 +536,10 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         finalSubscriptionImageUrl = pub.publicUrl;
-      }
-      if (body.remove_subscription_image) {
+      } else if (body.remove_subscription_image) {
         finalSubscriptionImageUrl = null;
+      } else if (typeof body.subscription_image_url === "string" && body.subscription_image_url.length > 0) {
+        finalSubscriptionImageUrl = body.subscription_image_url;
       }
 
       const updateData: any = {

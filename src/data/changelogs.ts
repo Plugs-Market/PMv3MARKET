@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.2",
+    date: "2026-04-29",
+    title: "Correction sauvegarde images Telegram (accueil & vérification)",
+    changes: [
+      "L'image du message d'accueil n'est plus effacée lors d'une sauvegarde sans réupload",
+      "L'image du message de vérification est désormais correctement persistée après upload",
+      "Le serveur préserve l'image existante si le client n'envoie ni nouveau fichier ni instruction de suppression",
+      "Le client envoie systématiquement l'URL existante en multipart pour éviter tout effacement accidentel",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.38.1",
     date: "2026-04-29",
     title: "Correction vérification Telegram multi-cibles",
