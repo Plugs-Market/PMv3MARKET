@@ -1106,6 +1106,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     // Resolve bot targets and check usage
     const botTargets = await resolveBotTargets(supa, botTargetsRaw, from.id);
     const { passes, missingChannels, missingBots } = evaluateSubscriptionStatus(memberships, botTargets);
+    console.log("[subscription] gate evaluation isBackup=", isBackup, "passes=", passes, "missingChannels=", missingChannels.length, "missingBots=", missingBots.length, "targets=", targets.length, "botTargets=", botTargets.length);
 
     if (!passes) {
       // Build join buttons only for what is still missing.
