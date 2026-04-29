@@ -230,8 +230,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       formData.append("buttons", JSON.stringify(validButtons));
       formData.append("bot_target", botTarget);
 
-      if (imageFile) {
-        formData.append("image_file", imageFile);
+      for (const f of mediaFiles) {
+        formData.append("media_files", f);
       }
 
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
