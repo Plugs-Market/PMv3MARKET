@@ -273,6 +273,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
+            subscription_targets: config.subscription_targets,
+            subscription_require_all: config.subscription_require_all,
           },
         });
         if (error || data?.error) {
