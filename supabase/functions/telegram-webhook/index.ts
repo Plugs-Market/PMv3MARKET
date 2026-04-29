@@ -117,6 +117,25 @@ async function resolveBotTargets(
     });
 }
 
+async function getTelegramBases(supabase: any, currentBase: string): Promise<string[]> {
+  const bases = [currentBase];
+  try {
+    const { data: cfg } = await supabase
+      .from("telegram_config")
+      .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+    const encryptedTokens = [cfg?.bot_token_encrypted, cfg?.backup_bot_enabled ? cfg?.backup_bot_token_encrypted : null].filter(Boolean);
+    for (const enc of encryptedTokens) {
+      const token = await decrypt(enc as string);
+      bases.push(`https://api.telegram.org/bot${token}`);
+    }
+  } catch (e) {
+    console.warn("[subscription] bot base resolution failed", e);
+  }
+  return [...new Set(bases)];
+}
+
 // Simple pixel font for captcha (5x7 per character)
 const FONT: Record<string, number[]> = {
   "0": [0x0E,0x11,0x13,0x15,0x19,0x11,0x0E],
