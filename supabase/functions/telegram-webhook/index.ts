@@ -851,8 +851,10 @@ Deno.serve(async (req) => {
           // Delete captcha from DB
           await supabase.from("telegram_captcha").delete().eq("id", pending.id);
 
-          // Send welcome
-          await sendWelcomeMessage(tgBase, chatId, from, welcome);
+          // Send welcome (if allowed for this bot)
+          if (welcomeAllowedForBot) {
+            await sendWelcomeMessage(tgBase, chatId, from, welcome);
+          }
         } else {
           await fetch(`${tgBase}/sendMessage`, {
             method: "POST",
