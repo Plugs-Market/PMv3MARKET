@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.38.3",
+    date: "2026-04-29",
+    title: "Message de confirmation après vérification d'abonnement Telegram",
+    changes: [
+      "Ajout d'un message de confirmation configurable envoyé après la vérification réussie de l'abonnement",
+      "Le message de confirmation est envoyé avant le message de bienvenue",
+      "Si le message de bienvenue est désactivé pour ce bot, seul le message de confirmation est envoyé",
+      "Champ vide = aucun message de confirmation envoyé",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramWelcome.tsx",
+      ],
+    },
+  },
+  {
     version: "2.38.2",
     date: "2026-04-29",
     title: "Correction sauvegarde images Telegram (accueil & vérification)",

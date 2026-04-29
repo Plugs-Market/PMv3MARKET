@@ -1641,6 +1641,7 @@ export type Database = {
           subscription_invite_text: string
           subscription_join_button: string
           subscription_require_all: boolean
+          subscription_success_message: string
           subscription_targets: Json
           subscription_verify_button: string
           updated_at: string
@@ -1665,6 +1666,7 @@ export type Database = {
           subscription_invite_text?: string
           subscription_join_button?: string
           subscription_require_all?: boolean
+          subscription_success_message?: string
           subscription_targets?: Json
           subscription_verify_button?: string
           updated_at?: string
@@ -1689,6 +1691,7 @@ export type Database = {
           subscription_invite_text?: string
           subscription_join_button?: string
           subscription_require_all?: boolean
+          subscription_success_message?: string
           subscription_targets?: Json
           subscription_verify_button?: string
           updated_at?: string

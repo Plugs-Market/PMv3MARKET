@@ -166,6 +166,7 @@ Deno.serve(async (req) => {
         subscription_join_button: formData.get("subscription_join_button") as string | null,
         subscription_verify_button: formData.get("subscription_verify_button") as string | null,
         subscription_failed_message: formData.get("subscription_failed_message") as string | null,
+        subscription_success_message: formData.get("subscription_success_message") as string | null,
         subscription_image_url: formData.get("subscription_image_url") as string | null,
         subscription_targets: formData.get("subscription_targets") as string | null,
         subscription_require_all: formData.get("subscription_require_all") as string | null,
@@ -576,6 +577,9 @@ Deno.serve(async (req) => {
       }
       if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
         updateData.subscription_failed_message = body.subscription_failed_message;
+      }
+      if (body.subscription_success_message !== undefined && body.subscription_success_message !== null) {
+        updateData.subscription_success_message = body.subscription_success_message;
       }
       if (body.backup_captcha_enabled !== undefined) {
         updateData.backup_captcha_enabled = body.backup_captcha_enabled === true || body.backup_captcha_enabled === "true";

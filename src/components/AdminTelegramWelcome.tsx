@@ -47,6 +47,7 @@ interface WelcomeConfig {
   subscription_join_button: string;
   subscription_verify_button: string;
   subscription_failed_message: string;
+  subscription_success_message: string;
   subscription_image_url: string;
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
@@ -92,6 +93,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     subscription_join_button: "📢 Rejoindre",
     subscription_verify_button: "✅ Vérifier l'abonnement",
     subscription_failed_message: "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+    subscription_success_message: "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
     subscription_image_url: "",
     backup_captcha_enabled: true,
     backup_welcome_enabled: true,
@@ -189,6 +191,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       subscription_join_button: welcome.subscription_join_button || "📢 Rejoindre",
       subscription_verify_button: welcome.subscription_verify_button || "✅ Vérifier l'abonnement",
       subscription_failed_message: welcome.subscription_failed_message || "❌ Vous n'avez pas encore rejoint le canal. Merci de cliquer sur \"Rejoindre\" puis de réessayer.",
+      subscription_success_message: (welcome as any).subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
       subscription_image_url: welcome.subscription_image_url || "",
       backup_captcha_enabled: welcome.backup_captcha_enabled ?? true,
       backup_welcome_enabled: welcome.backup_welcome_enabled ?? true,
@@ -277,6 +280,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_join_button", config.subscription_join_button);
         formData.append("subscription_verify_button", config.subscription_verify_button);
         formData.append("subscription_failed_message", config.subscription_failed_message);
+        formData.append("subscription_success_message", config.subscription_success_message);
         formData.append("backup_captcha_enabled", String(config.backup_captcha_enabled));
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
@@ -327,6 +331,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             subscription_join_button: config.subscription_join_button,
             subscription_verify_button: config.subscription_verify_button,
             subscription_failed_message: config.subscription_failed_message,
+            subscription_success_message: config.subscription_success_message,
             subscription_image_url: config.subscription_image_url || null,
             remove_subscription_image: !config.subscription_image_url && !subImagePreview ? true : undefined,
             backup_captcha_enabled: config.backup_captcha_enabled,
@@ -1246,6 +1251,21 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                  
                 />
               </div>
+
+              {/* Success / confirmation message */}
+              <div className="space-y-2">
+                <Label className="text-xs">Message de confirmation après vérification réussie</Label>
+                <Textarea
+                  value={config.subscription_success_message}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, subscription_success_message: e.target.value }))}
+                  className="text-xs min-h-[60px] font-mono"
+                  placeholder="✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis."
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Envoyé à l'utilisateur dès que la vérification réussit, avant le message de bienvenue. Si le message de bienvenue est désactivé pour ce bot, seul ce message sera envoyé. Laissez vide pour n'envoyer aucun message de confirmation.
+                </p>
+              </div>
+
 
               {/* Preview */}
               <div className="space-y-2">
