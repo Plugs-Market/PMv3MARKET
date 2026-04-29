@@ -198,6 +198,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       formData.append("session_token", token || "");
       formData.append("message_text", message.trim());
       formData.append("buttons", JSON.stringify(validButtons));
+      formData.append("bot_target", botTarget);
 
       if (imageFile) {
         formData.append("image_file", imageFile);
