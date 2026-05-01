@@ -780,6 +780,87 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "list_recharge_transactions") {
+      const limit = Math.min(Number(body.limit) || 200, 500);
+
+      // Fetch crypto invoices in parallel
+      const [btcRes, ltcRes, ethRes, pcsOrdersRes] = await Promise.all([
+        supabase.from("invoices")
+          .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("ltc_invoices")
+          .select("id, user_id, amount_eur, ltc_amount, status, txid, confirmed_at, created_at")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("eth_invoices")
+          .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("order_items")
+          .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
+          .ilike("product_name", "Rechargement PCS%")
+          .order("created_at", { ascending: false }).limit(limit),
+      ]);
+
+      const txs: any[] = [];
+      const userIds = new Set<string>();
+
+      (btcRes.data || []).forEach((r: any) => {
+        userIds.add(r.user_id);
+        txs.push({
+          id: r.id, method: "btc", user_id: r.user_id,
+          amount_eur: Number(r.amount_eur), crypto_amount: r.btc_amount,
+          status: r.status, txid: r.txid,
+          created_at: r.created_at, confirmed_at: r.confirmed_at,
+        });
+      });
+      (ltcRes.data || []).forEach((r: any) => {
+        userIds.add(r.user_id);
+        txs.push({
+          id: r.id, method: "ltc", user_id: r.user_id,
+          amount_eur: Number(r.amount_eur), crypto_amount: r.ltc_amount,
+          status: r.status, txid: r.txid,
+          created_at: r.created_at, confirmed_at: r.confirmed_at,
+        });
+      });
+      (ethRes.data || []).forEach((r: any) => {
+        userIds.add(r.user_id);
+        txs.push({
+          id: r.id, method: "eth", user_id: r.user_id,
+          amount_eur: Number(r.amount_eur), crypto_amount: r.eth_amount,
+          status: r.status, txid: r.txid,
+          created_at: r.created_at, confirmed_at: r.confirmed_at,
+        });
+      });
+      (pcsOrdersRes.data || []).forEach((r: any) => {
+        const o = r.orders;
+        if (!o) return;
+        userIds.add(o.user_id);
+        txs.push({
+          id: r.order_id, method: "pcs", user_id: o.user_id,
+          amount_eur: Number(r.price), crypto_amount: null,
+          status: o.status, txid: null,
+          created_at: r.created_at, confirmed_at: o.status === "completed" ? o.created_at : null,
+        });
+      });
+
+      // Resolve usernames
+      let usersMap: Record<string, string> = {};
+      if (userIds.size > 0) {
+        const { data: users } = await supabase
+          .from("app_users")
+          .select("id, username")
+          .in("id", Array.from(userIds));
+        (users || []).forEach((u: any) => { usersMap[u.id] = u.username; });
+      }
+      txs.forEach((t) => { t.username = usersMap[t.user_id] || "—"; });
+
+      txs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      return new Response(
+        JSON.stringify({ success: true, transactions: txs.slice(0, limit) }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
