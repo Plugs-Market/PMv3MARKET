@@ -101,10 +101,6 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
   }, []);
 
   const toggle = async (m: PaymentMethod, value: boolean) => {
-    if (isReadOnly) {
-      toast.error("Mode démo : lecture seule");
-      return;
-    }
     setUpdatingCode(m.code);
     setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: value } : x)));
     const token = localStorage.getItem("plugs_market_token");
@@ -123,10 +119,6 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
   const [updatingTx, setUpdatingTx] = useState<string | null>(null);
 
   const updateTxStatus = async (tx: RechargeTx, newStatus: string) => {
-    if (isReadOnly) {
-      toast.error("Mode démo : lecture seule");
-      return;
-    }
     if (newStatus === tx.status) return;
     const key = `${tx.method}-${tx.id}`;
     setUpdatingTx(key);
@@ -185,7 +177,6 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
                 <Switch
                   checked={m.is_enabled}
                   onCheckedChange={(v) => toggle(m, v)}
-                  disabled={isReadOnly}
                 />
               )}
             </div>
@@ -260,10 +251,10 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
                       </td>
                       <td className="px-3 py-2">
                         <Popover>
-                          <PopoverTrigger asChild disabled={isReadOnly || updatingTx === `${t.method}-${t.id}`}>
+                          <PopoverTrigger asChild disabled={updatingTx === `${t.method}-${t.id}`}>
                             <button
                               type="button"
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"} ${isReadOnly ? "cursor-not-allowed" : "cursor-pointer"}`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 cursor-pointer ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}
                             >
                               {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
                             </button>
