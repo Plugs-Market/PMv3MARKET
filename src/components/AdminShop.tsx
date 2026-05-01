@@ -45,6 +45,7 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => setActiveSection("coupons") },
+    { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => setActiveSection("payments") },
   ];
 
   const goBackToHome = () => setActiveSection("home");
