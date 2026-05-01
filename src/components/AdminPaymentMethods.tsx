@@ -59,8 +59,6 @@ const fmtDate = (s: string) => {
 };
 
 const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
-  const { user } = useAuth();
-  const isReadOnly = user?.grade === "Demo Admin";
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
