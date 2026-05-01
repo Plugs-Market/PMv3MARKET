@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2 } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,11 +14,43 @@ interface PaymentMethod {
   sort_order: number;
 }
 
+interface RechargeTx {
+  id: string;
+  method: "btc" | "ltc" | "eth" | "pcs";
+  user_id: string;
+  username: string;
+  amount_eur: number;
+  crypto_amount: string | null;
+  status: string;
+  txid: string | null;
+  created_at: string;
+  confirmed_at: string | null;
+}
+
 const ICONS: Record<string, JSX.Element> = {
   btc: <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center"><Bitcoin size={20} className="text-orange-500" /></div>,
   ltc: <div className="w-10 h-10 rounded-full bg-blue-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ł</span></div>,
   eth: <div className="w-10 h-10 rounded-full bg-indigo-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ξ</span></div>,
   pcs: <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center"><CreditCard size={20} className="text-blue-500" /></div>,
+};
+
+const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS" };
+
+const STATUS_STYLES: Record<string, string> = {
+  pending: "bg-yellow-500/20 text-yellow-400",
+  confirmed: "bg-green-500/20 text-green-400",
+  completed: "bg-green-500/20 text-green-400",
+  expired: "bg-red-500/20 text-red-400",
+  cancelled: "bg-muted text-muted-foreground",
+  open: "bg-yellow-500/20 text-yellow-400",
+};
+
+const fmtDate = (s: string) => {
+  try {
+    const d = new Date(s);
+    return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }) +
+      " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  } catch { return s; }
 };
 
 const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
@@ -27,6 +59,10 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
+
+  const [txs, setTxs] = useState<RechargeTx[]>([]);
+  const [loadingTxs, setLoadingTxs] = useState(true);
+  const [filter, setFilter] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
 
   const load = async () => {
     setLoading(true);
@@ -42,8 +78,23 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
     setLoading(false);
   };
 
+  const loadTxs = async () => {
+    setLoadingTxs(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: { action: "list_recharge_transactions", session_token: token, limit: 200 },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur chargement transactions");
+    } else {
+      setTxs(data.transactions || []);
+    }
+    setLoadingTxs(false);
+  };
+
   useEffect(() => {
     load();
+    loadTxs();
   }, []);
 
   const toggle = async (m: PaymentMethod, value: boolean) => {
@@ -52,7 +103,6 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
       return;
     }
     setUpdatingCode(m.code);
-    // optimistic
     setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: value } : x)));
     const token = localStorage.getItem("plugs_market_token");
     const { data, error } = await supabase.functions.invoke("admin-shop", {
@@ -60,13 +110,14 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
     });
     if (error || !data?.success) {
       toast.error(data?.error || "Erreur");
-      // revert
       setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: !value } : x)));
     } else {
       toast.success(value ? `${m.label} activé` : `${m.label} désactivé`);
     }
     setUpdatingCode(null);
   };
+
+  const filtered = filter === "all" ? txs : txs.filter((t) => t.method === filter);
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -113,6 +164,88 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
           ))}
         </div>
       )}
+
+      {/* === Transactions de rechargement === */}
+      <div className="mt-10">
+        <div className="flex items-center gap-3 mb-3">
+          <ListOrdered className="text-primary" size={20} />
+          <h3 className="font-display text-lg font-bold neon-text flex-1">Transactions de rechargement</h3>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={loadTxs}
+            disabled={loadingTxs}
+            className="shrink-0"
+            aria-label="Rafraîchir"
+          >
+            <RefreshCw size={16} className={loadingTxs ? "animate-spin" : ""} />
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-3">
+          {(["all", "btc", "ltc", "eth", "pcs"] as const).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                filter === f
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-muted/70"
+              }`}
+            >
+              {f === "all" ? "Tous" : METHOD_LABELS[f]}
+            </button>
+          ))}
+        </div>
+
+        {loadingTxs ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="animate-spin text-primary" size={20} />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-8 text-sm text-muted-foreground bg-card card-neon-border rounded-xl">
+            Aucune transaction
+          </div>
+        ) : (
+          <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+            <div className="max-h-[500px] overflow-y-auto">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-card/95 backdrop-blur z-10">
+                  <tr className="border-b border-border">
+                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Date</th>
+                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Méthode</th>
+                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Utilisateur</th>
+                    <th className="text-right px-3 py-2 font-semibold text-muted-foreground">Montant</th>
+                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((t) => (
+                    <tr key={`${t.method}-${t.id}`} className="border-b border-border/50 last:border-0">
+                      <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{fmtDate(t.created_at)}</td>
+                      <td className="px-3 py-2">
+                        <span className="font-bold">{METHOD_LABELS[t.method]}</span>
+                      </td>
+                      <td className="px-3 py-2 truncate max-w-[120px]" title={t.username}>{t.username}</td>
+                      <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                        {t.amount_eur.toFixed(2)}€
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}>
+                          {t.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3 py-2 text-[10px] text-muted-foreground border-t border-border">
+              {filtered.length} transaction(s) affichée(s)
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
