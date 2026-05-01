@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.39.1",
+    date: "2026-05-01",
+    title: "Historique des transactions de rechargement",
+    changes: [
+      "Nouvelle table sous 'Modes de paiement' listant toutes les transactions de rechargement (BTC, LTC, ETH, PCS)",
+      "Filtres par méthode (Tous / BTC / LTC / ETH / PCS)",
+      "Affichage : date, méthode, utilisateur, montant en €, statut (pending/confirmed/expired/completed)",
+      "Bouton de rafraîchissement et indicateur du nombre de transactions affichées",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminPaymentMethods.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.39.0",
     date: "2026-05-01",
     title: "Gestion des modes de paiement (BTC / LTC / ETH / PCS)",
