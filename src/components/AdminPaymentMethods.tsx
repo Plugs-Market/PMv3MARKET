@@ -262,9 +262,34 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
                         {t.amount_eur.toFixed(2)}€
                       </td>
                       <td className="px-3 py-2">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}>
-                          {t.status}
-                        </span>
+                        <Popover>
+                          <PopoverTrigger asChild disabled={isReadOnly || updatingTx === `${t.method}-${t.id}`}>
+                            <button
+                              type="button"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"} ${isReadOnly ? "cursor-not-allowed" : "cursor-pointer"}`}
+                            >
+                              {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-44 p-1" align="end">
+                            <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
+                              Modifier le statut
+                            </div>
+                            {getStatusOptions(t.method).map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => updateTxStatus(t, s)}
+                                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
+                              >
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
+                                  {s}
+                                </span>
+                                {t.status === s && <Check size={12} className="text-primary" />}
+                              </button>
+                            ))}
+                          </PopoverContent>
+                        </Popover>
                       </td>
                     </tr>
                   ))}
