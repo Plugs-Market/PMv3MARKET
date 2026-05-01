@@ -148,6 +148,9 @@ Deno.serve(async (req) => {
       const user = await validateUser(supabase, session_token);
       if (!user) return jsonRes({ success: false, error: "Non autorisé" }, 401);
 
+      const { data: pm } = await supabase.from("payment_methods").select("is_enabled").eq("code", "eth").maybeSingle();
+      if (!pm?.is_enabled) return jsonRes({ success: false, error: "Mode de paiement ETH désactivé" }, 403);
+
       const amount_eur = parseFloat(body.amount_eur);
       if (!amount_eur || amount_eur < 1 || amount_eur > 10000) return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
 
