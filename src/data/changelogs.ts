@@ -19,6 +19,43 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.39.3",
+    date: "2026-05-01",
+    title: "Page Modes de paiement — récapitulatif complet",
+    changes: [
+      "🆕 Nouvel onglet 'Modes de paiement' dans le panel admin Boutique",
+      "✅ Activation/désactivation individuelle de chaque mode (BTC, LTC, ETH, PCS) via un toggle",
+      "🔒 Sécurité serveur : création de facture/recharge bloquée (403) si le mode est désactivé",
+      "👁️ Les modes désactivés sont automatiquement masqués dans la fenêtre de rechargement utilisateur",
+      "📊 Nouvelle table 'Transactions de rechargement' listant toutes les transactions (BTC/LTC/ETH/PCS)",
+      "🔍 Filtres rapides par méthode (Tous / BTC / LTC / ETH / PCS)",
+      "📋 Colonnes affichées : date, méthode, utilisateur, montant en €, statut",
+      "🔄 Bouton de rafraîchissement et compteur du nombre de transactions affichées",
+      "✏️ Statut cliquable : ouvre un menu pour modifier directement le statut",
+      "🎯 Statuts crypto (BTC/LTC/ETH) : pending, confirmed, expired, cancelled",
+      "🎯 Statuts PCS : open, completed, cancelled",
+      "⚡ Mise à jour optimiste avec rollback automatique en cas d'erreur",
+      "🔐 Demo Admin : toggles et modification de statut désactivés (lecture seule)",
+      "🗄️ Nouvelle table DB 'payment_methods' (BTC, LTC, ETH, PCS) avec sort_order et is_enabled",
+    ],
+    files: {
+      created: [
+        "src/components/AdminPaymentMethods.tsx",
+        "src/hooks/usePaymentMethods.ts",
+      ],
+      modified: [
+        "src/components/AdminShop.tsx",
+        "src/components/RechargeDialog.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.39.2",
     date: "2026-05-01",
     title: "Modification du statut des transactions de rechargement",
