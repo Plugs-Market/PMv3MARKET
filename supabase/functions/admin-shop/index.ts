@@ -256,6 +256,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- PUBLIC: enabled payment methods (for client UI) ---
+    if (action === "get_enabled_payment_methods") {
+      const { data, error } = await supabase
+        .from("payment_methods")
+        .select("code, label, is_enabled, sort_order")
+        .eq("is_enabled", true)
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, methods: data || [] }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // --- ADMIN ACTIONS (require admin) ---
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) {
