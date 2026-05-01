@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -14,12 +14,13 @@ import AdminReviews from "@/components/AdminReviews";
 import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
+import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 const AdminShop = ({ onBack }: { onBack: () => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin") return null;
@@ -44,6 +45,7 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => setActiveSection("coupons") },
+    { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => setActiveSection("payments") },
   ];
 
   const goBackToHome = () => setActiveSection("home");
@@ -61,6 +63,10 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
         <DraggableWidgetGrid items={shopWidgets} storageKey="admin_shop_order" />
       </div>
     );
+  }
+
+  if (activeSection === "payments") {
+    return <AdminPaymentMethods onBack={goBackToHome} />;
   }
 
   return (

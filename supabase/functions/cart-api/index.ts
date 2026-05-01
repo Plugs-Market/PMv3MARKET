@@ -652,6 +652,14 @@ Deno.serve(async (req) => {
 
     // PCS RECHARGE — creates order + ticket + system message
     if (action === "pcs_recharge") {
+      const { data: pm } = await supabase.from("payment_methods").select("is_enabled").eq("code", "pcs").maybeSingle();
+      if (!pm?.is_enabled) {
+        return new Response(JSON.stringify({ success: false, error: "Mode de paiement PCS désactivé" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       const amount_eur = parseFloat(body.amount_eur);
       if (!amount_eur || amount_eur < 5 || amount_eur > 10000) {
         return new Response(JSON.stringify({ success: false, error: "Montant invalide (5-10000€)" }), {

@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 interface Invoice {
   id: string;
@@ -22,6 +23,7 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
+  const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs">("choose");
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
@@ -234,60 +236,73 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         </DialogHeader>
 
         {/* METHOD CHOOSER */}
-        {method === "choose" && !loadingPending && (
+        {method === "choose" && !loadingPending && !pmLoading && (
           <div className="space-y-3">
-            <button
-              onClick={() => setMethod("btc")}
-              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
-                <Bitcoin size={24} className="text-orange-500" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Bitcoin (BTC)</p>
-                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-              </div>
-            </button>
-            <button
-              onClick={() => setMethod("ltc")}
-              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-blue-400/20 flex items-center justify-center shrink-0">
-                <span className="text-2xl">Ł</span>
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Litecoin (LTC)</p>
-                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-              </div>
-            </button>
-            <button
-              onClick={() => setMethod("eth")}
-              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-indigo-400/20 flex items-center justify-center shrink-0">
-                <span className="text-2xl">Ξ</span>
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Ethereum (ETH)</p>
-                <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-              </div>
-            </button>
-            <button
-              onClick={() => setMethod("pcs")}
-              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-                <CreditCard size={24} className="text-blue-500" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">Coupon PCS</p>
-                <p className="text-xs text-muted-foreground">Validation manuelle par un administrateur</p>
-              </div>
-            </button>
+            {isEnabled("btc") && (
+              <button
+                onClick={() => setMethod("btc")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
+                  <Bitcoin size={24} className="text-orange-500" />
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Bitcoin (BTC)</p>
+                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+                </div>
+              </button>
+            )}
+            {isEnabled("ltc") && (
+              <button
+                onClick={() => setMethod("ltc")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-blue-400/20 flex items-center justify-center shrink-0">
+                  <span className="text-2xl">Ł</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Litecoin (LTC)</p>
+                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+                </div>
+              </button>
+            )}
+            {isEnabled("eth") && (
+              <button
+                onClick={() => setMethod("eth")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-indigo-400/20 flex items-center justify-center shrink-0">
+                  <span className="text-2xl">Ξ</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Ethereum (ETH)</p>
+                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
+                </div>
+              </button>
+            )}
+            {isEnabled("pcs") && (
+              <button
+                onClick={() => setMethod("pcs")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
+                  <CreditCard size={24} className="text-blue-500" />
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Coupon PCS</p>
+                  <p className="text-xs text-muted-foreground">Validation manuelle par un administrateur</p>
+                </div>
+              </button>
+            )}
+            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && (
+              <p className="text-center text-sm text-muted-foreground py-6">
+                Aucun mode de paiement disponible pour le moment.
+              </p>
+            )}
           </div>
         )}
 
-        {loadingPending && method === "choose" && (
+        {(loadingPending || pmLoading) && method === "choose" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
