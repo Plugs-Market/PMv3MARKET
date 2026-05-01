@@ -23,6 +23,7 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
+  const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs">("choose");
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
