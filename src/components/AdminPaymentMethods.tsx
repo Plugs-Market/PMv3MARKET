@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
