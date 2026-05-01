@@ -123,6 +123,31 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
     setUpdatingCode(null);
   };
 
+  const [updatingTx, setUpdatingTx] = useState<string | null>(null);
+
+  const updateTxStatus = async (tx: RechargeTx, newStatus: string) => {
+    if (isReadOnly) {
+      toast.error("Mode démo : lecture seule");
+      return;
+    }
+    if (newStatus === tx.status) return;
+    const key = `${tx.method}-${tx.id}`;
+    setUpdatingTx(key);
+    const prev = txs;
+    setTxs((cur) => cur.map((t) => (t.method === tx.method && t.id === tx.id ? { ...t, status: newStatus } : t)));
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: { action: "update_recharge_status", session_token: token, method: tx.method, id: tx.id, status: newStatus },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur lors de la mise à jour");
+      setTxs(prev);
+    } else {
+      toast.success(`Statut mis à jour : ${newStatus}`);
+    }
+    setUpdatingTx(null);
+  };
+
   const filtered = filter === "all" ? txs : txs.filter((t) => t.method === filter);
 
   return (
