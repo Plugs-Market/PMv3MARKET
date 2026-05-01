@@ -743,6 +743,29 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "list_payment_methods") {
+      const { data, error } = await supabase
+        .from("payment_methods")
+        .select("id, code, label, is_enabled, sort_order")
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, methods: data || [] }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "update_payment_method") {
+      const { code, is_enabled } = body;
+      if (!code || typeof is_enabled !== "boolean") return errResponse("Paramètres invalides");
+      const { error } = await supabase
+        .from("payment_methods")
+        .update({ is_enabled, updated_at: new Date().toISOString() })
+        .eq("code", code);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
