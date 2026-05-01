@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 interface Invoice {
   id: string;
