@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +45,11 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled: "bg-muted text-muted-foreground",
   open: "bg-yellow-500/20 text-yellow-400",
 };
+
+const CRYPTO_STATUSES = ["pending", "confirmed", "expired", "cancelled"] as const;
+const PCS_STATUSES = ["open", "completed", "cancelled"] as const;
+const getStatusOptions = (method: string): readonly string[] =>
+  method === "pcs" ? PCS_STATUSES : CRYPTO_STATUSES;
 
 const fmtDate = (s: string) => {
   try {
@@ -115,6 +121,31 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
       toast.success(value ? `${m.label} activé` : `${m.label} désactivé`);
     }
     setUpdatingCode(null);
+  };
+
+  const [updatingTx, setUpdatingTx] = useState<string | null>(null);
+
+  const updateTxStatus = async (tx: RechargeTx, newStatus: string) => {
+    if (isReadOnly) {
+      toast.error("Mode démo : lecture seule");
+      return;
+    }
+    if (newStatus === tx.status) return;
+    const key = `${tx.method}-${tx.id}`;
+    setUpdatingTx(key);
+    const prev = txs;
+    setTxs((cur) => cur.map((t) => (t.method === tx.method && t.id === tx.id ? { ...t, status: newStatus } : t)));
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: { action: "update_recharge_status", session_token: token, method: tx.method, id: tx.id, status: newStatus },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur lors de la mise à jour");
+      setTxs(prev);
+    } else {
+      toast.success(`Statut mis à jour : ${newStatus}`);
+    }
+    setUpdatingTx(null);
   };
 
   const filtered = filter === "all" ? txs : txs.filter((t) => t.method === filter);
@@ -231,9 +262,34 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
                         {t.amount_eur.toFixed(2)}€
                       </td>
                       <td className="px-3 py-2">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}>
-                          {t.status}
-                        </span>
+                        <Popover>
+                          <PopoverTrigger asChild disabled={isReadOnly || updatingTx === `${t.method}-${t.id}`}>
+                            <button
+                              type="button"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"} ${isReadOnly ? "cursor-not-allowed" : "cursor-pointer"}`}
+                            >
+                              {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-44 p-1" align="end">
+                            <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
+                              Modifier le statut
+                            </div>
+                            {getStatusOptions(t.method).map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => updateTxStatus(t, s)}
+                                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
+                              >
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
+                                  {s}
+                                </span>
+                                {t.status === s && <Check size={12} className="text-primary" />}
+                              </button>
+                            ))}
+                          </PopoverContent>
+                        </Popover>
                       </td>
                     </tr>
                   ))}

@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.39.2",
+    date: "2026-05-01",
+    title: "Modification du statut des transactions de rechargement",
+    changes: [
+      "Le statut des transactions est cliquable et ouvre un menu pour le modifier",
+      "Statuts crypto (BTC/LTC/ETH) : pending, confirmed, expired, cancelled",
+      "Statuts PCS : open, completed, cancelled",
+      "Mise à jour optimiste avec rollback en cas d'erreur",
+      "Demo Admin : modification désactivée (lecture seule)",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminPaymentMethods.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.39.1",
     date: "2026-05-01",
     title: "Historique des transactions de rechargement",

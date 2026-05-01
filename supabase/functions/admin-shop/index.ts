@@ -861,6 +861,33 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "update_recharge_status") {
+      const { method, id, status } = body;
+      if (!method || !id || !status) return errResponse("Paramètres invalides");
+
+      const cryptoStatuses = ["pending", "confirmed", "expired", "cancelled"];
+      const pcsStatuses = ["open", "completed", "cancelled"];
+
+      let table: string | null = null;
+      if (method === "btc") table = "invoices";
+      else if (method === "ltc") table = "ltc_invoices";
+      else if (method === "eth") table = "eth_invoices";
+      else if (method === "pcs") table = "orders";
+      if (!table) return errResponse("Méthode inconnue");
+
+      const allowed = method === "pcs" ? pcsStatuses : cryptoStatuses;
+      if (!allowed.includes(status)) return errResponse("Statut non autorisé");
+
+      const update: Record<string, any> = { status };
+      if (method !== "pcs" && (status === "confirmed")) {
+        update.confirmed_at = new Date().toISOString();
+      }
+
+      const { error } = await supabase.from(table).update(update).eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
