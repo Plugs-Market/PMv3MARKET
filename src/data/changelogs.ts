@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.39.4",
+    date: "2026-05-01",
+    title: "Suppression complète du grade Demo Admin",
+    changes: [
+      "🗑️ Retrait de toutes les vérifications 'Demo Admin' / lecture seule du panel admin",
+      "🧹 Nettoyage des conditions isReadOnly dans AdminPaymentMethods (toggles + statuts éditables sans restriction)",
+      "✅ Tous les administrateurs ont désormais un accès complet aux mêmes fonctionnalités",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminPaymentMethods.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.39.3",
     date: "2026-05-01",
     title: "Page Modes de paiement — récapitulatif complet",
