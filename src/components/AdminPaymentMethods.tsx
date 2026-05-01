@@ -46,6 +46,11 @@ const STATUS_STYLES: Record<string, string> = {
   open: "bg-yellow-500/20 text-yellow-400",
 };
 
+const CRYPTO_STATUSES = ["pending", "confirmed", "expired", "cancelled"] as const;
+const PCS_STATUSES = ["open", "completed", "cancelled"] as const;
+const getStatusOptions = (method: string): readonly string[] =>
+  method === "pcs" ? PCS_STATUSES : CRYPTO_STATUSES;
+
 const fmtDate = (s: string) => {
   try {
     const d = new Date(s);
