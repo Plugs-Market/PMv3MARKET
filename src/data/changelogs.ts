@@ -19,6 +19,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.39.0",
+    date: "2026-05-01",
+    title: "Gestion des modes de paiement (BTC / LTC / ETH / PCS)",
+    changes: [
+      "Nouvel onglet 'Modes de paiement' dans le panel admin Boutique",
+      "Activation/désactivation de chaque mode (Bitcoin, Litecoin, Ethereum, PCS) via un toggle",
+      "Les modes désactivés sont masqués côté utilisateur dans la fenêtre de rechargement",
+      "Vérification serveur : impossible de créer une facture/recharge pour un mode désactivé (403)",
+    ],
+    files: {
+      created: [
+        "src/components/AdminPaymentMethods.tsx",
+        "src/hooks/usePaymentMethods.ts",
+      ],
+      modified: [
+        "src/components/AdminShop.tsx",
+        "src/components/RechargeDialog.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "supabase/functions/cart-api/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.38.6",
     date: "2026-04-29",
     title: "Limite d'upload vidéo augmentée à 1000 Mo",
