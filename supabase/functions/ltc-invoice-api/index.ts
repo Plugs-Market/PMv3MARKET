@@ -113,6 +113,18 @@ Deno.serve(async (req) => {
       const amount_eur = parseFloat(body.amount_eur);
       if (!amount_eur || amount_eur < 1 || amount_eur > 10000) return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
 
+      const pendingOrderId = body.pending_order_id || null;
+      if (pendingOrderId) {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("id, user_id, status")
+          .eq("id", pendingOrderId)
+          .maybeSingle();
+        if (!ord || ord.user_id !== user.id || ord.status !== "en_attente") {
+          return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
+        }
+      }
+
       const { data: wallet } = await supabase.from("litecoin_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet LTC configuré" });
 
@@ -133,6 +145,7 @@ Deno.serve(async (req) => {
         ltc_address: ltcAddress,
         derivation_index: derivIndex,
         status: "pending",
+        pending_order_id: pendingOrderId,
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       }).select().single();
 
@@ -143,6 +156,7 @@ Deno.serve(async (req) => {
         invoice: {
           id: invoice.id, amount_eur, ltc_amount: ltcAmount, ltc_address: ltcAddress,
           ltc_eur_rate: ltcEurRate, expires_at: invoice.expires_at, status: "pending",
+          pending_order_id: pendingOrderId,
         },
       });
     }
