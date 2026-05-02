@@ -112,6 +112,19 @@ Deno.serve(async (req) => {
         return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
       }
 
+      // Optional: link this invoice to a pending order (cart checkout)
+      const pendingOrderId = body.pending_order_id || null;
+      if (pendingOrderId) {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("id, user_id, status, total")
+          .eq("id", pendingOrderId)
+          .maybeSingle();
+        if (!ord || ord.user_id !== user.id || ord.status !== "en_attente") {
+          return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
+        }
+      }
+
       // Check wallet exists
       const { data: wallet } = await supabase.from("bitcoin_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet configuré" });
@@ -136,6 +149,7 @@ Deno.serve(async (req) => {
         btc_address: btcAddress,
         derivation_index: derivIndex,
         status: "pending",
+        pending_order_id: pendingOrderId,
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       }).select().single();
 
@@ -151,6 +165,7 @@ Deno.serve(async (req) => {
           btc_eur_rate: btcEurRate,
           expires_at: invoice.expires_at,
           status: "pending",
+          pending_order_id: pendingOrderId,
         },
       });
     }
