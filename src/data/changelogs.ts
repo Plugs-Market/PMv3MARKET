@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.42.0",
+    date: "2026-05-02",
+    title: "Annonces Telegram : vidéos fiables + boutons collés au message",
+    changes: [
+      "🎬 Vidéos d'annonce envoyées en upload direct (multipart) à Telegram — finis les médias jamais reçus",
+      "🔘 Boutons inline désormais collés sous le texte de l'annonce (plus de smiley parasite ⬆️ entre le contenu et les boutons)",
+      "📚 En cas d'album multi-médias avec boutons : l'album est envoyé sans légende, puis un seul message final regroupe le texte et les boutons ensemble",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.41.0",
     date: "2026-05-02",
     title: "Reprise du paiement crypto depuis Mes Commandes",
