@@ -292,6 +292,12 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
               </div>
               <div className="flex items-center gap-1 shrink-0">
                                   <>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Modes d'envoi" onClick={(e) => {
+                      e.stopPropagation();
+                      openShippingDialog(cat as any);
+                    }}>
+                      <Truck size={12} />
+                    </Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => {
                       e.stopPropagation();
                       setEditingId(cat.id);
