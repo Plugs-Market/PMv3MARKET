@@ -4,14 +4,18 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ShoppingCart, Trash2, Plus, Minus, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check } from "lucide-react";
+import { ShoppingCart, Trash2, Plus, Minus, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check, Wallet, Bitcoin } from "lucide-react";
 import { toast } from "sonner";
+import CartCryptoPaymentDialog from "./CartCryptoPaymentDialog";
+
+type CheckoutMethod = "balance" | PaymentMethodCode;
 
 interface FormField {
   id: string;
