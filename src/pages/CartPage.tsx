@@ -106,8 +106,24 @@ const CartPage = () => {
 
   const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
   const balance = user?.balance_eur ?? 0;
-  const canAfford = balance >= total;
+  const balanceCanAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
+
+  // Available payment methods: balance (if affordable) + admin-enabled methods
+  const availableMethods: { code: CheckoutMethod; label: string; icon: typeof Wallet; hint?: string }[] = [];
+  if (balanceCanAfford) availableMethods.push({ code: "balance", label: "Mon solde", icon: Wallet, hint: `${balance.toFixed(2)} € disponibles` });
+  if (isEnabled("btc")) availableMethods.push({ code: "btc", label: "Bitcoin (BTC)", icon: Bitcoin });
+  if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
+  if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
+  if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
+
+  useEffect(() => {
+    if (!selectedPaymentMethod && availableMethods.length > 0) {
+      setSelectedPaymentMethod(availableMethods[0].code);
+    } else if (selectedPaymentMethod && !availableMethods.some(m => m.code === selectedPaymentMethod)) {
+      setSelectedPaymentMethod(availableMethods[0]?.code ?? null);
+    }
+  }, [availableMethods.map(m => m.code).join(","), selectedPaymentMethod]);
 
   const currentFormFields: FormField[] = selectedShippingMethod?.form_fields && Array.isArray(selectedShippingMethod.form_fields)
     ? selectedShippingMethod.form_fields
