@@ -257,6 +257,10 @@ Deno.serve(async (req) => {
               const eurReceived = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
 
               if (invoice.pending_order_id) {
+                const expectedFullWei = BigInt(Math.round(parseFloat(invoice.eth_amount) * 1e18));
+                if (valueWei < expectedFullWei) {
+                  return jsonRes({ success: true, status: "underpaid", confirmations });
+                }
                 await supabase.from("orders").update({ status: "payee" }).eq("id", invoice.pending_order_id);
                 await supabase.from("eth_invoices").update({
                   status: "confirmed", txid: tx.hash, confirmations,
