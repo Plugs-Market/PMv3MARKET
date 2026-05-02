@@ -445,11 +445,48 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Solde</span>
-                  <span className={`font-semibold ${canAfford ? "text-foreground" : "text-destructive"}`}>
+                  <span className={`font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
                     {Number(balance).toFixed(2)} €
                   </span>
                 </div>
-                {!canAfford && <p className="text-[10px] text-destructive">Solde insuffisant</p>}
+              </div>
+
+              {/* Payment method selector */}
+              <div className="p-3 rounded-xl bg-card border border-border space-y-2">
+                <div className="flex items-center gap-2">
+                  <CreditCard size={14} className="text-primary" />
+                  <span className="text-xs font-semibold text-foreground">Mode de paiement</span>
+                </div>
+                {pmLoading ? (
+                  <div className="flex items-center justify-center py-2">
+                    <Loader2 size={14} className="animate-spin text-muted-foreground" />
+                  </div>
+                ) : availableMethods.length === 0 ? (
+                  <p className="text-xs text-destructive">Aucun mode de paiement disponible</p>
+                ) : (
+                  <RadioGroup
+                    value={selectedPaymentMethod || ""}
+                    onValueChange={(v) => setSelectedPaymentMethod(v as CheckoutMethod)}
+                    className="space-y-1.5"
+                  >
+                    {availableMethods.map((m) => {
+                      const Icon = m.icon;
+                      return (
+                        <label
+                          key={m.code}
+                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all text-xs ${
+                            selectedPaymentMethod === m.code ? "border-primary bg-primary/5" : "border-border"
+                          }`}
+                        >
+                          <RadioGroupItem value={m.code} />
+                          <Icon size={14} className="text-primary" />
+                          <span className="font-medium text-foreground flex-1">{m.label}</span>
+                          {m.hint && <span className="text-[10px] text-muted-foreground">{m.hint}</span>}
+                        </label>
+                      );
+                    })}
+                  </RadioGroup>
+                )}
               </div>
             </div>
           )}
@@ -461,7 +498,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
             <Button
               className="w-full gap-2"
               size="lg"
-              disabled={!canAfford || checkingOut || needsShipping || needsFormData}
+              disabled={!selectedPaymentMethod || checkingOut || needsShipping || needsFormData || availableMethods.length === 0}
               onClick={handleCheckout}
             >
               {checkingOut ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
@@ -470,6 +507,21 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
           </div>
         )}
       </SheetContent>
+
+      {cryptoDialog && (
+        <CartCryptoPaymentDialog
+          open={cryptoDialog.open}
+          onOpenChange={(v) => {
+            if (!v) {
+              setCryptoDialog(null);
+              onOpenChange(false);
+            }
+          }}
+          method={cryptoDialog.method}
+          orderId={cryptoDialog.orderId}
+          amountEur={cryptoDialog.amount}
+        />
+      )}
     </Sheet>
   );
 };
