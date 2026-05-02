@@ -246,7 +246,13 @@ Deno.serve(async (req) => {
               const eurReceived = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
 
               if (invoice.pending_order_id) {
-                // CART CHECKOUT FLOW: mark order as paid, do NOT credit balance
+                // CART CHECKOUT FLOW: require FULL payment (no tolerance) and verify
+                // it covers the invoice amount in EUR using the rate at invoice creation.
+                const expectedFullSats = Math.round(parseFloat(invoice.btc_amount) * 1e8);
+                if (receivedSats < expectedFullSats) {
+                  return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
+                }
+
                 await supabase.from("orders")
                   .update({ status: "payee" })
                   .eq("id", invoice.pending_order_id);
