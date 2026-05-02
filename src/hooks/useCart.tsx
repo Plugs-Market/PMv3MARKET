@@ -14,6 +14,7 @@ export interface CartItem {
   product_image: string | null;
   product_type: string;
   selected_product_type: string | null;
+  category_ids?: string[];
 }
 
 interface CartContextType {
