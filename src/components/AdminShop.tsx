@@ -329,6 +329,60 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
           </div>
         ))}
       </div>
+
+      {/* Shipping Methods Dialog */}
+      <Dialog open={!!shippingDialogCat} onOpenChange={(open) => { if (!open) setShippingDialogCat(null); }}>
+        <DialogContent className="sm:max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Modes d'envoi — {shippingDialogCat?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Sélectionnez les modes d'envoi proposés pour les produits postaux de ce menu. Si rien n'est coché, tous les modes actifs sont proposés.
+            </p>
+            {allShippingMethods.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-6">Aucun mode d'envoi actif. Créez-en dans Shipping.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {allShippingMethods.map((sm) => {
+                  const checked = shippingDialogCat?.selected.includes(sm.id) ?? false;
+                  return (
+                    <label key={sm.id} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50 border border-border cursor-pointer hover:border-primary transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          setShippingDialogCat((prev) => {
+                            if (!prev) return prev;
+                            const next = e.target.checked
+                              ? [...prev.selected, sm.id]
+                              : prev.selected.filter((id) => id !== sm.id);
+                            return { ...prev, selected: next };
+                          });
+                        }}
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-foreground truncate">{sm.title}</div>
+                        <div className="text-xs text-muted-foreground">{sm.price.toFixed(2)} €</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShippingDialogCat(null)}>Annuler</Button>
+            <Button onClick={() => {
+              if (shippingDialogCat) {
+                onSetShipping(shippingDialogCat.id, shippingDialogCat.selected);
+                setShippingDialogCat(null);
+              }
+            }}>Enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
