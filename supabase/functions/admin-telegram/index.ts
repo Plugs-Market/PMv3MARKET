@@ -857,7 +857,10 @@ Deno.serve(async (req) => {
       const mediaFiles = incomingMedia.slice(0, 9);
 
       // Upload each media to Storage and classify as photo/video.
-      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string };
+      // For videos, also keep the original File so we can send them as multipart upload to
+      // Telegram (sendVideo by URL is unreliable: Telegram has strict size/timeout limits
+      // when downloading from a public URL, and often the video never reaches users).
+      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string; file?: File };
       const mediaItems: MediaItem[] = [];
       for (const file of mediaFiles) {
         const ext = (file.name.split(".").pop() || "bin").toLowerCase();
@@ -868,7 +871,7 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
-        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl });
+        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl, file: isVideo ? file : undefined });
       }
 
       // Build inline keyboard — boutons groupés par `row` (compat: si pas de row -> 1 par ligne)
@@ -934,6 +937,47 @@ Deno.serve(async (req) => {
 
       const refOf = (m: MediaItem) => m.file_id || m.url;
 
+      // Helper: send a single media to a chat. Uses multipart upload for videos (more reliable),
+      // and JSON URL for photos. Returns the parsed Telegram response.
+      const sendSingleMedia = async (
+        chatId: number,
+        m: MediaItem,
+        caption: string | null,
+        markup: any,
+      ) => {
+        const endpoint = m.type === "video" ? "sendVideo" : "sendPhoto";
+        // Prefer multipart upload for videos (URL-based sendVideo is unreliable).
+        if (m.type === "video" && !m.file_id && m.file instanceof File) {
+          const fd = new FormData();
+          fd.append("chat_id", String(chatId));
+          if (caption) {
+            fd.append("caption", caption);
+            fd.append("parse_mode", "HTML");
+          }
+          if (markup) fd.append("reply_markup", JSON.stringify(markup));
+          fd.append("supports_streaming", "true");
+          fd.append("video", m.file, m.file.name);
+          const r = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, {
+            method: "POST",
+            body: fd,
+          });
+          return await r.json();
+        }
+        // Photos (or video with cached file_id): JSON payload.
+        const payload: any = {
+          chat_id: chatId,
+          ...(caption ? { caption, parse_mode: "HTML" } : {}),
+          ...(markup ? { reply_markup: markup } : {}),
+        };
+        payload[m.type] = refOf(m);
+        const r = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return await r.json();
+      };
+
       for (const u of (users || [])) {
         try {
           if (mediaItems.length === 0) {
@@ -954,30 +998,20 @@ Deno.serve(async (req) => {
           } else if (mediaItems.length === 1) {
             // Single media: caption + buttons in same message
             const m = mediaItems[0];
-            const endpoint = m.type === "video" ? "sendVideo" : "sendPhoto";
-            const payload: any = {
-              chat_id: u.chat_id,
-              caption: broadcastText.trim(),
-              parse_mode: "HTML",
-              ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
-            };
-            payload[m.type] = refOf(m);
-            const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-            });
-            const tgResult = await tgRes.json();
+            const tgResult = await sendSingleMedia(u.chat_id, m, broadcastText.trim(), replyMarkup);
             if (tgResult.ok) {
               sent++;
               if (tgResult.result) captureFileIds([tgResult.result]);
             } else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
           } else {
-            // Media group (2-9). Caption goes on the first item. Buttons not supported by sendMediaGroup —
-            // send them in a follow-up text message if present.
+            // Multi media. Strategy:
+            //  - If buttons: send the media album WITHOUT caption, then send a final
+            //    sendMessage with the text + buttons together (no orphan emoji).
+            //  - If no buttons: keep caption on the first media item.
+            const includeCaptionInAlbum = !replyMarkup;
             const mediaPayload = mediaItems.map((m, idx) => {
               const item: any = { type: m.type, media: refOf(m) };
-              if (idx === 0) {
+              if (includeCaptionInAlbum && idx === 0) {
                 item.caption = broadcastText.trim();
                 item.parse_mode = "HTML";
               }
@@ -993,13 +1027,14 @@ Deno.serve(async (req) => {
               sent++;
               if (Array.isArray(tgResult.result)) captureFileIds(tgResult.result);
               if (replyMarkup) {
-                // Follow-up message just to deliver buttons (Telegram limitation)
+                // Final message: full text + buttons attached together.
                 await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     chat_id: u.chat_id,
-                    text: "⬆️",
+                    text: broadcastText.trim(),
+                    parse_mode: "HTML",
                     reply_markup: replyMarkup,
                   }),
                 });
