@@ -170,15 +170,11 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
 
   const handleCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
-    if (!user || !canAfford || items.length === 0) return;
-    if (needsShipping) {
-      toast.error("Veuillez sélectionner un mode de livraison");
-      return;
-    }
-    if (needsFormData) {
-      toast.error("Veuillez remplir les informations de livraison");
-      return;
-    }
+    if (!user || items.length === 0 || !selectedPaymentMethod) return;
+    if (selectedPaymentMethod === "balance" && !balanceCanAfford) return;
+    if (needsShipping) { toast.error("Veuillez sélectionner un mode de livraison"); return; }
+    if (needsFormData) { toast.error("Veuillez remplir les informations de livraison"); return; }
+
     setCheckingOut(true);
     checkoutDone.current = true;
     try {
@@ -192,10 +188,8 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         body: {
           action: "checkout",
           token,
-          ...(hasPostalProducts && selectedShipping ? {
-            shipping_method_id: selectedShipping,
-            shipping_info: shippingInfo,
-          } : {}),
+          payment_method: selectedPaymentMethod,
+          ...(hasPostalProducts && selectedShipping ? { shipping_method_id: selectedShipping, shipping_info: shippingInfo } : {}),
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
       });
@@ -204,24 +198,40 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         checkoutDone.current = false;
         return;
       }
-      toast.success("Commande validée ! 🎉");
-      const stored = localStorage.getItem("plugs_market_user");
-      if (stored) {
-        try {
-          const u = JSON.parse(stored);
-          u.balance_eur = data.new_balance;
-          localStorage.setItem("plugs_market_user", JSON.stringify(u));
-          window.dispatchEvent(new Event("focus"));
-        } catch {}
+
+      const method = data.payment_method as CheckoutMethod;
+
+      if (method === "balance") {
+        toast.success("Commande validée ! 🎉");
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          try {
+            const u = JSON.parse(stored);
+            u.balance_eur = data.new_balance;
+            localStorage.setItem("plugs_market_user", JSON.stringify(u));
+            window.dispatchEvent(new Event("focus"));
+          } catch {}
+        }
+        refreshCart();
+        onOpenChange(false);
+        navigate("/?tab=contact&orders=1", { replace: true });
+      } else if (method === "pcs") {
+        toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
+        refreshCart();
+        onOpenChange(false);
+        navigate("/?tab=contact&orders=1", { replace: true });
+      } else {
+        // Crypto: open payment dialog
+        refreshCart();
+        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
       }
-      refreshCart();
-      onOpenChange(false);
-      navigate("/?tab=contact&orders=1", { replace: true });
     } catch {
       toast.error("Erreur de connexion");
       checkoutDone.current = false;
     } finally {
       setCheckingOut(false);
+      // allow re-checkout if crypto dialog flow
+      setTimeout(() => { checkoutDone.current = false; }, 1000);
     }
   };
 
