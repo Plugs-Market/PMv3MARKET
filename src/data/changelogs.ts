@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.41.0",
+    date: "2026-05-02",
+    title: "Reprise du paiement crypto depuis Mes Commandes",
+    changes: [
+      "▶️ Bouton « Reprendre le paiement » sur les commandes en attente (BTC/LTC/ETH) dans Mes Commandes",
+      "♻️ Réutilisation automatique de la facture crypto active si encore valide (même adresse, même montant)",
+      "⏰ Régénération automatique d'une nouvelle facture si la précédente a expiré",
+      "🛡️ Sécurité : validation côté serveur que la commande appartient bien à l'utilisateur et est en attente",
+    ],
+    files: {
+      modified: [
+        "src/components/UserOrders.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.40.0",
     date: "2026-05-02",
     title: "Paiement direct du panier (Solde / BTC / LTC / ETH / PCS)",
