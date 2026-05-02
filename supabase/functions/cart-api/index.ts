@@ -649,7 +649,7 @@ Deno.serve(async (req) => {
     if (action === "my_orders") {
       const { data: orders, error: ordersErr } = await supabase
         .from("orders")
-        .select("id, total, status, created_at")
+        .select("id, total, status, created_at, payment_method")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
