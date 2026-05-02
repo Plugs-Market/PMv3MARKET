@@ -340,9 +340,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    // CHECKOUT - Buy cart with EUR balance
+    // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
     if (action === "checkout") {
-      // Get cart items
+      const chosenMethod = (payment_method || "balance") as string;
+      const validMethods = ["balance", "btc", "ltc", "eth", "pcs"];
+      if (!validMethods.includes(chosenMethod)) {
+        return new Response(JSON.stringify({ success: false, error: "Méthode de paiement invalide" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      if (chosenMethod !== "balance") {
+        const { data: pm } = await supabase
+          .from("payment_methods")
+          .select("is_enabled")
+          .eq("code", chosenMethod)
+          .maybeSingle();
+        if (!pm?.is_enabled) {
+          return new Response(JSON.stringify({ success: false, error: "Mode de paiement désactivé" }), {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
         .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
@@ -355,13 +376,12 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Check if any product is postal type — prefer per-item selected type when defined
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
       if (productIds.length > 0) {
         const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
         for (const p of products || []) {
-          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; } 
+          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; }
           catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
         }
       }
@@ -397,7 +417,6 @@ Deno.serve(async (req) => {
         shippingCost = Number(sm.price);
         shippingMethodTitle = sm.title;
 
-        // Validate required form fields
         const formFields = Array.isArray(sm.form_fields) ? sm.form_fields : [];
         const requiredFields = formFields.filter((f: any) => f.required);
         if (requiredFields.length > 0) {
@@ -418,7 +437,6 @@ Deno.serve(async (req) => {
 
       const itemsTotal = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
 
-      // Apply coupon discount
       let discount = 0;
       let appliedCoupon: any = null;
       if (coupon_code?.trim()) {
@@ -429,7 +447,6 @@ Deno.serve(async (req) => {
           .eq("is_active", true)
           .maybeSingle();
         if (coupon) {
-          // Check single use
           let canUse = true;
           if (coupon.usage_limit === "single") {
             const { data: used } = await supabase
@@ -460,40 +477,42 @@ Deno.serve(async (req) => {
 
       const total = Math.max(0, itemsTotal + shippingCost - discount);
 
-      // Check balance
-      const { data: userData } = await supabase
-        .from("app_users")
-        .select("balance_eur")
-        .eq("id", user.id)
-        .single();
+      let newBalance: number | null = null;
+      if (chosenMethod === "balance") {
+        const { data: userData } = await supabase
+          .from("app_users")
+          .select("balance_eur")
+          .eq("id", user.id)
+          .single();
 
-      if (!userData || Number(userData.balance_eur) < total) {
-        return new Response(JSON.stringify({ success: false, error: "Solde insuffisant" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        if (!userData || Number(userData.balance_eur) < total) {
+          return new Response(JSON.stringify({ success: false, error: "Solde insuffisant" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+
+        newBalance = Number(userData.balance_eur) - total;
+        const { error: balErr } = await supabase
+          .from("app_users")
+          .update({ balance_eur: newBalance })
+          .eq("id", user.id);
+        if (balErr) throw balErr;
       }
 
-      // Deduct balance
-      const newBalance = Number(userData.balance_eur) - total;
-      const { error: balErr } = await supabase
-        .from("app_users")
-        .update({ balance_eur: newBalance })
-        .eq("id", user.id);
-      if (balErr) throw balErr;
+      const orderStatus = chosenMethod === "balance" ? "payee" : "en_attente";
 
-      // Create order
       const { data: order, error: orderErr } = await supabase
         .from("orders")
         .insert({
           user_id: user.id,
           total,
-          status: "payee",
+          status: orderStatus,
+          payment_method: chosenMethod,
         })
         .select("id")
         .single();
       if (orderErr) throw orderErr;
 
-      // Store encrypted shipping fields
       if (hasPostal && shipping_info && typeof shipping_info === "object") {
         const shippingFields = [];
         for (const [label, value] of Object.entries(shipping_info)) {
@@ -511,7 +530,6 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Create order items
       const orderItems = await Promise.all(cartItems.map(async (item: any) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
@@ -525,7 +543,6 @@ Deno.serve(async (req) => {
         };
       }));
 
-      // Add shipping as an order item if applicable
       if (shippingCost > 0) {
         orderItems.push({
           order_id: order.id,
@@ -537,7 +554,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Add discount as negative order item if applicable
       if (discount > 0 && appliedCoupon) {
         orderItems.push({
           order_id: order.id,
@@ -552,8 +568,8 @@ Deno.serve(async (req) => {
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
 
-      // Track coupon usage
-      if (appliedCoupon) {
+      // Track coupon use only when payment is final (balance). For crypto/PCS, tracked at confirmation.
+      if (appliedCoupon && chosenMethod === "balance") {
         await supabase.from("coupon_uses").insert({
           coupon_id: appliedCoupon.id,
           user_id: user.id,
@@ -564,10 +580,28 @@ Deno.serve(async (req) => {
         }).eq("id", appliedCoupon.id);
       }
 
-      // Clear cart
+      // For PCS: create support ticket with instructions
+      if (chosenMethod === "pcs") {
+        const { data: ticket, error: ticketErr } = await supabase
+          .from("support_tickets")
+          .insert({ order_id: order.id, user_id: user.id })
+          .select("id")
+          .single();
+        if (ticketErr) throw ticketErr;
+
+        const systemMsg = `📸 Paiement PCS de la commande — ${total.toFixed(2)}€\n\n⚠️ Veuillez envoyer vos codes/tickets PCS en PHOTO et/ou en TEXTE dans ce chat.\n\nUn administrateur vérifiera vos codes puis validera votre commande.`;
+        const encrypted = await encryptAES(systemMsg);
+        await supabase.from("ticket_messages").insert({
+          ticket_id: ticket.id,
+          sender_id: user.id,
+          sender_type: "admin",
+          encrypted_content: encrypted,
+        });
+      }
+
+      // Clear cart in all cases (the order is now the source of truth)
       await supabase.from("cart_items").delete().eq("user_id", user.id);
 
-      // Notify admin via Telegram (fire-and-forget)
       notifyAdmin(
         supabase,
         "order_created",
@@ -578,27 +612,35 @@ Deno.serve(async (req) => {
           items_count: cartItems.length,
         },
         {
-          text: "📦 Voir la commande",
+          text: chosenMethod === "balance" ? "📦 Voir la commande" : "⏳ Commande en attente",
           url: `https://v2.plugs-market.fr/?admin=orders&order=${order.id}`,
         },
       );
 
-      // Fire webhook event (non-blocking)
-      try {
-        const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-        fetch(`${supabaseUrl}/functions/v1/plugin-api`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
-          body: JSON.stringify({
-            action: "fire_event",
-            event_name: "order.created",
-            payload: { order_id: order.id, user_id: user.id, username: user.username, total, items_count: cartItems.length },
-          }),
-        }).catch(() => {});
-      } catch {}
+      if (chosenMethod === "balance") {
+        try {
+          const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+          const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          fetch(`${supabaseUrl}/functions/v1/plugin-api`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
+            body: JSON.stringify({
+              action: "fire_event",
+              event_name: "order.created",
+              payload: { order_id: order.id, user_id: user.id, username: user.username, total, items_count: cartItems.length },
+            }),
+          }).catch(() => {});
+        } catch {}
+      }
 
-      return new Response(JSON.stringify({ success: true, order_id: order.id, new_balance: newBalance }), {
+      return new Response(JSON.stringify({
+        success: true,
+        order_id: order.id,
+        order_total: total,
+        new_balance: newBalance,
+        payment_method: chosenMethod,
+        coupon_id: appliedCoupon?.id || null,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
