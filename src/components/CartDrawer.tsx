@@ -72,16 +72,53 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
     }
     const fetchShipping = async () => {
       setLoadingShipping(true);
-      const { data } = await supabase
-        .from("shipping_methods")
-        .select("id, title, description, price, delivery_time, form_fields")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true });
-      setShippingMethods((data as unknown as ShippingMethod[]) || []);
+      const postalCatIds = Array.from(new Set(
+        items
+          .filter((it) => {
+            const eff = it.selected_product_type || (it.product_type || "").split(",").map(s => s.trim())[0];
+            return eff === "ENVOIE POSTAL";
+          })
+          .flatMap((it) => it.category_ids || [])
+      ));
+
+      const [{ data: methods }, csmRes] = await Promise.all([
+        supabase
+          .from("shipping_methods")
+          .select("id, title, description, price, delivery_time, form_fields")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        postalCatIds.length > 0
+          ? supabase
+              .from("category_shipping_methods")
+              .select("category_id, shipping_method_id")
+              .in("category_id", postalCatIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+
+      let allowedIntersect: Set<string> | null = null;
+      if (postalCatIds.length > 0) {
+        const byCat: Record<string, Set<string>> = {};
+        for (const r of (csmRes.data || []) as any[]) {
+          if (!byCat[r.category_id]) byCat[r.category_id] = new Set();
+          byCat[r.category_id].add(r.shipping_method_id);
+        }
+        for (const cid of postalCatIds) {
+          const set = byCat[cid];
+          if (!set || set.size === 0) continue;
+          allowedIntersect = allowedIntersect
+            ? new Set([...allowedIntersect].filter((id) => set.has(id)))
+            : new Set(set);
+        }
+      }
+
+      const filtered = allowedIntersect
+        ? ((methods || []) as unknown as ShippingMethod[]).filter((m) => allowedIntersect!.has(m.id))
+        : ((methods || []) as unknown as ShippingMethod[]);
+      setShippingMethods(filtered);
       setLoadingShipping(false);
     };
     fetchShipping();
-  }, [hasPostalProducts]);
+  }, [hasPostalProducts, items]);
 
   useEffect(() => {
     setFormValues({});
