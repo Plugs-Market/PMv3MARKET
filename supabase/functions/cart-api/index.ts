@@ -125,16 +125,19 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
-      // Enrich with product names
+      // Enrich with product names + categories
       const productIds = [...new Set((items || []).map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
+      let productCatsMap: Record<string, string[]> = {};
       if (productIds.length > 0) {
-        const { data: products } = await supabase
-          .from("products")
-          .select("id, name, image_url, product_type")
-          .in("id", productIds);
-        for (const p of products || []) {
-          productsMap[p.id] = p;
+        const [{ data: products }, { data: pcs }] = await Promise.all([
+          supabase.from("products").select("id, name, image_url, product_type").in("id", productIds),
+          supabase.from("product_categories").select("product_id, category_id").in("product_id", productIds),
+        ]);
+        for (const p of products || []) productsMap[p.id] = p;
+        for (const pc of pcs || []) {
+          if (!productCatsMap[pc.product_id]) productCatsMap[pc.product_id] = [];
+          productCatsMap[pc.product_id].push(pc.category_id);
         }
       }
 
@@ -158,6 +161,7 @@ Deno.serve(async (req) => {
             product_image: product?.image_url || null,
             product_type: product?.product_type || "MEET-UP",
             selected_product_type: item.selected_product_type || null,
+            category_ids: productCatsMap[item.product_id] || [],
           };
         })
       );
