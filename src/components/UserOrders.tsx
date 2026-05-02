@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
-import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
+import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 
 interface OrderItem {
   id: string;
