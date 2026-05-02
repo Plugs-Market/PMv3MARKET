@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.43.0",
+    date: "2026-05-02",
+    title: "Modes d'envoi par menu : assignation admin + filtrage panier",
+    changes: [
+      "🚚 Réintroduction du bouton « Modes d'envoi » sur chaque menu dans Admin > Boutique > Menus (icône camion)",
+      "✅ Sélection multi-modes par menu via dialog (cases à cocher) — vide = tous les modes actifs disponibles",
+      "🛒 Au paiement du panier (CartPage + CartDrawer), seuls les modes d'envoi autorisés par l'intersection des menus des produits postaux sont proposés",
+      "🛡️ Validation côté serveur (cart-api/checkout) : refus si le mode d'envoi choisi n'est pas assigné à toutes les catégories postales du panier",
+      "🔗 get_cart enrichi avec category_ids pour permettre le filtrage côté client",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminShop.tsx",
+        "src/components/CartDrawer.tsx",
+        "src/pages/CartPage.tsx",
+        "src/hooks/useCart.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/cart-api/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.42.0",
     date: "2026-05-02",
     title: "Annonces Telegram : vidéos fiables + boutons collés au message",
