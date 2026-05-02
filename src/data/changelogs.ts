@@ -19,6 +19,37 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.40.0",
+    date: "2026-05-02",
+    title: "Paiement direct du panier (Solde / BTC / LTC / ETH / PCS)",
+    changes: [
+      "💳 Choix du moyen de paiement à la validation du panier — plus besoin de recharger le wallet au préalable",
+      "👛 Le solde wallet n'est proposé que s'il est suffisant pour couvrir la commande",
+      "🔁 Filtrage dynamique des moyens de paiement selon ceux activés dans le panel admin",
+      "🪙 Génération d'une adresse crypto unique par commande (pas de conflit entre utilisateurs simultanés)",
+      "🎫 Paiement PCS : création automatique d'un ticket support avec instructions",
+      "✅ Validation auto de la commande à la confirmation blockchain (pas de double mouvement sur le solde)",
+      "🔒 SÉCURITÉ : montant facturé verrouillé côté serveur depuis orders.total (impossible de manipuler amount_eur côté client)",
+      "🔒 SÉCURITÉ : refus du sous-paiement pour les commandes — l'ordre n'est marqué payé qu'au paiement intégral",
+      "🔒 SÉCURITÉ : une seule facture active par commande (anti-doublon)",
+      "🔒 SÉCURITÉ : vérification que la commande appartient bien à l'utilisateur et est en attente",
+    ],
+    files: {
+      created: [
+        "src/components/CartCryptoPaymentDialog.tsx",
+        "supabase/migrations/20260502101913_56625510-16b4-464b-bc9d-71e07575bfe8.sql",
+      ],
+      modified: [
+        "src/components/CartDrawer.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.39.4",
     date: "2026-05-01",
     title: "Suppression complète du grade Demo Admin",
