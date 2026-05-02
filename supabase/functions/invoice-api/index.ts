@@ -107,13 +107,11 @@ Deno.serve(async (req) => {
       const { data: pm } = await supabase.from("payment_methods").select("is_enabled").eq("code", "btc").maybeSingle();
       if (!pm?.is_enabled) return jsonRes({ success: false, error: "Mode de paiement BTC désactivé" }, 403);
 
-      const amount_eur = parseFloat(body.amount_eur);
-      if (!amount_eur || amount_eur < 1 || amount_eur > 10000) {
-        return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
-      }
-
       // Optional: link this invoice to a pending order (cart checkout)
+      // SECURITY: when a pending_order_id is provided, derive amount_eur from the order
+      // total stored server-side, never trust client-provided amount.
       const pendingOrderId = body.pending_order_id || null;
+      let amount_eur: number;
       if (pendingOrderId) {
         const { data: ord } = await supabase
           .from("orders")
@@ -123,6 +121,22 @@ Deno.serve(async (req) => {
         if (!ord || ord.user_id !== user.id || ord.status !== "en_attente") {
           return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
         }
+        amount_eur = Number(ord.total);
+        // Reject if an invoice already exists for this order (avoid duplicate addresses)
+        const { data: existing } = await supabase
+          .from("invoices")
+          .select("id")
+          .eq("pending_order_id", pendingOrderId)
+          .in("status", ["pending", "confirmed"])
+          .maybeSingle();
+        if (existing) {
+          return jsonRes({ success: false, error: "Une facture existe déjà pour cette commande" }, 400);
+        }
+      } else {
+        amount_eur = parseFloat(body.amount_eur);
+      }
+      if (!amount_eur || amount_eur < 1 || amount_eur > 10000) {
+        return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
       }
 
       // Check wallet exists
@@ -232,7 +246,13 @@ Deno.serve(async (req) => {
               const eurReceived = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
 
               if (invoice.pending_order_id) {
-                // CART CHECKOUT FLOW: mark order as paid, do NOT credit balance
+                // CART CHECKOUT FLOW: require FULL payment (no tolerance) and verify
+                // it covers the invoice amount in EUR using the rate at invoice creation.
+                const expectedFullSats = Math.round(parseFloat(invoice.btc_amount) * 1e8);
+                if (receivedSats < expectedFullSats) {
+                  return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
+                }
+
                 await supabase.from("orders")
                   .update({ status: "payee" })
                   .eq("id", invoice.pending_order_id);
