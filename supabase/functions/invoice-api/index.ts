@@ -112,6 +112,19 @@ Deno.serve(async (req) => {
         return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
       }
 
+      // Optional: link this invoice to a pending order (cart checkout)
+      const pendingOrderId = body.pending_order_id || null;
+      if (pendingOrderId) {
+        const { data: ord } = await supabase
+          .from("orders")
+          .select("id, user_id, status, total")
+          .eq("id", pendingOrderId)
+          .maybeSingle();
+        if (!ord || ord.user_id !== user.id || ord.status !== "en_attente") {
+          return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
+        }
+      }
+
       // Check wallet exists
       const { data: wallet } = await supabase.from("bitcoin_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet configuré" });
@@ -136,6 +149,7 @@ Deno.serve(async (req) => {
         btc_address: btcAddress,
         derivation_index: derivIndex,
         status: "pending",
+        pending_order_id: pendingOrderId,
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       }).select().single();
 
@@ -151,6 +165,7 @@ Deno.serve(async (req) => {
           btc_eur_rate: btcEurRate,
           expires_at: invoice.expires_at,
           status: "pending",
+          pending_order_id: pendingOrderId,
         },
       });
     }
@@ -214,33 +229,52 @@ Deno.serve(async (req) => {
               // Get current BTC/EUR rate for crediting
               const btcEurRate = await getBtcEurRate();
               const actualBtcReceived = receivedSats / 1e8;
-              const eurToCredit = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
+              const eurReceived = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
 
-              // Credit user balance
-              const newBalance = user.balance_eur + eurToCredit;
+              if (invoice.pending_order_id) {
+                // CART CHECKOUT FLOW: mark order as paid, do NOT credit balance
+                await supabase.from("orders")
+                  .update({ status: "payee" })
+                  .eq("id", invoice.pending_order_id);
+
+                await supabase.from("invoices").update({
+                  status: "confirmed",
+                  txid: tx.txid,
+                  confirmations,
+                  confirmed_at: new Date().toISOString(),
+                  amount_eur: eurReceived,
+                }).eq("id", invoice.id);
+
+                notifyUser(supabase, user.id, "order_paid" as any, {
+                  amount: eurReceived.toFixed(2),
+                  order_id: invoice.pending_order_id,
+                });
+
+                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
+              }
+
+              // RECHARGE FLOW: credit balance
+              const newBalance = user.balance_eur + eurReceived;
               await supabase.from("app_users").update({
                 balance_eur: newBalance,
               }).eq("id", user.id);
 
-              // Update invoice
               await supabase.from("invoices").update({
                 status: "confirmed",
                 txid: tx.txid,
                 confirmations,
                 confirmed_at: new Date().toISOString(),
-                amount_eur: eurToCredit, // actual EUR credited
+                amount_eur: eurReceived,
               }).eq("id", invoice.id);
 
-              // Notify user via Telegram (fire-and-forget)
               notifyUser(supabase, user.id, "wallet_credited", {
-                amount: eurToCredit.toFixed(2),
+                amount: eurReceived.toFixed(2),
                 new_balance: newBalance.toFixed(2),
               });
 
-              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurToCredit });
+              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived });
             }
 
-            // TX found but not enough confirmations
             await supabase.from("invoices").update({ txid: tx.txid, confirmations }).eq("id", invoice.id);
             return jsonRes({ success: true, status: "detected", confirmations, txid: tx.txid });
           }

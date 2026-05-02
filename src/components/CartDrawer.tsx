@@ -4,14 +4,18 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ShoppingCart, Trash2, Plus, Minus, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check } from "lucide-react";
+import { ShoppingCart, Trash2, Plus, Minus, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check, Wallet, Bitcoin } from "lucide-react";
 import { toast } from "sonner";
+import CartCryptoPaymentDialog from "./CartCryptoPaymentDialog";
+
+type CheckoutMethod = "balance" | PaymentMethodCode;
 
 interface FormField {
   id: string;
@@ -39,6 +43,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
+  const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const [checkingOut, setCheckingOut] = useState(false);
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
@@ -46,6 +51,8 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
+  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth"; orderId: string; amount: number } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
     discount_value: number; scope: string; product_ids: string[];
@@ -102,8 +109,25 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
 
   const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
   const balance = user?.balance_eur ?? 0;
-  const canAfford = balance >= total;
+  const balanceCanAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
+
+  // Available payment methods: balance (if affordable) + admin-enabled methods
+  const availableMethods: { code: CheckoutMethod; label: string; icon: typeof Wallet; hint?: string }[] = [];
+  if (balanceCanAfford) availableMethods.push({ code: "balance", label: "Mon solde", icon: Wallet, hint: `${balance.toFixed(2)} € disponibles` });
+  if (isEnabled("btc")) availableMethods.push({ code: "btc", label: "Bitcoin (BTC)", icon: Bitcoin });
+  if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
+  if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
+  if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
+
+  // Auto-select first available if none selected
+  useEffect(() => {
+    if (!selectedPaymentMethod && availableMethods.length > 0) {
+      setSelectedPaymentMethod(availableMethods[0].code);
+    } else if (selectedPaymentMethod && !availableMethods.some(m => m.code === selectedPaymentMethod)) {
+      setSelectedPaymentMethod(availableMethods[0]?.code ?? null);
+    }
+  }, [availableMethods.map(m => m.code).join(","), selectedPaymentMethod]);
 
   const currentFormFields: FormField[] = selectedShippingMethod?.form_fields && Array.isArray(selectedShippingMethod.form_fields)
     ? selectedShippingMethod.form_fields
@@ -146,15 +170,11 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
 
   const handleCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
-    if (!user || !canAfford || items.length === 0) return;
-    if (needsShipping) {
-      toast.error("Veuillez sélectionner un mode de livraison");
-      return;
-    }
-    if (needsFormData) {
-      toast.error("Veuillez remplir les informations de livraison");
-      return;
-    }
+    if (!user || items.length === 0 || !selectedPaymentMethod) return;
+    if (selectedPaymentMethod === "balance" && !balanceCanAfford) return;
+    if (needsShipping) { toast.error("Veuillez sélectionner un mode de livraison"); return; }
+    if (needsFormData) { toast.error("Veuillez remplir les informations de livraison"); return; }
+
     setCheckingOut(true);
     checkoutDone.current = true;
     try {
@@ -168,10 +188,8 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         body: {
           action: "checkout",
           token,
-          ...(hasPostalProducts && selectedShipping ? {
-            shipping_method_id: selectedShipping,
-            shipping_info: shippingInfo,
-          } : {}),
+          payment_method: selectedPaymentMethod,
+          ...(hasPostalProducts && selectedShipping ? { shipping_method_id: selectedShipping, shipping_info: shippingInfo } : {}),
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
       });
@@ -180,24 +198,40 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         checkoutDone.current = false;
         return;
       }
-      toast.success("Commande validée ! 🎉");
-      const stored = localStorage.getItem("plugs_market_user");
-      if (stored) {
-        try {
-          const u = JSON.parse(stored);
-          u.balance_eur = data.new_balance;
-          localStorage.setItem("plugs_market_user", JSON.stringify(u));
-          window.dispatchEvent(new Event("focus"));
-        } catch {}
+
+      const method = data.payment_method as CheckoutMethod;
+
+      if (method === "balance") {
+        toast.success("Commande validée ! 🎉");
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          try {
+            const u = JSON.parse(stored);
+            u.balance_eur = data.new_balance;
+            localStorage.setItem("plugs_market_user", JSON.stringify(u));
+            window.dispatchEvent(new Event("focus"));
+          } catch {}
+        }
+        refreshCart();
+        onOpenChange(false);
+        navigate("/?tab=contact&orders=1", { replace: true });
+      } else if (method === "pcs") {
+        toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
+        refreshCart();
+        onOpenChange(false);
+        navigate("/?tab=contact&orders=1", { replace: true });
+      } else {
+        // Crypto: open payment dialog
+        refreshCart();
+        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
       }
-      refreshCart();
-      onOpenChange(false);
-      navigate("/?tab=contact&orders=1", { replace: true });
     } catch {
       toast.error("Erreur de connexion");
       checkoutDone.current = false;
     } finally {
       setCheckingOut(false);
+      // allow re-checkout if crypto dialog flow
+      setTimeout(() => { checkoutDone.current = false; }, 1000);
     }
   };
 
@@ -411,11 +445,48 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Solde</span>
-                  <span className={`font-semibold ${canAfford ? "text-foreground" : "text-destructive"}`}>
+                  <span className={`font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
                     {Number(balance).toFixed(2)} €
                   </span>
                 </div>
-                {!canAfford && <p className="text-[10px] text-destructive">Solde insuffisant</p>}
+              </div>
+
+              {/* Payment method selector */}
+              <div className="p-3 rounded-xl bg-card border border-border space-y-2">
+                <div className="flex items-center gap-2">
+                  <CreditCard size={14} className="text-primary" />
+                  <span className="text-xs font-semibold text-foreground">Mode de paiement</span>
+                </div>
+                {pmLoading ? (
+                  <div className="flex items-center justify-center py-2">
+                    <Loader2 size={14} className="animate-spin text-muted-foreground" />
+                  </div>
+                ) : availableMethods.length === 0 ? (
+                  <p className="text-xs text-destructive">Aucun mode de paiement disponible</p>
+                ) : (
+                  <RadioGroup
+                    value={selectedPaymentMethod || ""}
+                    onValueChange={(v) => setSelectedPaymentMethod(v as CheckoutMethod)}
+                    className="space-y-1.5"
+                  >
+                    {availableMethods.map((m) => {
+                      const Icon = m.icon;
+                      return (
+                        <label
+                          key={m.code}
+                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all text-xs ${
+                            selectedPaymentMethod === m.code ? "border-primary bg-primary/5" : "border-border"
+                          }`}
+                        >
+                          <RadioGroupItem value={m.code} />
+                          <Icon size={14} className="text-primary" />
+                          <span className="font-medium text-foreground flex-1">{m.label}</span>
+                          {m.hint && <span className="text-[10px] text-muted-foreground">{m.hint}</span>}
+                        </label>
+                      );
+                    })}
+                  </RadioGroup>
+                )}
               </div>
             </div>
           )}
@@ -427,7 +498,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
             <Button
               className="w-full gap-2"
               size="lg"
-              disabled={!canAfford || checkingOut || needsShipping || needsFormData}
+              disabled={!selectedPaymentMethod || checkingOut || needsShipping || needsFormData || availableMethods.length === 0}
               onClick={handleCheckout}
             >
               {checkingOut ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
@@ -436,6 +507,21 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
           </div>
         )}
       </SheetContent>
+
+      {cryptoDialog && (
+        <CartCryptoPaymentDialog
+          open={cryptoDialog.open}
+          onOpenChange={(v) => {
+            if (!v) {
+              setCryptoDialog(null);
+              onOpenChange(false);
+            }
+          }}
+          method={cryptoDialog.method}
+          orderId={cryptoDialog.orderId}
+          amountEur={cryptoDialog.amount}
+        />
+      )}
     </Sheet>
   );
 };

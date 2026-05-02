@@ -331,6 +331,7 @@ export type Database = {
           eth_amount: string
           expires_at: string
           id: string
+          pending_order_id: string | null
           status: string
           txid: string | null
           user_id: string
@@ -345,6 +346,7 @@ export type Database = {
           eth_amount?: string
           expires_at?: string
           id?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id: string
@@ -359,6 +361,7 @@ export type Database = {
           eth_amount?: string
           expires_at?: string
           id?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id?: string
@@ -490,6 +493,7 @@ export type Database = {
           derivation_index: number
           expires_at: string
           id: string
+          pending_order_id: string | null
           status: string
           txid: string | null
           user_id: string
@@ -504,6 +508,7 @@ export type Database = {
           derivation_index: number
           expires_at?: string
           id?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id: string
@@ -518,6 +523,7 @@ export type Database = {
           derivation_index?: number
           expires_at?: string
           id?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id?: string
@@ -568,6 +574,7 @@ export type Database = {
           id: string
           ltc_address: string
           ltc_amount: string
+          pending_order_id: string | null
           status: string
           txid: string | null
           user_id: string
@@ -582,6 +589,7 @@ export type Database = {
           id?: string
           ltc_address: string
           ltc_amount?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id: string
@@ -596,6 +604,7 @@ export type Database = {
           id?: string
           ltc_address?: string
           ltc_amount?: string
+          pending_order_id?: string | null
           status?: string
           txid?: string | null
           user_id?: string
@@ -679,6 +688,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          payment_method: string
           status: string
           total: number
           user_id: string
@@ -686,6 +696,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          payment_method?: string
           status?: string
           total?: number
           user_id: string
@@ -693,6 +704,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          payment_method?: string
           status?: string
           total?: number
           user_id?: string
