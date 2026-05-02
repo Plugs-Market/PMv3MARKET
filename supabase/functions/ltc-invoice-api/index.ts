@@ -110,20 +110,31 @@ Deno.serve(async (req) => {
       const { data: pm } = await supabase.from("payment_methods").select("is_enabled").eq("code", "ltc").maybeSingle();
       if (!pm?.is_enabled) return jsonRes({ success: false, error: "Mode de paiement LTC désactivé" }, 403);
 
-      const amount_eur = parseFloat(body.amount_eur);
-      if (!amount_eur || amount_eur < 1 || amount_eur > 10000) return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
-
       const pendingOrderId = body.pending_order_id || null;
+      let amount_eur: number;
       if (pendingOrderId) {
         const { data: ord } = await supabase
           .from("orders")
-          .select("id, user_id, status")
+          .select("id, user_id, status, total")
           .eq("id", pendingOrderId)
           .maybeSingle();
         if (!ord || ord.user_id !== user.id || ord.status !== "en_attente") {
           return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
         }
+        amount_eur = Number(ord.total);
+        const { data: existing } = await supabase
+          .from("ltc_invoices")
+          .select("id")
+          .eq("pending_order_id", pendingOrderId)
+          .in("status", ["pending", "confirmed"])
+          .maybeSingle();
+        if (existing) {
+          return jsonRes({ success: false, error: "Une facture existe déjà pour cette commande" }, 400);
+        }
+      } else {
+        amount_eur = parseFloat(body.amount_eur);
       }
+      if (!amount_eur || amount_eur < 1 || amount_eur > 10000) return jsonRes({ success: false, error: "Montant invalide (1-10000€)" });
 
       const { data: wallet } = await supabase.from("litecoin_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet LTC configuré" });
