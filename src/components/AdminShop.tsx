@@ -122,16 +122,17 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
 
 // --- Categories Section ---
 interface CatSectionProps {
-  categories: { id: string; name: string; subcategories: { id: string; name: string }[] }[];onAdd: (name: string) => void;
+  categories: { id: string; name: string; subcategories: { id: string; name: string }[]; shipping_method_ids?: string[] }[];onAdd: (name: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onAddSub: (categoryId: string, name: string) => void;
   onDeleteSub: (id: string) => void;
   onReorderCats: (ids: string[]) => void;
   onReorderSubs: (ids: string[]) => void;
+  onSetShipping: (categoryId: string, shippingMethodIds: string[]) => void;
 }
 
-const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs }: CatSectionProps) => {
+const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
@@ -139,6 +140,20 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
   const [newSubName, setNewSubName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [shippingDialogCat, setShippingDialogCat] = useState<{ id: string; name: string; selected: string[] } | null>(null);
+  const [allShippingMethods, setAllShippingMethods] = useState<{ id: string; title: string; price: number }[]>([]);
+
+  const openShippingDialog = async (cat: { id: string; name: string; shipping_method_ids?: string[] }) => {
+    if (allShippingMethods.length === 0) {
+      const { data } = await supabase
+        .from("shipping_methods")
+        .select("id, title, price")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      setAllShippingMethods((data as any[]) || []);
+    }
+    setShippingDialogCat({ id: cat.id, name: cat.name, selected: [...(cat.shipping_method_ids || [])] });
+  };
 
   const catItems = categories.map((c) => ({ id: c.id, name: c.name, subcategories: c.subcategories }));
   const catDrag = useDragReorder(catItems, (reordered) => {
