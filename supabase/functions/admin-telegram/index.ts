@@ -857,7 +857,10 @@ Deno.serve(async (req) => {
       const mediaFiles = incomingMedia.slice(0, 9);
 
       // Upload each media to Storage and classify as photo/video.
-      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string };
+      // For videos, also keep the original File so we can send them as multipart upload to
+      // Telegram (sendVideo by URL is unreliable: Telegram has strict size/timeout limits
+      // when downloading from a public URL, and often the video never reaches users).
+      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string; file?: File };
       const mediaItems: MediaItem[] = [];
       for (const file of mediaFiles) {
         const ext = (file.name.split(".").pop() || "bin").toLowerCase();
@@ -868,7 +871,7 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
-        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl });
+        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl, file: isVideo ? file : undefined });
       }
 
       // Build inline keyboard — boutons groupés par `row` (compat: si pas de row -> 1 par ligne)
