@@ -101,6 +101,7 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
           onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
           onReorderCats={async (ids) => { await callAdmin("reorder_categories", { category_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
           onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
+          onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
         />
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} />
