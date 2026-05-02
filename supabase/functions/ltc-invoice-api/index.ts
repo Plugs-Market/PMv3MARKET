@@ -223,6 +223,10 @@ Deno.serve(async (req) => {
               const eurReceived = parseFloat((actualLtcReceived * ltcEurRate).toFixed(2));
 
               if (invoice.pending_order_id) {
+                const expectedFullSats = Math.round(parseFloat(invoice.ltc_amount) * 1e8);
+                if (receivedSats < expectedFullSats) {
+                  return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
+                }
                 await supabase.from("orders").update({ status: "payee" }).eq("id", invoice.pending_order_id);
                 await supabase.from("ltc_invoices").update({
                   status: "confirmed", txid: tx.txid, confirmations,
