@@ -124,12 +124,32 @@ Deno.serve(async (req) => {
         amount_eur = Number(ord.total);
         const { data: existing } = await supabase
           .from("ltc_invoices")
-          .select("id")
+          .select("id, amount_eur, ltc_amount, ltc_address, expires_at, status, pending_order_id")
           .eq("pending_order_id", pendingOrderId)
           .in("status", ["pending", "confirmed"])
+          .order("created_at", { ascending: false })
           .maybeSingle();
         if (existing) {
-          return jsonRes({ success: false, error: "Une facture existe déjà pour cette commande" }, 400);
+          if (existing.status === "confirmed") {
+            return jsonRes({ success: false, error: "Commande déjà payée" }, 400);
+          }
+          if (new Date(existing.expires_at) > new Date()) {
+            const ltcEurRateNow = await getLtcEurRate();
+            return jsonRes({
+              success: true,
+              invoice: {
+                id: existing.id,
+                amount_eur: Number(existing.amount_eur),
+                ltc_amount: existing.ltc_amount,
+                ltc_address: existing.ltc_address,
+                ltc_eur_rate: ltcEurRateNow,
+                expires_at: existing.expires_at,
+                status: "pending",
+                pending_order_id: pendingOrderId,
+              },
+            });
+          }
+          await supabase.from("ltc_invoices").update({ status: "expired" }).eq("id", existing.id);
         }
       } else {
         amount_eur = parseFloat(body.amount_eur);

@@ -122,15 +122,37 @@ Deno.serve(async (req) => {
           return jsonRes({ success: false, error: "Commande introuvable ou déjà payée" }, 400);
         }
         amount_eur = Number(ord.total);
-        // Reject if an invoice already exists for this order (avoid duplicate addresses)
+        // Reuse existing active invoice if any (resume payment flow)
         const { data: existing } = await supabase
           .from("invoices")
-          .select("id")
+          .select("id, amount_eur, btc_amount, btc_address, expires_at, status, pending_order_id")
           .eq("pending_order_id", pendingOrderId)
           .in("status", ["pending", "confirmed"])
+          .order("created_at", { ascending: false })
           .maybeSingle();
         if (existing) {
-          return jsonRes({ success: false, error: "Une facture existe déjà pour cette commande" }, 400);
+          if (existing.status === "confirmed") {
+            return jsonRes({ success: false, error: "Commande déjà payée" }, 400);
+          }
+          // Pending: reuse if not expired, else allow creating a new one
+          if (new Date(existing.expires_at) > new Date()) {
+            const btcEurRateNow = await getBtcEurRate();
+            return jsonRes({
+              success: true,
+              invoice: {
+                id: existing.id,
+                amount_eur: Number(existing.amount_eur),
+                btc_amount: existing.btc_amount,
+                btc_address: existing.btc_address,
+                btc_eur_rate: btcEurRateNow,
+                expires_at: existing.expires_at,
+                status: "pending",
+                pending_order_id: pendingOrderId,
+              },
+            });
+          }
+          // Mark expired so a new one can be created
+          await supabase.from("invoices").update({ status: "expired" }).eq("id", existing.id);
         }
       } else {
         amount_eur = parseFloat(body.amount_eur);
