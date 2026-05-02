@@ -48,6 +48,7 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(null);
+  const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
 
   useEffect(() => {
     const fetchOrders = async () => {
