@@ -421,6 +421,37 @@ Deno.serve(async (req) => {
         shippingCost = Number(sm.price);
         shippingMethodTitle = sm.title;
 
+        // Validate the chosen shipping method is allowed for ALL postal items' categories
+        const postalProductIds = cartItems
+          .filter((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL")
+          .map((i: any) => i.product_id);
+        if (postalProductIds.length > 0) {
+          const { data: pcs } = await supabase
+            .from("product_categories")
+            .select("product_id, category_id")
+            .in("product_id", postalProductIds);
+          const catIds = [...new Set((pcs || []).map((r: any) => r.category_id))];
+          if (catIds.length > 0) {
+            const { data: csmAll } = await supabase
+              .from("category_shipping_methods")
+              .select("category_id, shipping_method_id")
+              .in("category_id", catIds);
+            const byCat: Record<string, Set<string>> = {};
+            for (const r of csmAll || []) {
+              if (!byCat[r.category_id]) byCat[r.category_id] = new Set();
+              byCat[r.category_id].add(r.shipping_method_id);
+            }
+            for (const cid of catIds) {
+              const allowed = byCat[cid];
+              if (allowed && allowed.size > 0 && !allowed.has(shipping_method_id)) {
+                return new Response(JSON.stringify({ success: false, error: "Cette méthode d'envoi n'est pas disponible pour un des produits du panier" }), {
+                  headers: { ...corsHeaders, "Content-Type": "application/json" },
+                });
+              }
+            }
+          }
+        }
+
         const formFields = Array.isArray(sm.form_fields) ? sm.form_fields : [];
         const requiredFields = formFields.filter((f: any) => f.required);
         if (requiredFields.length > 0) {
