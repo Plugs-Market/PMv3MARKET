@@ -136,6 +136,16 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     </div>
                   ))}
+                  {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
+                    <Button
+                      size="sm"
+                      className="w-full mt-2 gap-2"
+                      onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" })}
+                    >
+                      <Wallet size={16} />
+                      Reprendre le paiement ({order.payment_method.toUpperCase()})
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -150,6 +160,16 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
             </div>
           ))}
         </div>
+      )}
+
+      {resumePay && (
+        <CartCryptoPaymentDialog
+          open={!!resumePay}
+          onOpenChange={(v) => { if (!v) setResumePay(null); }}
+          method={resumePay.method}
+          orderId={resumePay.orderId}
+          amountEur={resumePay.amount}
+        />
       )}
     </div>
   );
