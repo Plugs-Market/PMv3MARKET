@@ -243,21 +243,33 @@ Deno.serve(async (req) => {
             if (confirmations >= 1 && tx.status === "ok") {
               const ethEurRate = await getEthEurRate();
               const actualEthReceived = Number(valueWei) / 1e18;
-              const eurToCredit = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
+              const eurReceived = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
 
-              const newBalance = user.balance_eur + eurToCredit;
+              if (invoice.pending_order_id) {
+                await supabase.from("orders").update({ status: "payee" }).eq("id", invoice.pending_order_id);
+                await supabase.from("eth_invoices").update({
+                  status: "confirmed", txid: tx.hash, confirmations,
+                  confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
+                }).eq("id", invoice.id);
+                notifyUser(supabase, user.id, "order_paid" as any, {
+                  amount: eurReceived.toFixed(2), order_id: invoice.pending_order_id,
+                });
+                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived, order_id: invoice.pending_order_id });
+              }
+
+              const newBalance = user.balance_eur + eurReceived;
               await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
 
               await supabase.from("eth_invoices").update({
                 status: "confirmed", txid: tx.hash, confirmations,
-                confirmed_at: new Date().toISOString(), amount_eur: eurToCredit,
+                confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
               }).eq("id", invoice.id);
 
               notifyUser(supabase, user.id, "wallet_credited", {
-                amount: eurToCredit.toFixed(2), new_balance: newBalance.toFixed(2),
+                amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
               });
 
-              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurToCredit });
+              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived });
             }
 
             await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", invoice.id);
