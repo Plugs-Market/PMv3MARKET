@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.43.2",
+    date: "2026-05-03",
+    title: "Wallet ETH admin : retrait vers wallet externe (sweep multi-adresses)",
+    changes: [
+      "💸 Nouveau bouton « Retirer mes ETH » dans Admin > Outils > Wallet ETH",
+      "🔍 Estimation préalable : gas price live, frais par tx, total net à recevoir + détail des adresses sources",
+      "🧹 Sweep automatique de toutes les adresses dérivées avec solde > frais de gaz",
+      "🛡️ Confirmation par mot de passe admin + rate-limit (3 tentatives / 30 min)",
+      "📜 Audit log persistant dans la table eth_withdrawals (RLS deny all, accès edge function uniquement)",
+    ],
+    files: {
+      created: ["supabase/migrations (eth_withdrawals)"],
+      modified: [
+        "supabase/functions/admin-eth-wallet/index.ts",
+        "src/components/AdminEthWallet.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.43.1",
     date: "2026-05-03",
     title: "Wallets admin : scan complet des adresses dérivées (BTC/LTC/ETH)",
