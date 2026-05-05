@@ -111,6 +111,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
+    const ungrouped = (p.variants || []).filter((v) => !v.group_id);
+    const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     setForm({
       name: p.name,
       description: p.description || "",
@@ -120,7 +122,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: (p.variants || []).map((v) => ({ label: v.label, price: String(v.price) })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price) })),
+      variant_groups: groups.map((g) => ({
+        client_id: g.id,
+        name: g.name || "",
+        variants: (p.variants || [])
+          .filter((v) => v.group_id === g.id)
+          .map((v) => ({ label: v.label, price: String(v.price) })),
+      })),
     });
     setShowModal(true);
   };
