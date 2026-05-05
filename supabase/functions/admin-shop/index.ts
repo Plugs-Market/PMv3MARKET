@@ -173,6 +173,76 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
   return { categories, subcategories, farms, products };
 }
 
+async function saveVariantGroups(
+  supabase: ReturnType<typeof createClient>,
+  productId: string,
+  variantsRaw: any,
+  groupsRaw: any,
+) {
+  // Wipe everything (cascade clears variants belonging to deleted groups)
+  await supabase.from("product_variants").delete().eq("product_id", productId);
+  await supabase.from("product_variant_groups").delete().eq("product_id", productId);
+
+  const groups = Array.isArray(groupsRaw) ? groupsRaw : [];
+  const ungroupedVariants = Array.isArray(variantsRaw) ? variantsRaw : [];
+
+  // Insert groups, keep map clientId -> dbId
+  const clientToDbId = new Map<string, string>();
+  if (groups.length > 0) {
+    const inserted = await supabase
+      .from("product_variant_groups")
+      .insert(groups.map((g: any, i: number) => ({
+        product_id: productId,
+        name: typeof g.name === "string" && g.name.trim() ? g.name.trim() : null,
+        sort_order: i,
+      })))
+      .select("id");
+    if (inserted.error) throw inserted.error;
+    const ids = inserted.data || [];
+    groups.forEach((g: any, i: number) => {
+      const cid = String(g.client_id ?? g.id ?? i);
+      if (ids[i]) clientToDbId.set(cid, ids[i].id as string);
+    });
+  }
+
+  const variantRows: any[] = [];
+  // Variants attached to a group
+  groups.forEach((g: any, gi: number) => {
+    const cid = String(g.client_id ?? g.id ?? gi);
+    const dbId = clientToDbId.get(cid);
+    if (!dbId) return;
+    const vars = Array.isArray(g.variants) ? g.variants : [];
+    vars.forEach((v: any, i: number) => {
+      const label = typeof v.label === "string" ? v.label.trim() : "";
+      if (!label) return;
+      variantRows.push({
+        product_id: productId,
+        group_id: dbId,
+        label,
+        price: Number(v.price) || 0,
+        sort_order: i,
+      });
+    });
+  });
+  // Legacy ungrouped variants (rétrocompat)
+  ungroupedVariants.forEach((v: any, i: number) => {
+    const label = typeof v.label === "string" ? v.label.trim() : "";
+    if (!label) return;
+    variantRows.push({
+      product_id: productId,
+      group_id: null,
+      label,
+      price: Number(v.price) || 0,
+      sort_order: i,
+    });
+  });
+
+  if (variantRows.length > 0) {
+    const ins = await supabase.from("product_variants").insert(variantRows);
+    if (ins.error) throw ins.error;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
