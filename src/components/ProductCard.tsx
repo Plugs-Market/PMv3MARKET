@@ -163,7 +163,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         </div>
         <button
           onClick={goToProduct}
-          className="mt-auto w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
+          className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
         >
           VOIR LE PRODUIT
         </button>
