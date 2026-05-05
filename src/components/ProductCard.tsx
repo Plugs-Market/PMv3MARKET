@@ -24,11 +24,16 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   const goToProduct = () => navigate(`/product/${product.id}`);
 
-  const groupMap = new Map((product.variant_groups || []).map((g) => [g.id, g.name?.trim() || ""]));
-  const labelOf = (v: typeof product.variants[number]) => {
-    const gname = v.group_id ? groupMap.get(v.group_id) || "" : "";
-    return gname ? `${gname} — ${v.label}` : v.label;
-  };
+  const groups = product.variant_groups || [];
+  const hasGroups = groups.length > 0;
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(hasGroups ? groups[0].id : null);
+  const [openTitles, setOpenTitles] = useState(false);
+  const [openPrices, setOpenPrices] = useState(false);
+
+  const filteredVariants = useMemo(() => {
+    if (!hasGroups) return product.variants;
+    return product.variants.filter((v) => v.group_id === selectedGroupId);
+  }, [hasGroups, product.variants, selectedGroupId]);
 
   return (
     <div
