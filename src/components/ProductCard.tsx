@@ -88,7 +88,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             ? Math.min(...product.variants.map((v) => v.price))
             : product.price;
           return (
-            <div className="card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
+            <div className="mt-3 card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
               <span className="text-muted-foreground">À partir de</span>
               <span className="font-bold">{minPrice.toFixed(2)} €</span>
             </div>
