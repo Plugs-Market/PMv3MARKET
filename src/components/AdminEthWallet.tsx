@@ -310,6 +310,137 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
             )}
           </div>
 
+          {/* Withdraw / Sweep */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Send size={16} className="text-primary" /> Retirer vers un wallet externe
+              </span>
+              {showWithdraw && (
+                <Button variant="ghost" size="sm" onClick={() => { setShowWithdraw(false); setEstimate(null); setWithdrawResult(null); setConfirmWithdraw(false); }} className="h-7 px-2 text-xs">Fermer</Button>
+              )}
+            </div>
+            {!showWithdraw ? (
+              <Button onClick={() => setShowWithdraw(true)} className="w-full" variant="outline">
+                <Send size={16} className="mr-2" /> Retirer mes ETH
+              </Button>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs text-muted-foreground uppercase tracking-wide">Adresse de destination (0x...)</label>
+                  <Input
+                    placeholder="0x..."
+                    value={withdrawDest}
+                    onChange={(e) => { setWithdrawDest(e.target.value); setEstimate(null); setConfirmWithdraw(false); }}
+                    className="mt-1 font-mono text-xs"
+                    disabled={withdrawing}
+                  />
+                </div>
+
+                {!estimate ? (
+                  <Button onClick={handleEstimateWithdraw} disabled={estimating || !withdrawDest.trim()} className="w-full">
+                    {estimating ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2" />}
+                    Calculer l'estimation
+                  </Button>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="p-3 rounded-lg bg-background/50 border border-border space-y-1.5">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Adresses à balayer</span>
+                        <span className="font-mono text-foreground">{estimate.tx_count}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Gas price</span>
+                        <span className="font-mono text-foreground">{estimate.gas_price_gwei.toFixed(2)} Gwei</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Frais par tx</span>
+                        <span className="font-mono text-foreground">{estimate.gas_cost_eth_per_tx.toFixed(8)} ETH</span>
+                      </div>
+                      <div className="flex justify-between text-sm pt-2 border-t border-border">
+                        <span className="font-semibold text-foreground">Total à recevoir</span>
+                        <span className="font-mono font-bold text-primary">{estimate.total_sendable_eth} ETH</span>
+                      </div>
+                    </div>
+
+                    {estimate.tx_count > 0 && (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Détails des adresses ({estimate.sources.length})</summary>
+                        <div className="mt-2 space-y-1 max-h-40 overflow-auto">
+                          {estimate.sources.map((s: any) => (
+                            <div key={s.index} className="flex justify-between text-[10px] font-mono p-1.5 rounded bg-background/50">
+                              <span className="text-muted-foreground">#{s.index}</span>
+                              <span className="text-foreground truncate mx-2">{s.address.slice(0, 10)}...{s.address.slice(-6)}</span>
+                              <span className="text-primary">{s.sendable_eth}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+
+                    {estimate.tx_count > 0 && !confirmWithdraw && (
+                      <Button onClick={() => setConfirmWithdraw(true)} className="w-full" variant="default">
+                        <Send size={16} className="mr-2" /> Procéder au retrait
+                      </Button>
+                    )}
+
+                    {confirmWithdraw && (
+                      <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 space-y-3">
+                        <div className="flex gap-2">
+                          <AlertTriangle size={16} className="text-destructive shrink-0 mt-0.5" />
+                          <p className="text-xs text-destructive">
+                            Action irréversible. {estimate.total_sendable_eth} ETH seront envoyés vers <span className="font-mono">{withdrawDest.slice(0, 10)}...{withdrawDest.slice(-6)}</span> en {estimate.tx_count} transaction(s).
+                          </p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-destructive uppercase tracking-wide">Confirmez avec votre mot de passe admin</label>
+                          <Input
+                            type="password"
+                            placeholder="Mot de passe"
+                            value={withdrawPassword}
+                            onChange={(e) => setWithdrawPassword(e.target.value)}
+                            className="mt-1"
+                            disabled={withdrawing}
+                            autoComplete="current-password"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button onClick={handleConfirmWithdraw} disabled={withdrawing || !withdrawPassword} variant="destructive" className="flex-1">
+                            {withdrawing ? <Loader2 className="animate-spin mr-2" size={16} /> : <Send size={16} className="mr-2" />}
+                            Confirmer
+                          </Button>
+                          <Button onClick={() => { setConfirmWithdraw(false); setWithdrawPassword(""); }} disabled={withdrawing} variant="outline" className="flex-1">Annuler</Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {withdrawResult && (
+                  <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30 space-y-2">
+                    <p className="text-xs font-semibold text-green-400">
+                      ✅ {withdrawResult.success_count}/{withdrawResult.tx_count} transactions envoyées ({withdrawResult.total_sent_eth} ETH)
+                    </p>
+                    <div className="space-y-1 max-h-40 overflow-auto">
+                      {withdrawResult.results.map((r: any, idx: number) => (
+                        <div key={idx} className="text-[10px] font-mono flex items-center justify-between">
+                          <span className="text-muted-foreground">#{r.index}</span>
+                          {r.txid ? (
+                            <a href={`https://etherscan.io/tx/${r.txid}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1 truncate">
+                              {r.txid.slice(0, 12)}...<ExternalLink size={10} />
+                            </a>
+                          ) : (
+                            <span className="text-destructive truncate">{r.error}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Secrets */}
           {showSecrets && secrets ? (
             <div className="space-y-3">
