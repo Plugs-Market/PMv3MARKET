@@ -154,13 +154,15 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           </div>
         )}
         {product.variants.length === 0 && (
-          <div className="mt-2 card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
-            <span className="font-bold">{product.price.toFixed(2)} €</span>
+          <div className="mt-3 flex flex-col gap-1">
+            <div className="w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
+              <span className="font-bold">{product.price.toFixed(2)} €</span>
+            </div>
           </div>
         )}
         <button
           onClick={goToProduct}
-          className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
+          className="mt-auto w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
         >
           VOIR LE PRODUIT
         </button>
