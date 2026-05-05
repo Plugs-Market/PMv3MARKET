@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.43.3",
+    date: "2026-05-05",
+    title: "Admin produits : multi-upload vidéos avec barre de progression",
+    changes: [
+      "🎬 Multi-sélection : ajout de plusieurs vidéos à la fois sur un produit (input multiple)",
+      "📊 Barre de progression réelle par vidéo (XHR upload direct vers le storage)",
+      "🚀 Upload direct via URL signée (createSignedUploadUrl) — supporte jusqu'à 1 Go par vidéo",
+      "🔢 File d'attente : affichage 'Vidéo n/total — nom (xx%)' pendant le batch",
+      "❌ Bouton Annuler qui interrompt l'upload en cours et stoppe la file",
+      "🗂️ Aperçu en grille des vidéos uploadées avec badge #index et bouton suppression",
+      "🛠️ Backend admin-shop : nouvelle action create_product_video_upload_url + persistance video_urls (tableau) sur add_product / update_product",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.43.2",
     date: "2026-05-03",
     title: "Wallet ETH admin : retrait vers wallet externe (sweep multi-adresses)",
