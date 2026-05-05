@@ -64,14 +64,35 @@ const ProductPage = () => {
   }
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
-  const hasVariants = product.variants.length > 0;
-  const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
+
+  // Group variants
+  const groupedVariants = useMemo(() => {
+    const groups = (product.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    return groups.map((g) => ({
+      group: g,
+      variants: product.variants.filter((v) => v.group_id === g.id),
+    })).filter((x) => x.variants.length > 0);
+  }, [product.variants, product.variant_groups]);
+  const ungroupedVariants = useMemo(
+    () => product.variants.filter((v) => !v.group_id),
+    [product.variants]
+  );
+  const hasGroups = groupedVariants.length > 0;
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+
+  const activeVariants = hasGroups
+    ? (selectedGroupId ? (groupedVariants.find((g) => g.group.id === selectedGroupId)?.variants || []) : [])
+    : ungroupedVariants;
+
+  const hasVariants = hasGroups || ungroupedVariants.length > 0;
+  const selectedVariant = selectedVariantIdx !== null ? activeVariants[selectedVariantIdx] || null : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
   const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
   const isSelectedVitrine = effectiveType === "VITRINE";
-  const canAdd = !isVitrineOnly && !isSelectedVitrine && (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
+  const variantsReady = !hasVariants || (hasGroups ? !!selectedGroupId && selectedVariantIdx !== null : selectedVariantIdx !== null);
+  const canAdd = !isVitrineOnly && !isSelectedVitrine && variantsReady && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
