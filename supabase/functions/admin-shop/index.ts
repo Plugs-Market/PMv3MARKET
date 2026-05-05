@@ -241,7 +241,7 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
+      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
@@ -265,17 +265,13 @@ Deno.serve(async (req) => {
       if (Array.isArray(subcategory_ids) && subcategory_ids.length > 0) {
         await supabase.from("product_subcategories").insert(subcategory_ids.map((sid: string) => ({ product_id: prodId, subcategory_id: sid })));
       }
-      if (Array.isArray(variants) && variants.length > 0) {
-        await supabase.from("product_variants").insert(variants.map((v: any, i: number) => ({
-          product_id: prodId, label: v.label, price: v.price || 0, sort_order: i,
-        })));
-      }
+      await saveVariantGroups(supabase, prodId, variants, variant_groups);
       return new Response(JSON.stringify({ success: true, id: prodId }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
+      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = await encryptAES(name.trim());
@@ -305,13 +301,8 @@ Deno.serve(async (req) => {
           await supabase.from("product_subcategories").insert(subcategory_ids.map((sid: string) => ({ product_id: id, subcategory_id: sid })));
         }
       }
-      if (Array.isArray(variants)) {
-        await supabase.from("product_variants").delete().eq("product_id", id);
-        if (variants.length > 0) {
-          await supabase.from("product_variants").insert(variants.map((v: any, i: number) => ({
-            product_id: id, label: v.label, price: v.price || 0, sort_order: i,
-          })));
-        }
+      if (Array.isArray(variants) || Array.isArray(variant_groups)) {
+        await saveVariantGroups(supabase, id, variants, variant_groups);
       }
       return okResponse();
     }
