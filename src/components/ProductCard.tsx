@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
@@ -23,11 +24,16 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   const goToProduct = () => navigate(`/product/${product.id}`);
 
-  const groupMap = new Map((product.variant_groups || []).map((g) => [g.id, g.name?.trim() || ""]));
-  const labelOf = (v: typeof product.variants[number]) => {
-    const gname = v.group_id ? groupMap.get(v.group_id) || "" : "";
-    return gname ? `${gname} — ${v.label}` : v.label;
-  };
+  const groups = product.variant_groups || [];
+  const hasGroups = groups.length > 0;
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(hasGroups ? groups[0].id : null);
+  const [openTitles, setOpenTitles] = useState(false);
+  const [openPrices, setOpenPrices] = useState(false);
+
+  const filteredVariants = useMemo(() => {
+    if (!hasGroups) return product.variants;
+    return product.variants.filter((v) => v.group_id === selectedGroupId);
+  }, [hasGroups, product.variants, selectedGroupId]);
 
   return (
     <div
@@ -85,26 +91,36 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         />
         {product.variants.length > 0 && (
           <div className="mt-3 flex flex-col gap-1">
-            <details className="group/d">
+            {hasGroups && (
+              <details open={openTitles} onToggle={(e) => setOpenTitles((e.target as HTMLDetailsElement).open)} className="group/d">
+                <summary className="cursor-pointer list-none card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary">
+                  <span className="truncate">{groups.find((g) => g.id === selectedGroupId)?.name || "Déclinaison"}</span>
+                  <span className="opacity-70 group-open/d:rotate-180 transition-transform">▾</span>
+                </summary>
+                <ul className="mt-1 max-h-28 overflow-y-auto rounded-lg border border-primary/20 bg-background/50 px-1 py-1 text-[10px] text-foreground space-y-0.5">
+                  {groups.map((g) => (
+                    <li key={g.id}>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
+                        className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
+                      >
+                        {g.name || "Sans nom"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <details open={openPrices} onToggle={(e) => setOpenPrices((e.target as HTMLDetailsElement).open)} className="group/d">
               <summary className="cursor-pointer list-none card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary">
-                <span className="truncate">Déclinaisons ({product.variants.length})</span>
+                <span className="truncate">Prix ({filteredVariants.length})</span>
                 <span className="opacity-70 group-open/d:rotate-180 transition-transform">▾</span>
               </summary>
               <ul className="mt-1 max-h-28 overflow-y-auto rounded-lg border border-primary/20 bg-background/50 px-2 py-1 text-[10px] text-foreground space-y-0.5">
-                {product.variants.map((v, i) => (
-                  <li key={`t-${i}`} className="truncate">{labelOf(v)}</li>
-                ))}
-              </ul>
-            </details>
-            <details className="group/d">
-              <summary className="cursor-pointer list-none card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary">
-                <span className="truncate">Prix ({product.variants.length})</span>
-                <span className="opacity-70 group-open/d:rotate-180 transition-transform">▾</span>
-              </summary>
-              <ul className="mt-1 max-h-28 overflow-y-auto rounded-lg border border-primary/20 bg-background/50 px-2 py-1 text-[10px] text-foreground space-y-0.5">
-                {product.variants.map((v, i) => (
+                {filteredVariants.map((v, i) => (
                   <li key={`p-${i}`} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{labelOf(v)}</span>
+                    <span className="truncate">{v.label}</span>
                     <span className="shrink-0 font-bold text-primary">{v.price.toFixed(2)} €</span>
                   </li>
                 ))}
@@ -114,7 +130,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         )}
         {(() => {
           const minPrice = product.variants.length > 0
-            ? Math.min(...product.variants.map((v) => v.price))
+            ? Math.min(...(filteredVariants.length ? filteredVariants : product.variants).map((v) => v.price))
             : product.price;
           return (
             <div className="mt-2 card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
