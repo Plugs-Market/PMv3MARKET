@@ -80,20 +80,7 @@ const ProductPage = () => {
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
 
-  // Group variants
-  const groupedVariants = useMemo(() => {
-    const groups = (product.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
-    return groups.map((g) => ({
-      group: g,
-      variants: product.variants.filter((v) => v.group_id === g.id),
-    })).filter((x) => x.variants.length > 0);
-  }, [product.variants, product.variant_groups]);
-  const ungroupedVariants = useMemo(
-    () => product.variants.filter((v) => !v.group_id),
-    [product.variants]
-  );
   const hasGroups = groupedVariants.length > 0;
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
   const activeVariants = hasGroups
     ? (selectedGroupId ? (groupedVariants.find((g) => g.group.id === selectedGroupId)?.variants || []) : [])
