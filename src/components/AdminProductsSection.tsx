@@ -106,7 +106,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: p.description || "",
       price: String(p.price),
       image_url: p.image_url || "",
-      video_url: p.video_url || "",
+      video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
