@@ -37,7 +37,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   return (
     <div
-      className={`card-neon-border rounded-xl bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
+      className={`relative card-neon-border rounded-xl bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${openTitles || openPrices ? "z-[100]" : "z-0"} ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <div
@@ -103,8 +103,8 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
               </button>
               {openTitles && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setOpenTitles(false)} />
-                  <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
+                  <div className="fixed inset-0 z-[90]" onClick={() => setOpenTitles(false)} />
+                  <ul className="absolute left-0 right-0 top-full mt-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
                     {groups.map((g) => (
                       <li key={g.id}>
                         <button
@@ -143,8 +143,8 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
               </button>
               {openPrices && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setOpenPrices(false)} />
-                  <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
+                  <div className="fixed inset-0 z-[90]" onClick={() => setOpenPrices(false)} />
+                  <ul className="absolute left-0 right-0 top-full mt-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
                     {filteredVariants.map((v, i) => (
                       <li key={`p-${i}`} className="flex items-center justify-between gap-2">
                         <span className="truncate">{v.label}</span>
