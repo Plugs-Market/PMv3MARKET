@@ -185,7 +185,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     setUploadingVideo(true);
-    setVideoCancelRef();
+    videoCancelRef.current = false;
     videoCancelRef.current = false;
     setVideoQueueTotal(files.length);
     setVideoQueueDone(0);
