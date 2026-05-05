@@ -155,6 +155,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         )}
         {product.variants.length === 0 && (
           <div className="mt-3 flex flex-col gap-1">
+            <div className="h-[24px]" aria-hidden />
             <div className="w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
               <span className="font-bold">{product.price.toFixed(2)} €</span>
             </div>
