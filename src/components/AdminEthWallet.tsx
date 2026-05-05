@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink, Users } from "lucide-react";
+import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink, Users, Send } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -34,6 +35,14 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   const [loadingSiteInvoices, setLoadingSiteInvoices] = useState(false);
   const [balance, setBalance] = useState<{ total_wei: string; total_eth: string; eth_eur_rate: number; total_eur: number | null; scanned_addresses: number } | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawDest, setWithdrawDest] = useState("");
+  const [estimating, setEstimating] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [estimate, setEstimate] = useState<any>(null);
+  const [withdrawResult, setWithdrawResult] = useState<any>(null);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [withdrawPassword, setWithdrawPassword] = useState("");
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   const invoke = (action: string, extra: Record<string, unknown> = {}) =>
@@ -120,6 +129,43 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur"); }
     finally { setLoadingSiteInvoices(false); }
+  };
+
+  const handleEstimateWithdraw = async () => {
+    if (!/^0x[a-fA-F0-9]{40}$/.test(withdrawDest.trim())) {
+      toast.error("Adresse Ethereum invalide");
+      return;
+    }
+    setEstimating(true);
+    setEstimate(null);
+    setWithdrawResult(null);
+    try {
+      const { data } = await invoke("estimate_withdraw", { destination: withdrawDest.trim() });
+      if (data?.success) {
+        setEstimate(data.estimate);
+        if (data.estimate.tx_count === 0) toast.warning("Aucune adresse avec un solde suffisant");
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur"); }
+    finally { setEstimating(false); }
+  };
+
+  const handleConfirmWithdraw = async () => {
+    if (!withdrawPassword) { toast.error("Mot de passe requis"); return; }
+    setWithdrawing(true);
+    try {
+      const { data, error } = await invoke("withdraw", { destination: withdrawDest.trim(), password: withdrawPassword });
+      if (data?.success) {
+        setWithdrawResult(data.withdraw);
+        toast.success(`Retrait envoyé : ${data.withdraw.success_count}/${data.withdraw.tx_count} transactions`);
+        setConfirmWithdraw(false);
+        setEstimate(null);
+        setWithdrawPassword("");
+        await fetchBalance();
+      } else {
+        toast.error(data?.error || error?.message || "Erreur lors du retrait");
+      }
+    } catch (e: any) { toast.error(e?.message || "Erreur lors du retrait"); }
+    finally { setWithdrawing(false); }
   };
 
   const formatDate = (ts: number | null) => {
