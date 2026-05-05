@@ -686,39 +686,122 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               </div>
             )}
 
-            {/* Variants / Déclinaisons de prix */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Déclinaisons de prix</label>
-              {form.variants.map((v, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input
-                    value={v.label}
-                    onChange={(e) => updateVariant(i, "label", e.target.value)}
-                    placeholder="Paramètre (ex: 1g, 3.5g...)"
-                    className="flex-1"
-                   
-                  />
-                  <Input
-                    type="number"
-                    value={v.price}
-                    onChange={(e) => updateVariant(i, "price", e.target.value)}
-                    placeholder="Prix"
-                    step="0.01"
-                    min="0"
-                    className="w-24"
-                   
-                  />
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+            {/* Variant groups (Type de produit + déclinaisons) */}
+            <div className="space-y-3">
+              <label className="text-sm font-medium text-foreground">Types & déclinaisons de prix</label>
+
+              {form.variant_groups.map((g, gi) => (
+                <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
+                  <div className="flex items-center gap-2">
+                    <Layers size={14} className="text-primary shrink-0" />
+                    <Input
+                      value={g.name}
+                      onChange={(e) => updateGroupName(gi, e.target.value)}
+                      placeholder="Nom du type (optionnel — ex: Bleu)"
+                      className="flex-1 h-9"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      title="Dupliquer ce type"
+                      onClick={() => duplicateGroup(gi)}
+                    >
+                      <Copy size={14} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive shrink-0"
+                      title="Supprimer ce type"
+                      onClick={() => removeGroup(gi)}
+                    >
                       <Trash2 size={14} />
                     </Button>
+                  </div>
+
+                  {g.variants.map((v, vi) => (
+                    <div key={vi} className="flex items-center gap-2 pl-6">
+                      <Input
+                        value={v.label}
+                        onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
+                        placeholder="Paramètre (ex: 1g, 3.5g...)"
+                        className="flex-1 h-9"
+                      />
+                      <Input
+                        type="number"
+                        value={v.price}
+                        onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
+                        placeholder="Prix"
+                        step="0.01"
+                        min="0"
+                        className="w-24 h-9"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive shrink-0"
+                        onClick={() => removeGroupVariant(gi, vi)}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1 ml-6"
+                    onClick={() => addGroupVariant(gi)}
+                  >
+                    <Plus size={14} /> Ajouter une déclinaison
+                  </Button>
                 </div>
               ))}
-              
-                <Button type="button" variant="outline" size="sm" className="w-full gap-1" onClick={addVariant}>
-                  <Plus size={14} /> Ajouter une déclinaison
+
+              <Button type="button" variant="outline" size="sm" className="w-full gap-1" onClick={addGroup}>
+                <Layers size={14} /> Ajouter un type de produit
+              </Button>
+
+              {/* Legacy ungrouped variants (kept for retro-compat) */}
+              {form.variants.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Déclinaisons sans type</p>
+                  {form.variants.map((v, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Input
+                        value={v.label}
+                        onChange={(e) => updateVariant(i, "label", e.target.value)}
+                        placeholder="Paramètre (ex: 1g, 3.5g...)"
+                        className="flex-1 h-9"
+                      />
+                      <Input
+                        type="number"
+                        value={v.price}
+                        onChange={(e) => updateVariant(i, "price", e.target.value)}
+                        placeholder="Prix"
+                        step="0.01"
+                        min="0"
+                        className="w-24 h-9"
+                      />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {form.variant_groups.length === 0 && form.variants.length === 0 && (
+                <Button type="button" variant="ghost" size="sm" className="w-full gap-1 text-xs text-muted-foreground" onClick={addVariant}>
+                  <Plus size={12} /> ou ajouter une déclinaison sans type
                 </Button>
-              
+              )}
             </div>
+
 
             {/* Image */}
             <div className="space-y-2">
