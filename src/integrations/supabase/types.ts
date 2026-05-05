@@ -1038,9 +1038,34 @@ export type Database = {
           },
         ]
       }
+      product_variant_groups: {
+        Row: {
+          created_at: string
+          id: string
+          name: string | null
+          product_id: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name?: string | null
+          product_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string | null
+          product_id?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       product_variants: {
         Row: {
           created_at: string
+          group_id: string | null
           id: string
           label: string
           price: number
@@ -1049,6 +1074,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          group_id?: string | null
           id?: string
           label: string
           price?: number
@@ -1057,6 +1083,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          group_id?: string | null
           id?: string
           label?: string
           price?: number
@@ -1064,6 +1091,13 @@ export type Database = {
           sort_order?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "product_variants_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "product_variant_groups"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_variants_product_id_fkey"
             columns: ["product_id"]

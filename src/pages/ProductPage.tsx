@@ -64,22 +64,43 @@ const ProductPage = () => {
   }
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
-  const hasVariants = product.variants.length > 0;
-  const selectedVariant = hasVariants && selectedVariantIdx !== null ? product.variants[selectedVariantIdx] : null;
+
+  // Group variants
+  const groupedVariants = useMemo(() => {
+    const groups = (product.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    return groups.map((g) => ({
+      group: g,
+      variants: product.variants.filter((v) => v.group_id === g.id),
+    })).filter((x) => x.variants.length > 0);
+  }, [product.variants, product.variant_groups]);
+  const ungroupedVariants = useMemo(
+    () => product.variants.filter((v) => !v.group_id),
+    [product.variants]
+  );
+  const hasGroups = groupedVariants.length > 0;
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+
+  const activeVariants = hasGroups
+    ? (selectedGroupId ? (groupedVariants.find((g) => g.group.id === selectedGroupId)?.variants || []) : [])
+    : ungroupedVariants;
+
+  const hasVariants = hasGroups || ungroupedVariants.length > 0;
+  const selectedVariant = selectedVariantIdx !== null ? activeVariants[selectedVariantIdx] || null : null;
   const displayPrice = selectedVariant ? selectedVariant.price : product.price;
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
   const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
   const isSelectedVitrine = effectiveType === "VITRINE";
-  const canAdd = !isVitrineOnly && !isSelectedVitrine && (!hasVariants || selectedVariantIdx !== null) && (!hasMultipleTypes || !!selectedType);
+  const variantsReady = !hasVariants || (hasGroups ? !!selectedGroupId && selectedVariantIdx !== null : selectedVariantIdx !== null);
+  const canAdd = !isVitrineOnly && !isSelectedVitrine && variantsReady && (!hasMultipleTypes || !!selectedType);
 
   const handleAddToCart = async () => {
     if (!user) {
       toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
       return;
     }
-    if (hasVariants && selectedVariantIdx === null) {
-      toast({ title: "Sélectionnez une déclinaison", variant: "destructive" });
+    if (hasVariants && !variantsReady) {
+      toast({ title: hasGroups && !selectedGroupId ? "Sélectionnez un type" : "Sélectionnez une déclinaison", variant: "destructive" });
       return;
     }
     if (hasMultipleTypes && !selectedType) {
@@ -87,18 +108,25 @@ const ProductPage = () => {
       return;
     }
 
+    const groupName = hasGroups && selectedGroupId
+      ? (groupedVariants.find((g) => g.group.id === selectedGroupId)?.group.name?.trim() || "")
+      : "";
+    const composedLabel = selectedVariant
+      ? (groupName ? `${groupName} — ${selectedVariant.label}` : selectedVariant.label)
+      : undefined;
+
     setAdding(true);
     const result = await addToCart({
       product_id: product.id,
       variant_id: selectedVariant?.id,
-      variant_label: selectedVariant?.label,
+      variant_label: composedLabel,
       price: displayPrice,
       selected_product_type: effectiveType || undefined,
     });
     setAdding(false);
 
     if (result.success) {
-      toast({ title: "Ajouté au panier !", description: selectedVariant ? `${product.name} — ${selectedVariant.label}` : product.name });
+      toast({ title: "Ajouté au panier !", description: composedLabel ? `${product.name} — ${composedLabel}` : product.name });
     } else {
       toast({ title: "Erreur", description: result.error, variant: "destructive" });
     }
@@ -168,16 +196,41 @@ const ProductPage = () => {
           </span>
         </div>
 
+        {/* Group selection (when product has variant groups) */}
+        {hasGroups && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-muted-foreground">Choisir un type</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {groupedVariants.map(({ group }, i) => {
+                const isSelected = selectedGroupId === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    onClick={() => { setSelectedGroupId(group.id); setSelectedVariantIdx(null); }}
+                    className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                      isSelected
+                        ? "bg-primary/10 border-primary ring-1 ring-primary text-foreground"
+                        : "bg-secondary border-border text-foreground hover:border-primary/40"
+                    }`}
+                  >
+                    {group.name?.trim() || `Type ${i + 1}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Variants selection */}
-        {hasVariants && (
+        {hasVariants && activeVariants.length > 0 && (
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-muted-foreground">Choisir une déclinaison</h3>
             <div className="grid gap-2">
-              {product.variants.map((v, i) => {
+              {activeVariants.map((v, i) => {
                 const isSelected = selectedVariantIdx === i;
                 return (
                   <button
-                    key={i}
+                    key={v.id || i}
                     onClick={() => setSelectedVariantIdx(i)}
                     className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
                       isSelected
@@ -196,6 +249,7 @@ const ProductPage = () => {
             </div>
           </div>
         )}
+
 
         {(productCategories.length > 0 || productSubcategories.length > 0) && (
           <div className="flex flex-wrap gap-2">

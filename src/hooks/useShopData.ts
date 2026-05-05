@@ -27,8 +27,15 @@ export interface DBFarm {
 
 export interface DBProductVariant {
   id?: string;
+  group_id?: string | null;
   label: string;
   price: number;
+  sort_order: number;
+}
+
+export interface DBProductVariantGroup {
+  id: string;
+  name: string;
   sort_order: number;
 }
 
@@ -46,6 +53,7 @@ export interface DBProduct {
   product_type: string;
   created_at: string;
   variants: DBProductVariant[];
+  variant_groups: DBProductVariantGroup[];
 }
 
 export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
@@ -116,9 +124,15 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
+      group_id: v.group_id || null,
       label: v.label,
       price: Number(v.price),
       sort_order: v.sort_order,
+    })),
+    variant_groups: (p.variant_groups || []).map((g: any) => ({
+      id: g.id,
+      name: g.name || "",
+      sort_order: g.sort_order,
     })),
   }));
 

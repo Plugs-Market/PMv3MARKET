@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2 } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
@@ -22,6 +22,12 @@ interface VariantForm {
   price: string;
 }
 
+interface VariantGroupForm {
+  client_id: string;
+  name: string;
+  variants: VariantForm[];
+}
+
 interface ProductForm {
   name: string;
   description: string;
@@ -31,7 +37,8 @@ interface ProductForm {
   product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
-  variants: VariantForm[];
+  variants: VariantForm[];           // legacy ungrouped (rétrocompat)
+  variant_groups: VariantGroupForm[]; // new grouped variants
 }
 
 const emptyForm: ProductForm = {
@@ -44,7 +51,10 @@ const emptyForm: ProductForm = {
   category_ids: [],
   subcategory_ids: [],
   variants: [],
+  variant_groups: [],
 };
+
+const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
 
 const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showModal, setShowModal] = useState(false);
@@ -101,6 +111,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
+    const ungrouped = (p.variants || []).filter((v) => !v.group_id);
+    const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     setForm({
       name: p.name,
       description: p.description || "",
@@ -110,7 +122,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: (p.variants || []).map((v) => ({ label: v.label, price: String(v.price) })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price) })),
+      variant_groups: groups.map((g) => ({
+        client_id: g.id,
+        name: g.name || "",
+        variants: (p.variants || [])
+          .filter((v) => v.group_id === g.id)
+          .map((v) => ({ label: v.label, price: String(v.price) })),
+      })),
     });
     setShowModal(true);
   };
@@ -266,6 +285,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       variants: form.variants
         .filter((v) => v.label.trim())
         .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+      variant_groups: form.variant_groups.map((g) => ({
+        client_id: g.client_id,
+        name: g.name.trim(),
+        variants: g.variants
+          .filter((v) => v.label.trim())
+          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+      })),
     };
 
     if (editProduct) {
@@ -285,15 +311,70 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const addVariant = () => {
     setForm((f) => ({ ...f, variants: [...f.variants, { label: "", price: "" }] }));
   };
-
   const removeVariant = (index: number) => {
     setForm((f) => ({ ...f, variants: f.variants.filter((_, i) => i !== index) }));
   };
-
   const updateVariant = (index: number, field: keyof VariantForm, value: string) => {
     setForm((f) => ({
       ...f,
       variants: f.variants.map((v, i) => (i === index ? { ...v, [field]: value } : v)),
+    }));
+  };
+
+  // --- Variant group helpers ---
+  const addGroup = () => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: [...f.variant_groups, { client_id: newGid(), name: "", variants: [{ label: "", price: "" }] }],
+    }));
+  };
+  const removeGroup = (gIndex: number) => {
+    setForm((f) => ({ ...f, variant_groups: f.variant_groups.filter((_, i) => i !== gIndex) }));
+  };
+  const duplicateGroup = (gIndex: number) => {
+    setForm((f) => {
+      const src = f.variant_groups[gIndex];
+      if (!src) return f;
+      const copy: VariantGroupForm = {
+        client_id: newGid(),
+        name: src.name ? `${src.name} (copie)` : "",
+        variants: src.variants.map((v) => ({ label: v.label, price: v.price })),
+      };
+      const next = [...f.variant_groups];
+      next.splice(gIndex + 1, 0, copy);
+      return { ...f, variant_groups: next };
+    });
+  };
+  const updateGroupName = (gIndex: number, name: string) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) => (i === gIndex ? { ...g, name } : g)),
+    }));
+  };
+  const addGroupVariant = (gIndex: number) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex ? { ...g, variants: [...g.variants, { label: "", price: "" }] } : g,
+      ),
+    }));
+  };
+  const removeGroupVariant = (gIndex: number, vIndex: number) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex ? { ...g, variants: g.variants.filter((_, j) => j !== vIndex) } : g,
+      ),
+    }));
+  };
+  const updateGroupVariant = (gIndex: number, vIndex: number, field: keyof VariantForm, value: string) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex
+          ? { ...g, variants: g.variants.map((v, j) => (j === vIndex ? { ...v, [field]: value } : v)) }
+          : g,
+      ),
     }));
   };
 
@@ -305,6 +386,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const handleDuplicate = async (p: DBProduct) => {
+    const ungrouped = (p.variants || []).filter((v) => !v.group_id);
+    const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const payload = {
       name: p.name + " (copie)",
       description: p.description || null,
@@ -315,7 +398,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: (p.variants || []).map((v) => ({ label: v.label, price: v.price })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: v.price })),
+      variant_groups: groups.map((g) => ({
+        client_id: g.id,
+        name: g.name || "",
+        variants: (p.variants || [])
+          .filter((v) => v.group_id === g.id)
+          .map((v) => ({ label: v.label, price: v.price })),
+      })),
     };
     const res = await callAdmin("add_product", payload);
     if (res?.success) {
@@ -596,39 +686,122 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               </div>
             )}
 
-            {/* Variants / Déclinaisons de prix */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Déclinaisons de prix</label>
-              {form.variants.map((v, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Input
-                    value={v.label}
-                    onChange={(e) => updateVariant(i, "label", e.target.value)}
-                    placeholder="Paramètre (ex: 1g, 3.5g...)"
-                    className="flex-1"
-                   
-                  />
-                  <Input
-                    type="number"
-                    value={v.price}
-                    onChange={(e) => updateVariant(i, "price", e.target.value)}
-                    placeholder="Prix"
-                    step="0.01"
-                    min="0"
-                    className="w-24"
-                   
-                  />
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+            {/* Variant groups (Type de produit + déclinaisons) */}
+            <div className="space-y-3">
+              <label className="text-sm font-medium text-foreground">Types & déclinaisons de prix</label>
+
+              {form.variant_groups.map((g, gi) => (
+                <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
+                  <div className="flex items-center gap-2">
+                    <Layers size={14} className="text-primary shrink-0" />
+                    <Input
+                      value={g.name}
+                      onChange={(e) => updateGroupName(gi, e.target.value)}
+                      placeholder="Nom du type (optionnel — ex: Bleu)"
+                      className="flex-1 h-9"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      title="Dupliquer ce type"
+                      onClick={() => duplicateGroup(gi)}
+                    >
+                      <Copy size={14} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive shrink-0"
+                      title="Supprimer ce type"
+                      onClick={() => removeGroup(gi)}
+                    >
                       <Trash2 size={14} />
                     </Button>
+                  </div>
+
+                  {g.variants.map((v, vi) => (
+                    <div key={vi} className="flex items-center gap-2 pl-6">
+                      <Input
+                        value={v.label}
+                        onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
+                        placeholder="Paramètre (ex: 1g, 3.5g...)"
+                        className="flex-1 h-9"
+                      />
+                      <Input
+                        type="number"
+                        value={v.price}
+                        onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
+                        placeholder="Prix"
+                        step="0.01"
+                        min="0"
+                        className="w-24 h-9"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive shrink-0"
+                        onClick={() => removeGroupVariant(gi, vi)}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1 ml-6"
+                    onClick={() => addGroupVariant(gi)}
+                  >
+                    <Plus size={14} /> Ajouter une déclinaison
+                  </Button>
                 </div>
               ))}
-              
-                <Button type="button" variant="outline" size="sm" className="w-full gap-1" onClick={addVariant}>
-                  <Plus size={14} /> Ajouter une déclinaison
+
+              <Button type="button" variant="outline" size="sm" className="w-full gap-1" onClick={addGroup}>
+                <Layers size={14} /> Ajouter un type de produit
+              </Button>
+
+              {/* Legacy ungrouped variants (kept for retro-compat) */}
+              {form.variants.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Déclinaisons sans type</p>
+                  {form.variants.map((v, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Input
+                        value={v.label}
+                        onChange={(e) => updateVariant(i, "label", e.target.value)}
+                        placeholder="Paramètre (ex: 1g, 3.5g...)"
+                        className="flex-1 h-9"
+                      />
+                      <Input
+                        type="number"
+                        value={v.price}
+                        onChange={(e) => updateVariant(i, "price", e.target.value)}
+                        placeholder="Prix"
+                        step="0.01"
+                        min="0"
+                        className="w-24 h-9"
+                      />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {form.variant_groups.length === 0 && form.variants.length === 0 && (
+                <Button type="button" variant="ghost" size="sm" className="w-full gap-1 text-xs text-muted-foreground" onClick={addVariant}>
+                  <Plus size={12} /> ou ajouter une déclinaison sans type
                 </Button>
-              
+              )}
             </div>
+
 
             {/* Image */}
             <div className="space-y-2">

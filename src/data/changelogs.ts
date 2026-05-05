@@ -19,6 +19,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.44.0",
+    date: "2026-05-05",
+    title: "Produits : groupes de déclinaisons (types) avec duplication",
+    changes: [
+      "🧱 Nouvelle hiérarchie : Type de produit → Paramètre + Prix (ex: Bleu → 1g 10€, 3.5g 30€)",
+      "📋 Bouton dupliquer un type entier (paramètres + prix) en un clic",
+      "🛒 Fiche produit : sélection en 2 étapes (Type puis Déclinaison) quand des groupes existent",
+      "🔁 Rétrocompatibilité totale : produits sans groupe gardent leurs déclinaisons existantes intactes",
+      "🗄️ Nouvelle table product_variant_groups + colonne group_id (nullable) sur product_variants",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260505_variant_groups.sql",
+      ],
+      modified: [
+        "supabase/functions/admin-shop/index.ts",
+        "src/hooks/useShopData.ts",
+        "src/components/AdminProductsSection.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.43.4",
     date: "2026-05-05",
     title: "Lecteur vidéo produit : plein écran fonctionnel (mobile + iOS)",
