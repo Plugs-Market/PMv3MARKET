@@ -89,38 +89,42 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
-        {product.variants.length > 0 && (
-          <div className="mt-auto flex flex-col gap-1">
-            {hasGroups && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => { setOpenTitles((o) => !o); setOpenPrices(false); }}
-                  className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
-                >
-                  <span className="truncate">{groups.find((g) => g.id === selectedGroupId)?.name || "Déclinaison"}</span>
-                  <span className={`opacity-70 transition-transform ${openTitles ? "rotate-180" : ""}`}>▾</span>
-                </button>
-                {openTitles && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setOpenTitles(false)} />
-                    <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
-                      {groups.map((g) => (
-                        <li key={g.id}>
-                          <button
-                            type="button"
-                            onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
-                            className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
-                          >
-                            {g.name || "Sans nom"}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            )}
+        <div className="mt-auto flex flex-col gap-1">
+          {/* Slot 1: type (toujours réservé pour aligner la combolist prix) */}
+          {hasGroups ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => { setOpenTitles((o) => !o); setOpenPrices(false); }}
+                className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
+              >
+                <span className="truncate">{groups.find((g) => g.id === selectedGroupId)?.name || "Déclinaison"}</span>
+                <span className={`opacity-70 transition-transform ${openTitles ? "rotate-180" : ""}`}>▾</span>
+              </button>
+              {openTitles && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setOpenTitles(false)} />
+                  <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
+                    {groups.map((g) => (
+                      <li key={g.id}>
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
+                          className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
+                        >
+                          {g.name || "Sans nom"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="h-[24px]" aria-hidden />
+          )}
+          {/* Slot 2: prix — toujours sur la même ligne */}
+          {product.variants.length > 0 ? (
             <div className="relative">
               <button
                 type="button"
@@ -151,13 +155,12 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
                 </>
               )}
             </div>
-          </div>
-        )}
-        {product.variants.length === 0 && (
-          <div className="mt-auto w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
-            <span className="font-bold">{product.price.toFixed(2)} €</span>
-          </div>
-        )}
+          ) : (
+            <div className="w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
+              <span className="font-bold">{product.price.toFixed(2)} €</span>
+            </div>
+          )}
+        </div>
         <button
           onClick={goToProduct}
           className="mt-auto w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
