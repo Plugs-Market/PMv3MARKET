@@ -124,9 +124,15 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
+      group_id: v.group_id || null,
       label: v.label,
       price: Number(v.price),
       sort_order: v.sort_order,
+    })),
+    variant_groups: (p.variant_groups || []).map((g: any) => ({
+      id: g.id,
+      name: g.name || "",
+      sort_order: g.sort_order,
     })),
   }));
 
