@@ -108,6 +108,71 @@ async function validateSession(supabase: ReturnType<typeof createClient>, token:
   return session;
 }
 
+async function loadShopData(supabase: ReturnType<typeof createClient>) {
+  await getAESKey();
+  const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes] = await Promise.all([
+    supabase.from("categories").select("id,name,sort_order").order("sort_order"),
+    supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
+    supabase.from("farms").select("id,name,sort_order").order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
+    supabase.from("product_categories").select("product_id,category_id"),
+    supabase.from("product_subcategories").select("product_id,subcategory_id"),
+    supabase.from("product_variants").select("id,product_id,group_id,label,price,sort_order").order("sort_order"),
+    supabase.from("product_variant_groups").select("id,product_id,name,sort_order").order("sort_order"),
+    supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
+  ]);
+
+  const pcMap = new Map<string, string[]>();
+  for (const pc of pcRes.data || []) {
+    const arr = pcMap.get(pc.product_id) || [];
+    arr.push(pc.category_id);
+    pcMap.set(pc.product_id, arr);
+  }
+  const psMap = new Map<string, string[]>();
+  for (const ps of psRes.data || []) {
+    const arr = psMap.get(ps.product_id) || [];
+    arr.push(ps.subcategory_id);
+    psMap.set(ps.product_id, arr);
+  }
+  const pvMap = new Map<string, any[]>();
+  for (const pv of pvRes.data || []) {
+    const arr = pvMap.get(pv.product_id) || [];
+    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), sort_order: pv.sort_order });
+    pvMap.set(pv.product_id, arr);
+  }
+  const pvgMap = new Map<string, any[]>();
+  for (const g of pvgRes.data || []) {
+    const arr = pvgMap.get(g.product_id) || [];
+    arr.push({ id: g.id, name: g.name || "", sort_order: g.sort_order });
+    pvgMap.set(g.product_id, arr);
+  }
+
+  const csmMap = new Map<string, string[]>();
+  for (const csm of csmRes.data || []) {
+    const arr = csmMap.get(csm.category_id) || [];
+    arr.push(csm.shipping_method_id);
+    csmMap.set(csm.category_id, arr);
+  }
+
+  const [categories, subcategories, farms, products] = await Promise.all([
+    Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), shipping_method_ids: csmMap.get(c.id) || [] }))),
+    Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
+    Promise.all((farmsRes.data || []).map(async (f: any) => ({ ...f, name: await decryptAES(f.name) }))),
+    Promise.all((prodsRes.data || []).map(async (p: any) => ({
+      ...p,
+      name: await decryptAES(p.name),
+      description: p.description ? await decryptAES(p.description) : null,
+      product_type: p.product_type || "MEET-UP",
+      category_ids: pcMap.get(p.id) || [],
+      subcategory_ids: psMap.get(p.id) || [],
+      variants: pvMap.get(p.id) || [],
+      variant_groups: pvgMap.get(p.id) || [],
+    }))),
+  ]);
+
+  return { categories, subcategories, farms, products };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
