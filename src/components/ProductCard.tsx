@@ -127,7 +127,14 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
                 onClick={() => { setOpenPrices((o) => !o); setOpenTitles(false); }}
                 className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
               >
-                <span className="truncate">Prix ({filteredVariants.length})</span>
+                {filteredVariants[0] ? (
+                  <span className="truncate flex-1 flex items-center justify-between gap-2">
+                    <span className="truncate">{filteredVariants[0].label}</span>
+                    <span className="shrink-0 font-bold">{filteredVariants[0].price.toFixed(2)} €</span>
+                  </span>
+                ) : (
+                  <span className="truncate">Aucun prix</span>
+                )}
                 <span className={`opacity-70 transition-transform ${openPrices ? "rotate-180" : ""}`}>▾</span>
               </button>
               {openPrices && (
