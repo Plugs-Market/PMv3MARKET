@@ -19,6 +19,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.43.4",
+    date: "2026-05-05",
+    title: "Lecteur vidéo produit : plein écran fonctionnel (mobile + iOS)",
+    changes: [
+      "🖥️ Bouton plein écran : utilise maintenant requestFullscreen avec fallback webkitRequestFullscreen",
+      "📱 iOS Safari : fallback automatique sur webkitEnterFullscreen (mode plein écran natif vidéo)",
+      "🔄 Verrouillage automatique en orientation paysage sur mobile pour les vidéos horizontales",
+      "↩️ Le bouton bascule en sortie de plein écran si déjà actif",
+    ],
+    files: {
+      modified: [
+        "src/components/ProductVideoPlayer.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.43.3",
     date: "2026-05-05",
     title: "Admin produits : multi-upload vidéos avec barre de progression",
