@@ -368,6 +368,42 @@ export type Database = {
         }
         Relationships: []
       }
+      eth_withdrawals: {
+        Row: {
+          admin_user_id: string
+          admin_username: string
+          created_at: string
+          destination: string
+          id: string
+          results: Json
+          success_count: number
+          total_sent_eth: string
+          tx_count: number
+        }
+        Insert: {
+          admin_user_id: string
+          admin_username: string
+          created_at?: string
+          destination: string
+          id?: string
+          results?: Json
+          success_count?: number
+          total_sent_eth?: string
+          tx_count?: number
+        }
+        Update: {
+          admin_user_id?: string
+          admin_username?: string
+          created_at?: string
+          destination?: string
+          id?: string
+          results?: Json
+          success_count?: number
+          total_sent_eth?: string
+          tx_count?: number
+        }
+        Relationships: []
+      }
       ethereum_wallet: {
         Row: {
           address: string | null

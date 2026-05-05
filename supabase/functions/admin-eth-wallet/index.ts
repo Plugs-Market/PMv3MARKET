@@ -4,6 +4,7 @@ import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import { keccak_256 } from "https://esm.sh/@noble/hashes@1.3.3/sha3";
 import { bytesToHex } from "https://esm.sh/@noble/hashes@1.3.3/utils";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
+import { ethers } from "https://esm.sh/ethers@6.13.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -362,6 +363,180 @@ Deno.serve(async (req) => {
           scanned_addresses: allAddresses.length,
         },
       });
+    }
+
+    // ESTIMATE WITHDRAW (preview) / EXECUTE WITHDRAW
+    if (action === "estimate_withdraw" || action === "withdraw") {
+      const destination = String(body.destination || "").trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(destination)) {
+        return jsonRes({ success: false, error: "Adresse de destination invalide" });
+      }
+
+      // Re-verify admin password before any withdraw execution + rate limit
+      if (action === "withdraw") {
+        const password = String(body.password || "");
+        if (!password) return jsonRes({ success: false, error: "Mot de passe requis" });
+
+        // Rate limit: max 3 withdrawals per 30 min
+        const withdrawRateKey = `eth_withdraw:${admin.id}`;
+        const windowStart30 = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+        await supabase.from("rate_limits").delete().lt("window_start", windowStart30);
+        const { data: rateData } = await supabase
+          .from("rate_limits")
+          .select("id, attempts")
+          .eq("key", withdrawRateKey)
+          .gte("window_start", windowStart30)
+          .maybeSingle();
+        if (rateData && rateData.attempts >= 3) {
+          return jsonRes({ success: false, error: "Trop de tentatives. Réessayez dans 30 min." }, 429);
+        }
+        if (!rateData) {
+          await supabase.from("rate_limits").insert({ key: withdrawRateKey, attempts: 1, window_start: new Date().toISOString() });
+        } else {
+          await supabase.from("rate_limits").update({ attempts: rateData.attempts + 1 }).eq("id", rateData.id);
+        }
+
+        const { data: adminRow } = await supabase.from("app_users").select("password_hash").eq("id", admin.id).maybeSingle();
+        if (!adminRow?.password_hash) return jsonRes({ success: false, error: "Compte introuvable" });
+        let valid = false;
+        const hash = adminRow.password_hash;
+        if (hash.startsWith("$2")) {
+          try {
+            valid = bcrypt.compareSync(password, hash);
+            if (!valid && (hash.startsWith("$2y$") || hash.startsWith("$2a$"))) {
+              valid = bcrypt.compareSync(password, `$2b$${hash.slice(4)}`);
+            }
+          } catch {}
+        }
+        if (!valid) return jsonRes({ success: false, error: "Mot de passe incorrect" }, 403);
+        if (rateData) await supabase.from("rate_limits").delete().eq("id", rateData.id);
+      }
+
+      const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
+      if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
+
+      const mnemonic = await decryptAES(w.seed_encrypted);
+      const seed = await bip39.mnemonicToSeed(mnemonic);
+      const master = HDKey.fromMasterSeed(seed);
+
+      const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
+      const ETH_RPC = "https://ethereum-rpc.publicnode.com";
+      const provider = new ethers.JsonRpcProvider(ETH_RPC);
+
+      const feeData = await provider.getFeeData();
+      const gasPrice = feeData.gasPrice ?? BigInt(0);
+      if (gasPrice === BigInt(0)) return jsonRes({ success: false, error: "Impossible de récupérer le gas price" });
+
+      const GAS_LIMIT = BigInt(21000);
+      const gasCost = gasPrice * GAS_LIMIT;
+
+      const sources: Array<{ index: number; address: string; balance_wei: string; sendable_wei: string; private_key: string }> = [];
+      let totalSendable = BigInt(0);
+
+      for (let i = 0; i < scanCount; i++) {
+        const d = deriveEthAddress(master, 0, i);
+        const balanceWei = await provider.getBalance(d.address);
+        if (balanceWei <= gasCost) continue;
+        const sendable = balanceWei - gasCost;
+        sources.push({
+          index: i,
+          address: d.address,
+          balance_wei: balanceWei.toString(),
+          sendable_wei: sendable.toString(),
+          private_key: bytesToHex(d.privateKey!),
+        });
+        totalSendable += sendable;
+      }
+
+      if (action === "estimate_withdraw") {
+        return jsonRes({
+          success: true,
+          estimate: {
+            destination,
+            gas_price_gwei: Number(gasPrice) / 1e9,
+            gas_cost_eth_per_tx: Number(gasCost) / 1e18,
+            sources: sources.map(s => ({
+              index: s.index,
+              address: s.address,
+              balance_eth: (Number(BigInt(s.balance_wei)) / 1e18).toFixed(8),
+              sendable_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8),
+            })),
+            total_sendable_eth: (Number(totalSendable) / 1e18).toFixed(8),
+            tx_count: sources.length,
+          },
+        });
+      }
+
+      // EXECUTE
+      if (sources.length === 0) {
+        return jsonRes({ success: false, error: "Aucune adresse avec un solde suffisant pour couvrir les frais de gaz" });
+      }
+
+      const chainId = BigInt(1);
+      const results: Array<{ index: number; address: string; txid?: string; error?: string; amount_eth?: string }> = [];
+
+      for (const s of sources) {
+        try {
+          const wallet = new ethers.Wallet(s.private_key, provider);
+          const nonce = await provider.getTransactionCount(s.address, "pending");
+          const tx = {
+            to: destination,
+            value: BigInt(s.sendable_wei),
+            gasLimit: GAS_LIMIT,
+            gasPrice: gasPrice,
+            nonce,
+            chainId,
+            type: 0,
+          };
+          const sent = await wallet.sendTransaction(tx);
+          results.push({
+            index: s.index,
+            address: s.address,
+            txid: sent.hash,
+            amount_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8),
+          });
+        } catch (e) {
+          results.push({ index: s.index, address: s.address, error: (e as Error).message });
+        }
+      }
+
+      const successCount = results.filter(r => r.txid).length;
+      const totalSentEth = (Number(totalSendable) / 1e18).toFixed(8);
+
+      try {
+        await supabase.from("eth_withdrawals").insert({
+          admin_user_id: admin.id,
+          admin_username: admin.username,
+          destination,
+          total_sent_eth: totalSentEth,
+          tx_count: results.length,
+          success_count: successCount,
+          results,
+        });
+      } catch (e) {
+        console.error("Failed to log withdrawal:", (e as Error).message);
+      }
+
+      return jsonRes({
+        success: successCount > 0,
+        withdraw: {
+          destination,
+          tx_count: results.length,
+          success_count: successCount,
+          total_sent_eth: totalSentEth,
+          results,
+        },
+      });
+    }
+
+    // LIST WITHDRAWALS HISTORY
+    if (action === "list_withdrawals") {
+      const { data: history } = await supabase
+        .from("eth_withdrawals")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      return jsonRes({ success: true, withdrawals: history || [] });
     }
 
     // DELETE WALLET
