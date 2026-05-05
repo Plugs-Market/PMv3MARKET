@@ -92,40 +92,58 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
         {product.variants.length > 0 && (
           <div className="mt-3 flex flex-col gap-1">
             {hasGroups && (
-              <details open={openTitles} onToggle={(e) => setOpenTitles((e.target as HTMLDetailsElement).open)} className="group/d">
-                <summary className="cursor-pointer list-none card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setOpenTitles((o) => !o); setOpenPrices(false); }}
+                  className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
+                >
                   <span className="truncate">{groups.find((g) => g.id === selectedGroupId)?.name || "Déclinaison"}</span>
-                  <span className="opacity-70 group-open/d:rotate-180 transition-transform">▾</span>
-                </summary>
-                <ul className="mt-1 max-h-28 overflow-y-auto rounded-lg border border-primary/20 bg-background/50 px-1 py-1 text-[10px] text-foreground space-y-0.5">
-                  {groups.map((g) => (
-                    <li key={g.id}>
-                      <button
-                        type="button"
-                        onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
-                        className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
-                      >
-                        {g.name || "Sans nom"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+                  <span className={`opacity-70 transition-transform ${openTitles ? "rotate-180" : ""}`}>▾</span>
+                </button>
+                {openTitles && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setOpenTitles(false)} />
+                    <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
+                      {groups.map((g) => (
+                        <li key={g.id}>
+                          <button
+                            type="button"
+                            onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
+                            className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
+                          >
+                            {g.name || "Sans nom"}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             )}
-            <details open={openPrices} onToggle={(e) => setOpenPrices((e.target as HTMLDetailsElement).open)} className="group/d">
-              <summary className="cursor-pointer list-none card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => { setOpenPrices((o) => !o); setOpenTitles(false); }}
+                className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
+              >
                 <span className="truncate">Prix ({filteredVariants.length})</span>
-                <span className="opacity-70 group-open/d:rotate-180 transition-transform">▾</span>
-              </summary>
-              <ul className="mt-1 max-h-28 overflow-y-auto rounded-lg border border-primary/20 bg-background/50 px-2 py-1 text-[10px] text-foreground space-y-0.5">
-                {filteredVariants.map((v, i) => (
-                  <li key={`p-${i}`} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{v.label}</span>
-                    <span className="shrink-0 font-bold text-primary">{v.price.toFixed(2)} €</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
+                <span className={`opacity-70 transition-transform ${openPrices ? "rotate-180" : ""}`}>▾</span>
+              </button>
+              {openPrices && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setOpenPrices(false)} />
+                  <ul className="absolute left-0 right-0 top-full mt-1 z-50 max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
+                    {filteredVariants.map((v, i) => (
+                      <li key={`p-${i}`} className="flex items-center justify-between gap-2">
+                        <span className="truncate">{v.label}</span>
+                        <span className="shrink-0 font-bold text-primary">{v.price.toFixed(2)} €</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
           </div>
         )}
         {(() => {
