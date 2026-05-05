@@ -72,7 +72,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           );
         })()}
       </div>
-      <div className="p-3 flex flex-col flex-1 min-w-0 gap-2">
+      <div className="p-3 flex flex-col flex-1 min-w-0 gap-1.5">
         <h3
           className="font-display font-semibold text-xs sm:text-sm text-foreground truncate cursor-pointer hover:text-primary transition-colors"
           onClick={goToProduct}
@@ -83,22 +83,20 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
-        <div className="flex flex-col gap-1">
-          {(() => {
-            const minPrice = product.variants.length > 0
-              ? Math.min(...product.variants.map((v) => v.price))
-              : product.price;
-            return (
-              <div className="card-neon-border rounded-full px-3 h-[28px] flex items-center justify-center gap-1 text-[11px] text-primary">
-                <span className="text-muted-foreground">À partir de</span>
-                <span className="font-bold">{minPrice.toFixed(2)} €</span>
-              </div>
-            );
-          })()}
-        </div>
+        {(() => {
+          const minPrice = product.variants.length > 0
+            ? Math.min(...product.variants.map((v) => v.price))
+            : product.price;
+          return (
+            <div className="card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
+              <span className="text-muted-foreground">À partir de</span>
+              <span className="font-bold">{minPrice.toFixed(2)} €</span>
+            </div>
+          );
+        })()}
         <button
           onClick={goToProduct}
-          className="mt-auto w-full h-[24px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
+          className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
         >
           VOIR LE PRODUIT
         </button>
