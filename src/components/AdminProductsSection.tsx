@@ -22,6 +22,12 @@ interface VariantForm {
   price: string;
 }
 
+interface VariantGroupForm {
+  client_id: string;
+  name: string;
+  variants: VariantForm[];
+}
+
 interface ProductForm {
   name: string;
   description: string;
@@ -31,7 +37,8 @@ interface ProductForm {
   product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
-  variants: VariantForm[];
+  variants: VariantForm[];           // legacy ungrouped (rétrocompat)
+  variant_groups: VariantGroupForm[]; // new grouped variants
 }
 
 const emptyForm: ProductForm = {
@@ -44,7 +51,10 @@ const emptyForm: ProductForm = {
   category_ids: [],
   subcategory_ids: [],
   variants: [],
+  variant_groups: [],
 };
+
+const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
 
 const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showModal, setShowModal] = useState(false);
