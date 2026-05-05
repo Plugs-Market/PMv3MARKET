@@ -29,6 +29,7 @@ const ProductPage = () => {
   const { toast } = useToast();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const product = products.find((p) => p.id === id);
@@ -42,6 +43,20 @@ const ProductPage = () => {
   const productTypes = useMemo(
     () => (product?.product_type || "MEET-UP").split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]),
     [product?.product_type]
+  );
+
+  const groupedVariants = useMemo(() => {
+    if (!product) return [];
+    const groups = (product.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    return groups.map((g) => ({
+      group: g,
+      variants: product.variants.filter((v) => v.group_id === g.id),
+    })).filter((x) => x.variants.length > 0);
+  }, [product?.variants, product?.variant_groups]);
+
+  const ungroupedVariants = useMemo(
+    () => (product?.variants || []).filter((v) => !v.group_id),
+    [product?.variants]
   );
 
   if (loading) {
