@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.43.1",
+    date: "2026-05-03",
+    title: "Wallets admin : scan complet des adresses dérivées (BTC/LTC/ETH)",
+    changes: [
+      "🐛 Correction critique : le solde, les transactions et les retraits ne scannaient que les 10 (BTC/LTC) ou 5 (ETH) premières adresses dérivées, ignorant les paiements reçus sur les indices supérieurs",
+      "📡 Scan dynamique basé sur next_derivation_index + gap BIP44 (20 adresses) pour BTC, LTC et ETH",
+      "💰 Le solde global du wallet HD inclut désormais toutes les adresses dérivées utilisées par les factures",
+      "💸 Les retraits BTC/LTC peuvent maintenant consommer les UTXO des adresses dérivées au-delà de l'index 10",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-wallet/index.ts",
+        "supabase/functions/admin-ltc-wallet/index.ts",
+        "supabase/functions/admin-eth-wallet/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.43.0",
     date: "2026-05-02",
     title: "Modes d'envoi par menu : assignation admin + filtrage panier",

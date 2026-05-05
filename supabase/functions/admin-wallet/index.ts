@@ -212,15 +212,15 @@ Deno.serve(async (req) => {
 
     // LIST TRANSACTIONS
     if (action === "list_transactions") {
-      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
       const mnemonic = await decryptAES(w.seed_encrypted);
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      // Derive first N addresses (receiving + change) to scan
-      const scanCount = 10;
+      // Scan all derived indices used + BIP44 gap (20)
+      const scanCount = Math.max(10, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
         const recv = master.derive(`m/84'/0'/0'/0/${i}`);
@@ -401,15 +401,15 @@ Deno.serve(async (req) => {
       }
       const feeRate = Math.min(Math.max(parseInt(fee_rate) || 5, 1), 500); // clamp 1-500 sat/vB
 
-      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
       const mnemonic = await decryptAES(w.seed_encrypted);
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      // Derive addresses + private keys
-      const scanCount = 10;
+      // Derive addresses + private keys (scan all used indices + gap)
+      const scanCount = Math.max(10, (w.next_derivation_index || 1) + 20);
       const addrKeys: { address: string; privKey: Uint8Array; pubKey: Uint8Array; path: string }[] = [];
       for (let i = 0; i < scanCount; i++) {
         for (const change of [0, 1]) {
@@ -521,15 +521,15 @@ Deno.serve(async (req) => {
 
     // GET BALANCE
     if (action === "get_balance") {
-      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
       const mnemonic = await decryptAES(w.seed_encrypted);
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      // Derive first N addresses to scan
-      const scanCount = 10;
+      // Scan all derived indices used + BIP44 gap (20)
+      const scanCount = Math.max(10, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
         const recv = master.derive(`m/84'/0'/0'/0/${i}`);
