@@ -145,34 +145,83 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     }
   };
 
-  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 1000 * 1024 * 1024) {
-      toast.error("Vidéo trop lourde (max 1000MB)");
-      return;
+  const uploadOneVideo = async (file: File): Promise<string | null> => {
+    if (file.size > 1024 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
+      return null;
     }
-    setUploadingVideo(true);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        const data = await callAdmin("upload_product_video", {
-          video_base64: base64,
-          file_name: file.name,
-          content_type: file.type,
-        });
-        if (data?.url) {
-          setForm((f) => ({ ...f, video_url: data.url }));
-          toast.success("Vidéo uploadée");
-        }
-        setUploadingVideo(false);
+    const signed = await callAdmin("create_product_video_upload_url", { file_name: file.name });
+    if (!signed?.success || !signed?.signedUrl) {
+      toast.error(signed?.error || "Impossible de préparer l'upload");
+      return null;
+    }
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+    const uploadUrl = signed.signedUrl.startsWith("http")
+      ? signed.signedUrl
+      : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+    setVideoProgress(0);
+    setVideoCurrentName(file.name);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      videoXhrRef.current = xhr;
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setVideoProgress(Math.round((ev.loaded / ev.total) * 100));
       };
-      reader.readAsDataURL(file);
-    } catch {
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
+      };
+      xhr.onerror = () => reject(new Error("Erreur réseau"));
+      xhr.onabort = () => reject(new Error("Upload annulé"));
+      xhr.send(file);
+    });
+    return signed.public_url as string;
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingVideo(true);
+    setVideoCancelRef();
+    videoCancelRef.current = false;
+    setVideoQueueTotal(files.length);
+    setVideoQueueDone(0);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (videoCancelRef.current) break;
+        try {
+          const url = await uploadOneVideo(files[i]);
+          if (url) {
+            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url] }));
+            setVideoQueueDone((n) => n + 1);
+          }
+        } catch (err) {
+          if (videoCancelRef.current) break;
+          toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
+        }
+      }
+      const done = files.length;
+      if (done > 0) toast.success(`${done} vidéo(s) uploadée(s)`);
+    } finally {
       setUploadingVideo(false);
-      toast.error("Erreur upload vidéo");
+      setVideoProgress(0);
+      setVideoCurrentName("");
+      setVideoQueueTotal(0);
+      setVideoQueueDone(0);
+      videoXhrRef.current = null;
+      videoCancelRef.current = false;
+      if (e.target) e.target.value = "";
     }
+  };
+
+  const setVideoCancelRef = () => {};
+
+  const cancelVideoUpload = () => {
+    videoCancelRef.current = true;
+    videoXhrRef.current?.abort();
   };
 
   const toggleCategoryId = (id: string) => {
