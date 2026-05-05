@@ -27,8 +27,15 @@ export interface DBFarm {
 
 export interface DBProductVariant {
   id?: string;
+  group_id?: string | null;
   label: string;
   price: number;
+  sort_order: number;
+}
+
+export interface DBProductVariantGroup {
+  id: string;
+  name: string;
   sort_order: number;
 }
 
@@ -46,6 +53,7 @@ export interface DBProduct {
   product_type: string;
   created_at: string;
   variants: DBProductVariant[];
+  variant_groups: DBProductVariantGroup[];
 }
 
 export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
