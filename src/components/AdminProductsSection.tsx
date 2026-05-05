@@ -52,6 +52,12 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoCurrentName, setVideoCurrentName] = useState<string>("");
+  const [videoQueueTotal, setVideoQueueTotal] = useState(0);
+  const [videoQueueDone, setVideoQueueDone] = useState(0);
+  const videoXhrRef = useRef<XMLHttpRequest | null>(null);
+  const videoCancelRef = useRef(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
