@@ -285,6 +285,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       variants: form.variants
         .filter((v) => v.label.trim())
         .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+      variant_groups: form.variant_groups.map((g) => ({
+        client_id: g.client_id,
+        name: g.name.trim(),
+        variants: g.variants
+          .filter((v) => v.label.trim())
+          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+      })),
     };
 
     if (editProduct) {
@@ -304,15 +311,70 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const addVariant = () => {
     setForm((f) => ({ ...f, variants: [...f.variants, { label: "", price: "" }] }));
   };
-
   const removeVariant = (index: number) => {
     setForm((f) => ({ ...f, variants: f.variants.filter((_, i) => i !== index) }));
   };
-
   const updateVariant = (index: number, field: keyof VariantForm, value: string) => {
     setForm((f) => ({
       ...f,
       variants: f.variants.map((v, i) => (i === index ? { ...v, [field]: value } : v)),
+    }));
+  };
+
+  // --- Variant group helpers ---
+  const addGroup = () => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: [...f.variant_groups, { client_id: newGid(), name: "", variants: [{ label: "", price: "" }] }],
+    }));
+  };
+  const removeGroup = (gIndex: number) => {
+    setForm((f) => ({ ...f, variant_groups: f.variant_groups.filter((_, i) => i !== gIndex) }));
+  };
+  const duplicateGroup = (gIndex: number) => {
+    setForm((f) => {
+      const src = f.variant_groups[gIndex];
+      if (!src) return f;
+      const copy: VariantGroupForm = {
+        client_id: newGid(),
+        name: src.name ? `${src.name} (copie)` : "",
+        variants: src.variants.map((v) => ({ label: v.label, price: v.price })),
+      };
+      const next = [...f.variant_groups];
+      next.splice(gIndex + 1, 0, copy);
+      return { ...f, variant_groups: next };
+    });
+  };
+  const updateGroupName = (gIndex: number, name: string) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) => (i === gIndex ? { ...g, name } : g)),
+    }));
+  };
+  const addGroupVariant = (gIndex: number) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex ? { ...g, variants: [...g.variants, { label: "", price: "" }] } : g,
+      ),
+    }));
+  };
+  const removeGroupVariant = (gIndex: number, vIndex: number) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex ? { ...g, variants: g.variants.filter((_, j) => j !== vIndex) } : g,
+      ),
+    }));
+  };
+  const updateGroupVariant = (gIndex: number, vIndex: number, field: keyof VariantForm, value: string) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) =>
+        i === gIndex
+          ? { ...g, variants: g.variants.map((v, j) => (j === vIndex ? { ...v, [field]: value } : v)) }
+          : g,
+      ),
     }));
   };
 
@@ -324,6 +386,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const handleDuplicate = async (p: DBProduct) => {
+    const ungrouped = (p.variants || []).filter((v) => !v.group_id);
+    const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const payload = {
       name: p.name + " (copie)",
       description: p.description || null,
@@ -334,7 +398,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: (p.variants || []).map((v) => ({ label: v.label, price: v.price })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: v.price })),
+      variant_groups: groups.map((g) => ({
+        client_id: g.id,
+        name: g.name || "",
+        variants: (p.variants || [])
+          .filter((v) => v.group_id === g.id)
+          .map((v) => ({ label: v.label, price: v.price })),
+      })),
     };
     const res = await callAdmin("add_product", payload);
     if (res?.success) {
