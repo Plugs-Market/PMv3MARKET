@@ -444,6 +444,30 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Génère une URL signée pour upload direct (jusqu'à 1 Go) au storage,
+    // contournant la limite de payload des Edge Functions.
+    if (action === "create_product_video_upload_url") {
+      const { file_name } = body;
+      if (!file_name) return errResponse("file_name requis");
+      const safeName = String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+      const path = `videos/${crypto.randomUUID()}-${safeName}`;
+      const { data: signed, error } = await supabase.storage
+        .from("product-images")
+        .createSignedUploadUrl(path);
+      if (error || !signed) return errResponse(error?.message || "Impossible de créer l'URL d'upload");
+      const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          path,
+          token: (signed as any).token,
+          signedUrl: (signed as any).signedUrl,
+          public_url: urlData.publicUrl,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // --- CATEGORY SHIPPING METHODS ---
     if (action === "set_category_shipping") {
       const { category_id, shipping_method_ids } = body;
