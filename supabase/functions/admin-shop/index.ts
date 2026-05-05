@@ -281,17 +281,19 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
       const { data: maxOrder } = await supabase.from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const vids = Array.isArray(video_urls) ? video_urls.filter((u: unknown) => typeof u === "string" && u) : [];
       const { data: newProd, error } = await supabase.from("products").insert({
         name: encName,
         description: encDesc,
         price: price || 0,
         image_url: image_url || null,
-        video_url: video_url || null,
+        video_url: video_url || vids[0] || null,
+        video_urls: vids,
         product_type: product_type || "MEET-UP",
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
@@ -313,7 +315,7 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, product_type, category_ids, subcategory_ids, variants } = body;
+      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = await encryptAES(name.trim());
@@ -321,6 +323,11 @@ Deno.serve(async (req) => {
       if (price !== undefined) updates.price = price;
       if (image_url !== undefined) updates.image_url = image_url || null;
       if (video_url !== undefined) updates.video_url = video_url || null;
+      if (video_urls !== undefined) {
+        const vids = Array.isArray(video_urls) ? video_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+        updates.video_urls = vids;
+        if (video_url === undefined) updates.video_url = vids[0] || null;
+      }
       if (product_type !== undefined) updates.product_type = product_type;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
@@ -433,6 +440,30 @@ Deno.serve(async (req) => {
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return new Response(
         JSON.stringify({ success: true, url: urlData.publicUrl }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Génère une URL signée pour upload direct (jusqu'à 1 Go) au storage,
+    // contournant la limite de payload des Edge Functions.
+    if (action === "create_product_video_upload_url") {
+      const { file_name } = body;
+      if (!file_name) return errResponse("file_name requis");
+      const safeName = String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+      const path = `videos/${crypto.randomUUID()}-${safeName}`;
+      const { data: signed, error } = await supabase.storage
+        .from("product-images")
+        .createSignedUploadUrl(path);
+      if (error || !signed) return errResponse(error?.message || "Impossible de créer l'URL d'upload");
+      const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          path,
+          token: (signed as any).token,
+          signedUrl: (signed as any).signedUrl,
+          public_url: urlData.publicUrl,
+        }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,7 +27,7 @@ interface ProductForm {
   description: string;
   price: string;
   image_url: string;
-  video_url: string;
+  video_urls: string[];
   product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
@@ -38,7 +39,7 @@ const emptyForm: ProductForm = {
   description: "",
   price: "",
   image_url: "",
-  video_url: "",
+  video_urls: [],
   product_type: "MEET-UP",
   category_ids: [],
   subcategory_ids: [],
@@ -51,6 +52,12 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoCurrentName, setVideoCurrentName] = useState<string>("");
+  const [videoQueueTotal, setVideoQueueTotal] = useState(0);
+  const [videoQueueDone, setVideoQueueDone] = useState(0);
+  const videoXhrRef = useRef<XMLHttpRequest | null>(null);
+  const videoCancelRef = useRef(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [orderedProducts, setOrderedProducts] = useState<DBProduct[]>([]);
@@ -99,7 +106,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: p.description || "",
       price: String(p.price),
       image_url: p.image_url || "",
-      video_url: p.video_url || "",
+      video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
@@ -138,34 +145,83 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     }
   };
 
-  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 1000 * 1024 * 1024) {
-      toast.error("Vidéo trop lourde (max 1000MB)");
-      return;
+  const uploadOneVideo = async (file: File): Promise<string | null> => {
+    if (file.size > 1024 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
+      return null;
     }
-    setUploadingVideo(true);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        const data = await callAdmin("upload_product_video", {
-          video_base64: base64,
-          file_name: file.name,
-          content_type: file.type,
-        });
-        if (data?.url) {
-          setForm((f) => ({ ...f, video_url: data.url }));
-          toast.success("Vidéo uploadée");
-        }
-        setUploadingVideo(false);
+    const signed = await callAdmin("create_product_video_upload_url", { file_name: file.name });
+    if (!signed?.success || !signed?.signedUrl) {
+      toast.error(signed?.error || "Impossible de préparer l'upload");
+      return null;
+    }
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+    const uploadUrl = signed.signedUrl.startsWith("http")
+      ? signed.signedUrl
+      : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+    setVideoProgress(0);
+    setVideoCurrentName(file.name);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      videoXhrRef.current = xhr;
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setVideoProgress(Math.round((ev.loaded / ev.total) * 100));
       };
-      reader.readAsDataURL(file);
-    } catch {
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
+      };
+      xhr.onerror = () => reject(new Error("Erreur réseau"));
+      xhr.onabort = () => reject(new Error("Upload annulé"));
+      xhr.send(file);
+    });
+    return signed.public_url as string;
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingVideo(true);
+    videoCancelRef.current = false;
+    videoCancelRef.current = false;
+    setVideoQueueTotal(files.length);
+    setVideoQueueDone(0);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (videoCancelRef.current) break;
+        try {
+          const url = await uploadOneVideo(files[i]);
+          if (url) {
+            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url] }));
+            setVideoQueueDone((n) => n + 1);
+          }
+        } catch (err) {
+          if (videoCancelRef.current) break;
+          toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
+        }
+      }
+      const done = files.length;
+      if (done > 0) toast.success(`${done} vidéo(s) uploadée(s)`);
+    } finally {
       setUploadingVideo(false);
-      toast.error("Erreur upload vidéo");
+      setVideoProgress(0);
+      setVideoCurrentName("");
+      setVideoQueueTotal(0);
+      setVideoQueueDone(0);
+      videoXhrRef.current = null;
+      videoCancelRef.current = false;
+      if (e.target) e.target.value = "";
     }
+  };
+
+  
+
+  const cancelVideoUpload = () => {
+    videoCancelRef.current = true;
+    videoXhrRef.current?.abort();
   };
 
   const toggleCategoryId = (id: string) => {
@@ -202,7 +258,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: form.description || null,
       price: parseFloat(form.price) || 0,
       image_url: form.image_url || null,
-      video_url: form.video_url || null,
+      video_urls: form.video_urls,
+      video_url: form.video_urls[0] || null,
       product_type: form.product_type,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
@@ -253,7 +310,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: p.description || null,
       price: p.price,
       image_url: p.image_url || null,
-      video_url: p.video_url || null,
+      video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
+      video_url: p.video_url || (p.video_urls?.[0] || null),
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
@@ -594,35 +652,66 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               
             </div>
 
-            {/* Video */}
+            {/* Videos (multi) */}
             <div className="space-y-2">
-              {form.video_url && (
-                <div className="relative">
-                  <video src={form.video_url} className="w-full h-32 object-cover rounded-lg border border-border" controls />
-                                      <button
-                      type="button"
-                      onClick={() => setForm((f) => ({ ...f, video_url: "" }))}
-                      className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                    >
-                      <X size={12} />
-                    </button>
+              {form.video_urls.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {form.video_urls.map((url, idx) => (
+                    <div key={`${url}-${idx}`} className="relative">
+                      <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
+                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx) }))
+                        }
+                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                        aria-label="Supprimer la vidéo"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-              
+
+              {uploadingVideo ? (
+                <div className="space-y-2 px-3 py-2 rounded-lg border border-primary/40 bg-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm text-foreground min-w-0">
+                      <Loader2 size={14} className="animate-spin text-primary shrink-0" />
+                      <span className="truncate">
+                        {videoQueueTotal > 1
+                          ? `Vidéo ${videoQueueDone + 1}/${videoQueueTotal} — ${videoCurrentName} (${videoProgress}%)`
+                          : `Upload vidéo… ${videoProgress}%`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={cancelVideoUpload}
+                      className="text-xs text-destructive hover:underline shrink-0"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                  <Progress value={videoProgress} className="h-2" />
+                </div>
+              ) : (
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <Video size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">
-                    {uploadingVideo ? "Upload vidéo en cours..." : "Ajouter une vidéo"}
-                  </span>
+                  <span className="text-sm text-muted-foreground">Ajouter des vidéos (multi-upload, max 1 Go chacune)</span>
                   <input
                     type="file"
                     accept="video/*"
+                    multiple
                     className="hidden"
                     onChange={handleVideoUpload}
                     disabled={uploadingVideo}
                   />
                 </label>
-              
+              )}
             </div>
           </div>
           <DialogFooter className="flex-col gap-2">
