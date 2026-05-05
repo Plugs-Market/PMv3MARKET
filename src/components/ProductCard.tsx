@@ -23,6 +23,12 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   const goToProduct = () => navigate(`/product/${product.id}`);
 
+  const groupMap = new Map((product.variant_groups || []).map((g) => [g.id, g.name?.trim() || ""]));
+  const labelOf = (v: typeof product.variants[number]) => {
+    const gname = v.group_id ? groupMap.get(v.group_id) || "" : "";
+    return gname ? `${gname} — ${v.label}` : v.label;
+  };
+
   return (
     <div
       className={`card-neon-border rounded-xl overflow-hidden bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
@@ -82,7 +88,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             <>
               {product.variants.slice(0, 2).map((v, i) => (
                 <button key={i} onClick={goToProduct} className="w-full h-[26px] px-3 rounded-full text-[10px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors flex items-center justify-between gap-1">
-                  <span className="truncate text-left">{v.label}</span>
+                  <span className="truncate text-left">{labelOf(v)}</span>
                   <span className="shrink-0">{v.price.toFixed(2)} €</span>
                 </button>
               ))}
