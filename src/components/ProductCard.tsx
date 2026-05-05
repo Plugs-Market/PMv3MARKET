@@ -90,7 +90,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
         {product.variants.length > 0 && (
-          <div className="mt-3 flex flex-col gap-1">
+          <div className="mt-auto flex flex-col gap-1">
             {hasGroups && (
               <div className="relative">
                 <button
