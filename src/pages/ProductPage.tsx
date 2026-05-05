@@ -108,18 +108,25 @@ const ProductPage = () => {
       return;
     }
 
+    const groupName = hasGroups && selectedGroupId
+      ? (groupedVariants.find((g) => g.group.id === selectedGroupId)?.group.name?.trim() || "")
+      : "";
+    const composedLabel = selectedVariant
+      ? (groupName ? `${groupName} — ${selectedVariant.label}` : selectedVariant.label)
+      : undefined;
+
     setAdding(true);
     const result = await addToCart({
       product_id: product.id,
       variant_id: selectedVariant?.id,
-      variant_label: selectedVariant?.label,
+      variant_label: composedLabel,
       price: displayPrice,
       selected_product_type: effectiveType || undefined,
     });
     setAdding(false);
 
     if (result.success) {
-      toast({ title: "Ajouté au panier !", description: selectedVariant ? `${product.name} — ${selectedVariant.label}` : product.name });
+      toast({ title: "Ajouté au panier !", description: composedLabel ? `${product.name} — ${composedLabel}` : product.name });
     } else {
       toast({ title: "Erreur", description: result.error, variant: "destructive" });
     }
