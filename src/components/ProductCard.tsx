@@ -89,7 +89,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
-        <div className="mt-auto flex flex-col gap-1">
+        <div className="mt-auto pt-2 flex flex-col gap-1">
           {/* Slot 1: type (toujours réservé pour aligner la combolist prix) */}
           {hasGroups ? (
             <div className="relative">
