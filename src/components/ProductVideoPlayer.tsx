@@ -109,9 +109,47 @@ const ProductVideoPlayer = ({ videoUrls, productName }: ProductVideoPlayerProps)
 
   const toggleFullscreen = async () => {
     const container = containerRef.current;
-    if (!container) return;
-    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
-    await container.requestFullscreen?.();
+    const video = videoRef.current;
+    if (!container || !video) return;
+
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element;
+      webkitExitFullscreen?: () => Promise<void>;
+    };
+    const vid = video as HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void;
+      webkitSupportsFullscreen?: boolean;
+    };
+    const cont = container as HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    };
+
+    // Already fullscreen → exit
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+      } catch { /* noop */ }
+      try { (screen.orientation as any)?.unlock?.(); } catch { /* noop */ }
+      return;
+    }
+
+    // iOS Safari: native video fullscreen
+    if (vid.webkitEnterFullscreen && !document.fullscreenEnabled) {
+      try { vid.webkitEnterFullscreen(); return; } catch { /* fallback */ }
+    }
+
+    try {
+      if (container.requestFullscreen) await container.requestFullscreen();
+      else if (cont.webkitRequestFullscreen) await cont.webkitRequestFullscreen();
+      // Force landscape on mobile when video is wider than tall
+      try {
+        const orientation = (screen.orientation as any);
+        if (orientation?.lock && video.videoWidth >= video.videoHeight) {
+          await orientation.lock("landscape").catch(() => {});
+        }
+      } catch { /* noop */ }
+    } catch { /* noop */ }
   };
 
   return (
