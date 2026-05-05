@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
