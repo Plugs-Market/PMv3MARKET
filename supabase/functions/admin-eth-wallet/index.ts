@@ -244,14 +244,14 @@ Deno.serve(async (req) => {
 
     // LIST TRANSACTIONS
     if (action === "list_transactions") {
-      const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
       const mnemonic = await decryptAES(w.seed_encrypted);
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      const scanCount = 5;
+      const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
         allAddresses.push(deriveEthAddress(master, 0, i).address);
@@ -319,14 +319,14 @@ Deno.serve(async (req) => {
 
     // GET BALANCE
     if (action === "get_balance") {
-      const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address").eq("id", 1).maybeSingle();
+      const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
       const mnemonic = await decryptAES(w.seed_encrypted);
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      const scanCount = 5;
+      const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
         allAddresses.push(deriveEthAddress(master, 0, i).address);
