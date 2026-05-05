@@ -153,17 +153,11 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             </div>
           </div>
         )}
-        {(() => {
-          const minPrice = product.variants.length > 0
-            ? Math.min(...(filteredVariants.length ? filteredVariants : product.variants).map((v) => v.price))
-            : product.price;
-          return (
-            <div className="mt-2 card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
-              <span className="text-muted-foreground">À partir de</span>
-              <span className="font-bold">{minPrice.toFixed(2)} €</span>
-            </div>
-          );
-        })()}
+        {product.variants.length === 0 && (
+          <div className="mt-2 card-neon-border rounded-full px-3 h-[26px] flex items-center justify-center gap-1 text-[11px] text-primary">
+            <span className="font-bold">{product.price.toFixed(2)} €</span>
+          </div>
+        )}
         <button
           onClick={goToProduct}
           className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
