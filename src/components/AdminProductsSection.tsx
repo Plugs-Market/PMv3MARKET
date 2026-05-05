@@ -652,35 +652,66 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               
             </div>
 
-            {/* Video */}
+            {/* Videos (multi) */}
             <div className="space-y-2">
-              {form.video_url && (
-                <div className="relative">
-                  <video src={form.video_url} className="w-full h-32 object-cover rounded-lg border border-border" controls />
-                                      <button
-                      type="button"
-                      onClick={() => setForm((f) => ({ ...f, video_url: "" }))}
-                      className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                    >
-                      <X size={12} />
-                    </button>
+              {form.video_urls.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {form.video_urls.map((url, idx) => (
+                    <div key={`${url}-${idx}`} className="relative">
+                      <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
+                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx) }))
+                        }
+                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                        aria-label="Supprimer la vidéo"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-              
+
+              {uploadingVideo ? (
+                <div className="space-y-2 px-3 py-2 rounded-lg border border-primary/40 bg-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm text-foreground min-w-0">
+                      <Loader2 size={14} className="animate-spin text-primary shrink-0" />
+                      <span className="truncate">
+                        {videoQueueTotal > 1
+                          ? `Vidéo ${videoQueueDone + 1}/${videoQueueTotal} — ${videoCurrentName} (${videoProgress}%)`
+                          : `Upload vidéo… ${videoProgress}%`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={cancelVideoUpload}
+                      className="text-xs text-destructive hover:underline shrink-0"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                  <Progress value={videoProgress} className="h-2" />
+                </div>
+              ) : (
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <Video size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">
-                    {uploadingVideo ? "Upload vidéo en cours..." : "Ajouter une vidéo"}
-                  </span>
+                  <span className="text-sm text-muted-foreground">Ajouter des vidéos (multi-upload, max 1 Go chacune)</span>
                   <input
                     type="file"
                     accept="video/*"
+                    multiple
                     className="hidden"
                     onChange={handleVideoUpload}
                     disabled={uploadingVideo}
                   />
                 </label>
-              
+              )}
             </div>
           </div>
           <DialogFooter className="flex-col gap-2">
