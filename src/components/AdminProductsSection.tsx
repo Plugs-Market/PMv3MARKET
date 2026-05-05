@@ -217,7 +217,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     }
   };
 
-  const setVideoCancelRef = () => {};
+  
 
   const cancelVideoUpload = () => {
     videoCancelRef.current = true;
