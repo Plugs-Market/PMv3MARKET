@@ -189,16 +189,41 @@ const ProductPage = () => {
           </span>
         </div>
 
+        {/* Group selection (when product has variant groups) */}
+        {hasGroups && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-muted-foreground">Choisir un type</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {groupedVariants.map(({ group }, i) => {
+                const isSelected = selectedGroupId === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    onClick={() => { setSelectedGroupId(group.id); setSelectedVariantIdx(null); }}
+                    className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                      isSelected
+                        ? "bg-primary/10 border-primary ring-1 ring-primary text-foreground"
+                        : "bg-secondary border-border text-foreground hover:border-primary/40"
+                    }`}
+                  >
+                    {group.name?.trim() || `Type ${i + 1}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Variants selection */}
-        {hasVariants && (
+        {hasVariants && activeVariants.length > 0 && (
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-muted-foreground">Choisir une déclinaison</h3>
             <div className="grid gap-2">
-              {product.variants.map((v, i) => {
+              {activeVariants.map((v, i) => {
                 const isSelected = selectedVariantIdx === i;
                 return (
                   <button
-                    key={i}
+                    key={v.id || i}
                     onClick={() => setSelectedVariantIdx(i)}
                     className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
                       isSelected
@@ -217,6 +242,7 @@ const ProductPage = () => {
             </div>
           </div>
         )}
+
 
         {(productCategories.length > 0 || productSubcategories.length > 0) && (
           <div className="flex flex-wrap gap-2">
