@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.45.0",
+    date: "2026-05-05",
+    title: "Widget produit : alignement et UX des combolists de déclinaisons",
+    changes: [
+      "🏷️ Suppression du label « À partir de » sur les cartes produits",
+      "📐 Alignement de la combolist des déclinaisons sur la même ligne pour tous les produits du widget (slot type réservé même sans groupes)",
+      "🎯 Bouton « VOIR LE PRODUIT » aligné de manière homogène sur toute la grille",
+      "🪟 Combolists ouvertes affichées au premier plan (z-index élevé) au-dessus des autres produits",
+      "↕️ Espacement ajouté entre la description et la combolist des déclinaisons",
+    ],
+    files: {
+      modified: [
+        "src/components/ProductCard.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.44.0",
     date: "2026-05-05",
     title: "Produits : groupes de déclinaisons (types) avec duplication",
