@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2 } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
