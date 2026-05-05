@@ -99,8 +99,8 @@ const ProductPage = () => {
       toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
       return;
     }
-    if (hasVariants && selectedVariantIdx === null) {
-      toast({ title: "Sélectionnez une déclinaison", variant: "destructive" });
+    if (hasVariants && !variantsReady) {
+      toast({ title: hasGroups && !selectedGroupId ? "Sélectionnez un type" : "Sélectionnez une déclinaison", variant: "destructive" });
       return;
     }
     if (hasMultipleTypes && !selectedType) {
