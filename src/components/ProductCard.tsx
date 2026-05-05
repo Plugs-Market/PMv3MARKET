@@ -83,7 +83,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
-        <div className="flex flex-col gap-1 min-h-[58px] justify-center">
+        <div className="flex flex-col gap-1">
           {(() => {
             const minPrice = product.variants.length > 0
               ? Math.min(...product.variants.map((v) => v.price))
