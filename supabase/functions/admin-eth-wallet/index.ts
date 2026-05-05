@@ -4,6 +4,7 @@ import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import { keccak_256 } from "https://esm.sh/@noble/hashes@1.3.3/sha3";
 import { bytesToHex } from "https://esm.sh/@noble/hashes@1.3.3/utils";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
+import { ethers } from "https://esm.sh/ethers@6.13.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
