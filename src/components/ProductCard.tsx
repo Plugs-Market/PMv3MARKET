@@ -87,7 +87,22 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             En vedette
           </span>
         )}
-        {product.stock_tracking_enabled && (product.stocks?.total ?? 0) <= 0 && (
+        {product.stock_tracking_enabled && (() => {
+          const byGroup = product.stocks?.byGroup || {};
+          const total = product.stocks?.total ?? 0;
+          // If no variants at all, fall back to total
+          if (!product.variants || product.variants.length === 0) {
+            return total <= 0;
+          }
+          // A variant is purchasable if its group has enough stock for one unit deduction
+          const anyPurchasable = product.variants.some((v) => {
+            const groupKey = v.group_id || "_none_";
+            const available = Number(byGroup[groupKey] ?? 0);
+            const deduction = Number(v.stock_deduction ?? 1) || 1;
+            return available >= deduction;
+          });
+          return !anyPurchasable;
+        })() && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-sm">
             Rupture
           </span>
