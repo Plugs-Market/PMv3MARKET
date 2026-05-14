@@ -309,6 +309,117 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- PRODUCT SALES STATS (admin always; public if stats_public=true) ---
+    if (action === "get_product_stats") {
+      const { product_id } = body;
+      if (!product_id) return errResponse("product_id manquant");
+
+      const { data: prod, error: prodErr } = await supabase
+        .from("products")
+        .select("id,stats_public")
+        .eq("id", product_id)
+        .maybeSingle();
+      if (prodErr) throw prodErr;
+      if (!prod) return errResponse("Produit introuvable");
+
+      let isAdmin = false;
+      if (session_token) {
+        const session = await validateSession(supabase, session_token);
+        if (session) {
+          const { data: u } = await supabase.from("app_users").select("grade").eq("id", session.user_id).maybeSingle();
+          if (u?.grade === "Admin") isAdmin = true;
+        }
+      }
+      if (!isAdmin && !prod.stats_public) {
+        return new Response(
+          JSON.stringify({ error: "Statistiques privées" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Pull all order_items for this product, joined with parent order status/date
+      const { data: items, error: itErr } = await supabase
+        .from("order_items")
+        .select("quantity, price, variant_label, created_at, order_id, orders!inner(status, created_at)")
+        .eq("product_id", product_id);
+      if (itErr) throw itErr;
+
+      const VALID = new Set(["payee", "livree", "completed"]);
+      const valid = (items || []).filter((it: any) => VALID.has((it.orders?.status || "").toLowerCase()));
+
+      let totalQty = 0;
+      let totalRevenue = 0;
+      const orderIds = new Set<string>();
+      const byVariant: Record<string, { qty: number; revenue: number }> = {};
+      let lastOrderAt: string | null = null;
+
+      for (const it of valid) {
+        const q = Number(it.quantity || 0);
+        const p = Number(it.price || 0);
+        totalQty += q;
+        totalRevenue += q * p;
+        if (it.order_id) orderIds.add(it.order_id);
+        const lbl = it.variant_label || "Standard";
+        const cur = byVariant[lbl] || { qty: 0, revenue: 0 };
+        cur.qty += q;
+        cur.revenue += q * p;
+        byVariant[lbl] = cur;
+        const dt = it.orders?.created_at || it.created_at;
+        if (dt && (!lastOrderAt || dt > lastOrderAt)) lastOrderAt = dt;
+      }
+
+      const now = new Date();
+      const monthly: { month: string; qty: number; revenue: number }[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const dEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        const label = d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
+        let q = 0, r = 0;
+        for (const it of valid) {
+          const dt = new Date(it.orders?.created_at || it.created_at);
+          if (dt >= d && dt < dEnd) {
+            const qq = Number(it.quantity || 0);
+            const pp = Number(it.price || 0);
+            q += qq;
+            r += qq * pp;
+          }
+        }
+        monthly.push({ month: label, qty: q, revenue: Math.round(r * 100) / 100 });
+      }
+
+      const d30 = new Date(now.getTime() - 30 * 86400000);
+      let qty30 = 0, rev30 = 0;
+      for (const it of valid) {
+        const dt = new Date(it.orders?.created_at || it.created_at);
+        if (dt >= d30) {
+          const qq = Number(it.quantity || 0);
+          const pp = Number(it.price || 0);
+          qty30 += qq;
+          rev30 += qq * pp;
+        }
+      }
+
+      const variants = Object.entries(byVariant)
+        .map(([label, v]) => ({ label, qty: v.qty, revenue: Math.round(v.revenue * 100) / 100 }))
+        .sort((a, b) => b.qty - a.qty);
+
+      return new Response(JSON.stringify({
+        success: true,
+        stats_public: !!prod.stats_public,
+        is_admin: isAdmin,
+        stats: {
+          totalQty,
+          totalRevenue: Math.round(totalRevenue * 100) / 100,
+          ordersCount: orderIds.size,
+          avgOrderValue: orderIds.size > 0 ? Math.round((totalRevenue / orderIds.size) * 100) / 100 : 0,
+          last30d: { qty: qty30, revenue: Math.round(rev30 * 100) / 100 },
+          lastOrderAt,
+          monthly,
+          variants,
+        },
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // --- PUBLIC: enabled payment methods (for client UI) ---
     if (action === "get_enabled_payment_methods") {
       const { data, error } = await supabase
