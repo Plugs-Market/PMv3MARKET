@@ -103,7 +103,12 @@ const ProductPage = () => {
   const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
   const isSelectedVitrine = effectiveType === "VITRINE";
   const variantsReady = !hasVariants || (hasGroups ? !!selectedGroupId && selectedVariantIdx !== null : selectedVariantIdx !== null);
-  const canAdd = !isVitrineOnly && !isSelectedVitrine && variantsReady && (!hasMultipleTypes || !!selectedType);
+  const stockGroupId = hasGroups ? selectedGroupId : (selectedVariant?.group_id || null);
+  const stockKey = stockGroupId || "_none_";
+  const availableStock = product.stocks?.byGroup?.[stockKey] ?? 0;
+  const stockDeduction = selectedVariant?.stock_deduction ?? 1;
+  const outOfStock = product.stock_tracking_enabled && availableStock < stockDeduction;
+  const canAdd = !isVitrineOnly && !isSelectedVitrine && variantsReady && (!hasMultipleTypes || !!selectedType) && !outOfStock;
 
   const handleAddToCart = async () => {
     if (!user) {
@@ -357,7 +362,9 @@ const ProductPage = () => {
                   ? "Sélectionnez un type"
                   : isSelectedVitrine
                     ? "Type vitrine — non achetable"
-                    : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+                    : outOfStock
+                      ? "Rupture de stock"
+                      : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
           </Button>
         )}
 

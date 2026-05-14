@@ -61,6 +61,8 @@ export interface DBProduct {
   is_pinned: boolean;
   stats_public: boolean;
   stock_unit: string;
+  stock_tracking_enabled: boolean;
+  stocks: { total: number; byGroup: Record<string, number> };
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
@@ -139,6 +141,10 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     is_pinned: !!p.is_pinned,
     stats_public: !!p.stats_public,
     stock_unit: p.stock_unit === "g" ? "g" : "unit",
+    stock_tracking_enabled: !!p.stock_tracking_enabled,
+    stocks: p.stocks && typeof p.stocks === "object"
+      ? { total: Number(p.stocks.total) || 0, byGroup: p.stocks.byGroup || {} }
+      : { total: 0, byGroup: {} },
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,

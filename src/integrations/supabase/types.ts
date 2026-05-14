@@ -1175,6 +1175,7 @@ export type Database = {
           product_type: string
           sort_order: number
           stats_public: boolean
+          stock_tracking_enabled: boolean
           stock_unit: string
           subcategory_id: string | null
           video_group_ids: string[]
@@ -1195,6 +1196,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           stats_public?: boolean
+          stock_tracking_enabled?: boolean
           stock_unit?: string
           subcategory_id?: string | null
           video_group_ids?: string[]
@@ -1215,6 +1217,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           stats_public?: boolean
+          stock_tracking_enabled?: boolean
           stock_unit?: string
           subcategory_id?: string | null
           video_group_ids?: string[]

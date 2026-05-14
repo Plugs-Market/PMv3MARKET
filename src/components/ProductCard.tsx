@@ -87,6 +87,11 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             En vedette
           </span>
         )}
+        {product.stock_tracking_enabled && (product.stocks?.total ?? 0) <= 0 && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-sm">
+            Rupture
+          </span>
+        )}
       </div>
       <div className="p-3 flex flex-col flex-1 min-w-0 gap-1.5">
         <h3

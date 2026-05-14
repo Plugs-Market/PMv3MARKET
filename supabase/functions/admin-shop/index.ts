@@ -110,16 +110,17 @@ async function validateSession(supabase: ReturnType<typeof createClient>, token:
 
 async function loadShopData(supabase: ReturnType<typeof createClient>) {
   await getAESKey();
-  const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes] = await Promise.all([
+  const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes, stocksRes] = await Promise.all([
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit").order("is_pinned", { ascending: false }).order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction").order("sort_order"),
     supabase.from("product_variant_groups").select("id,product_id,name,sort_order,stock_unit").order("sort_order"),
     supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
+    supabase.from("product_stocks").select("product_id,variant_group_id,quantity"),
   ]);
 
   const pcMap = new Map<string, string[]>();
@@ -154,6 +155,17 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     csmMap.set(csm.category_id, arr);
   }
 
+  // Stocks map: product_id -> { total, byGroup: { [groupId|"_none_"]: qty } }
+  const stocksMap = new Map<string, { total: number; byGroup: Record<string, number> }>();
+  for (const s of (stocksRes?.data || []) as any[]) {
+    const cur = stocksMap.get(s.product_id) || { total: 0, byGroup: {} };
+    const q = Number(s.quantity) || 0;
+    cur.total += q;
+    const k = s.variant_group_id || "_none_";
+    cur.byGroup[k] = (cur.byGroup[k] || 0) + q;
+    stocksMap.set(s.product_id, cur);
+  }
+
   const [categories, subcategories, farms, products] = await Promise.all([
     Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), shipping_method_ids: csmMap.get(c.id) || [] }))),
     Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
@@ -163,12 +175,14 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       name: await decryptAES(p.name),
       description: p.description ? await decryptAES(p.description) : null,
       product_type: p.product_type || "MEET-UP",
+      stock_tracking_enabled: !!p.stock_tracking_enabled,
       image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
       video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
       subcategory_ids: psMap.get(p.id) || [],
       variants: pvMap.get(p.id) || [],
       variant_groups: pvgMap.get(p.id) || [],
+      stocks: stocksMap.get(p.id) || { total: 0, byGroup: {} },
     }))),
   ]);
 
@@ -1415,6 +1429,19 @@ Deno.serve(async (req) => {
         value = n;
       }
       const { error } = await supabase.from("product_variants").update({ stock_deduction: value }).eq("id", variant_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "set_stock_tracking") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, enabled } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      const { error } = await supabase
+        .from("products")
+        .update({ stock_tracking_enabled: !!enabled })
+        .eq("id", product_id);
       if (error) throw error;
       return okResponse();
     }
