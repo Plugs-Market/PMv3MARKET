@@ -837,39 +837,60 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                     </Button>
                   </div>
 
-                  {g.variants.map((v, vi) => (
-                    <div key={vi} className="flex items-center gap-2 pl-6">
-                      <Input
-                        value={v.label}
-                        onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
-                        placeholder="Paramètre (ex: 1g, 3.5g...)"
-                        className="flex-1 h-9"
-                      />
-                      <Input
-                        type="number"
-                        value={v.price}
-                        onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
-                        placeholder="Prix"
-                        step="0.01"
-                        min="0"
-                        className="w-24 h-9"
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive shrink-0"
-                        onClick={() => removeGroupVariant(gi, vi)}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
+                  {g.variants.length > 0 && (
+                    <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <span>Paramètre</span>
+                      <span className="text-center">Prix</span>
+                      <span className="text-center text-primary">Promo</span>
+                      <span />
                     </div>
-                  ))}
+                  )}
+
+                  {g.variants.map((v, vi) => {
+                    const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                    return (
+                      <div key={vi} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                        <Input
+                          value={v.label}
+                          onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
+                          placeholder="ex: 1g"
+                          className="h-9"
+                        />
+                        <Input
+                          type="number"
+                          value={v.price}
+                          onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
+                          placeholder="0.00"
+                          step="0.01"
+                          min="0"
+                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                        />
+                        <Input
+                          type="number"
+                          value={v.promo_price}
+                          onChange={(e) => updateGroupVariant(gi, vi, "promo_price", e.target.value)}
+                          placeholder="—"
+                          step="0.01"
+                          min="0"
+                          className="h-9 text-right text-primary border-primary/30"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive shrink-0"
+                          onClick={() => removeGroupVariant(gi, vi)}
+                        >
+                          <Trash2 size={12} />
+                        </Button>
+                      </div>
+                    );
+                  })}
 
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="w-full gap-1 ml-6"
+                    className="w-full gap-1"
                     onClick={() => addGroupVariant(gi)}
                   >
                     <Plus size={14} /> Ajouter une déclinaison
