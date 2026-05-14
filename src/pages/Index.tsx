@@ -56,7 +56,7 @@ const Index = () => {
 
   // Clear query params after reading them
   useEffect(() => {
-    if (searchParams.has("tab") || searchParams.has("orders")) {
+    if (searchParams.has("tab") || searchParams.has("orders") || searchParams.has("ticket")) {
       setSearchParams({}, { replace: true });
     }
   }, []);
