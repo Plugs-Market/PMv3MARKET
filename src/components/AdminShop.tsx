@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard, Boxes } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
