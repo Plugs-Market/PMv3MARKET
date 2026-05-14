@@ -1162,7 +1162,7 @@ Deno.serve(async (req) => {
 
     async function logMovement(opts: {
       product_id: string;
-      variant_id: string | null;
+      variant_group_id: string | null;
       movement_type: "add" | "remove" | "adjust";
       delta: number;
       total_price: number | null;
@@ -1173,7 +1173,8 @@ Deno.serve(async (req) => {
     }) {
       await supabase.from("stock_movements").insert({
         product_id: opts.product_id,
-        variant_id: opts.variant_id,
+        variant_group_id: opts.variant_group_id,
+        variant_id: null,
         movement_type: opts.movement_type,
         delta: opts.delta,
         total_price: opts.total_price,
@@ -1184,9 +1185,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    async function applyStockDelta(product_id: string, variant_id: string | null, delta: number) {
+    async function applyStockDelta(product_id: string, variant_group_id: string | null, delta: number) {
       const q = supabase.from("product_stocks").select("id,quantity").eq("product_id", product_id);
-      const ex = variant_id ? await q.eq("variant_id", variant_id).maybeSingle() : await q.is("variant_id", null).maybeSingle();
+      const ex = variant_group_id ? await q.eq("variant_group_id", variant_group_id).maybeSingle() : await q.is("variant_group_id", null).is("variant_id", null).maybeSingle();
       if (ex.error) throw ex.error;
       if (ex.data?.id) {
         const next = Math.max(0, Number(ex.data.quantity || 0) + delta);
@@ -1195,22 +1196,22 @@ Deno.serve(async (req) => {
         return next;
       } else {
         const next = Math.max(0, delta);
-        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_id, quantity: next });
+        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_group_id, variant_id: null, quantity: next });
         if (error) throw error;
         return next;
       }
     }
 
-    async function setStockAbsolute(product_id: string, variant_id: string | null, qty: number) {
+    async function setStockAbsolute(product_id: string, variant_group_id: string | null, qty: number) {
       const q = supabase.from("product_stocks").select("id,quantity").eq("product_id", product_id);
-      const ex = variant_id ? await q.eq("variant_id", variant_id).maybeSingle() : await q.is("variant_id", null).maybeSingle();
+      const ex = variant_group_id ? await q.eq("variant_group_id", variant_group_id).maybeSingle() : await q.is("variant_group_id", null).is("variant_id", null).maybeSingle();
       if (ex.error) throw ex.error;
       const before = Number(ex.data?.quantity || 0);
       if (ex.data?.id) {
         const { error } = await supabase.from("product_stocks").update({ quantity: qty }).eq("id", ex.data.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_id, quantity: qty });
+        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_group_id, variant_id: null, quantity: qty });
         if (error) throw error;
       }
       return { before, after: qty, delta: qty - before };
