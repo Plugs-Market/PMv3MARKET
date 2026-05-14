@@ -34,6 +34,9 @@ const ProductPage = () => {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsData, setStatsData] = useState<any | null>(null);
 
   const product = products.find((p) => p.id === id);
   const productCategories = product
