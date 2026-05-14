@@ -78,6 +78,9 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
   const [moveNote, setMoveNote] = useState("");
   const [moveSubmitting, setMoveSubmitting] = useState(false);
 
+  // Stats dialog
+  const [statsOpen, setStatsOpen] = useState(false);
+
   const loadStocks = async () => {
     setLoadingStocks(true);
     try {
