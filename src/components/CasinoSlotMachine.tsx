@@ -182,8 +182,8 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="p-3 rounded-xl bg-card card-neon-border text-center">
           <Coins className="mx-auto text-yellow-400 mb-1" size={18} />
-          <p className="text-xs text-muted-foreground">Jetons</p>
-          <p className="text-lg font-bold text-foreground">{credits}</p>
+          <p className="text-xs text-muted-foreground">Jetons gagnés</p>
+          <p className="text-lg font-bold text-yellow-400">{winnings}</p>
         </div>
         <div className="p-3 rounded-xl bg-card card-neon-border text-center">
           <Sparkles className="mx-auto text-primary mb-1" size={18} />
