@@ -405,6 +405,8 @@ const ProductPage = () => {
           productName={product.name}
           loading={statsLoading}
           stats={statsData}
+          publicView
+
         />
 
         <ProductReviews productId={product.id} />

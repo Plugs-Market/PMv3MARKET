@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BarChart3, TrendingUp, ShoppingBag, Euro, Calendar, Package, Loader2 } from "lucide-react";
 
+
 interface VariantBreakdown {
   label: string;
   qty: number;
@@ -24,9 +25,10 @@ interface Props {
   productName: string;
   loading: boolean;
   stats: ProductStats | null;
+  publicView?: boolean;
 }
 
-const ProductStatsDialog = ({ open, onOpenChange, productName, loading, stats }: Props) => {
+const ProductStatsDialog = ({ open, onOpenChange, productName, loading, stats, publicView = false }: Props) => {
   const maxQty = stats ? Math.max(1, ...stats.monthly.map((m) => m.qty)) : 1;
 
   return (
@@ -50,7 +52,20 @@ const ProductStatsDialog = ({ open, onOpenChange, productName, loading, stats }:
           <p className="text-sm text-muted-foreground py-8 text-center">Aucune donnée</p>
         )}
 
-        {!loading && stats && (
+        {!loading && stats && publicView && (
+          <div className="py-6 flex flex-col items-center gap-2">
+            <div className="rounded-2xl border border-primary/40 bg-primary/5 px-6 py-5 flex flex-col items-center gap-1">
+              <ShoppingBag size={20} className="text-primary" />
+              <p className="text-3xl font-bold text-primary">{stats.totalQty}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                {stats.totalQty > 1 ? "fois vendu" : "fois vendu"}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {!loading && stats && !publicView && (
+
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2">
               <StatCard icon={<ShoppingBag size={14} />} label="Unités vendues" value={stats.totalQty.toString()} />
