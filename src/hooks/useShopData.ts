@@ -56,6 +56,7 @@ export interface DBProduct {
   sort_order: number;
   product_type: string;
   is_pinned: boolean;
+  stats_public: boolean;
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
