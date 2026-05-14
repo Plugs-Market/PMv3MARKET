@@ -117,7 +117,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type").order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
-    supabase.from("product_variants").select("id,product_id,group_id,label,price,sort_order").order("sort_order"),
+    supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order").order("sort_order"),
     supabase.from("product_variant_groups").select("id,product_id,name,sort_order").order("sort_order"),
     supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
   ]);
@@ -137,7 +137,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
   const pvMap = new Map<string, any[]>();
   for (const pv of pvRes.data || []) {
     const arr = pvMap.get(pv.product_id) || [];
-    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), sort_order: pv.sort_order });
+    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order });
     pvMap.set(pv.product_id, arr);
   }
   const pvgMap = new Map<string, any[]>();
@@ -217,11 +217,13 @@ async function saveVariantGroups(
     vars.forEach((v: any, i: number) => {
       const label = typeof v.label === "string" ? v.label.trim() : "";
       if (!label) return;
+      const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
       variantRows.push({
         product_id: productId,
         group_id: dbId,
         label,
         price: Number(v.price) || 0,
+        promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
         sort_order: i,
       });
     });
@@ -230,11 +232,13 @@ async function saveVariantGroups(
   ungroupedVariants.forEach((v: any, i: number) => {
     const label = typeof v.label === "string" ? v.label.trim() : "";
     if (!label) return;
+    const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
     variantRows.push({
       product_id: productId,
       group_id: null,
       label,
       price: Number(v.price) || 0,
+      promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
       sort_order: i,
     });
   });

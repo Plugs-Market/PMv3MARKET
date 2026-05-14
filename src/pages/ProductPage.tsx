@@ -90,7 +90,9 @@ const ProductPage = () => {
 
   const hasVariants = hasGroups || ungroupedVariants.length > 0;
   const selectedVariant = selectedVariantIdx !== null ? activeVariants[selectedVariantIdx] || null : null;
-  const displayPrice = selectedVariant ? selectedVariant.price : product.price;
+  const effectivePrice = (v: { price: number; promo_price?: number | null } | null) =>
+    v ? (v.promo_price && v.promo_price > 0 ? v.promo_price : v.price) : product.price;
+  const displayPrice = effectivePrice(selectedVariant);
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
   const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
@@ -202,9 +204,14 @@ const ProductPage = () => {
               </div>
             )}
           </div>
-          <span className="text-lg font-bold text-primary whitespace-nowrap">
-            {displayPrice.toFixed(2)} €
-          </span>
+          {selectedVariant?.promo_price && selectedVariant.promo_price > 0 ? (
+            <div className="flex flex-col items-end leading-tight whitespace-nowrap">
+              <span className="text-xs line-through text-muted-foreground">{selectedVariant.price.toFixed(2)} €</span>
+              <span className="text-lg font-bold text-primary">{selectedVariant.promo_price.toFixed(2)} €</span>
+            </div>
+          ) : (
+            <span className="text-lg font-bold text-primary whitespace-nowrap">{displayPrice.toFixed(2)} €</span>
+          )}
         </div>
 
         {/* Group selection (when product has variant groups) */}
@@ -239,6 +246,7 @@ const ProductPage = () => {
             <div className="grid gap-2">
               {activeVariants.map((v, i) => {
                 const isSelected = selectedVariantIdx === i;
+                const hasPromo = !!v.promo_price && v.promo_price > 0;
                 return (
                   <button
                     key={v.id || i}
@@ -253,7 +261,14 @@ const ProductPage = () => {
                       {isSelected && <Check size={16} className="text-primary" />}
                       <span className="text-sm font-medium text-foreground">{v.label}</span>
                     </div>
-                    <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
+                    {hasPromo ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs line-through text-muted-foreground">{v.price.toFixed(2)} €</span>
+                        <span className="text-sm font-bold text-primary">{v.promo_price!.toFixed(2)} €</span>
+                      </div>
+                    ) : (
+                      <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
+                    )}
                   </button>
                 );
               })}

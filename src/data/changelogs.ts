@@ -19,6 +19,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.48.0",
+    date: "2026-05-14",
+    title: "Déclinaisons : prix promo & tableau d'édition repensé",
+    changes: [
+      "🏷️ Nouveau champ « Prix promo » optionnel par déclinaison — affiché à la place du prix normal (qui apparaît barré)",
+      "💸 Si aucun prix promo n'est renseigné, seul le prix normal s'affiche (comportement inchangé)",
+      "📊 Tableau des déclinaisons admin redesigné : en-têtes de colonnes (Paramètre / Prix / Promo), grille alignée, inputs compacts, suppression visible",
+      "🎨 Le prix normal apparaît automatiquement barré dans l'admin lorsqu'un prix promo est défini, pour une lecture claire",
+      "🛒 Page produit & carte produit : prix promo mis en avant en couleur primaire, prix barré à côté pour montrer la réduction",
+      "🗄️ Backend : ajout de la colonne `promo_price` (numeric, nullable) sur `product_variants`",
+    ],
+    files: {
+      created: ["supabase/migrations/add_variant_promo_price.sql"],
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/components/ProductCard.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/hooks/useShopData.ts",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-shop/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.47.0",
     date: "2026-05-14",
     title: "Médias produits : multi-upload, photo principale, carrousels & liaison aux types de variantes",

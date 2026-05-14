@@ -20,6 +20,7 @@ interface Props {
 interface VariantForm {
   label: string;
   price: string;
+  promo_price: string;
 }
 
 interface VariantGroupForm {
@@ -141,13 +142,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price) })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       variant_groups: groups.map((g) => ({
         client_id: g.id,
         name: g.name || "",
         variants: (p.variants || [])
           .filter((v) => v.group_id === g.id)
-          .map((v) => ({ label: v.label, price: String(v.price) })),
+          .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       })),
     });
     setShowModal(true);
@@ -395,13 +396,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
         .filter((v) => v.label.trim())
-        .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+        .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0, promo_price: v.promo_price && parseFloat(v.promo_price) > 0 ? parseFloat(v.promo_price) : null })),
       variant_groups: form.variant_groups.map((g) => ({
         client_id: g.client_id,
         name: g.name.trim(),
         variants: g.variants
           .filter((v) => v.label.trim())
-          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0, promo_price: v.promo_price && parseFloat(v.promo_price) > 0 ? parseFloat(v.promo_price) : null })),
       })),
     };
 
@@ -420,7 +421,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const addVariant = () => {
-    setForm((f) => ({ ...f, variants: [...f.variants, { label: "", price: "" }] }));
+    setForm((f) => ({ ...f, variants: [...f.variants, { label: "", price: "", promo_price: "" }] }));
   };
   const removeVariant = (index: number) => {
     setForm((f) => ({ ...f, variants: f.variants.filter((_, i) => i !== index) }));
@@ -436,7 +437,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const addGroup = () => {
     setForm((f) => ({
       ...f,
-      variant_groups: [...f.variant_groups, { client_id: newGid(), name: "", variants: [{ label: "", price: "" }] }],
+      variant_groups: [...f.variant_groups, { client_id: newGid(), name: "", variants: [{ label: "", price: "", promo_price: "" }] }],
     }));
   };
   const removeGroup = (gIndex: number) => {
@@ -449,7 +450,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       const copy: VariantGroupForm = {
         client_id: newGid(),
         name: src.name ? `${src.name} (copie)` : "",
-        variants: src.variants.map((v) => ({ label: v.label, price: v.price })),
+        variants: src.variants.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
       };
       const next = [...f.variant_groups];
       next.splice(gIndex + 1, 0, copy);
@@ -466,7 +467,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setForm((f) => ({
       ...f,
       variant_groups: f.variant_groups.map((g, i) =>
-        i === gIndex ? { ...g, variants: [...g.variants, { label: "", price: "" }] } : g,
+        i === gIndex ? { ...g, variants: [...g.variants, { label: "", price: "", promo_price: "" }] } : g,
       ),
     }));
   };
@@ -512,13 +513,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: ungrouped.map((v) => ({ label: v.label, price: v.price })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
       variant_groups: groups.map((g) => ({
         client_id: g.id,
         name: g.name || "",
         variants: (p.variants || [])
           .filter((v) => v.group_id === g.id)
-          .map((v) => ({ label: v.label, price: v.price })),
+          .map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
       })),
     };
     const res = await callAdmin("add_product", payload);
@@ -836,39 +837,60 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                     </Button>
                   </div>
 
-                  {g.variants.map((v, vi) => (
-                    <div key={vi} className="flex items-center gap-2 pl-6">
-                      <Input
-                        value={v.label}
-                        onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
-                        placeholder="Paramètre (ex: 1g, 3.5g...)"
-                        className="flex-1 h-9"
-                      />
-                      <Input
-                        type="number"
-                        value={v.price}
-                        onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
-                        placeholder="Prix"
-                        step="0.01"
-                        min="0"
-                        className="w-24 h-9"
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive shrink-0"
-                        onClick={() => removeGroupVariant(gi, vi)}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
+                  {g.variants.length > 0 && (
+                    <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <span>Paramètre</span>
+                      <span className="text-center">Prix</span>
+                      <span className="text-center text-primary">Promo</span>
+                      <span />
                     </div>
-                  ))}
+                  )}
+
+                  {g.variants.map((v, vi) => {
+                    const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                    return (
+                      <div key={vi} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                        <Input
+                          value={v.label}
+                          onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
+                          placeholder="ex: 1g"
+                          className="h-9"
+                        />
+                        <Input
+                          type="number"
+                          value={v.price}
+                          onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
+                          placeholder="0.00"
+                          step="0.01"
+                          min="0"
+                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                        />
+                        <Input
+                          type="number"
+                          value={v.promo_price}
+                          onChange={(e) => updateGroupVariant(gi, vi, "promo_price", e.target.value)}
+                          placeholder="—"
+                          step="0.01"
+                          min="0"
+                          className="h-9 text-right text-primary border-primary/30"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive shrink-0"
+                          onClick={() => removeGroupVariant(gi, vi)}
+                        >
+                          <Trash2 size={12} />
+                        </Button>
+                      </div>
+                    );
+                  })}
 
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="w-full gap-1 ml-6"
+                    className="w-full gap-1"
                     onClick={() => addGroupVariant(gi)}
                   >
                     <Plus size={14} /> Ajouter une déclinaison
@@ -884,28 +906,46 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.variants.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-border">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Déclinaisons sans type</p>
-                  {form.variants.map((v, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input
-                        value={v.label}
-                        onChange={(e) => updateVariant(i, "label", e.target.value)}
-                        placeholder="Paramètre (ex: 1g, 3.5g...)"
-                        className="flex-1 h-9"
-                      />
-                      <Input
-                        type="number"
-                        value={v.price}
-                        onChange={(e) => updateVariant(i, "price", e.target.value)}
-                        placeholder="Prix"
-                        step="0.01"
-                        min="0"
-                        className="w-24 h-9"
-                      />
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
-                  ))}
+                  <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                    <span>Paramètre</span>
+                    <span className="text-center">Prix</span>
+                    <span className="text-center text-primary">Promo</span>
+                    <span />
+                  </div>
+                  {form.variants.map((v, i) => {
+                    const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                    return (
+                      <div key={i} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                        <Input
+                          value={v.label}
+                          onChange={(e) => updateVariant(i, "label", e.target.value)}
+                          placeholder="ex: 1g"
+                          className="h-9"
+                        />
+                        <Input
+                          type="number"
+                          value={v.price}
+                          onChange={(e) => updateVariant(i, "price", e.target.value)}
+                          placeholder="0.00"
+                          step="0.01"
+                          min="0"
+                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                        />
+                        <Input
+                          type="number"
+                          value={v.promo_price}
+                          onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
+                          placeholder="—"
+                          step="0.01"
+                          min="0"
+                          className="h-9 text-right text-primary border-primary/30"
+                        />
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                          <Trash2 size={12} />
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 

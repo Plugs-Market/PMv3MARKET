@@ -131,12 +131,23 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
                 onClick={() => { setOpenPrices((o) => !o); setOpenTitles(false); }}
                 className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
               >
-                {filteredVariants[0] ? (
-                  <span className="truncate flex-1 flex items-center justify-between gap-2">
-                    <span className="truncate">{filteredVariants[0].label}</span>
-                    <span className="shrink-0 font-bold">{filteredVariants[0].price.toFixed(2)} €</span>
-                  </span>
-                ) : (
+                {filteredVariants[0] ? (() => {
+                  const fv = filteredVariants[0];
+                  const hasPromo = !!fv.promo_price && fv.promo_price > 0;
+                  return (
+                    <span className="truncate flex-1 flex items-center justify-between gap-2">
+                      <span className="truncate">{fv.label}</span>
+                      {hasPromo ? (
+                        <span className="shrink-0 flex items-center gap-1">
+                          <span className="line-through text-muted-foreground">{fv.price.toFixed(2)}</span>
+                          <span className="font-bold">{fv.promo_price!.toFixed(2)} €</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 font-bold">{fv.price.toFixed(2)} €</span>
+                      )}
+                    </span>
+                  );
+                })() : (
                   <span className="truncate">Aucun prix</span>
                 )}
                 <span className={`opacity-70 transition-transform ${openPrices ? "rotate-180" : ""}`}>▾</span>
@@ -145,12 +156,22 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
                 <>
                   <div className="fixed inset-0 z-[90]" onClick={() => setOpenPrices(false)} />
                   <ul className="absolute left-0 right-0 top-full mt-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
-                    {filteredVariants.map((v, i) => (
-                      <li key={`p-${i}`} className="flex items-center justify-between gap-2">
-                        <span className="truncate">{v.label}</span>
-                        <span className="shrink-0 font-bold text-primary">{v.price.toFixed(2)} €</span>
-                      </li>
-                    ))}
+                    {filteredVariants.map((v, i) => {
+                      const hasPromo = !!v.promo_price && v.promo_price > 0;
+                      return (
+                        <li key={`p-${i}`} className="flex items-center justify-between gap-2">
+                          <span className="truncate">{v.label}</span>
+                          {hasPromo ? (
+                            <span className="shrink-0 flex items-center gap-1">
+                              <span className="line-through text-muted-foreground">{v.price.toFixed(2)}</span>
+                              <span className="font-bold text-primary">{v.promo_price!.toFixed(2)} €</span>
+                            </span>
+                          ) : (
+                            <span className="shrink-0 font-bold text-primary">{v.price.toFixed(2)} €</span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               )}
