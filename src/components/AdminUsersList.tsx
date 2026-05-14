@@ -104,17 +104,31 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
 
-  const updateGrade = async (targetId: string, newGrade: string) => {
+  const saveGrades = async (targetId: string) => {
     if (!user) return;
+    const finalGrades = editingGrades.length > 0 ? editingGrades : ["membre"];
+    setSavingGrades(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "update_grade", session_token: token, target_user_id: targetId, new_grade: newGrade },
+        body: { action: "update_grades", session_token: token, target_user_id: targetId, new_grades: finalGrades },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-      toast.success("Grade mis à jour");
+      toast.success("Grades mis à jour");
       setEditingUser(null);
+      setEditingGrades([]);
       fetchUsers();
-    } catch { toast.error("Erreur de connexion"); }
+    } catch { toast.error("Erreur de connexion"); } finally { setSavingGrades(false); }
+  };
+
+  const toggleEditingGrade = (g: string) => {
+    setEditingGrades((prev) => (prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]));
+  };
+
+  const openGradeEditor = (u: AdminUser) => {
+    const initial = (u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"];
+    setEditingGrades(initial);
+    setEditingUser(u.id);
+    setEditingBalance(null);
   };
 
   const updateBalance = async (targetId: string) => {
