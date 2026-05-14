@@ -764,6 +764,125 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Stats dialog */}
+      <Dialog open={statsOpen} onOpenChange={setStatsOpen}>
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BarChart3 size={18} className="text-primary" /> Statistiques de stock
+            </DialogTitle>
+          </DialogHeader>
+          {selected && (() => {
+            const productMoves = movements.filter((m) => m.product_id === selected.id);
+            const adds = productMoves.filter((m) => m.movement_type === "add");
+            const removes = productMoves.filter((m) => m.movement_type === "remove");
+            const adjusts = productMoves.filter((m) => m.movement_type === "adjust");
+            const sumQty = (arr: MovementRow[]) =>
+              arr.reduce((a, m) => a + Math.abs(Number(m.delta) || 0), 0);
+            const sumPrice = (arr: MovementRow[]) =>
+              arr.reduce((a, m) => a + (Number(m.total_price) || 0), 0);
+            const totalIn = sumQty(adds);
+            const totalOut = sumQty(removes);
+            const spent = sumPrice(adds);
+            const earned = sumPrice(removes);
+            const margin = earned - spent;
+            const currentStock = totalsByProduct.get(selected.id) ?? 0;
+
+            const byGroup = new Map<string | null, { in: number; out: number; spent: number; earned: number }>();
+            for (const m of productMoves) {
+              const k = m.variant_group_id;
+              const cur = byGroup.get(k) || { in: 0, out: 0, spent: 0, earned: 0 };
+              const q = Math.abs(Number(m.delta) || 0);
+              const p = Number(m.total_price) || 0;
+              if (m.movement_type === "add") { cur.in += q; cur.spent += p; }
+              else if (m.movement_type === "remove") { cur.out += q; cur.earned += p; }
+              byGroup.set(k, cur);
+            }
+
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-lg bg-card card-neon-border p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground">Stock actuel</p>
+                    <p className="text-lg font-bold text-primary">{fmtQty(currentStock, productUnit)}</p>
+                  </div>
+                  <div className="rounded-lg bg-card card-neon-border p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground">Mouvements</p>
+                    <p className="text-lg font-bold">{productMoves.length}</p>
+                  </div>
+                  <div className="rounded-lg bg-card card-neon-border p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground flex items-center gap-1">
+                      <TrendingUp size={10} /> Entrées
+                    </p>
+                    <p className="text-base font-semibold text-primary">{fmtQty(totalIn, productUnit)}</p>
+                    <p className="text-[10px] text-muted-foreground">{adds.length} mvt(s)</p>
+                  </div>
+                  <div className="rounded-lg bg-card card-neon-border p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground flex items-center gap-1">
+                      <TrendingDown size={10} /> Sorties
+                    </p>
+                    <p className="text-base font-semibold text-destructive">{fmtQty(totalOut, productUnit)}</p>
+                    <p className="text-[10px] text-muted-foreground">{removes.length} mvt(s)</p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg bg-card card-neon-border p-3 space-y-2">
+                  <p className="text-xs font-semibold uppercase text-muted-foreground flex items-center gap-1">
+                    <Wallet size={12} /> Bilan financier
+                  </p>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Dépensé (achats)</span>
+                    <span className="font-semibold">{spent.toFixed(2)} €</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Encaissé (ventes)</span>
+                    <span className="font-semibold text-primary">{earned.toFixed(2)} €</span>
+                  </div>
+                  <div className="flex justify-between text-sm pt-1 border-t border-border/50">
+                    <span className="font-semibold">Marge</span>
+                    <span className={`font-bold ${margin >= 0 ? "text-primary" : "text-destructive"}`}>
+                      {margin >= 0 ? "+" : ""}{margin.toFixed(2)} €
+                    </span>
+                  </div>
+                </div>
+
+                {selected.variant_groups.length > 0 && (
+                  <div className="rounded-lg bg-card card-neon-border p-3 space-y-2">
+                    <p className="text-xs font-semibold uppercase text-muted-foreground">
+                      Détail par type
+                    </p>
+                    {selected.variant_groups.map((g) => {
+                      const u = groupUnit(productUnit, g);
+                      const s = byGroup.get(g.id) || { in: 0, out: 0, spent: 0, earned: 0 };
+                      return (
+                        <div key={g.id} className="rounded-md bg-muted/30 p-2 space-y-1">
+                          <p className="text-sm font-medium truncate">{g.name || "Type sans nom"}</p>
+                          <div className="grid grid-cols-2 gap-x-2 text-[11px] text-muted-foreground">
+                            <span>↑ {fmtQty(s.in, u)} · {s.spent.toFixed(2)} €</span>
+                            <span>↓ {fmtQty(s.out, u)} · {s.earned.toFixed(2)} €</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {adjusts.length > 0 && (
+                  <p className="text-[10px] text-muted-foreground text-center">
+                    {adjusts.length} ajustement(s) manuel(s) non comptabilisé(s) dans le bilan financier.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatsOpen(false)} className="w-full">
+              Fermer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
