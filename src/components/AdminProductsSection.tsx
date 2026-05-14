@@ -996,6 +996,56 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               </span>
             </button>
 
+            {/* Toggle stats publiques */}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, stats_public: !f.stats_public }))}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                form.stats_public
+                  ? "bg-emerald-500/10 border-emerald-500/60 text-foreground"
+                  : "bg-secondary/40 border-border text-muted-foreground hover:border-primary/40"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {form.stats_public ? <Eye size={16} className="text-emerald-400" /> : <EyeOff size={16} />}
+                <span className="text-sm font-medium text-left">
+                  Stats de vente {form.stats_public ? "publiques" : "privées (admin uniquement)"}
+                </span>
+              </span>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                  form.stats_public ? "bg-emerald-500 border-emerald-500" : "bg-secondary border-border"
+                }`}
+                aria-hidden
+              >
+                <span
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                    form.stats_public ? "translate-x-5" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            {/* Voir statistiques de vente (édition seulement) */}
+            {editProduct && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  setShowStats(true);
+                  setStatsLoading(true);
+                  setStatsData(null);
+                  const res = await callAdmin("get_product_stats", { product_id: editProduct.id });
+                  setStatsLoading(false);
+                  if (res?.success) setStatsData(res.stats);
+                }}
+                className="w-full gap-2 border-primary/40 hover:border-primary"
+              >
+                <BarChart3 size={16} className="text-primary" />
+                Voir les statistiques de vente
+              </Button>
+            )}
+
             {/* Images (multi) */}
             <div className="space-y-2">
               {form.image_urls.length > 0 && (
