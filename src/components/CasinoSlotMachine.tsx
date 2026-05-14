@@ -117,7 +117,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const spin = async () => {
     if (spinning) return;
     if (playsToday >= maxPlays) { toast.error("Limite quotidienne atteinte"); return; }
-    if (credits < bet) { toast.error("Crédits insuffisants"); return; }
+    
 
     setSpinning(true);
     setLastWin(null);
