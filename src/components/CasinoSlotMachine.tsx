@@ -16,10 +16,10 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [spinning, setSpinning] = useState(false);
   const [reels, setReels] = useState<string[]>(["🎰", "🎰", "🎰"]);
   const [animatingReels, setAnimatingReels] = useState<string[]>(["🎰", "🎰", "🎰"]);
-  const [credits, setCredits] = useState(0);
+  const [winnings, setWinnings] = useState(0);
   const [playsToday, setPlaysToday] = useState(0);
   const [maxPlays, setMaxPlays] = useState(10);
-  const [bet, setBet] = useState(10);
+  const [bet, setBet] = useState(0);
   const [canClaim, setCanClaim] = useState(false);
   const [dailyAmount, setDailyAmount] = useState(100);
   const [totalWon, setTotalWon] = useState(0);
@@ -48,10 +48,10 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       body: { action: "get_state", session_token: token() },
     });
     if (!error && data?.success) {
-      setCredits(data.credits);
+      setWinnings(data.winnings ?? 0);
       setPlaysToday(data.plays_today);
       setMaxPlays(data.max_plays);
-      setBet(data.bet);
+      setBet(data.bet ?? 0);
       setCanClaim(data.can_claim_daily);
       setDailyAmount(data.daily_amount);
       setTotalWon(data.total_won);
@@ -67,9 +67,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       body: { action: "claim_daily", session_token: token() },
     });
     if (!error && data?.success) {
-      setCredits(data.credits);
+      setWinnings(data.winnings);
       setCanClaim(false);
-      toast.success(`+${data.claimed} jetons gratuits !`);
+      toast.success(`+${data.claimed} jetons gagnés gratuits !`);
     } else {
       toast.error(data?.error || "Erreur");
     }
@@ -84,9 +84,8 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     if (!error && data?.success) {
       setBalance(Number(data.balance_eur));
       setMaxPlays(data.max_plays);
-      if (typeof data.credits === "number") setCredits(data.credits);
       if (typeof data.plays_today === "number") setPlaysToday(data.plays_today);
-      toast.success(`+${data.plays_added} parties (+${data.credits_added} jetons) — ${data.price_eur}€`);
+      toast.success(`+${data.plays_added} parties — ${data.price_eur}€`);
       setBuyOpen(false);
       try {
         const stored = localStorage.getItem("plugs_market_user");
@@ -118,7 +117,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const spin = async () => {
     if (spinning) return;
     if (playsToday >= maxPlays) { toast.error("Limite quotidienne atteinte"); return; }
-    if (credits < bet) { toast.error("Crédits insuffisants"); return; }
+    
 
     setSpinning(true);
     setLastWin(null);
@@ -141,9 +140,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       if (!error && data?.success) {
         setAnimatingReels(data.reels);
         setReels(data.reels);
-        setCredits(data.credits);
+        setWinnings(data.winnings);
         setPlaysToday(data.plays_today);
-        const net = data.win - data.bet;
+        const net = data.win;
         setLastWin(net);
         if (data.win > 0) {
           if (data.combo === "3-of-a-kind") toast.success(`🎉 JACKPOT ! +${data.win} jetons !`);
@@ -183,8 +182,8 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="p-3 rounded-xl bg-card card-neon-border text-center">
           <Coins className="mx-auto text-yellow-400 mb-1" size={18} />
-          <p className="text-xs text-muted-foreground">Jetons</p>
-          <p className="text-lg font-bold text-foreground">{credits}</p>
+          <p className="text-xs text-muted-foreground">Jetons gagnés</p>
+          <p className="text-lg font-bold text-yellow-400">{winnings}</p>
         </div>
         <div className="p-3 rounded-xl bg-card card-neon-border text-center">
           <Sparkles className="mx-auto text-primary mb-1" size={18} />
@@ -240,17 +239,17 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </div>
 
         {lastWin !== null && !spinning && (
-          <p className={`text-center font-display text-xl font-bold mb-3 ${lastWin > 0 ? "text-green-400" : lastWin < 0 ? "text-muted-foreground" : "text-foreground"}`}>
-            {lastWin > 0 ? `+${lastWin} jetons 🎉` : lastWin === 0 ? "Mise récupérée" : `${lastWin} jetons`}
+          <p className={`text-center font-display text-xl font-bold mb-3 ${lastWin > 0 ? "text-green-400" : "text-muted-foreground"}`}>
+            {lastWin > 0 ? `+${lastWin} jetons 🎉` : "Pas de gain — retente !"}
           </p>
         )}
 
         <Button
           className="w-full h-14 text-lg font-bold"
           onClick={spin}
-          disabled={spinning || playsLeft <= 0 || credits < bet}
+          disabled={spinning || playsLeft <= 0}
         >
-          {spinning ? "🎰 ..." : `SPIN (-${bet} jetons)`}
+          {spinning ? "🎰 ..." : `SPIN — 1 partie`}
         </Button>
       </div>
 
@@ -263,7 +262,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
               <Trophy size={18} className="text-yellow-400" />
               Tableau des gains
             </h3>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">x{bet} mise</span>
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">100% gain pur</span>
           </div>
 
           {/* JACKPOT highlight */}

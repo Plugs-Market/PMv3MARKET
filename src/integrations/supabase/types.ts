@@ -200,6 +200,7 @@ export type Database = {
           total_won: number
           updated_at: string
           user_id: string
+          winnings: number
         }
         Insert: {
           credits?: number
@@ -212,6 +213,7 @@ export type Database = {
           total_won?: number
           updated_at?: string
           user_id: string
+          winnings?: number
         }
         Update: {
           credits?: number
@@ -224,6 +226,7 @@ export type Database = {
           total_won?: number
           updated_at?: string
           user_id?: string
+          winnings?: number
         }
         Relationships: []
       }
