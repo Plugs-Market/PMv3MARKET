@@ -16,6 +16,12 @@ const BET = 10;
 const DAILY_FREE_CREDITS = 100;
 const MAX_PLAYS_PER_DAY = 10;
 
+const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
+  pack_10: { plays: 10, price_eur: 5 },
+  pack_50: { plays: 50, price_eur: 10 },
+  pack_250: { plays: 250, price_eur: 20 },
+};
+
 // Symbols with weights (higher weight = more common)
 const SYMBOLS = [
   { s: "🍒", w: 30 },
