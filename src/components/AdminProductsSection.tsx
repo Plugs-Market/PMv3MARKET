@@ -143,34 +143,100 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setShowModal(true);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image trop lourde (max 5MB)");
-      return;
+  const uploadOneImage = async (file: File): Promise<string | null> => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error(`Image trop lourde (max 10 Mo) — ${file.name}`);
+      return null;
     }
-    setUploading(true);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        const data = await callAdmin("upload_product_image", {
-          image_base64: base64,
-          file_name: file.name,
-          content_type: file.type,
-        });
-        if (data?.url) {
-          setForm((f) => ({ ...f, image_url: data.url }));
-          toast.success("Image uploadée");
-        }
-        setUploading(false);
+    const signed = await callAdmin("create_product_image_upload_url", { file_name: file.name });
+    if (!signed?.success || !signed?.signedUrl) {
+      toast.error(signed?.error || "Impossible de préparer l'upload");
+      return null;
+    }
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+    const uploadUrl = signed.signedUrl.startsWith("http")
+      ? signed.signedUrl
+      : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+    setImageProgress(0);
+    setImageCurrentName(file.name);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      imageXhrRef.current = xhr;
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "image/jpeg");
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setImageProgress(Math.round((ev.loaded / ev.total) * 100));
       };
-      reader.readAsDataURL(file);
-    } catch {
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
+      };
+      xhr.onerror = () => reject(new Error("Erreur réseau"));
+      xhr.onabort = () => reject(new Error("Upload annulé"));
+      xhr.send(file);
+    });
+    return signed.public_url as string;
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploading(true);
+    imageCancelRef.current = false;
+    setImageQueueTotal(files.length);
+    setImageQueueDone(0);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (imageCancelRef.current) break;
+        try {
+          const url = await uploadOneImage(files[i]);
+          if (url) {
+            setForm((f) => ({
+              ...f,
+              image_urls: [...f.image_urls, url],
+              image_url: f.image_url || url,
+            }));
+            setImageQueueDone((n) => n + 1);
+          }
+        } catch (err) {
+          if (imageCancelRef.current) break;
+          toast.error(`Erreur upload image${err instanceof Error ? `: ${err.message}` : ""}`);
+        }
+      }
+      if (files.length > 0) toast.success(`${files.length} image(s) uploadée(s)`);
+    } finally {
       setUploading(false);
-      toast.error("Erreur upload");
+      setImageProgress(0);
+      setImageCurrentName("");
+      setImageQueueTotal(0);
+      setImageQueueDone(0);
+      imageXhrRef.current = null;
+      imageCancelRef.current = false;
+      if (e.target) e.target.value = "";
     }
+  };
+
+  const cancelImageUpload = () => {
+    imageCancelRef.current = true;
+    imageXhrRef.current?.abort();
+  };
+
+  const setPrimaryImage = (idx: number) => {
+    setForm((f) => {
+      if (idx < 0 || idx >= f.image_urls.length) return f;
+      const next = [...f.image_urls];
+      const [pick] = next.splice(idx, 1);
+      next.unshift(pick);
+      return { ...f, image_urls: next, image_url: next[0] || "" };
+    });
+  };
+
+  const removeImage = (idx: number) => {
+    setForm((f) => {
+      const next = f.image_urls.filter((_, i) => i !== idx);
+      return { ...f, image_urls: next, image_url: next[0] || "" };
+    });
   };
 
   const uploadOneVideo = async (file: File): Promise<string | null> => {
