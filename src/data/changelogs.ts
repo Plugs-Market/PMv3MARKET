@@ -19,6 +19,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.57.0",
+    date: "2026-05-14",
+    title: "Système de stock complet : déduction variantes, statistiques détaillées & rupture côté visiteurs",
+    changes: [
+      "🧮 Déduction de stock par variante : chaque déclinaison peut définir une quantité déduite à la vente (`stock_deduction` sur `product_variants`), prise en compte automatiquement lors d'un achat",
+      "🛡️ Protection des stocks à l'édition : modifier ou ajouter une variante ne supprime/réinitialise plus le stock existant côté admin-shop",
+      "📈 Bouton « Voir les statistiques détaillées » dans la fiche stock produit : popup analytique (entrées/sorties, dépensé, encaissé, marge, ventilation par groupe de variantes) calculée depuis l'historique des mouvements",
+      "👁️ Toggle « Détection du stock côté visiteurs » par produit (`stock_tracking_enabled` sur `products`) : quand activé, un produit en rupture devient bloqué à l'ajout panier et au checkout",
+      "🚫 Badge « Rupture » sur ProductCard et bouton « Rupture de stock » désactivé sur ProductPage si le suivi est actif et la quantité disponible ≤ 0 (en tenant compte de `stock_deduction` de la variante)",
+      "🔒 Validations cart-api renforcées : `add_to_cart` et `checkout` revérifient le stock disponible pour chaque article suivi avant d'autoriser l'opération",
+      "🛠️ Nouvel endpoint admin-shop `set_stock_tracking` + données publiques enrichies (`stocks`, `stock_tracking_enabled`) consommées par `useShopData`",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/add_variant_stock_deduction.sql",
+        "supabase/migrations/add_stock_tracking_enabled.sql",
+      ],
+      modified: [
+        "src/components/AdminStocks.tsx",
+        "src/components/ProductCard.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/hooks/useShopData.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.56.0",
     date: "2026-05-14",
     title: "Stocks : unités (uniter/grammes), mouvements +/− avec prix, P&L admin",
