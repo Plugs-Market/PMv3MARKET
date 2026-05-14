@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.55.0",
+    date: "2026-05-14",
+    title: "Outil de gestion des stocks (admin)",
+    changes: [
+      "📦 Nouvelle table `product_stocks` (product_id + variant_id optionnel + quantity), RLS deny-all, indexes uniques partiels (avec/sans variante)",
+      "🛠️ Nouveaux endpoints admin-shop : `list_stocks`, `set_stock`, `set_stocks_bulk` (admin uniquement)",
+      "🎛️ Page Admin > Boutique > Stocks : recherche produit, total stock par produit, sélection puis édition par déclinaison",
+      "🔍 Détection automatique des déclinaisons : si le produit en a, un input par variante (groupes affichés) ; sinon un input global",
+      "🧮 Calcul live du total (somme des déclinaisons) avant sauvegarde, sauvegarde en bulk en un appel",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminStocks.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.54.0",
     date: "2026-05-14",
     title: "Refonte complète du listing « Mes Commandes » (profil utilisateur)",
