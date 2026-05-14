@@ -41,7 +41,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <div
-        className={`relative overflow-hidden cursor-pointer ${compact ? "w-full aspect-square" : "w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square"}`}
+        className={`relative overflow-hidden cursor-pointer ${compact ? "w-full aspect-square rounded-t-xl" : "w-[130px] min-w-[130px] sm:w-full sm:min-w-0 aspect-square rounded-l-xl sm:rounded-l-none sm:rounded-t-xl"}`}
         onClick={goToProduct}
       >
         {product.image_url ? (
