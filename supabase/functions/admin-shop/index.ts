@@ -118,7 +118,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit").order("sort_order"),
-    supabase.from("product_variant_groups").select("id,product_id,name,sort_order").order("sort_order"),
+    supabase.from("product_variant_groups").select("id,product_id,name,sort_order,stock_unit").order("sort_order"),
     supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
   ]);
 
