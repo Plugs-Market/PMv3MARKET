@@ -69,6 +69,30 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     }
   };
 
+  const buyPack = async (packId: string) => {
+    setBuying(packId);
+    const { data, error } = await supabase.functions.invoke("casino-game", {
+      body: { action: "buy_plays", session_token: token(), pack_id: packId },
+    });
+    setBuying(null);
+    if (!error && data?.success) {
+      setBalance(Number(data.balance_eur));
+      setMaxPlays(data.max_plays);
+      toast.success(`+${data.plays_added} parties achetées (-${data.price_eur}€)`);
+      setBuyOpen(false);
+      try {
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          u.balance_eur = Number(data.balance_eur);
+          localStorage.setItem("plugs_market_user", JSON.stringify(u));
+        }
+      } catch {}
+    } else {
+      toast.error(data?.error || "Erreur");
+    }
+  };
+
   const spin = async () => {
     if (spinning) return;
     if (playsToday >= maxPlays) { toast.error("Limite quotidienne atteinte"); return; }
