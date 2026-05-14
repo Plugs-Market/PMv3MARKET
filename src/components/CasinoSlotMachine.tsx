@@ -191,6 +191,18 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </button>
       )}
 
+      {/* Buy more plays */}
+      <button
+        onClick={() => setBuyOpen(true)}
+        className="w-full mb-4 p-3 rounded-xl bg-card card-neon-border hover:neon-glow transition flex items-center gap-3"
+      >
+        <Plus className="text-primary" size={20} />
+        <div className="flex-1 text-left">
+          <p className="font-semibold text-foreground text-sm">Acheter des parties supplémentaires</p>
+          <p className="text-xs text-muted-foreground">Solde : {balance.toFixed(2)} €</p>
+        </div>
+      </button>
+
       {/* Slot machine */}
       <div className="p-6 rounded-2xl bg-gradient-to-br from-card to-background card-neon-border mb-4">
         <div className="grid grid-cols-3 gap-3 mb-4">
