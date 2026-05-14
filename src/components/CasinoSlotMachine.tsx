@@ -24,6 +24,15 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [dailyAmount, setDailyAmount] = useState(100);
   const [totalWon, setTotalWon] = useState(0);
   const [lastWin, setLastWin] = useState<number | null>(null);
+  const [balance, setBalance] = useState(0);
+  const [buyOpen, setBuyOpen] = useState(false);
+  const [buying, setBuying] = useState<string | null>(null);
+
+  const PACKS = [
+    { id: "pack_10", plays: 10, price: 5 },
+    { id: "pack_50", plays: 50, price: 10 },
+    { id: "pack_250", plays: 250, price: 20 },
+  ];
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
 
