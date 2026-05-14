@@ -142,13 +142,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price) })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       variant_groups: groups.map((g) => ({
         client_id: g.id,
         name: g.name || "",
         variants: (p.variants || [])
           .filter((v) => v.group_id === g.id)
-          .map((v) => ({ label: v.label, price: String(v.price) })),
+          .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       })),
     });
     setShowModal(true);
