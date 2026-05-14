@@ -53,10 +53,11 @@ const CartPage = () => {
     discount_value: number; scope: string; product_ids: string[];
   } | null>(null);
 
-  const hasPostalProducts = items.some((item) => {
-    const effective = item.selected_product_type || (item.product_type || "").split(",").map((s) => s.trim())[0];
-    return effective === "ENVOIE POSTAL";
-  });
+  const effectiveType = (item: typeof items[number]) =>
+    item.selected_product_type || (item.product_type || "").split(",").map((s) => s.trim())[0];
+  const hasPostalProducts = items.some((item) => effectiveType(item) === "ENVOIE POSTAL");
+  const hasMeetupProducts = items.some((item) => effectiveType(item) === "MEET-UP");
+  const isMeetupOnly = hasMeetupProducts && !hasPostalProducts;
 
   useEffect(() => {
     if (!hasPostalProducts) {
