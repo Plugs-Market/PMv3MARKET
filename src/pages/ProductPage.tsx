@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
+import ProductImageCarousel from "@/components/ProductImageCarousel";
 import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
