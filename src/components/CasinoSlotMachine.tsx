@@ -48,10 +48,10 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       body: { action: "get_state", session_token: token() },
     });
     if (!error && data?.success) {
-      setCredits(data.credits);
+      setWinnings(data.winnings ?? 0);
       setPlaysToday(data.plays_today);
       setMaxPlays(data.max_plays);
-      setBet(data.bet);
+      setBet(data.bet ?? 0);
       setCanClaim(data.can_claim_daily);
       setDailyAmount(data.daily_amount);
       setTotalWon(data.total_won);
