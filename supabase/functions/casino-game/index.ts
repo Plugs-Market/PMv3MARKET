@@ -16,6 +16,12 @@ const BET = 10;
 const DAILY_FREE_CREDITS = 100;
 const MAX_PLAYS_PER_DAY = 10;
 
+const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
+  pack_10: { plays: 10, price_eur: 5 },
+  pack_50: { plays: 50, price_eur: 10 },
+  pack_250: { plays: 250, price_eur: 20 },
+};
+
 // Symbols with weights (higher weight = more common)
 const SYMBOLS = [
   { s: "🍒", w: 30 },
@@ -118,24 +124,34 @@ Deno.serve(async (req) => {
       state = insertRes.data;
     }
 
-    // Reset daily plays counter if new day
+    // Reset daily counters if new day
     if (state.last_play_date && state.last_play_date !== today) {
       state.plays_today = 0;
     }
+    if (state.last_purchase_date && state.last_purchase_date !== today) {
+      state.extra_plays_today = 0;
+    }
 
     const canClaim = state.last_claim_date !== today;
+    const maxPlays = MAX_PLAYS_PER_DAY + (state.extra_plays_today || 0);
 
     if (action === "get_state") {
+      // fetch user balance for the buy popup
+      const { data: appUser } = await supabase
+        .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
       return new Response(JSON.stringify({
         success: true,
         credits: state.credits,
         plays_today: state.plays_today,
-        max_plays: MAX_PLAYS_PER_DAY,
+        max_plays: maxPlays,
+        extra_plays_today: state.extra_plays_today || 0,
         bet: BET,
         can_claim_daily: canClaim,
         daily_amount: DAILY_FREE_CREDITS,
         total_won: state.total_won,
         total_lost: state.total_lost,
+        balance_eur: Number(appUser?.balance_eur ?? 0),
+        packs: PLAY_PACKS,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -156,10 +172,48 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "buy_plays") {
+      const packId = typeof payload?.pack_id === "string" ? payload.pack_id : "";
+      const pack = PLAY_PACKS[packId];
+      if (!pack) {
+        return new Response(JSON.stringify({ success: false, error: "Pack invalide" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: appUser } = await supabase
+        .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
+      const balance = Number(appUser?.balance_eur ?? 0);
+      if (balance < pack.price_eur) {
+        return new Response(JSON.stringify({ success: false, error: "Solde insuffisant" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const newBalance = Number((balance - pack.price_eur).toFixed(2));
+      const newExtra = (state.extra_plays_today || 0) + pack.plays;
+
+      await supabase.from("app_users").update({
+        balance_eur: newBalance, updated_at: new Date().toISOString(),
+      }).eq("id", userId);
+      await supabase.from("casino_state").update({
+        extra_plays_today: newExtra,
+        last_purchase_date: today,
+        updated_at: new Date().toISOString(),
+      }).eq("user_id", userId);
+
+      return new Response(JSON.stringify({
+        success: true,
+        plays_added: pack.plays,
+        price_eur: pack.price_eur,
+        balance_eur: newBalance,
+        max_plays: MAX_PLAYS_PER_DAY + newExtra,
+        extra_plays_today: newExtra,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "spin") {
-      if (state.plays_today >= MAX_PLAYS_PER_DAY) {
+      if (state.plays_today >= maxPlays) {
         return new Response(JSON.stringify({
-          success: false, error: `Limite quotidienne atteinte (${MAX_PLAYS_PER_DAY} parties / jour)`,
+          success: false, error: `Limite quotidienne atteinte (${maxPlays} parties / jour)`,
         }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       if (state.credits < BET) {
@@ -189,7 +243,7 @@ Deno.serve(async (req) => {
         reels, win, combo, bet: BET,
         credits: newCredits,
         plays_today: newPlays,
-        max_plays: MAX_PLAYS_PER_DAY,
+        max_plays: maxPlays,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

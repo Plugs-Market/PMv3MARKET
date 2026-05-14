@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Gift, Sparkles, Trophy } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ArrowLeft, Coins, Gift, Sparkles, Trophy, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 interface CasinoSlotMachineProps {
@@ -23,6 +24,15 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [dailyAmount, setDailyAmount] = useState(100);
   const [totalWon, setTotalWon] = useState(0);
   const [lastWin, setLastWin] = useState<number | null>(null);
+  const [balance, setBalance] = useState(0);
+  const [buyOpen, setBuyOpen] = useState(false);
+  const [buying, setBuying] = useState<string | null>(null);
+
+  const PACKS = [
+    { id: "pack_10", plays: 10, price: 5 },
+    { id: "pack_50", plays: 50, price: 10 },
+    { id: "pack_250", plays: 250, price: 20 },
+  ];
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
 
@@ -39,6 +49,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setCanClaim(data.can_claim_daily);
       setDailyAmount(data.daily_amount);
       setTotalWon(data.total_won);
+      setBalance(Number(data.balance_eur ?? 0));
     }
     setLoading(false);
   };
@@ -53,6 +64,30 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setCredits(data.credits);
       setCanClaim(false);
       toast.success(`+${data.claimed} jetons gratuits !`);
+    } else {
+      toast.error(data?.error || "Erreur");
+    }
+  };
+
+  const buyPack = async (packId: string) => {
+    setBuying(packId);
+    const { data, error } = await supabase.functions.invoke("casino-game", {
+      body: { action: "buy_plays", session_token: token(), pack_id: packId },
+    });
+    setBuying(null);
+    if (!error && data?.success) {
+      setBalance(Number(data.balance_eur));
+      setMaxPlays(data.max_plays);
+      toast.success(`+${data.plays_added} parties achetées (-${data.price_eur}€)`);
+      setBuyOpen(false);
+      try {
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          u.balance_eur = Number(data.balance_eur);
+          localStorage.setItem("plugs_market_user", JSON.stringify(u));
+        }
+      } catch {}
     } else {
       toast.error(data?.error || "Erreur");
     }
@@ -156,6 +191,18 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </button>
       )}
 
+      {/* Buy more plays */}
+      <button
+        onClick={() => setBuyOpen(true)}
+        className="w-full mb-4 p-3 rounded-xl bg-card card-neon-border hover:neon-glow transition flex items-center gap-3"
+      >
+        <Plus className="text-primary" size={20} />
+        <div className="flex-1 text-left">
+          <p className="font-semibold text-foreground text-sm">Acheter des parties supplémentaires</p>
+          <p className="text-xs text-muted-foreground">Solde : {balance.toFixed(2)} €</p>
+        </div>
+      </button>
+
       {/* Slot machine */}
       <div className="p-6 rounded-2xl bg-gradient-to-br from-card to-background card-neon-border mb-4">
         <div className="grid grid-cols-3 gap-3 mb-4">
@@ -201,6 +248,46 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           </div>
         </div>
       </div>
+
+      {/* Buy plays dialog */}
+      <Dialog open={buyOpen} onOpenChange={setBuyOpen}>
+        <DialogContent className="bg-card card-neon-border max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display neon-text">Acheter des parties</DialogTitle>
+            <DialogDescription className="flex items-center gap-2">
+              <Wallet size={14} /> Solde disponible : <span className="text-foreground font-semibold">{balance.toFixed(2)} €</span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            {PACKS.map((p) => {
+              const insufficient = balance < p.price;
+              return (
+                <button
+                  key={p.id}
+                  disabled={!!buying || insufficient}
+                  onClick={() => buyPack(p.id)}
+                  className="w-full p-4 rounded-xl bg-background/60 border border-primary/40 hover:neon-glow transition flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="text-left">
+                    <p className="font-bold text-foreground text-lg">+{p.plays} parties</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(p.price / p.plays).toFixed(2)} € / partie
+                    </p>
+                  </div>
+                  <span className="text-primary font-display font-bold text-xl">
+                    {buying === p.id ? "..." : `${p.price} €`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {balance < 5 && (
+            <p className="text-xs text-muted-foreground text-center mt-2">
+              Recharge ton solde depuis ton profil pour acheter des parties.
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
