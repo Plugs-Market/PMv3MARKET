@@ -710,9 +710,10 @@ Deno.serve(async (req) => {
           if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
           itemsMap[item.order_id].push({ ...item, product_name: pn, variant_label: vl });
         }
-
+      }
 
       // Fetch tickets for these orders
+
       let ticketsMap: Record<string, { id: string; status: string }> = {};
       if (orderIds.length > 0) {
         const { data: tickets } = await supabase
