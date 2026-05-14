@@ -327,14 +327,14 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           <div className="space-y-3">
             {groups.map((g) => {
               const u: Unit = groupUnit(productUnit, g);
-              const variantCount = p.variants.filter((v) => v.group_id === g.id).length;
+              const groupVariants = p.variants.filter((v) => v.group_id === g.id);
               return (
                 <div key={g.id} className="rounded-xl bg-card card-neon-border p-3 space-y-3">
                   <div className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate">{g.name || "Type sans nom"}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {variantCount} déclinaison(s) · {u === "g" ? "grammes" : "à l'unité"}
+                        {groupVariants.length} déclinaison(s) · {u === "g" ? "grammes" : "à l'unité"}
                       </p>
                     </div>
                     <Input
@@ -394,6 +394,58 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                       </button>
                     </div>
                   </div>
+
+                  {groupVariants.length > 0 && (
+                    <div className="pt-2 border-t border-border/50 space-y-2">
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+                        Déduction par déclinaison vendue
+                      </p>
+                      {groupVariants
+                        .sort((a, b) => a.sort_order - b.sort_order)
+                        .map((v) => (
+                          <div key={v.id} className="flex items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium truncate">{v.label}</p>
+                              <p className="text-[10px] text-muted-foreground">{v.price.toFixed(2)} €</p>
+                            </div>
+                            <Input
+                              type="number"
+                              min={0}
+                              step={u === "g" ? 0.01 : 1}
+                              inputMode="decimal"
+                              placeholder="0"
+                              defaultValue={v.stock_deduction ?? ""}
+                              onBlur={async (e) => {
+                                const raw = e.target.value.trim();
+                                const val = raw === "" ? null : Number(raw.replace(",", "."));
+                                if (val !== null && (!isFinite(val) || val < 0)) {
+                                  toast.error("Valeur invalide");
+                                  return;
+                                }
+                                if ((v.stock_deduction ?? null) === val) return;
+                                try {
+                                  await callAdmin("set_variant_stock_deduction", {
+                                    variant_id: v.id,
+                                    deduction: val,
+                                  });
+                                  toast.success("Déduction mise à jour");
+                                  await refetch();
+                                } catch (err: any) {
+                                  toast.error(err.message);
+                                }
+                              }}
+                              className="w-20 h-8 text-right text-xs"
+                            />
+                            <span className="text-[10px] text-muted-foreground w-10">
+                              {u === "g" ? "g" : "u."}
+                            </span>
+                          </div>
+                        ))}
+                      <p className="text-[10px] text-muted-foreground">
+                        Quantité retirée du stock du type lors de la vente d'1 unité de cette déclinaison.
+                      </p>
+                    </div>
+                  )}
                 </div>
               );
             })}
