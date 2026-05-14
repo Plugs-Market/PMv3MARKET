@@ -46,8 +46,10 @@ export interface DBProduct {
   price: number;
   image_url: string | null;
   image_urls: string[];
+  image_group_ids: string[];
   video_url: string | null;
   video_urls: string[];
+  video_group_ids: string[];
   category_ids: string[];
   subcategory_ids: string[];
   sort_order: number;
