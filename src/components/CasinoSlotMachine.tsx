@@ -67,9 +67,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       body: { action: "claim_daily", session_token: token() },
     });
     if (!error && data?.success) {
-      setCredits(data.credits);
+      setWinnings(data.winnings);
       setCanClaim(false);
-      toast.success(`+${data.claimed} jetons gratuits !`);
+      toast.success(`+${data.claimed} jetons gagnés gratuits !`);
     } else {
       toast.error(data?.error || "Erreur");
     }
