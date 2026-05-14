@@ -27,6 +27,7 @@ export const changelogs: ChangelogEntry[] = [
       "👁️ Nouveau toggle « Stats publiques / privées » : laisse l'admin décider si les utilisateurs peuvent consulter les stats du produit",
       "🛒 Bouton « Voir les statistiques de vente » affiché sur la page produit quand le toggle public est activé",
       "🙈 Vue publique simplifiée : côté utilisateur, seul le nombre total de fois que le produit a été vendu est affiché (les KPIs détaillés, CA, panier moyen, évolution mensuelle et déclinaisons restent réservés aux admins)",
+      "🐛 Correctif stats : les commandes annulées (`annulee`) sont désormais comptées en plus des `payee` / `livree` (les `en_attente` non confirmées restent exclues)",
       "🗄️ Backend : ajout de `stats_public` sur `products` + nouvelle action `get_product_stats` (admin always, public si stats_public=true)",
 
     ],
