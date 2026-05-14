@@ -550,58 +550,81 @@ const CartPage = () => {
             )}
           </div>
 
-          {/* Payment method selector */}
-          <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <CreditCard size={16} className="text-primary" />
-              <span className="text-sm font-semibold text-foreground">Mode de paiement</span>
-            </div>
-            {pmLoading ? (
-              <div className="flex items-center justify-center py-2">
-                <Loader2 size={16} className="animate-spin text-muted-foreground" />
+          {isMeetupOnly ? (
+            <>
+              <div className="mt-4 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 space-y-2">
+                <div className="flex items-start gap-2">
+                  <FileText size={16} className="text-yellow-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-yellow-400">Vérification d'identité requise</p>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                      Les produits MEET-UP ne sont pas payés depuis le panier. Validez pour ouvrir un ticket et envoyer votre CNI à un administrateur, qui fixera ensuite le rendez-vous.
+                    </p>
+                  </div>
+                </div>
               </div>
-            ) : availableMethods.length === 0 ? (
-              <p className="text-xs text-destructive">Aucun mode de paiement disponible. Contactez l'administrateur.</p>
-            ) : (
-              <RadioGroup
-                value={selectedPaymentMethod || ""}
-                onValueChange={(v) => setSelectedPaymentMethod(v as CheckoutMethod)}
-                className="space-y-2"
+              <Button
+                className="w-full gap-2 mt-2"
+                size="lg"
+                disabled={checkingOut}
+                onClick={handleMeetupCheckout}
               >
-                {availableMethods.map((m) => {
-                  const Icon = m.icon;
-                  return (
-                    <label
-                      key={m.code}
-                      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                        selectedPaymentMethod === m.code ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
-                      }`}
-                    >
-                      <RadioGroupItem value={m.code} />
-                      <Icon size={16} className="text-primary" />
-                      <span className="text-sm font-medium text-foreground flex-1">{m.label}</span>
-                      {m.hint && <span className="text-xs text-muted-foreground">{m.hint}</span>}
-                    </label>
-                  );
-                })}
-              </RadioGroup>
-            )}
-          </div>
+                {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+                {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
+              </Button>
+            </>
+          ) : (
+            <>
+              {/* Payment method selector */}
+              <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <CreditCard size={16} className="text-primary" />
+                  <span className="text-sm font-semibold text-foreground">Mode de paiement</span>
+                </div>
+                {pmLoading ? (
+                  <div className="flex items-center justify-center py-2">
+                    <Loader2 size={16} className="animate-spin text-muted-foreground" />
+                  </div>
+                ) : availableMethods.length === 0 ? (
+                  <p className="text-xs text-destructive">Aucun mode de paiement disponible. Contactez l'administrateur.</p>
+                ) : (
+                  <RadioGroup
+                    value={selectedPaymentMethod || ""}
+                    onValueChange={(v) => setSelectedPaymentMethod(v as CheckoutMethod)}
+                    className="space-y-2"
+                  >
+                    {availableMethods.map((m) => {
+                      const Icon = m.icon;
+                      return (
+                        <label
+                          key={m.code}
+                          className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
+                            selectedPaymentMethod === m.code ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+                          }`}
+                        >
+                          <RadioGroupItem value={m.code} />
+                          <Icon size={16} className="text-primary" />
+                          <span className="text-sm font-medium text-foreground flex-1">{m.label}</span>
+                          {m.hint && <span className="text-xs text-muted-foreground">{m.hint}</span>}
+                        </label>
+                      );
+                    })}
+                  </RadioGroup>
+                )}
+              </div>
 
-          {/* Checkout button */}
-          <Button
-            className="w-full gap-2 mt-2"
-            size="lg"
-            disabled={!selectedPaymentMethod || checkingOut || needsShipping || needsFormData || availableMethods.length === 0}
-            onClick={handleCheckout}
-          >
-            {checkingOut ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <CreditCard size={18} />
-            )}
-            {checkingOut ? "Traitement..." : `Payer ${total.toFixed(2)} €`}
-          </Button>
+              {/* Checkout button */}
+              <Button
+                className="w-full gap-2 mt-2"
+                size="lg"
+                disabled={!selectedPaymentMethod || checkingOut || needsShipping || needsFormData || availableMethods.length === 0}
+                onClick={handleCheckout}
+              >
+                {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
+                {checkingOut ? "Traitement..." : `Payer ${total.toFixed(2)} €`}
+              </Button>
+            </>
+          )}
         </div>
       )}
 
