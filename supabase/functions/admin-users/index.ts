@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, new_grade, new_balance, session_token } = await req.json();
+    const { action, target_user_id, new_grade, new_grades, new_balance, session_token } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     if (action === "list_users") {
       const { data: users, error } = await supabase
         .from("app_users")
-        .select("id, username, grade, telegram_id, created_at, balance_eur")
+        .select("id, username, grade, grades, telegram_id, created_at, balance_eur")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -100,17 +100,48 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (action === "update_grade") {
-      if (!target_user_id || !new_grade) {
+    // Nouveau : assignation multi-grades
+    if (action === "update_grades") {
+      if (!target_user_id || !Array.isArray(new_grades)) {
         return new Response(
           JSON.stringify({ error: "Paramètres manquants" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
+      const cleaned = Array.from(
+        new Set(
+          (new_grades as unknown[])
+            .filter((g): g is string => typeof g === "string" && g.trim().length > 0)
+            .map((g) => g.trim())
+        )
+      );
+      const finalGrades = cleaned.length > 0 ? cleaned : ["membre"];
+
+      // Empêche la suppression du dernier Admin du système
+      if (!finalGrades.includes("Admin")) {
+        const { data: targetUser } = await supabase
+          .from("app_users")
+          .select("grade")
+          .eq("id", target_user_id)
+          .maybeSingle();
+        if (targetUser?.grade === "Admin") {
+          const { count: adminCount } = await supabase
+            .from("app_users")
+            .select("*", { count: "exact", head: true })
+            .eq("grade", "Admin");
+          if ((adminCount ?? 0) <= 1) {
+            return new Response(
+              JSON.stringify({ error: "Impossible de retirer le dernier administrateur" }),
+              { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+      }
+
       const { error } = await supabase
         .from("app_users")
-        .update({ grade: new_grade })
+        .update({ grades: finalGrades })
         .eq("id", target_user_id);
 
       if (error) throw error;
@@ -121,7 +152,27 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (action === "update_balance") {
+    // Compat ascendante : update_grade (mono-grade) — remplace toute la liste
+    if (action === "update_grade") {
+      if (!target_user_id || !new_grade) {
+        return new Response(
+          JSON.stringify({ error: "Paramètres manquants" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ grades: [new_grade] })
+        .eq("id", target_user_id);
+
+      if (error) throw error;
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
       if (!target_user_id || new_balance === undefined || new_balance === null) {
         return new Response(
           JSON.stringify({ error: "Paramètres manquants" }),
