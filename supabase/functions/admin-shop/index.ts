@@ -378,7 +378,7 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       let finalImgs: string[] | null = null;
