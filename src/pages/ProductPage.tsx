@@ -159,10 +159,12 @@ const ProductPage = () => {
         )}
       </div>
 
-      {/* Image */}
-      {product.image_url ? (
+      {/* Images */}
+      {imageUrls.length > 1 ? (
+        <ProductImageCarousel images={imageUrls} alt={product.name} />
+      ) : imageUrls.length === 1 ? (
         <img
-          src={product.image_url}
+          src={imageUrls[0]}
           alt={product.name}
           className="w-full aspect-square object-cover"
         />
