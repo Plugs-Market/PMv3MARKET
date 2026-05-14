@@ -28,7 +28,7 @@ export const changelogs: ChangelogEntry[] = [
       "🛒 Bouton « Voir les statistiques de vente » affiché sur la page produit quand le toggle public est activé",
       "🙈 Vue publique simplifiée : côté utilisateur, seul le nombre total de fois que le produit a été vendu est affiché (les KPIs détaillés, CA, panier moyen, évolution mensuelle et déclinaisons restent réservés aux admins)",
       "🐛 Correctif stats : les commandes annulées (`annulee`) sont désormais comptées en plus des `payee` / `livree` (les `en_attente` non confirmées restent exclues)",
-      "🧾 « Mes commandes » plus claires : titre = nom du produit acheté (+ déclinaison), prix, quantité d'articles et date sur une seule ligne, badges statut/ticket conservés. Décryptage automatique des noms de produits côté serveur.",
+      "🎨 Refonte du design « Mes commandes » : carte plus ergonomique avec barre d'accent colorée par statut, icône produit, dot de statut, prix mis en avant, footer avec ticket/méthode de paiement/heure et chevron Détails. Animation d'ouverture, ombre néon sur la carte active, total récapitulé dans le détail.",
       "🗄️ Backend : ajout de `stats_public` sur `products` + nouvelle action `get_product_stats` (admin always, public si stats_public=true)",
 
     ],
