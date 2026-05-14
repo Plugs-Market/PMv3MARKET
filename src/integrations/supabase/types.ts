@@ -155,6 +155,39 @@ export type Database = {
         }
         Relationships: []
       }
+      casino_spins: {
+        Row: {
+          bet: number
+          combo: string
+          created_at: string
+          id: string
+          net: number
+          reels: string[]
+          user_id: string
+          win: number
+        }
+        Insert: {
+          bet?: number
+          combo?: string
+          created_at?: string
+          id?: string
+          net?: number
+          reels?: string[]
+          user_id: string
+          win?: number
+        }
+        Update: {
+          bet?: number
+          combo?: string
+          created_at?: string
+          id?: string
+          net?: number
+          reels?: string[]
+          user_id?: string
+          win?: number
+        }
+        Relationships: []
+      }
       casino_state: {
         Row: {
           credits: number
