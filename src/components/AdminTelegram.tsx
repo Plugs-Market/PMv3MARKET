@@ -24,6 +24,7 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
     { id: "announce", label: "Annonces", description: "Envoyer des messages groupés", icon: Megaphone, onClick: () => setActiveSection("announce") },
     { id: "welcome", label: "Message d'accueil", description: "Personnaliser le message de bienvenue", icon: MessageSquare, onClick: () => setActiveSection("welcome") },
     { id: "notifications", label: "Notifications Bot", description: "Notifs admin envoyées par le bot", icon: Bell, onClick: () => setActiveSection("notifications") },
+    { id: "contacts", label: "Liens de contact", description: "Liens Telegram par catégorie boutique", icon: Link2, onClick: () => setActiveSection("contacts") },
   ];
 
   // Filter widgets based on read-only
