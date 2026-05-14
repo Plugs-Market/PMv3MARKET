@@ -402,6 +402,7 @@ Deno.serve(async (req) => {
       }
       if (product_type !== undefined) updates.product_type = product_type;
       if (is_pinned !== undefined) updates.is_pinned = !!is_pinned;
+      if (stats_public !== undefined) updates.stats_public = !!stats_public;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;
