@@ -1,15 +1,34 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface ProductImageCarouselProps {
   images: string[];
   alt: string;
+  /** Parallel array: which variant group each image is assigned to (or "" for none/all). */
+  groupIds?: string[];
+  /** Currently selected variant group id, or null to show all. */
+  selectedGroupId?: string | null;
 }
 
-const ProductImageCarousel = ({ images, alt }: ProductImageCarouselProps) => {
+const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: ProductImageCarouselProps) => {
+  const filtered = useMemo(() => {
+    if (!selectedGroupId || !groupIds || groupIds.length === 0) {
+      return images;
+    }
+    const out: string[] = [];
+    for (let i = 0; i < images.length; i++) {
+      const g = groupIds[i] || "";
+      if (!g || g === selectedGroupId) out.push(images[i]);
+    }
+    return out.length > 0 ? out : images;
+  }, [images, groupIds, selectedGroupId]);
+
   const [idx, setIdx] = useState(0);
   const touchStartX = useRef<number | null>(null);
-  const total = images.length;
+  const total = filtered.length;
+
+  // Reset to first image when filter changes
+  useEffect(() => { setIdx(0); }, [selectedGroupId, total]);
 
   const go = (next: number) => {
     if (total === 0) return;
@@ -32,7 +51,7 @@ const ProductImageCarousel = ({ images, alt }: ProductImageCarouselProps) => {
         className="flex h-full transition-transform duration-300 ease-out"
         style={{ transform: `translateX(-${idx * 100}%)` }}
       >
-        {images.map((src, i) => (
+        {filtered.map((src, i) => (
           <img
             key={`${src}-${i}`}
             src={src}
@@ -63,7 +82,7 @@ const ProductImageCarousel = ({ images, alt }: ProductImageCarouselProps) => {
           </button>
 
           <div className="absolute bottom-3 left-0 right-0 flex items-center justify-center gap-1.5">
-            {images.map((_, i) => (
+            {filtered.map((_, i) => (
               <button
                 key={i}
                 type="button"
