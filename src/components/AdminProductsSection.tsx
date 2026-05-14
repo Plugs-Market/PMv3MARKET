@@ -44,6 +44,7 @@ interface ProductForm {
   variants: VariantForm[];           // legacy ungrouped (rétrocompat)
   variant_groups: VariantGroupForm[]; // new grouped variants
   is_pinned: boolean;
+  stats_public: boolean;
 }
 
 const emptyForm: ProductForm = {
