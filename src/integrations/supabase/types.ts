@@ -158,8 +158,10 @@ export type Database = {
       casino_state: {
         Row: {
           credits: number
+          extra_plays_today: number
           last_claim_date: string | null
           last_play_date: string | null
+          last_purchase_date: string | null
           plays_today: number
           total_lost: number
           total_won: number
@@ -168,8 +170,10 @@ export type Database = {
         }
         Insert: {
           credits?: number
+          extra_plays_today?: number
           last_claim_date?: string | null
           last_play_date?: string | null
+          last_purchase_date?: string | null
           plays_today?: number
           total_lost?: number
           total_won?: number
@@ -178,8 +182,10 @@ export type Database = {
         }
         Update: {
           credits?: number
+          extra_plays_today?: number
           last_claim_date?: string | null
           last_play_date?: string | null
+          last_purchase_date?: string | null
           plays_today?: number
           total_lost?: number
           total_won?: number
