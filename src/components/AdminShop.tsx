@@ -15,6 +15,7 @@ import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
+import AdminStocks from "@/components/AdminStocks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 const AdminShop = ({ onBack }: { onBack: () => void;}) => {
