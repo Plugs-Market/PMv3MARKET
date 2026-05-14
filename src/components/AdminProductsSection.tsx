@@ -155,6 +155,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       })),
       is_pinned: !!p.is_pinned,
+      stats_public: !!p.stats_public,
     });
     setShowModal(true);
   };
