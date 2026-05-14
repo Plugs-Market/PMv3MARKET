@@ -1151,6 +1151,85 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    // --- STOCKS (admin) ---
+    if (action === "list_stocks") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { data, error } = await supabase
+        .from("product_stocks")
+        .select("id, product_id, variant_id, quantity, updated_at");
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, stocks: data || [] }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "set_stock") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, variant_id, quantity } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      const qty = Math.max(0, Math.floor(Number(quantity) || 0));
+      const vId = variant_id && typeof variant_id === "string" ? variant_id : null;
+
+      // Upsert manuel (variant_id NULL ne marche pas avec onConflict standard)
+      const existingQ = supabase
+        .from("product_stocks")
+        .select("id")
+        .eq("product_id", product_id);
+      const existing = vId
+        ? await existingQ.eq("variant_id", vId).maybeSingle()
+        : await existingQ.is("variant_id", null).maybeSingle();
+      if (existing.error) throw existing.error;
+
+      if (existing.data?.id) {
+        const { error } = await supabase
+          .from("product_stocks")
+          .update({ quantity: qty })
+          .eq("id", existing.data.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("product_stocks")
+          .insert({ product_id, variant_id: vId, quantity: qty });
+        if (error) throw error;
+      }
+      return okResponse();
+    }
+
+    if (action === "set_stocks_bulk") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, items } = body;
+      if (!product_id || !Array.isArray(items)) return errResponse("Paramètres invalides");
+      for (const it of items) {
+        const qty = Math.max(0, Math.floor(Number(it?.quantity) || 0));
+        const vId = it?.variant_id && typeof it.variant_id === "string" ? it.variant_id : null;
+        const existingQ = supabase
+          .from("product_stocks")
+          .select("id")
+          .eq("product_id", product_id);
+        const existing = vId
+          ? await existingQ.eq("variant_id", vId).maybeSingle()
+          : await existingQ.is("variant_id", null).maybeSingle();
+        if (existing.error) throw existing.error;
+        if (existing.data?.id) {
+          const { error } = await supabase
+            .from("product_stocks")
+            .update({ quantity: qty })
+            .eq("id", existing.data.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase
+            .from("product_stocks")
+            .insert({ product_id, variant_id: vId, quantity: qty });
+          if (error) throw error;
+        }
+      }
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
