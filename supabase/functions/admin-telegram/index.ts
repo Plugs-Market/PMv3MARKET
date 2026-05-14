@@ -2027,6 +2027,59 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ===== Liens de contact Telegram (assignés aux catégories boutique) =====
+    if (action === "list_contact_links") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data, error } = await supabase
+        .from("telegram_contact_links")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true, links: data || [] }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "upsert_contact_link") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const id = body.id ? String(body.id) : null;
+      const label = (body.label || "").toString().trim();
+      const telegram_url = (body.telegram_url || "").toString().trim();
+      const category_ids: string[] = Array.isArray(body.category_ids) ? body.category_ids.filter((x: any) => typeof x === "string") : [];
+      const sort_order = Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0;
+      const is_active = body.is_active === undefined ? true : Boolean(body.is_active);
+      if (!label || !telegram_url) {
+        return new Response(JSON.stringify({ error: "Libellé et URL requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      if (!/^https?:\/\/(t\.me|telegram\.me)\//i.test(telegram_url) && !/^https?:\/\//i.test(telegram_url)) {
+        return new Response(JSON.stringify({ error: "URL invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      if (id) {
+        const { error } = await supabase
+          .from("telegram_contact_links")
+          .update({ label, telegram_url, category_ids, sort_order, is_active })
+          .eq("id", id);
+        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      } else {
+        const { error } = await supabase
+          .from("telegram_contact_links")
+          .insert({ label, telegram_url, category_ids, sort_order, is_active });
+        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "delete_contact_link") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const id = body.id ? String(body.id) : "";
+      if (!id) return new Response(JSON.stringify({ error: "id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { error } = await supabase.from("telegram_contact_links").delete().eq("id", id);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
