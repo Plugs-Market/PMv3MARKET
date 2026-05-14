@@ -295,6 +295,15 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </div>
         </div>
 
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full gap-2"
+          onClick={() => setStatsOpen(true)}
+        >
+          <BarChart3 size={14} /> Voir les statistiques détaillées
+        </Button>
+
         {/* Unit selector (product-level) */}
         <div className="rounded-xl bg-card card-neon-border p-3">
           <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Unité de mesure (produit)</p>
