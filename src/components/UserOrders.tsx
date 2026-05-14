@@ -79,16 +79,24 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />
         </Button>
-        <h2 className="font-display text-2xl font-bold neon-text">Mes Commandes</h2>
+        <div className="flex-1 min-w-0">
+          <h2 className="font-display text-2xl font-bold neon-text leading-tight">Mes Commandes</h2>
+          {!loading && orders.length > 0 && (
+            <p className="text-[11px] text-muted-foreground mt-0.5">{orders.length} commande{orders.length > 1 ? "s" : ""}</p>
+          )}
+        </div>
       </div>
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : orders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 gap-3">
-          <Package size={40} className="text-muted-foreground" />
-          <p className="text-muted-foreground text-sm">Aucune commande</p>
+        <div className="flex flex-col items-center justify-center py-16 gap-3">
+          <div className="w-16 h-16 rounded-full bg-secondary/40 border border-border flex items-center justify-center">
+            <Package size={28} className="text-muted-foreground" />
+          </div>
+          <p className="text-muted-foreground text-sm">Aucune commande pour l'instant</p>
         </div>
+
       ) : (
         <div className="space-y-3">
           {orders.map((order) => {
