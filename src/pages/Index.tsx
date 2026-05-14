@@ -281,6 +281,8 @@ const Index = () => {
             onOpenAdmin={() => setShowAdmin(true)}
             initialShowOrders={openOrders}
             onOrdersShown={() => setOpenOrders(false)}
+            initialTicketOrderId={openTicketOrderId}
+            onTicketShown={() => setOpenTicketOrderId(null)}
           />
         </div>
       )}
