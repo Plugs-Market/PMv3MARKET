@@ -1013,21 +1013,38 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.video_urls.length > 0 && (
                 <div className="grid grid-cols-2 gap-2">
                   {form.video_urls.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="relative">
-                      <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
-                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
-                        #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx), video_group_ids: f.video_group_ids.filter((_, i) => i !== idx) }))
-                        }
-                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                        aria-label="Supprimer la vidéo"
-                      >
-                        <X size={12} />
-                      </button>
+                    <div key={`${url}-${idx}`} className="space-y-1">
+                      <div className="relative">
+                        <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
+                          #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx), video_group_ids: f.video_group_ids.filter((_, i) => i !== idx) }))
+                          }
+                          className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                          aria-label="Supprimer la vidéo"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                      {form.variant_groups.length > 0 && (
+                        <select
+                          value={form.video_group_ids[idx] || ""}
+                          onChange={(e) => setVideoGroup(idx, e.target.value)}
+                          className="w-full h-7 text-[10px] rounded-md bg-secondary border border-border px-1 text-foreground"
+                          title="Associer à un type de variante"
+                        >
+                          <option value="">Tous les types</option>
+                          {form.variant_groups.map((g, gi) => (
+                            <option key={g.client_id} value={g.client_id}>
+                              {g.name?.trim() || `Type ${gi + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   ))}
                 </div>
