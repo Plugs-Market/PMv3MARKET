@@ -20,6 +20,7 @@ export type Database = {
           balance_eur: number
           created_at: string
           grade: string
+          grades: string[]
           id: string
           is_verified: boolean
           password_hash: string
@@ -33,6 +34,7 @@ export type Database = {
           balance_eur?: number
           created_at?: string
           grade?: string
+          grades?: string[]
           id?: string
           is_verified?: boolean
           password_hash: string
@@ -46,6 +48,7 @@ export type Database = {
           balance_eur?: number
           created_at?: string
           grade?: string
+          grades?: string[]
           id?: string
           is_verified?: boolean
           password_hash?: string
