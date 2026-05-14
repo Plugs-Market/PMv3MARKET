@@ -21,6 +21,7 @@ const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
+  const initialTicketOrderId = searchParams.get("ticket");
   const { user, savePreferredMenu } = useAuth();
   const navigate = useNavigate();
   const { count: cartCount } = useCart();
