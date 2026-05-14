@@ -880,26 +880,78 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             </div>
 
 
-            {/* Image */}
+            {/* Images (multi) */}
             <div className="space-y-2">
-              {form.image_url && (
-                <img src={form.image_url} alt="Preview" className="w-full h-32 object-cover rounded-lg border border-border" />
+              {form.image_urls.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {form.image_urls.map((url, idx) => (
+                    <div key={`${url}-${idx}`} className="relative group">
+                      <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
+                      {idx === 0 && (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
+                          <Star size={10} className="fill-current" />
+                          Principale
+                        </span>
+                      )}
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPrimaryImage(idx)}
+                          className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
+                          title="Définir comme principale"
+                        >
+                          <Star size={10} />
+                          Principale
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                        aria-label="Supprimer l'image"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
-              
+
+              {uploading ? (
+                <div className="space-y-2 px-3 py-2 rounded-lg border border-primary/40 bg-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm text-foreground min-w-0">
+                      <Loader2 size={14} className="animate-spin text-primary shrink-0" />
+                      <span className="truncate">
+                        {imageQueueTotal > 1
+                          ? `Image ${imageQueueDone + 1}/${imageQueueTotal} — ${imageCurrentName} (${imageProgress}%)`
+                          : `Upload image… ${imageProgress}%`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={cancelImageUpload}
+                      className="text-xs text-destructive hover:underline shrink-0"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                  <Progress value={imageProgress} className="h-2" />
+                </div>
+              ) : (
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <ImageIcon size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">
-                    {uploading ? "Upload en cours..." : "Ajouter une image"}
-                  </span>
+                  <span className="text-sm text-muted-foreground">Ajouter des images (multi-upload, max 10 Mo chacune)</span>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     className="hidden"
                     onChange={handleImageUpload}
                     disabled={uploading}
                   />
                 </label>
-              
+              )}
             </div>
 
             {/* Videos (multi) */}
