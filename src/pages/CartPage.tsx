@@ -602,26 +602,40 @@ const CartPage = () => {
 
           {isMeetupOnly ? (
             <>
-              <div className="mt-4 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 space-y-2">
+              <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/30 space-y-2">
                 <div className="flex items-start gap-2">
-                  <FileText size={16} className="text-yellow-400 shrink-0 mt-0.5" />
+                  <Send size={16} className="text-primary shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-yellow-400">Vérification d'identité requise</p>
+                    <p className="text-sm font-semibold text-primary">Commande MEET-UP via Telegram</p>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                      Les produits MEET-UP ne sont pas payés depuis le panier. Validez pour ouvrir un ticket et envoyer votre CNI à un administrateur, qui fixera ensuite le rendez-vous.
+                      {telegramLink
+                        ? <>Vous allez être redirigé vers <span className="font-semibold text-foreground">{telegramLink.label}</span>. Le récapitulatif de commande sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer.</>
+                        : "Aucun contact Telegram n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous."}
                     </p>
                   </div>
                 </div>
               </div>
-              <Button
-                className="w-full gap-2 mt-2"
-                size="lg"
-                disabled={checkingOut}
-                onClick={handleMeetupCheckout}
-              >
-                {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
-                {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
-              </Button>
+              {telegramLink ? (
+                <Button
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                  onClick={handleTelegramOrder}
+                >
+                  <Send size={18} />
+                  COMMANDER VIA TELEGRAM
+                </Button>
+              ) : (
+                <Button
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                  variant="outline"
+                  disabled={checkingOut}
+                  onClick={handleMeetupCheckout}
+                >
+                  {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+                  {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
+                </Button>
+              )}
             </>
           ) : (
             <>
