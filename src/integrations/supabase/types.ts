@@ -1015,6 +1015,7 @@ export type Database = {
           product_id: string
           quantity: number
           updated_at: string
+          variant_group_id: string | null
           variant_id: string | null
         }
         Insert: {
@@ -1023,6 +1024,7 @@ export type Database = {
           product_id: string
           quantity?: number
           updated_at?: string
+          variant_group_id?: string | null
           variant_id?: string | null
         }
         Update: {
@@ -1031,9 +1033,18 @@ export type Database = {
           product_id?: string
           quantity?: number
           updated_at?: string
+          variant_group_id?: string | null
           variant_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "product_stocks_variant_group_fkey"
+            columns: ["variant_group_id"]
+            isOneToOne: false
+            referencedRelation: "product_variant_groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       product_subcategories: {
         Row: {
@@ -1075,6 +1086,7 @@ export type Database = {
           name: string | null
           product_id: string
           sort_order: number
+          stock_unit: string | null
         }
         Insert: {
           created_at?: string
@@ -1082,6 +1094,7 @@ export type Database = {
           name?: string | null
           product_id: string
           sort_order?: number
+          stock_unit?: string | null
         }
         Update: {
           created_at?: string
@@ -1089,6 +1102,7 @@ export type Database = {
           name?: string | null
           product_id?: string
           sort_order?: number
+          stock_unit?: string | null
         }
         Relationships: []
       }
@@ -1415,6 +1429,7 @@ export type Database = {
           product_id: string
           total_price: number | null
           unit: string
+          variant_group_id: string | null
           variant_id: string | null
         }
         Insert: {
@@ -1428,6 +1443,7 @@ export type Database = {
           product_id: string
           total_price?: number | null
           unit?: string
+          variant_group_id?: string | null
           variant_id?: string | null
         }
         Update: {
@@ -1441,9 +1457,18 @@ export type Database = {
           product_id?: string
           total_price?: number | null
           unit?: string
+          variant_group_id?: string | null
           variant_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_variant_group_fkey"
+            columns: ["variant_group_id"]
+            isOneToOne: false
+            referencedRelation: "product_variant_groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subcategories: {
         Row: {

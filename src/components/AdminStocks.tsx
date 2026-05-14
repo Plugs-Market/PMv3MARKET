@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { useShopData, type DBProduct, type DBProductVariant } from "@/hooks/useShopData";
+import { useShopData, type DBProduct, type DBProductVariantGroup } from "@/hooks/useShopData";
 import { toast } from "sonner";
 
 type Unit = "unit" | "g";
@@ -17,13 +17,14 @@ type Unit = "unit" | "g";
 interface StockRow {
   id: string;
   product_id: string;
-  variant_id: string | null;
+  variant_group_id: string | null;
   quantity: number;
 }
 
 interface MovementRow {
   id: string;
   product_id: string;
+  variant_group_id: string | null;
   variant_id: string | null;
   movement_type: "add" | "remove" | "adjust";
   delta: number;
@@ -48,8 +49,8 @@ const callAdmin = async (action: string, extra: Record<string, unknown> = {}) =>
 const fmtQty = (q: number, unit: Unit) =>
   unit === "g" ? `${(Math.round(q * 100) / 100).toLocaleString("fr-FR")} g` : `${Math.floor(q)}`;
 
-const variantUnit = (productUnit: Unit, v: DBProductVariant): Unit =>
-  (v.stock_unit === "g" || v.stock_unit === "unit") ? (v.stock_unit as Unit) : productUnit;
+const groupUnit = (productUnit: Unit, g: DBProductVariantGroup): Unit =>
+  (g.stock_unit === "g" || g.stock_unit === "unit") ? (g.stock_unit as Unit) : productUnit;
 
 const AdminStocks = ({ onBack }: { onBack: () => void }) => {
   const { products, loading: loadingProducts, refetch } = useShopData();
@@ -68,7 +69,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
   const [moveCtx, setMoveCtx] = useState<{
     type: "add" | "remove";
     productId: string;
-    variantId: string | null;
+    variantGroupId: string | null;
     label: string;
     unit: Unit;
   } | null>(null);
@@ -124,18 +125,17 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     [products, selectedId]
   );
 
-  // Init drafts when opening a product
+  // Init drafts when opening a product (per group)
   useEffect(() => {
     if (!selected) return;
     const next: Record<string, number> = {};
-    if (selected.variants.length > 0) {
-      for (const v of selected.variants) {
-        const key = v.id || "_none_";
-        const found = stocks.find((s) => s.product_id === selected.id && s.variant_id === v.id);
-        next[key] = Number(found?.quantity ?? 0);
+    if (selected.variant_groups.length > 0) {
+      for (const g of selected.variant_groups) {
+        const found = stocks.find((s) => s.product_id === selected.id && s.variant_group_id === g.id);
+        next[g.id] = Number(found?.quantity ?? 0);
       }
     } else {
-      const found = stocks.find((s) => s.product_id === selected.id && s.variant_id === null);
+      const found = stocks.find((s) => s.product_id === selected.id && !s.variant_group_id);
       next["_none_"] = Number(found?.quantity ?? 0);
     }
     setDrafts(next);
@@ -147,18 +147,17 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     if (!selected) return;
     setSaving(true);
     try {
-      const items: { variant_id: string | null; quantity: number; unit: Unit }[] = [];
-      if (selected.variants.length > 0) {
-        for (const v of selected.variants) {
-          const key = v.id || "_none_";
+      const items: { variant_group_id: string | null; quantity: number; unit: Unit }[] = [];
+      if (selected.variant_groups.length > 0) {
+        for (const g of selected.variant_groups) {
           items.push({
-            variant_id: v.id || null,
-            quantity: drafts[key] ?? 0,
-            unit: variantUnit(productUnit, v),
+            variant_group_id: g.id,
+            quantity: drafts[g.id] ?? 0,
+            unit: groupUnit(productUnit, g),
           });
         }
       } else {
-        items.push({ variant_id: null, quantity: drafts["_none_"] ?? 0, unit: productUnit });
+        items.push({ variant_group_id: null, quantity: drafts["_none_"] ?? 0, unit: productUnit });
       }
       await callAdmin("set_stocks_bulk", { product_id: selected.id, items, unit: productUnit });
       toast.success("Stock ajusté");
@@ -181,10 +180,10 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-  const setVariantUnit = async (variantId: string, unit: Unit | null) => {
+  const setGroupUnit = async (variant_group_id: string, unit: Unit | null) => {
     try {
-      await callAdmin("set_variant_unit", { variant_id: variantId, unit });
-      toast.success("Unité variante mise à jour");
+      await callAdmin("set_variant_group_unit", { variant_group_id, unit });
+      toast.success("Unité du type mise à jour");
       await refetch();
     } catch (e: any) {
       toast.error(e.message);
@@ -194,11 +193,11 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
   const openMove = (
     type: "add" | "remove",
     productId: string,
-    variantId: string | null,
+    variantGroupId: string | null,
     label: string,
     unit: Unit,
   ) => {
-    setMoveCtx({ type, productId, variantId, label, unit });
+    setMoveCtx({ type, productId, variantGroupId, label, unit });
     setMoveQty("");
     setMovePrice("");
     setMoveNote("");
@@ -222,7 +221,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     try {
       await callAdmin("add_stock_movement", {
         product_id: moveCtx.productId,
-        variant_id: moveCtx.variantId,
+        variant_group_id: moveCtx.variantGroupId,
         movement_type: moveCtx.type,
         quantity: qty,
         total_price: price,
@@ -238,19 +237,6 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
       setMoveSubmitting(false);
     }
   };
-
-  // Group variants for display
-  const variantsByGroup = useMemo(() => {
-    if (!selected) return [] as { group: { id: string | null; name: string }; variants: DBProductVariant[] }[];
-    const map = new Map<string, { group: { id: string | null; name: string }; variants: DBProductVariant[] }>();
-    for (const v of selected.variants) {
-      const gid = v.group_id || "_none_";
-      const gName = selected.variant_groups.find((g) => g.id === v.group_id)?.name || "Déclinaisons";
-      if (!map.has(gid)) map.set(gid, { group: { id: v.group_id || null, name: gName }, variants: [] });
-      map.get(gid)!.variants.push(v);
-    }
-    return Array.from(map.values());
-  }, [selected]);
 
   // P&L for history tab
   const pnl = useMemo(() => {
@@ -270,14 +256,15 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     return m;
   }, [products]);
 
-  const variantLabelById = useMemo(() => {
+  const groupNameById = useMemo(() => {
     const m = new Map<string, string>();
-    for (const p of products) for (const v of p.variants) if (v.id) m.set(v.id, v.label);
+    for (const p of products) for (const g of p.variant_groups) m.set(g.id, g.name);
     return m;
   }, [products]);
 
   const renderProductDetail = (p: DBProduct) => {
-    const hasVariants = p.variants.length > 0;
+    const groups = p.variant_groups;
+    const hasGroups = groups.length > 0;
     const totalDraft = Object.values(drafts).reduce((a, b) => a + (Number(b) || 0), 0);
 
     return (
@@ -294,7 +281,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           <div className="flex-1 min-w-0">
             <p className="font-semibold truncate">{p.name}</p>
             <p className="text-xs text-muted-foreground">
-              {hasVariants ? `${p.variants.length} déclinaison(s)` : "Sans déclinaison"}
+              {hasGroups ? `${groups.length} type(s)` : "Stock global"}
             </p>
           </div>
           <div className="text-right">
@@ -328,99 +315,88 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
               <Scale size={14} /> Grammes
             </Button>
           </div>
-          {hasVariants && (
+          {hasGroups && (
             <p className="text-[10px] text-muted-foreground mt-2">
-              Chaque variante peut surcharger cette unité ci-dessous.
+              Chaque type peut surcharger cette unité ci-dessous.
             </p>
           )}
         </div>
 
-        {/* Variants or single stock */}
-        {hasVariants ? (
+        {/* Groups (types) or single stock */}
+        {hasGroups ? (
           <div className="space-y-3">
-            {variantsByGroup.map((grp, gi) => (
-              <div key={grp.group.id || `g-${gi}`} className="rounded-xl bg-card card-neon-border p-3">
-                <p className="text-xs font-semibold uppercase text-muted-foreground mb-3">
-                  {grp.group.name}
-                </p>
-                <div className="space-y-3">
-                  {grp.variants.map((v) => {
-                    const key = v.id || "_none_";
-                    const u: Unit = variantUnit(productUnit, v);
-                    return (
-                      <div key={v.id} className="rounded-lg bg-background/60 p-3 space-y-2">
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{v.label}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {Number(v.price).toFixed(2)} € · {u === "g" ? "grammes" : "à l'unité"}
-                            </p>
-                          </div>
-                          <Input
-                            type="number"
-                            min={0}
-                            step={u === "g" ? 0.01 : 1}
-                            inputMode="decimal"
-                            value={drafts[key] ?? 0}
-                            onChange={(e) =>
-                              setDrafts((d) => ({
-                                ...d,
-                                [key]: Math.max(0, Number(e.target.value) || 0),
-                              }))
-                            }
-                            className="w-24 text-right"
-                          />
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-[11px]"
-                            onClick={() => openMove("add", p.id, v.id || null, v.label, u)}
-                          >
-                            <Plus size={12} /> Ajouter
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-[11px]"
-                            onClick={() => openMove("remove", p.id, v.id || null, v.label, u)}
-                          >
-                            <Minus size={12} /> Retirer
-                          </Button>
-                          {v.id && (
-                            <div className="flex items-center gap-1 ml-auto">
-                              <button
-                                type="button"
-                                onClick={() => setVariantUnit(v.id!, "unit")}
-                                className={`text-[10px] px-2 py-1 rounded ${
-                                  v.stock_unit === "unit" || (!v.stock_unit && productUnit === "unit")
-                                    ? "bg-primary/20 text-primary"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                uniter
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setVariantUnit(v.id!, "g")}
-                                className={`text-[10px] px-2 py-1 rounded ${
-                                  v.stock_unit === "g" || (!v.stock_unit && productUnit === "g")
-                                    ? "bg-primary/20 text-primary"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                grammes
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+            {groups.map((g) => {
+              const u: Unit = groupUnit(productUnit, g);
+              const variantCount = p.variants.filter((v) => v.group_id === g.id).length;
+              return (
+                <div key={g.id} className="rounded-xl bg-card card-neon-border p-3 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate">{g.name || "Type sans nom"}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {variantCount} déclinaison(s) · {u === "g" ? "grammes" : "à l'unité"}
+                      </p>
+                    </div>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={u === "g" ? 0.01 : 1}
+                      inputMode="decimal"
+                      value={drafts[g.id] ?? 0}
+                      onChange={(e) =>
+                        setDrafts((d) => ({
+                          ...d,
+                          [g.id]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-24 text-right"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => openMove("add", p.id, g.id, g.name, u)}
+                    >
+                      <Plus size={12} /> Ajouter
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => openMove("remove", p.id, g.id, g.name, u)}
+                    >
+                      <Minus size={12} /> Retirer
+                    </Button>
+                    <div className="flex items-center gap-1 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => setGroupUnit(g.id, "unit")}
+                        className={`text-[10px] px-2 py-1 rounded ${
+                          g.stock_unit === "unit" || (!g.stock_unit && productUnit === "unit")
+                            ? "bg-primary/20 text-primary"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        unité
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGroupUnit(g.id, "g")}
+                        className={`text-[10px] px-2 py-1 rounded ${
+                          g.stock_unit === "g" || (!g.stock_unit && productUnit === "g")
+                            ? "bg-primary/20 text-primary"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        grammes
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-xl bg-card card-neon-border p-3 space-y-3">
@@ -428,7 +404,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
               <div className="flex-1">
                 <p className="text-sm font-medium">Stock global</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Aucune déclinaison · {productUnit === "g" ? "grammes" : "à l'unité"}
+                  Aucun type · {productUnit === "g" ? "grammes" : "à l'unité"}
                 </p>
               </div>
               <Input
@@ -530,7 +506,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
               <div className="space-y-2">
                 {filtered.map((p) => {
                   const total = totalsByProduct.get(p.id) ?? 0;
-                  const variantCount = p.variants.length;
+                  const groupCount = p.variant_groups.length;
                   const u: Unit = (p.stock_unit === "g" ? "g" : "unit");
                   return (
                     <button
@@ -548,7 +524,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{p.name}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {variantCount > 0 ? `${variantCount} déclinaison(s)` : "Sans déclinaison"} · {u === "g" ? "grammes" : "à l'unité"}
+                          {groupCount > 0 ? `${groupCount} type(s)` : "Stock global"} · {u === "g" ? "grammes" : "à l'unité"}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
@@ -565,7 +541,6 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </TabsContent>
 
           <TabsContent value="history" className="space-y-3 mt-0">
-            {/* P&L summary */}
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-card card-neon-border p-3 text-center">
                 <Wallet size={14} className="mx-auto text-muted-foreground mb-1" />
@@ -599,7 +574,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
               <div className="space-y-2">
                 {movements.map((m) => {
                   const productName = productNameById.get(m.product_id) || "Produit supprimé";
-                  const variantName = m.variant_id ? variantLabelById.get(m.variant_id) : null;
+                  const groupName = m.variant_group_id ? groupNameById.get(m.variant_group_id) : null;
                   const isAdd = m.movement_type === "add";
                   const isRemove = m.movement_type === "remove";
                   const Icon = isAdd ? Plus : isRemove ? Minus : Save;
@@ -612,8 +587,8 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{productName}</p>
-                          {variantName && (
-                            <p className="text-[11px] text-muted-foreground truncate">{variantName}</p>
+                          {groupName && (
+                            <p className="text-[11px] text-muted-foreground truncate">Type : {groupName}</p>
                           )}
                           <p className="text-[10px] text-muted-foreground mt-0.5">
                             {new Date(m.created_at).toLocaleString("fr-FR")} · {m.admin_username}
@@ -623,7 +598,6 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                         <div className="text-right shrink-0">
                           <p className={`text-sm font-bold ${color}`}>
                             {m.delta > 0 ? "+" : ""}{fmtQty(Math.abs(m.delta), m.unit)}
-                            {m.delta < 0 && " "}
                           </p>
                           {m.total_price !== null && (
                             <p className={`text-[11px] font-semibold ${isAdd ? "text-destructive" : "text-primary"}`}>
@@ -731,3 +705,4 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
 };
 
 export default AdminStocks;
+

@@ -39,6 +39,7 @@ export interface DBProductVariantGroup {
   id: string;
   name: string;
   sort_order: number;
+  stock_unit?: "unit" | "g" | null;
 }
 
 export interface DBProduct {
@@ -151,6 +152,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
       id: g.id,
       name: g.name || "",
       sort_order: g.sort_order,
+      stock_unit: g.stock_unit === "g" ? "g" : (g.stock_unit === "unit" ? "unit" : null),
     })),
   }));
 
