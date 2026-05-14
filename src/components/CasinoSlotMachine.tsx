@@ -16,10 +16,10 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [spinning, setSpinning] = useState(false);
   const [reels, setReels] = useState<string[]>(["🎰", "🎰", "🎰"]);
   const [animatingReels, setAnimatingReels] = useState<string[]>(["🎰", "🎰", "🎰"]);
-  const [credits, setCredits] = useState(0);
+  const [winnings, setWinnings] = useState(0);
   const [playsToday, setPlaysToday] = useState(0);
   const [maxPlays, setMaxPlays] = useState(10);
-  const [bet, setBet] = useState(10);
+  const [bet, setBet] = useState(0);
   const [canClaim, setCanClaim] = useState(false);
   const [dailyAmount, setDailyAmount] = useState(100);
   const [totalWon, setTotalWon] = useState(0);
