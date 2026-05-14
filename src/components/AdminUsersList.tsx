@@ -293,18 +293,41 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     )}
                   </div>
 
-                  {!false && editingUser === u.id ? (
-                    <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
-                      {GRADES.map((g) => (
-                        <Button key={g} size="sm" variant={u.grade === g ? "default" : "outline"} className="text-xs" onClick={() => updateGrade(u.id, g)}>{g}</Button>
-                      ))}
-                      <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => setEditingUser(null)}>Annuler</Button>
+                  {editingUser === u.id ? (
+                    <div className="mt-3 pt-3 border-t border-border space-y-3">
+                      <p className="text-[11px] text-muted-foreground">Sélectionne un ou plusieurs grades pour cet utilisateur :</p>
+                      <div className="flex flex-wrap gap-2">
+                        {GRADES.map((g) => {
+                          const active = editingGrades.includes(g.value);
+                          return (
+                            <button
+                              key={g.value}
+                              type="button"
+                              onClick={() => toggleEditingGrade(g.value)}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                                active
+                                  ? `${g.classes} ring-2 ring-offset-2 ring-offset-background ring-primary/40`
+                                  : "bg-secondary/40 text-muted-foreground border-border hover:bg-secondary"
+                              }`}
+                            >
+                              {active && <Check size={12} />}
+                              {g.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1 text-xs" onClick={() => saveGrades(u.id)} disabled={savingGrades}>
+                          {savingGrades ? <RefreshCw size={14} className="animate-spin" /> : <><Check size={14} className="mr-1" /> Enregistrer</>}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => { setEditingUser(null); setEditingGrades([]); }}>Annuler</Button>
+                      </div>
                     </div>
-                  ) : !false ? (
+                  ) : (
                     <div className="flex gap-2 mt-3 pt-3 border-t border-border">
                       <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1"
-                        onClick={() => { setEditingUser(u.id); setEditingBalance(null); }}>
-                        <UserCog size={14} /> Modifier grade
+                        onClick={() => openGradeEditor(u)}>
+                        <UserCog size={14} /> Gérer les grades
                       </Button>
                       {u.id !== user?.id && (
                         <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
@@ -313,7 +336,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         </Button>
                       )}
                     </div>
-                  ) : null}
+                  )}
                 </div>
               ))}
             </div>
