@@ -15,9 +15,12 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
   const [idx, setIdx] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const total = filtered.length;
+  const lastGroupRef = useRef<string | null | undefined>(selectedGroupId);
 
-  // Auto-jump to the first image assigned to the selected variant group
+  // Auto-jump only when the user actually changes the selected variant group
   useEffect(() => {
+    if (lastGroupRef.current === selectedGroupId) return;
+    lastGroupRef.current = selectedGroupId;
     if (!selectedGroupId || !groupIds || groupIds.length === 0) return;
     const targetIdx = groupIds.findIndex((g) => g === selectedGroupId);
     if (targetIdx >= 0) setIdx(targetIdx);
