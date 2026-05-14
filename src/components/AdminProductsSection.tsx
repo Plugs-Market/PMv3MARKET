@@ -396,13 +396,13 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
         .filter((v) => v.label.trim())
-        .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+        .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0, promo_price: v.promo_price && parseFloat(v.promo_price) > 0 ? parseFloat(v.promo_price) : null })),
       variant_groups: form.variant_groups.map((g) => ({
         client_id: g.client_id,
         name: g.name.trim(),
         variants: g.variants
           .filter((v) => v.label.trim())
-          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0 })),
+          .map((v) => ({ label: v.label.trim(), price: parseFloat(v.price) || 0, promo_price: v.promo_price && parseFloat(v.promo_price) > 0 ? parseFloat(v.promo_price) : null })),
       })),
     };
 
