@@ -49,6 +49,9 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   if (activeSection === "notifications") {
     return <AdminTelegramNotifications onBack={goHome} />;
   }
+  if (activeSection === "contacts") {
+    return <AdminTelegramContactLinks onBack={goHome} />;
+  }
   if (activeSection === "welcome") {
     return (
       <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
