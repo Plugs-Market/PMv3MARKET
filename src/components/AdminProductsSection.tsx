@@ -96,6 +96,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showFilters, setShowFilters] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showTelegramPublish, setShowTelegramPublish] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsData, setStatsData] = useState<any | null>(null);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
