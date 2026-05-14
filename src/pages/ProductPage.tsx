@@ -362,7 +362,9 @@ const ProductPage = () => {
                   ? "Sélectionnez un type"
                   : isSelectedVitrine
                     ? "Type vitrine — non achetable"
-                    : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
+                    : outOfStock
+                      ? "Rupture de stock"
+                      : `Ajouter au panier — ${displayPrice.toFixed(2)} €`}
           </Button>
         )}
 
