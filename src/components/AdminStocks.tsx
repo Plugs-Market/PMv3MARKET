@@ -546,6 +546,24 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </div>
         )}
 
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full gap-2 text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+          onClick={async () => {
+            if (!window.confirm(`Réinitialiser les statistiques de bénéfices et chiffre d'affaires de "${p.name}" ?\n\nLes mouvements de stock seront conservés mais leurs prix seront effacés.`)) return;
+            try {
+              await callAdmin("reset_product_stock_pnl", { product_id: p.id });
+              toast.success("Stats P&L réinitialisées");
+              await loadMovements();
+            } catch (e: any) {
+              toast.error(e.message || "Échec");
+            }
+          }}
+        >
+          <TrendingDown size={14} /> Réinitialiser bénéfices & CA
+        </Button>
+
         <div className="flex gap-2 pt-1">
           <Button variant="outline" className="flex-1" onClick={() => setSelectedId(null)}>
             Retour
