@@ -42,7 +42,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   }
 
   if (showOrders && appUser) {
-    return <UserOrders onBack={() => setShowOrders(false)} />;
+    return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
   }
 
   if (showSettings && appUser) {
