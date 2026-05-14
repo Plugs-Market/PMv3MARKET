@@ -190,6 +190,11 @@ Deno.serve(async (req) => {
       }
       const newBalance = Number((balance - pack.price_eur).toFixed(2));
       const newExtra = (state.extra_plays_today || 0) + pack.plays;
+      // Auto-credit BET jetons par partie achetée pour qu'elles soient jouables
+      const addedCredits = pack.plays * BET;
+      const newCredits = state.credits + addedCredits;
+      // Reset du compteur de parties jouées aujourd'hui : le joueur retrouve 0/X
+      const resetPlays = 0;
 
       await supabase.from("app_users").update({
         balance_eur: newBalance, updated_at: new Date().toISOString(),
@@ -197,12 +202,17 @@ Deno.serve(async (req) => {
       await supabase.from("casino_state").update({
         extra_plays_today: newExtra,
         last_purchase_date: today,
+        credits: newCredits,
+        plays_today: resetPlays,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
 
       return new Response(JSON.stringify({
         success: true,
         plays_added: pack.plays,
+        credits_added: addedCredits,
+        credits: newCredits,
+        plays_today: resetPlays,
         price_eur: pack.price_eur,
         balance_eur: newBalance,
         max_plays: MAX_PLAYS_PER_DAY + newExtra,
