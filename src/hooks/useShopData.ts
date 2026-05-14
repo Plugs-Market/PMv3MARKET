@@ -32,6 +32,7 @@ export interface DBProductVariant {
   price: number;
   promo_price?: number | null;
   sort_order: number;
+  stock_unit?: string | null;
 }
 
 export interface DBProductVariantGroup {
@@ -57,6 +58,7 @@ export interface DBProduct {
   product_type: string;
   is_pinned: boolean;
   stats_public: boolean;
+  stock_unit: string;
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
