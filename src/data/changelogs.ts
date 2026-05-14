@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.51.0",
+    date: "2026-05-14",
+    title: "Multi-grades par utilisateur + nouvel éditeur de grades repensé",
+    changes: [
+      "🎚️ Un même utilisateur peut désormais cumuler plusieurs grades (ex: Membre + Clients, ou Clients + Admin)",
+      "✨ Nouvel éditeur de grades dans la liste utilisateurs : chips toggleables avec couleurs distinctes par grade (Membre / Clients / Admin) et état actif clairement visible",
+      "🏷️ Affichage en badges multiples sur la fiche utilisateur (au lieu d'un seul badge mono-grade)",
+      "🛡️ Garde-fou : impossible de retirer le rôle Admin du dernier administrateur du système",
+      "🗄️ Backend : nouvelle colonne `grades text[]` sur `app_users` + déclencheur de synchronisation automatique du champ scalaire `grade` (priorité Admin > premier grade > membre) pour préserver toutes les vérifications existantes",
+      "⚡ La promotion automatique en « Clients » ajoute maintenant le grade au tableau sans écraser les autres",
+      "🔌 API admin-users : nouvelle action `update_grades` (multi-grades), `update_grade` reste compatible (mono-grade)",
+    ],
+    files: {
+      created: ["supabase/migrations/add_users_grades_array.sql"],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "supabase/functions/admin-users/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.50.0",
     date: "2026-05-14",
     title: "Nouveau grade « Clients » + promotion automatique à la première commande payée",
