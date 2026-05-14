@@ -19,6 +19,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.60.0",
+    date: "2026-05-14",
+    title: "Telegram : commande via contact dédié pour les produits MEET-UP",
+    changes: [
+      "💬 Nouvelle page admin « Liens de contact » dans l'onglet Telegram Bot : CRUD de liens t.me assignables à une ou plusieurs catégories de la boutique",
+      "🛒 Nouveau bouton « COMMANDER VIA TELEGRAM » dans le panier (`CartPage`) lorsque les produits MEET-UP correspondent à au moins une catégorie d'un lien actif",
+      "📋 Récapitulatif détaillé de la commande (produits, variantes, prix, total, pseudo) auto-copié dans le presse-papiers et pré-rempli via `?text=` à l'ouverture du lien Telegram",
+      "🔁 Fallback automatique sur le ticket de vérification habituel si aucun lien n'est configuré pour les catégories du panier",
+      "🗄️ Nouvelle table `telegram_contact_links` (label, telegram_url, category_ids[], sort_order, is_active) avec RLS",
+      "🔧 Nouveaux endpoints edge `admin-telegram` : `list_contact_links`, `upsert_contact_link`, `delete_contact_link`",
+      "🔓 Catégories correctement déchiffrées dans l'admin via `admin-shop.get_public_shop_data` (au lieu de la lecture brute chiffrée)",
+    ],
+    files: {
+      created: [
+        "src/components/AdminTelegramContactLinks.tsx",
+        "supabase/migrations/20260514192604_2011bc47-6124-45ff-9fbb-ed49e5212c6f.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegram.tsx",
+        "src/pages/CartPage.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/integrations/supabase/types.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.59.0",
     date: "2026-05-14",
     title: "Stocks : label « Rupture » fiabilisé & reset des stats P&L par produit",
