@@ -39,7 +39,13 @@ interface TelegramUser {
   used_backup_bot?: boolean;
 }
 
-const GRADES = ["membre", "Clients", "Admin"];
+const GRADES: { value: string; label: string; classes: string }[] = [
+  { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
+  { value: "Clients", label: "Clients", classes: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
+  { value: "Admin", label: "Admin", classes: "bg-primary/20 text-primary border-primary/40" },
+];
+const gradeMeta = (g: string) =>
+  GRADES.find((x) => x.value === g) ?? { value: g, label: g, classes: "bg-secondary text-foreground border-border" };
 const BAN_DURATIONS = [
   { value: "1", label: "1 heure" },
   { value: "6", label: "6 heures" },
