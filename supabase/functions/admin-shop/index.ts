@@ -311,17 +311,20 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
       const { data: maxOrder } = await supabase.from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
       const vids = Array.isArray(video_urls) ? video_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+      const imgs = Array.isArray(image_urls) ? image_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+      const primaryImg = image_url || imgs[0] || null;
       const { data: newProd, error } = await supabase.from("products").insert({
         name: encName,
         description: encDesc,
         price: price || 0,
-        image_url: image_url || null,
+        image_url: primaryImg,
+        image_urls: imgs,
         video_url: video_url || vids[0] || null,
         video_urls: vids,
         product_type: product_type || "MEET-UP",
