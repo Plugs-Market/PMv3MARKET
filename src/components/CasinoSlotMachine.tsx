@@ -239,8 +239,8 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </div>
 
         {lastWin !== null && !spinning && (
-          <p className={`text-center font-display text-xl font-bold mb-3 ${lastWin > 0 ? "text-green-400" : lastWin < 0 ? "text-muted-foreground" : "text-foreground"}`}>
-            {lastWin > 0 ? `+${lastWin} jetons 🎉` : lastWin === 0 ? "Mise récupérée" : `${lastWin} jetons`}
+          <p className={`text-center font-display text-xl font-bold mb-3 ${lastWin > 0 ? "text-green-400" : "text-muted-foreground"}`}>
+            {lastWin > 0 ? `+${lastWin} jetons 🎉` : "Pas de gain — retente !"}
           </p>
         )}
 
