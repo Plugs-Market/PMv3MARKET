@@ -304,6 +304,48 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           <BarChart3 size={14} /> Voir les statistiques détaillées
         </Button>
 
+        {/* Stock tracking toggle */}
+        <div className="rounded-xl bg-card card-neon-border p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold">Détection du stock côté visiteurs</p>
+              <p className="text-[11px] text-muted-foreground">
+                Si activé, le produit n'est plus achetable lorsqu'il est en rupture.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={p.stock_tracking_enabled}
+              onClick={async () => {
+                try {
+                  await callAdmin("set_stock_tracking", {
+                    product_id: p.id,
+                    enabled: !p.stock_tracking_enabled,
+                  });
+                  toast.success(
+                    !p.stock_tracking_enabled
+                      ? "Détection du stock activée"
+                      : "Détection du stock désactivée"
+                  );
+                  await refetch();
+                } catch (e: any) {
+                  toast.error(e.message || "Erreur");
+                }
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                p.stock_tracking_enabled ? "bg-primary" : "bg-muted"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-background shadow-lg ring-0 transition-transform ${
+                  p.stock_tracking_enabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
         {/* Unit selector (product-level) */}
         <div className="rounded-xl bg-card card-neon-border p-3">
           <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Unité de mesure (produit)</p>
