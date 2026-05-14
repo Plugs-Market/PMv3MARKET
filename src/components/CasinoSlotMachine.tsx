@@ -248,6 +248,46 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           </div>
         </div>
       </div>
+
+      {/* Buy plays dialog */}
+      <Dialog open={buyOpen} onOpenChange={setBuyOpen}>
+        <DialogContent className="bg-card card-neon-border max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display neon-text">Acheter des parties</DialogTitle>
+            <DialogDescription className="flex items-center gap-2">
+              <Wallet size={14} /> Solde disponible : <span className="text-foreground font-semibold">{balance.toFixed(2)} €</span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            {PACKS.map((p) => {
+              const insufficient = balance < p.price;
+              return (
+                <button
+                  key={p.id}
+                  disabled={!!buying || insufficient}
+                  onClick={() => buyPack(p.id)}
+                  className="w-full p-4 rounded-xl bg-background/60 border border-primary/40 hover:neon-glow transition flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="text-left">
+                    <p className="font-bold text-foreground text-lg">+{p.plays} parties</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(p.price / p.plays).toFixed(2)} € / partie
+                    </p>
+                  </div>
+                  <span className="text-primary font-display font-bold text-xl">
+                    {buying === p.id ? "..." : `${p.price} €`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {balance < 5 && (
+            <p className="text-xs text-muted-foreground text-center mt-2">
+              Recharge ton solde depuis ton profil pour acheter des parties.
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
