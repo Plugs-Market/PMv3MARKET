@@ -243,6 +243,23 @@ async function saveVariantGroups(
     const ins = await supabase.from("product_variants").insert(variantRows);
     if (ins.error) throw ins.error;
   }
+  return clientToDbId;
+}
+
+// Translate a parallel array of group keys (client_id or db_id of a deleted/recreated group)
+// to the new db ids. Unknown / empty keys become "" (= "all types / unassigned").
+function translateGroupKeys(keys: unknown, map: Map<string, string>, length: number): string[] {
+  const arr = Array.isArray(keys) ? keys : [];
+  const out: string[] = [];
+  for (let i = 0; i < length; i++) {
+    const raw = arr[i];
+    if (typeof raw === "string" && raw && map.has(raw)) {
+      out.push(map.get(raw)!);
+    } else {
+      out.push("");
+    }
+  }
+  return out;
 }
 
 Deno.serve(async (req) => {
