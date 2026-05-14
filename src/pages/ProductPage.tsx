@@ -8,7 +8,9 @@ import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
 import ProductImageCarousel from "@/components/ProductImageCarousel";
-import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye, Star } from "lucide-react";
+import ProductStatsDialog from "@/components/ProductStatsDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye, Star, BarChart3 } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -32,6 +34,9 @@ const ProductPage = () => {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsData, setStatsData] = useState<any | null>(null);
 
   const product = products.find((p) => p.id === id);
   const productCategories = product
@@ -374,6 +379,34 @@ const ProductPage = () => {
         )}
 
         {/* Avis */}
+        {product.stats_public && (
+          <button
+            onClick={async () => {
+              setShowStats(true);
+              setStatsLoading(true);
+              setStatsData(null);
+              const token = localStorage.getItem("plugs_market_token");
+              const { data } = await supabase.functions.invoke("admin-shop", {
+                body: { action: "get_product_stats", product_id: product.id, session_token: token },
+              });
+              setStatsLoading(false);
+              if (data?.success) setStatsData(data.stats);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-primary/40 bg-primary/5 hover:border-primary hover:bg-primary/10 transition-all text-sm font-medium text-foreground"
+          >
+            <BarChart3 size={16} className="text-primary" />
+            Voir les statistiques de vente
+          </button>
+        )}
+
+        <ProductStatsDialog
+          open={showStats}
+          onOpenChange={(v) => { setShowStats(v); if (!v) setStatsData(null); }}
+          productName={product.name}
+          loading={statsLoading}
+          stats={statsData}
+        />
+
         <ProductReviews productId={product.id} />
       </div>
 

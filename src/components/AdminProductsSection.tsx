@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
+import ProductStatsDialog from "@/components/ProductStatsDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,6 +45,7 @@ interface ProductForm {
   variants: VariantForm[];           // legacy ungrouped (rétrocompat)
   variant_groups: VariantGroupForm[]; // new grouped variants
   is_pinned: boolean;
+  stats_public: boolean;
 }
 
 const emptyForm: ProductForm = {
@@ -61,6 +63,7 @@ const emptyForm: ProductForm = {
   variants: [],
   variant_groups: [],
   is_pinned: false,
+  stats_public: false,
 };
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
@@ -94,6 +97,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showFilters, setShowFilters] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showTelegramPublish, setShowTelegramPublish] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsData, setStatsData] = useState<any | null>(null);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -153,6 +159,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       })),
       is_pinned: !!p.is_pinned,
+      stats_public: !!p.stats_public,
     });
     setShowModal(true);
   };
@@ -396,6 +403,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       video_url: form.video_urls[0] || null,
       product_type: form.product_type,
       is_pinned: form.is_pinned,
+      stats_public: form.stats_public,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
@@ -516,6 +524,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       video_url: p.video_url || (p.video_urls?.[0] || null),
       product_type: p.product_type || "MEET-UP",
       is_pinned: false,
+      stats_public: !!p.stats_public,
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: ungrouped.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
@@ -989,6 +998,56 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               </span>
             </button>
 
+            {/* Toggle stats publiques */}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, stats_public: !f.stats_public }))}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                form.stats_public
+                  ? "bg-emerald-500/10 border-emerald-500/60 text-foreground"
+                  : "bg-secondary/40 border-border text-muted-foreground hover:border-primary/40"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {form.stats_public ? <Eye size={16} className="text-emerald-400" /> : <EyeOff size={16} />}
+                <span className="text-sm font-medium text-left">
+                  Stats de vente {form.stats_public ? "publiques" : "privées (admin uniquement)"}
+                </span>
+              </span>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                  form.stats_public ? "bg-emerald-500 border-emerald-500" : "bg-secondary border-border"
+                }`}
+                aria-hidden
+              >
+                <span
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                    form.stats_public ? "translate-x-5" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            {/* Voir statistiques de vente (édition seulement) */}
+            {editProduct && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  setShowStats(true);
+                  setStatsLoading(true);
+                  setStatsData(null);
+                  const res = await callAdmin("get_product_stats", { product_id: editProduct.id });
+                  setStatsLoading(false);
+                  if (res?.success) setStatsData(res.stats);
+                }}
+                className="w-full gap-2 border-primary/40 hover:border-primary"
+              >
+                <BarChart3 size={16} className="text-primary" />
+                Voir les statistiques de vente
+              </Button>
+            )}
+
             {/* Images (multi) */}
             <div className="space-y-2">
               {form.image_urls.length > 0 && (
@@ -1182,6 +1241,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ProductStatsDialog
+        open={showStats}
+        onOpenChange={(v) => { setShowStats(v); if (!v) setStatsData(null); }}
+        productName={editProduct?.name || ""}
+        loading={statsLoading}
+        stats={statsData}
+      />
 
       {editProduct && (
         <TelegramPublishDialog

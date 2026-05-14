@@ -19,6 +19,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.52.0",
+    date: "2026-05-14",
+    title: "Statistiques de vente par produit (admin & affichage public)",
+    changes: [
+      "📊 Nouveau panneau « Statistiques de vente » accessible depuis la popup d'édition d'un produit (KPIs, évolution 6 mois, ventes par déclinaison)",
+      "👁️ Nouveau toggle « Stats publiques / privées » : laisse l'admin décider si les utilisateurs peuvent consulter les stats du produit",
+      "🛒 Bouton « Voir les statistiques de vente » affiché sur la page produit quand le toggle public est activé",
+      "🗄️ Backend : ajout de `stats_public` sur `products` + nouvelle action `get_product_stats` (admin always, public si stats_public=true)",
+    ],
+    files: {
+      created: [
+        "src/components/ProductStatsDialog.tsx",
+        "supabase/migrations/add_products_stats_public.sql",
+      ],
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/hooks/useShopData.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.51.0",
     date: "2026-05-14",
     title: "Multi-grades par utilisateur + nouvel éditeur de grades repensé",

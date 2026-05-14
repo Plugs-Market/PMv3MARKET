@@ -1127,6 +1127,7 @@ export type Database = {
           price: number
           product_type: string
           sort_order: number
+          stats_public: boolean
           subcategory_id: string | null
           video_group_ids: string[]
           video_url: string | null
@@ -1145,6 +1146,7 @@ export type Database = {
           price?: number
           product_type?: string
           sort_order?: number
+          stats_public?: boolean
           subcategory_id?: string | null
           video_group_ids?: string[]
           video_url?: string | null
@@ -1163,6 +1165,7 @@ export type Database = {
           price?: number
           product_type?: string
           sort_order?: number
+          stats_public?: boolean
           subcategory_id?: string | null
           video_group_ids?: string[]
           video_url?: string | null
