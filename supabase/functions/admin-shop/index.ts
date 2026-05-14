@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
@@ -353,6 +353,7 @@ Deno.serve(async (req) => {
         image_group_ids: new Array(imgs.length).fill(""),
         video_group_ids: new Array(vids.length).fill(""),
         product_type: product_type || "MEET-UP",
+        is_pinned: !!is_pinned,
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
       if (error) throw error;
