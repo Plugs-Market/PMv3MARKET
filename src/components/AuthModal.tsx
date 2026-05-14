@@ -71,6 +71,10 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
 
   const handleLogin = async () => {
     setError("");
+    if (!username.trim() || !password) {
+      setError("Pseudo et mot de passe requis");
+      return;
+    }
     setLoading(true);
     const result = await login(username, password);
     setLoading(false);
