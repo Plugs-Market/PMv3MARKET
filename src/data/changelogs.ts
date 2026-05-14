@@ -23,10 +23,12 @@ export const changelogs: ChangelogEntry[] = [
     date: "2026-05-14",
     title: "Statistiques de vente par produit (admin & affichage public)",
     changes: [
-      "📊 Nouveau panneau « Statistiques de vente » accessible depuis la popup d'édition d'un produit (KPIs, évolution 6 mois, ventes par déclinaison)",
+      "📊 Nouveau panneau « Statistiques de vente » accessible depuis la popup d'édition d'un produit (KPIs complets, évolution 6 mois, ventes par déclinaison)",
       "👁️ Nouveau toggle « Stats publiques / privées » : laisse l'admin décider si les utilisateurs peuvent consulter les stats du produit",
       "🛒 Bouton « Voir les statistiques de vente » affiché sur la page produit quand le toggle public est activé",
+      "🙈 Vue publique simplifiée : côté utilisateur, seul le nombre total de fois que le produit a été vendu est affiché (les KPIs détaillés, CA, panier moyen, évolution mensuelle et déclinaisons restent réservés aux admins)",
       "🗄️ Backend : ajout de `stats_public` sur `products` + nouvelle action `get_product_stats` (admin always, public si stats_public=true)",
+
     ],
     files: {
       created: [
