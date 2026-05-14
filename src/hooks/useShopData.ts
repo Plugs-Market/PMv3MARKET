@@ -133,6 +133,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     sort_order: p.sort_order,
     product_type: p.product_type || "MEET-UP",
     is_pinned: !!p.is_pinned,
+    stats_public: !!p.stats_public,
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
