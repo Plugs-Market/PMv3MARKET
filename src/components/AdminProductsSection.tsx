@@ -33,6 +33,7 @@ interface ProductForm {
   description: string;
   price: string;
   image_url: string;
+  image_urls: string[];
   video_urls: string[];
   product_type: string;
   category_ids: string[];
@@ -46,6 +47,7 @@ const emptyForm: ProductForm = {
   description: "",
   price: "",
   image_url: "",
+  image_urls: [],
   video_urls: [],
   product_type: "MEET-UP",
   category_ids: [],
