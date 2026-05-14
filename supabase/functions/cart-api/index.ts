@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
       // Block VITRINE products from being added to cart
       const { data: productCheck } = await supabase
         .from("products")
-        .select("product_type")
+        .select("product_type, stock_tracking_enabled")
         .eq("id", product_id)
         .maybeSingle();
       const productTypes = (productCheck?.product_type || "").split(",").map((s: string) => s.trim()).filter(Boolean);
@@ -191,6 +191,51 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ success: false, error: "Ce produit est en vitrine et n'est pas disponible à l'achat." }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
+
+      // Stock availability check (when tracking enabled)
+      if (productCheck?.stock_tracking_enabled) {
+        let groupIdForStock: string | null = null;
+        let perUnitDeduction = 1;
+        if (variant_id) {
+          const { data: v } = await supabase
+            .from("product_variants")
+            .select("group_id, stock_deduction")
+            .eq("id", variant_id)
+            .maybeSingle();
+          groupIdForStock = v?.group_id || null;
+          perUnitDeduction = v?.stock_deduction != null ? Number(v.stock_deduction) : 1;
+          if (!isFinite(perUnitDeduction) || perUnitDeduction < 0) perUnitDeduction = 1;
+        }
+
+        // Existing cart qty for same variant
+        let existQ = supabase
+          .from("cart_items")
+          .select("quantity, variant_id")
+          .eq("user_id", user.id)
+          .eq("product_id", product_id);
+        const { data: existingCart } = await existQ;
+        const sameVariantQty = (existingCart || [])
+          .filter((c: any) => (c.variant_id || null) === (variant_id || null))
+          .reduce((a: number, c: any) => a + Number(c.quantity || 0), 0);
+
+        // Available stock for this group
+        let stockQ = supabase
+          .from("product_stocks")
+          .select("quantity")
+          .eq("product_id", product_id);
+        stockQ = groupIdForStock
+          ? stockQ.eq("variant_group_id", groupIdForStock)
+          : stockQ.is("variant_group_id", null);
+        const { data: stockRows } = await stockQ;
+        const available = (stockRows || []).reduce((a: number, r: any) => a + Number(r.quantity || 0), 0);
+
+        const requested = (sameVariantQty + (quantity || 1)) * perUnitDeduction;
+        if (requested > available) {
+          return new Response(JSON.stringify({ success: false, error: "Stock insuffisant pour ce produit" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
       }
 
       // Check if same product+variant+selected_type already in cart
