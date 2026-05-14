@@ -137,7 +137,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
   const pvMap = new Map<string, any[]>();
   for (const pv of pvRes.data || []) {
     const arr = pvMap.get(pv.product_id) || [];
-    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null });
+    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null, stock_deduction: pv.stock_deduction !== null && pv.stock_deduction !== undefined ? Number(pv.stock_deduction) : null });
     pvMap.set(pv.product_id, arr);
   }
   const pvgMap = new Map<string, any[]>();
