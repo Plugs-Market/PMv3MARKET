@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Gift, Sparkles, Trophy } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ArrowLeft, Coins, Gift, Sparkles, Trophy, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 interface CasinoSlotMachineProps {
