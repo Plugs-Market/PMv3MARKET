@@ -1152,6 +1152,70 @@ Deno.serve(async (req) => {
     }
 
     // --- STOCKS (admin) ---
+    const normalizeUnit = (u: unknown) => (u === "g" || u === "gram" || u === "grams" ? "g" : "unit");
+    const normalizeQty = (q: unknown, unit: string) => {
+      const n = Number(q);
+      if (!isFinite(n)) return 0;
+      if (n < 0) return 0;
+      return unit === "g" ? Math.round(n * 100) / 100 : Math.floor(n);
+    };
+
+    async function logMovement(opts: {
+      product_id: string;
+      variant_id: string | null;
+      movement_type: "add" | "remove" | "adjust";
+      delta: number;
+      total_price: number | null;
+      unit: string;
+      note?: string | null;
+      admin_id: string;
+      admin_username: string;
+    }) {
+      await supabase.from("stock_movements").insert({
+        product_id: opts.product_id,
+        variant_id: opts.variant_id,
+        movement_type: opts.movement_type,
+        delta: opts.delta,
+        total_price: opts.total_price,
+        unit: opts.unit,
+        note: opts.note || null,
+        admin_user_id: opts.admin_id,
+        admin_username: opts.admin_username,
+      });
+    }
+
+    async function applyStockDelta(product_id: string, variant_id: string | null, delta: number) {
+      const q = supabase.from("product_stocks").select("id,quantity").eq("product_id", product_id);
+      const ex = variant_id ? await q.eq("variant_id", variant_id).maybeSingle() : await q.is("variant_id", null).maybeSingle();
+      if (ex.error) throw ex.error;
+      if (ex.data?.id) {
+        const next = Math.max(0, Number(ex.data.quantity || 0) + delta);
+        const { error } = await supabase.from("product_stocks").update({ quantity: next }).eq("id", ex.data.id);
+        if (error) throw error;
+        return next;
+      } else {
+        const next = Math.max(0, delta);
+        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_id, quantity: next });
+        if (error) throw error;
+        return next;
+      }
+    }
+
+    async function setStockAbsolute(product_id: string, variant_id: string | null, qty: number) {
+      const q = supabase.from("product_stocks").select("id,quantity").eq("product_id", product_id);
+      const ex = variant_id ? await q.eq("variant_id", variant_id).maybeSingle() : await q.is("variant_id", null).maybeSingle();
+      if (ex.error) throw ex.error;
+      const before = Number(ex.data?.quantity || 0);
+      if (ex.data?.id) {
+        const { error } = await supabase.from("product_stocks").update({ quantity: qty }).eq("id", ex.data.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("product_stocks").insert({ product_id, variant_id, quantity: qty });
+        if (error) throw error;
+      }
+      return { before, after: qty, delta: qty - before };
+    }
+
     if (action === "list_stocks") {
       const admin = await validateAdmin(supabase, session_token || null);
       if (!admin) return errResponse("Non autorisé", 401);
@@ -1159,8 +1223,9 @@ Deno.serve(async (req) => {
         .from("product_stocks")
         .select("id, product_id, variant_id, quantity, updated_at");
       if (error) throw error;
+      const stocks = (data || []).map((s: any) => ({ ...s, quantity: Number(s.quantity) || 0 }));
       return new Response(
-        JSON.stringify({ success: true, stocks: data || [] }),
+        JSON.stringify({ success: true, stocks }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -1168,32 +1233,24 @@ Deno.serve(async (req) => {
     if (action === "set_stock") {
       const admin = await validateAdmin(supabase, session_token || null);
       if (!admin) return errResponse("Non autorisé", 401);
-      const { product_id, variant_id, quantity } = body;
+      const { product_id, variant_id, quantity, unit } = body;
       if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
-      const qty = Math.max(0, Math.floor(Number(quantity) || 0));
+      const u = normalizeUnit(unit);
+      const qty = normalizeQty(quantity, u);
       const vId = variant_id && typeof variant_id === "string" ? variant_id : null;
-
-      // Upsert manuel (variant_id NULL ne marche pas avec onConflict standard)
-      const existingQ = supabase
-        .from("product_stocks")
-        .select("id")
-        .eq("product_id", product_id);
-      const existing = vId
-        ? await existingQ.eq("variant_id", vId).maybeSingle()
-        : await existingQ.is("variant_id", null).maybeSingle();
-      if (existing.error) throw existing.error;
-
-      if (existing.data?.id) {
-        const { error } = await supabase
-          .from("product_stocks")
-          .update({ quantity: qty })
-          .eq("id", existing.data.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("product_stocks")
-          .insert({ product_id, variant_id: vId, quantity: qty });
-        if (error) throw error;
+      const adminUser = await supabase.from("app_users").select("username").eq("id", (admin as any).id).maybeSingle();
+      const { delta } = await setStockAbsolute(product_id, vId, qty);
+      if (delta !== 0) {
+        await logMovement({
+          product_id, variant_id: vId,
+          movement_type: "adjust",
+          delta,
+          total_price: null,
+          unit: u,
+          note: "Ajustement manuel",
+          admin_id: (admin as any).id,
+          admin_username: adminUser.data?.username || "admin",
+        });
       }
       return okResponse();
     }
@@ -1201,32 +1258,102 @@ Deno.serve(async (req) => {
     if (action === "set_stocks_bulk") {
       const admin = await validateAdmin(supabase, session_token || null);
       if (!admin) return errResponse("Non autorisé", 401);
-      const { product_id, items } = body;
+      const { product_id, items, unit } = body;
       if (!product_id || !Array.isArray(items)) return errResponse("Paramètres invalides");
+      const u = normalizeUnit(unit);
+      const adminUser = await supabase.from("app_users").select("username").eq("id", (admin as any).id).maybeSingle();
       for (const it of items) {
-        const qty = Math.max(0, Math.floor(Number(it?.quantity) || 0));
+        const itemUnit = normalizeUnit(it?.unit || u);
+        const qty = normalizeQty(it?.quantity, itemUnit);
         const vId = it?.variant_id && typeof it.variant_id === "string" ? it.variant_id : null;
-        const existingQ = supabase
-          .from("product_stocks")
-          .select("id")
-          .eq("product_id", product_id);
-        const existing = vId
-          ? await existingQ.eq("variant_id", vId).maybeSingle()
-          : await existingQ.is("variant_id", null).maybeSingle();
-        if (existing.error) throw existing.error;
-        if (existing.data?.id) {
-          const { error } = await supabase
-            .from("product_stocks")
-            .update({ quantity: qty })
-            .eq("id", existing.data.id);
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from("product_stocks")
-            .insert({ product_id, variant_id: vId, quantity: qty });
-          if (error) throw error;
+        const { delta } = await setStockAbsolute(product_id, vId, qty);
+        if (delta !== 0) {
+          await logMovement({
+            product_id, variant_id: vId,
+            movement_type: "adjust",
+            delta,
+            total_price: null,
+            unit: itemUnit,
+            note: "Ajustement manuel",
+            admin_id: (admin as any).id,
+            admin_username: adminUser.data?.username || "admin",
+          });
         }
       }
+      return okResponse();
+    }
+
+    if (action === "add_stock_movement") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, variant_id, movement_type, quantity, total_price, unit, note } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      if (movement_type !== "add" && movement_type !== "remove") return errResponse("movement_type invalide");
+      const u = normalizeUnit(unit);
+      const qty = normalizeQty(quantity, u);
+      if (qty <= 0) return errResponse("Quantité invalide");
+      const price = total_price === null || total_price === undefined || total_price === "" ? null : Number(total_price);
+      if (price !== null && (!isFinite(price) || price < 0)) return errResponse("Prix invalide");
+      const vId = variant_id && typeof variant_id === "string" ? variant_id : null;
+      const signedDelta = movement_type === "add" ? qty : -qty;
+      await applyStockDelta(product_id, vId, signedDelta);
+      const adminUser = await supabase.from("app_users").select("username").eq("id", (admin as any).id).maybeSingle();
+      await logMovement({
+        product_id, variant_id: vId,
+        movement_type,
+        delta: signedDelta,
+        total_price: price,
+        unit: u,
+        note: typeof note === "string" ? note.slice(0, 500) : null,
+        admin_id: (admin as any).id,
+        admin_username: adminUser.data?.username || "admin",
+      });
+      return okResponse();
+    }
+
+    if (action === "list_stock_movements") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, variant_id, limit } = body;
+      let q = supabase
+        .from("stock_movements")
+        .select("id, product_id, variant_id, movement_type, delta, total_price, unit, note, admin_username, created_at")
+        .order("created_at", { ascending: false })
+        .limit(Math.min(Math.max(Number(limit) || 200, 1), 1000));
+      if (product_id && typeof product_id === "string") q = q.eq("product_id", product_id);
+      if (variant_id && typeof variant_id === "string") q = q.eq("variant_id", variant_id);
+      const { data, error } = await q;
+      if (error) throw error;
+      const movements = (data || []).map((m: any) => ({
+        ...m,
+        delta: Number(m.delta) || 0,
+        total_price: m.total_price !== null && m.total_price !== undefined ? Number(m.total_price) : null,
+      }));
+      return new Response(
+        JSON.stringify({ success: true, movements }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "set_product_unit") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, unit } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      const u = normalizeUnit(unit);
+      const { error } = await supabase.from("products").update({ stock_unit: u }).eq("id", product_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "set_variant_unit") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { variant_id, unit } = body;
+      if (!variant_id || typeof variant_id !== "string") return errResponse("variant_id requis");
+      const u = unit === null || unit === "" ? null : normalizeUnit(unit);
+      const { error } = await supabase.from("product_variants").update({ stock_unit: u }).eq("id", variant_id);
+      if (error) throw error;
       return okResponse();
     }
 
