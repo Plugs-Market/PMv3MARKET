@@ -155,6 +155,17 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     csmMap.set(csm.category_id, arr);
   }
 
+  // Stocks map: product_id -> { total, byGroup: { [groupId|"_none_"]: qty } }
+  const stocksMap = new Map<string, { total: number; byGroup: Record<string, number> }>();
+  for (const s of (stocksRes?.data || []) as any[]) {
+    const cur = stocksMap.get(s.product_id) || { total: 0, byGroup: {} };
+    const q = Number(s.quantity) || 0;
+    cur.total += q;
+    const k = s.variant_group_id || "_none_";
+    cur.byGroup[k] = (cur.byGroup[k] || 0) + q;
+    stocksMap.set(s.product_id, cur);
+  }
+
   const [categories, subcategories, farms, products] = await Promise.all([
     Promise.all((catsRes.data || []).map(async (c: any) => ({ ...c, name: await decryptAES(c.name), shipping_method_ids: csmMap.get(c.id) || [] }))),
     Promise.all((subsRes.data || []).map(async (s: any) => ({ ...s, name: await decryptAES(s.name) }))),
