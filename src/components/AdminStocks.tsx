@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Boxes, Search, Save, Package, AlertCircle, Loader2,
-  Plus, Minus, History as HistoryIcon, TrendingUp, TrendingDown, Wallet, Scale, Hash,
+  Plus, Minus, History as HistoryIcon, TrendingUp, TrendingDown, Wallet, Scale, Hash, BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
