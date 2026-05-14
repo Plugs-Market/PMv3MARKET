@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BarChart3, TrendingUp, ShoppingBag, Euro, Calendar, Package, Loader2 } from "lucide-react";
 
+
 interface VariantBreakdown {
   label: string;
   qty: number;
