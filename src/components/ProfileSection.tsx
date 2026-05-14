@@ -30,6 +30,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [showSettings, setShowSettings] = useState(false);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
+  const [showCasino, setShowCasino] = useState(false);
 
   useEffect(() => {
     if (initialShowOrders || initialTicketOrderId) {
