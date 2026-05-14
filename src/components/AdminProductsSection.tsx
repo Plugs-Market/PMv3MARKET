@@ -1241,6 +1241,14 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         </DialogContent>
       </Dialog>
 
+      <ProductStatsDialog
+        open={showStats}
+        onOpenChange={(v) => { setShowStats(v); if (!v) setStatsData(null); }}
+        productName={editProduct?.name || ""}
+        loading={statsLoading}
+        stats={statsData}
+      />
+
       {editProduct && (
         <TelegramPublishDialog
           open={showTelegramPublish}
