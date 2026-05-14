@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
@@ -33,6 +33,7 @@ interface ProductForm {
   description: string;
   price: string;
   image_url: string;
+  image_urls: string[];
   video_urls: string[];
   product_type: string;
   category_ids: string[];
@@ -46,6 +47,7 @@ const emptyForm: ProductForm = {
   description: "",
   price: "",
   image_url: "",
+  image_urls: [],
   video_urls: [],
   product_type: "MEET-UP",
   category_ids: [],
@@ -61,6 +63,12 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [editProduct, setEditProduct] = useState<DBProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [uploading, setUploading] = useState(false);
+  const [imageProgress, setImageProgress] = useState(0);
+  const [imageCurrentName, setImageCurrentName] = useState<string>("");
+  const [imageQueueTotal, setImageQueueTotal] = useState(0);
+  const [imageQueueDone, setImageQueueDone] = useState(0);
+  const imageXhrRef = useRef<XMLHttpRequest | null>(null);
+  const imageCancelRef = useRef(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoCurrentName, setVideoCurrentName] = useState<string>("");
@@ -118,6 +126,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: p.description || "",
       price: String(p.price),
       image_url: p.image_url || "",
+      image_urls: (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []),
       video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
@@ -134,34 +143,100 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setShowModal(true);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image trop lourde (max 5MB)");
-      return;
+  const uploadOneImage = async (file: File): Promise<string | null> => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error(`Image trop lourde (max 10 Mo) — ${file.name}`);
+      return null;
     }
-    setUploading(true);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        const data = await callAdmin("upload_product_image", {
-          image_base64: base64,
-          file_name: file.name,
-          content_type: file.type,
-        });
-        if (data?.url) {
-          setForm((f) => ({ ...f, image_url: data.url }));
-          toast.success("Image uploadée");
-        }
-        setUploading(false);
+    const signed = await callAdmin("create_product_image_upload_url", { file_name: file.name });
+    if (!signed?.success || !signed?.signedUrl) {
+      toast.error(signed?.error || "Impossible de préparer l'upload");
+      return null;
+    }
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+    const uploadUrl = signed.signedUrl.startsWith("http")
+      ? signed.signedUrl
+      : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+    setImageProgress(0);
+    setImageCurrentName(file.name);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      imageXhrRef.current = xhr;
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "image/jpeg");
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setImageProgress(Math.round((ev.loaded / ev.total) * 100));
       };
-      reader.readAsDataURL(file);
-    } catch {
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
+      };
+      xhr.onerror = () => reject(new Error("Erreur réseau"));
+      xhr.onabort = () => reject(new Error("Upload annulé"));
+      xhr.send(file);
+    });
+    return signed.public_url as string;
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploading(true);
+    imageCancelRef.current = false;
+    setImageQueueTotal(files.length);
+    setImageQueueDone(0);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (imageCancelRef.current) break;
+        try {
+          const url = await uploadOneImage(files[i]);
+          if (url) {
+            setForm((f) => ({
+              ...f,
+              image_urls: [...f.image_urls, url],
+              image_url: f.image_url || url,
+            }));
+            setImageQueueDone((n) => n + 1);
+          }
+        } catch (err) {
+          if (imageCancelRef.current) break;
+          toast.error(`Erreur upload image${err instanceof Error ? `: ${err.message}` : ""}`);
+        }
+      }
+      if (files.length > 0) toast.success(`${files.length} image(s) uploadée(s)`);
+    } finally {
       setUploading(false);
-      toast.error("Erreur upload");
+      setImageProgress(0);
+      setImageCurrentName("");
+      setImageQueueTotal(0);
+      setImageQueueDone(0);
+      imageXhrRef.current = null;
+      imageCancelRef.current = false;
+      if (e.target) e.target.value = "";
     }
+  };
+
+  const cancelImageUpload = () => {
+    imageCancelRef.current = true;
+    imageXhrRef.current?.abort();
+  };
+
+  const setPrimaryImage = (idx: number) => {
+    setForm((f) => {
+      if (idx < 0 || idx >= f.image_urls.length) return f;
+      const next = [...f.image_urls];
+      const [pick] = next.splice(idx, 1);
+      next.unshift(pick);
+      return { ...f, image_urls: next, image_url: next[0] || "" };
+    });
+  };
+
+  const removeImage = (idx: number) => {
+    setForm((f) => {
+      const next = f.image_urls.filter((_, i) => i !== idx);
+      return { ...f, image_urls: next, image_url: next[0] || "" };
+    });
   };
 
   const uploadOneVideo = async (file: File): Promise<string | null> => {
@@ -276,7 +351,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       name: form.name,
       description: form.description || null,
       price: parseFloat(form.price) || 0,
-      image_url: form.image_url || null,
+      image_url: form.image_urls[0] || form.image_url || null,
+      image_urls: form.image_urls,
       video_urls: form.video_urls,
       video_url: form.video_urls[0] || null,
       product_type: form.product_type,
@@ -393,6 +469,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       description: p.description || null,
       price: p.price,
       image_url: p.image_url || null,
+      image_urls: (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []),
       video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
       video_url: p.video_url || (p.video_urls?.[0] || null),
       product_type: p.product_type || "MEET-UP",
@@ -803,26 +880,78 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             </div>
 
 
-            {/* Image */}
+            {/* Images (multi) */}
             <div className="space-y-2">
-              {form.image_url && (
-                <img src={form.image_url} alt="Preview" className="w-full h-32 object-cover rounded-lg border border-border" />
+              {form.image_urls.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {form.image_urls.map((url, idx) => (
+                    <div key={`${url}-${idx}`} className="relative group">
+                      <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
+                      {idx === 0 && (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
+                          <Star size={10} className="fill-current" />
+                          Principale
+                        </span>
+                      )}
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPrimaryImage(idx)}
+                          className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
+                          title="Définir comme principale"
+                        >
+                          <Star size={10} />
+                          Principale
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                        aria-label="Supprimer l'image"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
-              
+
+              {uploading ? (
+                <div className="space-y-2 px-3 py-2 rounded-lg border border-primary/40 bg-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm text-foreground min-w-0">
+                      <Loader2 size={14} className="animate-spin text-primary shrink-0" />
+                      <span className="truncate">
+                        {imageQueueTotal > 1
+                          ? `Image ${imageQueueDone + 1}/${imageQueueTotal} — ${imageCurrentName} (${imageProgress}%)`
+                          : `Upload image… ${imageProgress}%`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={cancelImageUpload}
+                      className="text-xs text-destructive hover:underline shrink-0"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                  <Progress value={imageProgress} className="h-2" />
+                </div>
+              ) : (
                 <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                   <ImageIcon size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">
-                    {uploading ? "Upload en cours..." : "Ajouter une image"}
-                  </span>
+                  <span className="text-sm text-muted-foreground">Ajouter des images (multi-upload, max 10 Mo chacune)</span>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     className="hidden"
                     onChange={handleImageUpload}
                     disabled={uploading}
                   />
                 </label>
-              
+              )}
             </div>
 
             {/* Videos (multi) */}

@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
+import ProductImageCarousel from "@/components/ProductImageCarousel";
 import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
@@ -79,6 +80,7 @@ const ProductPage = () => {
   }
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
+  const imageUrls = product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []);
 
   const hasGroups = groupedVariants.length > 0;
 
@@ -158,10 +160,12 @@ const ProductPage = () => {
         )}
       </div>
 
-      {/* Image */}
-      {product.image_url ? (
+      {/* Images */}
+      {imageUrls.length > 1 ? (
+        <ProductImageCarousel images={imageUrls} alt={product.name} />
+      ) : imageUrls.length === 1 ? (
         <img
-          src={product.image_url}
+          src={imageUrls[0]}
           alt={product.name}
           className="w-full aspect-square object-cover"
         />

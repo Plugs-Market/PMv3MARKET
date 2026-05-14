@@ -114,7 +114,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,video_url,video_urls,sort_order,product_type").order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,sort_order,product_type").order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,sort_order").order("sort_order"),
@@ -311,17 +311,20 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
       const { data: maxOrder } = await supabase.from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
       const vids = Array.isArray(video_urls) ? video_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+      const imgs = Array.isArray(image_urls) ? image_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+      const primaryImg = image_url || imgs[0] || null;
       const { data: newProd, error } = await supabase.from("products").insert({
         name: encName,
         description: encDesc,
         price: price || 0,
-        image_url: image_url || null,
+        image_url: primaryImg,
+        image_urls: imgs,
         video_url: video_url || vids[0] || null,
         video_urls: vids,
         product_type: product_type || "MEET-UP",
@@ -341,12 +344,17 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = await encryptAES(name.trim());
       if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
       if (price !== undefined) updates.price = price;
+      if (image_urls !== undefined) {
+        const imgs = Array.isArray(image_urls) ? image_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+        updates.image_urls = imgs;
+        if (image_url === undefined) updates.image_url = imgs[0] || null;
+      }
       if (image_url !== undefined) updates.image_url = image_url || null;
       if (video_url !== undefined) updates.video_url = video_url || null;
       if (video_urls !== undefined) {
@@ -472,6 +480,28 @@ Deno.serve(async (req) => {
       if (!file_name) return errResponse("file_name requis");
       const safeName = String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
       const path = `videos/${crypto.randomUUID()}-${safeName}`;
+      const { data: signed, error } = await supabase.storage
+        .from("product-images")
+        .createSignedUploadUrl(path);
+      if (error || !signed) return errResponse(error?.message || "Impossible de créer l'URL d'upload");
+      const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          path,
+          token: (signed as any).token,
+          signedUrl: (signed as any).signedUrl,
+          public_url: urlData.publicUrl,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "create_product_image_upload_url") {
+      const { file_name } = body;
+      if (!file_name) return errResponse("file_name requis");
+      const safeName = String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+      const path = `images/${crypto.randomUUID()}-${safeName}`;
       const { data: signed, error } = await supabase.storage
         .from("product-images")
         .createSignedUploadUrl(path);

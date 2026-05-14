@@ -45,6 +45,7 @@ export interface DBProduct {
   description: string | null;
   price: number;
   image_url: string | null;
+  image_urls: string[];
   video_url: string | null;
   video_urls: string[];
   category_ids: string[];
@@ -115,6 +116,9 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     description: p.description,
     price: Number(p.price),
     image_url: p.image_url,
+    image_urls: Array.isArray(p.image_urls) && p.image_urls.length > 0
+      ? p.image_urls
+      : (p.image_url ? [p.image_url] : []),
     video_url: p.video_url || null,
     video_urls: p.video_urls || (p.video_url ? [p.video_url] : []),
     category_ids: p.category_ids || [],
