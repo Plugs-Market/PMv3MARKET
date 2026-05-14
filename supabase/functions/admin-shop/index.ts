@@ -1433,6 +1433,19 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "set_stock_tracking") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id, enabled } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      const { error } = await supabase
+        .from("products")
+        .update({ stock_tracking_enabled: !!enabled })
+        .eq("id", product_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
