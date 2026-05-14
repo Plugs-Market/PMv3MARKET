@@ -152,6 +152,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           .filter((v) => v.group_id === g.id)
           .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
       })),
+      is_pinned: !!p.is_pinned,
     });
     setShowModal(true);
   };
