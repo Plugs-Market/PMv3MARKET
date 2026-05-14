@@ -922,33 +922,50 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.image_urls.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   {form.image_urls.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="relative group">
-                      <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
-                      {idx === 0 && (
-                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
-                          <Star size={10} className="fill-current" />
-                          Principale
-                        </span>
-                      )}
-                      {idx !== 0 && (
+                    <div key={`${url}-${idx}`} className="relative group space-y-1">
+                      <div className="relative">
+                        <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
+                        {idx === 0 && (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
+                            <Star size={10} className="fill-current" />
+                            Principale
+                          </span>
+                        )}
+                        {idx !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPrimaryImage(idx)}
+                            className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
+                            title="Définir comme principale"
+                          >
+                            <Star size={10} />
+                            Principale
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setPrimaryImage(idx)}
-                          className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
-                          title="Définir comme principale"
+                          onClick={() => removeImage(idx)}
+                          className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                          aria-label="Supprimer l'image"
                         >
-                          <Star size={10} />
-                          Principale
+                          <X size={12} />
                         </button>
+                      </div>
+                      {form.variant_groups.length > 0 && (
+                        <select
+                          value={form.image_group_ids[idx] || ""}
+                          onChange={(e) => setImageGroup(idx, e.target.value)}
+                          className="w-full h-7 text-[10px] rounded-md bg-secondary border border-border px-1 text-foreground"
+                          title="Associer à un type de variante"
+                        >
+                          <option value="">Tous les types</option>
+                          {form.variant_groups.map((g, gi) => (
+                            <option key={g.client_id} value={g.client_id}>
+                              {g.name?.trim() || `Type ${gi + 1}`}
+                            </option>
+                          ))}
+                        </select>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => removeImage(idx)}
-                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                        aria-label="Supprimer l'image"
-                      >
-                        <X size={12} />
-                      </button>
                     </div>
                   ))}
                 </div>
