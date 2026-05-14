@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.59.0",
+    date: "2026-05-14",
+    title: "Stocks : label « Rupture » fiabilisé & reset des stats P&L par produit",
+    changes: [
+      "🏷️ Label « Rupture » corrigé sur `ProductCard` : il ne s'affiche plus si au moins une variante reste réellement achetable (calcul par groupe avec `stock_deduction` au lieu du seul total global)",
+      "♻️ Nouveau bouton « Réinitialiser bénéfices & CA » sur la page d'édition de stock de chaque produit (`AdminStocks`) : remet à zéro le dépensé / encaissé / marge en effaçant les prix des mouvements (historique conservé)",
+      "🔧 Nouvelle action edge `admin-shop.reset_product_stock_pnl` qui passe `total_price` à NULL pour tous les `stock_movements` du produit ciblé",
+    ],
+    files: {
+      modified: [
+        "src/components/ProductCard.tsx",
+        "src/components/AdminStocks.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.58.0",
     date: "2026-05-14",
     title: "Règles panier : MEET-UP en ticket de vérification & exclusion mutuelle avec ENVOI POSTAL",
