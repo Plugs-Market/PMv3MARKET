@@ -40,14 +40,17 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
   const load = async () => {
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const [{ data }, { data: cats }] = await Promise.all([
+    const [{ data }, { data: shop }] = await Promise.all([
       supabase.functions.invoke("admin-telegram", {
         body: { action: "list_contact_links", session_token: token },
       }),
-      supabase.from("categories").select("id, name").order("sort_order", { ascending: true }),
+      supabase.functions.invoke("admin-shop", {
+        body: { action: "get_public_shop_data" },
+      }),
     ]);
     setLinks(data?.links || []);
-    setCategories((cats as Category[]) || []);
+    const cats = (shop?.categories || []).map((c: any) => ({ id: c.id, name: c.name }));
+    setCategories(cats);
     setLoading(false);
   };
 
