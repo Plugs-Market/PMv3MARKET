@@ -180,7 +180,9 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
+
         </div>
       )}
 
