@@ -101,6 +101,20 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     }
   };
 
+  const loadHistory = async (filter: string, sort: string) => {
+    setHistoryLoading(true);
+    const { data, error } = await supabase.functions.invoke("casino-game", {
+      body: { action: "get_history", session_token: token(), filter, sort, limit: 100 },
+    });
+    setHistoryLoading(false);
+    if (!error && data?.success) {
+      setSpins(data.spins || []);
+      setHistoryStats(data.stats || null);
+    } else {
+      toast.error(data?.error || "Erreur historique");
+    }
+  };
+
   const spin = async () => {
     if (spinning) return;
     if (playsToday >= maxPlays) { toast.error("Limite quotidienne atteinte"); return; }
