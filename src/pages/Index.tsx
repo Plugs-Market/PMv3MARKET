@@ -32,6 +32,7 @@ const Index = () => {
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
+  const [openTicketOrderId, setOpenTicketOrderId] = useState<string | null>(initialTicketOrderId);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
