@@ -74,6 +74,8 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loadingSite, setLoadingSite] = useState(true);
   const [editingUser, setEditingUser] = useState<string | null>(null);
+  const [editingGrades, setEditingGrades] = useState<string[]>([]);
+  const [savingGrades, setSavingGrades] = useState(false);
   const [editingBalance, setEditingBalance] = useState<string | null>(null);
   const [balanceValue, setBalanceValue] = useState("");
   const [searchSite, setSearchSite] = useState("");
