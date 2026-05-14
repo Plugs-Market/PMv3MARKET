@@ -322,7 +322,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         try {
           const url = await uploadOneVideo(files[i]);
           if (url) {
-            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url] }));
+            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url], video_group_ids: [...f.video_group_ids, ""] }));
             setVideoQueueDone((n) => n + 1);
           }
         } catch (err) {
@@ -386,7 +386,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       price: parseFloat(form.price) || 0,
       image_url: form.image_urls[0] || form.image_url || null,
       image_urls: form.image_urls,
+      image_group_ids: form.image_group_ids,
       video_urls: form.video_urls,
+      video_group_ids: form.video_group_ids,
       video_url: form.video_urls[0] || null,
       product_type: form.product_type,
       category_ids: form.category_ids,
@@ -1000,7 +1002,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                       <button
                         type="button"
                         onClick={() =>
-                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx) }))
+                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx), video_group_ids: f.video_group_ids.filter((_, i) => i !== idx) }))
                         }
                         className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
                         aria-label="Supprimer la vidéo"
