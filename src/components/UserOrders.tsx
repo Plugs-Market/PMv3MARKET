@@ -90,24 +90,46 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map((order) => (
+          {orders.map((order) => {
+            const realItems = order.items.filter(
+              (it) => !/^(Livraison:|Coupon:|Rechargement)/i.test(it.product_name || "")
+            );
+            const displayItems = realItems.length > 0 ? realItems : order.items;
+            const first = displayItems[0];
+            const totalQty = displayItems.reduce((s, it) => s + (it.quantity || 0), 0);
+            const extraCount = displayItems.length - 1;
+            const title = first
+              ? `${first.product_name}${first.variant_label ? ` — ${first.variant_label}` : ""}`
+              : "Commande";
+            return (
             <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
               <button
                 onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
                 className="w-full p-4 text-left"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_MAP[order.status]?.color || "bg-primary/20 text-primary"}`}>
+                <div className="flex items-start justify-between gap-3 mb-1.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground truncate">{title}</p>
+                    {extraCount > 0 && (
+                      <p className="text-[11px] text-muted-foreground">+ {extraCount} autre{extraCount > 1 ? "s" : ""} article{extraCount > 1 ? "s" : ""}</p>
+                    )}
+                  </div>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_MAP[order.status]?.color || "bg-primary/20 text-primary"}`}>
                     {STATUS_MAP[order.status]?.label || order.status}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(order.created_at).toLocaleDateString("fr-FR", {
-                      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-                    })}
-                  </span>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="text-primary font-bold text-sm">{Number(order.total).toFixed(2)} €</span>
+                    <span>·</span>
+                    <span>{totalQty} art.</span>
+                    <span>·</span>
+                    <span>
+                      {new Date(order.created_at).toLocaleDateString("fr-FR", {
+                        day: "2-digit", month: "2-digit", year: "2-digit",
+                      })}
+                    </span>
+                  </div>
                   <div className="flex items-center gap-2">
                     {order.ticket && (
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${TICKET_STATUS_MAP[order.ticket.status]?.color || "bg-muted text-muted-foreground"}`}>
