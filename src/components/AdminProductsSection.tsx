@@ -125,13 +125,19 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setEditProduct(p);
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
+    const vids = (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []);
+    const imgGroups = Array.from({ length: imgs.length }, (_, i) => p.image_group_ids?.[i] || "");
+    const vidGroups = Array.from({ length: vids.length }, (_, i) => p.video_group_ids?.[i] || "");
     setForm({
       name: p.name,
       description: p.description || "",
       price: String(p.price),
       image_url: p.image_url || "",
-      image_urls: (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []),
-      video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
+      image_urls: imgs,
+      image_group_ids: imgGroups,
+      video_urls: vids,
+      video_group_ids: vidGroups,
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
