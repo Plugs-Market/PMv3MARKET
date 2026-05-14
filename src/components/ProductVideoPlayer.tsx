@@ -21,15 +21,7 @@ const formatTime = (seconds: number) => {
 };
 
 const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, selectedGroupId }: ProductVideoPlayerProps) => {
-  const videoUrls = useMemo(() => {
-    if (!selectedGroupId || !groupIds || groupIds.length === 0) return rawVideoUrls;
-    const out: string[] = [];
-    for (let i = 0; i < rawVideoUrls.length; i++) {
-      const g = groupIds[i] || "";
-      if (!g || g === selectedGroupId) out.push(rawVideoUrls[i]);
-    }
-    return out.length > 0 ? out : rawVideoUrls;
-  }, [rawVideoUrls, groupIds, selectedGroupId]);
+  const videoUrls = rawVideoUrls;
 
   const { toast } = useToast();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -44,8 +36,12 @@ const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, se
   const [duration, setDuration] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Reset on filter change
-  useEffect(() => { setCurrentVideoIdx(0); }, [selectedGroupId, videoUrls.length]);
+  // Auto-jump to the first video assigned to the selected variant group
+  useEffect(() => {
+    if (!selectedGroupId || !groupIds || groupIds.length === 0) return;
+    const target = groupIds.findIndex((g) => g === selectedGroupId);
+    if (target >= 0) setCurrentVideoIdx(target);
+  }, [selectedGroupId, groupIds]);
 
   const currentVideoUrl = videoUrls[currentVideoIdx];
   const hasMultipleVideos = videoUrls.length > 1;
