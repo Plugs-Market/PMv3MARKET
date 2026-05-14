@@ -906,28 +906,46 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.variants.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-border">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Déclinaisons sans type</p>
-                  {form.variants.map((v, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input
-                        value={v.label}
-                        onChange={(e) => updateVariant(i, "label", e.target.value)}
-                        placeholder="Paramètre (ex: 1g, 3.5g...)"
-                        className="flex-1 h-9"
-                      />
-                      <Input
-                        type="number"
-                        value={v.price}
-                        onChange={(e) => updateVariant(i, "price", e.target.value)}
-                        placeholder="Prix"
-                        step="0.01"
-                        min="0"
-                        className="w-24 h-9"
-                      />
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeVariant(i)}>
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
-                  ))}
+                  <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                    <span>Paramètre</span>
+                    <span className="text-center">Prix</span>
+                    <span className="text-center text-primary">Promo</span>
+                    <span />
+                  </div>
+                  {form.variants.map((v, i) => {
+                    const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                    return (
+                      <div key={i} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                        <Input
+                          value={v.label}
+                          onChange={(e) => updateVariant(i, "label", e.target.value)}
+                          placeholder="ex: 1g"
+                          className="h-9"
+                        />
+                        <Input
+                          type="number"
+                          value={v.price}
+                          onChange={(e) => updateVariant(i, "price", e.target.value)}
+                          placeholder="0.00"
+                          step="0.01"
+                          min="0"
+                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                        />
+                        <Input
+                          type="number"
+                          value={v.promo_price}
+                          onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
+                          placeholder="—"
+                          step="0.01"
+                          min="0"
+                          className="h-9 text-right text-primary border-primary/30"
+                        />
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                          <Trash2 size={12} />
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
