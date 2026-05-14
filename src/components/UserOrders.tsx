@@ -29,19 +29,20 @@ interface Order {
   ticket: TicketInfo | null;
 }
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  en_attente: { label: "En attente", color: "bg-yellow-500/20 text-yellow-400" },
-  payee: { label: "Payée", color: "bg-blue-500/20 text-blue-400" },
-  livree: { label: "Livrée", color: "bg-green-500/20 text-green-400" },
-  annulee: { label: "Annulée", color: "bg-destructive/20 text-destructive" },
-  completed: { label: "Complétée", color: "bg-primary/20 text-primary" },
+const STATUS_MAP: Record<string, { label: string; color: string; accent: string; dot: string }> = {
+  en_attente: { label: "En attente", color: "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30", accent: "from-yellow-500/60 to-yellow-500/0", dot: "bg-yellow-400" },
+  payee: { label: "Payée", color: "bg-blue-500/15 text-blue-400 border border-blue-500/30", accent: "from-blue-500/60 to-blue-500/0", dot: "bg-blue-400" },
+  livree: { label: "Livrée", color: "bg-green-500/15 text-green-400 border border-green-500/30", accent: "from-green-500/60 to-green-500/0", dot: "bg-green-400" },
+  annulee: { label: "Annulée", color: "bg-destructive/15 text-destructive border border-destructive/30", accent: "from-destructive/60 to-destructive/0", dot: "bg-destructive" },
+  completed: { label: "Complétée", color: "bg-primary/15 text-primary border border-primary/30", accent: "from-primary/60 to-primary/0", dot: "bg-primary" },
 };
 
 const TICKET_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
-  closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
-  resolved: { label: "Résolu", color: "bg-green-500/20 text-green-400" },
+  open: { label: "Ouvert", color: "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30" },
+  closed: { label: "Fermé", color: "bg-muted/40 text-muted-foreground border border-border" },
+  resolved: { label: "Résolu", color: "bg-green-500/15 text-green-400 border border-green-500/30" },
 };
+
 
 const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -78,16 +79,24 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />
         </Button>
-        <h2 className="font-display text-2xl font-bold neon-text">Mes Commandes</h2>
+        <div className="flex-1 min-w-0">
+          <h2 className="font-display text-2xl font-bold neon-text leading-tight">Mes Commandes</h2>
+          {!loading && orders.length > 0 && (
+            <p className="text-[11px] text-muted-foreground mt-0.5">{orders.length} commande{orders.length > 1 ? "s" : ""}</p>
+          )}
+        </div>
       </div>
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : orders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 gap-3">
-          <Package size={40} className="text-muted-foreground" />
-          <p className="text-muted-foreground text-sm">Aucune commande</p>
+        <div className="flex flex-col items-center justify-center py-16 gap-3">
+          <div className="w-16 h-16 rounded-full bg-secondary/40 border border-border flex items-center justify-center">
+            <Package size={28} className="text-muted-foreground" />
+          </div>
+          <p className="text-muted-foreground text-sm">Aucune commande pour l'instant</p>
         </div>
+
       ) : (
         <div className="space-y-3">
           {orders.map((order) => {
@@ -100,85 +109,123 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
             const extraCount = displayItems.length - 1;
             const title = first ? first.product_name : "Commande";
 
+            const st = STATUS_MAP[order.status] || { label: order.status, color: "bg-primary/15 text-primary border border-primary/30", accent: "from-primary/60 to-primary/0", dot: "bg-primary" };
+            const isOpen = expandedOrder === order.id;
+            const dateLabel = new Date(order.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" });
+            const timeLabel = new Date(order.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
             return (
-            <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
+            <div
+              key={order.id}
+              className={`relative rounded-2xl bg-card/80 backdrop-blur-sm border transition-all overflow-hidden ${isOpen ? "border-primary/40 shadow-[0_0_30px_-10px_hsl(var(--primary)/0.4)]" : "border-border hover:border-primary/30"}`}
+            >
+              {/* Status accent bar */}
+              <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${st.accent}`} />
+
               <button
-                onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                className="w-full p-4 text-left"
+                onClick={() => setExpandedOrder(isOpen ? null : order.id)}
+                className="w-full px-4 py-3.5 text-left active:scale-[0.99] transition-transform"
               >
-                <div className="flex items-start justify-between gap-3 mb-1.5">
+                <div className="flex items-center gap-3">
+                  {/* Icon thumbnail */}
+                  <div className="shrink-0 w-11 h-11 rounded-xl bg-secondary/60 border border-border flex items-center justify-center">
+                    <Package size={18} className="text-primary" />
+                  </div>
+
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-foreground truncate">{title}</p>
-                    {extraCount > 0 && (
-                      <p className="text-[11px] text-muted-foreground">+ {extraCount} autre{extraCount > 1 ? "s" : ""} article{extraCount > 1 ? "s" : ""}</p>
-                    )}
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <p className="text-sm font-semibold text-foreground truncate flex-1">{title}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                      <span className="font-medium text-foreground/80">{st.label}</span>
+                      <span className="opacity-50">·</span>
+                      <span>{totalQty} art.</span>
+                      {extraCount > 0 && (
+                        <>
+                          <span className="opacity-50">·</span>
+                          <span>+{extraCount}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_MAP[order.status]?.color || "bg-primary/20 text-primary"}`}>
-                    {STATUS_MAP[order.status]?.label || order.status}
-                  </span>
+
+                  <div className="shrink-0 flex flex-col items-end gap-0.5">
+                    <p className="text-base font-bold text-primary leading-none">{Number(order.total).toFixed(2)}<span className="text-xs ml-0.5">€</span></p>
+                    <p className="text-[10px] text-muted-foreground">{dateLabel}</p>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="text-primary font-bold text-sm">{Number(order.total).toFixed(2)} €</span>
-                    <span>·</span>
-                    <span>{totalQty} art.</span>
-                    <span>·</span>
-                    <span>
-                      {new Date(order.created_at).toLocaleDateString("fr-FR", {
-                        day: "2-digit", month: "2-digit", year: "2-digit",
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
+
+                {/* Footer row: ticket + chevron hint */}
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40">
+                  <div className="flex items-center gap-1.5">
                     {order.ticket && (
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${TICKET_STATUS_MAP[order.ticket.status]?.color || "bg-muted text-muted-foreground"}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${TICKET_STATUS_MAP[order.ticket.status]?.color || "bg-muted/40 text-muted-foreground border border-border"}`}>
                         <MessageCircle size={10} />
                         {TICKET_STATUS_MAP[order.ticket.status]?.label || order.ticket.status}
                       </span>
                     )}
-                    {expandedOrder === order.id ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 flex items-center gap-1">
+                        <Wallet size={10} /> {order.payment_method.toUpperCase()}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">{timeLabel}</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <span>{isOpen ? "Masquer" : "Détails"}</span>
+                    {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </div>
                 </div>
               </button>
 
-              {expandedOrder === order.id && (
-                <div className="px-4 pb-4 border-t border-border pt-3 space-y-2">
+              {isOpen && (
+                <div className="px-4 pb-4 pt-1 space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold pt-1">Articles</p>
                   {order.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
+                    <div key={item.id} className="flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-secondary/40 border border-border/60">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                        <p className="text-sm text-foreground truncate font-medium">{item.product_name}</p>
                         {item.variant_label && (
-                          <p className="text-xs text-muted-foreground">{item.variant_label}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{item.variant_label}</p>
                         )}
                       </div>
-                      <div className="text-right shrink-0 ml-3">
-                        <p className="text-sm font-medium text-foreground">×{item.quantity}</p>
-                        <p className="text-xs text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
+                      <div className="text-right shrink-0">
+                        <p className="text-[11px] text-muted-foreground">×{item.quantity}</p>
+                        <p className="text-sm font-semibold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
                       </div>
                     </div>
                   ))}
-                  {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
+
+                  <div className="flex items-center justify-between px-3 pt-1">
+                    <span className="text-xs text-muted-foreground">Total</span>
+                    <span className="text-base font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 pt-2">
+                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
+                      <Button
+                        size="sm"
+                        className="w-full gap-2"
+                        onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" })}
+                      >
+                        <Wallet size={16} />
+                        Reprendre le paiement ({order.payment_method.toUpperCase()})
+                      </Button>
+                    )}
                     <Button
+                      variant="outline"
                       size="sm"
-                      className="w-full mt-2 gap-2"
-                      onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" })}
+                      className="w-full gap-2"
+                      onClick={() => setTicketOrderId(order.id)}
                     >
-                      <Wallet size={16} />
-                      Reprendre le paiement ({order.payment_method.toUpperCase()})
+                      <MessageCircle size={16} />
+                      {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
                     </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full mt-2 gap-2"
-                    onClick={() => setTicketOrderId(order.id)}
-                  >
-                    <MessageCircle size={16} />
-                    {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
-                  </Button>
+                  </div>
                 </div>
               )}
             </div>
+
             );
           })}
 
