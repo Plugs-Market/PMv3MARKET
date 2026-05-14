@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
+import ProductStatsDialog from "@/components/ProductStatsDialog";
 import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
