@@ -175,12 +175,14 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       name: await decryptAES(p.name),
       description: p.description ? await decryptAES(p.description) : null,
       product_type: p.product_type || "MEET-UP",
+      stock_tracking_enabled: !!p.stock_tracking_enabled,
       image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
       video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
       subcategory_ids: psMap.get(p.id) || [],
       variants: pvMap.get(p.id) || [],
       variant_groups: pvgMap.get(p.id) || [],
+      stocks: stocksMap.get(p.id) || { total: 0, byGroup: {} },
     }))),
   ]);
 
