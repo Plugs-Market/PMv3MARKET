@@ -181,34 +181,74 @@ async function saveVariantGroups(
   variantsRaw: any,
   groupsRaw: any,
 ) {
-  // Wipe everything (cascade clears variants belonging to deleted groups)
-  await supabase.from("product_variants").delete().eq("product_id", productId);
-  await supabase.from("product_variant_groups").delete().eq("product_id", productId);
+  const isUuid = (s: unknown): s is string =>
+    typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
   const groups = Array.isArray(groupsRaw) ? groupsRaw : [];
   const ungroupedVariants = Array.isArray(variantsRaw) ? variantsRaw : [];
 
-  // Insert groups, keep map clientId -> dbId
-  const clientToDbId = new Map<string, string>();
-  if (groups.length > 0) {
-    const inserted = await supabase
-      .from("product_variant_groups")
-      .insert(groups.map((g: any, i: number) => ({
-        product_id: productId,
-        name: typeof g.name === "string" && g.name.trim() ? g.name.trim() : null,
-        sort_order: i,
-      })))
-      .select("id");
-    if (inserted.error) throw inserted.error;
-    const ids = inserted.data || [];
-    groups.forEach((g: any, i: number) => {
-      const cid = String(g.client_id ?? g.id ?? i);
-      if (ids[i]) clientToDbId.set(cid, ids[i].id as string);
-    });
+  // 1) Snapshot existing groups + variants (preserve stock_unit + stock_deduction)
+  const [existingGroupsRes, existingVariantsRes] = await Promise.all([
+    supabase.from("product_variant_groups").select("id,name,sort_order,stock_unit").eq("product_id", productId),
+    supabase.from("product_variants").select("id,group_id,label,stock_deduction,stock_unit").eq("product_id", productId),
+  ]);
+  const existingGroups = (existingGroupsRes.data || []) as Array<{ id: string; name: string | null; sort_order: number; stock_unit: string | null }>;
+  const existingVariants = (existingVariantsRes.data || []) as Array<{ id: string; group_id: string | null; label: string; stock_deduction: number | null; stock_unit: string | null }>;
+
+  // Map (groupId|label) -> stock_deduction (and stock_unit) for restoration
+  const variantMetaByKey = new Map<string, { stock_deduction: number | null; stock_unit: string | null }>();
+  for (const v of existingVariants) {
+    const key = `${v.group_id || ""}|${(v.label || "").trim().toLowerCase()}`;
+    variantMetaByKey.set(key, { stock_deduction: v.stock_deduction, stock_unit: v.stock_unit });
   }
 
+  // 2) Diff groups
+  const clientToDbId = new Map<string, string>();
+  const incomingExistingIds = new Set<string>();
+
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    const cid = String(g.client_id ?? g.id ?? i);
+    if (isUuid(cid) && existingGroups.some((eg) => eg.id === cid)) {
+      // Existing group → UPDATE (preserve id and stock_unit)
+      const { error } = await supabase
+        .from("product_variant_groups")
+        .update({
+          name: typeof g.name === "string" && g.name.trim() ? g.name.trim() : null,
+          sort_order: i,
+        })
+        .eq("id", cid);
+      if (error) throw error;
+      clientToDbId.set(cid, cid);
+      incomingExistingIds.add(cid);
+    } else {
+      // New group → INSERT
+      const { data, error } = await supabase
+        .from("product_variant_groups")
+        .insert({
+          product_id: productId,
+          name: typeof g.name === "string" && g.name.trim() ? g.name.trim() : null,
+          sort_order: i,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      clientToDbId.set(cid, (data as any).id);
+    }
+  }
+
+  // Delete groups not in payload anymore (cascades cleanly via separate stocks deletion)
+  const toDeleteGroupIds = existingGroups.map((g) => g.id).filter((id) => !incomingExistingIds.has(id));
+  if (toDeleteGroupIds.length > 0) {
+    await supabase.from("product_stocks").delete().in("variant_group_id", toDeleteGroupIds);
+    await supabase.from("stock_movements").update({ variant_group_id: null }).in("variant_group_id", toDeleteGroupIds);
+    await supabase.from("product_variant_groups").delete().in("id", toDeleteGroupIds);
+  }
+
+  // 3) Variants: delete & reinsert, restoring stock_deduction by (groupId|label)
+  await supabase.from("product_variants").delete().eq("product_id", productId);
+
   const variantRows: any[] = [];
-  // Variants attached to a group
   groups.forEach((g: any, gi: number) => {
     const cid = String(g.client_id ?? g.id ?? gi);
     const dbId = clientToDbId.get(cid);
@@ -218,6 +258,7 @@ async function saveVariantGroups(
       const label = typeof v.label === "string" ? v.label.trim() : "";
       if (!label) return;
       const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
+      const meta = variantMetaByKey.get(`${dbId}|${label.toLowerCase()}`);
       variantRows.push({
         product_id: productId,
         group_id: dbId,
@@ -225,14 +266,16 @@ async function saveVariantGroups(
         price: Number(v.price) || 0,
         promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
         sort_order: i,
+        stock_deduction: meta?.stock_deduction ?? null,
+        stock_unit: meta?.stock_unit ?? null,
       });
     });
   });
-  // Legacy ungrouped variants (rétrocompat)
   ungroupedVariants.forEach((v: any, i: number) => {
     const label = typeof v.label === "string" ? v.label.trim() : "";
     if (!label) return;
     const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
+    const meta = variantMetaByKey.get(`|${label.toLowerCase()}`);
     variantRows.push({
       product_id: productId,
       group_id: null,
@@ -240,6 +283,8 @@ async function saveVariantGroups(
       price: Number(v.price) || 0,
       promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
       sort_order: i,
+      stock_deduction: meta?.stock_deduction ?? null,
+      stock_unit: meta?.stock_unit ?? null,
     });
   });
 
