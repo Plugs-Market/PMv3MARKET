@@ -55,6 +55,7 @@ export interface DBProduct {
   subcategory_ids: string[];
   sort_order: number;
   product_type: string;
+  is_pinned: boolean;
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
