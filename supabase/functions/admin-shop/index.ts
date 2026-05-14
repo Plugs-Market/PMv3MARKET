@@ -344,12 +344,17 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = await encryptAES(name.trim());
       if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
       if (price !== undefined) updates.price = price;
+      if (image_urls !== undefined) {
+        const imgs = Array.isArray(image_urls) ? image_urls.filter((u: unknown) => typeof u === "string" && u) : [];
+        updates.image_urls = imgs;
+        if (image_url === undefined) updates.image_url = imgs[0] || null;
+      }
       if (image_url !== undefined) updates.image_url = image_url || null;
       if (video_url !== undefined) updates.video_url = video_url || null;
       if (video_urls !== undefined) {
