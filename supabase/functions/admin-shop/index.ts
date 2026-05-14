@@ -217,11 +217,13 @@ async function saveVariantGroups(
     vars.forEach((v: any, i: number) => {
       const label = typeof v.label === "string" ? v.label.trim() : "";
       if (!label) return;
+      const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
       variantRows.push({
         product_id: productId,
         group_id: dbId,
         label,
         price: Number(v.price) || 0,
+        promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
         sort_order: i,
       });
     });
@@ -230,11 +232,13 @@ async function saveVariantGroups(
   ungroupedVariants.forEach((v: any, i: number) => {
     const label = typeof v.label === "string" ? v.label.trim() : "";
     if (!label) return;
+    const promo = v.promo_price !== undefined && v.promo_price !== null && v.promo_price !== "" ? Number(v.promo_price) : null;
     variantRows.push({
       product_id: productId,
       group_id: null,
       label,
       price: Number(v.price) || 0,
+      promo_price: promo !== null && !isNaN(promo) && promo > 0 ? promo : null,
       sort_order: i,
     });
   });
