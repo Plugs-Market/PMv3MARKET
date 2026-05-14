@@ -1116,6 +1116,7 @@ export type Database = {
           product_id: string
           promo_price: number | null
           sort_order: number
+          stock_deduction: number | null
           stock_unit: string | null
         }
         Insert: {
@@ -1127,6 +1128,7 @@ export type Database = {
           product_id: string
           promo_price?: number | null
           sort_order?: number
+          stock_deduction?: number | null
           stock_unit?: string | null
         }
         Update: {
@@ -1138,6 +1140,7 @@ export type Database = {
           product_id?: string
           promo_price?: number | null
           sort_order?: number
+          stock_deduction?: number | null
           stock_unit?: string | null
         }
         Relationships: [
