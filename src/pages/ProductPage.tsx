@@ -246,6 +246,7 @@ const ProductPage = () => {
             <div className="grid gap-2">
               {activeVariants.map((v, i) => {
                 const isSelected = selectedVariantIdx === i;
+                const hasPromo = !!v.promo_price && v.promo_price > 0;
                 return (
                   <button
                     key={v.id || i}
@@ -260,7 +261,14 @@ const ProductPage = () => {
                       {isSelected && <Check size={16} className="text-primary" />}
                       <span className="text-sm font-medium text-foreground">{v.label}</span>
                     </div>
-                    <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
+                    {hasPromo ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs line-through text-muted-foreground">{v.price.toFixed(2)} €</span>
+                        <span className="text-sm font-bold text-primary">{v.promo_price!.toFixed(2)} €</span>
+                      </div>
+                    ) : (
+                      <span className="text-sm font-bold text-primary">{v.price.toFixed(2)} €</span>
+                    )}
                   </button>
                 );
               })}
