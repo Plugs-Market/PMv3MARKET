@@ -21,7 +21,7 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 const AdminShop = ({ onBack }: { onBack: () => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "stocks" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin") return null;
