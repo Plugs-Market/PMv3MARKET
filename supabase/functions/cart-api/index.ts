@@ -193,6 +193,42 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Mutual exclusion: cart cannot mix MEET-UP and ENVOIE POSTAL items
+      {
+        const incomingType = (selected_product_type
+          || productTypes.find((t: string) => t === "MEET-UP" || t === "ENVOIE POSTAL")
+          || productTypes[0]
+          || "");
+        if (incomingType === "MEET-UP" || incomingType === "ENVOIE POSTAL") {
+          const { data: currentCart } = await supabase
+            .from("cart_items")
+            .select("product_id, selected_product_type")
+            .eq("user_id", user.id);
+          if (currentCart && currentCart.length > 0) {
+            const otherIds = [...new Set(currentCart.map((c: any) => c.product_id))];
+            const { data: otherProducts } = await supabase
+              .from("products").select("id, product_type").in("id", otherIds);
+            const ptMap: Record<string, string> = {};
+            for (const p of otherProducts || []) ptMap[p.id] = p.product_type || "";
+            const opposite = incomingType === "MEET-UP" ? "ENVOIE POSTAL" : "MEET-UP";
+            const hasOpposite = currentCart.some((c: any) => {
+              const eff = c.selected_product_type
+                || (ptMap[c.product_id] || "").split(",").map((s: string) => s.trim()).filter(Boolean)[0]
+                || "";
+              return eff === opposite;
+            });
+            if (hasOpposite) {
+              return new Response(JSON.stringify({
+                success: false,
+                error: incomingType === "MEET-UP"
+                  ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter un produit MEET-UP."
+                  : "Votre panier contient déjà des produits MEET-UP. Videz-le pour ajouter un produit en envoi postal.",
+              }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+            }
+          }
+        }
+      }
+
       // Stock availability check (when tracking enabled)
       if (productCheck?.stock_tracking_enabled) {
         let groupIdForStock: string | null = null;
