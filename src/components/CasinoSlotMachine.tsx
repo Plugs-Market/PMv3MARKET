@@ -49,6 +49,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setCanClaim(data.can_claim_daily);
       setDailyAmount(data.daily_amount);
       setTotalWon(data.total_won);
+      setBalance(Number(data.balance_eur ?? 0));
     }
     setLoading(false);
   };
