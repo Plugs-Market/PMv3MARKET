@@ -34,7 +34,9 @@ interface ProductForm {
   price: string;
   image_url: string;
   image_urls: string[];
+  image_group_ids: string[];   // parallel to image_urls (group client_id or "")
   video_urls: string[];
+  video_group_ids: string[];   // parallel to video_urls (group client_id or "")
   product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
@@ -48,7 +50,9 @@ const emptyForm: ProductForm = {
   price: "",
   image_url: "",
   image_urls: [],
+  image_group_ids: [],
   video_urls: [],
+  video_group_ids: [],
   product_type: "MEET-UP",
   category_ids: [],
   subcategory_ids: [],
