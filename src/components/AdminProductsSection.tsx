@@ -524,6 +524,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       video_url: p.video_url || (p.video_urls?.[0] || null),
       product_type: p.product_type || "MEET-UP",
       is_pinned: false,
+      stats_public: !!p.stats_public,
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: ungrouped.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
