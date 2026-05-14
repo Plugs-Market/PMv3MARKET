@@ -33,6 +33,7 @@ export interface DBProductVariant {
   promo_price?: number | null;
   sort_order: number;
   stock_unit?: string | null;
+  stock_deduction?: number | null;
 }
 
 export interface DBProductVariantGroup {
@@ -147,6 +148,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
       promo_price: v.promo_price !== null && v.promo_price !== undefined ? Number(v.promo_price) : null,
       sort_order: v.sort_order,
       stock_unit: v.stock_unit === "g" ? "g" : (v.stock_unit === "unit" ? "unit" : null),
+      stock_deduction: v.stock_deduction !== null && v.stock_deduction !== undefined ? Number(v.stock_deduction) : null,
     })),
     variant_groups: (p.variant_groups || []).map((g: any) => ({
       id: g.id,

@@ -117,7 +117,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
-    supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit").order("sort_order"),
+    supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction").order("sort_order"),
     supabase.from("product_variant_groups").select("id,product_id,name,sort_order,stock_unit").order("sort_order"),
     supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
   ]);
@@ -137,7 +137,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
   const pvMap = new Map<string, any[]>();
   for (const pv of pvRes.data || []) {
     const arr = pvMap.get(pv.product_id) || [];
-    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null });
+    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null, stock_deduction: pv.stock_deduction !== null && pv.stock_deduction !== undefined ? Number(pv.stock_deduction) : null });
     pvMap.set(pv.product_id, arr);
   }
   const pvgMap = new Map<string, any[]>();
@@ -1354,6 +1354,22 @@ Deno.serve(async (req) => {
       if (!variant_group_id || typeof variant_group_id !== "string") return errResponse("variant_group_id requis");
       const u = unit === null || unit === "" ? null : normalizeUnit(unit);
       const { error } = await supabase.from("product_variant_groups").update({ stock_unit: u }).eq("id", variant_group_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "set_variant_stock_deduction") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { variant_id, deduction } = body;
+      if (!variant_id || typeof variant_id !== "string") return errResponse("variant_id requis");
+      let value: number | null = null;
+      if (deduction !== null && deduction !== undefined && deduction !== "") {
+        const n = Number(deduction);
+        if (!isFinite(n) || n < 0) return errResponse("Déduction invalide");
+        value = n;
+      }
+      const { error } = await supabase.from("product_variants").update({ stock_deduction: value }).eq("id", variant_id);
       if (error) throw error;
       return okResponse();
     }
