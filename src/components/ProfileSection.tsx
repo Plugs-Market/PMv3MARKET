@@ -43,6 +43,10 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     return <AdminPanel onBack={onAdminBack} />;
   }
 
+  if (showCasino && appUser) {
+    return <CasinoSlotMachine onBack={() => setShowCasino(false)} />;
+  }
+
   if (showOrders && appUser) {
     return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
   }
