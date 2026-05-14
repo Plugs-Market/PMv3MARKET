@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
         .eq("product_id", product_id);
       if (itErr) throw itErr;
 
-      const VALID = new Set(["payee", "livree", "completed"]);
+      const VALID = new Set(["payee", "livree", "annulee", "completed"]);
       const valid = (items || []).filter((it: any) => VALID.has((it.orders?.status || "").toLowerCase()));
 
       let totalQty = 0;
