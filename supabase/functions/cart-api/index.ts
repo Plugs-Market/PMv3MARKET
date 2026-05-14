@@ -698,12 +698,22 @@ Deno.serve(async (req) => {
           .select("id, order_id, product_name, variant_label, quantity, price")
           .in("order_id", orderIds);
         for (const item of items || []) {
+          // Try to decrypt product_name & variant_label (catalog uses AES); leave as-is if plaintext (e.g. "Livraison: ...", "Coupon: ...")
+          let pn = item.product_name;
+          if (pn && typeof pn === "string" && pn.includes(":") && !pn.includes(" ")) {
+            try { pn = await decryptAES(pn); } catch {}
+          }
+          let vl = item.variant_label;
+          if (vl && typeof vl === "string" && vl.includes(":") && !vl.includes(" ")) {
+            try { vl = await decryptAES(vl); } catch {}
+          }
           if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
-          itemsMap[item.order_id].push(item);
+          itemsMap[item.order_id].push({ ...item, product_name: pn, variant_label: vl });
         }
       }
 
       // Fetch tickets for these orders
+
       let ticketsMap: Record<string, { id: string; status: string }> = {};
       if (orderIds.length > 0) {
         const { data: tickets } = await supabase
