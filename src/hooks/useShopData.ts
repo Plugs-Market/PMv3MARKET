@@ -136,6 +136,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     product_type: p.product_type || "MEET-UP",
     is_pinned: !!p.is_pinned,
     stats_public: !!p.stats_public,
+    stock_unit: p.stock_unit === "g" ? "g" : "unit",
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,
@@ -144,6 +145,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
       price: Number(v.price),
       promo_price: v.promo_price !== null && v.promo_price !== undefined ? Number(v.promo_price) : null,
       sort_order: v.sort_order,
+      stock_unit: v.stock_unit === "g" ? "g" : (v.stock_unit === "unit" ? "unit" : null),
     })),
     variant_groups: (p.variant_groups || []).map((g: any) => ({
       id: g.id,
