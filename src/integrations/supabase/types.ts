@@ -1709,6 +1709,39 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_contact_links: {
+        Row: {
+          category_ids: string[]
+          created_at: string
+          id: string
+          is_active: boolean
+          label: string
+          sort_order: number
+          telegram_url: string
+          updated_at: string
+        }
+        Insert: {
+          category_ids?: string[]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label: string
+          sort_order?: number
+          telegram_url: string
+          updated_at?: string
+        }
+        Update: {
+          category_ids?: string[]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          sort_order?: number
+          telegram_url?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_groups: {
         Row: {
           bot_status: string
