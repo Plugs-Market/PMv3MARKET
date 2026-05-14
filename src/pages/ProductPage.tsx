@@ -344,7 +344,12 @@ const ProductPage = () => {
 
         {/* Video carousel */}
         {videoUrls.length > 0 && (
-          <ProductVideoPlayer videoUrls={videoUrls} productName={product.name} />
+          <ProductVideoPlayer
+            videoUrls={videoUrls}
+            productName={product.name}
+            groupIds={product.video_group_ids}
+            selectedGroupId={selectedGroupId}
+          />
         )}
 
         {/* Avis */}
