@@ -205,6 +205,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             setForm((f) => ({
               ...f,
               image_urls: [...f.image_urls, url],
+              image_group_ids: [...f.image_group_ids, ""],
               image_url: f.image_url || url,
             }));
             setImageQueueDone((n) => n + 1);
@@ -236,16 +237,38 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setForm((f) => {
       if (idx < 0 || idx >= f.image_urls.length) return f;
       const next = [...f.image_urls];
+      const nextG = [...f.image_group_ids];
       const [pick] = next.splice(idx, 1);
+      const [pickG] = nextG.splice(idx, 1);
       next.unshift(pick);
-      return { ...f, image_urls: next, image_url: next[0] || "" };
+      nextG.unshift(pickG ?? "");
+      return { ...f, image_urls: next, image_group_ids: nextG, image_url: next[0] || "" };
     });
   };
 
   const removeImage = (idx: number) => {
     setForm((f) => {
       const next = f.image_urls.filter((_, i) => i !== idx);
-      return { ...f, image_urls: next, image_url: next[0] || "" };
+      const nextG = f.image_group_ids.filter((_, i) => i !== idx);
+      return { ...f, image_urls: next, image_group_ids: nextG, image_url: next[0] || "" };
+    });
+  };
+
+  const setImageGroup = (idx: number, groupId: string) => {
+    setForm((f) => {
+      const nextG = [...f.image_group_ids];
+      while (nextG.length <= idx) nextG.push("");
+      nextG[idx] = groupId;
+      return { ...f, image_group_ids: nextG };
+    });
+  };
+
+  const setVideoGroup = (idx: number, groupId: string) => {
+    setForm((f) => {
+      const nextG = [...f.video_group_ids];
+      while (nextG.length <= idx) nextG.push("");
+      nextG[idx] = groupId;
+      return { ...f, video_group_ids: nextG };
     });
   };
 
