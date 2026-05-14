@@ -262,7 +262,16 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         {u.telegram_id ? ` • TG: ${false ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide shrink-0 ml-2">{u.grade}</span>
+                    <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
+                      {((u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"]).map((g) => {
+                        const m = gradeMeta(g);
+                        return (
+                          <span key={g} className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${m.classes}`}>
+                            {m.label}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-secondary/50">
