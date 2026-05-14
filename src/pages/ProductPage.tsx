@@ -379,6 +379,34 @@ const ProductPage = () => {
         )}
 
         {/* Avis */}
+        {product.stats_public && (
+          <button
+            onClick={async () => {
+              setShowStats(true);
+              setStatsLoading(true);
+              setStatsData(null);
+              const token = localStorage.getItem("plugs_market_token");
+              const { data } = await supabase.functions.invoke("admin-shop", {
+                body: { action: "get_product_stats", product_id: product.id, session_token: token },
+              });
+              setStatsLoading(false);
+              if (data?.success) setStatsData(data.stats);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-primary/40 bg-primary/5 hover:border-primary hover:bg-primary/10 transition-all text-sm font-medium text-foreground"
+          >
+            <BarChart3 size={16} className="text-primary" />
+            Voir les statistiques de vente
+          </button>
+        )}
+
+        <ProductStatsDialog
+          open={showStats}
+          onOpenChange={(v) => { setShowStats(v); if (!v) setStatsData(null); }}
+          productName={product.name}
+          loading={statsLoading}
+          stats={statsData}
+        />
+
         <ProductReviews productId={product.id} />
       </div>
 
