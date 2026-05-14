@@ -38,7 +38,7 @@ interface TelegramUser {
   used_backup_bot?: boolean;
 }
 
-const GRADES = ["membre", "Admin"];
+const GRADES = ["membre", "Clients", "Admin"];
 const BAN_DURATIONS = [
   { value: "1", label: "1 heure" },
   { value: "6", label: "6 heures" },
