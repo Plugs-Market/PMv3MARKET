@@ -247,9 +247,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         <Button
           className="w-full h-14 text-lg font-bold"
           onClick={spin}
-          disabled={spinning || playsLeft <= 0 || credits < bet}
+          disabled={spinning || playsLeft <= 0}
         >
-          {spinning ? "🎰 ..." : `SPIN (-${bet} jetons)`}
+          {spinning ? "🎰 ..." : `SPIN — 1 partie`}
         </Button>
       </div>
 
