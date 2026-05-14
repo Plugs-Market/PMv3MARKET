@@ -39,6 +39,7 @@ export interface DBProductVariantGroup {
   id: string;
   name: string;
   sort_order: number;
+  stock_unit?: "unit" | "g" | null;
 }
 
 export interface DBProduct {
