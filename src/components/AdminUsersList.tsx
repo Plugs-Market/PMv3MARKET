@@ -14,6 +14,7 @@ interface AdminUser {
   id: string;
   username: string;
   grade: string;
+  grades: string[] | null;
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
