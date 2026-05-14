@@ -19,6 +19,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.56.0",
+    date: "2026-05-14",
+    title: "Stocks : unités (uniter/grammes), mouvements +/− avec prix, P&L admin",
+    changes: [
+      "⚖️ Unité de mesure par produit (à l'unité OU grammes) avec override possible par variante (champ `stock_unit` sur `products` et `product_variants`)",
+      "🔢 `product_stocks.quantity` passé en `numeric` pour supporter les décimales (grammes)",
+      "📚 Nouvelle table `stock_movements` (admin only, RLS deny-all) : type (add/remove/adjust), delta signé, prix total, unité, note, admin auteur, horodatage",
+      "🛒 Boutons « Ajouter / Retirer » par produit ou par variante avec saisie de quantité + prix total + note → enregistre un mouvement comptable",
+      "🧾 Nouveaux endpoints admin-shop : `add_stock_movement`, `list_stock_movements`, `set_product_unit`, `set_variant_unit` (les `set_stock` / `set_stocks_bulk` consignent désormais un mouvement « adjust »)",
+      "📊 Onglet « Historique » dans Admin > Boutique > Stocks : liste des mouvements + résumé P&L (Dépensé / Encaissé / Marge)",
+      "🎨 Sélecteurs d'unité dans la fiche produit, affichage suffixé (ex: « 250 g » ou « 18 ») partout dans la page",
+      "🔐 Aucune donnée de mouvement exposée publiquement : tout passe par admin-shop avec validation `validateAdmin`",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/stock_movements_and_units.sql",
+      ],
+      modified: [
+        "src/components/AdminStocks.tsx",
+        "src/hooks/useShopData.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.55.0",
     date: "2026-05-14",
     title: "Outil de gestion des stocks (admin)",

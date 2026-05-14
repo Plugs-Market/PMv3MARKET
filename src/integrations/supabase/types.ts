@@ -1102,6 +1102,7 @@ export type Database = {
           product_id: string
           promo_price: number | null
           sort_order: number
+          stock_unit: string | null
         }
         Insert: {
           created_at?: string
@@ -1112,6 +1113,7 @@ export type Database = {
           product_id: string
           promo_price?: number | null
           sort_order?: number
+          stock_unit?: string | null
         }
         Update: {
           created_at?: string
@@ -1122,6 +1124,7 @@ export type Database = {
           product_id?: string
           promo_price?: number | null
           sort_order?: number
+          stock_unit?: string | null
         }
         Relationships: [
           {
@@ -1155,6 +1158,7 @@ export type Database = {
           product_type: string
           sort_order: number
           stats_public: boolean
+          stock_unit: string
           subcategory_id: string | null
           video_group_ids: string[]
           video_url: string | null
@@ -1174,6 +1178,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           stats_public?: boolean
+          stock_unit?: string
           subcategory_id?: string | null
           video_group_ids?: string[]
           video_url?: string | null
@@ -1193,6 +1198,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           stats_public?: boolean
+          stock_unit?: string
           subcategory_id?: string | null
           video_group_ids?: string[]
           video_url?: string | null
@@ -1394,6 +1400,48 @@ export type Database = {
           sort_order?: number
           title?: string
           url?: string
+        }
+        Relationships: []
+      }
+      stock_movements: {
+        Row: {
+          admin_user_id: string | null
+          admin_username: string | null
+          created_at: string
+          delta: number
+          id: string
+          movement_type: string
+          note: string | null
+          product_id: string
+          total_price: number | null
+          unit: string
+          variant_id: string | null
+        }
+        Insert: {
+          admin_user_id?: string | null
+          admin_username?: string | null
+          created_at?: string
+          delta: number
+          id?: string
+          movement_type: string
+          note?: string | null
+          product_id: string
+          total_price?: number | null
+          unit?: string
+          variant_id?: string | null
+        }
+        Update: {
+          admin_user_id?: string | null
+          admin_username?: string | null
+          created_at?: string
+          delta?: number
+          id?: string
+          movement_type?: string
+          note?: string | null
+          product_id?: string
+          total_price?: number | null
+          unit?: string
+          variant_id?: string | null
         }
         Relationships: []
       }
