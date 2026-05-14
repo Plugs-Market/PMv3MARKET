@@ -78,7 +78,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     if (!error && data?.success) {
       setBalance(Number(data.balance_eur));
       setMaxPlays(data.max_plays);
-      toast.success(`+${data.plays_added} parties achetées (-${data.price_eur}€)`);
+      if (typeof data.credits === "number") setCredits(data.credits);
+      if (typeof data.plays_today === "number") setPlaysToday(data.plays_today);
+      toast.success(`+${data.plays_added} parties (+${data.credits_added} jetons) — ${data.price_eur}€`);
       setBuyOpen(false);
       try {
         const stored = localStorage.getItem("plugs_market_user");
