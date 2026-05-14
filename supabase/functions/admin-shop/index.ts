@@ -110,7 +110,7 @@ async function validateSession(supabase: ReturnType<typeof createClient>, token:
 
 async function loadShopData(supabase: ReturnType<typeof createClient>) {
   await getAESKey();
-  const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes] = await Promise.all([
+  const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes, stocksRes] = await Promise.all([
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
