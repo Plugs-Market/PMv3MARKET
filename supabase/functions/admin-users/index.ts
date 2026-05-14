@@ -173,6 +173,8 @@ Deno.serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    if (action === "update_balance") {
       if (!target_user_id || new_balance === undefined || new_balance === null) {
         return new Response(
           JSON.stringify({ error: "Paramètres manquants" }),
