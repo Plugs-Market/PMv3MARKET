@@ -140,9 +140,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       if (!error && data?.success) {
         setAnimatingReels(data.reels);
         setReels(data.reels);
-        setCredits(data.credits);
+        setWinnings(data.winnings);
         setPlaysToday(data.plays_today);
-        const net = data.win - data.bet;
+        const net = data.win;
         setLastWin(net);
         if (data.win > 0) {
           if (data.combo === "3-of-a-kind") toast.success(`🎉 JACKPOT ! +${data.win} jetons !`);
