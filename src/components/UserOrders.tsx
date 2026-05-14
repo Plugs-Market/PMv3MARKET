@@ -98,9 +98,8 @@ const UserOrders = ({ onBack }: { onBack: () => void }) => {
             const first = displayItems[0];
             const totalQty = displayItems.reduce((s, it) => s + (it.quantity || 0), 0);
             const extraCount = displayItems.length - 1;
-            const title = first
-              ? `${first.product_name}${first.variant_label ? ` — ${first.variant_label}` : ""}`
-              : "Commande";
+            const title = first ? first.product_name : "Commande";
+
             return (
             <div key={order.id} className="rounded-xl bg-card card-neon-border overflow-hidden">
               <button
