@@ -33,6 +33,7 @@ export interface DBProductVariant {
   promo_price?: number | null;
   sort_order: number;
   stock_unit?: string | null;
+  stock_deduction?: number | null;
 }
 
 export interface DBProductVariantGroup {
