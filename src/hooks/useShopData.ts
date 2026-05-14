@@ -46,8 +46,10 @@ export interface DBProduct {
   price: number;
   image_url: string | null;
   image_urls: string[];
+  image_group_ids: string[];
   video_url: string | null;
   video_urls: string[];
+  video_group_ids: string[];
   category_ids: string[];
   subcategory_ids: string[];
   sort_order: number;
@@ -119,8 +121,10 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     image_urls: Array.isArray(p.image_urls) && p.image_urls.length > 0
       ? p.image_urls
       : (p.image_url ? [p.image_url] : []),
+    image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
     video_url: p.video_url || null,
     video_urls: p.video_urls || (p.video_url ? [p.video_url] : []),
+    video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
     category_ids: p.category_ids || [],
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,

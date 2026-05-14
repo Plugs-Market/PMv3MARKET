@@ -162,7 +162,12 @@ const ProductPage = () => {
 
       {/* Images */}
       {imageUrls.length > 1 ? (
-        <ProductImageCarousel images={imageUrls} alt={product.name} />
+        <ProductImageCarousel
+          images={imageUrls}
+          alt={product.name}
+          groupIds={product.image_group_ids}
+          selectedGroupId={selectedGroupId}
+        />
       ) : imageUrls.length === 1 ? (
         <img
           src={imageUrls[0]}
@@ -339,7 +344,12 @@ const ProductPage = () => {
 
         {/* Video carousel */}
         {videoUrls.length > 0 && (
-          <ProductVideoPlayer videoUrls={videoUrls} productName={product.name} />
+          <ProductVideoPlayer
+            videoUrls={videoUrls}
+            productName={product.name}
+            groupIds={product.video_group_ids}
+            selectedGroupId={selectedGroupId}
+          />
         )}
 
         {/* Avis */}

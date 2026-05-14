@@ -114,7 +114,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,sort_order,product_type").order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type").order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,sort_order").order("sort_order"),
@@ -163,6 +163,8 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       name: await decryptAES(p.name),
       description: p.description ? await decryptAES(p.description) : null,
       product_type: p.product_type || "MEET-UP",
+      image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
+      video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
       subcategory_ids: psMap.get(p.id) || [],
       variants: pvMap.get(p.id) || [],
@@ -241,6 +243,23 @@ async function saveVariantGroups(
     const ins = await supabase.from("product_variants").insert(variantRows);
     if (ins.error) throw ins.error;
   }
+  return clientToDbId;
+}
+
+// Translate a parallel array of group keys (client_id or db_id of a deleted/recreated group)
+// to the new db ids. Unknown / empty keys become "" (= "all types / unassigned").
+function translateGroupKeys(keys: unknown, map: Map<string, string>, length: number): string[] {
+  const arr = Array.isArray(keys) ? keys : [];
+  const out: string[] = [];
+  for (let i = 0; i < length; i++) {
+    const raw = arr[i];
+    if (typeof raw === "string" && raw && map.has(raw)) {
+      out.push(map.get(raw)!);
+    } else {
+      out.push("");
+    }
+  }
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -311,7 +330,7 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
@@ -327,6 +346,8 @@ Deno.serve(async (req) => {
         image_urls: imgs,
         video_url: video_url || vids[0] || null,
         video_urls: vids,
+        image_group_ids: new Array(imgs.length).fill(""),
+        video_group_ids: new Array(vids.length).fill(""),
         product_type: product_type || "MEET-UP",
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
@@ -338,21 +359,31 @@ Deno.serve(async (req) => {
       if (Array.isArray(subcategory_ids) && subcategory_ids.length > 0) {
         await supabase.from("product_subcategories").insert(subcategory_ids.map((sid: string) => ({ product_id: prodId, subcategory_id: sid })));
       }
-      await saveVariantGroups(supabase, prodId, variants, variant_groups);
+      const groupMap = await saveVariantGroups(supabase, prodId, variants, variant_groups);
+      // Translate group keys (client_ids) to new db ids and persist on the product row
+      const imgGroups = translateGroupKeys(image_group_ids, groupMap, imgs.length);
+      const vidGroups = translateGroupKeys(video_group_ids, groupMap, vids.length);
+      await supabase.from("products").update({
+        image_group_ids: imgGroups,
+        video_group_ids: vidGroups,
+      }).eq("id", prodId);
       return new Response(JSON.stringify({ success: true, id: prodId }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, image_urls, video_url, video_urls, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
+      let finalImgs: string[] | null = null;
+      let finalVids: string[] | null = null;
       if (name !== undefined) updates.name = await encryptAES(name.trim());
       if (description !== undefined) updates.description = description ? await encryptAES(description) : null;
       if (price !== undefined) updates.price = price;
       if (image_urls !== undefined) {
         const imgs = Array.isArray(image_urls) ? image_urls.filter((u: unknown) => typeof u === "string" && u) : [];
         updates.image_urls = imgs;
+        finalImgs = imgs;
         if (image_url === undefined) updates.image_url = imgs[0] || null;
       }
       if (image_url !== undefined) updates.image_url = image_url || null;
@@ -360,6 +391,7 @@ Deno.serve(async (req) => {
       if (video_urls !== undefined) {
         const vids = Array.isArray(video_urls) ? video_urls.filter((u: unknown) => typeof u === "string" && u) : [];
         updates.video_urls = vids;
+        finalVids = vids;
         if (video_url === undefined) updates.video_url = vids[0] || null;
       }
       if (product_type !== undefined) updates.product_type = product_type;
@@ -380,7 +412,37 @@ Deno.serve(async (req) => {
         }
       }
       if (Array.isArray(variants) || Array.isArray(variant_groups)) {
-        await saveVariantGroups(supabase, id, variants, variant_groups);
+        const groupMap = await saveVariantGroups(supabase, id, variants, variant_groups);
+        // Update the parallel media→group arrays on the product row
+        const groupUpdates: Record<string, unknown> = {};
+        if (Array.isArray(image_group_ids) || finalImgs !== null) {
+          const len = finalImgs !== null ? finalImgs.length : (Array.isArray(image_group_ids) ? image_group_ids.length : 0);
+          groupUpdates.image_group_ids = translateGroupKeys(image_group_ids, groupMap, len);
+        }
+        if (Array.isArray(video_group_ids) || finalVids !== null) {
+          const len = finalVids !== null ? finalVids.length : (Array.isArray(video_group_ids) ? video_group_ids.length : 0);
+          groupUpdates.video_group_ids = translateGroupKeys(video_group_ids, groupMap, len);
+        }
+        if (Object.keys(groupUpdates).length > 0) {
+          await supabase.from("products").update(groupUpdates).eq("id", id);
+        }
+      } else if (Array.isArray(image_group_ids) || Array.isArray(video_group_ids)) {
+        // Variant groups untouched: just persist the assignments as-is (db ids)
+        const groupUpdates: Record<string, unknown> = {};
+        if (Array.isArray(image_group_ids)) {
+          const len = finalImgs !== null ? finalImgs.length : image_group_ids.length;
+          groupUpdates.image_group_ids = (image_group_ids as unknown[]).slice(0, len).map((v) => typeof v === "string" ? v : "");
+          // pad if necessary
+          while ((groupUpdates.image_group_ids as string[]).length < len) (groupUpdates.image_group_ids as string[]).push("");
+        }
+        if (Array.isArray(video_group_ids)) {
+          const len = finalVids !== null ? finalVids.length : video_group_ids.length;
+          groupUpdates.video_group_ids = (video_group_ids as unknown[]).slice(0, len).map((v) => typeof v === "string" ? v : "");
+          while ((groupUpdates.video_group_ids as string[]).length < len) (groupUpdates.video_group_ids as string[]).push("");
+        }
+        if (Object.keys(groupUpdates).length > 0) {
+          await supabase.from("products").update(groupUpdates).eq("id", id);
+        }
       }
       return okResponse();
     }

@@ -6,6 +6,10 @@ import { useToast } from "@/hooks/use-toast";
 interface ProductVideoPlayerProps {
   videoUrls: string[];
   productName: string;
+  /** Parallel array: which variant group each video is assigned to (or "" for all). */
+  groupIds?: string[];
+  /** Currently selected variant group, or null to show all. */
+  selectedGroupId?: string | null;
 }
 
 const formatTime = (seconds: number) => {
@@ -16,7 +20,17 @@ const formatTime = (seconds: number) => {
   return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 };
 
-const ProductVideoPlayer = ({ videoUrls, productName }: ProductVideoPlayerProps) => {
+const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, selectedGroupId }: ProductVideoPlayerProps) => {
+  const videoUrls = useMemo(() => {
+    if (!selectedGroupId || !groupIds || groupIds.length === 0) return rawVideoUrls;
+    const out: string[] = [];
+    for (let i = 0; i < rawVideoUrls.length; i++) {
+      const g = groupIds[i] || "";
+      if (!g || g === selectedGroupId) out.push(rawVideoUrls[i]);
+    }
+    return out.length > 0 ? out : rawVideoUrls;
+  }, [rawVideoUrls, groupIds, selectedGroupId]);
+
   const { toast } = useToast();
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -29,6 +43,9 @@ const ProductVideoPlayer = ({ videoUrls, productName }: ProductVideoPlayerProps)
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Reset on filter change
+  useEffect(() => { setCurrentVideoIdx(0); }, [selectedGroupId, videoUrls.length]);
 
   const currentVideoUrl = videoUrls[currentVideoIdx];
   const hasMultipleVideos = videoUrls.length > 1;

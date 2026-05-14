@@ -34,7 +34,9 @@ interface ProductForm {
   price: string;
   image_url: string;
   image_urls: string[];
+  image_group_ids: string[];   // parallel to image_urls (group client_id or "")
   video_urls: string[];
+  video_group_ids: string[];   // parallel to video_urls (group client_id or "")
   product_type: string;
   category_ids: string[];
   subcategory_ids: string[];
@@ -48,7 +50,9 @@ const emptyForm: ProductForm = {
   price: "",
   image_url: "",
   image_urls: [],
+  image_group_ids: [],
   video_urls: [],
+  video_group_ids: [],
   product_type: "MEET-UP",
   category_ids: [],
   subcategory_ids: [],
@@ -121,13 +125,19 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setEditProduct(p);
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
+    const vids = (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []);
+    const imgGroups = Array.from({ length: imgs.length }, (_, i) => p.image_group_ids?.[i] || "");
+    const vidGroups = Array.from({ length: vids.length }, (_, i) => p.video_group_ids?.[i] || "");
     setForm({
       name: p.name,
       description: p.description || "",
       price: String(p.price),
       image_url: p.image_url || "",
-      image_urls: (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []),
-      video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
+      image_urls: imgs,
+      image_group_ids: imgGroups,
+      video_urls: vids,
+      video_group_ids: vidGroups,
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
@@ -195,6 +205,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             setForm((f) => ({
               ...f,
               image_urls: [...f.image_urls, url],
+              image_group_ids: [...f.image_group_ids, ""],
               image_url: f.image_url || url,
             }));
             setImageQueueDone((n) => n + 1);
@@ -226,16 +237,38 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     setForm((f) => {
       if (idx < 0 || idx >= f.image_urls.length) return f;
       const next = [...f.image_urls];
+      const nextG = [...f.image_group_ids];
       const [pick] = next.splice(idx, 1);
+      const [pickG] = nextG.splice(idx, 1);
       next.unshift(pick);
-      return { ...f, image_urls: next, image_url: next[0] || "" };
+      nextG.unshift(pickG ?? "");
+      return { ...f, image_urls: next, image_group_ids: nextG, image_url: next[0] || "" };
     });
   };
 
   const removeImage = (idx: number) => {
     setForm((f) => {
       const next = f.image_urls.filter((_, i) => i !== idx);
-      return { ...f, image_urls: next, image_url: next[0] || "" };
+      const nextG = f.image_group_ids.filter((_, i) => i !== idx);
+      return { ...f, image_urls: next, image_group_ids: nextG, image_url: next[0] || "" };
+    });
+  };
+
+  const setImageGroup = (idx: number, groupId: string) => {
+    setForm((f) => {
+      const nextG = [...f.image_group_ids];
+      while (nextG.length <= idx) nextG.push("");
+      nextG[idx] = groupId;
+      return { ...f, image_group_ids: nextG };
+    });
+  };
+
+  const setVideoGroup = (idx: number, groupId: string) => {
+    setForm((f) => {
+      const nextG = [...f.video_group_ids];
+      while (nextG.length <= idx) nextG.push("");
+      nextG[idx] = groupId;
+      return { ...f, video_group_ids: nextG };
     });
   };
 
@@ -289,7 +322,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         try {
           const url = await uploadOneVideo(files[i]);
           if (url) {
-            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url] }));
+            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url], video_group_ids: [...f.video_group_ids, ""] }));
             setVideoQueueDone((n) => n + 1);
           }
         } catch (err) {
@@ -353,7 +386,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       price: parseFloat(form.price) || 0,
       image_url: form.image_urls[0] || form.image_url || null,
       image_urls: form.image_urls,
+      image_group_ids: form.image_group_ids,
       video_urls: form.video_urls,
+      video_group_ids: form.video_group_ids,
       video_url: form.video_urls[0] || null,
       product_type: form.product_type,
       category_ids: form.category_ids,
@@ -470,7 +505,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       price: p.price,
       image_url: p.image_url || null,
       image_urls: (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []),
+      image_group_ids: [...(p.image_group_ids || [])],
       video_urls: (p.video_urls && p.video_urls.length > 0) ? [...p.video_urls] : (p.video_url ? [p.video_url] : []),
+      video_group_ids: [...(p.video_group_ids || [])],
       video_url: p.video_url || (p.video_urls?.[0] || null),
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
@@ -885,33 +922,50 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.image_urls.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   {form.image_urls.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="relative group">
-                      <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
-                      {idx === 0 && (
-                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
-                          <Star size={10} className="fill-current" />
-                          Principale
-                        </span>
-                      )}
-                      {idx !== 0 && (
+                    <div key={`${url}-${idx}`} className="relative group space-y-1">
+                      <div className="relative">
+                        <img src={url} alt={`Image ${idx + 1}`} className={`w-full h-24 object-cover rounded-lg border ${idx === 0 ? "border-primary" : "border-border"}`} />
+                        {idx === 0 && (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1">
+                            <Star size={10} className="fill-current" />
+                            Principale
+                          </span>
+                        )}
+                        {idx !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPrimaryImage(idx)}
+                            className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
+                            title="Définir comme principale"
+                          >
+                            <Star size={10} />
+                            Principale
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setPrimaryImage(idx)}
-                          className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-foreground text-[10px] font-medium hover:bg-primary hover:text-primary-foreground transition-colors flex items-center gap-1"
-                          title="Définir comme principale"
+                          onClick={() => removeImage(idx)}
+                          className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                          aria-label="Supprimer l'image"
                         >
-                          <Star size={10} />
-                          Principale
+                          <X size={12} />
                         </button>
+                      </div>
+                      {form.variant_groups.length > 0 && (
+                        <select
+                          value={form.image_group_ids[idx] || ""}
+                          onChange={(e) => setImageGroup(idx, e.target.value)}
+                          className="w-full h-7 text-[10px] rounded-md bg-secondary border border-border px-1 text-foreground"
+                          title="Associer à un type de variante"
+                        >
+                          <option value="">Tous les types</option>
+                          {form.variant_groups.map((g, gi) => (
+                            <option key={g.client_id} value={g.client_id}>
+                              {g.name?.trim() || `Type ${gi + 1}`}
+                            </option>
+                          ))}
+                        </select>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => removeImage(idx)}
-                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                        aria-label="Supprimer l'image"
-                      >
-                        <X size={12} />
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -959,21 +1013,38 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               {form.video_urls.length > 0 && (
                 <div className="grid grid-cols-2 gap-2">
                   {form.video_urls.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="relative">
-                      <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
-                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
-                        #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx) }))
-                        }
-                        className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
-                        aria-label="Supprimer la vidéo"
-                      >
-                        <X size={12} />
-                      </button>
+                    <div key={`${url}-${idx}`} className="space-y-1">
+                      <div className="relative">
+                        <video src={url} className="w-full h-28 object-cover rounded-lg border border-border" controls />
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-background/80 text-[10px] font-medium text-foreground">
+                          #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((f) => ({ ...f, video_urls: f.video_urls.filter((_, i) => i !== idx), video_group_ids: f.video_group_ids.filter((_, i) => i !== idx) }))
+                          }
+                          className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-0.5"
+                          aria-label="Supprimer la vidéo"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                      {form.variant_groups.length > 0 && (
+                        <select
+                          value={form.video_group_ids[idx] || ""}
+                          onChange={(e) => setVideoGroup(idx, e.target.value)}
+                          className="w-full h-7 text-[10px] rounded-md bg-secondary border border-border px-1 text-foreground"
+                          title="Associer à un type de variante"
+                        >
+                          <option value="">Tous les types</option>
+                          {form.variant_groups.map((g, gi) => (
+                            <option key={g.client_id} value={g.client_id}>
+                              {g.name?.trim() || `Type ${gi + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   ))}
                 </div>

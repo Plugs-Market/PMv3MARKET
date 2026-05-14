@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.47.0",
+    date: "2026-05-14",
+    title: "Médias liés aux types de variantes (filtrage carrousel)",
+    changes: [
+      "🎨 Chaque photo et vidéo peut être assignée à un type de variante précis (ou « Tous les types »)",
+      "🖼️ Sélecteur sous chaque miniature dans l'admin produit pour choisir le type associé",
+      "🎯 Sur la page produit, sélectionner un type filtre automatiquement les carrousels photo + vidéo",
+      "👁️ Avant toute sélection, tous les médias restent visibles ; les médias non assignés restent visibles dans tous les types",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-shop/index.ts",
+        "src/hooks/useShopData.ts",
+        "src/components/AdminProductsSection.tsx",
+        "src/components/ProductImageCarousel.tsx",
+        "src/components/ProductVideoPlayer.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.45.0",
     date: "2026-05-05",
     title: "Widget produit : alignement et UX des combolists de déclinaisons",

@@ -1113,6 +1113,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          image_group_ids: string[]
           image_url: string | null
           image_urls: string[]
           name: string
@@ -1120,6 +1121,7 @@ export type Database = {
           product_type: string
           sort_order: number
           subcategory_id: string | null
+          video_group_ids: string[]
           video_url: string | null
           video_urls: string[]
         }
@@ -1128,6 +1130,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
           name: string
@@ -1135,6 +1138,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           subcategory_id?: string | null
+          video_group_ids?: string[]
           video_url?: string | null
           video_urls?: string[]
         }
@@ -1143,6 +1147,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
           name?: string
@@ -1150,6 +1155,7 @@ export type Database = {
           product_type?: string
           sort_order?: number
           subcategory_id?: string | null
+          video_group_ids?: string[]
           video_url?: string | null
           video_urls?: string[]
         }
