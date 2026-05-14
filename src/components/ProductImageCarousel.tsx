@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface ProductImageCarouselProps {
@@ -11,24 +11,17 @@ interface ProductImageCarouselProps {
 }
 
 const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: ProductImageCarouselProps) => {
-  const filtered = useMemo(() => {
-    if (!selectedGroupId || !groupIds || groupIds.length === 0) {
-      return images;
-    }
-    const out: string[] = [];
-    for (let i = 0; i < images.length; i++) {
-      const g = groupIds[i] || "";
-      if (!g || g === selectedGroupId) out.push(images[i]);
-    }
-    return out.length > 0 ? out : images;
-  }, [images, groupIds, selectedGroupId]);
-
+  const filtered = images;
   const [idx, setIdx] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const total = filtered.length;
 
-  // Reset to first image when filter changes
-  useEffect(() => { setIdx(0); }, [selectedGroupId, total]);
+  // Auto-jump to the first image assigned to the selected variant group
+  useEffect(() => {
+    if (!selectedGroupId || !groupIds || groupIds.length === 0) return;
+    const targetIdx = groupIds.findIndex((g) => g === selectedGroupId);
+    if (targetIdx >= 0) setIdx(targetIdx);
+  }, [selectedGroupId, groupIds]);
 
   const go = (next: number) => {
     if (total === 0) return;
