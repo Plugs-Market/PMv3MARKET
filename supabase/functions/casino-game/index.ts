@@ -116,9 +116,10 @@ Deno.serve(async (req) => {
     if (!state) {
       const insertRes = await supabase.from("casino_state").insert({
         user_id: userId,
-        credits: DAILY_FREE_CREDITS,
+        credits: 0,
+        winnings: 0,
         plays_today: 0,
-        last_claim_date: today,
+        last_claim_date: null,
         last_play_date: null,
       }).select("*").single();
       state = insertRes.data;
@@ -136,18 +137,17 @@ Deno.serve(async (req) => {
     const maxPlays = MAX_PLAYS_PER_DAY + (state.extra_plays_today || 0);
 
     if (action === "get_state") {
-      // fetch user balance for the buy popup
       const { data: appUser } = await supabase
         .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
       return new Response(JSON.stringify({
         success: true,
-        credits: state.credits,
+        winnings: state.winnings || 0,
         plays_today: state.plays_today,
         max_plays: maxPlays,
         extra_plays_today: state.extra_plays_today || 0,
         bet: BET,
         can_claim_daily: canClaim,
-        daily_amount: DAILY_FREE_CREDITS,
+        daily_amount: DAILY_BONUS_WINNINGS,
         total_won: state.total_won,
         total_lost: state.total_lost,
         balance_eur: Number(appUser?.balance_eur ?? 0),
@@ -161,14 +161,14 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const newCredits = state.credits + DAILY_FREE_CREDITS;
+      const newWinnings = (state.winnings || 0) + DAILY_BONUS_WINNINGS;
       await supabase.from("casino_state").update({
-        credits: newCredits,
+        winnings: newWinnings,
         last_claim_date: today,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
       return new Response(JSON.stringify({
-        success: true, credits: newCredits, claimed: DAILY_FREE_CREDITS,
+        success: true, winnings: newWinnings, claimed: DAILY_BONUS_WINNINGS,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -190,10 +190,7 @@ Deno.serve(async (req) => {
       }
       const newBalance = Number((balance - pack.price_eur).toFixed(2));
       const newExtra = (state.extra_plays_today || 0) + pack.plays;
-      // Auto-credit BET jetons par partie achetée pour qu'elles soient jouables
-      const addedCredits = pack.plays * BET;
-      const newCredits = state.credits + addedCredits;
-      // Reset du compteur de parties jouées aujourd'hui : le joueur retrouve 0/X
+      // Reset du compteur de parties jouées : le joueur retrouve 0/X
       const resetPlays = 0;
 
       await supabase.from("app_users").update({
@@ -202,7 +199,6 @@ Deno.serve(async (req) => {
       await supabase.from("casino_state").update({
         extra_plays_today: newExtra,
         last_purchase_date: today,
-        credits: newCredits,
         plays_today: resetPlays,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
@@ -210,8 +206,6 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         success: true,
         plays_added: pack.plays,
-        credits_added: addedCredits,
-        credits: newCredits,
         plays_today: resetPlays,
         price_eur: pack.price_eur,
         balance_eur: newBalance,
@@ -226,26 +220,19 @@ Deno.serve(async (req) => {
           success: false, error: `Limite quotidienne atteinte (${maxPlays} parties / jour)`,
         }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      if (state.credits < BET) {
-        return new Response(JSON.stringify({
-          success: false, error: "Crédits insuffisants",
-        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
 
       const reels = [spinReel(), spinReel(), spinReel()];
       const { win, combo } = computeWin(reels);
-      const newCredits = state.credits - BET + win;
+      const newWinnings = (state.winnings || 0) + win;
       const newPlays = state.plays_today + 1;
-      const totalWon = state.total_won + Math.max(0, win - BET);
-      const totalLost = state.total_lost + Math.max(0, BET - win);
-      const net = win - BET;
+      const totalWon = state.total_won + win;
+      const net = win;
 
       await supabase.from("casino_state").update({
-        credits: newCredits,
+        winnings: newWinnings,
         plays_today: newPlays,
         last_play_date: today,
         total_won: totalWon,
-        total_lost: totalLost,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
 
@@ -256,7 +243,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({
         success: true,
         reels, win, combo, bet: BET,
-        credits: newCredits,
+        winnings: newWinnings,
         plays_today: newPlays,
         max_plays: maxPlays,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
