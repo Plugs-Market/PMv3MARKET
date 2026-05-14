@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2, Bell } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2, Bell, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
@@ -8,6 +8,7 @@ import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
 import AdminTelegramGroups from "@/components/AdminTelegramGroups";
 import AdminTelegramNotifications from "@/components/AdminTelegramNotifications";
+import AdminTelegramContactLinks from "@/components/AdminTelegramContactLinks";
 
 interface AdminTelegramProps {
   onBack: () => void;embedded?: boolean;
