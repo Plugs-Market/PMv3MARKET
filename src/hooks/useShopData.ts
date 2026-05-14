@@ -61,6 +61,8 @@ export interface DBProduct {
   is_pinned: boolean;
   stats_public: boolean;
   stock_unit: string;
+  stock_tracking_enabled: boolean;
+  stocks: { total: number; byGroup: Record<string, number> };
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
