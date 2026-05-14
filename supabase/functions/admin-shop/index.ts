@@ -1395,6 +1395,19 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "reset_product_stock_pnl") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { product_id } = body;
+      if (!product_id || typeof product_id !== "string") return errResponse("product_id requis");
+      const { error } = await supabase
+        .from("stock_movements")
+        .update({ total_price: null })
+        .eq("product_id", product_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "set_product_unit") {
       const admin = await validateAdmin(supabase, session_token || null);
       if (!admin) return errResponse("Non autorisé", 401);
