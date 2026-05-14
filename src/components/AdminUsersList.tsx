@@ -14,6 +14,7 @@ interface AdminUser {
   id: string;
   username: string;
   grade: string;
+  grades: string[] | null;
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
@@ -38,7 +39,13 @@ interface TelegramUser {
   used_backup_bot?: boolean;
 }
 
-const GRADES = ["membre", "Clients", "Admin"];
+const GRADES: { value: string; label: string; classes: string }[] = [
+  { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
+  { value: "Clients", label: "Clients", classes: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
+  { value: "Admin", label: "Admin", classes: "bg-primary/20 text-primary border-primary/40" },
+];
+const gradeMeta = (g: string) =>
+  GRADES.find((x) => x.value === g) ?? { value: g, label: g, classes: "bg-secondary text-foreground border-border" };
 const BAN_DURATIONS = [
   { value: "1", label: "1 heure" },
   { value: "6", label: "6 heures" },
@@ -67,6 +74,8 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loadingSite, setLoadingSite] = useState(true);
   const [editingUser, setEditingUser] = useState<string | null>(null);
+  const [editingGrades, setEditingGrades] = useState<string[]>([]);
+  const [savingGrades, setSavingGrades] = useState(false);
   const [editingBalance, setEditingBalance] = useState<string | null>(null);
   const [balanceValue, setBalanceValue] = useState("");
   const [searchSite, setSearchSite] = useState("");
@@ -95,17 +104,31 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
 
-  const updateGrade = async (targetId: string, newGrade: string) => {
+  const saveGrades = async (targetId: string) => {
     if (!user) return;
+    const finalGrades = editingGrades.length > 0 ? editingGrades : ["membre"];
+    setSavingGrades(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "update_grade", session_token: token, target_user_id: targetId, new_grade: newGrade },
+        body: { action: "update_grades", session_token: token, target_user_id: targetId, new_grades: finalGrades },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-      toast.success("Grade mis à jour");
+      toast.success("Grades mis à jour");
       setEditingUser(null);
+      setEditingGrades([]);
       fetchUsers();
-    } catch { toast.error("Erreur de connexion"); }
+    } catch { toast.error("Erreur de connexion"); } finally { setSavingGrades(false); }
+  };
+
+  const toggleEditingGrade = (g: string) => {
+    setEditingGrades((prev) => (prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]));
+  };
+
+  const openGradeEditor = (u: AdminUser) => {
+    const initial = (u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"];
+    setEditingGrades(initial);
+    setEditingUser(u.id);
+    setEditingBalance(null);
   };
 
   const updateBalance = async (targetId: string) => {
@@ -239,7 +262,16 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         {u.telegram_id ? ` • TG: ${false ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wide shrink-0 ml-2">{u.grade}</span>
+                    <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
+                      {((u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"]).map((g) => {
+                        const m = gradeMeta(g);
+                        return (
+                          <span key={g} className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${m.classes}`}>
+                            {m.label}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-secondary/50">
@@ -261,18 +293,41 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     )}
                   </div>
 
-                  {!false && editingUser === u.id ? (
-                    <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
-                      {GRADES.map((g) => (
-                        <Button key={g} size="sm" variant={u.grade === g ? "default" : "outline"} className="text-xs" onClick={() => updateGrade(u.id, g)}>{g}</Button>
-                      ))}
-                      <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => setEditingUser(null)}>Annuler</Button>
+                  {editingUser === u.id ? (
+                    <div className="mt-3 pt-3 border-t border-border space-y-3">
+                      <p className="text-[11px] text-muted-foreground">Sélectionne un ou plusieurs grades pour cet utilisateur :</p>
+                      <div className="flex flex-wrap gap-2">
+                        {GRADES.map((g) => {
+                          const active = editingGrades.includes(g.value);
+                          return (
+                            <button
+                              key={g.value}
+                              type="button"
+                              onClick={() => toggleEditingGrade(g.value)}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                                active
+                                  ? `${g.classes} ring-2 ring-offset-2 ring-offset-background ring-primary/40`
+                                  : "bg-secondary/40 text-muted-foreground border-border hover:bg-secondary"
+                              }`}
+                            >
+                              {active && <Check size={12} />}
+                              {g.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1 text-xs" onClick={() => saveGrades(u.id)} disabled={savingGrades}>
+                          {savingGrades ? <RefreshCw size={14} className="animate-spin" /> : <><Check size={14} className="mr-1" /> Enregistrer</>}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => { setEditingUser(null); setEditingGrades([]); }}>Annuler</Button>
+                      </div>
                     </div>
-                  ) : !false ? (
+                  ) : (
                     <div className="flex gap-2 mt-3 pt-3 border-t border-border">
                       <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1"
-                        onClick={() => { setEditingUser(u.id); setEditingBalance(null); }}>
-                        <UserCog size={14} /> Modifier grade
+                        onClick={() => openGradeEditor(u)}>
+                        <UserCog size={14} /> Gérer les grades
                       </Button>
                       {u.id !== user?.id && (
                         <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
@@ -281,7 +336,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         </Button>
                       )}
                     </div>
-                  ) : null}
+                  )}
                 </div>
               ))}
             </div>
