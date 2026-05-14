@@ -204,9 +204,14 @@ const ProductPage = () => {
               </div>
             )}
           </div>
-          <span className="text-lg font-bold text-primary whitespace-nowrap">
-            {displayPrice.toFixed(2)} €
-          </span>
+          {selectedVariant?.promo_price && selectedVariant.promo_price > 0 ? (
+            <div className="flex flex-col items-end leading-tight whitespace-nowrap">
+              <span className="text-xs line-through text-muted-foreground">{selectedVariant.price.toFixed(2)} €</span>
+              <span className="text-lg font-bold text-primary">{selectedVariant.promo_price.toFixed(2)} €</span>
+            </div>
+          ) : (
+            <span className="text-lg font-bold text-primary whitespace-nowrap">{displayPrice.toFixed(2)} €</span>
+          )}
         </div>
 
         {/* Group selection (when product has variant groups) */}
