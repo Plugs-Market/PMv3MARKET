@@ -155,6 +155,39 @@ export type Database = {
         }
         Relationships: []
       }
+      casino_state: {
+        Row: {
+          credits: number
+          last_claim_date: string | null
+          last_play_date: string | null
+          plays_today: number
+          total_lost: number
+          total_won: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          credits?: number
+          last_claim_date?: string | null
+          last_play_date?: string | null
+          plays_today?: number
+          total_lost?: number
+          total_won?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          credits?: number
+          last_claim_date?: string | null
+          last_play_date?: string | null
+          plays_today?: number
+          total_lost?: number
+          total_won?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           created_at: string

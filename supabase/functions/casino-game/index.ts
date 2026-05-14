@@ -1,0 +1,204 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+async function sha256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const BET = 10;
+const DAILY_FREE_CREDITS = 100;
+const MAX_PLAYS_PER_DAY = 10;
+
+// Symbols with weights (higher weight = more common)
+const SYMBOLS = [
+  { s: "🍒", w: 30 },
+  { s: "🍋", w: 25 },
+  { s: "🍇", w: 20 },
+  { s: "🔔", w: 12 },
+  { s: "⭐", w: 8 },
+  { s: "💎", w: 4 },
+  { s: "7️⃣", w: 1 },
+];
+
+// Payouts for 3-of-a-kind
+const PAYOUTS_3: Record<string, number> = {
+  "🍒": 20,
+  "🍋": 30,
+  "🍇": 50,
+  "🔔": 100,
+  "⭐": 200,
+  "💎": 500,
+  "7️⃣": 1000,
+};
+// Payouts for 2-of-a-kind (any 2 matching among 3)
+const PAYOUTS_2: Record<string, number> = {
+  "🍒": 5,
+  "🍋": 8,
+  "🍇": 12,
+  "🔔": 20,
+  "⭐": 40,
+  "💎": 80,
+  "7️⃣": 150,
+};
+
+function spinReel(): string {
+  const total = SYMBOLS.reduce((a, b) => a + b.w, 0);
+  let r = Math.random() * total;
+  for (const sym of SYMBOLS) {
+    r -= sym.w;
+    if (r <= 0) return sym.s;
+  }
+  return SYMBOLS[0].s;
+}
+
+function computeWin(reels: string[]): { win: number; combo: string } {
+  if (reels[0] === reels[1] && reels[1] === reels[2]) {
+    return { win: PAYOUTS_3[reels[0]] ?? 0, combo: "3-of-a-kind" };
+  }
+  if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {
+    const matched = reels[0] === reels[1] ? reels[0] : reels[1] === reels[2] ? reels[1] : reels[0];
+    return { win: PAYOUTS_2[matched] ?? 0, combo: "2-of-a-kind" };
+  }
+  return { win: 0, combo: "none" };
+}
+
+function todayStr(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const payload = await req.json().catch(() => ({}));
+    const action = payload?.action as string;
+    const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
+
+    if (!sessionToken) {
+      return new Response(JSON.stringify({ success: false, error: "Token manquant" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const tokenHash = await sha256(sessionToken);
+    const { data: session } = await supabase
+      .from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+    if (!session || new Date(session.expires_at as string) < new Date()) {
+      return new Response(JSON.stringify({ success: false, error: "Session invalide" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = session.user_id as string;
+
+    // Load or create state
+    let { data: state } = await supabase
+      .from("casino_state").select("*").eq("user_id", userId).maybeSingle();
+    const today = todayStr();
+
+    if (!state) {
+      const insertRes = await supabase.from("casino_state").insert({
+        user_id: userId,
+        credits: DAILY_FREE_CREDITS,
+        plays_today: 0,
+        last_claim_date: today,
+        last_play_date: null,
+      }).select("*").single();
+      state = insertRes.data;
+    }
+
+    // Reset daily plays counter if new day
+    if (state.last_play_date && state.last_play_date !== today) {
+      state.plays_today = 0;
+    }
+
+    const canClaim = state.last_claim_date !== today;
+
+    if (action === "get_state") {
+      return new Response(JSON.stringify({
+        success: true,
+        credits: state.credits,
+        plays_today: state.plays_today,
+        max_plays: MAX_PLAYS_PER_DAY,
+        bet: BET,
+        can_claim_daily: canClaim,
+        daily_amount: DAILY_FREE_CREDITS,
+        total_won: state.total_won,
+        total_lost: state.total_lost,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "claim_daily") {
+      if (!canClaim) {
+        return new Response(JSON.stringify({ success: false, error: "Déjà réclamé aujourd'hui" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const newCredits = state.credits + DAILY_FREE_CREDITS;
+      await supabase.from("casino_state").update({
+        credits: newCredits,
+        last_claim_date: today,
+        updated_at: new Date().toISOString(),
+      }).eq("user_id", userId);
+      return new Response(JSON.stringify({
+        success: true, credits: newCredits, claimed: DAILY_FREE_CREDITS,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "spin") {
+      if (state.plays_today >= MAX_PLAYS_PER_DAY) {
+        return new Response(JSON.stringify({
+          success: false, error: `Limite quotidienne atteinte (${MAX_PLAYS_PER_DAY} parties / jour)`,
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      if (state.credits < BET) {
+        return new Response(JSON.stringify({
+          success: false, error: "Crédits insuffisants",
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const reels = [spinReel(), spinReel(), spinReel()];
+      const { win, combo } = computeWin(reels);
+      const newCredits = state.credits - BET + win;
+      const newPlays = state.plays_today + 1;
+      const totalWon = state.total_won + Math.max(0, win - BET);
+      const totalLost = state.total_lost + Math.max(0, BET - win);
+
+      await supabase.from("casino_state").update({
+        credits: newCredits,
+        plays_today: newPlays,
+        last_play_date: today,
+        total_won: totalWon,
+        total_lost: totalLost,
+        updated_at: new Date().toISOString(),
+      }).eq("user_id", userId);
+
+      return new Response(JSON.stringify({
+        success: true,
+        reels, win, combo, bet: BET,
+        credits: newCredits,
+        plays_today: newPlays,
+        max_plays: MAX_PLAYS_PER_DAY,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    return new Response(JSON.stringify({ success: false, error: "Action inconnue" }), {
+      status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ success: false, error: String(e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
