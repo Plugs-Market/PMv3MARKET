@@ -193,6 +193,42 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Mutual exclusion: cart cannot mix MEET-UP and ENVOIE POSTAL items
+      {
+        const incomingType = (selected_product_type
+          || productTypes.find((t: string) => t === "MEET-UP" || t === "ENVOIE POSTAL")
+          || productTypes[0]
+          || "");
+        if (incomingType === "MEET-UP" || incomingType === "ENVOIE POSTAL") {
+          const { data: currentCart } = await supabase
+            .from("cart_items")
+            .select("product_id, selected_product_type")
+            .eq("user_id", user.id);
+          if (currentCart && currentCart.length > 0) {
+            const otherIds = [...new Set(currentCart.map((c: any) => c.product_id))];
+            const { data: otherProducts } = await supabase
+              .from("products").select("id, product_type").in("id", otherIds);
+            const ptMap: Record<string, string> = {};
+            for (const p of otherProducts || []) ptMap[p.id] = p.product_type || "";
+            const opposite = incomingType === "MEET-UP" ? "ENVOIE POSTAL" : "MEET-UP";
+            const hasOpposite = currentCart.some((c: any) => {
+              const eff = c.selected_product_type
+                || (ptMap[c.product_id] || "").split(",").map((s: string) => s.trim()).filter(Boolean)[0]
+                || "";
+              return eff === opposite;
+            });
+            if (hasOpposite) {
+              return new Response(JSON.stringify({
+                success: false,
+                error: incomingType === "MEET-UP"
+                  ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter un produit MEET-UP."
+                  : "Votre panier contient déjà des produits MEET-UP. Videz-le pour ajouter un produit en envoi postal.",
+              }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+            }
+          }
+        }
+      }
+
       // Stock availability check (when tracking enabled)
       if (productCheck?.stock_tracking_enabled) {
         let groupIdForStock: string | null = null;
@@ -767,6 +803,101 @@ Deno.serve(async (req) => {
         new_balance: newBalance,
         payment_method: chosenMethod,
         coupon_id: appliedCoupon?.id || null,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // MEETUP CHECKOUT - Create an order with no payment for MEET-UP items, opens a CNI verification ticket
+    if (action === "meetup_checkout") {
+      const { data: cartItems, error: cartErr } = await supabase
+        .from("cart_items")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
+        .eq("user_id", user.id);
+      if (cartErr) throw cartErr;
+      if (!cartItems || cartItems.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Panier vide" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
+      const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
+      const productsMap: Record<string, any> = {};
+      for (const p of products || []) {
+        try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; }
+        catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
+      }
+
+      const itemEffectiveType = (i: any): string => {
+        if (i.selected_product_type) return i.selected_product_type;
+        const types = (productsMap[i.product_id]?.product_type || "").split(",").map((t: string) => t.trim()).filter(Boolean);
+        return types[0] || "";
+      };
+
+      const allMeetup = cartItems.every((i: any) => itemEffectiveType(i) === "MEET-UP");
+      if (!allMeetup) {
+        return new Response(JSON.stringify({ success: false, error: "Cette validation est réservée aux produits MEET-UP" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const total = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
+
+      const { data: order, error: orderErr } = await supabase
+        .from("orders")
+        .insert({ user_id: user.id, total, status: "en_attente", payment_method: "meetup" })
+        .select("id")
+        .single();
+      if (orderErr) throw orderErr;
+
+      const orderItems = await Promise.all(cartItems.map(async (item: any) => {
+        let variantLabel = item.variant_label;
+        if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
+        return {
+          order_id: order.id,
+          product_id: item.product_id,
+          product_name: productsMap[item.product_id]?.name || "Produit",
+          variant_label: variantLabel,
+          quantity: item.quantity,
+          price: item.price,
+        };
+      }));
+      const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
+      if (itemsErr) throw itemsErr;
+
+      // Create the support ticket immediately for CNI verification
+      const { data: ticket, error: ticketErr } = await supabase
+        .from("support_tickets")
+        .insert({ order_id: order.id, user_id: user.id })
+        .select("id")
+        .single();
+      if (ticketErr) throw ticketErr;
+
+      const systemMsg = `🤝 Commande MEET-UP — ${total.toFixed(2)}€\n\n⚠️ Vérification d'identité requise avant validation.\n\nMerci d'envoyer dans ce ticket :\n• 📸 Une photo de votre carte d'identité (recto), lisible et sans floutage\n• 🤳 Une photo de votre visage avec la CNI à côté\n\nUn administrateur examinera votre dossier puis fixera le rendez-vous.`;
+      const encrypted = await encryptAES(systemMsg);
+      await supabase.from("ticket_messages").insert({
+        ticket_id: ticket.id,
+        sender_id: user.id,
+        sender_type: "admin",
+        encrypted_content: encrypted,
+      });
+
+      // Clear cart
+      await supabase.from("cart_items").delete().eq("user_id", user.id);
+
+      notifyAdmin(
+        supabase,
+        "order_created",
+        { username: user.username, order_id: order.id, total: total.toFixed(2), items_count: cartItems.length },
+        { text: "🤝 MEET-UP — vérification CNI", url: `https://v2.plugs-market.fr/?admin=orders&order=${order.id}` },
+      );
+
+      return new Response(JSON.stringify({
+        success: true,
+        order_id: order.id,
+        ticket_id: ticket.id,
+        order_total: total,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

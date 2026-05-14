@@ -44,12 +44,19 @@ const TICKET_STATUS_MAP: Record<string, { label: string; color: string }> = {
 };
 
 
-const UserOrders = ({ onBack }: { onBack: () => void }) => {
+const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: () => void; initialTicketOrderId?: string | null; onTicketShown?: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
-  const [ticketOrderId, setTicketOrderId] = useState<string | null>(null);
+  const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
   const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+
+  useEffect(() => {
+    if (initialTicketOrderId) {
+      setTicketOrderId(initialTicketOrderId);
+      onTicketShown?.();
+    }
+  }, [initialTicketOrderId]);
 
   useEffect(() => {
     const fetchOrders = async () => {

@@ -97,6 +97,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     async (params: { product_id: string; variant_id?: string; variant_label?: string; price: number; selected_product_type?: string }) => {
+      // Client-side mutual exclusion (server enforces it too)
+      const incoming = params.selected_product_type;
+      if (incoming === "MEET-UP" || incoming === "ENVOIE POSTAL") {
+        const opposite = incoming === "MEET-UP" ? "ENVOIE POSTAL" : "MEET-UP";
+        const conflict = items.some((it) => {
+          const eff = it.selected_product_type || (it.product_type || "").split(",").map((s) => s.trim())[0];
+          return eff === opposite;
+        });
+        if (conflict) {
+          return {
+            success: false,
+            error: incoming === "MEET-UP"
+              ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter un MEET-UP."
+              : "Votre panier contient déjà des produits MEET-UP. Videz-le pour ajouter un envoi postal.",
+          };
+        }
+      }
+
       // Optimistic count update
       setCount((c) => c + 1);
 
@@ -112,7 +130,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       refreshCart();
       return { success: true };
     },
-    [refreshCart]
+    [refreshCart, items]
   );
 
   const removeFromCart = useCallback(

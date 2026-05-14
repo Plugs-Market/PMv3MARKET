@@ -17,30 +17,32 @@ interface ProfileSectionProps {
   onOpenAdmin?: () => void;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
+  initialTicketOrderId?: string | null;
+  onTicketShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown }: ProfileSectionProps) => {
+const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
-  const [showOrders, setShowOrders] = useState(initialShowOrders ?? false);
+  const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
 
   useEffect(() => {
-    if (initialShowOrders) {
+    if (initialShowOrders || initialTicketOrderId) {
       setShowOrders(true);
       onOrdersShown?.();
     }
-  }, [initialShowOrders]);
+  }, [initialShowOrders, initialTicketOrderId]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
   }
 
   if (showOrders && appUser) {
-    return <UserOrders onBack={() => setShowOrders(false)} />;
+    return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
   }
 
   if (showSettings && appUser) {

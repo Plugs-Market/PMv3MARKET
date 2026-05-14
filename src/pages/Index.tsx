@@ -21,6 +21,7 @@ const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
+  const initialTicketOrderId = searchParams.get("ticket");
   const { user, savePreferredMenu } = useAuth();
   const navigate = useNavigate();
   const { count: cartCount } = useCart();
@@ -31,6 +32,7 @@ const Index = () => {
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
+  const [openTicketOrderId, setOpenTicketOrderId] = useState<string | null>(initialTicketOrderId);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
@@ -54,7 +56,7 @@ const Index = () => {
 
   // Clear query params after reading them
   useEffect(() => {
-    if (searchParams.has("tab") || searchParams.has("orders")) {
+    if (searchParams.has("tab") || searchParams.has("orders") || searchParams.has("ticket")) {
       setSearchParams({}, { replace: true });
     }
   }, []);
@@ -279,6 +281,8 @@ const Index = () => {
             onOpenAdmin={() => setShowAdmin(true)}
             initialShowOrders={openOrders}
             onOrdersShown={() => setOpenOrders(false)}
+            initialTicketOrderId={openTicketOrderId}
+            onTicketShown={() => setOpenTicketOrderId(null)}
           />
         </div>
       )}
