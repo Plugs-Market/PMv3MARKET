@@ -27,6 +27,12 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [balance, setBalance] = useState(0);
   const [buyOpen, setBuyOpen] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [spins, setSpins] = useState<any[]>([]);
+  const [historyStats, setHistoryStats] = useState<any>(null);
+  const [hFilter, setHFilter] = useState<"all" | "wins" | "losses" | "neutral">("all");
+  const [hSort, setHSort] = useState<"recent" | "highest" | "lowest" | "biggest_win">("recent");
 
   const PACKS = [
     { id: "pack_10", plays: 10, price: 5 },
