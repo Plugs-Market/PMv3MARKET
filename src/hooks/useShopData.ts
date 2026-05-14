@@ -30,6 +30,7 @@ export interface DBProductVariant {
   group_id?: string | null;
   label: string;
   price: number;
+  promo_price?: number | null;
   sort_order: number;
 }
 
