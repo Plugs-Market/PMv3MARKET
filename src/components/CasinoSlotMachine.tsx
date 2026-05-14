@@ -235,18 +235,81 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       </div>
 
       {/* Payout table */}
-      <div className="p-4 rounded-xl bg-card card-neon-border">
-        <h3 className="font-display font-bold text-foreground mb-3">Tableau des gains</h3>
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="flex justify-between"><span>7️⃣ 7️⃣ 7️⃣</span><span className="text-yellow-400 font-bold">1000</span></div>
-          <div className="flex justify-between"><span>💎 💎 💎</span><span className="text-yellow-400 font-bold">500</span></div>
-          <div className="flex justify-between"><span>⭐ ⭐ ⭐</span><span className="text-primary font-bold">200</span></div>
-          <div className="flex justify-between"><span>🔔 🔔 🔔</span><span className="text-primary font-bold">100</span></div>
-          <div className="flex justify-between"><span>🍇 🍇 🍇</span><span>50</span></div>
-          <div className="flex justify-between"><span>🍋 🍋 🍋</span><span>30</span></div>
-          <div className="flex justify-between"><span>🍒 🍒 🍒</span><span>20</span></div>
-          <div className="flex justify-between col-span-2 pt-2 border-t border-border text-xs text-muted-foreground">
-            2 symboles identiques = gain réduit
+      <div className="relative p-5 rounded-2xl bg-gradient-to-br from-card via-background to-card card-neon-border overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.15),transparent_60%)] pointer-events-none" />
+        <div className="relative">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-display font-bold text-foreground flex items-center gap-2">
+              <Trophy size={18} className="text-yellow-400" />
+              Tableau des gains
+            </h3>
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">x{bet} mise</span>
+          </div>
+
+          {/* JACKPOT highlight */}
+          <div className="mb-3 p-3 rounded-xl bg-gradient-to-r from-yellow-500/20 via-yellow-400/10 to-yellow-500/20 border border-yellow-400/40 relative overflow-hidden">
+            <div className="absolute inset-0 bg-[linear-gradient(110deg,transparent_30%,hsl(48_100%_70%/0.2)_50%,transparent_70%)] animate-pulse" />
+            <div className="relative flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">7️⃣7️⃣7️⃣</span>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-yellow-400 font-bold">Méga Jackpot</p>
+                  <p className="text-xs text-muted-foreground">Le gain ultime</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="font-display text-2xl font-black text-yellow-400 drop-shadow-[0_0_8px_hsl(48_100%_60%)]">1 000</p>
+                <p className="text-[10px] text-yellow-400/80">jetons</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Brelans premium */}
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2 font-bold">3 symboles identiques</p>
+          <div className="space-y-1.5 mb-4">
+            {[
+              { s: "💎💎💎", v: 500, label: "Diamant", glow: "text-cyan-300", shadow: "drop-shadow-[0_0_6px_hsl(190_100%_60%)]" },
+              { s: "⭐⭐⭐", v: 200, label: "Étoile", glow: "text-primary", shadow: "" },
+              { s: "🔔🔔🔔", v: 100, label: "Cloche", glow: "text-primary", shadow: "" },
+              { s: "🍇🍇🍇", v: 50, label: "Raisin", glow: "text-foreground", shadow: "" },
+              { s: "🍋🍋🍋", v: 30, label: "Citron", glow: "text-foreground", shadow: "" },
+              { s: "🍒🍒🍒", v: 20, label: "Cerise", glow: "text-foreground", shadow: "" },
+            ].map((row) => (
+              <div key={row.s} className="flex items-center justify-between p-2 rounded-lg bg-background/40 hover:bg-background/70 transition border border-primary/10">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">{row.s}</span>
+                  <span className="text-xs text-muted-foreground">{row.label}</span>
+                </div>
+                <span className={`font-display font-bold ${row.glow} ${row.shadow}`}>+{row.v}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Paires */}
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2 font-bold">2 symboles identiques</p>
+          <div className="grid grid-cols-2 gap-1.5 text-xs">
+            {[
+              { s: "7️⃣7️⃣", v: 150 },
+              { s: "💎💎", v: 80 },
+              { s: "⭐⭐", v: 40 },
+              { s: "🔔🔔", v: 20 },
+              { s: "🍇🍇", v: 12 },
+              { s: "🍋🍋", v: 8 },
+              { s: "🍒🍒", v: 5 },
+            ].map((row) => (
+              <div key={row.s} className="flex items-center justify-between px-2 py-1.5 rounded-md bg-background/30 border border-border/50">
+                <span>{row.s}</span>
+                <span className="text-primary font-bold">+{row.v}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-center gap-2">
+            <Sparkles size={12} className="text-primary" />
+            <p className="text-[11px] text-muted-foreground text-center">
+              Plus de <span className="text-primary font-bold">53%</span> de chances de gagner à chaque spin
+            </p>
+            <Sparkles size={12} className="text-primary" />
           </div>
         </div>
       </div>
