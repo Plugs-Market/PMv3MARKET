@@ -12,8 +12,8 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const BET = 0; // Une partie ne coûte plus de jetons, juste 1 partie
-const DAILY_FREE_CREDITS = 0; // Plus de crédits de jeu — les gains s'accumulent séparément
+const BET = 0; // Une partie ne coûte plus de jetons — coûte 1 partie quotidienne
+const DAILY_BONUS_WINNINGS = 50; // Bonus quotidien crédité directement sur les jetons gagnés
 const MAX_PLAYS_PER_DAY = 10;
 
 const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
