@@ -1070,6 +1070,7 @@ export type Database = {
           label: string
           price: number
           product_id: string
+          promo_price: number | null
           sort_order: number
         }
         Insert: {
@@ -1079,6 +1080,7 @@ export type Database = {
           label: string
           price?: number
           product_id: string
+          promo_price?: number | null
           sort_order?: number
         }
         Update: {
@@ -1088,6 +1090,7 @@ export type Database = {
           label?: string
           price?: number
           product_id?: string
+          promo_price?: number | null
           sort_order?: number
         }
         Relationships: [
