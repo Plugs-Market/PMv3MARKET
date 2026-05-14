@@ -36,8 +36,11 @@ const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, se
   const [duration, setDuration] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Auto-jump to the first video assigned to the selected variant group
+  // Auto-jump only when the user actually changes the selected variant group
+  const lastGroupRef = useRef<string | null | undefined>(selectedGroupId);
   useEffect(() => {
+    if (lastGroupRef.current === selectedGroupId) return;
+    lastGroupRef.current = selectedGroupId;
     if (!selectedGroupId || !groupIds || groupIds.length === 0) return;
     const target = groupIds.findIndex((g) => g === selectedGroupId);
     if (target >= 0) setCurrentVideoIdx(target);
