@@ -204,6 +204,33 @@ const CartPage = () => {
 
   const checkoutDone = useRef(false);
 
+  const handleMeetupCheckout = async () => {
+    if (checkingOut || checkoutDone.current) return;
+    if (!user || items.length === 0) return;
+    setCheckingOut(true);
+    checkoutDone.current = true;
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await invokeWithRetry("cart-api", {
+        body: { action: "meetup_checkout", token },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        checkoutDone.current = false;
+        return;
+      }
+      toast.success("Ticket de vérification créé");
+      refreshCart();
+      navigate(`/?tab=contact&orders=1&ticket=${data.order_id}`, { replace: true });
+    } catch {
+      toast.error("Erreur de connexion");
+      checkoutDone.current = false;
+    } finally {
+      setCheckingOut(false);
+      setTimeout(() => { checkoutDone.current = false; }, 1000);
+    }
+  };
+
   const handleCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
     if (!user || items.length === 0 || !selectedPaymentMethod) return;
