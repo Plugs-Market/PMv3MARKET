@@ -21,40 +21,24 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.49.0",
     date: "2026-05-14",
-    title: "Produits en vedette : épinglage en tête de boutique",
+    title: "Mise en avant produits : prix promo par déclinaison & épinglage en tête de boutique",
     changes: [
-      "📌 Nouveau toggle « Épingler en tête de boutique » sous les déclinaisons dans l'éditeur produit",
-      "✨ Les produits épinglés remontent automatiquement en tête de la page d'accueil",
-      "🌈 Carte produit en vedette : bordure primaire, gradient cyan/violet, glow néon, badge « En vedette »",
-      "💫 Page produit : bandeau gradient + badge identique pour signaler la mise en avant",
-      "🗄️ Backend : ajout de la colonne `is_pinned` (boolean) sur `products` + tri serveur par épinglage",
-    ],
-    files: {
-      created: ["supabase/migrations/add_products_is_pinned.sql"],
-      modified: [
-        "src/components/AdminProductsSection.tsx",
-        "src/components/ProductCard.tsx",
-        "src/pages/ProductPage.tsx",
-        "src/hooks/useShopData.ts",
-        "src/data/changelogs.ts",
-        "supabase/functions/admin-shop/index.ts",
-      ],
-    },
-  },
-  {
-    version: "2.48.0",
-    date: "2026-05-14",
-    title: "Déclinaisons : prix promo & tableau d'édition repensé",
-    changes: [
-      "🏷️ Nouveau champ « Prix promo » optionnel par déclinaison — affiché à la place du prix normal (qui apparaît barré)",
+      "🏷️ Prix promo par déclinaison : nouveau champ optionnel « Promo » sur chaque variante de prix",
       "💸 Si aucun prix promo n'est renseigné, seul le prix normal s'affiche (comportement inchangé)",
       "📊 Tableau des déclinaisons admin redesigné : en-têtes de colonnes (Paramètre / Prix / Promo), grille alignée, inputs compacts, suppression visible",
-      "🎨 Le prix normal apparaît automatiquement barré dans l'admin lorsqu'un prix promo est défini, pour une lecture claire",
-      "🛒 Page produit & carte produit : prix promo mis en avant en couleur primaire, prix barré à côté pour montrer la réduction",
-      "🗄️ Backend : ajout de la colonne `promo_price` (numeric, nullable) sur `product_variants`",
+      "🎨 Dans l'admin, le prix normal apparaît automatiquement barré lorsqu'un prix promo est défini",
+      "🛒 Carte produit & page produit : prix promo mis en avant en couleur primaire, prix d'origine barré à côté pour souligner la réduction",
+      "📌 Nouveau toggle « Épingler en tête de boutique » sous les déclinaisons dans l'éditeur produit",
+      "✨ Les produits épinglés remontent automatiquement en tête de la page d'accueil (tri serveur par `is_pinned`)",
+      "🌈 Carte produit en vedette : bordure primaire, gradient cyan/violet, glow néon et badge « En vedette »",
+      "💫 Page produit : bandeau gradient + badge identique pour signaler la mise en avant en haut de l'écran",
+      "🗄️ Backend : ajout des colonnes `promo_price` (numeric, nullable) sur `product_variants` et `is_pinned` (boolean) sur `products`, propagées dans l'API admin-shop",
     ],
     files: {
-      created: ["supabase/migrations/add_variant_promo_price.sql"],
+      created: [
+        "supabase/migrations/add_variant_promo_price.sql",
+        "supabase/migrations/add_products_is_pinned.sql",
+      ],
       modified: [
         "src/components/AdminProductsSection.tsx",
         "src/components/ProductCard.tsx",
