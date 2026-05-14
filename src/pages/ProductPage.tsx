@@ -90,7 +90,9 @@ const ProductPage = () => {
 
   const hasVariants = hasGroups || ungroupedVariants.length > 0;
   const selectedVariant = selectedVariantIdx !== null ? activeVariants[selectedVariantIdx] || null : null;
-  const displayPrice = selectedVariant ? selectedVariant.price : product.price;
+  const effectivePrice = (v: { price: number; promo_price?: number | null } | null) =>
+    v ? (v.promo_price && v.promo_price > 0 ? v.promo_price : v.price) : product.price;
+  const displayPrice = effectivePrice(selectedVariant);
   const hasMultipleTypes = productTypes.length > 1;
   const effectiveType = hasMultipleTypes ? selectedType : productTypes[0] || null;
   const isVitrineOnly = productTypes.length > 0 && productTypes.every((t) => t === "VITRINE");
