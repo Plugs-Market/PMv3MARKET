@@ -71,6 +71,10 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
     return <AdminPaymentMethods onBack={goBackToHome} />;
   }
 
+  if (activeSection === "stocks") {
+    return <AdminStocks onBack={goBackToHome} />;
+  }
+
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
       {!isChildFullScreen && (
