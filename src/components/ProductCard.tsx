@@ -37,7 +37,11 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   return (
     <div
-      className={`relative card-neon-border rounded-xl bg-card animate-fade-in hover:neon-glow transition-shadow duration-300 h-full ${openTitles || openPrices ? "z-[100]" : "z-0"} ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
+      className={`relative rounded-xl bg-card animate-fade-in transition-all duration-300 h-full ${
+        product.is_pinned
+          ? "border-2 border-primary bg-gradient-to-br from-primary/15 via-card to-accent/10 shadow-[0_0_24px_-4px_hsl(var(--primary)/0.55)] hover:shadow-[0_0_32px_-2px_hsl(var(--primary)/0.75)]"
+          : "card-neon-border hover:neon-glow"
+      } ${openTitles || openPrices ? "z-[100]" : "z-0"} ${compact ? "flex flex-col" : "flex flex-row sm:flex-col"}`}
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <div
@@ -77,6 +81,12 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             </div>
           );
         })()}
+        {product.is_pinned && (
+          <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[9px] font-bold uppercase shadow-[0_0_12px_-2px_hsl(var(--primary)/0.8)]">
+            <Package size={10} className="fill-current" />
+            En vedette
+          </span>
+        )}
       </div>
       <div className="p-3 flex flex-col flex-1 min-w-0 gap-1.5">
         <h3

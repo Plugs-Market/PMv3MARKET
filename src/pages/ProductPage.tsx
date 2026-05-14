@@ -8,7 +8,7 @@ import BottomNav from "@/components/BottomNav";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
 import ProductImageCarousel from "@/components/ProductImageCarousel";
-import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye } from "lucide-react";
+import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Key, Wrench, RefreshCw, Eye, Star } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -183,7 +183,13 @@ const ProductPage = () => {
       )}
 
       {/* Details */}
-      <div className="px-4 py-5 space-y-4">
+      <div className={`px-4 py-5 space-y-4 ${product.is_pinned ? "bg-gradient-to-b from-primary/15 via-accent/5 to-transparent border-t-2 border-primary shadow-[inset_0_8px_24px_-12px_hsl(var(--primary)/0.6)]" : ""}`}>
+        {product.is_pinned && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[10px] font-bold uppercase shadow-[0_0_14px_-2px_hsl(var(--primary)/0.7)]">
+            <Star size={12} className="fill-current" />
+            Produit en vedette
+          </div>
+        )}
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">
             <h2 className="font-display text-xl font-bold text-foreground">

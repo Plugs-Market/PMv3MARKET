@@ -55,6 +55,7 @@ export interface DBProduct {
   subcategory_ids: string[];
   sort_order: number;
   product_type: string;
+  is_pinned: boolean;
   created_at: string;
   variants: DBProductVariant[];
   variant_groups: DBProductVariantGroup[];
@@ -130,6 +131,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     subcategory_ids: p.subcategory_ids || [],
     sort_order: p.sort_order,
     product_type: p.product_type || "MEET-UP",
+    is_pinned: !!p.is_pinned,
     created_at: p.created_at || "",
     variants: (p.variants || []).map((v: any) => ({
       id: v.id,

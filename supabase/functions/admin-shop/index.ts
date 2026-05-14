@@ -114,7 +114,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type").order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order").order("sort_order"),
@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
@@ -353,6 +353,7 @@ Deno.serve(async (req) => {
         image_group_ids: new Array(imgs.length).fill(""),
         video_group_ids: new Array(vids.length).fill(""),
         product_type: product_type || "MEET-UP",
+        is_pinned: !!is_pinned,
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
       if (error) throw error;
@@ -376,7 +377,7 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       let finalImgs: string[] | null = null;
@@ -399,6 +400,7 @@ Deno.serve(async (req) => {
         if (video_url === undefined) updates.video_url = vids[0] || null;
       }
       if (product_type !== undefined) updates.product_type = product_type;
+      if (is_pinned !== undefined) updates.is_pinned = !!is_pinned;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;

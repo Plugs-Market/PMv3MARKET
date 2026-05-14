@@ -1119,6 +1119,7 @@ export type Database = {
           image_group_ids: string[]
           image_url: string | null
           image_urls: string[]
+          is_pinned: boolean
           name: string
           price: number
           product_type: string
@@ -1136,6 +1137,7 @@ export type Database = {
           image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
+          is_pinned?: boolean
           name: string
           price?: number
           product_type?: string
@@ -1153,6 +1155,7 @@ export type Database = {
           image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
+          is_pinned?: boolean
           name?: string
           price?: number
           product_type?: string
