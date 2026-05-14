@@ -1,0 +1,1 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS stats_public boolean NOT NULL DEFAULT false;
