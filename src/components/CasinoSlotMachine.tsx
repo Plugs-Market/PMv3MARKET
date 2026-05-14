@@ -262,7 +262,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
               <Trophy size={18} className="text-yellow-400" />
               Tableau des gains
             </h3>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">x{bet} mise</span>
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">100% gain pur</span>
           </div>
 
           {/* JACKPOT highlight */}
