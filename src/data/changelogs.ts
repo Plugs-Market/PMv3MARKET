@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.54.0",
+    date: "2026-05-14",
+    title: "Refonte complète du listing « Mes Commandes » (profil utilisateur)",
+    changes: [
+      "🏷️ Titre de la commande basé sur le produit acheté (au lieu d'un ID anonyme), avec compteur d'articles supplémentaires (+N)",
+      "🔓 Décryptage automatique côté serveur des noms de produits et déclinaisons (AES-256-GCM) pour un affichage lisible dans la liste et le détail",
+      "🧹 Filtrage des lignes techniques (Livraison:, Coupon:, Rechargement) du titre — elles restent visibles dans le détail",
+      "🎨 Nouvelle carte ergonomique : barre d'accent colorée par statut, icône produit thumbnail, dot de statut, prix mis en avant en couleur primaire, date compacte",
+      "📊 Compteur global « X commande(s) » sous le titre de la page",
+      "🧾 Footer de carte enrichi : badge ticket (ouvert / fermé / résolu), badge méthode de paiement crypto (BTC/LTC/ETH) pour les commandes en attente, heure, et bouton Détails / Masquer avec chevron",
+      "✨ Animation d'ouverture (fade + slide), ombre néon sur la carte active, bordure primaire au survol",
+      "📦 Détail enrichi : liste des articles dans des tuiles secondaires (nom + déclinaison + ×qty + sous-total), total récapitulé, bouton « Reprendre le paiement » pour les commandes crypto en attente, bouton ticket contextuel (Voir / Ouvrir)",
+      "📱 100% responsive mobile-first (414px) avec touches actives (active:scale) et typographie hiérarchisée",
+    ],
+    files: {
+      modified: [
+        "src/components/UserOrders.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.52.0",
     date: "2026-05-14",
     title: "Statistiques de vente par produit (admin & affichage public)",
