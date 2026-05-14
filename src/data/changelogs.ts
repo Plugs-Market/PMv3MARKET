@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.49.0",
+    date: "2026-05-14",
+    title: "Produits en vedette : épinglage en tête de boutique",
+    changes: [
+      "📌 Nouveau toggle « Épingler en tête de boutique » sous les déclinaisons dans l'éditeur produit",
+      "✨ Les produits épinglés remontent automatiquement en tête de la page d'accueil",
+      "🌈 Carte produit en vedette : bordure primaire, gradient cyan/violet, glow néon, badge « En vedette »",
+      "💫 Page produit : bandeau gradient + badge identique pour signaler la mise en avant",
+      "🗄️ Backend : ajout de la colonne `is_pinned` (boolean) sur `products` + tri serveur par épinglage",
+    ],
+    files: {
+      created: ["supabase/migrations/add_products_is_pinned.sql"],
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/components/ProductCard.tsx",
+        "src/pages/ProductPage.tsx",
+        "src/hooks/useShopData.ts",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-shop/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.48.0",
     date: "2026-05-14",
     title: "Déclinaisons : prix promo & tableau d'édition repensé",
