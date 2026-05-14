@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, Coins, Gift, Sparkles, Trophy, Plus, Wallet } from "lucide-react";
+import { ArrowLeft, Coins, Gift, Sparkles, Trophy, Plus, Wallet, History, TrendingUp, TrendingDown, Filter } from "lucide-react";
 import { toast } from "sonner";
 
 interface CasinoSlotMachineProps {
@@ -27,6 +27,12 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [balance, setBalance] = useState(0);
   const [buyOpen, setBuyOpen] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [spins, setSpins] = useState<any[]>([]);
+  const [historyStats, setHistoryStats] = useState<any>(null);
+  const [hFilter, setHFilter] = useState<"all" | "wins" | "losses" | "neutral">("all");
+  const [hSort, setHSort] = useState<"recent" | "highest" | "lowest" | "biggest_win">("recent");
 
   const PACKS = [
     { id: "pack_10", plays: 10, price: 5 },
@@ -92,6 +98,20 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       } catch {}
     } else {
       toast.error(data?.error || "Erreur");
+    }
+  };
+
+  const loadHistory = async (filter: string, sort: string) => {
+    setHistoryLoading(true);
+    const { data, error } = await supabase.functions.invoke("casino-game", {
+      body: { action: "get_history", session_token: token(), filter, sort, limit: 100 },
+    });
+    setHistoryLoading(false);
+    if (!error && data?.success) {
+      setSpins(data.spins || []);
+      setHistoryStats(data.stats || null);
+    } else {
+      toast.error(data?.error || "Erreur historique");
     }
   };
 
@@ -314,7 +334,126 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </div>
       </div>
 
-      {/* Buy plays dialog */}
+      {/* History button */}
+      <button
+        onClick={() => { setHistoryOpen(true); loadHistory("all", "recent"); }}
+        className="w-full mt-4 p-3 rounded-xl bg-card card-neon-border hover:neon-glow transition flex items-center gap-3"
+      >
+        <History className="text-primary" size={20} />
+        <div className="flex-1 text-left">
+          <p className="font-semibold text-foreground text-sm">Historique des parties</p>
+          <p className="text-xs text-muted-foreground">Voir tes gains et pertes</p>
+        </div>
+      </button>
+
+      {/* History dialog */}
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="bg-card card-neon-border max-w-md max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="font-display neon-text flex items-center gap-2">
+              <History size={18} /> Historique
+            </DialogTitle>
+            <DialogDescription>Tes 100 dernières parties</DialogDescription>
+          </DialogHeader>
+
+          {historyStats && (
+            <div className="grid grid-cols-4 gap-1.5 mt-2">
+              <div className="p-2 rounded-lg bg-background/40 text-center">
+                <p className="text-[9px] uppercase text-muted-foreground">Spins</p>
+                <p className="text-sm font-bold text-foreground">{historyStats.total_spins}</p>
+              </div>
+              <div className="p-2 rounded-lg bg-green-500/10 text-center">
+                <p className="text-[9px] uppercase text-green-400">Gagné</p>
+                <p className="text-sm font-bold text-green-400">+{historyStats.total_won}</p>
+              </div>
+              <div className="p-2 rounded-lg bg-red-500/10 text-center">
+                <p className="text-[9px] uppercase text-red-400">Perdu</p>
+                <p className="text-sm font-bold text-red-400">-{historyStats.total_lost}</p>
+              </div>
+              <div className="p-2 rounded-lg bg-yellow-500/10 text-center">
+                <p className="text-[9px] uppercase text-yellow-400">Top win</p>
+                <p className="text-sm font-bold text-yellow-400">{historyStats.biggest_win}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Filters */}
+          <div className="flex flex-col gap-2 mt-3">
+            <div className="flex gap-1 overflow-x-auto">
+              {([
+                { v: "all", l: "Tous" },
+                { v: "wins", l: "Gains" },
+                { v: "losses", l: "Pertes" },
+                { v: "neutral", l: "Neutres" },
+              ] as const).map((f) => (
+                <button
+                  key={f.v}
+                  onClick={() => { setHFilter(f.v); loadHistory(f.v, hSort); }}
+                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap border transition ${
+                    hFilter === f.v
+                      ? "bg-primary/20 border-primary text-primary font-bold"
+                      : "border-border text-muted-foreground hover:border-primary/50"
+                  }`}
+                >{f.l}</button>
+              ))}
+            </div>
+            <div className="flex gap-1 overflow-x-auto">
+              {([
+                { v: "recent", l: "Récents" },
+                { v: "highest", l: "Net ↓" },
+                { v: "lowest", l: "Net ↑" },
+                { v: "biggest_win", l: "Gros gains" },
+              ] as const).map((s) => (
+                <button
+                  key={s.v}
+                  onClick={() => { setHSort(s.v); loadHistory(hFilter, s.v); }}
+                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap border transition ${
+                    hSort === s.v
+                      ? "bg-accent/20 border-accent text-accent-foreground font-bold"
+                      : "border-border text-muted-foreground hover:border-accent/50"
+                  }`}
+                >{s.l}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* List */}
+          <div className="flex-1 overflow-y-auto mt-3 space-y-1.5 pr-1">
+            {historyLoading ? (
+              <p className="text-center text-muted-foreground py-6 text-sm">Chargement...</p>
+            ) : spins.length === 0 ? (
+              <p className="text-center text-muted-foreground py-6 text-sm">Aucune partie</p>
+            ) : (
+              spins.map((s) => {
+                const win = s.net > 0;
+                const loss = s.net < 0;
+                return (
+                  <div key={s.id} className={`flex items-center justify-between p-2.5 rounded-lg border ${
+                    win ? "bg-green-500/5 border-green-500/30" : loss ? "bg-red-500/5 border-red-500/20" : "bg-background/40 border-border"
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base tracking-tight">{(s.reels || []).join("")}</span>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">
+                          {new Date(s.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">Mise {s.bet} · Gain {s.win}</p>
+                      </div>
+                    </div>
+                    <div className={`flex items-center gap-1 font-bold text-sm ${
+                      win ? "text-green-400" : loss ? "text-red-400" : "text-muted-foreground"
+                    }`}>
+                      {win ? <TrendingUp size={14} /> : loss ? <TrendingDown size={14} /> : null}
+                      {s.net > 0 ? `+${s.net}` : s.net}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={buyOpen} onOpenChange={setBuyOpen}>
         <DialogContent className="bg-card card-neon-border max-w-md">
           <DialogHeader>

@@ -238,6 +238,7 @@ Deno.serve(async (req) => {
       const newPlays = state.plays_today + 1;
       const totalWon = state.total_won + Math.max(0, win - BET);
       const totalLost = state.total_lost + Math.max(0, BET - win);
+      const net = win - BET;
 
       await supabase.from("casino_state").update({
         credits: newCredits,
@@ -248,12 +249,47 @@ Deno.serve(async (req) => {
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
 
+      await supabase.from("casino_spins").insert({
+        user_id: userId, bet: BET, win, net, combo, reels,
+      });
+
       return new Response(JSON.stringify({
         success: true,
         reels, win, combo, bet: BET,
         credits: newCredits,
         plays_today: newPlays,
         max_plays: maxPlays,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "get_history") {
+      const filter = typeof payload?.filter === "string" ? payload.filter : "all";
+      const sort = typeof payload?.sort === "string" ? payload.sort : "recent";
+      const limit = Math.min(Number(payload?.limit) || 100, 200);
+
+      let query = supabase.from("casino_spins").select("*").eq("user_id", userId);
+      if (filter === "wins") query = query.gt("net", 0);
+      else if (filter === "losses") query = query.lt("net", 0);
+      else if (filter === "neutral") query = query.eq("net", 0);
+
+      if (sort === "highest") query = query.order("net", { ascending: false });
+      else if (sort === "lowest") query = query.order("net", { ascending: true });
+      else if (sort === "biggest_win") query = query.order("win", { ascending: false });
+      else query = query.order("created_at", { ascending: false });
+
+      const { data: rows } = await query.limit(limit);
+
+      const { data: agg } = await supabase
+        .from("casino_spins").select("bet, win, net").eq("user_id", userId);
+      const totalSpins = agg?.length || 0;
+      const sumWon = (agg || []).reduce((a, r) => a + Math.max(0, r.net as number), 0);
+      const sumLost = (agg || []).reduce((a, r) => a + Math.max(0, -(r.net as number)), 0);
+      const biggestWin = (agg || []).reduce((m, r) => Math.max(m, r.win as number), 0);
+
+      return new Response(JSON.stringify({
+        success: true,
+        spins: rows || [],
+        stats: { total_spins: totalSpins, total_won: sumWon, total_lost: sumLost, biggest_win: biggestWin, net: sumWon - sumLost },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
