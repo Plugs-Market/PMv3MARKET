@@ -59,6 +59,56 @@ const CartPage = () => {
   const hasMeetupProducts = items.some((item) => effectiveType(item) === "MEET-UP");
   const isMeetupOnly = hasMeetupProducts && !hasPostalProducts;
 
+  // Telegram contact link matching MEET-UP cart categories
+  const [telegramLink, setTelegramLink] = useState<{ label: string; telegram_url: string } | null>(null);
+  useEffect(() => {
+    if (!isMeetupOnly) { setTelegramLink(null); return; }
+    const meetupCatIds = Array.from(new Set(
+      items
+        .filter((it) => effectiveType(it) === "MEET-UP")
+        .flatMap((it) => it.category_ids || [])
+    ));
+    if (meetupCatIds.length === 0) { setTelegramLink(null); return; }
+    (async () => {
+      const { data } = await supabase
+        .from("telegram_contact_links")
+        .select("label, telegram_url, category_ids")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      const match = (data || []).find((l: any) =>
+        Array.isArray(l.category_ids) && l.category_ids.some((cid: string) => meetupCatIds.includes(cid))
+      );
+      setTelegramLink(match ? { label: match.label, telegram_url: match.telegram_url } : null);
+    })();
+  }, [isMeetupOnly, items]);
+
+  const handleTelegramOrder = async () => {
+    if (!telegramLink) {
+      toast.error("Aucun contact Telegram configuré pour cette catégorie");
+      return;
+    }
+    const lines = items.map((it) => {
+      const variant = it.variant_label ? ` — ${it.variant_label}` : "";
+      return `• ${it.product_name}${variant} × ${it.quantity} (${(it.price * it.quantity).toFixed(2)} €)`;
+    });
+    const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
+    const message =
+      `🛒 Nouvelle commande MEET-UP\n` +
+      `👤 ${user?.username ?? ""}\n\n` +
+      `${lines.join("\n")}\n\n` +
+      `Total : ${totalSum.toFixed(2)} €`;
+
+    try { await navigator.clipboard.writeText(message); } catch {}
+
+    // Tente d'ouvrir avec ?text= (pris en charge par certains clients/bots) sinon ouvre le lien et le message est dans le presse-papiers
+    const sep = telegramLink.telegram_url.includes("?") ? "&" : "?";
+    const url = `${telegramLink.telegram_url}${sep}text=${encodeURIComponent(message)}`;
+
+    toast.success("Message copié — collez-le dans Telegram puis envoyez");
+    window.open(url, "_blank");
+  };
+
+
   useEffect(() => {
     if (!hasPostalProducts) {
       setShippingMethods([]);
