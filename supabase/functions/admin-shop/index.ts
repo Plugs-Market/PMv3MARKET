@@ -1358,6 +1358,22 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "set_variant_stock_deduction") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return errResponse("Non autorisé", 401);
+      const { variant_id, deduction } = body;
+      if (!variant_id || typeof variant_id !== "string") return errResponse("variant_id requis");
+      let value: number | null = null;
+      if (deduction !== null && deduction !== undefined && deduction !== "") {
+        const n = Number(deduction);
+        if (!isFinite(n) || n < 0) return errResponse("Déduction invalide");
+        value = n;
+      }
+      const { error } = await supabase.from("product_variants").update({ stock_deduction: value }).eq("id", variant_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     return errResponse("Action inconnue", 400);
   } catch (error) {
     console.error("Admin shop error:", error);
