@@ -19,6 +19,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.50.0",
+    date: "2026-05-14",
+    title: "Nouveau grade « Clients » + promotion automatique à la première commande payée",
+    changes: [
+      "👥 Nouveau grade secondaire « Clients » assignable manuellement depuis le panel admin (Liste utilisateurs > Modifier grade)",
+      "⚡ Promotion automatique : tout utilisateur de grade « membre » est promu « Clients » dès qu'une de ses commandes passe en statut payée ou livrée",
+      "🛡️ Les grades supérieurs (Admin, Demo Admin) ne sont jamais écrasés par la promotion auto",
+      "🗄️ Backend : déclencheur SQL `auto_promote_to_clients` sur la table `orders` (couvre paiements solde, crypto BTC/ETH/LTC et validation admin)",
+    ],
+    files: {
+      created: ["supabase/migrations/add_auto_promote_clients_trigger.sql"],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.49.0",
     date: "2026-05-14",
     title: "Mise en avant produits : prix promo par déclinaison & épinglage en tête de boutique",
