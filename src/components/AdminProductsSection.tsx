@@ -399,6 +399,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       video_url: form.video_urls[0] || null,
       product_type: form.product_type,
       is_pinned: form.is_pinned,
+      stats_public: form.stats_public,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
