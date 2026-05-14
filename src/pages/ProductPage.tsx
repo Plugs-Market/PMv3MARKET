@@ -79,6 +79,7 @@ const ProductPage = () => {
   }
 
   const videoUrls = product.video_urls?.length ? product.video_urls : (product.video_url ? [product.video_url] : []);
+  const imageUrls = product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []);
 
   const hasGroups = groupedVariants.length > 0;
 
