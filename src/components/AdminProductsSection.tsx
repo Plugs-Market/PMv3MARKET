@@ -43,6 +43,7 @@ interface ProductForm {
   subcategory_ids: string[];
   variants: VariantForm[];           // legacy ungrouped (rétrocompat)
   variant_groups: VariantGroupForm[]; // new grouped variants
+  is_pinned: boolean;
 }
 
 const emptyForm: ProductForm = {
@@ -59,6 +60,7 @@ const emptyForm: ProductForm = {
   subcategory_ids: [],
   variants: [],
   variant_groups: [],
+  is_pinned: false,
 };
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
