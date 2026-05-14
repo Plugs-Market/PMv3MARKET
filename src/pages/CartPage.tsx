@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check, Wallet, Bitcoin } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, Package, CreditCard, Loader2, Truck, FileText, Tag, X, Check, Wallet, Bitcoin, Send } from "lucide-react";
 import { toast } from "sonner";
 
 type CheckoutMethod = "balance" | PaymentMethodCode;
@@ -58,6 +58,56 @@ const CartPage = () => {
   const hasPostalProducts = items.some((item) => effectiveType(item) === "ENVOIE POSTAL");
   const hasMeetupProducts = items.some((item) => effectiveType(item) === "MEET-UP");
   const isMeetupOnly = hasMeetupProducts && !hasPostalProducts;
+
+  // Telegram contact link matching MEET-UP cart categories
+  const [telegramLink, setTelegramLink] = useState<{ label: string; telegram_url: string } | null>(null);
+  useEffect(() => {
+    if (!isMeetupOnly) { setTelegramLink(null); return; }
+    const meetupCatIds = Array.from(new Set(
+      items
+        .filter((it) => effectiveType(it) === "MEET-UP")
+        .flatMap((it) => it.category_ids || [])
+    ));
+    if (meetupCatIds.length === 0) { setTelegramLink(null); return; }
+    (async () => {
+      const { data } = await supabase
+        .from("telegram_contact_links")
+        .select("label, telegram_url, category_ids")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      const match = (data || []).find((l: any) =>
+        Array.isArray(l.category_ids) && l.category_ids.some((cid: string) => meetupCatIds.includes(cid))
+      );
+      setTelegramLink(match ? { label: match.label, telegram_url: match.telegram_url } : null);
+    })();
+  }, [isMeetupOnly, items]);
+
+  const handleTelegramOrder = async () => {
+    if (!telegramLink) {
+      toast.error("Aucun contact Telegram configuré pour cette catégorie");
+      return;
+    }
+    const lines = items.map((it) => {
+      const variant = it.variant_label ? ` — ${it.variant_label}` : "";
+      return `• ${it.product_name}${variant} × ${it.quantity} (${(it.price * it.quantity).toFixed(2)} €)`;
+    });
+    const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
+    const message =
+      `🛒 Nouvelle commande MEET-UP\n` +
+      `👤 ${user?.username ?? ""}\n\n` +
+      `${lines.join("\n")}\n\n` +
+      `Total : ${totalSum.toFixed(2)} €`;
+
+    try { await navigator.clipboard.writeText(message); } catch {}
+
+    // Tente d'ouvrir avec ?text= (pris en charge par certains clients/bots) sinon ouvre le lien et le message est dans le presse-papiers
+    const sep = telegramLink.telegram_url.includes("?") ? "&" : "?";
+    const url = `${telegramLink.telegram_url}${sep}text=${encodeURIComponent(message)}`;
+
+    toast.success("Message copié — collez-le dans Telegram puis envoyez");
+    window.open(url, "_blank");
+  };
+
 
   useEffect(() => {
     if (!hasPostalProducts) {
@@ -552,26 +602,40 @@ const CartPage = () => {
 
           {isMeetupOnly ? (
             <>
-              <div className="mt-4 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 space-y-2">
+              <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/30 space-y-2">
                 <div className="flex items-start gap-2">
-                  <FileText size={16} className="text-yellow-400 shrink-0 mt-0.5" />
+                  <Send size={16} className="text-primary shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-yellow-400">Vérification d'identité requise</p>
+                    <p className="text-sm font-semibold text-primary">Commande MEET-UP via Telegram</p>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                      Les produits MEET-UP ne sont pas payés depuis le panier. Validez pour ouvrir un ticket et envoyer votre CNI à un administrateur, qui fixera ensuite le rendez-vous.
+                      {telegramLink
+                        ? <>Vous allez être redirigé vers <span className="font-semibold text-foreground">{telegramLink.label}</span>. Le récapitulatif de commande sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer.</>
+                        : "Aucun contact Telegram n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous."}
                     </p>
                   </div>
                 </div>
               </div>
-              <Button
-                className="w-full gap-2 mt-2"
-                size="lg"
-                disabled={checkingOut}
-                onClick={handleMeetupCheckout}
-              >
-                {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
-                {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
-              </Button>
+              {telegramLink ? (
+                <Button
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                  onClick={handleTelegramOrder}
+                >
+                  <Send size={18} />
+                  COMMANDER VIA TELEGRAM
+                </Button>
+              ) : (
+                <Button
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                  variant="outline"
+                  disabled={checkingOut}
+                  onClick={handleMeetupCheckout}
+                >
+                  {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+                  {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
+                </Button>
+              )}
             </>
           ) : (
             <>
