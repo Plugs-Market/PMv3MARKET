@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.58.0",
+    date: "2026-05-14",
+    title: "Règles panier : MEET-UP en ticket de vérification & exclusion mutuelle avec ENVOI POSTAL",
+    changes: [
+      "🤝 Les produits MEET-UP ne passent plus par le tunnel de paiement classique : le panier affiche un bandeau « Vérification d'identité requise » et un bouton « Créer le ticket de vérification »",
+      "🎫 Nouvel endpoint `cart-api.meetup_checkout` : crée la commande (status `en_attente`, payment_method `meetup`), ouvre automatiquement un support ticket avec un message système demandant la photo CNI recto + selfie+CNI, vide le panier",
+      "🔁 Redirection automatique vers le ticket fraîchement créé via le paramètre `?ticket=<orderId>` propagé jusqu'à `UserOrders` qui ouvre directement `UserTicketChat`",
+      "🚫 Exclusion mutuelle MEET-UP / ENVOI POSTAL : impossible d'avoir les deux types dans le panier — vérifié côté client (`useCart.addToCart`) et appliqué côté serveur dans `cart-api.add_to_cart` avec message d'erreur explicite",
+      "💳 Les options de paiement (solde, BTC, LTC, ETH, PCS) restent affichées uniquement quand le panier contient des produits ENVOI POSTAL",
+    ],
+    files: {
+      modified: [
+        "src/hooks/useCart.tsx",
+        "src/pages/CartPage.tsx",
+        "src/pages/Index.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/components/UserOrders.tsx",
+        "supabase/functions/cart-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.57.0",
     date: "2026-05-14",
     title: "Système de stock complet : déduction variantes, statistiques détaillées & rupture côté visiteurs",
