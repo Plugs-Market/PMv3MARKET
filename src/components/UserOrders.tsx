@@ -29,19 +29,20 @@ interface Order {
   ticket: TicketInfo | null;
 }
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  en_attente: { label: "En attente", color: "bg-yellow-500/20 text-yellow-400" },
-  payee: { label: "Payée", color: "bg-blue-500/20 text-blue-400" },
-  livree: { label: "Livrée", color: "bg-green-500/20 text-green-400" },
-  annulee: { label: "Annulée", color: "bg-destructive/20 text-destructive" },
-  completed: { label: "Complétée", color: "bg-primary/20 text-primary" },
+const STATUS_MAP: Record<string, { label: string; color: string; accent: string; dot: string }> = {
+  en_attente: { label: "En attente", color: "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30", accent: "from-yellow-500/60 to-yellow-500/0", dot: "bg-yellow-400" },
+  payee: { label: "Payée", color: "bg-blue-500/15 text-blue-400 border border-blue-500/30", accent: "from-blue-500/60 to-blue-500/0", dot: "bg-blue-400" },
+  livree: { label: "Livrée", color: "bg-green-500/15 text-green-400 border border-green-500/30", accent: "from-green-500/60 to-green-500/0", dot: "bg-green-400" },
+  annulee: { label: "Annulée", color: "bg-destructive/15 text-destructive border border-destructive/30", accent: "from-destructive/60 to-destructive/0", dot: "bg-destructive" },
+  completed: { label: "Complétée", color: "bg-primary/15 text-primary border border-primary/30", accent: "from-primary/60 to-primary/0", dot: "bg-primary" },
 };
 
 const TICKET_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
-  closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
-  resolved: { label: "Résolu", color: "bg-green-500/20 text-green-400" },
+  open: { label: "Ouvert", color: "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30" },
+  closed: { label: "Fermé", color: "bg-muted/40 text-muted-foreground border border-border" },
+  resolved: { label: "Résolu", color: "bg-green-500/15 text-green-400 border border-green-500/30" },
 };
+
 
 const UserOrders = ({ onBack }: { onBack: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
