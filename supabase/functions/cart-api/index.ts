@@ -428,10 +428,57 @@ Deno.serve(async (req) => {
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
       if (productIds.length > 0) {
-        const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
+        const { data: products } = await supabase.from("products").select("id, name, product_type, stock_tracking_enabled").in("id", productIds);
         for (const p of products || []) {
-          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; }
-          catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
+          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type, stock_tracking_enabled: !!p.stock_tracking_enabled }; }
+          catch { productsMap[p.id] = { name: p.name, product_type: p.product_type, stock_tracking_enabled: !!p.stock_tracking_enabled }; }
+        }
+      }
+
+      // Stock availability check for tracked products
+      {
+        const trackedIds = productIds.filter((id: string) => productsMap[id]?.stock_tracking_enabled);
+        if (trackedIds.length > 0) {
+          const variantIds = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
+          const variantInfo: Record<string, { group_id: string | null; stock_deduction: number }> = {};
+          if (variantIds.length > 0) {
+            const { data: vs } = await supabase
+              .from("product_variants")
+              .select("id, group_id, stock_deduction")
+              .in("id", variantIds);
+            for (const v of vs || []) {
+              const d = v.stock_deduction != null ? Number(v.stock_deduction) : 1;
+              variantInfo[v.id] = { group_id: v.group_id || null, stock_deduction: isFinite(d) && d >= 0 ? d : 1 };
+            }
+          }
+          const { data: allStocks } = await supabase
+            .from("product_stocks")
+            .select("product_id, variant_group_id, quantity")
+            .in("product_id", trackedIds);
+          const stockKey = (pid: string, gid: string | null) => `${pid}|${gid || "_none_"}`;
+          const stockAvail: Record<string, number> = {};
+          for (const s of allStocks || []) {
+            const k = stockKey(s.product_id, s.variant_group_id || null);
+            stockAvail[k] = (stockAvail[k] || 0) + Number(s.quantity || 0);
+          }
+          // Aggregate requested per (product, group)
+          const requested: Record<string, number> = {};
+          for (const it of cartItems) {
+            if (!productsMap[it.product_id]?.stock_tracking_enabled) continue;
+            const info = it.variant_id ? variantInfo[it.variant_id] : null;
+            const gid = info?.group_id || null;
+            const ded = info?.stock_deduction ?? 1;
+            const k = stockKey(it.product_id, gid);
+            requested[k] = (requested[k] || 0) + Number(it.quantity || 0) * ded;
+          }
+          for (const k of Object.keys(requested)) {
+            if (requested[k] > (stockAvail[k] || 0)) {
+              const pname = productsMap[k.split("|")[0]]?.name || "un produit";
+              return new Response(JSON.stringify({ success: false, error: `Stock insuffisant pour ${pname}` }), {
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              });
+            }
+          }
         }
       }
 
