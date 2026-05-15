@@ -552,7 +552,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 mt-2">
-            {PACKS.map((p) => {
+            {packs.map((p) => {
               const insufficient = balance < p.price;
               return (
                 <button
