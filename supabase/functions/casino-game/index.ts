@@ -295,7 +295,11 @@ Deno.serve(async (req) => {
       }
 
       const reels = [spinReel(), spinReel(), spinReel()];
-      const { win, combo } = computeWin(reels);
+      const raw = computeWin(reels);
+      // Plafonne le gain par la caisse globale (≤ 50% des revenus encaissés)
+      const { pool: poolSpin, allowed } = await getPool();
+      const win = Math.min(raw.win, allowed);
+      const combo = win === 0 && raw.win > 0 ? "none" : raw.combo;
       const newWinnings = (state.winnings || 0) + win;
       const newPlays = state.plays_today + 1;
       const totalWon = state.total_won + win;
@@ -308,6 +312,13 @@ Deno.serve(async (req) => {
         total_won: totalWon,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
+
+      if (win > 0) {
+        await supabase.from("casino_pool").update({
+          total_distributed_tokens: Number(poolSpin.total_distributed_tokens) + win,
+          updated_at: new Date().toISOString(),
+        }).eq("id", 1);
+      }
 
       await supabase.from("casino_spins").insert({
         user_id: userId, bet: BET, win, net, combo, reels,
