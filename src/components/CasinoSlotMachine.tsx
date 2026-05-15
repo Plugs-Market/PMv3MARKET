@@ -40,12 +40,11 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [hFilter, setHFilter] = useState<"all" | "wins" | "losses" | "neutral">("all");
   const [hSort, setHSort] = useState<"recent" | "highest" | "lowest" | "biggest_win">("recent");
   const [autoSpin, setAutoSpin] = useState(false);
-
-  const PACKS = [
+  const [packs, setPacks] = useState<{ id: string; plays: number; price: number }[]>([
     { id: "pack_10", plays: 10, price: 5 },
     { id: "pack_50", plays: 50, price: 10 },
     { id: "pack_250", plays: 250, price: 20 },
-  ];
+  ]);
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
 
