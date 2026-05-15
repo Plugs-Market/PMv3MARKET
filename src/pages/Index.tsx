@@ -118,13 +118,70 @@ const Index = () => {
   }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
 
   const PAGE_SIZE = 12;
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const SCROLL_KEY = "index_scroll_state";
+  const restoredRef = useRef(false);
+  const savedStateRef = useRef<{ scrollY: number; visibleCount: number } | null>(null);
+
+  // Read saved state once on mount (before first render of products)
+  if (savedStateRef.current === null && !restoredRef.current) {
+    try {
+      const raw = sessionStorage.getItem(SCROLL_KEY);
+      if (raw) savedStateRef.current = JSON.parse(raw);
+    } catch {}
+  }
+
+  const [visibleCount, setVisibleCount] = useState(
+    savedStateRef.current?.visibleCount && savedStateRef.current.visibleCount > PAGE_SIZE
+      ? savedStateRef.current.visibleCount
+      : PAGE_SIZE,
+  );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset pagination when filters/search change
+  // Reset pagination when filters/search change (skip the very first render to allow restore)
+  const filtersInitRef = useRef(true);
   useEffect(() => {
+    if (filtersInitRef.current) {
+      filtersInitRef.current = false;
+      return;
+    }
     setVisibleCount(PAGE_SIZE);
   }, [effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
+
+  // Restore scroll position once products are rendered
+  useEffect(() => {
+    if (restoredRef.current) return;
+    if (loading) return;
+    if (activeTab !== "menu") return;
+    const saved = savedStateRef.current;
+    if (!saved) return;
+    if (filteredProducts.length === 0) return;
+    restoredRef.current = true;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: saved.scrollY, left: 0, behavior: "auto" });
+        sessionStorage.removeItem(SCROLL_KEY);
+      });
+    });
+  }, [loading, filteredProducts.length, activeTab]);
+
+  // Save scroll position + visibleCount before leaving to a product page
+  useEffect(() => {
+    const saveState = () => {
+      try {
+        sessionStorage.setItem(
+          SCROLL_KEY,
+          JSON.stringify({ scrollY: window.scrollY, visibleCount }),
+        );
+      } catch {}
+    };
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const link = target?.closest('a[href^="/product/"], [data-product-link]');
+      if (link) saveState();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [visibleCount]);
 
   const visibleProducts = useMemo(
     () => filteredProducts.slice(0, visibleCount),
