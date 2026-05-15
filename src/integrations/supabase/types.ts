@@ -155,6 +155,30 @@ export type Database = {
         }
         Relationships: []
       }
+      casino_pool: {
+        Row: {
+          id: number
+          payout_ratio: number
+          total_distributed_tokens: number
+          total_revenue_tokens: number
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          payout_ratio?: number
+          total_distributed_tokens?: number
+          total_revenue_tokens?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          payout_ratio?: number
+          total_distributed_tokens?: number
+          total_revenue_tokens?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       casino_spins: {
         Row: {
           bet: number
