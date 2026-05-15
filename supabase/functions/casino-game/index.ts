@@ -205,6 +205,10 @@ Deno.serve(async (req) => {
         balance_eur: newBalance, updated_at: new Date().toISOString(),
       }).eq("id", userId);
 
+      await supabase.from("casino_conversions").insert({
+        user_id: userId, tokens_converted: tokens, eur_credited: eurAmount,
+      });
+
       return new Response(JSON.stringify({
         success: true,
         winnings: newWinnings,
