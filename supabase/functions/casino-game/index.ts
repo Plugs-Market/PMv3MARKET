@@ -231,9 +231,14 @@ Deno.serve(async (req) => {
         });
       }
       const newBalance = Number((balance - pack.price_eur).toFixed(2));
-      const newExtra = (state.extra_plays_today || 0) + pack.plays;
-      // Reset du compteur de parties jouées : le joueur retrouve 0/X
-      const resetPlays = 0;
+      // Les parties achetées s'ajoutent UNIQUEMENT aux parties restantes (pas cumulatif avec ancien extra)
+      // remaining_after = remaining_before + pack.plays
+      // => new_max = plays_today + remaining_before + pack.plays
+      // => extra = new_max - MAX_PLAYS_PER_DAY
+      const playsToday = state.plays_today || 0;
+      const remainingBefore = Math.max(0, maxPlays - playsToday);
+      const newMax = playsToday + remainingBefore + pack.plays;
+      const newExtra = newMax - MAX_PLAYS_PER_DAY;
 
       await supabase.from("app_users").update({
         balance_eur: newBalance, updated_at: new Date().toISOString(),
@@ -241,17 +246,16 @@ Deno.serve(async (req) => {
       await supabase.from("casino_state").update({
         extra_plays_today: newExtra,
         last_purchase_date: today,
-        plays_today: resetPlays,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
 
       return new Response(JSON.stringify({
         success: true,
         plays_added: pack.plays,
-        plays_today: resetPlays,
+        plays_today: playsToday,
         price_eur: pack.price_eur,
         balance_eur: newBalance,
-        max_plays: MAX_PLAYS_PER_DAY + newExtra,
+        max_plays: newMax,
         extra_plays_today: newExtra,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
