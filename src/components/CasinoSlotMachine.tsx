@@ -382,9 +382,9 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2 font-bold">3 symboles identiques</p>
           <div className="space-y-1.5 mb-4">
             {[
-              { s: "💎💎💎", v: 500, label: "Diamant", glow: "text-cyan-300", shadow: "drop-shadow-[0_0_6px_hsl(190_100%_60%)]" },
-              { s: "⭐⭐⭐", v: 200, label: "Étoile", glow: "text-primary", shadow: "" },
-              { s: "🔔🔔🔔", v: 100, label: "Cloche", glow: "text-primary", shadow: "" },
+              { s: "💎💎💎", v: 1500, label: "Diamant", glow: "text-cyan-300", shadow: "drop-shadow-[0_0_6px_hsl(190_100%_60%)]" },
+              { s: "⭐⭐⭐", v: 1000, label: "Étoile", glow: "text-primary", shadow: "" },
+              { s: "🔔🔔🔔", v: 250, label: "Cloche", glow: "text-primary", shadow: "" },
               { s: "🍇🍇🍇", v: 50, label: "Raisin", glow: "text-foreground", shadow: "" },
               { s: "🍋🍋🍋", v: 30, label: "Citron", glow: "text-foreground", shadow: "" },
               { s: "🍒🍒🍒", v: 20, label: "Cerise", glow: "text-foreground", shadow: "" },
