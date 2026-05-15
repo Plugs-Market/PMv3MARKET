@@ -52,6 +52,79 @@ async function decrypt(b64: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
+// Decrypts the "iv:ciphertext" base64 format used for product names/descriptions.
+async function decryptAES(encrypted: string): Promise<string> {
+  if (!encrypted || !encrypted.includes(":")) return encrypted || "";
+  try {
+    const [ivB64, ctB64] = encrypted.split(":");
+    const key = await getKey();
+    const iv = Uint8Array.from(atob(ivB64), (c) => c.charCodeAt(0));
+    const ct = Uint8Array.from(atob(ctB64), (c) => c.charCodeAt(0));
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return encrypted;
+  }
+}
+
+const REVIEW_PAGE_SIZE = 8;
+
+async function tgFetch(tgBase: string, method: string, body: any): Promise<any> {
+  try {
+    const r = await fetch(`${tgBase}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return await r.json().catch(() => null);
+  } catch (e) {
+    console.error(`tgFetch ${method} failed:`, e);
+    return null;
+  }
+}
+
+async function loadReviewableProducts(supabase: any): Promise<Array<{ id: string; name: string }>> {
+  const { data } = await supabase
+    .from("products")
+    .select("id, name, sort_order, created_at")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (!data) return [];
+  const out: Array<{ id: string; name: string }> = [];
+  for (const p of data) {
+    out.push({ id: p.id, name: await decryptAES(p.name || "") || "Produit" });
+  }
+  return out;
+}
+
+function buildProductPickerMarkup(products: Array<{ id: string; name: string }>, page: number): any {
+  const totalPages = Math.max(1, Math.ceil(products.length / REVIEW_PAGE_SIZE));
+  const safePage = Math.max(0, Math.min(page, totalPages - 1));
+  const start = safePage * REVIEW_PAGE_SIZE;
+  const slice = products.slice(start, start + REVIEW_PAGE_SIZE);
+  const rows: any[][] = slice.map((p) => [{
+    text: p.name.length > 60 ? p.name.slice(0, 57) + "…" : p.name,
+    callback_data: `review_pick:${p.id}`,
+  }]);
+  const nav: any[] = [];
+  if (safePage > 0) nav.push({ text: "◀️ Préc.", callback_data: `review_page:${safePage - 1}` });
+  nav.push({ text: `${safePage + 1}/${totalPages}`, callback_data: "review_noop" });
+  if (safePage < totalPages - 1) nav.push({ text: "Suiv. ▶️", callback_data: `review_page:${safePage + 1}` });
+  rows.push(nav);
+  rows.push([{ text: "✖️ Annuler", callback_data: "review_cancel" }]);
+  return { inline_keyboard: rows };
+}
+
+function buildRatingMarkup(): any {
+  return {
+    inline_keyboard: [
+      [1, 2, 3, 4, 5].map((n) => ({ text: "⭐".repeat(n), callback_data: `review_rate:${n}` })),
+      [{ text: "↩️ Changer de produit", callback_data: "review_back_product" }, { text: "✖️ Annuler", callback_data: "review_cancel" }],
+    ],
+  };
+}
+
 // Resolve which bot token to use for the current incoming update.
 // We use the X-Telegram-Bot-Api-Secret-Token header that Telegram adds when
 // the webhook was registered with a `secret_token`. The backup bot is
