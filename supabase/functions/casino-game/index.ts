@@ -179,17 +179,31 @@ Deno.serve(async (req) => {
         });
       }
       const eurAmount = Number((tokens / TOKENS_PER_EUR).toFixed(2));
+      const newWinnings = currentWinnings - tokens;
+
+      // Atomic claim gate: only deduct winnings if the row still has at least
+      // `tokens` available. Concurrent calls cannot double-spend the same balance.
+      const { data: claimedConv } = await supabase.from("casino_state").update({
+        winnings: newWinnings, updated_at: new Date().toISOString(),
+      })
+        .eq("user_id", userId)
+        .gte("winnings", tokens)
+        .eq("winnings", currentWinnings)
+        .select("user_id");
+
+      if (!claimedConv || claimedConv.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Conversion concurrente, réessayez" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Re-read current balance to avoid stale-read overwrite race.
       const { data: appUser } = await supabase
         .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
       const newBalance = Number((Number(appUser?.balance_eur ?? 0) + eurAmount).toFixed(2));
-      const newWinnings = currentWinnings - tokens;
-
       await supabase.from("app_users").update({
         balance_eur: newBalance, updated_at: new Date().toISOString(),
       }).eq("id", userId);
-      await supabase.from("casino_state").update({
-        winnings: newWinnings, updated_at: new Date().toISOString(),
-      }).eq("user_id", userId);
 
       return new Response(JSON.stringify({
         success: true,
