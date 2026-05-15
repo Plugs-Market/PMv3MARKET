@@ -20,16 +20,23 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-// AES-GCM key (same derivation as product-reviews / admin-shop):
+// AES-GCM key for telegram-related encrypted fields (truncated/padded utf8)
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+// Separate AES-GCM key for product fields (matches admin-shop / product-reviews):
 // supports 64-char hex (raw bytes) OR arbitrary string (SHA-256 derived).
 function _hexToBytes(hex: string): Uint8Array {
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
   return bytes;
 }
-let _cachedKey: CryptoKey | null = null;
-async function getKey(): Promise<CryptoKey> {
-  if (_cachedKey) return _cachedKey;
+let _cachedProductKey: CryptoKey | null = null;
+async function getProductKey(): Promise<CryptoKey> {
+  if (_cachedProductKey) return _cachedProductKey;
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
   let keyBytes: Uint8Array;
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
@@ -38,8 +45,8 @@ async function getKey(): Promise<CryptoKey> {
     const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
     keyBytes = new Uint8Array(hashBuffer);
   }
-  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
-  return _cachedKey;
+  _cachedProductKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  return _cachedProductKey;
 }
 
 async function encrypt(text: string): Promise<string> {
