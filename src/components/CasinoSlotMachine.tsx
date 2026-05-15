@@ -372,7 +372,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
                 </div>
               </div>
               <div className="text-right">
-                <p className="font-display text-2xl font-black text-yellow-400 drop-shadow-[0_0_8px_hsl(48_100%_60%)]">10 000</p>
+                <p className="font-display text-2xl font-black text-yellow-400 drop-shadow-[0_0_8px_hsl(48_100%_60%)]">50 000</p>
                 <p className="text-[10px] text-yellow-400/80">jetons</p>
               </div>
             </div>
