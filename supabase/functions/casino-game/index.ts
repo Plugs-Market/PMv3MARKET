@@ -16,7 +16,7 @@ const BET = 0; // Une partie ne coûte plus de jetons — coûte 1 partie quotid
 const DAILY_BONUS_WINNINGS = 50; // Bonus quotidien crédité directement sur les jetons gagnés
 const MAX_PLAYS_PER_DAY = 10;
 const TOKENS_PER_EUR = 250; // 250 jetons = 1€
-const MIN_CONVERT_TOKENS = 250;
+const MIN_CONVERT_TOKENS = 1250;
 
 const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
   pack_10: { plays: 10, price_eur: 5 },
