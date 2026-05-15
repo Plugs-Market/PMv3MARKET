@@ -2027,6 +2027,39 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_review_sessions: {
+        Row: {
+          chat_id: number
+          expires_at: string
+          message_id: number | null
+          page: number
+          product_id: string | null
+          rating: number | null
+          step: string
+          updated_at: string
+        }
+        Insert: {
+          chat_id: number
+          expires_at?: string
+          message_id?: number | null
+          page?: number
+          product_id?: string | null
+          rating?: number | null
+          step?: string
+          updated_at?: string
+        }
+        Update: {
+          chat_id?: number
+          expires_at?: string
+          message_id?: number | null
+          page?: number
+          product_id?: string | null
+          rating?: number | null
+          step?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_subscription_validations: {
         Row: {
           chat_id: number

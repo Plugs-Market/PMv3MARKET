@@ -52,6 +52,79 @@ async function decrypt(b64: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
+// Decrypts the "iv:ciphertext" base64 format used for product names/descriptions.
+async function decryptAES(encrypted: string): Promise<string> {
+  if (!encrypted || !encrypted.includes(":")) return encrypted || "";
+  try {
+    const [ivB64, ctB64] = encrypted.split(":");
+    const key = await getKey();
+    const iv = Uint8Array.from(atob(ivB64), (c) => c.charCodeAt(0));
+    const ct = Uint8Array.from(atob(ctB64), (c) => c.charCodeAt(0));
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return encrypted;
+  }
+}
+
+const REVIEW_PAGE_SIZE = 8;
+
+async function tgFetch(tgBase: string, method: string, body: any): Promise<any> {
+  try {
+    const r = await fetch(`${tgBase}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return await r.json().catch(() => null);
+  } catch (e) {
+    console.error(`tgFetch ${method} failed:`, e);
+    return null;
+  }
+}
+
+async function loadReviewableProducts(supabase: any): Promise<Array<{ id: string; name: string }>> {
+  const { data } = await supabase
+    .from("products")
+    .select("id, name, sort_order, created_at")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (!data) return [];
+  const out: Array<{ id: string; name: string }> = [];
+  for (const p of data) {
+    out.push({ id: p.id, name: await decryptAES(p.name || "") || "Produit" });
+  }
+  return out;
+}
+
+function buildProductPickerMarkup(products: Array<{ id: string; name: string }>, page: number): any {
+  const totalPages = Math.max(1, Math.ceil(products.length / REVIEW_PAGE_SIZE));
+  const safePage = Math.max(0, Math.min(page, totalPages - 1));
+  const start = safePage * REVIEW_PAGE_SIZE;
+  const slice = products.slice(start, start + REVIEW_PAGE_SIZE);
+  const rows: any[][] = slice.map((p) => [{
+    text: p.name.length > 60 ? p.name.slice(0, 57) + "…" : p.name,
+    callback_data: `review_pick:${p.id}`,
+  }]);
+  const nav: any[] = [];
+  if (safePage > 0) nav.push({ text: "◀️ Préc.", callback_data: `review_page:${safePage - 1}` });
+  nav.push({ text: `${safePage + 1}/${totalPages}`, callback_data: "review_noop" });
+  if (safePage < totalPages - 1) nav.push({ text: "Suiv. ▶️", callback_data: `review_page:${safePage + 1}` });
+  rows.push(nav);
+  rows.push([{ text: "✖️ Annuler", callback_data: "review_cancel" }]);
+  return { inline_keyboard: rows };
+}
+
+function buildRatingMarkup(): any {
+  return {
+    inline_keyboard: [
+      [1, 2, 3, 4, 5].map((n) => ({ text: "⭐".repeat(n), callback_data: `review_rate:${n}` })),
+      [{ text: "↩️ Changer de produit", callback_data: "review_back_product" }, { text: "✖️ Annuler", callback_data: "review_cancel" }],
+    ],
+  };
+}
+
 // Resolve which bot token to use for the current incoming update.
 // We use the X-Telegram-Bot-Api-Secret-Token header that Telegram adds when
 // the webhook was registered with a `secret_token`. The backup bot is
@@ -763,6 +836,98 @@ Deno.serve(async (req) => {
               }),
             });
           }
+        } else if (data === "review_start" || data === "review_back_product" || data.startsWith("review_page:")) {
+          const page = data.startsWith("review_page:") ? Math.max(0, parseInt(data.split(":")[1] || "0", 10)) : 0;
+          const products = await loadReviewableProducts(supabaseCb);
+          if (products.length === 0) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Aucun produit disponible.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          const markup = buildProductPickerMarkup(products, page);
+          // Edit existing message if possible, else send new
+          const editRes = await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: "📝 <b>Déposer un avis</b>\n\nSélectionnez le produit concerné :",
+            parse_mode: "HTML",
+            reply_markup: markup,
+          });
+          let msgId = cq.message.message_id;
+          if (!editRes?.ok) {
+            const sent = await tgFetch(tgB, "sendMessage", {
+              chat_id: cbChatId,
+              text: "📝 <b>Déposer un avis</b>\n\nSélectionnez le produit concerné :",
+              parse_mode: "HTML",
+              reply_markup: markup,
+            });
+            msgId = sent?.result?.message_id || msgId;
+          }
+          await supabaseCb.from("telegram_review_sessions").upsert({
+            chat_id: cbChatId,
+            step: "select_product",
+            product_id: null,
+            rating: null,
+            page,
+            message_id: msgId,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "chat_id" });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data.startsWith("review_pick:")) {
+          const productId = data.split(":")[1];
+          const { data: prod } = await supabaseCb.from("products").select("id, name").eq("id", productId).maybeSingle();
+          if (!prod) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Produit introuvable.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          const productName = await decryptAES(prod.name || "");
+          await supabaseCb.from("telegram_review_sessions").upsert({
+            chat_id: cbChatId,
+            step: "select_rating",
+            product_id: productId,
+            rating: null,
+            message_id: cq.message.message_id,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "chat_id" });
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: `📝 <b>Déposer un avis</b>\n\nProduit : <b>${productName}</b>\n\nQuelle note donnez-vous ?`,
+            parse_mode: "HTML",
+            reply_markup: buildRatingMarkup(),
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data.startsWith("review_rate:")) {
+          const rating = Math.max(1, Math.min(5, parseInt(data.split(":")[1] || "0", 10)));
+          const { data: sess } = await supabaseCb.from("telegram_review_sessions").select("product_id").eq("chat_id", cbChatId).maybeSingle();
+          if (!sess?.product_id) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Session expirée.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          await supabaseCb.from("telegram_review_sessions").update({
+            step: "enter_comment",
+            rating,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }).eq("chat_id", cbChatId);
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: `📝 <b>Déposer un avis</b>\n\nNote : ${"⭐".repeat(rating)}\n\n✍️ Envoyez maintenant votre commentaire en réponse à ce message (ou tapez <code>/skip</code> pour publier sans commentaire, <code>/cancel</code> pour annuler).`,
+            parse_mode: "HTML",
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data === "review_cancel") {
+          await supabaseCb.from("telegram_review_sessions").delete().eq("chat_id", cbChatId);
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: "✖️ Dépôt d'avis annulé.",
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data === "review_noop") {
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
         } else {
           await fetch(`${tgB}/answerCallbackQuery`, {
             method: "POST",
@@ -972,6 +1137,58 @@ Deno.serve(async (req) => {
     const captchaAllowedForBot = isBackup ? (welcome?.backup_captcha_enabled ?? true) : true;
     const welcomeAllowedForBot = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
     const captchaEnabled = (welcome?.captcha_enabled || false) && captchaAllowedForBot;
+
+    // Handle review-comment input (active session waiting for text)
+    if (text.trim() && !text.startsWith("/start")) {
+      const { data: rsess } = await supabase
+        .from("telegram_review_sessions")
+        .select("step, product_id, rating, expires_at")
+        .eq("chat_id", chatId)
+        .maybeSingle();
+      if (rsess && rsess.step === "enter_comment" && rsess.product_id && rsess.rating) {
+        if (new Date(rsess.expires_at) < new Date()) {
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: "⏰ Session expirée. Relancez le bouton « Avis »." });
+          return new Response("OK", { status: 200 });
+        }
+        const cmd = text.trim().toLowerCase();
+        if (cmd === "/cancel") {
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: "✖️ Dépôt d'avis annulé." });
+          return new Response("OK", { status: 200 });
+        }
+        const comment = cmd === "/skip" ? "" : text.trim().slice(0, 1000);
+        const { data: appUser } = await supabase
+          .from("app_users").select("id").eq("telegram_id", chatId).maybeSingle();
+        if (!appUser) {
+          await tgFetch(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: "❌ Vous devez d'abord lier votre compte PLUGS MARKET à votre Telegram pour publier un avis.\n\nOuvrez l'app, puis renseignez votre identifiant Telegram dans votre profil.",
+            parse_mode: "HTML",
+          });
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          return new Response("OK", { status: 200 });
+        }
+        const { error: insErr } = await supabase.from("product_reviews").insert({
+          product_id: rsess.product_id,
+          user_id: appUser.id,
+          rating: rsess.rating,
+          comment,
+          is_anonymous: false,
+        });
+        await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+        if (insErr) {
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: `❌ Échec de la publication : ${insErr.message}` });
+        } else {
+          await tgFetch(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: `✅ <b>Avis publié !</b>\n\nMerci pour votre retour ${"⭐".repeat(rsess.rating)}`,
+            parse_mode: "HTML",
+          });
+        }
+        return new Response("OK", { status: 200 });
+      }
+    }
 
     // Handle /start command
     if (text.startsWith("/start")) {
@@ -1389,16 +1606,20 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
 
   let reply_markup: any = undefined;
   if (buttons.length > 0) {
-    const valid = buttons.filter((b) => b.text && b.url);
+    const valid = buttons.filter((b) => b.text && (b.type === "review" || b.url));
     if (valid.length > 0) {
       // Group by row (backward-compat: missing row => unique row per button)
       const rowsMap = new Map<number, any[]>();
       valid.forEach((b, i) => {
         const r = typeof b.row === "number" ? b.row : i;
-        const resolvedUrl = replaceUrlSlugs(b.url);
-        const cell = b.type === "miniapp"
-          ? { text: b.text, web_app: { url: resolvedUrl } }
-          : { text: b.text, url: resolvedUrl };
+        let cell: any;
+        if (b.type === "review") {
+          cell = { text: b.text, callback_data: "review_start" };
+        } else if (b.type === "miniapp") {
+          cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
+        } else {
+          cell = { text: b.text, url: replaceUrlSlugs(b.url) };
+        }
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });

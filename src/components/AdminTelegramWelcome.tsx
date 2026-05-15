@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3 } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,7 +13,7 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp";
+  type: "link" | "miniapp" | "review";
   row: number;
 }
 
@@ -179,7 +179,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : "link",
+        type: b.type === "miniapp" ? "miniapp" : b.type === "review" ? "review" : "link",
         row: typeof b.row === "number" ? b.row : i,
       })),
       captcha_enabled: welcome.captcha_enabled || false,
@@ -247,7 +247,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const handleSave = async () => {
     setSaving(true);
     try {
-      const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
+      const filteredButtons = config.buttons.filter((b) => b.text.trim() && (b.type === "review" || b.url.trim()));
 
       if (imageFile || subImageFile) {
         const formData = new FormData();
@@ -657,19 +657,26 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="grid grid-cols-[1fr_auto] gap-2">
                     <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
                     <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                      <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-[130px] text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                        <SelectItem value="review"><span className="flex items-center gap-1"><Star size={12} /> Avis</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <Input
-                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                    value={btn.url}
-                    onChange={(e) => updateButton(index, "url", e.target.value)}
-                    className="text-xs"
-                  />
+                  {btn.type === "review" ? (
+                    <p className="text-[10px] text-muted-foreground italic px-1">
+                      Ce bouton lance la conversation de dépôt d'avis directement dans le bot (choix produit → note → commentaire). Aucune URL nécessaire.
+                    </p>
+                  ) : (
+                    <Input
+                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                      value={btn.url}
+                      onChange={(e) => updateButton(index, "url", e.target.value)}
+                      className="text-xs"
+                    />
+                  )}
                 </div>
               );
             })}
@@ -713,7 +720,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
                           <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                            {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "review" ? <Star size={12} /> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
                         ))}

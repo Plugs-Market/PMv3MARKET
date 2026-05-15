@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.65.0",
+    date: "2026-05-15",
+    title: "Bot Telegram : dépôt d'avis sans quitter le chat",
+    changes: [
+      "⭐ Nouveau type de bouton « Avis » dans le message de bienvenue Telegram",
+      "💬 Conversation guidée dans le bot : choix produit (paginé) → note 1-5 → commentaire",
+      "📝 L'avis est publié automatiquement sur la fiche produit de l'app (compte lié via telegram_id)",
+      "⏱️ Sessions auto-expirées 15 min, /skip pour publier sans commentaire, /cancel pour annuler",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/telegram_review_sessions.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.64.2",
     date: "2026-05-15",
     title: "Vignettes produits : hiérarchie des badges revue",
