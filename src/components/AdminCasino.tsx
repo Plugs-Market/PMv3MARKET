@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -73,14 +73,16 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
 
   const filteredUsers = useMemo(() => {
     let list = usersList;
-    if (usersTab === "spenders") list = list.filter((u) => u.eur_spent > 0);
-    if (usersTab === "withdrawers") list = list.filter((u) => u.eur_withdrawn > 0);
+    const spent = (u: any) => u.eur_spent + (u.eur_spent_estimated || 0);
+    const withdrawn = (u: any) => u.eur_withdrawn + (u.eur_withdrawn_estimated || 0);
+    if (usersTab === "spenders") list = list.filter((u) => spent(u) > 0);
+    if (usersTab === "withdrawers") list = list.filter((u) => withdrawn(u) > 0);
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter((u) => u.username.toLowerCase().includes(q));
     }
-    if (usersTab === "withdrawers") return [...list].sort((a, b) => b.eur_withdrawn - a.eur_withdrawn);
-    if (usersTab === "spenders") return [...list].sort((a, b) => b.eur_spent - a.eur_spent);
+    if (usersTab === "withdrawers") return [...list].sort((a, b) => withdrawn(b) - withdrawn(a));
+    if (usersTab === "spenders") return [...list].sort((a, b) => spent(b) - spent(a));
     return [...list].sort((a, b) => b.spins_count - a.spins_count);
   }, [usersList, usersTab, search]);
 
@@ -349,42 +351,49 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
               </div>
             )}
           </div>
-          <ScrollArea className="flex-1 px-4 pb-4">
+          <div className="flex-1 overflow-y-auto px-4 pb-4 min-h-0">
             {usersLoading ? (
               <p className="text-center text-xs text-muted-foreground py-8">Chargement...</p>
             ) : filteredUsers.length === 0 ? (
               <p className="text-center text-xs text-muted-foreground py-8">Aucun joueur</p>
             ) : (
               <div className="space-y-1.5">
-                {filteredUsers.map((u) => (
-                  <button key={u.user_id} onClick={() => setSelectedUser(u)}
-                    className="w-full text-left p-2.5 rounded-lg bg-background/40 border border-border/50 hover:border-primary/50 transition-colors">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-semibold truncate">{u.username}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">{u.grade}</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                      <div className="flex items-center gap-1">
-                        <ArrowDownToLine size={10} className="text-emerald-400" />
-                        <span className="text-muted-foreground">Dépensé:</span>
-                        <span className="font-medium tabular-nums">{u.eur_spent.toFixed(2)}€</span>
+                {filteredUsers.map((u) => {
+                  const spent = u.eur_spent + (u.eur_spent_estimated || 0);
+                  const withdrawn = u.eur_withdrawn + (u.eur_withdrawn_estimated || 0);
+                  return (
+                    <button key={u.user_id} onClick={() => setSelectedUser(u)}
+                      className="w-full text-left p-2.5 rounded-lg bg-background/40 border border-border/50 hover:border-primary/50 transition-colors">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-sm font-semibold truncate">{u.username}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">{u.grade}</span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <ArrowUpFromLine size={10} className="text-amber-400" />
-                        <span className="text-muted-foreground">Retiré:</span>
-                        <span className="font-medium tabular-nums">{u.eur_withdrawn.toFixed(2)}€</span>
+                      <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                        <div className="flex items-center gap-1">
+                          <ArrowDownToLine size={10} className="text-emerald-400" />
+                          <span className="text-muted-foreground">Dép:</span>
+                          <span className="font-medium tabular-nums">{spent.toFixed(2)}€{u.eur_spent_estimated > 0 && <span className="text-amber-400">*</span>}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <ArrowUpFromLine size={10} className="text-amber-400" />
+                          <span className="text-muted-foreground">Ret:</span>
+                          <span className="font-medium tabular-nums">{withdrawn.toFixed(2)}€{u.eur_withdrawn_estimated > 0 && <span className="text-amber-400">*</span>}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Dices size={10} className="text-primary" />
+                          <span className="text-muted-foreground">Spins:</span>
+                          <span className="font-medium tabular-nums">{u.spins_count}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Dices size={10} className="text-primary" />
-                        <span className="text-muted-foreground">Spins:</span>
-                        <span className="font-medium tabular-nums">{u.spins_count}</span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
+                <p className="text-[10px] text-muted-foreground text-center pt-2">
+                  <span className="text-amber-400">*</span> estimation pour les achats/retraits antérieurs au journal détaillé
+                </p>
               </div>
             )}
-          </ScrollArea>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -411,20 +420,30 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
                   <ArrowDownToLine size={12} /> Achats de parties
                 </h4>
                 <div className="grid grid-cols-3 gap-2 text-xs">
-                  <Stat label="Achats" value={selectedUser.purchases_count.toString()} />
-                  <Stat label="€ dépensés" value={`${selectedUser.eur_spent.toFixed(2)} €`} highlight />
+                  <Stat label="Achats loggés" value={selectedUser.purchases_count.toString()} />
+                  <Stat label="€ dépensés" value={`${(selectedUser.eur_spent + (selectedUser.eur_spent_estimated || 0)).toFixed(2)} €`} highlight />
                   <Stat label="Parties achetées" value={selectedUser.plays_bought.toString()} />
                 </div>
+                {selectedUser.eur_spent_estimated > 0 && (
+                  <p className="text-[10px] text-amber-400 mt-1.5">
+                    Inclut ~{selectedUser.eur_spent_estimated.toFixed(2)} € estimés (achats antérieurs au journal détaillé)
+                  </p>
+                )}
               </div>
               <div className="border-t border-border pt-3">
                 <h4 className="text-[11px] font-bold text-amber-400 mb-2 flex items-center gap-1">
                   <ArrowUpFromLine size={12} /> Retraits de gains
                 </h4>
                 <div className="grid grid-cols-3 gap-2 text-xs">
-                  <Stat label="Retraits" value={selectedUser.conversions_count.toString()} />
-                  <Stat label="Jetons retirés" value={selectedUser.tokens_withdrawn.toLocaleString()} />
-                  <Stat label="€ crédités" value={`${selectedUser.eur_withdrawn.toFixed(2)} €`} highlight />
+                  <Stat label="Retraits loggés" value={selectedUser.conversions_count.toString()} />
+                  <Stat label="Jetons retirés" value={(selectedUser.tokens_withdrawn + (selectedUser.tokens_withdrawn_estimated || 0)).toLocaleString()} />
+                  <Stat label="€ crédités" value={`${(selectedUser.eur_withdrawn + (selectedUser.eur_withdrawn_estimated || 0)).toFixed(2)} €`} highlight />
                 </div>
+                {selectedUser.eur_withdrawn_estimated > 0 && (
+                  <p className="text-[10px] text-amber-400 mt-1.5">
+                    Inclut ~{selectedUser.eur_withdrawn_estimated.toFixed(2)} € reconstitués depuis l'écart total_won − jetons restants
+                  </p>
+                )}
               </div>
               <div className="border-t border-border pt-3">
                 <h4 className="text-[11px] font-bold text-primary mb-2 flex items-center gap-1">
@@ -440,11 +459,18 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
                   <Stat label="Net (gain - mise)" value={`${selectedUser.total_net >= 0 ? "+" : ""}${selectedUser.total_net.toLocaleString()} jetons`} highlight />
                 </div>
               </div>
-              <div className="text-[10px] text-muted-foreground text-center pt-1">
-                Bilan maison: <span className={selectedUser.eur_spent - selectedUser.eur_withdrawn >= 0 ? "text-emerald-400" : "text-rose-400"}>
-                  {(selectedUser.eur_spent - selectedUser.eur_withdrawn).toFixed(2)} €
-                </span>
-              </div>
+              {(() => {
+                const spent = selectedUser.eur_spent + (selectedUser.eur_spent_estimated || 0);
+                const withdrawn = selectedUser.eur_withdrawn + (selectedUser.eur_withdrawn_estimated || 0);
+                const balance = spent - withdrawn;
+                return (
+                  <div className="text-[10px] text-muted-foreground text-center pt-1">
+                    Bilan maison: <span className={balance >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                      {balance.toFixed(2)} €
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </DialogContent>

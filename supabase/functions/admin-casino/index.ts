@@ -175,12 +175,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_users") {
-      const [{ data: states }, { data: spins }, { data: purchases }, { data: convs }] = await Promise.all([
+      const [{ data: states }, { data: spins }, { data: purchases }, { data: convs }, { data: cfgRow }, { data: poolRow }] = await Promise.all([
         supabase.from("casino_state").select("user_id, credits, winnings, total_won, total_lost, plays_today, updated_at"),
         supabase.from("casino_spins").select("user_id, bet, win, net"),
         supabase.from("casino_purchases").select("user_id, price_eur, plays, tokens_added"),
         supabase.from("casino_conversions").select("user_id, tokens_converted, eur_credited"),
+        supabase.from("casino_config").select("max_plays_per_day, tokens_per_eur").eq("id", 1).maybeSingle(),
+        supabase.from("casino_pool").select("total_revenue_tokens").eq("id", 1).maybeSingle(),
       ]);
+
+      const maxFree = Number(cfgRow?.max_plays_per_day ?? 10);
+      const tokensPerEur = Number(cfgRow?.tokens_per_eur ?? 250);
+      const poolRevenueTokens = Number(poolRow?.total_revenue_tokens ?? 0);
 
       const userIds = Array.from(new Set([
         ...(states || []).map((s: any) => s.user_id),
@@ -203,6 +209,8 @@ Deno.serve(async (req) => {
           spins_count: 0, total_bet: 0, total_win: 0, total_net: 0,
           purchases_count: 0, eur_spent: 0, plays_bought: 0, tokens_purchased: 0,
           conversions_count: 0, tokens_withdrawn: 0, eur_withdrawn: 0,
+          eur_spent_estimated: 0, eur_withdrawn_estimated: 0,
+          has_legacy_estimate: false,
           last_activity: null as string | null,
         });
       }
@@ -226,10 +234,44 @@ Deno.serve(async (req) => {
         a.conversions_count++; a.tokens_withdrawn += Number(c.tokens_converted); a.eur_withdrawn += Number(c.eur_credited);
       }
 
-      const list = Array.from(agg.values()).sort((a, b) => b.eur_spent - a.eur_spent);
+      // Estimation héritée (avant journalisation détaillée)
+      // Retraits exacts: tokens_converted = total_won - winnings_restantes - tokens_withdrawn_déjà_loggués
+      const list = Array.from(agg.values());
+      let totalPaidSpins = 0;
+      for (const u of list) {
+        const paid = Math.max(0, u.spins_count - maxFree);
+        totalPaidSpins += paid;
+      }
+      for (const u of list) {
+        // Conversions: si pas d'historique loggé, estimer depuis casino_state
+        const tokensImpliedConverted = Math.max(0, u.total_won - u.winnings - u.tokens_withdrawn);
+        if (tokensImpliedConverted > 0 && tokensPerEur > 0) {
+          u.eur_withdrawn_estimated = Number((tokensImpliedConverted / tokensPerEur).toFixed(2));
+          u.tokens_withdrawn_estimated = tokensImpliedConverted;
+          u.has_legacy_estimate = true;
+        }
+        // Achats: répartir poolRevenueTokens (hors achats déjà loggés) au prorata des spins payants
+        if (totalPaidSpins > 0 && tokensPerEur > 0) {
+          const loggedTokens = list.reduce((s, x) => s + x.tokens_purchased, 0);
+          const legacyTokens = Math.max(0, poolRevenueTokens - loggedTokens);
+          if (legacyTokens > 0) {
+            const paid = Math.max(0, u.spins_count - maxFree);
+            const share = paid / totalPaidSpins;
+            const userTokens = Math.round(legacyTokens * share);
+            if (userTokens > 0) {
+              u.eur_spent_estimated = Number((userTokens / tokensPerEur).toFixed(2));
+              u.has_legacy_estimate = true;
+            }
+          }
+        }
+      }
+
+      list.sort((a, b) => (b.eur_spent + b.eur_spent_estimated) - (a.eur_spent + a.eur_spent_estimated));
       const totals = list.reduce((acc, u) => {
-        acc.eur_spent += u.eur_spent; acc.eur_withdrawn += u.eur_withdrawn;
-        acc.spins_count += u.spins_count; acc.purchases_count += u.purchases_count;
+        acc.eur_spent += u.eur_spent + u.eur_spent_estimated;
+        acc.eur_withdrawn += u.eur_withdrawn + u.eur_withdrawn_estimated;
+        acc.spins_count += u.spins_count;
+        acc.purchases_count += u.purchases_count;
         acc.conversions_count += u.conversions_count;
         return acc;
       }, { eur_spent: 0, eur_withdrawn: 0, spins_count: 0, purchases_count: 0, conversions_count: 0 });
