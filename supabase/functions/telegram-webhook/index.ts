@@ -1358,9 +1358,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const rowsMap = new Map<number, any[]>();
       valid.forEach((b, i) => {
         const r = typeof b.row === "number" ? b.row : i;
+        const resolvedUrl = replaceUrlSlugs(b.url);
         const cell = b.type === "miniapp"
-          ? { text: b.text, web_app: { url: b.url } }
-          : { text: b.text, url: b.url };
+          ? { text: b.text, web_app: { url: resolvedUrl } }
+          : { text: b.text, url: resolvedUrl };
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });
