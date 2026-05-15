@@ -13,12 +13,14 @@ async function sha256(value: string): Promise<string> {
 }
 
 const BET = 0; // Une partie ne coûte plus de jetons — coûte 1 partie quotidienne
-const DAILY_BONUS_WINNINGS = 50; // Bonus quotidien crédité directement sur les jetons gagnés
-const MAX_PLAYS_PER_DAY = 10;
-const TOKENS_PER_EUR = 250; // 250 jetons = 1€
-const MIN_CONVERT_TOKENS = 1250;
 
-const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
+// Valeurs par défaut (utilisées si la table casino_config est indisponible)
+const DEFAULT_DAILY_BONUS_WINNINGS = 50;
+const DEFAULT_MAX_PLAYS_PER_DAY = 10;
+const DEFAULT_TOKENS_PER_EUR = 250;
+const DEFAULT_MIN_CONVERT_TOKENS = 1250;
+
+const DEFAULT_PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
   pack_10: { plays: 10, price_eur: 5 },
   pack_50: { plays: 50, price_eur: 10 },
   pack_250: { plays: 250, price_eur: 20 },
@@ -35,25 +37,11 @@ const SYMBOLS = [
   { s: "7️⃣", w: 1 },
 ];
 
-// Payouts for 3-of-a-kind
-const PAYOUTS_3: Record<string, number> = {
-  "🍒": 20,
-  "🍋": 30,
-  "🍇": 50,
-  "🔔": 250,
-  "⭐": 1000,
-  "💎": 10000,
-  "7️⃣": 50000,
+const DEFAULT_PAYOUTS_3: Record<string, number> = {
+  "🍒": 20, "🍋": 30, "🍇": 50, "🔔": 250, "⭐": 1000, "💎": 10000, "7️⃣": 50000,
 };
-// Payouts for 2-of-a-kind (any 2 matching among 3)
-const PAYOUTS_2: Record<string, number> = {
-  "🍒": 5,
-  "🍋": 8,
-  "🍇": 12,
-  "🔔": 20,
-  "⭐": 40,
-  "💎": 80,
-  "7️⃣": 150,
+const DEFAULT_PAYOUTS_2: Record<string, number> = {
+  "🍒": 5, "🍋": 8, "🍇": 12, "🔔": 20, "⭐": 40, "💎": 80, "7️⃣": 150,
 };
 
 function spinReel(): string {
