@@ -232,13 +232,20 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
           {stats && (
             <Card className="p-4 card-neon-border bg-card/60">
               <h3 className="text-sm font-display font-bold text-primary mb-3 flex items-center gap-2">
-                <UsersIcon size={16} /> Activité
+                <UsersIcon size={16} /> Activité joueurs
               </h3>
-              <div className="grid grid-cols-3 gap-3 text-xs">
-                <Stat label="Joueurs" value={stats.total_users.toString()} />
-                <Stat label="Spins totaux" value={stats.total_spins.toLocaleString()} />
-                <Stat label="Gains récents" value={`${stats.recent_won_tokens.toLocaleString()}`} />
+              <div className="grid grid-cols-3 gap-2">
+                <ClickStat label="Joueurs" value={stats.total_users.toString()} icon={<UsersIcon size={14} />} onClick={() => openUsersDialog("all")} />
+                <ClickStat label="Acheteurs" value={(usersTotals?.purchases_count ?? "—").toString()} icon={<ArrowDownToLine size={14} className="text-emerald-400" />} onClick={() => openUsersDialog("spenders")} sub={usersTotals ? `${usersTotals.eur_spent.toFixed(2)} €` : undefined} />
+                <ClickStat label="Retraits" value={(usersTotals?.conversions_count ?? "—").toString()} icon={<ArrowUpFromLine size={14} className="text-amber-400" />} onClick={() => openUsersDialog("withdrawers")} sub={usersTotals ? `${usersTotals.eur_withdrawn.toFixed(2)} €` : undefined} />
               </div>
+              <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                <Stat label="Spins totaux" value={stats.total_spins.toLocaleString()} />
+                <Stat label="Gains récents" value={`${stats.recent_won_tokens.toLocaleString()} jetons`} />
+              </div>
+              <Button variant="outline" size="sm" className="w-full mt-3 gap-2 h-8 text-xs" onClick={() => openUsersDialog("all")}>
+                <Eye size={12} /> Voir tous les joueurs
+              </Button>
             </Card>
           )}
 
