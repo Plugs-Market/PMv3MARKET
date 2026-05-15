@@ -1175,7 +1175,12 @@ export type Database = {
           is_anonymous: boolean
           product_id: string
           rating: number
-          user_id: string
+          source: string
+          status: string
+          telegram_chat_id: number | null
+          telegram_first_name: string | null
+          telegram_username: string | null
+          user_id: string | null
         }
         Insert: {
           comment?: string
@@ -1184,7 +1189,12 @@ export type Database = {
           is_anonymous?: boolean
           product_id: string
           rating: number
-          user_id: string
+          source?: string
+          status?: string
+          telegram_chat_id?: number | null
+          telegram_first_name?: string | null
+          telegram_username?: string | null
+          user_id?: string | null
         }
         Update: {
           comment?: string
@@ -1193,7 +1203,12 @@ export type Database = {
           is_anonymous?: boolean
           product_id?: string
           rating?: number
-          user_id?: string
+          source?: string
+          status?: string
+          telegram_chat_id?: number | null
+          telegram_first_name?: string | null
+          telegram_username?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }

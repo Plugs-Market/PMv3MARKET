@@ -79,7 +79,8 @@ Deno.serve(async (req) => {
     if (action === "get_all_reviews") {
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
+        .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(50);
 
@@ -100,25 +101,34 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Fetch usernames
-      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous).map((r: any) => r.user_id))];
+      // Fetch usernames (only for app-source non-anonymous reviews with user_id)
+      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous && r.user_id).map((r: any) => r.user_id))];
       let usernameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
         if (users) for (const u of users) usernameMap[u.id] = u.username;
       }
 
-      const formatted = reviews.map((r: any) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        is_anonymous: r.is_anonymous,
-        username: r.is_anonymous ? null : (usernameMap[r.user_id] || "Utilisateur"),
-        created_at: r.created_at,
-        product_id: r.product_id,
-        product_name: productMap[r.product_id]?.name || "Produit",
-        product_image: productMap[r.product_id]?.image_url || null,
-      }));
+      const formatted = reviews.map((r: any) => {
+        let username: string | null = null;
+        if (r.is_anonymous) username = null;
+        else if (r.source === "telegram") {
+          const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
+          username = `${tg} (Telegram)`;
+        } else username = usernameMap[r.user_id] || "Utilisateur";
+        return {
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          is_anonymous: r.is_anonymous,
+          username,
+          source: r.source,
+          created_at: r.created_at,
+          product_id: r.product_id,
+          product_name: productMap[r.product_id]?.name || "Produit",
+          product_image: productMap[r.product_id]?.image_url || null,
+        };
+      });
 
       return json({ success: true, reviews: formatted });
     }
@@ -129,13 +139,14 @@ Deno.serve(async (req) => {
 
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
         .eq("product_id", product_id)
+        .eq("status", "approved")
         .order("created_at", { ascending: false });
 
       if (error) return json({ error: error.message }, 500);
 
-      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous).map((r: any) => r.user_id))];
+      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous && r.user_id).map((r: any) => r.user_id))];
       let usernameMap: Record<string, string> = {};
 
       if (userIds.length > 0) {
@@ -150,15 +161,24 @@ Deno.serve(async (req) => {
         }
       }
 
-      const formatted = reviews.map((r: any) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        is_anonymous: r.is_anonymous,
-        username: r.is_anonymous ? null : (usernameMap[r.user_id] || "Utilisateur"),
-        created_at: r.created_at,
-        user_id: r.user_id,
-      }));
+      const formatted = reviews.map((r: any) => {
+        let username: string | null = null;
+        if (r.is_anonymous) username = null;
+        else if (r.source === "telegram") {
+          const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
+          username = `${tg} (Telegram)`;
+        } else username = usernameMap[r.user_id] || "Utilisateur";
+        return {
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          is_anonymous: r.is_anonymous,
+          username,
+          source: r.source,
+          created_at: r.created_at,
+          user_id: r.user_id,
+        };
+      });
 
       // Check if logged-in user has purchased this product
       let canReview = false;
@@ -358,7 +378,8 @@ Deno.serve(async (req) => {
 
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, status, telegram_chat_id, telegram_username, telegram_first_name")
+        .order("status", { ascending: true }) // pending first (alphabetical: pending < approved)
         .order("created_at", { ascending: false });
       if (error) return json({ error: error.message }, 500);
 
@@ -373,25 +394,75 @@ Deno.serve(async (req) => {
         }
       }
 
-      const userIds = [...new Set(reviews.map((r: any) => r.user_id))];
+      const userIds = [...new Set(reviews.filter((r: any) => r.user_id).map((r: any) => r.user_id))];
       let usernameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
         if (users) for (const u of users) usernameMap[u.id] = u.username;
       }
 
-      const formatted = reviews.map((r: any) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        is_anonymous: r.is_anonymous,
-        username: usernameMap[r.user_id] || "Inconnu",
-        created_at: r.created_at,
-        product_name: productMap[r.product_id]?.name || "Produit",
-        product_image: productMap[r.product_id]?.image_url || null,
-      }));
+      const formatted = reviews.map((r: any) => {
+        let username = "Inconnu";
+        if (r.source === "telegram") {
+          const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
+          username = tg;
+        } else if (r.user_id) {
+          username = usernameMap[r.user_id] || "Inconnu";
+        }
+        return {
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          is_anonymous: r.is_anonymous,
+          username,
+          source: r.source,
+          status: r.status,
+          telegram_chat_id: r.telegram_chat_id ? String(r.telegram_chat_id) : null,
+          telegram_username: r.telegram_username,
+          created_at: r.created_at,
+          product_name: productMap[r.product_id]?.name || "Produit",
+          product_image: productMap[r.product_id]?.image_url || null,
+        };
+      });
 
       return json({ success: true, reviews: formatted });
+    }
+
+    // ADMIN: APPROVE A REVIEW (set status='approved')
+    if (action === "admin_approve_review") {
+      if (!session_token) return json({ error: "Non authentifié" }, 401);
+      const rid = review_id || product_id;
+      if (!rid) return json({ error: "review_id requis" }, 400);
+
+      const tokenBytes = new TextEncoder().encode(session_token);
+      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
+      const tokenHash = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      const { data: sess } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (!sess) return json({ error: "Session invalide" }, 401);
+
+      const { data: admin } = await supabase
+        .from("app_users")
+        .select("grade")
+        .eq("id", sess.user_id)
+        .maybeSingle();
+      if (!admin || admin.grade !== "Admin")
+        return json({ error: "Accès refusé" }, 403);
+
+      const { error: updErr } = await supabase
+        .from("product_reviews")
+        .update({ status: "approved" })
+        .eq("id", rid);
+
+      if (updErr) return json({ error: updErr.message }, 500);
+      return json({ success: true });
     }
 
     // ADMIN: DELETE ANY REVIEW
