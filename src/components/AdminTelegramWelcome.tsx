@@ -13,7 +13,7 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp";
+  type: "link" | "miniapp" | "review";
   row: number;
 }
 
