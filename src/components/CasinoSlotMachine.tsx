@@ -256,13 +256,33 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           </p>
         )}
 
-        <Button
-          className="w-full h-14 text-lg font-bold"
-          onClick={spin}
-          disabled={spinning || playsLeft <= 0}
-        >
-          {spinning ? "🎰 ..." : `SPIN — 1 partie`}
-        </Button>
+        <div className="flex items-stretch gap-2">
+          <Button
+            className="flex-1 h-14 text-lg font-bold"
+            onClick={spin}
+            disabled={spinning || playsLeft <= 0 || autoSpin}
+          >
+            {spinning ? "🎰 ..." : `SPIN — 1 partie`}
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              if (playsLeft <= 0) { toast.error("Aucune partie restante"); return; }
+              setAutoSpin((v) => !v);
+            }}
+            disabled={playsLeft <= 0}
+            className={`h-14 px-3 rounded-md border-2 transition flex flex-col items-center justify-center min-w-[72px] disabled:opacity-50 ${
+              autoSpin
+                ? "bg-primary/20 border-primary text-primary neon-glow"
+                : "bg-background/60 border-primary/40 text-foreground hover:border-primary"
+            }`}
+            aria-pressed={autoSpin}
+            title="Auto-spin"
+          >
+            <span className="text-[10px] uppercase tracking-wider font-bold">Auto</span>
+            <span className="text-[10px] mt-0.5">{autoSpin ? "ON" : "OFF"}</span>
+          </button>
+        </div>
       </div>
 
       {/* Payout table */}
