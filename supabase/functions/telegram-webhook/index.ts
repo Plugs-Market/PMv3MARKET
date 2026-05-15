@@ -372,6 +372,25 @@ function generateCaptchaBMP(code: string): Uint8Array {
   return bmp;
 }
 
+const SITE_BASE_URL = "https://v2.plugs-market.fr";
+const URL_SLUGS: Record<string, string> = {
+  "{casino}": `${SITE_BASE_URL}/casino`,
+  "{home}": `${SITE_BASE_URL}/`,
+  "{menu}": `${SITE_BASE_URL}/`,
+  "{cart}": `${SITE_BASE_URL}/cart`,
+  "{infos}": `${SITE_BASE_URL}/infos`,
+  "{chat}": `${SITE_BASE_URL}/chat`,
+  "{features}": `${SITE_BASE_URL}/features`,
+};
+
+function replaceUrlSlugs(url: string): string {
+  let out = url;
+  for (const [tag, value] of Object.entries(URL_SLUGS)) {
+    out = out.split(tag).join(value);
+  }
+  return out;
+}
+
 function replaceTemplateTags(text: string, from: any): string {
   return text
     .replace(/\{first_name\}/g, from.first_name || "")
@@ -1339,9 +1358,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       const rowsMap = new Map<number, any[]>();
       valid.forEach((b, i) => {
         const r = typeof b.row === "number" ? b.row : i;
+        const resolvedUrl = replaceUrlSlugs(b.url);
         const cell = b.type === "miniapp"
-          ? { text: b.text, web_app: { url: b.url } }
-          : { text: b.text, url: b.url };
+          ? { text: b.text, web_app: { url: resolvedUrl } }
+          : { text: b.text, url: resolvedUrl };
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });
