@@ -337,13 +337,24 @@ Deno.serve(async (req) => {
       const totalWon = state.total_won + win;
       const net = win;
 
-      await supabase.from("casino_state").update({
+      // Atomic claim gate: only commit the spin if `plays_today` hasn't moved
+      // since we read it. Concurrent spins lose the race and are rejected.
+      const { data: spinClaim } = await supabase.from("casino_state").update({
         winnings: newWinnings,
         plays_today: newPlays,
         last_play_date: today,
         total_won: totalWon,
         updated_at: new Date().toISOString(),
-      }).eq("user_id", userId);
+      })
+        .eq("user_id", userId)
+        .eq("plays_today", state.plays_today)
+        .select("user_id");
+
+      if (!spinClaim || spinClaim.length === 0) {
+        return new Response(JSON.stringify({
+          success: false, error: "Partie concurrente détectée, réessayez",
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
 
       if (win > 0) {
         await supabase.from("casino_pool").update({
