@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { LayoutGrid, List, ShoppingCart, Search, X } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
@@ -116,6 +116,38 @@ const Index = () => {
 
     return result;
   }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
+
+  const PAGE_SIZE = 12;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset pagination when filters/search change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount],
+  );
+
+  // Infinite scroll via IntersectionObserver
+  useEffect(() => {
+    if (activeTab !== "menu") return;
+    if (visibleCount >= filteredProducts.length) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, filteredProducts.length));
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [activeTab, visibleCount, filteredProducts.length]);
 
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
@@ -250,11 +282,18 @@ const Index = () => {
               {loading ? (
                 <p className="text-muted-foreground text-center py-12">Chargement...</p>
               ) : (
-                <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"}>
-                  {filteredProducts.map((product, i) => (
-                    <ProductCard key={product.id} product={product} index={i} compact={viewMode === "grid"} />
-                  ))}
-                </div>
+                <>
+                  <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"}>
+                    {visibleProducts.map((product, i) => (
+                      <ProductCard key={product.id} product={product} index={i} compact={viewMode === "grid"} />
+                    ))}
+                  </div>
+                  {visibleCount < filteredProducts.length && (
+                    <div ref={sentinelRef} className="h-12 flex items-center justify-center text-muted-foreground text-xs">
+                      Chargement…
+                    </div>
+                  )}
+                </>
               )}
 
               {!loading && filteredProducts.length === 0 && (
