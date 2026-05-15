@@ -1,5 +1,25 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// Derives the secret_token used when registering the Telegram webhook.
+// Stable, server-side only (based on SERVICE_ROLE_KEY which is never exposed).
+// Telegram echoes it back in the X-Telegram-Bot-Api-Secret-Token header,
+// allowing us to authenticate incoming updates and reject forgeries.
+export async function deriveWebhookSecret(suffix = ""): Promise<string> {
+  const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  // Telegram allows [A-Za-z0-9_-], 1-256 chars
+  return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // AES-GCM decrypt (same as admin-telegram)
 async function getKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
