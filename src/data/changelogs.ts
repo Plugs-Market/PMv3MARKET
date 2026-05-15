@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.65.1",
+    date: "2026-05-15",
+    title: "Fix : noms de produits déchiffrés dans le bot Telegram",
+    changes: [
+      "🔓 Correction de la dérivation de clé AES dans telegram-webhook (hex 64 → bytes ou SHA-256)",
+      "🏷️ Les noms de produits s'affichent désormais correctement dans la liste « Déposer un avis »",
+      "🔐 Clé produits isolée de la clé Telegram pour ne pas casser les anciens champs chiffrés",
+    ],
+    files: {
+      modified: ["supabase/functions/telegram-webhook/index.ts", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.65.0",
     date: "2026-05-15",
     title: "Bot Telegram : dépôt d'avis sans quitter le chat",
