@@ -1138,6 +1138,58 @@ Deno.serve(async (req) => {
     const welcomeAllowedForBot = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
     const captchaEnabled = (welcome?.captcha_enabled || false) && captchaAllowedForBot;
 
+    // Handle review-comment input (active session waiting for text)
+    if (text.trim() && !text.startsWith("/start")) {
+      const { data: rsess } = await supabase
+        .from("telegram_review_sessions")
+        .select("step, product_id, rating, expires_at")
+        .eq("chat_id", chatId)
+        .maybeSingle();
+      if (rsess && rsess.step === "enter_comment" && rsess.product_id && rsess.rating) {
+        if (new Date(rsess.expires_at) < new Date()) {
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: "⏰ Session expirée. Relancez le bouton « Avis »." });
+          return new Response("OK", { status: 200 });
+        }
+        const cmd = text.trim().toLowerCase();
+        if (cmd === "/cancel") {
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: "✖️ Dépôt d'avis annulé." });
+          return new Response("OK", { status: 200 });
+        }
+        const comment = cmd === "/skip" ? "" : text.trim().slice(0, 1000);
+        const { data: appUser } = await supabase
+          .from("app_users").select("id").eq("telegram_id", chatId).maybeSingle();
+        if (!appUser) {
+          await tgFetch(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: "❌ Vous devez d'abord lier votre compte PLUGS MARKET à votre Telegram pour publier un avis.\n\nOuvrez l'app, puis renseignez votre identifiant Telegram dans votre profil.",
+            parse_mode: "HTML",
+          });
+          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+          return new Response("OK", { status: 200 });
+        }
+        const { error: insErr } = await supabase.from("product_reviews").insert({
+          product_id: rsess.product_id,
+          user_id: appUser.id,
+          rating: rsess.rating,
+          comment,
+          is_anonymous: false,
+        });
+        await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
+        if (insErr) {
+          await tgFetch(tgBase, "sendMessage", { chat_id: chatId, text: `❌ Échec de la publication : ${insErr.message}` });
+        } else {
+          await tgFetch(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: `✅ <b>Avis publié !</b>\n\nMerci pour votre retour ${"⭐".repeat(rsess.rating)}`,
+            parse_mode: "HTML",
+          });
+        }
+        return new Response("OK", { status: 200 });
+      }
+    }
+
     // Handle /start command
     if (text.startsWith("/start")) {
 
