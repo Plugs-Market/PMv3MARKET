@@ -377,18 +377,6 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </div>
       </div>
 
-      {/* History button */}
-      <button
-        onClick={() => { setHistoryOpen(true); loadHistory("all", "recent"); }}
-        className="w-full mt-4 p-3 rounded-xl bg-card card-neon-border hover:neon-glow transition flex items-center gap-3"
-      >
-        <History className="text-primary" size={20} />
-        <div className="flex-1 text-left">
-          <p className="font-semibold text-foreground text-sm">Historique des parties</p>
-          <p className="text-xs text-muted-foreground">Voir tes gains et pertes</p>
-        </div>
-      </button>
-
       {/* History dialog */}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="bg-card card-neon-border max-w-md max-h-[85vh] overflow-hidden flex flex-col">
