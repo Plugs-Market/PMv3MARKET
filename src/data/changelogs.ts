@@ -19,6 +19,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.66.0",
+    date: "2026-05-15",
+    title: "Avis Telegram : sans compte lié + modération admin",
+    changes: [
+      "📥 Les avis postés via le bot Telegram n'exigent plus de compte PLUGS MARKET lié",
+      "🆔 Récupération automatique du pseudo et du chat ID Telegram comme infos d'expéditeur",
+      "🛡️ Tous les avis Telegram passent en statut « En attente » et nécessitent une approbation admin",
+      "✅ Nouvel onglet « En attente » dans Admin > Avis avec compteur, badges source/statut et bouton d'approbation",
+      "🔒 Les avis non approuvés sont masqués des fiches produit et de la page Avis publique",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "supabase/functions/product-reviews/index.ts",
+        "src/components/AdminReviews.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.65.1",
     date: "2026-05-15",
     title: "Fix : noms de produits déchiffrés dans le bot Telegram",
