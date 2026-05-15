@@ -156,6 +156,17 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     }, 1200);
   };
 
+  useEffect(() => {
+    if (!autoSpin || spinning || loading) return;
+    if (playsToday >= maxPlays) {
+      setAutoSpin(false);
+      toast.info("Auto-spin arrêté : limite atteinte");
+      return;
+    }
+    const t = setTimeout(() => { spin(); }, 600);
+    return () => clearTimeout(t);
+  }, [autoSpin, spinning, playsToday, maxPlays, loading]);
+
   if (loading) {
     return (
       <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
