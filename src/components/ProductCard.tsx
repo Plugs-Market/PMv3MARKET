@@ -68,14 +68,14 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           const types = product.product_type.split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]);
           if (types.length === 0) return null;
           return (
-            <div className="absolute top-2 left-2 flex flex-wrap gap-1 max-w-[calc(100%-1rem)]">
+            <div className={`absolute top-2 left-2 flex flex-col items-start gap-1 ${product.is_pinned ? "max-w-[calc(100%-7rem)]" : "max-w-[calc(100%-1rem)]"}`}>
               {types.map((type) => {
                 const cfg = PRODUCT_TYPE_CONFIG[type];
                 const Icon = cfg.icon;
                 return (
-                  <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm ${cfg.color}`}>
-                    <Icon size={10} />
-                    {cfg.label}
+                  <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm whitespace-nowrap max-w-full ${cfg.color}`}>
+                    <Icon size={10} className="shrink-0" />
+                    <span className="truncate">{cfg.label}</span>
                   </span>
                 );
               })}
@@ -83,8 +83,8 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           );
         })()}
         {product.is_pinned && (
-          <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[9px] font-bold uppercase shadow-[0_0_12px_-2px_hsl(var(--primary)/0.8)]">
-            <Package size={10} className="fill-current" />
+          <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[9px] font-bold uppercase shadow-[0_0_12px_-2px_hsl(var(--primary)/0.8)] whitespace-nowrap">
+            <Package size={10} className="fill-current shrink-0" />
             En vedette
           </span>
         )}

@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.64.1",
+    date: "2026-05-15",
+    title: "Vignettes produits : badges qui ne se chevauchent plus",
+    changes: [
+      "🏷️ Les badges de type produit (Service, Postal, Digital…) s'empilent verticalement au lieu de se superposer au badge \"En vedette\"",
+      "📐 Largeur max dynamique sur les badges de gauche pour laisser la place au badge épinglé à droite",
+      "✅ Correctif valable en mode grille (card) ET en mode liste (compact)",
+    ],
+    files: {
+      modified: ["src/components/ProductCard.tsx", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.64.0",
     date: "2026-05-15",
     title: "Retour au produit : conservation de la position de scroll",
