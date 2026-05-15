@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.64.0",
+    date: "2026-05-15",
+    title: "Retour au produit : conservation de la position de scroll",
+    changes: [
+      "🎯 Le retour depuis une page produit ramène désormais à l'endroit exact où se trouve le produit dans le listing",
+      "♻️ Restauration automatique du nombre de produits chargés (lazy loading) pour retrouver instantanément la même vue",
+      "💾 Sauvegarde via `sessionStorage` au clic sur une carte produit, restauration en double `requestAnimationFrame` après rendu",
+    ],
+    files: {
+      modified: ["src/pages/Index.tsx", "src/components/ProductCard.tsx", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.63.0",
     date: "2026-05-15",
     title: "Stats casino détaillées dans le panel admin",

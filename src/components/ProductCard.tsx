@@ -37,6 +37,7 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
 
   return (
     <div
+      data-product-link={product.id}
       className={`relative rounded-xl bg-card animate-fade-in transition-all duration-300 h-full ${
         product.is_pinned
           ? "border-2 border-primary bg-gradient-to-br from-primary/15 via-card to-accent/10 shadow-[0_0_24px_-4px_hsl(var(--primary)/0.55)] hover:shadow-[0_0_32px_-2px_hsl(var(--primary)/0.75)]"
