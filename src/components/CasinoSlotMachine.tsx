@@ -33,6 +33,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [historyStats, setHistoryStats] = useState<any>(null);
   const [hFilter, setHFilter] = useState<"all" | "wins" | "losses" | "neutral">("all");
   const [hSort, setHSort] = useState<"recent" | "highest" | "lowest" | "biggest_win">("recent");
+  const [autoSpin, setAutoSpin] = useState(false);
 
   const PACKS = [
     { id: "pack_10", plays: 10, price: 5 },
@@ -155,6 +156,17 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     }, 1200);
   };
 
+  useEffect(() => {
+    if (!autoSpin || spinning || loading) return;
+    if (playsToday >= maxPlays) {
+      setAutoSpin(false);
+      toast.info("Auto-spin arrêté : limite atteinte");
+      return;
+    }
+    const t = setTimeout(() => { spin(); }, 600);
+    return () => clearTimeout(t);
+  }, [autoSpin, spinning, playsToday, maxPlays, loading]);
+
   if (loading) {
     return (
       <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -244,13 +256,33 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           </p>
         )}
 
-        <Button
-          className="w-full h-14 text-lg font-bold"
-          onClick={spin}
-          disabled={spinning || playsLeft <= 0}
-        >
-          {spinning ? "🎰 ..." : `SPIN — 1 partie`}
-        </Button>
+        <div className="flex items-stretch gap-2">
+          <Button
+            className="flex-1 h-14 text-lg font-bold"
+            onClick={spin}
+            disabled={spinning || playsLeft <= 0 || autoSpin}
+          >
+            {spinning ? "🎰 ..." : `SPIN — 1 partie`}
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              if (playsLeft <= 0) { toast.error("Aucune partie restante"); return; }
+              setAutoSpin((v) => !v);
+            }}
+            disabled={playsLeft <= 0}
+            className={`h-14 px-3 rounded-md border-2 transition flex flex-col items-center justify-center min-w-[72px] disabled:opacity-50 ${
+              autoSpin
+                ? "bg-primary/20 border-primary text-primary neon-glow"
+                : "bg-background/60 border-primary/40 text-foreground hover:border-primary"
+            }`}
+            aria-pressed={autoSpin}
+            title="Auto-spin"
+          >
+            <span className="text-[10px] uppercase tracking-wider font-bold">Auto</span>
+            <span className="text-[10px] mt-0.5">{autoSpin ? "ON" : "OFF"}</span>
+          </button>
+        </div>
       </div>
 
       {/* Payout table */}
