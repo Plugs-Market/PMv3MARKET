@@ -57,9 +57,12 @@ async function decrypt(b64: string): Promise<string> {
 // the webhook was registered with a `secret_token`. The backup bot is
 // registered with secret_token = "backup" so we can route its updates to
 // the backup token when "Réception backup" is enabled.
+// Resolve which bot token to use for the current incoming update.
+// Routing is decided at the top of the request handler from the validated
+// secret_token, exposed via the module-scoped __isBackupRequest flag.
 async function resolveBotTokenEncrypted(
   supabase: any,
-  req: Request | null,
+  _req: Request | null,
 ): Promise<string | null> {
   const { data: cfg } = await supabase
     .from("telegram_config")
@@ -67,9 +70,8 @@ async function resolveBotTokenEncrypted(
     .eq("id", 1)
     .maybeSingle();
   if (!cfg) return null;
-  const secret = req?.headers.get("x-telegram-bot-api-secret-token") || "";
   if (
-    secret === "backup" &&
+    __isBackupRequest &&
     cfg.backup_bot_enabled &&
     cfg.backup_bot_token_encrypted
   ) {
