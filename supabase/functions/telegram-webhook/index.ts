@@ -652,8 +652,7 @@ Deno.serve(async (req) => {
       );
 
       const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
-      const cbIsBackup =
-        (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup";
+      const cbIsBackup = __isBackupRequest;
 
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
