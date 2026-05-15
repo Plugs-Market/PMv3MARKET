@@ -317,6 +317,25 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
         </div>
       </button>
 
+      {/* Convert winnings */}
+      <button
+        onClick={() => {
+          const maxConvertible = Math.floor(winnings / tokensPerEur) * tokensPerEur;
+          setConvertAmount(maxConvertible >= minConvert ? maxConvertible : minConvert);
+          setConvertOpen(true);
+        }}
+        disabled={winnings < minConvert}
+        className="w-full mb-3 p-3 rounded-xl bg-gradient-to-r from-yellow-500/15 to-yellow-400/10 border border-yellow-400/40 hover:neon-glow transition flex items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <ArrowRightLeft className="text-yellow-400" size={20} />
+        <div className="flex-1 text-left">
+          <p className="font-semibold text-yellow-400 text-sm">Dépenser mes jetons</p>
+          <p className="text-xs text-muted-foreground">
+            {winnings} jetons dispo · 1 € = {tokensPerEur} jetons
+          </p>
+        </div>
+      </button>
+
       {/* History button */}
       <button
         onClick={() => { setHistoryOpen(true); loadHistory("all", "recent"); }}
