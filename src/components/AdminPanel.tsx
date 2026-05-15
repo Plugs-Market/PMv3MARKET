@@ -16,6 +16,7 @@ import AdminPlugins from "@/components/AdminPlugins";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
+import AdminCasino from "@/components/AdminCasino";
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -46,6 +47,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "database" && <AdminDatabase onBack={() => setActiveTab("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => setActiveTab("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => setActiveTab("tools")} />}
+      {activeTab === "casino" && <AdminCasino onBack={() => setActiveTab("dashboard")} />}
       <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
     </div>
   );

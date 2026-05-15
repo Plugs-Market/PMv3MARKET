@@ -1,5 +1,5 @@
 import { Shield } from "lucide-react";
-import { Users, Store, Globe, Wrench } from "lucide-react";
+import { Users, Store, Globe, Wrench, Dices } from "lucide-react";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
 interface AdminDashboardProps {
@@ -28,6 +28,13 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
       description: "Personnaliser le site web",
       icon: Globe,
       onClick: () => onNavigate?.("website"),
+    },
+    {
+      id: "casino",
+      label: "Casino",
+      description: "Gains, taux & statistiques",
+      icon: Dices,
+      onClick: () => onNavigate?.("casino"),
     },
     {
       id: "tools",
