@@ -1389,16 +1389,20 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
 
   let reply_markup: any = undefined;
   if (buttons.length > 0) {
-    const valid = buttons.filter((b) => b.text && b.url);
+    const valid = buttons.filter((b) => b.text && (b.type === "review" || b.url));
     if (valid.length > 0) {
       // Group by row (backward-compat: missing row => unique row per button)
       const rowsMap = new Map<number, any[]>();
       valid.forEach((b, i) => {
         const r = typeof b.row === "number" ? b.row : i;
-        const resolvedUrl = replaceUrlSlugs(b.url);
-        const cell = b.type === "miniapp"
-          ? { text: b.text, web_app: { url: resolvedUrl } }
-          : { text: b.text, url: resolvedUrl };
+        let cell: any;
+        if (b.type === "review") {
+          cell = { text: b.text, callback_data: "review_start" };
+        } else if (b.type === "miniapp") {
+          cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
+        } else {
+          cell = { text: b.text, url: replaceUrlSlugs(b.url) };
+        }
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });
