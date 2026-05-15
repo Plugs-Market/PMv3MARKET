@@ -191,6 +191,30 @@ export type Database = {
         }
         Relationships: []
       }
+      casino_conversions: {
+        Row: {
+          created_at: string
+          eur_credited: number
+          id: string
+          tokens_converted: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          eur_credited: number
+          id?: string
+          tokens_converted: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          eur_credited?: number
+          id?: string
+          tokens_converted?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       casino_pool: {
         Row: {
           id: number
@@ -212,6 +236,36 @@ export type Database = {
           total_distributed_tokens?: number
           total_revenue_tokens?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      casino_purchases: {
+        Row: {
+          created_at: string
+          id: string
+          pack_id: string
+          plays: number
+          price_eur: number
+          tokens_added: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          pack_id: string
+          plays: number
+          price_eur: number
+          tokens_added?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          pack_id?: string
+          plays?: number
+          price_eur?: number
+          tokens_added?: number
+          user_id?: string
         }
         Relationships: []
       }
