@@ -125,12 +125,9 @@ Deno.serve(async (req) => {
       state = insertRes.data;
     }
 
-    // Reset daily counters if new day
+    // Reset daily free plays counter if new day (les parties achetées sont persistantes)
     if (state.last_play_date && state.last_play_date !== today) {
       state.plays_today = 0;
-    }
-    if (state.last_purchase_date && state.last_purchase_date !== today) {
-      state.extra_plays_today = 0;
     }
 
     const canClaim = state.last_claim_date !== today;
