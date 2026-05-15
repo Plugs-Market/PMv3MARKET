@@ -1180,23 +1180,25 @@ Deno.serve(async (req) => {
           return new Response("OK", { status: 200 });
         }
         const comment = cmd === "/skip" ? "" : text.trim().slice(0, 1000);
+
+        // Try to link to an app account (optional — Telegram users may not be registered)
         const { data: appUser } = await supabase
           .from("app_users").select("id").eq("telegram_id", chatId).maybeSingle();
-        if (!appUser) {
-          await tgFetch(tgBase, "sendMessage", {
-            chat_id: chatId,
-            text: "❌ Vous devez d'abord lier votre compte PLUGS MARKET à votre Telegram pour publier un avis.\n\nOuvrez l'app, puis renseignez votre identifiant Telegram dans votre profil.",
-            parse_mode: "HTML",
-          });
-          await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
-          return new Response("OK", { status: 200 });
-        }
+
+        const tgUsername = (from as any)?.username ? String((from as any).username).slice(0, 64) : null;
+        const tgFirstName = (from as any)?.first_name ? String((from as any).first_name).slice(0, 64) : null;
+
         const { error: insErr } = await supabase.from("product_reviews").insert({
           product_id: rsess.product_id,
-          user_id: appUser.id,
+          user_id: appUser?.id ?? null,
           rating: rsess.rating,
           comment,
           is_anonymous: false,
+          source: "telegram",
+          status: "pending", // Telegram reviews require admin approval
+          telegram_chat_id: chatId,
+          telegram_username: tgUsername,
+          telegram_first_name: tgFirstName,
         });
         await supabase.from("telegram_review_sessions").delete().eq("chat_id", chatId);
         if (insErr) {
@@ -1204,7 +1206,7 @@ Deno.serve(async (req) => {
         } else {
           await tgFetch(tgBase, "sendMessage", {
             chat_id: chatId,
-            text: `✅ <b>Avis publié !</b>\n\nMerci pour votre retour ${"⭐".repeat(rsess.rating)}`,
+            text: `✅ <b>Avis envoyé !</b>\n\nMerci pour votre retour ${"⭐".repeat(rsess.rating)}\n\n⏳ Votre avis sera publié après validation par un administrateur.`,
             parse_mode: "HTML",
           });
         }
