@@ -269,6 +269,12 @@ Deno.serve(async (req) => {
         last_purchase_date: today,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
+      // Crédite la caisse globale du casino (revenus)
+      const { pool: poolBuy } = await getPool();
+      await supabase.from("casino_pool").update({
+        total_revenue_tokens: Number(poolBuy.total_revenue_tokens) + pack.price_eur * TOKENS_PER_EUR,
+        updated_at: new Date().toISOString(),
+      }).eq("id", 1);
 
       return new Response(JSON.stringify({
         success: true,
