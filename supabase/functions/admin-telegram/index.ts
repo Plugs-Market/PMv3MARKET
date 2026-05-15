@@ -383,7 +383,7 @@ Deno.serve(async (req) => {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 url: webhookUrl,
-                secret_token: "backup",
+                secret_token: await deriveWebhookSecret("backup"),
                 allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
               }),
             });
