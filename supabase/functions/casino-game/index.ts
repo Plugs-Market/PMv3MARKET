@@ -54,13 +54,17 @@ function spinReel(): string {
   return SYMBOLS[0].s;
 }
 
-function computeWin(reels: string[]): { win: number; combo: string } {
+function computeWin(
+  reels: string[],
+  payouts3: Record<string, number>,
+  payouts2: Record<string, number>,
+): { win: number; combo: string } {
   if (reels[0] === reels[1] && reels[1] === reels[2]) {
-    return { win: PAYOUTS_3[reels[0]] ?? 0, combo: "3-of-a-kind" };
+    return { win: payouts3[reels[0]] ?? 0, combo: "3-of-a-kind" };
   }
   if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {
     const matched = reels[0] === reels[1] ? reels[0] : reels[1] === reels[2] ? reels[1] : reels[0];
-    return { win: PAYOUTS_2[matched] ?? 0, combo: "2-of-a-kind" };
+    return { win: payouts2[matched] ?? 0, combo: "2-of-a-kind" };
   }
   return { win: 0, combo: "none" };
 }
@@ -98,6 +102,16 @@ Deno.serve(async (req) => {
     }
     const userId = session.user_id as string;
 
+    // Charge la configuration dynamique du casino
+    const { data: cfg } = await supabase.from("casino_config").select("*").eq("id", 1).maybeSingle();
+    const TOKENS_PER_EUR = Number(cfg?.tokens_per_eur ?? DEFAULT_TOKENS_PER_EUR);
+    const MIN_CONVERT_TOKENS = Number(cfg?.min_convert_tokens ?? DEFAULT_MIN_CONVERT_TOKENS);
+    const DAILY_BONUS_WINNINGS = Number(cfg?.daily_bonus_winnings ?? DEFAULT_DAILY_BONUS_WINNINGS);
+    const MAX_PLAYS_PER_DAY = Number(cfg?.max_plays_per_day ?? DEFAULT_MAX_PLAYS_PER_DAY);
+    const PAYOUTS_3 = (cfg?.payouts_3 as Record<string, number>) ?? DEFAULT_PAYOUTS_3;
+    const PAYOUTS_2 = (cfg?.payouts_2 as Record<string, number>) ?? DEFAULT_PAYOUTS_2;
+    const PLAY_PACKS = (cfg?.play_packs as Record<string, { plays: number; price_eur: number }>) ?? DEFAULT_PLAY_PACKS;
+
     // Load or create state
     let { data: state } = await supabase
       .from("casino_state").select("*").eq("user_id", userId).maybeSingle();
@@ -122,6 +136,7 @@ Deno.serve(async (req) => {
 
     const canClaim = state.last_claim_date !== today;
     const maxPlays = MAX_PLAYS_PER_DAY + (state.extra_plays_today || 0);
+
 
     if (action === "get_state") {
       const { data: appUser } = await supabase
@@ -283,7 +298,7 @@ Deno.serve(async (req) => {
       }
 
       const reels = [spinReel(), spinReel(), spinReel()];
-      const raw = computeWin(reels);
+      const raw = computeWin(reels, PAYOUTS_3, PAYOUTS_2);
       // Plafonne le gain par la caisse globale (≤ 50% des revenus encaissés)
       const { pool: poolSpin, allowed } = await getPool();
       const win = Math.min(raw.win, allowed);
