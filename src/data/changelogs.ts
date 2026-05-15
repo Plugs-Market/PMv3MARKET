@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.63.0",
+    date: "2026-05-15",
+    title: "Stats casino détaillées dans le panel admin",
+    changes: [
+      "👥 Compteurs cliquables (Joueurs / Acheteurs / Retraits) ouvrant un dialog avec la liste des joueurs casino",
+      "🔍 Recherche par pseudo + onglets (tous, acheteurs, retraits) avec tri auto par dépense, retrait ou spins",
+      "📊 Fiche détaillée par joueur : crédits, jetons en cours, achats (€ dépensés, parties achetées), retraits (jetons et € crédités), activité de jeu et bilan maison",
+      "🗄️ Nouvelles tables `casino_purchases` et `casino_conversions` qui journalisent chaque achat de pack et chaque retrait de gains",
+      "🔧 `casino-game` insère dans ces tables et `admin-casino` expose l'action `list_users`",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminCasino.tsx",
+        "supabase/functions/admin-casino/index.ts",
+        "supabase/functions/casino-game/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.62.0",
     date: "2026-05-15",
     title: "Performance : chargement progressif des produits (12 par 12)",
