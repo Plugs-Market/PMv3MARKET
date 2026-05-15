@@ -1,5 +1,15 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// Derives the secret_token registered with Telegram setWebhook so the
+// telegram-webhook function can authenticate incoming updates.
+async function deriveWebhookSecret(suffix = ""): Promise<string> {
+  const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -270,7 +280,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(
@@ -373,7 +383,7 @@ Deno.serve(async (req) => {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 url: webhookUrl,
-                secret_token: "backup",
+                secret_token: await deriveWebhookSecret("backup"),
                 allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
               }),
             });
@@ -802,7 +812,7 @@ Deno.serve(async (req) => {
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
       const setData = await setRes.json();
 
@@ -1190,7 +1200,7 @@ Deno.serve(async (req) => {
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(

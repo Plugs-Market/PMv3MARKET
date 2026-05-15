@@ -275,17 +275,26 @@ Deno.serve(async (req) => {
                   return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
                 }
 
-                await supabase.from("orders")
-                  .update({ status: "payee" })
-                  .eq("id", invoice.pending_order_id);
-
-                await supabase.from("invoices").update({
+                // Atomic claim: only the request that flips the status confirms the order.
+                const { data: claimed } = await supabase.from("invoices").update({
                   status: "confirmed",
                   txid: tx.txid,
                   confirmations,
                   confirmed_at: new Date().toISOString(),
                   amount_eur: eurReceived,
-                }).eq("id", invoice.id);
+                })
+                  .eq("id", invoice.id)
+                  .in("status", ["pending", "detected"])
+                  .select("id");
+
+                if (!claimed || claimed.length === 0) {
+                  // Another concurrent request already confirmed this invoice.
+                  return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
+                }
+
+                await supabase.from("orders")
+                  .update({ status: "payee" })
+                  .eq("id", invoice.pending_order_id);
 
                 notifyUser(supabase, user.id, "order_paid" as any, {
                   amount: eurReceived.toFixed(2),
@@ -295,19 +304,31 @@ Deno.serve(async (req) => {
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
 
-              // RECHARGE FLOW: credit balance
-              const newBalance = user.balance_eur + eurReceived;
-              await supabase.from("app_users").update({
-                balance_eur: newBalance,
-              }).eq("id", user.id);
-
-              await supabase.from("invoices").update({
+              // RECHARGE FLOW: atomically claim the invoice before crediting the balance.
+              const { data: claimedRecharge } = await supabase.from("invoices").update({
                 status: "confirmed",
                 txid: tx.txid,
                 confirmations,
                 confirmed_at: new Date().toISOString(),
                 amount_eur: eurReceived,
-              }).eq("id", invoice.id);
+              })
+                .eq("id", invoice.id)
+                .in("status", ["pending", "detected"])
+                .select("id");
+
+              if (!claimedRecharge || claimedRecharge.length === 0) {
+                // Another concurrent call already confirmed and credited this invoice.
+                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
+              }
+
+              // Re-read the latest balance to avoid stale-read overwrites.
+              const { data: freshUser } = await supabase
+                .from("app_users").select("balance_eur").eq("id", user.id).maybeSingle();
+              const currentBalance = Number(freshUser?.balance_eur ?? user.balance_eur);
+              const newBalance = currentBalance + eurReceived;
+              await supabase.from("app_users").update({
+                balance_eur: newBalance,
+              }).eq("id", user.id);
 
               notifyUser(supabase, user.id, "wallet_credited", {
                 amount: eurReceived.toFixed(2),

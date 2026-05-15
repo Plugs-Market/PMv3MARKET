@@ -179,17 +179,31 @@ Deno.serve(async (req) => {
         });
       }
       const eurAmount = Number((tokens / TOKENS_PER_EUR).toFixed(2));
+      const newWinnings = currentWinnings - tokens;
+
+      // Atomic claim gate: only deduct winnings if the row still has at least
+      // `tokens` available. Concurrent calls cannot double-spend the same balance.
+      const { data: claimedConv } = await supabase.from("casino_state").update({
+        winnings: newWinnings, updated_at: new Date().toISOString(),
+      })
+        .eq("user_id", userId)
+        .gte("winnings", tokens)
+        .eq("winnings", currentWinnings)
+        .select("user_id");
+
+      if (!claimedConv || claimedConv.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Conversion concurrente, réessayez" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Re-read current balance to avoid stale-read overwrite race.
       const { data: appUser } = await supabase
         .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
       const newBalance = Number((Number(appUser?.balance_eur ?? 0) + eurAmount).toFixed(2));
-      const newWinnings = currentWinnings - tokens;
-
       await supabase.from("app_users").update({
         balance_eur: newBalance, updated_at: new Date().toISOString(),
       }).eq("id", userId);
-      await supabase.from("casino_state").update({
-        winnings: newWinnings, updated_at: new Date().toISOString(),
-      }).eq("user_id", userId);
 
       return new Response(JSON.stringify({
         success: true,
@@ -222,11 +236,26 @@ Deno.serve(async (req) => {
       const { pool, allowed } = await getPool();
       const claimed = Math.min(DAILY_BONUS_WINNINGS, allowed);
       const newWinnings = (state.winnings || 0) + claimed;
-      await supabase.from("casino_state").update({
+
+      // Atomic claim gate on `last_claim_date` so concurrent requests cannot
+      // both credit the daily bonus.
+      const claimQuery = supabase.from("casino_state").update({
         winnings: newWinnings,
         last_claim_date: today,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
+      const { data: claimedRows } = await (
+        state.last_claim_date === null
+          ? claimQuery.is("last_claim_date", null)
+          : claimQuery.eq("last_claim_date", state.last_claim_date)
+      ).select("user_id");
+
+      if (!claimedRows || claimedRows.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Déjà réclamé aujourd'hui" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       if (claimed > 0) {
         await supabase.from("casino_pool").update({
           total_distributed_tokens: Number(pool.total_distributed_tokens) + claimed,
@@ -308,13 +337,24 @@ Deno.serve(async (req) => {
       const totalWon = state.total_won + win;
       const net = win;
 
-      await supabase.from("casino_state").update({
+      // Atomic claim gate: only commit the spin if `plays_today` hasn't moved
+      // since we read it. Concurrent spins lose the race and are rejected.
+      const { data: spinClaim } = await supabase.from("casino_state").update({
         winnings: newWinnings,
         plays_today: newPlays,
         last_play_date: today,
         total_won: totalWon,
         updated_at: new Date().toISOString(),
-      }).eq("user_id", userId);
+      })
+        .eq("user_id", userId)
+        .eq("plays_today", state.plays_today)
+        .select("user_id");
+
+      if (!spinClaim || spinClaim.length === 0) {
+        return new Response(JSON.stringify({
+          success: false, error: "Partie concurrente détectée, réessayez",
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
 
       if (win > 0) {
         await supabase.from("casino_pool").update({

@@ -1,5 +1,25 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// Derives the secret_token used when registering the Telegram webhook.
+// Stable, server-side only (based on SERVICE_ROLE_KEY which is never exposed).
+// Telegram echoes it back in the X-Telegram-Bot-Api-Secret-Token header,
+// allowing us to authenticate incoming updates and reject forgeries.
+export async function deriveWebhookSecret(suffix = ""): Promise<string> {
+  const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  // Telegram allows [A-Za-z0-9_-], 1-256 chars
+  return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // AES-GCM decrypt (same as admin-telegram)
 async function getKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
@@ -37,9 +57,12 @@ async function decrypt(b64: string): Promise<string> {
 // the webhook was registered with a `secret_token`. The backup bot is
 // registered with secret_token = "backup" so we can route its updates to
 // the backup token when "Réception backup" is enabled.
+// Resolve which bot token to use for the current incoming update.
+// Routing is decided at the top of the request handler from the validated
+// secret_token, exposed via the module-scoped __isBackupRequest flag.
 async function resolveBotTokenEncrypted(
   supabase: any,
-  req: Request | null,
+  _req: Request | null,
 ): Promise<string | null> {
   const { data: cfg } = await supabase
     .from("telegram_config")
@@ -47,9 +70,8 @@ async function resolveBotTokenEncrypted(
     .eq("id", 1)
     .maybeSingle();
   if (!cfg) return null;
-  const secret = req?.headers.get("x-telegram-bot-api-secret-token") || "";
   if (
-    secret === "backup" &&
+    __isBackupRequest &&
     cfg.backup_bot_enabled &&
     cfg.backup_bot_token_encrypted
   ) {
@@ -584,9 +606,28 @@ async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: s
   console.log(`Cleanup: removed ${toDelete.length} deleted message(s) from chat ${chatId}`);
 }
 
+// Per-request routing flag set after secret validation. Used by callback_query
+// and message handlers below to choose between main and backup bot tokens.
+let __isBackupRequest = false;
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
     return new Response("OK", { status: 200 });
+  }
+
+  // Authenticate Telegram: the secret_token registered with setWebhook is
+  // echoed back as a header on every update. Reject anything that does not
+  // present a valid secret to prevent attackers from forging webhook calls.
+  const incomingSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
+  const mainSecret = await deriveWebhookSecret();
+  const backupSecret = await deriveWebhookSecret("backup");
+  if (timingSafeEqual(incomingSecret, mainSecret)) {
+    __isBackupRequest = false;
+  } else if (timingSafeEqual(incomingSecret, backupSecret)) {
+    __isBackupRequest = true;
+  } else {
+    console.warn("Telegram webhook: invalid or missing secret_token header");
+    return new Response("Unauthorized", { status: 401 });
   }
 
   try {
@@ -611,8 +652,7 @@ Deno.serve(async (req) => {
       );
 
       const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
-      const cbIsBackup =
-        (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup";
+      const cbIsBackup = __isBackupRequest;
 
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
@@ -824,10 +864,7 @@ Deno.serve(async (req) => {
 
     // Get bot token (primary or backup depending on which bot delivered the update)
     const tokenEnc = await resolveBotTokenEncrypted(supabase, req);
-    const botSource =
-      (req.headers.get("x-telegram-bot-api-secret-token") || "") === "backup"
-        ? "backup"
-        : "main";
+    const botSource = __isBackupRequest ? "backup" : "main";
 
     if (!tokenEnc) {
       console.log("No bot token found in config");
