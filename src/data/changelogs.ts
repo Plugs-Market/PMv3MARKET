@@ -19,13 +19,14 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.64.1",
+    version: "2.64.2",
     date: "2026-05-15",
-    title: "Vignettes produits : badges qui ne se chevauchent plus",
+    title: "Vignettes produits : hiérarchie des badges revue",
     changes: [
-      "🏷️ Les badges de type produit (Service, Postal, Digital…) s'empilent verticalement au lieu de se superposer au badge \"En vedette\"",
-      "📐 Largeur max dynamique sur les badges de gauche pour laisser la place au badge épinglé à droite",
-      "✅ Correctif valable en mode grille (card) ET en mode liste (compact)",
+      "⭐ Le badge \"En vedette\" devient une petite étoile discrète (icône seule) pour laisser la priorité visuelle aux types de produit",
+      "🏷️ Les labels de type (Service, Postal, Digital…) restent pleinement lisibles, alignés à gauche sans troncature",
+      "📐 Layout en flex top-bar : les badges de gauche et l'étoile de droite cohabitent proprement sans se chevaucher",
+      "✅ Correctif appliqué en mode grille (card) ET en mode liste (compact)",
     ],
     files: {
       modified: ["src/components/ProductCard.tsx", "src/data/changelogs.ts"],
