@@ -372,6 +372,25 @@ function generateCaptchaBMP(code: string): Uint8Array {
   return bmp;
 }
 
+const SITE_BASE_URL = "https://v2.plugs-market.fr";
+const URL_SLUGS: Record<string, string> = {
+  "{casino}": `${SITE_BASE_URL}/casino`,
+  "{home}": `${SITE_BASE_URL}/`,
+  "{menu}": `${SITE_BASE_URL}/`,
+  "{cart}": `${SITE_BASE_URL}/cart`,
+  "{infos}": `${SITE_BASE_URL}/infos`,
+  "{chat}": `${SITE_BASE_URL}/chat`,
+  "{features}": `${SITE_BASE_URL}/features`,
+};
+
+function replaceUrlSlugs(url: string): string {
+  let out = url;
+  for (const [tag, value] of Object.entries(URL_SLUGS)) {
+    out = out.split(tag).join(value);
+  }
+  return out;
+}
+
 function replaceTemplateTags(text: string, from: any): string {
   return text
     .replace(/\{first_name\}/g, from.first_name || "")
