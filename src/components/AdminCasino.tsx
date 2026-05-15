@@ -349,42 +349,49 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
               </div>
             )}
           </div>
-          <ScrollArea className="flex-1 px-4 pb-4">
+          <div className="flex-1 overflow-y-auto px-4 pb-4 min-h-0">
             {usersLoading ? (
               <p className="text-center text-xs text-muted-foreground py-8">Chargement...</p>
             ) : filteredUsers.length === 0 ? (
               <p className="text-center text-xs text-muted-foreground py-8">Aucun joueur</p>
             ) : (
               <div className="space-y-1.5">
-                {filteredUsers.map((u) => (
-                  <button key={u.user_id} onClick={() => setSelectedUser(u)}
-                    className="w-full text-left p-2.5 rounded-lg bg-background/40 border border-border/50 hover:border-primary/50 transition-colors">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-semibold truncate">{u.username}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">{u.grade}</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                      <div className="flex items-center gap-1">
-                        <ArrowDownToLine size={10} className="text-emerald-400" />
-                        <span className="text-muted-foreground">Dépensé:</span>
-                        <span className="font-medium tabular-nums">{u.eur_spent.toFixed(2)}€</span>
+                {filteredUsers.map((u) => {
+                  const spent = u.eur_spent + (u.eur_spent_estimated || 0);
+                  const withdrawn = u.eur_withdrawn + (u.eur_withdrawn_estimated || 0);
+                  return (
+                    <button key={u.user_id} onClick={() => setSelectedUser(u)}
+                      className="w-full text-left p-2.5 rounded-lg bg-background/40 border border-border/50 hover:border-primary/50 transition-colors">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-sm font-semibold truncate">{u.username}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">{u.grade}</span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <ArrowUpFromLine size={10} className="text-amber-400" />
-                        <span className="text-muted-foreground">Retiré:</span>
-                        <span className="font-medium tabular-nums">{u.eur_withdrawn.toFixed(2)}€</span>
+                      <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                        <div className="flex items-center gap-1">
+                          <ArrowDownToLine size={10} className="text-emerald-400" />
+                          <span className="text-muted-foreground">Dép:</span>
+                          <span className="font-medium tabular-nums">{spent.toFixed(2)}€{u.eur_spent_estimated > 0 && <span className="text-amber-400">*</span>}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <ArrowUpFromLine size={10} className="text-amber-400" />
+                          <span className="text-muted-foreground">Ret:</span>
+                          <span className="font-medium tabular-nums">{withdrawn.toFixed(2)}€{u.eur_withdrawn_estimated > 0 && <span className="text-amber-400">*</span>}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Dices size={10} className="text-primary" />
+                          <span className="text-muted-foreground">Spins:</span>
+                          <span className="font-medium tabular-nums">{u.spins_count}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Dices size={10} className="text-primary" />
-                        <span className="text-muted-foreground">Spins:</span>
-                        <span className="font-medium tabular-nums">{u.spins_count}</span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
+                <p className="text-[10px] text-muted-foreground text-center pt-2">
+                  <span className="text-amber-400">*</span> estimation pour les achats/retraits antérieurs au journal détaillé
+                </p>
               </div>
             )}
-          </ScrollArea>
+          </div>
         </DialogContent>
       </Dialog>
 
