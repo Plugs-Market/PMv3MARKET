@@ -471,6 +471,50 @@ Deno.serve(async (req) => {
         }
       }
 
+      // SECURITY: Recompute every item price from the authoritative product/variant
+      // tables. The `price` column on cart_items is a client-supplied display hint
+      // and MUST NOT be trusted for billing — otherwise a tampered add_to_cart
+      // request could let a user check out for 0 €.
+      {
+        const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
+        const variantPriceMap: Record<string, number> = {};
+        if (variantIdsAll.length > 0) {
+          const { data: vs } = await supabase
+            .from("product_variants")
+            .select("id, price, promo_price")
+            .in("id", variantIdsAll);
+          for (const v of vs || []) {
+            const base = Number(v.price);
+            const promo = v.promo_price != null ? Number(v.promo_price) : null;
+            const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
+            variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
+          }
+        }
+        const productPriceMap: Record<string, number> = {};
+        if (productIds.length > 0) {
+          const { data: ps } = await supabase
+            .from("products")
+            .select("id, price")
+            .in("id", productIds);
+          for (const p of ps || []) {
+            const v = Number(p.price);
+            productPriceMap[p.id] = Number.isFinite(v) && v >= 0 ? v : 0;
+          }
+        }
+        for (const it of cartItems) {
+          const canonical = it.variant_id
+            ? variantPriceMap[it.variant_id]
+            : productPriceMap[it.product_id];
+          if (canonical === undefined) {
+            return new Response(JSON.stringify({ success: false, error: "Produit ou variante introuvable" }), {
+              status: 400,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          it.price = canonical;
+        }
+      }
+
       // Stock availability check for tracked products
       {
         const trackedIds = productIds.filter((id: string) => productsMap[id]?.stock_tracking_enabled);
@@ -840,6 +884,47 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ success: false, error: "Cette validation est réservée aux produits MEET-UP" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
+
+      // SECURITY: Recompute prices from authoritative tables (see checkout above).
+      {
+        const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
+        const variantPriceMap: Record<string, number> = {};
+        if (variantIdsAll.length > 0) {
+          const { data: vs } = await supabase
+            .from("product_variants")
+            .select("id, price, promo_price")
+            .in("id", variantIdsAll);
+          for (const v of vs || []) {
+            const base = Number(v.price);
+            const promo = v.promo_price != null ? Number(v.promo_price) : null;
+            const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
+            variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
+          }
+        }
+        const productPriceMap: Record<string, number> = {};
+        if (productIds.length > 0) {
+          const { data: ps } = await supabase
+            .from("products")
+            .select("id, price")
+            .in("id", productIds);
+          for (const p of ps || []) {
+            const v = Number(p.price);
+            productPriceMap[p.id] = Number.isFinite(v) && v >= 0 ? v : 0;
+          }
+        }
+        for (const it of cartItems) {
+          const canonical = it.variant_id
+            ? variantPriceMap[it.variant_id]
+            : productPriceMap[it.product_id];
+          if (canonical === undefined) {
+            return new Response(JSON.stringify({ success: false, error: "Produit ou variante introuvable" }), {
+              status: 400,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          it.price = canonical;
+        }
       }
 
       const total = cartItems.reduce((s: number, i: any) => s + i.price * i.quantity, 0);
