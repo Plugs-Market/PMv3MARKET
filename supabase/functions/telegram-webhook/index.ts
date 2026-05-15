@@ -604,9 +604,28 @@ async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: s
   console.log(`Cleanup: removed ${toDelete.length} deleted message(s) from chat ${chatId}`);
 }
 
+// Per-request routing flag set after secret validation. Used by callback_query
+// and message handlers below to choose between main and backup bot tokens.
+let __isBackupRequest = false;
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
     return new Response("OK", { status: 200 });
+  }
+
+  // Authenticate Telegram: the secret_token registered with setWebhook is
+  // echoed back as a header on every update. Reject anything that does not
+  // present a valid secret to prevent attackers from forging webhook calls.
+  const incomingSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
+  const mainSecret = await deriveWebhookSecret();
+  const backupSecret = await deriveWebhookSecret("backup");
+  if (timingSafeEqual(incomingSecret, mainSecret)) {
+    __isBackupRequest = false;
+  } else if (timingSafeEqual(incomingSecret, backupSecret)) {
+    __isBackupRequest = true;
+  } else {
+    console.warn("Telegram webhook: invalid or missing secret_token header");
+    return new Response("Unauthorized", { status: 401 });
   }
 
   try {
