@@ -197,20 +197,41 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // Helper: lit la caisse globale et calcule le solde redistribuable
+    async function getPool() {
+      const { data } = await supabase.from("casino_pool").select("*").eq("id", 1).maybeSingle();
+      const pool = data || { total_revenue_tokens: 0, total_distributed_tokens: 0, payout_ratio: 0.5 };
+      const allowed = Math.max(
+        0,
+        Math.floor(Number(pool.total_revenue_tokens) * Number(pool.payout_ratio)) -
+          Number(pool.total_distributed_tokens),
+      );
+      return { pool, allowed };
+    }
+
     if (action === "claim_daily") {
       if (!canClaim) {
         return new Response(JSON.stringify({ success: false, error: "Déjà réclamé aujourd'hui" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const newWinnings = (state.winnings || 0) + DAILY_BONUS_WINNINGS;
+      // Plafonne le bonus quotidien par la caisse disponible
+      const { pool, allowed } = await getPool();
+      const claimed = Math.min(DAILY_BONUS_WINNINGS, allowed);
+      const newWinnings = (state.winnings || 0) + claimed;
       await supabase.from("casino_state").update({
         winnings: newWinnings,
         last_claim_date: today,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
+      if (claimed > 0) {
+        await supabase.from("casino_pool").update({
+          total_distributed_tokens: Number(pool.total_distributed_tokens) + claimed,
+          updated_at: new Date().toISOString(),
+        }).eq("id", 1);
+      }
       return new Response(JSON.stringify({
-        success: true, winnings: newWinnings, claimed: DAILY_BONUS_WINNINGS,
+        success: true, winnings: newWinnings, claimed,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
