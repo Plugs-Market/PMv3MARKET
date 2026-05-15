@@ -109,6 +109,30 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
     }
   };
 
+  const convertWinnings = async () => {
+    setConverting(true);
+    const { data, error } = await supabase.functions.invoke("casino-game", {
+      body: { action: "convert_winnings", session_token: token(), tokens: convertAmount },
+    });
+    setConverting(false);
+    if (!error && data?.success) {
+      setWinnings(data.winnings);
+      setBalance(Number(data.balance_eur));
+      toast.success(`+${data.credited_eur.toFixed(2)} € crédités sur ton solde`);
+      setConvertOpen(false);
+      try {
+        const stored = localStorage.getItem("plugs_market_user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          u.balance_eur = Number(data.balance_eur);
+          localStorage.setItem("plugs_market_user", JSON.stringify(u));
+        }
+      } catch {}
+    } else {
+      toast.error(data?.error || "Erreur conversion");
+    }
+  };
+
   const loadHistory = async (filter: string, sort: string) => {
     setHistoryLoading(true);
     const { data, error } = await supabase.functions.invoke("casino-game", {
