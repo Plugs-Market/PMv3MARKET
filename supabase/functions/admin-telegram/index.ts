@@ -812,7 +812,7 @@ Deno.serve(async (req) => {
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
       const setData = await setRes.json();
 
