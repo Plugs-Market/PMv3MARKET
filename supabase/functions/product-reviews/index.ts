@@ -79,7 +79,8 @@ Deno.serve(async (req) => {
     if (action === "get_all_reviews") {
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
+        .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(50);
 
@@ -100,25 +101,34 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Fetch usernames
-      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous).map((r: any) => r.user_id))];
+      // Fetch usernames (only for app-source non-anonymous reviews with user_id)
+      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous && r.user_id).map((r: any) => r.user_id))];
       let usernameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
         if (users) for (const u of users) usernameMap[u.id] = u.username;
       }
 
-      const formatted = reviews.map((r: any) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        is_anonymous: r.is_anonymous,
-        username: r.is_anonymous ? null : (usernameMap[r.user_id] || "Utilisateur"),
-        created_at: r.created_at,
-        product_id: r.product_id,
-        product_name: productMap[r.product_id]?.name || "Produit",
-        product_image: productMap[r.product_id]?.image_url || null,
-      }));
+      const formatted = reviews.map((r: any) => {
+        let username: string | null = null;
+        if (r.is_anonymous) username = null;
+        else if (r.source === "telegram") {
+          const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
+          username = `${tg} (Telegram)`;
+        } else username = usernameMap[r.user_id] || "Utilisateur";
+        return {
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          is_anonymous: r.is_anonymous,
+          username,
+          source: r.source,
+          created_at: r.created_at,
+          product_id: r.product_id,
+          product_name: productMap[r.product_id]?.name || "Produit",
+          product_image: productMap[r.product_id]?.image_url || null,
+        };
+      });
 
       return json({ success: true, reviews: formatted });
     }
