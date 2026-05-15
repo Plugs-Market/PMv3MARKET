@@ -282,11 +282,18 @@ const Index = () => {
               {loading ? (
                 <p className="text-muted-foreground text-center py-12">Chargement...</p>
               ) : (
-                <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"}>
-                  {filteredProducts.map((product, i) => (
-                    <ProductCard key={product.id} product={product} index={i} compact={viewMode === "grid"} />
-                  ))}
-                </div>
+                <>
+                  <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"}>
+                    {visibleProducts.map((product, i) => (
+                      <ProductCard key={product.id} product={product} index={i} compact={viewMode === "grid"} />
+                    ))}
+                  </div>
+                  {visibleCount < filteredProducts.length && (
+                    <div ref={sentinelRef} className="h-12 flex items-center justify-center text-muted-foreground text-xs">
+                      Chargement…
+                    </div>
+                  )}
+                </>
               )}
 
               {!loading && filteredProducts.length === 0 && (
