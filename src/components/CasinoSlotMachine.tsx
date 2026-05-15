@@ -29,6 +29,11 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [buyOpen, setBuyOpen] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertAmount, setConvertAmount] = useState<number>(100);
+  const [converting, setConverting] = useState(false);
+  const [tokensPerEur, setTokensPerEur] = useState(100);
+  const [minConvert, setMinConvert] = useState(100);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [spins, setSpins] = useState<any[]>([]);
   const [historyStats, setHistoryStats] = useState<any>(null);
