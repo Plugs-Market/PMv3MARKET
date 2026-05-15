@@ -63,6 +63,8 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setDailyAmount(data.daily_amount);
       setTotalWon(data.total_won);
       setBalance(Number(data.balance_eur ?? 0));
+      if (data.tokens_per_eur) setTokensPerEur(data.tokens_per_eur);
+      if (data.min_convert_tokens) setMinConvert(data.min_convert_tokens);
     }
     setLoading(false);
   };
