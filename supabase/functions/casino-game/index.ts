@@ -15,6 +15,8 @@ async function sha256(value: string): Promise<string> {
 const BET = 0; // Une partie ne coûte plus de jetons — coûte 1 partie quotidienne
 const DAILY_BONUS_WINNINGS = 50; // Bonus quotidien crédité directement sur les jetons gagnés
 const MAX_PLAYS_PER_DAY = 10;
+const TOKENS_PER_EUR = 100; // 100 jetons = 1€
+const MIN_CONVERT_TOKENS = 100;
 
 const PLAY_PACKS: Record<string, { plays: number; price_eur: number }> = {
   pack_10: { plays: 10, price_eur: 5 },
@@ -149,6 +151,49 @@ Deno.serve(async (req) => {
         total_lost: state.total_lost,
         balance_eur: Number(appUser?.balance_eur ?? 0),
         packs: PLAY_PACKS,
+        tokens_per_eur: TOKENS_PER_EUR,
+        min_convert_tokens: MIN_CONVERT_TOKENS,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "convert_winnings") {
+      const tokens = Math.floor(Number(payload?.tokens));
+      if (!Number.isFinite(tokens) || tokens < MIN_CONVERT_TOKENS) {
+        return new Response(JSON.stringify({ success: false, error: `Minimum ${MIN_CONVERT_TOKENS} jetons` }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Doit être un multiple du taux pour éviter de perdre des fractions
+      if (tokens % TOKENS_PER_EUR !== 0) {
+        return new Response(JSON.stringify({ success: false, error: `Multiples de ${TOKENS_PER_EUR} jetons uniquement` }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const currentWinnings = state.winnings || 0;
+      if (tokens > currentWinnings) {
+        return new Response(JSON.stringify({ success: false, error: "Jetons insuffisants" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const eurAmount = Number((tokens / TOKENS_PER_EUR).toFixed(2));
+      const { data: appUser } = await supabase
+        .from("app_users").select("balance_eur").eq("id", userId).maybeSingle();
+      const newBalance = Number((Number(appUser?.balance_eur ?? 0) + eurAmount).toFixed(2));
+      const newWinnings = currentWinnings - tokens;
+
+      await supabase.from("app_users").update({
+        balance_eur: newBalance, updated_at: new Date().toISOString(),
+      }).eq("id", userId);
+      await supabase.from("casino_state").update({
+        winnings: newWinnings, updated_at: new Date().toISOString(),
+      }).eq("user_id", userId);
+
+      return new Response(JSON.stringify({
+        success: true,
+        winnings: newWinnings,
+        balance_eur: newBalance,
+        converted_tokens: tokens,
+        credited_eur: eurAmount,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
