@@ -117,6 +117,38 @@ const Index = () => {
     return result;
   }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
 
+  const PAGE_SIZE = 12;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset pagination when filters/search change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount],
+  );
+
+  // Infinite scroll via IntersectionObserver
+  useEffect(() => {
+    if (activeTab !== "menu") return;
+    if (visibleCount >= filteredProducts.length) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, filteredProducts.length));
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [activeTab, visibleCount, filteredProducts.length]);
+
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
     setVisitedTabs((prev) => new Set(prev).add(tab));
