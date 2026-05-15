@@ -68,24 +68,38 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           const types = product.product_type.split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]);
           if (types.length === 0) return null;
           return (
-            <div className={`absolute top-2 left-2 flex flex-col items-start gap-1 ${product.is_pinned ? "max-w-[calc(100%-7rem)]" : "max-w-[calc(100%-1rem)]"}`}>
-              {types.map((type) => {
-                const cfg = PRODUCT_TYPE_CONFIG[type];
-                const Icon = cfg.icon;
-                return (
-                  <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm whitespace-nowrap max-w-full ${cfg.color}`}>
-                    <Icon size={10} className="shrink-0" />
-                    <span className="truncate">{cfg.label}</span>
-                  </span>
-                );
-              })}
+            <div className="absolute top-2 left-2 right-2 flex items-start justify-between gap-2 pointer-events-none">
+              <div className="flex flex-col items-start gap-1 min-w-0 flex-1">
+                {types.map((type) => {
+                  const cfg = PRODUCT_TYPE_CONFIG[type];
+                  const Icon = cfg.icon;
+                  return (
+                    <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm whitespace-nowrap max-w-full ${cfg.color}`}>
+                      <Icon size={10} className="shrink-0" />
+                      <span className="truncate">{cfg.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
+              {product.is_pinned && (
+                <span
+                  title="En vedette"
+                  aria-label="En vedette"
+                  className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-[0_0_10px_-2px_hsl(var(--primary)/0.8)]"
+                >
+                  <Star size={11} className="fill-current" />
+                </span>
+              )}
             </div>
           );
         })()}
-        {product.is_pinned && (
-          <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[9px] font-bold uppercase shadow-[0_0_12px_-2px_hsl(var(--primary)/0.8)] whitespace-nowrap">
-            <Package size={10} className="fill-current shrink-0" />
-            En vedette
+        {!product.product_type && product.is_pinned && (
+          <span
+            title="En vedette"
+            aria-label="En vedette"
+            className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-[0_0_10px_-2px_hsl(var(--primary)/0.8)]"
+          >
+            <Star size={11} className="fill-current" />
           </span>
         )}
         {product.stock_tracking_enabled && (() => {
