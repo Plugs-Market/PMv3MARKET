@@ -64,6 +64,14 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setBalance(Number(data.balance_eur ?? 0));
       if (data.tokens_per_eur) setTokensPerEur(data.tokens_per_eur);
       if (data.min_convert_tokens) setMinConvert(data.min_convert_tokens);
+      if (data.packs && typeof data.packs === "object") {
+        const arr = Object.entries(data.packs).map(([id, v]: [string, any]) => ({
+          id,
+          plays: Number(v.plays),
+          price: Number(v.price_eur),
+        })).sort((a, b) => a.price - b.price);
+        if (arr.length) setPacks(arr);
+      }
     }
     setLoading(false);
   };
