@@ -42,7 +42,7 @@ const PAYOUTS_3: Record<string, number> = {
   "🍇": 50,
   "🔔": 250,
   "⭐": 1000,
-  "💎": 1500,
+  "💎": 10000,
   "7️⃣": 50000,
 };
 // Payouts for 2-of-a-kind (any 2 matching among 3)
