@@ -19,6 +19,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.62.0",
+    date: "2026-05-15",
+    title: "Performance : chargement progressif des produits (12 par 12)",
+    changes: [
+      "⚡ La page d'accueil ne rend plus que 12 produits à la fois et charge la suite automatiquement au scroll via IntersectionObserver (déclenchement 600px avant le bas)",
+      "🔄 Réinitialisation automatique de la pagination au changement de catégorie, sous-catégorie, tri ou recherche",
+      "🚀 Réduction significative du temps d'affichage initial pour les boutiques avec beaucoup de produits",
+    ],
+    files: {
+      modified: [
+        "src/pages/Index.tsx",
+      ],
+    },
+  },
+  {
     version: "2.61.0",
     date: "2026-05-15",
     title: "Nouveau module : Casino Slot Machine",
