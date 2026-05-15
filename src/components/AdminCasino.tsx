@@ -1,0 +1,297 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, Dices, RefreshCw, Save, Plus, Trash2, TrendingUp, TrendingDown, Wallet, Users as UsersIcon, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface Pack { plays: number; price_eur: number }
+interface CasinoConfig {
+  tokens_per_eur: number;
+  min_convert_tokens: number;
+  daily_bonus_winnings: number;
+  max_plays_per_day: number;
+  payouts_3: Record<string, number>;
+  payouts_2: Record<string, number>;
+  play_packs: Record<string, Pack>;
+}
+interface Pool {
+  total_revenue_tokens: number;
+  total_distributed_tokens: number;
+  payout_ratio: number;
+}
+interface Stats {
+  total_users: number;
+  total_spins: number;
+  recent_won_tokens: number;
+}
+
+const SYMBOLS = ["🍒", "🍋", "🍇", "🔔", "⭐", "💎", "7️⃣"];
+
+const AdminCasino = ({ onBack }: { onBack: () => void }) => {
+  const sessionToken = localStorage.getItem("plugs_market_token");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [cfg, setCfg] = useState<CasinoConfig | null>(null);
+  const [pool, setPool] = useState<Pool | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [ratio, setRatio] = useState(0.5);
+
+  const fetchAll = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "get_admin_state", session_token: sessionToken },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      setCfg(data.config);
+      setPool(data.pool);
+      setStats(data.stats);
+      setRatio(Number(data.pool?.payout_ratio ?? 0.5));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchAll(); }, []);
+
+  const saveConfig = async () => {
+    if (!cfg) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "update_config", session_token: sessionToken, config: cfg },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      toast.success("Configuration enregistrée");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveRatio = async () => {
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "update_payout_ratio", session_token: sessionToken, payout_ratio: ratio },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      toast.success("Taux mis à jour");
+      fetchAll();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resetPool = async () => {
+    if (!confirm("Réinitialiser la caisse globale (revenus + redistribués) à zéro ?")) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "reset_pool", session_token: sessionToken },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      toast.success("Caisse réinitialisée");
+      fetchAll();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updatePayout = (tier: "payouts_3" | "payouts_2", sym: string, value: string) => {
+    if (!cfg) return;
+    setCfg({ ...cfg, [tier]: { ...cfg[tier], [sym]: Math.max(0, Math.floor(Number(value) || 0)) } });
+  };
+
+  const updatePack = (key: string, field: "plays" | "price_eur", value: string) => {
+    if (!cfg) return;
+    const p = { ...cfg.play_packs[key] };
+    p[field] = field === "plays" ? Math.max(1, Math.floor(Number(value) || 0)) : Math.max(0.01, Number(value) || 0);
+    setCfg({ ...cfg, play_packs: { ...cfg.play_packs, [key]: p } });
+  };
+
+  const removePack = (key: string) => {
+    if (!cfg) return;
+    const next = { ...cfg.play_packs };
+    delete next[key];
+    setCfg({ ...cfg, play_packs: next });
+  };
+
+  const addPack = () => {
+    if (!cfg) return;
+    let i = 1;
+    while (cfg.play_packs[`pack_new_${i}`]) i++;
+    setCfg({ ...cfg, play_packs: { ...cfg.play_packs, [`pack_new_${i}`]: { plays: 10, price_eur: 5 } } });
+  };
+
+  const allowed = pool
+    ? Math.max(0, Math.floor(Number(pool.total_revenue_tokens) * Number(pool.payout_ratio)) - Number(pool.total_distributed_tokens))
+    : 0;
+
+  return (
+    <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Dices className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Casino</h2>
+        <Button variant="ghost" size="icon" onClick={fetchAll} className="ml-auto shrink-0" disabled={loading}>
+          <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+        </Button>
+      </div>
+
+      {loading || !cfg || !pool ? (
+        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+      ) : (
+        <div className="space-y-5">
+          {/* STATS */}
+          <Card className="p-4 card-neon-border bg-card/60">
+            <h3 className="text-sm font-display font-bold text-primary mb-3 flex items-center gap-2">
+              <TrendingUp size={16} /> Caisse globale
+            </h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <Stat label="Revenus encaissés" value={`${pool.total_revenue_tokens.toLocaleString()} jetons`} icon={<Wallet size={14} className="text-emerald-400" />} />
+              <Stat label="Redistribué" value={`${pool.total_distributed_tokens.toLocaleString()} jetons`} icon={<TrendingDown size={14} className="text-amber-400" />} />
+              <Stat label="Solde redistribuable" value={`${allowed.toLocaleString()} jetons`} highlight />
+              <Stat label="Taux de redistribution" value={`${(Number(pool.payout_ratio) * 100).toFixed(0)} %`} />
+            </div>
+            <div className="mt-4 pt-4 border-t border-border space-y-3">
+              <label className="text-xs font-medium text-foreground flex items-center justify-between">
+                <span>Pourcentage redistribué</span>
+                <span className="text-primary font-bold">{(ratio * 100).toFixed(0)} %</span>
+              </label>
+              <Slider value={[ratio * 100]} min={0} max={100} step={1} onValueChange={(v) => setRatio(v[0] / 100)} />
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 gap-2" onClick={saveRatio} disabled={saving || ratio === Number(pool.payout_ratio)}>
+                  <Save size={14} /> Appliquer le taux
+                </Button>
+                <Button size="sm" variant="outline" className="gap-2" onClick={resetPool} disabled={saving}>
+                  <RotateCcw size={14} /> Reset caisse
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          {/* GLOBAL STATS */}
+          {stats && (
+            <Card className="p-4 card-neon-border bg-card/60">
+              <h3 className="text-sm font-display font-bold text-primary mb-3 flex items-center gap-2">
+                <UsersIcon size={16} /> Activité
+              </h3>
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                <Stat label="Joueurs" value={stats.total_users.toString()} />
+                <Stat label="Spins totaux" value={stats.total_spins.toLocaleString()} />
+                <Stat label="Gains récents" value={`${stats.recent_won_tokens.toLocaleString()}`} />
+              </div>
+            </Card>
+          )}
+
+          {/* GENERAL CONFIG */}
+          <Card className="p-4 card-neon-border bg-card/60 space-y-3">
+            <h3 className="text-sm font-display font-bold text-primary mb-1">Paramètres généraux</h3>
+            <Field label="Jetons par 1 €" value={cfg.tokens_per_eur} onChange={(v) => setCfg({ ...cfg, tokens_per_eur: Math.max(1, Math.floor(Number(v) || 0)) })} suffix="jetons" />
+            <Field label="Minimum retrait (jetons)" value={cfg.min_convert_tokens} onChange={(v) => setCfg({ ...cfg, min_convert_tokens: Math.max(1, Math.floor(Number(v) || 0)) })} suffix={`= ${(cfg.min_convert_tokens / cfg.tokens_per_eur).toFixed(2)} €`} />
+            <Field label="Bonus quotidien" value={cfg.daily_bonus_winnings} onChange={(v) => setCfg({ ...cfg, daily_bonus_winnings: Math.max(0, Math.floor(Number(v) || 0)) })} suffix="jetons / jour" />
+            <Field label="Parties gratuites / jour" value={cfg.max_plays_per_day} onChange={(v) => setCfg({ ...cfg, max_plays_per_day: Math.max(0, Math.floor(Number(v) || 0)) })} suffix="parties" />
+          </Card>
+
+          {/* PAYOUTS 3 */}
+          <Card className="p-4 card-neon-border bg-card/60">
+            <h3 className="text-sm font-display font-bold text-primary mb-3">Gains 3 symboles identiques</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {SYMBOLS.map((s) => (
+                <PayoutInput key={`p3-${s}`} symbol={s} value={cfg.payouts_3[s] ?? 0} onChange={(v) => updatePayout("payouts_3", s, v)} />
+              ))}
+            </div>
+          </Card>
+
+          {/* PAYOUTS 2 */}
+          <Card className="p-4 card-neon-border bg-card/60">
+            <h3 className="text-sm font-display font-bold text-primary mb-3">Gains 2 symboles identiques</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {SYMBOLS.map((s) => (
+                <PayoutInput key={`p2-${s}`} symbol={s} value={cfg.payouts_2[s] ?? 0} onChange={(v) => updatePayout("payouts_2", s, v)} />
+              ))}
+            </div>
+          </Card>
+
+          {/* PACKS */}
+          <Card className="p-4 card-neon-border bg-card/60">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-display font-bold text-primary">Packs d'achat de parties</h3>
+              <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs" onClick={addPack}>
+                <Plus size={12} /> Ajouter
+              </Button>
+            </div>
+            <div className="space-y-2">
+              {Object.entries(cfg.play_packs).map(([key, p]) => (
+                <div key={key} className="flex items-center gap-2 p-2 rounded-lg bg-background/40 border border-border/50">
+                  <div className="flex-1 grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] text-muted-foreground">Parties</label>
+                      <Input type="number" className="h-8 text-xs" value={p.plays} onChange={(e) => updatePack(key, "plays", e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-muted-foreground">Prix (€)</label>
+                      <Input type="number" step="0.01" className="h-8 text-xs" value={p.price_eur} onChange={(e) => updatePack(key, "price_eur", e.target.value)} />
+                    </div>
+                  </div>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive shrink-0" onClick={() => removePack(key)}>
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              ))}
+              {Object.keys(cfg.play_packs).length === 0 && (
+                <p className="text-xs text-muted-foreground text-center py-3">Aucun pack défini</p>
+              )}
+            </div>
+          </Card>
+
+          <Button className="w-full gap-2 h-12" onClick={saveConfig} disabled={saving}>
+            <Save size={16} /> {saving ? "Enregistrement..." : "Enregistrer la configuration"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Stat = ({ label, value, icon, highlight }: { label: string; value: string; icon?: React.ReactNode; highlight?: boolean }) => (
+  <div className={`p-2.5 rounded-lg border ${highlight ? "bg-primary/10 border-primary/40" : "bg-background/40 border-border/50"}`}>
+    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-0.5">
+      {icon}
+      <span className="truncate">{label}</span>
+    </div>
+    <p className={`text-sm font-semibold tabular-nums ${highlight ? "text-primary" : "text-foreground"}`}>{value}</p>
+  </div>
+);
+
+const Field = ({ label, value, onChange, suffix }: { label: string; value: number; onChange: (v: string) => void; suffix?: string }) => (
+  <div>
+    <label className="text-xs text-muted-foreground flex items-center justify-between mb-1">
+      <span>{label}</span>
+      {suffix && <span className="text-[10px] text-primary/70">{suffix}</span>}
+    </label>
+    <Input type="number" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 text-sm" />
+  </div>
+);
+
+const PayoutInput = ({ symbol, value, onChange }: { symbol: string; value: number; onChange: (v: string) => void }) => (
+  <div className="flex items-center gap-2 p-2 rounded-lg bg-background/40 border border-border/50">
+    <span className="text-2xl shrink-0">{symbol}</span>
+    <Input type="number" className="h-8 text-xs" value={value} onChange={(e) => onChange(e.target.value)} />
+  </div>
+);
+
+export default AdminCasino;
