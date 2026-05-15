@@ -40,12 +40,11 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
   const [hFilter, setHFilter] = useState<"all" | "wins" | "losses" | "neutral">("all");
   const [hSort, setHSort] = useState<"recent" | "highest" | "lowest" | "biggest_win">("recent");
   const [autoSpin, setAutoSpin] = useState(false);
-
-  const PACKS = [
+  const [packs, setPacks] = useState<{ id: string; plays: number; price: number }[]>([
     { id: "pack_10", plays: 10, price: 5 },
     { id: "pack_50", plays: 50, price: 10 },
     { id: "pack_250", plays: 250, price: 20 },
-  ];
+  ]);
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
 
@@ -65,6 +64,14 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
       setBalance(Number(data.balance_eur ?? 0));
       if (data.tokens_per_eur) setTokensPerEur(data.tokens_per_eur);
       if (data.min_convert_tokens) setMinConvert(data.min_convert_tokens);
+      if (data.packs && typeof data.packs === "object") {
+        const arr = Object.entries(data.packs).map(([id, v]: [string, any]) => ({
+          id,
+          plays: Number(v.plays),
+          price: Number(v.price_eur),
+        })).sort((a, b) => a.price - b.price);
+        if (arr.length) setPacks(arr);
+      }
     }
     setLoading(false);
   };
@@ -545,7 +552,7 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 mt-2">
-            {PACKS.map((p) => {
+            {packs.map((p) => {
               const insufficient = balance < p.price;
               return (
                 <button
