@@ -836,6 +836,98 @@ Deno.serve(async (req) => {
               }),
             });
           }
+        } else if (data === "review_start" || data === "review_back_product" || data.startsWith("review_page:")) {
+          const page = data.startsWith("review_page:") ? Math.max(0, parseInt(data.split(":")[1] || "0", 10)) : 0;
+          const products = await loadReviewableProducts(supabaseCb);
+          if (products.length === 0) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Aucun produit disponible.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          const markup = buildProductPickerMarkup(products, page);
+          // Edit existing message if possible, else send new
+          const editRes = await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: "📝 <b>Déposer un avis</b>\n\nSélectionnez le produit concerné :",
+            parse_mode: "HTML",
+            reply_markup: markup,
+          });
+          let msgId = cq.message.message_id;
+          if (!editRes?.ok) {
+            const sent = await tgFetch(tgB, "sendMessage", {
+              chat_id: cbChatId,
+              text: "📝 <b>Déposer un avis</b>\n\nSélectionnez le produit concerné :",
+              parse_mode: "HTML",
+              reply_markup: markup,
+            });
+            msgId = sent?.result?.message_id || msgId;
+          }
+          await supabaseCb.from("telegram_review_sessions").upsert({
+            chat_id: cbChatId,
+            step: "select_product",
+            product_id: null,
+            rating: null,
+            page,
+            message_id: msgId,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "chat_id" });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data.startsWith("review_pick:")) {
+          const productId = data.split(":")[1];
+          const { data: prod } = await supabaseCb.from("products").select("id, name").eq("id", productId).maybeSingle();
+          if (!prod) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Produit introuvable.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          const productName = await decryptAES(prod.name || "");
+          await supabaseCb.from("telegram_review_sessions").upsert({
+            chat_id: cbChatId,
+            step: "select_rating",
+            product_id: productId,
+            rating: null,
+            message_id: cq.message.message_id,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "chat_id" });
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: `📝 <b>Déposer un avis</b>\n\nProduit : <b>${productName}</b>\n\nQuelle note donnez-vous ?`,
+            parse_mode: "HTML",
+            reply_markup: buildRatingMarkup(),
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data.startsWith("review_rate:")) {
+          const rating = Math.max(1, Math.min(5, parseInt(data.split(":")[1] || "0", 10)));
+          const { data: sess } = await supabaseCb.from("telegram_review_sessions").select("product_id").eq("chat_id", cbChatId).maybeSingle();
+          if (!sess?.product_id) {
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Session expirée.", show_alert: true });
+            return new Response("OK", { status: 200 });
+          }
+          await supabaseCb.from("telegram_review_sessions").update({
+            step: "enter_comment",
+            rating,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+          }).eq("chat_id", cbChatId);
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: `📝 <b>Déposer un avis</b>\n\nNote : ${"⭐".repeat(rating)}\n\n✍️ Envoyez maintenant votre commentaire en réponse à ce message (ou tapez <code>/skip</code> pour publier sans commentaire, <code>/cancel</code> pour annuler).`,
+            parse_mode: "HTML",
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data === "review_cancel") {
+          await supabaseCb.from("telegram_review_sessions").delete().eq("chat_id", cbChatId);
+          await tgFetch(tgB, "editMessageText", {
+            chat_id: cbChatId,
+            message_id: cq.message.message_id,
+            text: "✖️ Dépôt d'avis annulé.",
+          });
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+        } else if (data === "review_noop") {
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
         } else {
           await fetch(`${tgB}/answerCallbackQuery`, {
             method: "POST",
