@@ -73,14 +73,16 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
 
   const filteredUsers = useMemo(() => {
     let list = usersList;
-    if (usersTab === "spenders") list = list.filter((u) => u.eur_spent > 0);
-    if (usersTab === "withdrawers") list = list.filter((u) => u.eur_withdrawn > 0);
+    const spent = (u: any) => u.eur_spent + (u.eur_spent_estimated || 0);
+    const withdrawn = (u: any) => u.eur_withdrawn + (u.eur_withdrawn_estimated || 0);
+    if (usersTab === "spenders") list = list.filter((u) => spent(u) > 0);
+    if (usersTab === "withdrawers") list = list.filter((u) => withdrawn(u) > 0);
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter((u) => u.username.toLowerCase().includes(q));
     }
-    if (usersTab === "withdrawers") return [...list].sort((a, b) => b.eur_withdrawn - a.eur_withdrawn);
-    if (usersTab === "spenders") return [...list].sort((a, b) => b.eur_spent - a.eur_spent);
+    if (usersTab === "withdrawers") return [...list].sort((a, b) => withdrawn(b) - withdrawn(a));
+    if (usersTab === "spenders") return [...list].sort((a, b) => spent(b) - spent(a));
     return [...list].sort((a, b) => b.spins_count - a.spins_count);
   }, [usersList, usersTab, search]);
 
