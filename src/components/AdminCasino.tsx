@@ -420,20 +420,30 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
                   <ArrowDownToLine size={12} /> Achats de parties
                 </h4>
                 <div className="grid grid-cols-3 gap-2 text-xs">
-                  <Stat label="Achats" value={selectedUser.purchases_count.toString()} />
-                  <Stat label="€ dépensés" value={`${selectedUser.eur_spent.toFixed(2)} €`} highlight />
+                  <Stat label="Achats loggés" value={selectedUser.purchases_count.toString()} />
+                  <Stat label="€ dépensés" value={`${(selectedUser.eur_spent + (selectedUser.eur_spent_estimated || 0)).toFixed(2)} €`} highlight />
                   <Stat label="Parties achetées" value={selectedUser.plays_bought.toString()} />
                 </div>
+                {selectedUser.eur_spent_estimated > 0 && (
+                  <p className="text-[10px] text-amber-400 mt-1.5">
+                    Inclut ~{selectedUser.eur_spent_estimated.toFixed(2)} € estimés (achats antérieurs au journal détaillé)
+                  </p>
+                )}
               </div>
               <div className="border-t border-border pt-3">
                 <h4 className="text-[11px] font-bold text-amber-400 mb-2 flex items-center gap-1">
                   <ArrowUpFromLine size={12} /> Retraits de gains
                 </h4>
                 <div className="grid grid-cols-3 gap-2 text-xs">
-                  <Stat label="Retraits" value={selectedUser.conversions_count.toString()} />
-                  <Stat label="Jetons retirés" value={selectedUser.tokens_withdrawn.toLocaleString()} />
-                  <Stat label="€ crédités" value={`${selectedUser.eur_withdrawn.toFixed(2)} €`} highlight />
+                  <Stat label="Retraits loggés" value={selectedUser.conversions_count.toString()} />
+                  <Stat label="Jetons retirés" value={(selectedUser.tokens_withdrawn + (selectedUser.tokens_withdrawn_estimated || 0)).toLocaleString()} />
+                  <Stat label="€ crédités" value={`${(selectedUser.eur_withdrawn + (selectedUser.eur_withdrawn_estimated || 0)).toFixed(2)} €`} highlight />
                 </div>
+                {selectedUser.eur_withdrawn_estimated > 0 && (
+                  <p className="text-[10px] text-amber-400 mt-1.5">
+                    Inclut ~{selectedUser.eur_withdrawn_estimated.toFixed(2)} € reconstitués depuis l'écart total_won − jetons restants
+                  </p>
+                )}
               </div>
               <div className="border-t border-border pt-3">
                 <h4 className="text-[11px] font-bold text-primary mb-2 flex items-center gap-1">
@@ -449,11 +459,18 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
                   <Stat label="Net (gain - mise)" value={`${selectedUser.total_net >= 0 ? "+" : ""}${selectedUser.total_net.toLocaleString()} jetons`} highlight />
                 </div>
               </div>
-              <div className="text-[10px] text-muted-foreground text-center pt-1">
-                Bilan maison: <span className={selectedUser.eur_spent - selectedUser.eur_withdrawn >= 0 ? "text-emerald-400" : "text-rose-400"}>
-                  {(selectedUser.eur_spent - selectedUser.eur_withdrawn).toFixed(2)} €
-                </span>
-              </div>
+              {(() => {
+                const spent = selectedUser.eur_spent + (selectedUser.eur_spent_estimated || 0);
+                const withdrawn = selectedUser.eur_withdrawn + (selectedUser.eur_withdrawn_estimated || 0);
+                const balance = spent - withdrawn;
+                return (
+                  <div className="text-[10px] text-muted-foreground text-center pt-1">
+                    Bilan maison: <span className={balance >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                      {balance.toFixed(2)} €
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </DialogContent>
