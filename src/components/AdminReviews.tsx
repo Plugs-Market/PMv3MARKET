@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Star, Trash2, Loader2, RefreshCw } from "lucide-react";
+import { Star, Trash2, Loader2, RefreshCw, Check, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -14,12 +14,17 @@ interface Review {
   created_at: string;
   product_name: string;
   product_image: string | null;
+  source: "app" | "telegram";
+  status: "approved" | "pending" | "rejected";
+  telegram_chat_id: string | null;
+  telegram_username: string | null;
 }
 
 const AdminReviews = ({ }: {}) => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"pending" | "all">("pending");
 
   const fetchReviews = async () => {
     setLoading(true);
@@ -44,13 +49,39 @@ const AdminReviews = ({ }: {}) => {
     fetchReviews();
   }, []);
 
-  const handleDelete = async (reviewId: string) => {
-    if (!confirm("Supprimer cet avis ?")) return;
-    setDeletingId(reviewId);
+  const pendingCount = useMemo(() => reviews.filter((r) => r.status === "pending").length, [reviews]);
+  const visible = useMemo(
+    () => (tab === "pending" ? reviews.filter((r) => r.status === "pending") : reviews),
+    [reviews, tab],
+  );
+
+  const handleApprove = async (reviewId: string) => {
+    setActingId(reviewId);
     try {
       const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "admin_delete_review", session_token: token, product_id: reviewId },
+        body: { action: "admin_approve_review", session_token: token, review_id: reviewId },
+      });
+      if (!error && data?.success) {
+        toast.success("Avis approuvé et publié");
+        setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, status: "approved" } : r)));
+      } else {
+        toast.error(data?.error || "Erreur");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const handleDelete = async (reviewId: string) => {
+    if (!confirm("Supprimer cet avis ?")) return;
+    setActingId(reviewId);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("product-reviews", {
+        body: { action: "admin_delete_review", session_token: token, review_id: reviewId },
       });
       if (!error && data?.success) {
         toast.success("Avis supprimé");
@@ -61,7 +92,7 @@ const AdminReviews = ({ }: {}) => {
     } catch {
       toast.error("Erreur réseau");
     } finally {
-      setDeletingId(null);
+      setActingId(null);
     }
   };
 
@@ -75,18 +106,41 @@ const AdminReviews = ({ }: {}) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-muted-foreground">{reviews.length} avis au total</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant={tab === "pending" ? "default" : "outline"}
+            onClick={() => setTab("pending")}
+            className="relative"
+          >
+            En attente
+            {pendingCount > 0 && (
+              <span className="ml-2 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-yellow-500 text-[10px] font-bold text-black">
+                {pendingCount}
+              </span>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "all" ? "default" : "outline"}
+            onClick={() => setTab("all")}
+          >
+            Tous ({reviews.length})
+          </Button>
+        </div>
         <Button variant="ghost" size="icon" onClick={fetchReviews}>
           <RefreshCw size={16} />
         </Button>
       </div>
 
-      {reviews.length === 0 ? (
-        <p className="text-muted-foreground text-center py-8">Aucun avis pour le moment</p>
+      {visible.length === 0 ? (
+        <p className="text-muted-foreground text-center py-8">
+          {tab === "pending" ? "Aucun avis en attente" : "Aucun avis pour le moment"}
+        </p>
       ) : (
         <div className="space-y-3">
-          {reviews.map((review) => (
+          {visible.map((review) => (
             <div key={review.id} className="p-4 rounded-xl bg-card card-neon-border space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -101,26 +155,48 @@ const AdminReviews = ({ }: {}) => {
                     <p className="text-sm font-semibold text-foreground truncate">{review.product_name}</p>
                     <p className="text-xs text-muted-foreground">
                       par {review.is_anonymous ? "Anonyme" : review.username}
+                      {review.source === "telegram" && review.telegram_chat_id && (
+                        <span className="ml-1 text-muted-foreground/70">· ID {review.telegram_chat_id}</span>
+                      )}
                     </p>
                   </div>
                 </div>
 
-                                  <Button
+                <div className="flex items-center gap-1 shrink-0">
+                  {review.status === "pending" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-emerald-500 hover:text-emerald-400"
+                      onClick={() => handleApprove(review.id)}
+                      disabled={actingId === review.id}
+                      title="Approuver et publier"
+                    >
+                      {actingId === review.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Check size={16} />
+                      )}
+                    </Button>
+                  )}
+                  <Button
                     variant="ghost"
                     size="icon"
-                    className="shrink-0 h-8 w-8 text-destructive hover:text-destructive"
+                    className="h-8 w-8 text-destructive hover:text-destructive"
                     onClick={() => handleDelete(review.id)}
-                    disabled={deletingId === review.id}
+                    disabled={actingId === review.id}
+                    title="Supprimer"
                   >
-                    {deletingId === review.id ? (
+                    {actingId === review.id ? (
                       <Loader2 size={14} className="animate-spin" />
                     ) : (
                       <Trash2 size={14} />
                     )}
                   </Button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex gap-0.5">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star
@@ -133,9 +209,26 @@ const AdminReviews = ({ }: {}) => {
                 <span className="text-xs text-muted-foreground">
                   {new Date(review.created_at).toLocaleDateString("fr-FR")}
                 </span>
+                {review.source === "telegram" && (
+                  <Badge variant="outline" className="gap-1 text-[10px] border-sky-500/40 text-sky-400">
+                    <Send size={10} /> Telegram
+                  </Badge>
+                )}
+                {review.status === "pending" && (
+                  <Badge className="text-[10px] bg-yellow-500/20 text-yellow-400 border-yellow-500/40">
+                    En attente
+                  </Badge>
+                )}
+                {review.status === "approved" && (
+                  <Badge className="text-[10px] bg-emerald-500/20 text-emerald-400 border-emerald-500/40">
+                    Publié
+                  </Badge>
+                )}
               </div>
 
-              <p className="text-sm text-foreground/80">{review.comment}</p>
+              {review.comment && (
+                <p className="text-sm text-foreground/80 whitespace-pre-wrap">{review.comment}</p>
+              )}
             </div>
           ))}
         </div>
