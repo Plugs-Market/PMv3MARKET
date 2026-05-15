@@ -155,6 +155,42 @@ export type Database = {
         }
         Relationships: []
       }
+      casino_config: {
+        Row: {
+          daily_bonus_winnings: number
+          id: number
+          max_plays_per_day: number
+          min_convert_tokens: number
+          payouts_2: Json
+          payouts_3: Json
+          play_packs: Json
+          tokens_per_eur: number
+          updated_at: string
+        }
+        Insert: {
+          daily_bonus_winnings?: number
+          id?: number
+          max_plays_per_day?: number
+          min_convert_tokens?: number
+          payouts_2?: Json
+          payouts_3?: Json
+          play_packs?: Json
+          tokens_per_eur?: number
+          updated_at?: string
+        }
+        Update: {
+          daily_bonus_winnings?: number
+          id?: number
+          max_plays_per_day?: number
+          min_convert_tokens?: number
+          payouts_2?: Json
+          payouts_3?: Json
+          play_packs?: Json
+          tokens_per_eur?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       casino_pool: {
         Row: {
           id: number
