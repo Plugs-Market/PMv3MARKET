@@ -247,7 +247,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const handleSave = async () => {
     setSaving(true);
     try {
-      const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
+      const filteredButtons = config.buttons.filter((b) => b.text.trim() && (b.type === "review" || b.url.trim()));
 
       if (imageFile || subImageFile) {
         const formData = new FormData();
