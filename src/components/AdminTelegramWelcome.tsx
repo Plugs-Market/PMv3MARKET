@@ -657,19 +657,26 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="grid grid-cols-[1fr_auto] gap-2">
                     <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
                     <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                      <SelectTrigger className="w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-[130px] text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                        <SelectItem value="review"><span className="flex items-center gap-1"><Star size={12} /> Avis</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <Input
-                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                    value={btn.url}
-                    onChange={(e) => updateButton(index, "url", e.target.value)}
-                    className="text-xs"
-                  />
+                  {btn.type === "review" ? (
+                    <p className="text-[10px] text-muted-foreground italic px-1">
+                      Ce bouton lance la conversation de dépôt d'avis directement dans le bot (choix produit → note → commentaire). Aucune URL nécessaire.
+                    </p>
+                  ) : (
+                    <Input
+                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                      value={btn.url}
+                      onChange={(e) => updateButton(index, "url", e.target.value)}
+                      className="text-xs"
+                    />
+                  )}
                 </div>
               );
             })}
