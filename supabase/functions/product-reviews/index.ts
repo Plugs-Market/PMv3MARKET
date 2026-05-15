@@ -139,13 +139,14 @@ Deno.serve(async (req) => {
 
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
         .eq("product_id", product_id)
+        .eq("status", "approved")
         .order("created_at", { ascending: false });
 
       if (error) return json({ error: error.message }, 500);
 
-      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous).map((r: any) => r.user_id))];
+      const userIds = [...new Set(reviews.filter((r: any) => !r.is_anonymous && r.user_id).map((r: any) => r.user_id))];
       let usernameMap: Record<string, string> = {};
 
       if (userIds.length > 0) {
@@ -160,15 +161,24 @@ Deno.serve(async (req) => {
         }
       }
 
-      const formatted = reviews.map((r: any) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        is_anonymous: r.is_anonymous,
-        username: r.is_anonymous ? null : (usernameMap[r.user_id] || "Utilisateur"),
-        created_at: r.created_at,
-        user_id: r.user_id,
-      }));
+      const formatted = reviews.map((r: any) => {
+        let username: string | null = null;
+        if (r.is_anonymous) username = null;
+        else if (r.source === "telegram") {
+          const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
+          username = `${tg} (Telegram)`;
+        } else username = usernameMap[r.user_id] || "Utilisateur";
+        return {
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          is_anonymous: r.is_anonymous,
+          username,
+          source: r.source,
+          created_at: r.created_at,
+          user_id: r.user_id,
+        };
+      });
 
       // Check if logged-in user has purchased this product
       let canReview = false;
