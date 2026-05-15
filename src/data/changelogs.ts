@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.61.0",
+    date: "2026-05-15",
+    title: "Nouveau module : Casino Slot Machine",
+    changes: [
+      "🎰 Nouveau jeu Casino Slot Machine intégré avec machine à sous 3 rouleaux et symboles pondérés (🍒🍋🍇🔔⭐💎7️⃣)",
+      "🎁 Bonus quotidien de 50 jetons réclamables une fois par jour, crédités directement sur les jetons gagnés",
+      "🆓 10 parties gratuites par jour, compteur réinitialisé chaque jour",
+      "💰 Packs de parties payants achetables avec le solde du wallet : 10 parties (5€), 50 parties (10€), 250 parties (20€)",
+      "💸 Conversion des jetons gagnés en € sur le wallet (250 jetons = 1€, multiples uniquement, minimum 250 jetons)",
+      "🏆 Tableau des gains : 3 symboles identiques jusqu'à 50 000 jetons (Mega Jackpot 7️⃣), Diamant 10 000, Étoile 1 000, Cloche 250",
+      "📊 Historique des parties avec filtres (gains/pertes/neutres) et tris (récent, plus gros gain, etc.) + statistiques globales",
+      "🗄️ Nouvelles tables `casino_state` (état du joueur) et `casino_spins` (historique des parties) avec RLS",
+      "🔧 Nouvelle edge function `casino-game` : actions get_state, spin, claim_daily, buy_plays, convert_winnings, get_history",
+    ],
+    files: {
+      created: [
+        "src/components/CasinoSlotMachine.tsx",
+        "supabase/functions/casino-game/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.60.0",
     date: "2026-05-14",
     title: "Telegram : commande via contact dédié pour les produits MEET-UP",
