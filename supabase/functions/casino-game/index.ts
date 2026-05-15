@@ -236,11 +236,26 @@ Deno.serve(async (req) => {
       const { pool, allowed } = await getPool();
       const claimed = Math.min(DAILY_BONUS_WINNINGS, allowed);
       const newWinnings = (state.winnings || 0) + claimed;
-      await supabase.from("casino_state").update({
+
+      // Atomic claim gate on `last_claim_date` so concurrent requests cannot
+      // both credit the daily bonus.
+      const claimQuery = supabase.from("casino_state").update({
         winnings: newWinnings,
         last_claim_date: today,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
+      const { data: claimedRows } = await (
+        state.last_claim_date === null
+          ? claimQuery.is("last_claim_date", null)
+          : claimQuery.eq("last_claim_date", state.last_claim_date)
+      ).select("user_id");
+
+      if (!claimedRows || claimedRows.length === 0) {
+        return new Response(JSON.stringify({ success: false, error: "Déjà réclamé aujourd'hui" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       if (claimed > 0) {
         await supabase.from("casino_pool").update({
           total_distributed_tokens: Number(pool.total_distributed_tokens) + claimed,
