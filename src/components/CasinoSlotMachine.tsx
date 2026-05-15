@@ -574,6 +574,87 @@ const CasinoSlotMachine = ({ onBack }: CasinoSlotMachineProps) => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Convert winnings dialog */}
+      <Dialog open={convertOpen} onOpenChange={setConvertOpen}>
+        <DialogContent className="bg-card card-neon-border max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display neon-text flex items-center gap-2">
+              <ArrowRightLeft size={18} className="text-yellow-400" /> Échanger mes jetons
+            </DialogTitle>
+            <DialogDescription>
+              Convertis tes jetons gagnés en € sur ton solde. Taux : {tokensPerEur} jetons = 1 €.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-2 space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-3 rounded-xl bg-yellow-500/10 border border-yellow-400/30 text-center">
+                <p className="text-[10px] uppercase text-yellow-400">Jetons disponibles</p>
+                <p className="text-lg font-bold text-yellow-400">{winnings}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-background/40 border border-border text-center">
+                <p className="text-[10px] uppercase text-muted-foreground">Solde wallet</p>
+                <p className="text-lg font-bold text-foreground">{balance.toFixed(2)} €</p>
+              </div>
+            </div>
+
+            <div className="flex gap-2 flex-wrap">
+              {[100, 500, 1000, 5000].filter((v) => v <= winnings).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setConvertAmount(v)}
+                  className={`px-3 py-1.5 rounded-full text-xs border transition ${
+                    convertAmount === v
+                      ? "bg-yellow-400/20 border-yellow-400 text-yellow-400 font-bold"
+                      : "border-border text-muted-foreground hover:border-yellow-400/50"
+                  }`}
+                >{v}</button>
+              ))}
+              <button
+                onClick={() => setConvertAmount(Math.floor(winnings / tokensPerEur) * tokensPerEur)}
+                className="px-3 py-1.5 rounded-full text-xs border border-border text-muted-foreground hover:border-yellow-400/50"
+              >Max</button>
+            </div>
+
+            <div>
+              <label className="text-xs text-muted-foreground">Jetons à échanger</label>
+              <Input
+                type="number"
+                min={minConvert}
+                max={winnings}
+                step={tokensPerEur}
+                value={convertAmount}
+                onChange={(e) => setConvertAmount(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                className="mt-1"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Min : {minConvert} jetons · multiples de {tokensPerEur}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/30 flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Tu recevras</span>
+              <span className="font-display text-2xl font-bold text-primary">
+                {(convertAmount / tokensPerEur).toFixed(2)} €
+              </span>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base font-bold"
+              onClick={convertWinnings}
+              disabled={
+                converting ||
+                convertAmount < minConvert ||
+                convertAmount > winnings ||
+                convertAmount % tokensPerEur !== 0
+              }
+            >
+              {converting ? "Conversion..." : "Échanger maintenant"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
