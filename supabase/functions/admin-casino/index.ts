@@ -174,6 +174,69 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "list_users") {
+      const [{ data: states }, { data: spins }, { data: purchases }, { data: convs }] = await Promise.all([
+        supabase.from("casino_state").select("user_id, credits, winnings, total_won, total_lost, plays_today, updated_at"),
+        supabase.from("casino_spins").select("user_id, bet, win, net"),
+        supabase.from("casino_purchases").select("user_id, price_eur, plays, tokens_added"),
+        supabase.from("casino_conversions").select("user_id, tokens_converted, eur_credited"),
+      ]);
+
+      const userIds = Array.from(new Set([
+        ...(states || []).map((s: any) => s.user_id),
+        ...(purchases || []).map((p: any) => p.user_id),
+        ...(convs || []).map((c: any) => c.user_id),
+      ]));
+      const { data: users } = await supabase
+        .from("app_users").select("id, username, balance_eur, grade").in("id", userIds.length ? userIds : ["00000000-0000-0000-0000-000000000000"]);
+      const userMap = new Map((users || []).map((u: any) => [u.id, u]));
+
+      const agg = new Map<string, any>();
+      for (const id of userIds) {
+        const u = userMap.get(id) || {};
+        agg.set(id, {
+          user_id: id,
+          username: u.username || "—",
+          grade: u.grade || "membre",
+          balance_eur: Number(u.balance_eur || 0),
+          credits: 0, winnings: 0, total_won: 0, total_lost: 0, plays_today: 0,
+          spins_count: 0, total_bet: 0, total_win: 0, total_net: 0,
+          purchases_count: 0, eur_spent: 0, plays_bought: 0, tokens_purchased: 0,
+          conversions_count: 0, tokens_withdrawn: 0, eur_withdrawn: 0,
+          last_activity: null as string | null,
+        });
+      }
+      for (const s of states || []) {
+        const a = agg.get(s.user_id); if (!a) continue;
+        a.credits = s.credits; a.winnings = s.winnings; a.total_won = s.total_won;
+        a.total_lost = s.total_lost; a.plays_today = s.plays_today;
+        a.last_activity = s.updated_at;
+      }
+      for (const sp of spins || []) {
+        const a = agg.get(sp.user_id); if (!a) continue;
+        a.spins_count++; a.total_bet += Number(sp.bet); a.total_win += Number(sp.win); a.total_net += Number(sp.net);
+      }
+      for (const p of purchases || []) {
+        const a = agg.get(p.user_id); if (!a) continue;
+        a.purchases_count++; a.eur_spent += Number(p.price_eur);
+        a.plays_bought += Number(p.plays); a.tokens_purchased += Number(p.tokens_added);
+      }
+      for (const c of convs || []) {
+        const a = agg.get(c.user_id); if (!a) continue;
+        a.conversions_count++; a.tokens_withdrawn += Number(c.tokens_converted); a.eur_withdrawn += Number(c.eur_credited);
+      }
+
+      const list = Array.from(agg.values()).sort((a, b) => b.eur_spent - a.eur_spent);
+      const totals = list.reduce((acc, u) => {
+        acc.eur_spent += u.eur_spent; acc.eur_withdrawn += u.eur_withdrawn;
+        acc.spins_count += u.spins_count; acc.purchases_count += u.purchases_count;
+        acc.conversions_count += u.conversions_count;
+        return acc;
+      }, { eur_spent: 0, eur_withdrawn: 0, spins_count: 0, purchases_count: 0, conversions_count: 0 });
+
+      return json({ success: true, users: list, totals });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ error: String(e) }, 500);

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, Dices, RefreshCw, Save, Plus, Trash2, TrendingUp, TrendingDown, Wallet, Users as UsersIcon, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Dices, RefreshCw, Save, Plus, Trash2, TrendingUp, TrendingDown, Wallet, Users as UsersIcon, RotateCcw, Eye, ArrowDownToLine, ArrowUpFromLine, Coins, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -38,6 +40,49 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
   const [pool, setPool] = useState<Pool | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [ratio, setRatio] = useState(0.5);
+  const [usersOpen, setUsersOpen] = useState(false);
+  const [usersTab, setUsersTab] = useState<"all" | "spenders" | "withdrawers">("all");
+  const [usersList, setUsersList] = useState<any[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersTotals, setUsersTotals] = useState<any>(null);
+  const [search, setSearch] = useState("");
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+
+  const loadUsers = async (force = false) => {
+    if (usersList.length > 0 && !force) return;
+    setUsersLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "list_users", session_token: sessionToken },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      setUsersList(data.users || []);
+      setUsersTotals(data.totals || null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const openUsersDialog = (tab: "all" | "spenders" | "withdrawers") => {
+    setUsersTab(tab);
+    setUsersOpen(true);
+    loadUsers();
+  };
+
+  const filteredUsers = useMemo(() => {
+    let list = usersList;
+    if (usersTab === "spenders") list = list.filter((u) => u.eur_spent > 0);
+    if (usersTab === "withdrawers") list = list.filter((u) => u.eur_withdrawn > 0);
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter((u) => u.username.toLowerCase().includes(q));
+    }
+    if (usersTab === "withdrawers") return [...list].sort((a, b) => b.eur_withdrawn - a.eur_withdrawn);
+    if (usersTab === "spenders") return [...list].sort((a, b) => b.eur_spent - a.eur_spent);
+    return [...list].sort((a, b) => b.spins_count - a.spins_count);
+  }, [usersList, usersTab, search]);
 
   const fetchAll = async () => {
     setLoading(true);
@@ -187,13 +232,20 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
           {stats && (
             <Card className="p-4 card-neon-border bg-card/60">
               <h3 className="text-sm font-display font-bold text-primary mb-3 flex items-center gap-2">
-                <UsersIcon size={16} /> Activité
+                <UsersIcon size={16} /> Activité joueurs
               </h3>
-              <div className="grid grid-cols-3 gap-3 text-xs">
-                <Stat label="Joueurs" value={stats.total_users.toString()} />
-                <Stat label="Spins totaux" value={stats.total_spins.toLocaleString()} />
-                <Stat label="Gains récents" value={`${stats.recent_won_tokens.toLocaleString()}`} />
+              <div className="grid grid-cols-3 gap-2">
+                <ClickStat label="Joueurs" value={stats.total_users.toString()} icon={<UsersIcon size={14} />} onClick={() => openUsersDialog("all")} />
+                <ClickStat label="Acheteurs" value={(usersTotals?.purchases_count ?? "—").toString()} icon={<ArrowDownToLine size={14} className="text-emerald-400" />} onClick={() => openUsersDialog("spenders")} sub={usersTotals ? `${usersTotals.eur_spent.toFixed(2)} €` : undefined} />
+                <ClickStat label="Retraits" value={(usersTotals?.conversions_count ?? "—").toString()} icon={<ArrowUpFromLine size={14} className="text-amber-400" />} onClick={() => openUsersDialog("withdrawers")} sub={usersTotals ? `${usersTotals.eur_withdrawn.toFixed(2)} €` : undefined} />
               </div>
+              <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                <Stat label="Spins totaux" value={stats.total_spins.toLocaleString()} />
+                <Stat label="Gains récents" value={`${stats.recent_won_tokens.toLocaleString()} jetons`} />
+              </div>
+              <Button variant="outline" size="sm" className="w-full mt-3 gap-2 h-8 text-xs" onClick={() => openUsersDialog("all")}>
+                <Eye size={12} /> Voir tous les joueurs
+              </Button>
             </Card>
           )}
 
@@ -263,9 +315,154 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
           </Button>
         </div>
       )}
+
+      {/* USERS DIALOG */}
+      <Dialog open={usersOpen} onOpenChange={setUsersOpen}>
+        <DialogContent className="max-w-lg p-0 max-h-[85vh] flex flex-col">
+          <DialogHeader className="p-4 pb-2 shrink-0">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <UsersIcon size={18} className="text-primary" />
+              Joueurs casino
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-4 pb-2 shrink-0 space-y-2">
+            <div className="grid grid-cols-3 gap-1 p-1 bg-muted/40 rounded-lg">
+              {(["all", "spenders", "withdrawers"] as const).map((t) => (
+                <button key={t} onClick={() => setUsersTab(t)}
+                  className={`text-[11px] font-medium py-1.5 rounded-md transition-colors ${usersTab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                  {t === "all" ? "Tous" : t === "spenders" ? "Acheteurs" : "Retraits"}
+                </button>
+              ))}
+            </div>
+            <div className="relative">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un joueur..." className="h-8 text-xs pl-8" />
+            </div>
+            {usersTotals && (
+              <div className="text-[10px] text-muted-foreground flex justify-between px-1">
+                <span>{filteredUsers.length} joueur(s)</span>
+                <span className="text-primary">
+                  {usersTab === "withdrawers"
+                    ? `Total retiré: ${usersTotals.eur_withdrawn.toFixed(2)} €`
+                    : `Total dépensé: ${usersTotals.eur_spent.toFixed(2)} €`}
+                </span>
+              </div>
+            )}
+          </div>
+          <ScrollArea className="flex-1 px-4 pb-4">
+            {usersLoading ? (
+              <p className="text-center text-xs text-muted-foreground py-8">Chargement...</p>
+            ) : filteredUsers.length === 0 ? (
+              <p className="text-center text-xs text-muted-foreground py-8">Aucun joueur</p>
+            ) : (
+              <div className="space-y-1.5">
+                {filteredUsers.map((u) => (
+                  <button key={u.user_id} onClick={() => setSelectedUser(u)}
+                    className="w-full text-left p-2.5 rounded-lg bg-background/40 border border-border/50 hover:border-primary/50 transition-colors">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-sm font-semibold truncate">{u.username}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">{u.grade}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                      <div className="flex items-center gap-1">
+                        <ArrowDownToLine size={10} className="text-emerald-400" />
+                        <span className="text-muted-foreground">Dépensé:</span>
+                        <span className="font-medium tabular-nums">{u.eur_spent.toFixed(2)}€</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <ArrowUpFromLine size={10} className="text-amber-400" />
+                        <span className="text-muted-foreground">Retiré:</span>
+                        <span className="font-medium tabular-nums">{u.eur_withdrawn.toFixed(2)}€</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Dices size={10} className="text-primary" />
+                        <span className="text-muted-foreground">Spins:</span>
+                        <span className="font-medium tabular-nums">{u.spins_count}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* USER DETAIL DIALOG */}
+      <Dialog open={!!selectedUser} onOpenChange={(o) => !o && setSelectedUser(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <UsersIcon size={18} className="text-primary" />
+              {selectedUser?.username}
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary">{selectedUser?.grade}</span>
+            </DialogTitle>
+          </DialogHeader>
+          {selectedUser && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <Stat label="Solde €" value={`${selectedUser.balance_eur.toFixed(2)} €`} icon={<Wallet size={12} />} />
+                <Stat label="Crédits actuels" value={selectedUser.credits.toLocaleString()} icon={<Coins size={12} />} />
+                <Stat label="Jetons gagnés (en cours)" value={selectedUser.winnings.toLocaleString()} highlight />
+                <Stat label="Parties aujourd'hui" value={selectedUser.plays_today.toString()} />
+              </div>
+              <div className="border-t border-border pt-3">
+                <h4 className="text-[11px] font-bold text-emerald-400 mb-2 flex items-center gap-1">
+                  <ArrowDownToLine size={12} /> Achats de parties
+                </h4>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <Stat label="Achats" value={selectedUser.purchases_count.toString()} />
+                  <Stat label="€ dépensés" value={`${selectedUser.eur_spent.toFixed(2)} €`} highlight />
+                  <Stat label="Parties achetées" value={selectedUser.plays_bought.toString()} />
+                </div>
+              </div>
+              <div className="border-t border-border pt-3">
+                <h4 className="text-[11px] font-bold text-amber-400 mb-2 flex items-center gap-1">
+                  <ArrowUpFromLine size={12} /> Retraits de gains
+                </h4>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <Stat label="Retraits" value={selectedUser.conversions_count.toString()} />
+                  <Stat label="Jetons retirés" value={selectedUser.tokens_withdrawn.toLocaleString()} />
+                  <Stat label="€ crédités" value={`${selectedUser.eur_withdrawn.toFixed(2)} €`} highlight />
+                </div>
+              </div>
+              <div className="border-t border-border pt-3">
+                <h4 className="text-[11px] font-bold text-primary mb-2 flex items-center gap-1">
+                  <Dices size={12} /> Activité de jeu
+                </h4>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <Stat label="Total spins" value={selectedUser.spins_count.toLocaleString()} />
+                  <Stat label="Total misé" value={selectedUser.total_bet.toLocaleString()} />
+                  <Stat label="Total gagné (cumul)" value={selectedUser.total_won.toLocaleString()} icon={<TrendingUp size={12} className="text-emerald-400" />} />
+                  <Stat label="Total perdu (cumul)" value={selectedUser.total_lost.toLocaleString()} icon={<TrendingDown size={12} className="text-rose-400" />} />
+                </div>
+                <div className="mt-2">
+                  <Stat label="Net (gain - mise)" value={`${selectedUser.total_net >= 0 ? "+" : ""}${selectedUser.total_net.toLocaleString()} jetons`} highlight />
+                </div>
+              </div>
+              <div className="text-[10px] text-muted-foreground text-center pt-1">
+                Bilan maison: <span className={selectedUser.eur_spent - selectedUser.eur_withdrawn >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                  {(selectedUser.eur_spent - selectedUser.eur_withdrawn).toFixed(2)} €
+                </span>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
+
+const ClickStat = ({ label, value, icon, sub, onClick }: { label: string; value: string; icon?: React.ReactNode; sub?: string; onClick: () => void }) => (
+  <button onClick={onClick} className="p-2.5 rounded-lg border bg-background/40 border-border/50 hover:border-primary/50 transition-colors text-left">
+    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-0.5">
+      {icon}
+      <span className="truncate">{label}</span>
+    </div>
+    <p className="text-sm font-semibold tabular-nums text-foreground">{value}</p>
+    {sub && <p className="text-[10px] text-primary/70 tabular-nums mt-0.5">{sub}</p>}
+  </button>
+);
 
 const Stat = ({ label, value, icon, highlight }: { label: string; value: string; icon?: React.ReactNode; highlight?: boolean }) => (
   <div className={`p-2.5 rounded-lg border ${highlight ? "bg-primary/10 border-primary/40" : "bg-background/40 border-border/50"}`}>

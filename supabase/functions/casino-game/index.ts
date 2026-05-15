@@ -205,6 +205,10 @@ Deno.serve(async (req) => {
         balance_eur: newBalance, updated_at: new Date().toISOString(),
       }).eq("id", userId);
 
+      await supabase.from("casino_conversions").insert({
+        user_id: userId, tokens_converted: tokens, eur_credited: eurAmount,
+      });
+
       return new Response(JSON.stringify({
         success: true,
         winnings: newWinnings,
@@ -303,10 +307,15 @@ Deno.serve(async (req) => {
       }).eq("user_id", userId);
       // Crédite la caisse globale du casino (revenus)
       const { pool: poolBuy } = await getPool();
+      const tokensAdded = pack.price_eur * TOKENS_PER_EUR;
       await supabase.from("casino_pool").update({
-        total_revenue_tokens: Number(poolBuy.total_revenue_tokens) + pack.price_eur * TOKENS_PER_EUR,
+        total_revenue_tokens: Number(poolBuy.total_revenue_tokens) + tokensAdded,
         updated_at: new Date().toISOString(),
       }).eq("id", 1);
+      await supabase.from("casino_purchases").insert({
+        user_id: userId, pack_id: packId, plays: pack.plays,
+        price_eur: pack.price_eur, tokens_added: tokensAdded,
+      });
 
       return new Response(JSON.stringify({
         success: true,
