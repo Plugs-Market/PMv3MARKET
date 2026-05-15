@@ -40,6 +40,49 @@ const AdminCasino = ({ onBack }: { onBack: () => void }) => {
   const [pool, setPool] = useState<Pool | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [ratio, setRatio] = useState(0.5);
+  const [usersOpen, setUsersOpen] = useState(false);
+  const [usersTab, setUsersTab] = useState<"all" | "spenders" | "withdrawers">("all");
+  const [usersList, setUsersList] = useState<any[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersTotals, setUsersTotals] = useState<any>(null);
+  const [search, setSearch] = useState("");
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+
+  const loadUsers = async (force = false) => {
+    if (usersList.length > 0 && !force) return;
+    setUsersLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-casino", {
+        body: { action: "list_users", session_token: sessionToken },
+      });
+      if (error || !data?.success) throw new Error(data?.error || "Erreur");
+      setUsersList(data.users || []);
+      setUsersTotals(data.totals || null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const openUsersDialog = (tab: "all" | "spenders" | "withdrawers") => {
+    setUsersTab(tab);
+    setUsersOpen(true);
+    loadUsers();
+  };
+
+  const filteredUsers = useMemo(() => {
+    let list = usersList;
+    if (usersTab === "spenders") list = list.filter((u) => u.eur_spent > 0);
+    if (usersTab === "withdrawers") list = list.filter((u) => u.eur_withdrawn > 0);
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter((u) => u.username.toLowerCase().includes(q));
+    }
+    if (usersTab === "withdrawers") return [...list].sort((a, b) => b.eur_withdrawn - a.eur_withdrawn);
+    if (usersTab === "spenders") return [...list].sort((a, b) => b.eur_spent - a.eur_spent);
+    return [...list].sort((a, b) => b.spins_count - a.spins_count);
+  }, [usersList, usersTab, search]);
 
   const fetchAll = async () => {
     setLoading(true);
