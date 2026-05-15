@@ -79,7 +79,7 @@ async function decryptAES(encrypted: string): Promise<string> {
   if (!encrypted || !encrypted.includes(":")) return encrypted || "";
   try {
     const [ivB64, ctB64] = encrypted.split(":");
-    const key = await getKey();
+    const key = await getProductKey();
     const iv = Uint8Array.from(atob(ivB64), (c) => c.charCodeAt(0));
     const ct = Uint8Array.from(atob(ctB64), (c) => c.charCodeAt(0));
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
