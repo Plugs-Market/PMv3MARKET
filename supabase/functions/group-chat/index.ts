@@ -267,22 +267,25 @@ Deno.serve(async (req) => {
     /* ── Image upload (multipart/form-data) ── */
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
-      const sessionToken = formData.get("session_token") as string;
       const imageFile = formData.get("image") as File | null;
       const voiceFile = formData.get("voice") as File | null;
 
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, formData);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
       if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
+      const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
       /* ── Voice upload ── */
       if (voiceFile && voiceFile instanceof File) {
-        const allowed = await checkRateLimit(supabase, `chat_voice:${user.id}`, 10, 1);
+        const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_voice"), 10, 1);
         if (!allowed) return json({ success: false, error: "Trop de vocaux, réessayez dans un instant" }, 429, cors);
 
         if (!ALLOWED_AUDIO_TYPES.some((t) => voiceFile.type.startsWith(t.split("/")[0]))) {
@@ -292,30 +295,30 @@ Deno.serve(async (req) => {
 
         const ext = voiceFile.name.split(".").pop()?.toLowerCase() || "webm";
         const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
-        const path = `voice/${user.id}/${safeName}`;
+        const path = `voice/${folderId}/${safeName}`;
 
         const arrayBuffer = await voiceFile.arrayBuffer();
         const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: voiceFile.type, upsert: false });
         if (uploadError) return json({ success: false, error: "Erreur d'upload audio" }, 500, cors);
 
         const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
-        const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
+        const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
 
         const { data: msg, error } = await supabase.from("group_messages").insert({
-          user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "voice",
+          ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "voice",
         }).select().single();
 
         if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
 
         return json({
           success: true,
-          message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "voice", created_at: msg.created_at },
+          message: { id: msg.id, user_id: authorClientId(author), username: author.displayName, content: urlData.publicUrl, message_type: "voice", created_at: msg.created_at },
         }, 200, cors);
       }
 
       /* ── Image upload ── */
       const file = imageFile;
-      const allowed = await checkRateLimit(supabase, `chat_img:${user.id}`, 10, 1);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
       if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
 
       if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400, cors);
@@ -324,24 +327,24 @@ Deno.serve(async (req) => {
 
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
-      const path = `${user.id}/${safeName}`;
+      const path = `${folderId}/${safeName}`;
 
       const arrayBuffer = await file.arrayBuffer();
       const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: file.type, upsert: false });
       if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500, cors);
 
       const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
-      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
+      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
 
       const { data: msg, error } = await supabase.from("group_messages").insert({
-        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
+        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
       }).select().single();
 
       if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
 
       return json({
         success: true,
-        message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
+        message: { id: msg.id, user_id: authorClientId(author), username: author.displayName, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
       }, 200, cors);
     }
 
