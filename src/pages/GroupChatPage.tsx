@@ -299,7 +299,7 @@ const GroupChatPage = () => {
 
   // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
   useEffect(() => {
-    const root = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    const root = getViewport();
     if (!root) return;
     scrollViewportRef.current = root;
     const onScroll = () => {
@@ -307,7 +307,7 @@ const GroupChatPage = () => {
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages]);
+  }, [loadOlderMessages, getViewport]);
 
   // Persist messages to cache as they change
   useEffect(() => {
@@ -714,6 +714,7 @@ const GroupChatPage = () => {
                         {msg.message_type === "image" ? (
                           <img src={msg.content} alt="Image partagée"
                             className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
+                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
                             onClick={() => setLightboxUrl(msg.content)} />
                         ) : msg.message_type === "voice" ? (
                           <VoicePlayer src={msg.content} isMe={isMe} />
