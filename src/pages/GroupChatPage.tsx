@@ -645,7 +645,7 @@ const GroupChatPage = () => {
                   </span>
                 </div>
                 {group.messages.map((msg, i) => {
-                  const isMe = user?.id === msg.user_id;
+                  const isMe = myClientId != null && msg.user_id === myClientId;
                   const showUsername = !isMe && (i === 0 || group.messages[i - 1].user_id !== msg.user_id);
 
                   return (
@@ -660,7 +660,7 @@ const GroupChatPage = () => {
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
-                          if (user) {
+                          if (canChat) {
                             e.preventDefault();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
