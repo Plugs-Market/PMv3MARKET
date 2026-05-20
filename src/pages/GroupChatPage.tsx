@@ -27,6 +27,7 @@ const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
+const CHAT_POLL_INTERVAL = 5_000;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
@@ -150,6 +151,7 @@ const GroupChatPage = () => {
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestMessageAtRef = useRef<string | null>(null);
 
   const getViewport = useCallback((): HTMLDivElement | null => {
     if (scrollViewportRef.current) return scrollViewportRef.current;
@@ -178,6 +180,12 @@ const GroupChatPage = () => {
         bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
       }
     });
+  }, [getViewport]);
+
+  const isNearBottom = useCallback((): boolean => {
+    const v = getViewport();
+    if (!v) return true;
+    return v.scrollHeight - v.scrollTop - v.clientHeight < 180;
   }, [getViewport]);
 
   // Effective identity: app user OR Telegram Mini App user
