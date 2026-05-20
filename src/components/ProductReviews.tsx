@@ -217,7 +217,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
         </div>
       )}
 
-      {!user && !isTelegram && (
+      {!user && !isTelegram && !tgLoading && (
         <p className="text-sm text-muted-foreground text-center py-2">
           Connectez-vous pour laisser un avis
         </p>
