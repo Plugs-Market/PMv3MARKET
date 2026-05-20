@@ -252,25 +252,6 @@ Deno.serve(async (req) => {
 
       if (existing) return json({ error: "Vous avez déjà laissé un avis sur ce produit" }, 400);
 
-      // Check if user has purchased this product
-      const { data: orderItems } = await supabase
-        .from("order_items")
-        .select("order_id")
-        .eq("product_id", product_id);
-      if (!orderItems || orderItems.length === 0) {
-        return json({ error: "Vous devez avoir acheté ce produit pour laisser un avis" }, 403);
-      }
-      const purchaseOrderIds = [...new Set(orderItems.map((oi: any) => oi.order_id))];
-      const { data: userOrders } = await supabase
-        .from("orders")
-        .select("id")
-        .eq("user_id", session.user_id)
-        .in("id", purchaseOrderIds)
-        .limit(1);
-      if (!userOrders || userOrders.length === 0) {
-        return json({ error: "Vous devez avoir acheté ce produit pour laisser un avis" }, 403);
-      }
-
       const { error: insertError } = await supabase
         .from("product_reviews")
         .insert({
@@ -279,6 +260,8 @@ Deno.serve(async (req) => {
           rating: Math.round(rating),
           comment: comment.trim(),
           is_anonymous: !!is_anonymous,
+          source: "app",
+          status: "pending",
         });
 
       if (insertError) return json({ error: insertError.message }, 500);
