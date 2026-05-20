@@ -19,7 +19,7 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.66.0",
+    version: "2.66.2",
     date: "2026-05-20",
     title: "Bot Telegram : flux d'accueil optimisé, avis avec modération et redirection secours",
     changes: [
