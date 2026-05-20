@@ -15,6 +15,7 @@ import { useShopData } from "@/hooks/useShopData";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { supabase } from "@/integrations/supabase/client";
+import { scrollToPageTop } from "@/lib/scroll";
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
@@ -210,7 +211,7 @@ const Index = () => {
     setActiveTab(tab);
     setVisitedTabs((prev) => new Set(prev).add(tab));
     // Scroll to top on tab change (new navigation within the app)
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    scrollToPageTop();
   };
 
   if (showAdmin) {
@@ -220,6 +221,7 @@ const Index = () => {
         onAdminBack={() => {
           setShowAdmin(false);
           refetch();
+            scrollToPageTop();
         }}
       />
     );
@@ -376,7 +378,10 @@ const Index = () => {
       {visitedTabs.has("contact") && (
         <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
           <ProfileSection
-            onOpenAdmin={() => setShowAdmin(true)}
+            onOpenAdmin={() => {
+              setShowAdmin(true);
+              scrollToPageTop();
+            }}
             initialShowOrders={openOrders}
             onOrdersShown={() => setOpenOrders(false)}
             initialTicketOrderId={openTicketOrderId}

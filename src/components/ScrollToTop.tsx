@@ -1,17 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { scrollToPageTop } from "@/lib/scroll";
 
 const ScrollToTop = () => {
-  const { pathname } = useLocation();
+  const location = useLocation();
   const navigationType = useNavigationType();
 
   useEffect(() => {
+    if (!("scrollRestoration" in window.history)) return;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     // Scroll to top on new navigation (PUSH/REPLACE)
     // Don't scroll on POP (back/forward buttons) to preserve scroll position
     if (navigationType !== "POP") {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      scrollToPageTop();
     }
-  }, [pathname, navigationType]);
+  }, [location.key, location.pathname, location.search, navigationType]);
 
   return null;
 };
