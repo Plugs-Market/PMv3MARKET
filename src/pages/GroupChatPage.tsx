@@ -225,8 +225,8 @@ const GroupChatPage = () => {
   // Load older messages when scrolling near top
   const loadOlderMessages = useCallback(async () => {
     if (loadingMore || !hasMore || messages.length === 0) return;
-    const token = localStorage.getItem("plugs_market_token");
-    if (!token) return;
+    const auth = authPayload();
+    if (!auth.session_token && !auth.tg_init_data) return;
 
     setLoadingMore(true);
     const oldestCreatedAt = messages[0].created_at;
@@ -236,7 +236,7 @@ const GroupChatPage = () => {
 
     try {
       const { data } = await supabase.functions.invoke("group-chat", {
-        body: { action: "get_messages", session_token: token, limit: PAGE_SIZE, before: oldestCreatedAt },
+        body: { action: "get_messages", ...auth, limit: PAGE_SIZE, before: oldestCreatedAt },
       });
       if (data?.success) {
         const older: ChatMessage[] = data.messages || [];
@@ -248,7 +248,6 @@ const GroupChatPage = () => {
             return [...older.filter((m) => !ids.has(m.id)), ...prev];
           });
           if (older.length < PAGE_SIZE) setHasMore(false);
-          // Restore scroll position so the user stays on the same visible message
           requestAnimationFrame(() => {
             if (viewport) {
               const diff = viewport.scrollHeight - prevScrollHeight;
@@ -260,7 +259,7 @@ const GroupChatPage = () => {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, messages]);
+  }, [loadingMore, hasMore, messages, authPayload]);
 
   // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
   useEffect(() => {
