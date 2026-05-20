@@ -17,6 +17,7 @@ import AdminCoupons from "@/components/AdminCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import AdminStocks from "@/components/AdminStocks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import { scrollToPageTop } from "@/lib/scroll";
 
 const AdminShop = ({ onBack }: { onBack: () => void;}) => {
   const { user } = useAuth();
@@ -38,19 +39,24 @@ const AdminShop = ({ onBack }: { onBack: () => void;}) => {
     return true;
   };
 
+  const goToSection = (section: typeof activeSection) => {
+    setActiveSection(section);
+    scrollToPageTop();
+  };
+
   const shopWidgets: WidgetItem[] = [
-    { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => setActiveSection("categories") },
-    { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => setActiveSection("products") },
-    { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => setActiveSection("stocks") },
-    { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => setActiveSection("orders") },
-    { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => setActiveSection("tickets") },
-    { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => setActiveSection("shipping") },
-    { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => setActiveSection("reviews") },
-    { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => setActiveSection("coupons") },
-    { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => setActiveSection("payments") },
+    { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
+    { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
+    { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
+    { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
+    { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
+    { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
+    { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
+    { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
   ];
 
-  const goBackToHome = () => setActiveSection("home");
+  const goBackToHome = () => goToSection("home");
 
   if (activeSection === "home") {
     return (
