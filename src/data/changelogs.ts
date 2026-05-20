@@ -21,47 +21,17 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.66.2",
     date: "2026-05-20",
-    title: "Bot de secours : redirection vers le bot principal quand l'accueil est désactivé",
+    title: "Bot Telegram : flux d'accueil optimisé, avis avec modération et redirection secours",
     changes: [
-      "🤖 Quand le message d'accueil du bot de secours est désactivé, le bot envoie désormais automatiquement un message de redirection vers le bot principal (texte du message de succès d'abonnement + bouton « 🤖 BOT PRINCIPAL »)",
-      "🎯 Comportement identique au message envoyé après vérification réussie de l'abonnement",
-      "🔗 Le bouton ouvre directement le bot principal via son @username configuré dans Telegram > Configuration",
-    ],
-    files: {
-      modified: [
-        "supabase/functions/telegram-webhook/index.ts",
-        "src/data/changelogs.ts",
-      ],
-    },
-  },
-  {
-    version: "2.66.1",
-    date: "2026-05-20",
-    title: "Telegram : message de vérification supprimé si l'utilisateur est déjà abonné",
-    changes: [
-      "🤫 Après la validation du captcha (ou un /start), si l'utilisateur est déjà membre de tous les canaux/bots requis, le message « ✅ Vous avez bien rejoint tous les canaux et bots requis... » n'est plus envoyé",
-      "🎯 Le message de confirmation reste affiché uniquement quand l'utilisateur clique explicitement sur le bouton « ✅ Vérifier l'abonnement » (action volontaire de vérification)",
-      "🚪 Si certains canaux/bots manquent, le message d'invitation à rejoindre s'affiche normalement comme avant",
-    ],
-    files: {
-      modified: ["supabase/functions/telegram-webhook/index.ts", "src/data/changelogs.ts"],
-    },
-  },
-  {
-    version: "2.66.0",
-    date: "2026-05-15",
-    title: "Avis Telegram : expéditeur capturé + modération admin complète",
-    changes: [
-      "📥 Les avis postés via le bot Telegram n'exigent plus de compte PLUGS MARKET lié (user_id désormais nullable)",
-      "🆔 Capture automatique du pseudo Telegram (@username), du prénom et du chat ID comme infos d'expéditeur",
-      "🏷️ Nouvelles colonnes en base : `source` (app|telegram), `status` (pending|approved|rejected), `telegram_chat_id`, `telegram_username`, `telegram_first_name`",
-      "🛡️ Tous les avis Telegram passent automatiquement en statut « En attente » et nécessitent une approbation admin avant publication",
-      "✅ Nouvel onglet « En attente » dans Admin > Avis avec compteur dynamique, badges source (App/Telegram) et statut",
-      "👍 Bouton « Approuver » (icône Check) pour publier instantanément un avis Telegram en attente",
-      "🔒 Endpoints publics `get_reviews` et `get_all_reviews` filtrent désormais sur `status = approved` — les avis non validés sont invisibles côté client",
-      "👤 Affichage formaté de l'expéditeur Telegram dans la liste publique : `@pseudo (Telegram)` ou prénom de fallback",
-      "🛠️ Endpoint admin `admin_list_reviews` retourne tous les avis (toutes sources, tous statuts) triés pending d'abord",
-      "🔔 Nouvelle action `admin_approve_review` côté edge function product-reviews",
+      "🤫 Vérification silencieuse : après le captcha ou /start, si l'utilisateur est déjà membre de tous les canaux/bots requis, le message de confirmation redondant n'est plus envoyé — il ne s'affiche que sur action volontaire via « Vérifier l'abonnement »",
+      "🤖 Redirection automatique du bot de secours vers le bot principal quand le message d'accueil est désactivé (message de succès d'abonnement + bouton « 🤖 BOT PRINCIPAL » via @username configuré)",
+      "📥 Avis Telegram sans compte lié : capture automatique du @username, prénom et chat ID comme infos d'expéditeur (user_id nullable)",
+      "🏷️ Nouvelles colonnes DB : source (app|telegram), status (pending|approved|rejected), telegram_chat_id, telegram_username, telegram_first_name",
+      "🛡️ Avis Telegram soumis à modération : statut « En attente » par défaut, validation admin requise avant publication",
+      "✅ Panel Admin > Avis : onglet « En attente » avec compteur dynamique, badges source/statut, bouton « Approuver »",
+      "🔒 Endpoints publics get_reviews et get_all_reviews filtrent sur status = approved — les avis non validés sont invisibles",
+      "👤 Affichage de l'expéditeur Telegram en public : @pseudo (Telegram) ou prénom de fallback",
+      "🔧 Nouvelle action admin admin_approve_review côté edge function product-reviews",
     ],
     files: {
       created: [
