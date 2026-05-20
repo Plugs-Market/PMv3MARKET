@@ -479,7 +479,7 @@ const GroupChatPage = () => {
   };
 
   const stopAndSendRecording = async () => {
-    if (!mediaRecorderRef.current || !user) return;
+    if (!mediaRecorderRef.current || !canChat) return;
     const recorder = mediaRecorderRef.current;
 
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
@@ -496,13 +496,12 @@ const GroupChatPage = () => {
     setIsRecording(false);
     setRecordingTime(0);
 
-    if (blob.size < 1000) return; // too short
+    if (blob.size < 1000) return;
 
     setUploadingImage(true);
-    const token = localStorage.getItem("plugs_market_token");
 
     const optimistic: ChatMessage = {
-      id: "temp-voice-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-voice-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: "", message_type: "voice", created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimistic]);
@@ -510,7 +509,7 @@ const GroupChatPage = () => {
 
     try {
       const formData = new FormData();
-      formData.append("session_token", token || "");
+      appendAuthForm(formData);
       formData.append("voice", blob, "voice.webm");
 
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
@@ -532,7 +531,7 @@ const GroupChatPage = () => {
   };
 
   const handleSend = async () => {
-    if (!user) { setShowAuth(true); return; }
+    if (!canChat) { setShowAuth(true); return; }
     if (imageFile) { await handleSendImage(); return; }
     const text = input.trim();
     if (!text || sending) return;
@@ -541,7 +540,7 @@ const GroupChatPage = () => {
     setInput("");
 
     const optimistic: ChatMessage = {
-      id: "temp-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: text, message_type: "text", created_at: new Date().toISOString(),
       reply_to_id: replyTo?.id || null,
       reply_to_username: replyTo?.username || null,
@@ -553,9 +552,8 @@ const GroupChatPage = () => {
     const currentReply = replyTo;
     setReplyTo(null);
 
-    const token = localStorage.getItem("plugs_market_token");
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "send_message", session_token: token, content: text, reply_to_id: currentReply?.id || undefined },
+      body: { action: "send_message", ...authPayload(), content: text, reply_to_id: currentReply?.id || undefined },
     });
 
     if (data?.success) {
@@ -567,6 +565,7 @@ const GroupChatPage = () => {
     }
     setSending(false);
   };
+
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
