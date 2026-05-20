@@ -19,6 +19,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.68.0",
+    date: "2026-05-20",
+    title: "Tchat groupe : accès Mini App Telegram, pagination inversée, scroll auto & modération admin fiabilisée",
+    changes: [
+      "📱 Tchat ouvert aux utilisateurs Mini App Telegram sans compte : détection automatique du contexte Telegram, utilisation de l'initData (id, @username, prénom) comme identité d'expéditeur — aucune inscription requise",
+      "🗄️ Nouvelle table `telegram_chat_messages` : colonnes `telegram_user_id`, `telegram_username`, `telegram_first_name` pour stocker les messages des visiteurs Telegram",
+      "📜 Pagination inversée : chargement des 100 derniers messages à l'ouverture, puis chargement automatique des lots de 50 messages précédents lors du scroll vers le haut — fluidifie l'affichage et réduit le temps de chargement initial",
+      "⬇️ Scroll initial fiable vers le bas : helper `getViewport()` qui cible le viewport Radix ScrollArea, `scrollToBottom()` avec retry multi-niveaux (`requestAnimationFrame` + `setTimeout` à 60/140/320/650/1100/1700/2400 ms) pour gérer les images en cours de chargement et garantir l'arrivée sur le dernier message",
+      "🚫 Bannissement corrigé pour utilisateurs Telegram : l'edge function `group-chat` gère désormais le ban via `telegram_chat_id` quand l'utilisateur n'a pas de compte `app_users` — le frontend détecte les IDs préfixés `tg:` et transmet le bon identifiant",
+      "🗑️ Suppression admin fiable : `handleAdminDelete` dans `GroupChatPage` sauvegarde un `prevSnapshot` avant suppression, et restaure instantanément le message en cas d'échec de la requête Supabase — évite l'effet de réapparition",
+      "🔒 Edge function `group-chat` : validation CORS stricte, vérification d'origine, chiffrement AES-GCM des contenus sensibles, rate-limiting intégré",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260520210218_1f80f30f-0c81-46d3-96d7-30acf5e0cafb.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/integrations/supabase/types.ts",
+        "src/lib/telegram.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.67.2",
     date: "2026-05-20",
     title: "Navigation : scroll-to-top unifié sur toutes les navigations internes",
