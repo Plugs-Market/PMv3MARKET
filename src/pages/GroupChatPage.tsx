@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/useAuth";
+import { useTelegram } from "@/hooks/useTelegram";
+import { getTelegramInitData } from "@/lib/telegram";
 import { supabase } from "@/integrations/supabase/client";
 import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
@@ -107,6 +109,7 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
 
 const GroupChatPage = () => {
   const { user } = useAuth();
+  const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -150,6 +153,21 @@ const GroupChatPage = () => {
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" }), 30);
   }, []);
 
+  // Effective identity: app user OR Telegram Mini App user
+  const tgInitData = isTelegram ? getTelegramInitData() : "";
+  const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
+  const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
+  const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
+
+  // Build auth payload for edge function calls
+  const authPayload = useCallback((): Record<string, unknown> => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (token) return { session_token: token };
+    if (tgInitData) return { tg_init_data: tgInitData };
+    return {};
+  }, [tgInitData]);
+
+
   // Close context menu on outside click
   useEffect(() => {
     const handler = () => setContextMenu(null);
@@ -175,10 +193,11 @@ const GroupChatPage = () => {
 
   useEffect(() => {
     const load = async () => {
-      const token = localStorage.getItem("plugs_market_token");
+      const auth = authPayload();
+      const hasAuth = !!auth.session_token || !!auth.tg_init_data;
       const [msgRes, statusRes] = await Promise.all([
-        token
-          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", session_token: token, limit: INITIAL_LIMIT } })
+        hasAuth
+          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", ...auth, limit: INITIAL_LIMIT } })
           : Promise.resolve({ data: { success: true, messages: [] } }),
         supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
       ]);
@@ -200,13 +219,14 @@ const GroupChatPage = () => {
       }
     };
     load();
-  }, [user?.id]);
+  }, [user?.id, tgUser?.id, authPayload]);
+
 
   // Load older messages when scrolling near top
   const loadOlderMessages = useCallback(async () => {
     if (loadingMore || !hasMore || messages.length === 0) return;
-    const token = localStorage.getItem("plugs_market_token");
-    if (!token) return;
+    const auth = authPayload();
+    if (!auth.session_token && !auth.tg_init_data) return;
 
     setLoadingMore(true);
     const oldestCreatedAt = messages[0].created_at;
@@ -216,7 +236,7 @@ const GroupChatPage = () => {
 
     try {
       const { data } = await supabase.functions.invoke("group-chat", {
-        body: { action: "get_messages", session_token: token, limit: PAGE_SIZE, before: oldestCreatedAt },
+        body: { action: "get_messages", ...auth, limit: PAGE_SIZE, before: oldestCreatedAt },
       });
       if (data?.success) {
         const older: ChatMessage[] = data.messages || [];
@@ -228,7 +248,6 @@ const GroupChatPage = () => {
             return [...older.filter((m) => !ids.has(m.id)), ...prev];
           });
           if (older.length < PAGE_SIZE) setHasMore(false);
-          // Restore scroll position so the user stays on the same visible message
           requestAnimationFrame(() => {
             if (viewport) {
               const diff = viewport.scrollHeight - prevScrollHeight;
@@ -240,7 +259,7 @@ const GroupChatPage = () => {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, messages]);
+  }, [loadingMore, hasMore, messages, authPayload]);
 
   // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
   useEffect(() => {
@@ -266,10 +285,10 @@ const GroupChatPage = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
         async () => {
-          const token = localStorage.getItem("plugs_market_token");
-          if (!token) return;
+          const auth = authPayload();
+          if (!auth.session_token && !auth.tg_init_data) return;
           const { data } = await supabase.functions.invoke("group-chat", {
-            body: { action: "get_messages", session_token: token, limit: 1 },
+            body: { action: "get_messages", ...auth, limit: 1 },
           });
           if (data?.success && data.messages.length) {
             const newMsg = data.messages[data.messages.length - 1];
@@ -292,11 +311,11 @@ const GroupChatPage = () => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [scrollToBottom]);
+  }, [scrollToBottom, authPayload]);
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
-    if (!user) return;
+    if (!canChat) return;
     e.preventDefault();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
@@ -315,10 +334,9 @@ const GroupChatPage = () => {
 
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
-    const token = localStorage.getItem("plugs_market_token");
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     await supabase.functions.invoke("group-chat", {
-      body: { action: "delete_own_message", session_token: token, message_id: messageId },
+      body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
     });
   };
 
@@ -357,7 +375,6 @@ const GroupChatPage = () => {
     if (!editingMsg) return;
     const text = editInput.trim();
     if (!text || text.length > 2000) return;
-    const token = localStorage.getItem("plugs_market_token");
 
     // Optimistic update
     setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: text } : m));
@@ -365,10 +382,9 @@ const GroupChatPage = () => {
     setEditInput("");
 
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "edit_message", session_token: token, message_id: editingMsg.id, content: text },
+      body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
     });
     if (!data?.success) {
-      // Revert
       setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
     }
   };
@@ -388,17 +404,22 @@ const GroupChatPage = () => {
 
   const clearImage = () => { setImageFile(null); setImagePreview(null); };
 
-  const handleSendImage = async () => {
-    if (!user || !imageFile || uploadingImage) return;
-    setUploadingImage(true);
+  const appendAuthForm = (fd: FormData) => {
     const token = localStorage.getItem("plugs_market_token");
+    if (token) fd.append("session_token", token);
+    else if (tgInitData) fd.append("tg_init_data", tgInitData);
+  };
+
+  const handleSendImage = async () => {
+    if (!canChat || !imageFile || uploadingImage) return;
+    setUploadingImage(true);
 
     const formData = new FormData();
-    formData.append("session_token", token || "");
+    appendAuthForm(formData);
     formData.append("image", imageFile);
 
     const optimistic: ChatMessage = {
-      id: "temp-img-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimistic]);
@@ -458,7 +479,7 @@ const GroupChatPage = () => {
   };
 
   const stopAndSendRecording = async () => {
-    if (!mediaRecorderRef.current || !user) return;
+    if (!mediaRecorderRef.current || !canChat) return;
     const recorder = mediaRecorderRef.current;
 
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
@@ -475,13 +496,12 @@ const GroupChatPage = () => {
     setIsRecording(false);
     setRecordingTime(0);
 
-    if (blob.size < 1000) return; // too short
+    if (blob.size < 1000) return;
 
     setUploadingImage(true);
-    const token = localStorage.getItem("plugs_market_token");
 
     const optimistic: ChatMessage = {
-      id: "temp-voice-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-voice-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: "", message_type: "voice", created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimistic]);
@@ -489,7 +509,7 @@ const GroupChatPage = () => {
 
     try {
       const formData = new FormData();
-      formData.append("session_token", token || "");
+      appendAuthForm(formData);
       formData.append("voice", blob, "voice.webm");
 
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
@@ -511,7 +531,7 @@ const GroupChatPage = () => {
   };
 
   const handleSend = async () => {
-    if (!user) { setShowAuth(true); return; }
+    if (!canChat) { setShowAuth(true); return; }
     if (imageFile) { await handleSendImage(); return; }
     const text = input.trim();
     if (!text || sending) return;
@@ -520,7 +540,7 @@ const GroupChatPage = () => {
     setInput("");
 
     const optimistic: ChatMessage = {
-      id: "temp-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: text, message_type: "text", created_at: new Date().toISOString(),
       reply_to_id: replyTo?.id || null,
       reply_to_username: replyTo?.username || null,
@@ -532,9 +552,8 @@ const GroupChatPage = () => {
     const currentReply = replyTo;
     setReplyTo(null);
 
-    const token = localStorage.getItem("plugs_market_token");
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "send_message", session_token: token, content: text, reply_to_id: currentReply?.id || undefined },
+      body: { action: "send_message", ...authPayload(), content: text, reply_to_id: currentReply?.id || undefined },
     });
 
     if (data?.success) {
@@ -546,6 +565,7 @@ const GroupChatPage = () => {
     }
     setSending(false);
   };
+
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
@@ -625,7 +645,7 @@ const GroupChatPage = () => {
                   </span>
                 </div>
                 {group.messages.map((msg, i) => {
-                  const isMe = user?.id === msg.user_id;
+                  const isMe = myClientId != null && msg.user_id === myClientId;
                   const showUsername = !isMe && (i === 0 || group.messages[i - 1].user_id !== msg.user_id);
 
                   return (
@@ -640,7 +660,7 @@ const GroupChatPage = () => {
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
-                          if (user) {
+                          if (canChat) {
                             e.preventDefault();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
@@ -682,7 +702,7 @@ const GroupChatPage = () => {
       {contextMenu && (() => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
-        const isOwn = msg.user_id === user?.id;
+        const isOwn = myClientId != null && msg.user_id === myClientId;
         const isAdmin = user?.grade === "Admin";
         const menuW = 180;
         let itemCount = 1; // Reply always

@@ -58,6 +58,10 @@ export function getTelegramUser(): { user: TelegramUser | undefined; isTelegram:
   return { user, isTelegram };
 }
 
+export function getTelegramInitData(): string {
+  return (window as any).Telegram?.WebApp?.initData || "";
+}
+
 export function telegramReady() {
   (window as any).Telegram?.WebApp?.ready?.();
 }

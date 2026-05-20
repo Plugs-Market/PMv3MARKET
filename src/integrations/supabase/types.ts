@@ -406,7 +406,8 @@ export type Database = {
           id: string
           is_active: boolean
           reason: string | null
-          user_id: string
+          telegram_chat_id: number | null
+          user_id: string | null
           username: string
         }
         Insert: {
@@ -416,7 +417,8 @@ export type Database = {
           id?: string
           is_active?: boolean
           reason?: string | null
-          user_id: string
+          telegram_chat_id?: number | null
+          user_id?: string | null
           username: string
         }
         Update: {
@@ -426,7 +428,8 @@ export type Database = {
           id?: string
           is_active?: boolean
           reason?: string | null
-          user_id?: string
+          telegram_chat_id?: number | null
+          user_id?: string | null
           username?: string
         }
         Relationships: []
@@ -684,7 +687,9 @@ export type Database = {
           reply_to_content: string | null
           reply_to_id: string | null
           reply_to_username: string | null
-          user_id: string
+          source: string
+          telegram_chat_id: number | null
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -695,7 +700,9 @@ export type Database = {
           reply_to_content?: string | null
           reply_to_id?: string | null
           reply_to_username?: string | null
-          user_id: string
+          source?: string
+          telegram_chat_id?: number | null
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -706,7 +713,9 @@ export type Database = {
           reply_to_content?: string | null
           reply_to_id?: string | null
           reply_to_username?: string | null
-          user_id?: string
+          source?: string
+          telegram_chat_id?: number | null
+          user_id?: string | null
         }
         Relationships: []
       }

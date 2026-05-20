@@ -122,6 +122,98 @@ async function authenticateUser(supabase: ReturnType<typeof createClient>, sessi
   return user;
 }
 
+/* ── Telegram initData verification ── */
+let _cachedTgKey: CryptoKey | null = null;
+async function getTgKey(): Promise<CryptoKey> {
+  if (_cachedTgKey) return _cachedTgKey;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  _cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  return _cachedTgKey;
+}
+async function decryptTgToken(b64: string): Promise<string> {
+  const key = await getTgKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+interface TgUser { id: number; username?: string; first_name?: string; last_name?: string; }
+
+async function verifyTelegramInitData(initData: string, botTokens: string[]): Promise<TgUser | null> {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const keys = Array.from(params.keys()).sort();
+    const dataCheckString = keys.map((k) => `${k}=${params.get(k)}`).join("\n");
+    for (const botToken of botTokens) {
+      if (!botToken) continue;
+      const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
+      const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
+      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (computed === hash) {
+        const userJson = params.get("user");
+        if (!userJson) return null;
+        const user = JSON.parse(userJson);
+        if (!user?.id) return null;
+        const authDate = parseInt(params.get("auth_date") || "0", 10);
+        if (authDate && Date.now() / 1000 - authDate > 86400) return null;
+        return user;
+      }
+    }
+    return null;
+  } catch { return null; }
+}
+
+let _cachedBotTokens: string[] | null = null;
+async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<string[]> {
+  if (_cachedBotTokens) return _cachedBotTokens;
+  const { data: cfg } = await supabase.from("telegram_config").select("bot_token_encrypted, backup_bot_token_encrypted").eq("id", 1).maybeSingle();
+  const tokens: string[] = [];
+  try { if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted)); } catch {}
+  try { if (cfg?.backup_bot_token_encrypted) tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted)); } catch {}
+  _cachedBotTokens = tokens;
+  return tokens;
+}
+
+type Author =
+  | { kind: "app"; user: { id: string; username: string; grade: string }; displayName: string }
+  | { kind: "tg"; tg: TgUser; displayName: string };
+
+async function getAuthor(supabase: ReturnType<typeof createClient>, body: Record<string, unknown> | FormData): Promise<Author | null> {
+  const get = (k: string): unknown => body instanceof FormData ? body.get(k) : body[k];
+  const sessionToken = get("session_token");
+  if (isString(sessionToken)) {
+    const u = await authenticateUser(supabase, sessionToken);
+    if (u) return { kind: "app", user: u as any, displayName: (u as any).username };
+  }
+  const initData = get("tg_init_data");
+  if (isString(initData) && initData.length > 0) {
+    const tokens = await getBotTokens(supabase);
+    if (tokens.length === 0) return null;
+    const tg = await verifyTelegramInitData(initData, tokens);
+    if (tg) {
+      const displayName = tg.username ? `@${tg.username}` : (tg.first_name || `tg${tg.id}`);
+      return { kind: "tg", tg, displayName };
+    }
+  }
+  return null;
+}
+
+function authorRateKey(author: Author, prefix: string): string {
+  return author.kind === "app" ? `${prefix}:${author.user.id}` : `${prefix}:tg${author.tg.id}`;
+}
+
+function authorClientId(author: Author): string {
+  return author.kind === "app" ? author.user.id : `tg:${author.tg.id}`;
+}
+
 /* ── Rate limiting ── */
 async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
   const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
@@ -129,11 +221,9 @@ async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: st
 
   if (existing) {
     if (existing.attempts >= maxAttempts) return false;
-    // Fire-and-forget update — we already have the count, no need to await
     supabase.from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id).then(() => {});
     return true;
   }
-  // Fire-and-forget insert + occasional cleanup (1% chance)
   supabase.from("rate_limits").insert({ key, attempts: 1 }).then(() => {});
   if (Math.random() < 0.01) {
     supabase.from("rate_limits").delete().lt("window_start", windowStart).then(() => {});
@@ -143,8 +233,11 @@ async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: st
 
 
 /* ── Check ban ── */
-async function isUserBanned(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
-  const { data } = await supabase.from("chat_bans").select("id, expires_at").eq("user_id", userId).eq("is_active", true).limit(1);
+async function isAuthorBanned(supabase: ReturnType<typeof createClient>, author: Author): Promise<boolean> {
+  let query = supabase.from("chat_bans").select("id, expires_at").eq("is_active", true).limit(1);
+  if (author.kind === "app") query = query.eq("user_id", author.user.id);
+  else query = query.eq("telegram_chat_id", author.tg.id);
+  const { data } = await query;
   if (!data || data.length === 0) return false;
   const ban = data[0];
   if (ban.expires_at && new Date(ban.expires_at) < new Date()) {
@@ -174,22 +267,25 @@ Deno.serve(async (req) => {
     /* ── Image upload (multipart/form-data) ── */
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
-      const sessionToken = formData.get("session_token") as string;
       const imageFile = formData.get("image") as File | null;
       const voiceFile = formData.get("voice") as File | null;
 
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, formData);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
       if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
+      const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
       /* ── Voice upload ── */
       if (voiceFile && voiceFile instanceof File) {
-        const allowed = await checkRateLimit(supabase, `chat_voice:${user.id}`, 10, 1);
+        const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_voice"), 10, 1);
         if (!allowed) return json({ success: false, error: "Trop de vocaux, réessayez dans un instant" }, 429, cors);
 
         if (!ALLOWED_AUDIO_TYPES.some((t) => voiceFile.type.startsWith(t.split("/")[0]))) {
@@ -199,30 +295,30 @@ Deno.serve(async (req) => {
 
         const ext = voiceFile.name.split(".").pop()?.toLowerCase() || "webm";
         const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
-        const path = `voice/${user.id}/${safeName}`;
+        const path = `voice/${folderId}/${safeName}`;
 
         const arrayBuffer = await voiceFile.arrayBuffer();
         const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: voiceFile.type, upsert: false });
         if (uploadError) return json({ success: false, error: "Erreur d'upload audio" }, 500, cors);
 
         const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
-        const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
+        const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
 
         const { data: msg, error } = await supabase.from("group_messages").insert({
-          user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "voice",
+          ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "voice",
         }).select().single();
 
         if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
 
         return json({
           success: true,
-          message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "voice", created_at: msg.created_at },
+          message: { id: msg.id, user_id: authorClientId(author), username: author.displayName, content: urlData.publicUrl, message_type: "voice", created_at: msg.created_at },
         }, 200, cors);
       }
 
       /* ── Image upload ── */
       const file = imageFile;
-      const allowed = await checkRateLimit(supabase, `chat_img:${user.id}`, 10, 1);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
       if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
 
       if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400, cors);
@@ -231,24 +327,24 @@ Deno.serve(async (req) => {
 
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
-      const path = `${user.id}/${safeName}`;
+      const path = `${folderId}/${safeName}`;
 
       const arrayBuffer = await file.arrayBuffer();
       const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: file.type, upsert: false });
       if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500, cors);
 
       const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
-      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(urlData.publicUrl)]);
+      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
 
       const { data: msg, error } = await supabase.from("group_messages").insert({
-        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
+        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
       }).select().single();
 
       if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
 
       return json({
         success: true,
-        message: { id: msg.id, user_id: msg.user_id, username: user.username, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
+        message: { id: msg.id, user_id: authorClientId(author), username: author.displayName, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
       }, 200, cors);
     }
 
@@ -264,11 +360,8 @@ Deno.serve(async (req) => {
       return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
     }
 
-    /* ── get_messages: AUTHENTIFICATION OBLIGATOIRE ── */
+    /* ── get_messages: AUTH (session ou Telegram) ── */
     if (action === "get_messages") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-
       const rawLimit = body.limit;
       const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
       const before = body.before;
@@ -276,27 +369,26 @@ Deno.serve(async (req) => {
         return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
       }
 
-      // Auth + messages query in PARALLEL — auth gates the response but messages query starts immediately
-      const authPromise = authenticateUser(supabase, sessionToken);
+      const authPromise = getAuthor(supabase, body);
 
       let msgQuery = supabase
         .from("group_messages")
-        .select("id, user_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
+        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
 
-      const [user, msgRes] = await Promise.all([authPromise, msgQuery]);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const [author, msgRes] = await Promise.all([authPromise, msgQuery]);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (msgRes.error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
 
-      // Rate limit fire-and-forget (non-blocking) — won't block the response
-      checkRateLimit(supabase, `chat_read:${user.id}`, 60, 1).catch(() => {});
+      checkRateLimit(supabase, authorRateKey(author, "chat_read"), 60, 1).catch(() => {});
 
       const messages = msgRes.data || [];
       const decrypted = await Promise.all(
         messages.map(async (m: any) => ({
-          id: m.id, user_id: m.user_id,
+          id: m.id,
+          user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
           username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content),
           message_type: m.message_type, created_at: m.created_at,
@@ -310,19 +402,18 @@ Deno.serve(async (req) => {
 
 
     if (action === "send_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled && user.grade !== "Admin") {
+      const isAdmin = author.kind === "app" && author.user.grade === "Admin";
+      if (settings && !settings.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
-      const allowed = await checkRateLimit(supabase, `chat_send:${user.id}`, 30, 1);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_send"), 30, 1);
       if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429, cors);
 
       const rawContent = body.content;
@@ -330,7 +421,7 @@ Deno.serve(async (req) => {
       const content = sanitizeText(rawContent.trim());
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
-      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(content)]);
+      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(content)]);
 
       // Handle reply
       let replyToId: string | null = null;
@@ -346,8 +437,12 @@ Deno.serve(async (req) => {
         }
       }
 
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
       const { data: msg, error } = await supabase.from("group_messages").insert({
-        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
+        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
         reply_to_id: replyToId, reply_to_username: replyToUsername, reply_to_content: replyToContent,
       }).select().single();
 
@@ -355,7 +450,7 @@ Deno.serve(async (req) => {
       return json({
         success: true,
         message: {
-          id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at,
+          id: msg.id, user_id: authorClientId(author), username: author.displayName, content, message_type: "text", created_at: msg.created_at,
           reply_to_id: replyToId,
           reply_to_username: replyToId ? await decrypt(replyToUsername!) : null,
           reply_to_content: replyToId ? await decrypt(replyToContent!) : null,
@@ -462,10 +557,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "edit_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
@@ -475,10 +568,12 @@ Deno.serve(async (req) => {
       const content = sanitizeText(rawContent.trim());
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
-      // Verify ownership
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id, message_type").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id, message_type").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
-      if (existing.user_id !== user.id) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      const isOwner = author.kind === "app"
+        ? existing.user_id === author.user.id
+        : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
+      if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
       if (existing.message_type !== "text") return json({ success: false, error: "Seuls les messages texte peuvent être modifiés" }, 400, cors);
 
       const encContent = await encrypt(content);
@@ -489,18 +584,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete_own_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      // Verify ownership
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
-      if (existing.user_id !== user.id) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      const isOwner = author.kind === "app"
+        ? existing.user_id === author.user.id
+        : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
+      if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
       if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
