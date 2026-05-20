@@ -41,7 +41,11 @@ function loadTelegramScript(): Promise<void> {
 export function getTelegramUser(): { user: TelegramUser | undefined; isTelegram: boolean } {
   const tg = (window as any).Telegram?.WebApp;
   const user: TelegramUser | undefined = tg?.initDataUnsafe?.user;
-  const isTelegram = !!tg?.initData && !!user;
+  // Considère comme Telegram dès qu'on a un WebApp avec une plateforme connue
+  // OU un user (initDataUnsafe), même si initData (string signée) est vide.
+  const platform: string | undefined = tg?.platform;
+  const isTelegram =
+    !!tg && (!!user || (!!platform && platform !== "unknown"));
   return { user, isTelegram };
 }
 
