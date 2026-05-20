@@ -27,6 +27,7 @@ const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
+const CHAT_POLL_INTERVAL = 5_000;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
@@ -180,6 +181,12 @@ const GroupChatPage = () => {
     });
   }, [getViewport]);
 
+  const isNearBottom = useCallback((): boolean => {
+    const v = getViewport();
+    if (!v) return true;
+    return v.scrollHeight - v.scrollTop - v.clientHeight < 180;
+  }, [getViewport]);
+
   // Effective identity: app user OR Telegram Mini App user
   const tgInitData = isTelegram ? getTelegramInitData() : "";
   const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
@@ -236,6 +243,10 @@ const GroupChatPage = () => {
         writeCachedMessages(fresh);
         markMessagesAsSeen(fresh);
         setHasMore(fresh.length >= INITIAL_LIMIT);
+      } else if (msgRes.data?.error?.includes("banni")) {
+        setUserBanned(true);
+        setMessages([]);
+        writeCachedMessages([]);
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
@@ -312,28 +323,49 @@ const GroupChatPage = () => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
 
+  const mergeFreshMessages = useCallback((fresh: ChatMessage[], { forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    if (!fresh.length) return;
+    const shouldStickToBottom = forceScroll || isNearBottom();
+    setMessages((prev) => {
+      const byId = new Map(prev.map((m) => [m.id, m]));
+      let changed = false;
+      for (const msg of fresh) {
+        if (!byId.has(msg.id)) changed = true;
+        byId.set(msg.id, msg);
+      }
+      if (!changed) return prev;
+      const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      markMessagesAsSeen(merged);
+      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 900));
+      return merged;
+    });
+  }, [isNearBottom, scrollToBottom]);
+
+  const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    const auth = authPayload();
+    if (!auth.session_token && !auth.tg_init_data) return;
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "get_messages", ...auth, limit: 30 },
+    });
+    if (data?.success) {
+      setUserBanned(false);
+      mergeFreshMessages(data.messages || [], { forceScroll });
+      return;
+    }
+    if (data?.error?.includes("banni")) {
+      setUserBanned(true);
+      setMessages([]);
+      writeCachedMessages([]);
+    }
+  }, [authPayload, mergeFreshMessages]);
+
   useEffect(() => {
     const channel = supabase
       .channel("group-chat-realtime")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
-        async () => {
-          const auth = authPayload();
-          if (!auth.session_token && !auth.tg_init_data) return;
-          const { data } = await supabase.functions.invoke("group-chat", {
-            body: { action: "get_messages", ...auth, limit: 1 },
-          });
-          if (data?.success && data.messages.length) {
-            const newMsg = data.messages[data.messages.length - 1];
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === newMsg.id)) return prev;
-              markMessagesAsSeen([...prev, newMsg]);
-              return [...prev, newMsg];
-            });
-            scrollToBottom();
-          }
-        }
+        () => { fetchLatestMessages(); }
       )
       .on(
         "postgres_changes",
@@ -345,7 +377,20 @@ const GroupChatPage = () => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [scrollToBottom, authPayload]);
+  }, [fetchLatestMessages]);
+
+  useEffect(() => {
+    if (!canChat || userBanned) return;
+    const interval = setInterval(() => { fetchLatestMessages(); }, CHAT_POLL_INTERVAL);
+    const onFocus = () => { fetchLatestMessages({ forceScroll: isNearBottom() }); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [canChat, userBanned, fetchLatestMessages, isNearBottom]);
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
@@ -650,6 +695,38 @@ const GroupChatPage = () => {
     document.body.style.paddingBottom = "0px";
     return () => { document.body.style.paddingBottom = prev; };
   }, []);
+
+  if (userBanned) {
+    return (
+      <div className="fixed inset-0 flex flex-col bg-background">
+        <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
+            <p className="text-xs text-destructive flex items-center gap-1">
+              <Shield size={10} /> Accès bloqué
+            </p>
+          </div>
+        </div>
+        <div className="flex-1 flex items-center justify-center px-6 text-center">
+          <div className="max-w-sm space-y-4">
+            <div className="h-14 w-14 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto border border-destructive/30">
+              <Shield size={28} />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-bold text-foreground">Accès au tchat refusé</h2>
+              <p className="text-sm text-muted-foreground mt-2">Votre accès au tchat groupe a été suspendu.</p>
+            </div>
+            <Button onClick={() => navigate("/")} className="rounded-full">
+              Retour à l’accueil
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background">
