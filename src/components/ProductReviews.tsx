@@ -62,6 +62,7 @@ function timeAgo(dateStr: string) {
 
 export default function ProductReviews({ productId }: { productId: string }) {
   const { user } = useAuth();
+  const { isTelegram } = useTelegram();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
