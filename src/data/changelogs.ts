@@ -19,6 +19,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.67.2",
+    date: "2026-05-20",
+    title: "Navigation : scroll-to-top unifié sur toutes les navigations internes",
+    changes: [
+      "📜 Création d'un helper `scrollToPageTop()` dans `src/lib/scroll.ts` : combine `window.scrollTo`, `document.scrollingElement.scrollTo`, `document.documentElement.scrollTop`, `document.body.scrollTop`, avec double `requestAnimationFrame` + `setTimeout` pour forcer le scroll en tête de page malgré les rendus React asynchrones",
+      "🔄 Composant `ScrollToTop` (`src/components/ScrollToTop.tsx`) : utilise `useLayoutEffect` + `window.history.scrollRestoration = 'manual'` pour intercepter les changements de route (PUSH/REPLACE) et scroller en haut, tout en préservant la position de scroll sur POP (retour arrière)",
+      "📱 Page d'accueil (`src/pages/Index.tsx`) : `handleTabChange` appelle `scrollToPageTop()` à chaque changement d'onglet (Menu/Avis/Infos/Profil)",
+      "👤 Profil (`src/components/ProfileSection.tsx`) : helper `openPanel()` qui exécute l'action (commandes, casino, settings…) puis `scrollToPageTop()`",
+      "🛠️ Panel Admin (`src/components/AdminPanel.tsx`) : helper `navigateAdmin()` qui change l'onglet actif puis scrolle en haut — toutes les transitions (Dashboard → Users/Shop/Website/etc. et retour) l'utilisent",
+      "🛍️ Admin Boutique (`src/components/AdminShop.tsx`) : `goToSection()` pour naviguer entre Dashboard, Produits, Catégories, Commandes, Stocks, Coupons, et retour",
+      "🌐 Admin Website (`src/components/AdminWebsite.tsx`) : `goToSection()` pour naviguer entre home, pages, legal-pages, menu, theme, changelogs, et retour",
+      "🤖 Admin Telegram (`src/components/AdminTelegram.tsx`) : `goToSection()` pour naviguer entre home, welcome, bot-config, contact-links, community, announcements, et retour",
+      "⚠️ À appliquer sur toute app React Router avec navigation par onglets/panels internes : wrapper chaque changement d'état de navigation par le helper `scrollToPageTop()` pour éviter de rester en milieu de page",
+    ],
+    files: {
+      created: ["src/lib/scroll.ts", "src/components/ScrollToTop.tsx"],
+      modified: [
+        "src/pages/Index.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminShop.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/components/AdminTelegram.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.67.0",
     date: "2026-05-20",
     title: "Avis produits : ouverts à tous les utilisateurs (app + Mini App Telegram) avec modération admin",
