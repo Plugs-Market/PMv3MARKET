@@ -840,7 +840,7 @@ const GroupChatPage = () => {
               <Shield size={14} /> Vous êtes banni du tchat
             </p>
           </div>
-        ) : user ? (
+        ) : canChat ? (
           isRecording ? (
             /* Recording UI */
             <div className="flex items-center gap-3 max-w-2xl mx-auto">
