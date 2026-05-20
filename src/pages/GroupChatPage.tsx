@@ -149,9 +149,26 @@ const GroupChatPage = () => {
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialScrolledRef = useRef(false);
 
-  const scrollToBottom = useCallback((smooth: boolean = true) => {
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" }), 30);
+  const getViewport = useCallback((): HTMLDivElement | null => {
+    if (scrollViewportRef.current) return scrollViewportRef.current;
+    const v = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    if (v) scrollViewportRef.current = v;
+    return v;
   }, []);
+
+  const scrollToBottom = useCallback((smooth: boolean = true) => {
+    const run = () => {
+      const v = getViewport();
+      if (v) {
+        v.scrollTo({ top: v.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+      } else {
+        bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+      }
+    };
+    requestAnimationFrame(run);
+    setTimeout(run, 80);
+    setTimeout(run, 250);
+  }, [getViewport]);
 
   // Effective identity: app user OR Telegram Mini App user
   const tgInitData = isTelegram ? getTelegramInitData() : "";
