@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, product_id, rating, comment, is_anonymous, session_token, review_id } =
+    const { action, product_id, rating, comment, is_anonymous, session_token, review_id, init_data } =
       await req.json();
 
     // GET ALL REVIEWS — public
