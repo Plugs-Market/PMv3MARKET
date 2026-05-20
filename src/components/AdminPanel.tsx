@@ -17,10 +17,16 @@ import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminCasino from "@/components/AdminCasino";
+import { scrollToPageTop } from "@/lib/scroll";
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+
+  const navigateAdmin = (tab: AdminTab) => {
+    setActiveTab(tab);
+    scrollToPageTop();
+  };
 
   if (user?.grade !== "Admin") {
     return (
@@ -32,23 +38,23 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
-      {activeTab === "users" && <AdminUsersList onBack={() => setActiveTab("dashboard")} />}
-      {activeTab === "shop" && <AdminShop onBack={() => setActiveTab("dashboard")} />}
-      {activeTab === "telegram" && <AdminTelegram onBack={() => setActiveTab("tools")} />}
-      {activeTab === "faq" && <AdminFAQ onBack={() => setActiveTab("dashboard")} />}
-      {activeTab === "website" && <AdminWebsite onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
-      {activeTab === "stats" && <AdminStats onBack={() => setActiveTab("tools")} />}
-      {activeTab === "tools" && <AdminTools onBack={() => setActiveTab("dashboard")} onNavigate={(tab) => setActiveTab(tab as AdminTab)} />}
-      {activeTab === "wallet" && <AdminWallet onBack={() => setActiveTab("tools")} />}
-      {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => setActiveTab("tools")} />}
-      {activeTab === "ethwallet" && <AdminEthWallet onBack={() => setActiveTab("tools")} />}
-      {activeTab === "plugins" && <AdminPlugins onBack={() => setActiveTab("tools")} />}
-      {activeTab === "database" && <AdminDatabase onBack={() => setActiveTab("tools")} />}
-      {activeTab === "chat" && <AdminChatManagement onBack={() => setActiveTab("tools")} />}
-      {activeTab === "changelogs" && <AdminChangelogs onBack={() => setActiveTab("tools")} />}
-      {activeTab === "casino" && <AdminCasino onBack={() => setActiveTab("dashboard")} />}
-      <AdminBottomNav activeTab={activeTab} onTabChange={setActiveTab} onBack={onBack} />
+      {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "stats" && <AdminStats onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "tools" && <AdminTools onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "plugins" && <AdminPlugins onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "casino" && <AdminCasino onBack={() => navigateAdmin("dashboard")} />}
+      <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
     </div>
   );
 };
