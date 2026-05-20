@@ -561,7 +561,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || (user.grade !== "Admin")) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const { data: bans } = await supabase.from("chat_bans").select("*").order("banned_at", { ascending: false }).limit(50);
       return json({ success: true, bans: bans || [] }, 200, cors);
@@ -571,7 +571,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const mode = body.mode;
       if (mode === "all") {
