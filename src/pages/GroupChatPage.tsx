@@ -241,7 +241,7 @@ const GroupChatPage = () => {
       if (msgRes.data?.success) {
         const fresh: ChatMessage[] = msgRes.data.messages || [];
         setMessages(fresh);
-        latestMessageAtRef.current = fresh.at(-1)?.created_at ?? null;
+        latestMessageAtRef.current = fresh.length ? fresh[fresh.length - 1].created_at : null;
         writeCachedMessages(fresh);
         markMessagesAsSeen(fresh);
         setHasMore(fresh.length >= INITIAL_LIMIT);
@@ -337,7 +337,7 @@ const GroupChatPage = () => {
       }
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      latestMessageAtRef.current = merged.at(-1)?.created_at ?? null;
+      latestMessageAtRef.current = merged.length ? merged[merged.length - 1].created_at : null;
       markMessagesAsSeen(merged);
       if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 900));
       return merged;
