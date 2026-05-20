@@ -54,6 +54,76 @@ async function decryptAES(encrypted: string): Promise<string> {
   }
 }
 
+// AES-GCM key used for telegram bot token (matches telegram-webhook encryption scheme)
+let _cachedTgKey: CryptoKey | null = null;
+async function getTgKey(): Promise<CryptoKey> {
+  if (_cachedTgKey) return _cachedTgKey;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  _cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  return _cachedTgKey;
+}
+
+async function decryptTgToken(b64: string): Promise<string> {
+  const key = await getTgKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+// Validate Telegram Mini App initData using bot token (HMAC-SHA256).
+// Returns parsed user if valid, else null.
+async function verifyTelegramInitData(
+  initData: string,
+  botTokens: string[],
+): Promise<{ id: number; username?: string; first_name?: string; last_name?: string } | null> {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const dataCheckArr: string[] = [];
+    const keys = Array.from(params.keys()).sort();
+    for (const k of keys) dataCheckArr.push(`${k}=${params.get(k)}`);
+    const dataCheckString = dataCheckArr.join("\n");
+
+    for (const botToken of botTokens) {
+      if (!botToken) continue;
+      const secretKey = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode("WebAppData"),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
+      const hmacKey = await crypto.subtle.importKey(
+        "raw",
+        secret,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
+      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (computed === hash) {
+        const userJson = params.get("user");
+        if (!userJson) return null;
+        const user = JSON.parse(userJson);
+        if (!user?.id) return null;
+        // Optional: check auth_date is recent (within 24h)
+        const authDate = parseInt(params.get("auth_date") || "0", 10);
+        if (authDate && Date.now() / 1000 - authDate > 86400) return null;
+        return user;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
