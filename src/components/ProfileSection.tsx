@@ -11,6 +11,7 @@ import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import TelegramLinkWidget from "@/components/TelegramLinkWidget";
 import CasinoSlotMachine from "@/components/CasinoSlotMachine";
+import { scrollToPageTop } from "@/lib/scroll";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -103,6 +104,11 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const initials = appUser.username.slice(0, 2).toUpperCase();
   const isAdmin = appUser.grade === "Admin";
 
+  const openPanel = (action: () => void) => {
+    action();
+    scrollToPageTop();
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <h2 className="font-display text-2xl font-bold neon-text mb-6">Mon Profil</h2>
@@ -144,21 +150,21 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
           </button>
         )}
         <button
-          onClick={() => setShowOrders(true)}
+            onClick={() => openPanel(() => setShowOrders(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <ShoppingBag className="text-primary" size={20} />
           <span className="text-foreground font-medium">Commandes</span>
         </button>
         <button
-          onClick={() => setShowCasino(true)}
+            onClick={() => openPanel(() => setShowCasino(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <Dices className="text-primary" size={20} />
           <span className="text-foreground font-medium">Casino 🎰</span>
         </button>
         <button
-          onClick={() => setShowSettings(true)}
+            onClick={() => openPanel(() => setShowSettings(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <Settings className="text-primary" size={20} />
