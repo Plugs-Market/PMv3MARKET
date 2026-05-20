@@ -209,6 +209,8 @@ const Index = () => {
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
     setVisitedTabs((prev) => new Set(prev).add(tab));
+    // Scroll to top on tab change (new navigation within the app)
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   };
 
   if (showAdmin) {
