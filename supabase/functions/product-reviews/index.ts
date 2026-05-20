@@ -353,7 +353,96 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
-    // DELETE REVIEW — owner only
+    // ADD REVIEW VIA TELEGRAM MINI APP — validated by initData signature
+    if (action === "add_telegram_review") {
+      if (!init_data || typeof init_data !== "string") {
+        return json({ error: "init_data Telegram requis" }, 401);
+      }
+      if (!product_id) return json({ error: "product_id requis" }, 400);
+      if (!rating || rating < 1 || rating > 5) return json({ error: "Note entre 1 et 5" }, 400);
+      if (typeof comment !== "string" || comment.trim().length === 0)
+        return json({ error: "Commentaire requis" }, 400);
+      if (comment.trim().length > 1000)
+        return json({ error: "Commentaire trop long (max 1000)" }, 400);
+
+      // Load bot tokens to validate the signature (main + backup)
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted, backup_bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      const tokens: string[] = [];
+      try {
+        if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted));
+      } catch {}
+      try {
+        if (cfg?.backup_bot_token_encrypted)
+          tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted));
+      } catch {}
+
+      if (tokens.length === 0) return json({ error: "Bot Telegram non configuré" }, 500);
+
+      const tgUser = await verifyTelegramInitData(init_data, tokens);
+      if (!tgUser) return json({ error: "Signature Telegram invalide" }, 401);
+
+      // Prevent duplicates from same Telegram user on same product
+      const { data: existing } = await supabase
+        .from("product_reviews")
+        .select("id")
+        .eq("product_id", product_id)
+        .eq("telegram_chat_id", tgUser.id)
+        .maybeSingle();
+      if (existing) return json({ error: "Vous avez déjà laissé un avis sur ce produit" }, 400);
+
+      const { error: insertError } = await supabase.from("product_reviews").insert({
+        product_id,
+        user_id: null,
+        rating: Math.round(rating),
+        comment: comment.trim(),
+        is_anonymous: !!is_anonymous,
+        source: "telegram",
+        status: "pending",
+        telegram_chat_id: tgUser.id,
+        telegram_username: tgUser.username ?? null,
+        telegram_first_name: tgUser.first_name ?? null,
+      });
+
+      if (insertError) return json({ error: insertError.message }, 500);
+
+      // Notify admin
+      try {
+        const { data: prod } = await supabase
+          .from("products")
+          .select("name")
+          .eq("id", product_id)
+          .maybeSingle();
+        const productName = prod?.name ? await decryptAES(prod.name) : "Produit";
+        const displayName = is_anonymous
+          ? "Anonyme"
+          : tgUser.username
+            ? `@${tgUser.username} (Telegram)`
+            : `${tgUser.first_name || "Utilisateur Telegram"} (Telegram)`;
+        notifyAdmin(
+          supabase,
+          "review_created",
+          {
+            username: displayName,
+            product_name: productName,
+            rating: Math.round(rating),
+            message_preview: comment.trim().slice(0, 200),
+          },
+          {
+            text: "⭐ Voir les avis",
+            url: `https://v2.plugs-market.fr/?admin=reviews&product=${product_id}`,
+          },
+        );
+      } catch {}
+
+      return json({ success: true });
+    }
+
+
     if (action === "delete_review") {
       if (!session_token) return json({ error: "Non authentifié" }, 401);
 
