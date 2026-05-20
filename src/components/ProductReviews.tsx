@@ -62,7 +62,7 @@ function timeAgo(dateStr: string) {
 
 export default function ProductReviews({ productId }: { productId: string }) {
   const { user } = useAuth();
-  const { isTelegram } = useTelegram();
+  const { isTelegram, loading: tgLoading } = useTelegram();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -217,7 +217,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
         </div>
       )}
 
-      {!user && !isTelegram && (
+      {!user && !isTelegram && !tgLoading && (
         <p className="text-sm text-muted-foreground text-center py-2">
           Connectez-vous pour laisser un avis
         </p>
