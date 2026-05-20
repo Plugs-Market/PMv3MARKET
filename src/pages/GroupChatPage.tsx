@@ -285,10 +285,10 @@ const GroupChatPage = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
         async () => {
-          const token = localStorage.getItem("plugs_market_token");
-          if (!token) return;
+          const auth = authPayload();
+          if (!auth.session_token && !auth.tg_init_data) return;
           const { data } = await supabase.functions.invoke("group-chat", {
-            body: { action: "get_messages", session_token: token, limit: 1 },
+            body: { action: "get_messages", ...auth, limit: 1 },
           });
           if (data?.success && data.messages.length) {
             const newMsg = data.messages[data.messages.length - 1];
