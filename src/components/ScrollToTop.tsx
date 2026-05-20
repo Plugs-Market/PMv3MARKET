@@ -9,7 +9,7 @@ const ScrollToTop = () => {
     // Scroll to top on new navigation (PUSH/REPLACE)
     // Don't scroll on POP (back/forward buttons) to preserve scroll position
     if (navigationType !== "POP") {
-      window.scrollTo({ top: 1, left: 0, behavior: "auto" });
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     }
   }, [pathname, navigationType]);
 
