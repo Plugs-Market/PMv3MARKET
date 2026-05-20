@@ -212,10 +212,14 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
-      scrollToBottom(false);
+      forceInitialBottomRef.current = true;
+      scrollToBottom(false, 2400);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      bottomScrollTimersRef.current.forEach(clearTimeout);
+      if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+    };
+  }, [scrollToBottom]);
 
   useEffect(() => {
     const load = async () => {
@@ -238,10 +242,20 @@ const GroupChatPage = () => {
       setLoading(false);
       // Always jump to bottom on (re)load — instant for snappy UX
       initialScrolledRef.current = true;
-      scrollToBottom(false);
+      forceInitialBottomRef.current = true;
+      scrollToBottom(false, 2400);
     };
     load();
   }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
+
+  useEffect(() => {
+    if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
+    scrollToBottom(false, 2400);
+    if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+    initialBottomSettleTimerRef.current = setTimeout(() => {
+      forceInitialBottomRef.current = false;
+    }, 2600);
+  }, [messages.length, loading, scrollToBottom]);
 
 
   // Load older messages when scrolling near top
