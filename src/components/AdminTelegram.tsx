@@ -68,7 +68,7 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
           <MessageSquare className="text-primary" size={24} />
           <h2 className="font-display text-xl font-bold neon-text">Message d'accueil</h2>
         </div>
-        <AdminTelegramWelcome onShowTelegramUsers={() => setActiveSection("users")} />
+        <AdminTelegramWelcome onShowTelegramUsers={() => goToSection("users")} />
       </div>
     );
   }
