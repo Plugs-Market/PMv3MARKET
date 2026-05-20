@@ -122,6 +122,98 @@ async function authenticateUser(supabase: ReturnType<typeof createClient>, sessi
   return user;
 }
 
+/* ── Telegram initData verification ── */
+let _cachedTgKey: CryptoKey | null = null;
+async function getTgKey(): Promise<CryptoKey> {
+  if (_cachedTgKey) return _cachedTgKey;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  _cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  return _cachedTgKey;
+}
+async function decryptTgToken(b64: string): Promise<string> {
+  const key = await getTgKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+interface TgUser { id: number; username?: string; first_name?: string; last_name?: string; }
+
+async function verifyTelegramInitData(initData: string, botTokens: string[]): Promise<TgUser | null> {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const keys = Array.from(params.keys()).sort();
+    const dataCheckString = keys.map((k) => `${k}=${params.get(k)}`).join("\n");
+    for (const botToken of botTokens) {
+      if (!botToken) continue;
+      const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
+      const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
+      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (computed === hash) {
+        const userJson = params.get("user");
+        if (!userJson) return null;
+        const user = JSON.parse(userJson);
+        if (!user?.id) return null;
+        const authDate = parseInt(params.get("auth_date") || "0", 10);
+        if (authDate && Date.now() / 1000 - authDate > 86400) return null;
+        return user;
+      }
+    }
+    return null;
+  } catch { return null; }
+}
+
+let _cachedBotTokens: string[] | null = null;
+async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<string[]> {
+  if (_cachedBotTokens) return _cachedBotTokens;
+  const { data: cfg } = await supabase.from("telegram_config").select("bot_token_encrypted, backup_bot_token_encrypted").eq("id", 1).maybeSingle();
+  const tokens: string[] = [];
+  try { if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted)); } catch {}
+  try { if (cfg?.backup_bot_token_encrypted) tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted)); } catch {}
+  _cachedBotTokens = tokens;
+  return tokens;
+}
+
+type Author =
+  | { kind: "app"; user: { id: string; username: string; grade: string }; displayName: string }
+  | { kind: "tg"; tg: TgUser; displayName: string };
+
+async function getAuthor(supabase: ReturnType<typeof createClient>, body: Record<string, unknown> | FormData): Promise<Author | null> {
+  const get = (k: string): unknown => body instanceof FormData ? body.get(k) : body[k];
+  const sessionToken = get("session_token");
+  if (isString(sessionToken)) {
+    const u = await authenticateUser(supabase, sessionToken);
+    if (u) return { kind: "app", user: u as any, displayName: (u as any).username };
+  }
+  const initData = get("tg_init_data");
+  if (isString(initData) && initData.length > 0) {
+    const tokens = await getBotTokens(supabase);
+    if (tokens.length === 0) return null;
+    const tg = await verifyTelegramInitData(initData, tokens);
+    if (tg) {
+      const displayName = tg.username ? `@${tg.username}` : (tg.first_name || `tg${tg.id}`);
+      return { kind: "tg", tg, displayName };
+    }
+  }
+  return null;
+}
+
+function authorRateKey(author: Author, prefix: string): string {
+  return author.kind === "app" ? `${prefix}:${author.user.id}` : `${prefix}:tg${author.tg.id}`;
+}
+
+function authorClientId(author: Author): string {
+  return author.kind === "app" ? author.user.id : `tg:${author.tg.id}`;
+}
+
 /* ── Rate limiting ── */
 async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
   const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
@@ -129,11 +221,9 @@ async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: st
 
   if (existing) {
     if (existing.attempts >= maxAttempts) return false;
-    // Fire-and-forget update — we already have the count, no need to await
     supabase.from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id).then(() => {});
     return true;
   }
-  // Fire-and-forget insert + occasional cleanup (1% chance)
   supabase.from("rate_limits").insert({ key, attempts: 1 }).then(() => {});
   if (Math.random() < 0.01) {
     supabase.from("rate_limits").delete().lt("window_start", windowStart).then(() => {});
@@ -143,8 +233,11 @@ async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: st
 
 
 /* ── Check ban ── */
-async function isUserBanned(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
-  const { data } = await supabase.from("chat_bans").select("id, expires_at").eq("user_id", userId).eq("is_active", true).limit(1);
+async function isAuthorBanned(supabase: ReturnType<typeof createClient>, author: Author): Promise<boolean> {
+  let query = supabase.from("chat_bans").select("id, expires_at").eq("is_active", true).limit(1);
+  if (author.kind === "app") query = query.eq("user_id", author.user.id);
+  else query = query.eq("telegram_chat_id", author.tg.id);
+  const { data } = await query;
   if (!data || data.length === 0) return false;
   const ban = data[0];
   if (ban.expires_at && new Date(ban.expires_at) < new Date()) {
