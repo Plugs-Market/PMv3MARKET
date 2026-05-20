@@ -19,6 +19,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.67.1",
+    date: "2026-05-20",
+    title: "Fix système d'avis : détection Telegram Mini App & edge function",
+    changes: [
+      "🐛 Fix syntaxique critique dans l'edge function product-reviews : ajout d'une accolade fermante manquante qui bloquait Deno.serve — toutes les requêtes d'avis renvoyaient une erreur",
+      "📱 Détection Telegram Mini App corrigée : ajout de la détection par User-Agent Telegram + chargement du script web-app.js dans index.html pour garantir la reconnaissance du contexte Telegram",
+      "🔄 Ajustement du hook useTelegram : la condition isTelegram accepte désormais une plateforme connue ou un User-Agent Telegram, même sans initData signée",
+      "🚫 Masquage du message « Connectez-vous pour laisser un avis » pendant le chargement de la détection Telegram (tgLoading) pour éviter un affichage erroné dans la Mini App",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/product-reviews/index.ts",
+        "src/lib/telegram.ts",
+        "src/components/ProductReviews.tsx",
+        "index.html",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.67.0",
     date: "2026-05-20",
     title: "Avis produits : ouverts à tous les utilisateurs (app + Mini App Telegram) avec modération admin",
