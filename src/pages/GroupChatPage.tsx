@@ -660,7 +660,7 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <ScrollArea className="flex-1 px-3">
+      <ScrollArea className="chat-scroll-area flex-1 px-3">
         <div className="py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
