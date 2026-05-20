@@ -187,7 +187,7 @@ async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<
 }
 
 type Author =
-  | { kind: "app"; user: { id: string; username: string; grade: string }; displayName: string }
+  | { kind: "app"; user: { id: string; username: string; grade: string; grades?: string[] }; displayName: string }
   | { kind: "tg"; tg: TgUser; displayName: string };
 
 async function getAuthor(supabase: ReturnType<typeof createClient>, body: Record<string, unknown> | FormData): Promise<Author | null> {
@@ -412,7 +412,7 @@ Deno.serve(async (req) => {
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      const isAdmin = author.kind === "app" && author.user.grade === "Admin";
+      const isAdmin = author.kind === "app" && isAdminUser(author.user);
       if (settings && !settings.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
@@ -502,7 +502,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
       const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
@@ -547,7 +547,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const banId = body.ban_id;
       if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400, cors);
