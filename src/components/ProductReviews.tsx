@@ -100,16 +100,32 @@ export default function ProductReviews({ productId }: { productId: string }) {
     setSubmitting(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: {
-          action: "add_review",
-          product_id: productId,
-          rating,
-          comment: comment.trim(),
-          is_anonymous: isAnonymous,
-          session_token: token,
-        },
-      });
+      const tgInitData =
+        typeof window !== "undefined"
+          ? (window as any)?.Telegram?.WebApp?.initData || ""
+          : "";
+
+      const useTelegramFlow = !user && isTelegram && tgInitData;
+
+      const body = useTelegramFlow
+        ? {
+            action: "add_telegram_review",
+            product_id: productId,
+            rating,
+            comment: comment.trim(),
+            is_anonymous: isAnonymous,
+            init_data: tgInitData,
+          }
+        : {
+            action: "add_review",
+            product_id: productId,
+            rating,
+            comment: comment.trim(),
+            is_anonymous: isAnonymous,
+            session_token: token,
+          };
+
+      const { data, error } = await supabase.functions.invoke("product-reviews", { body });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de l'envoi");
       } else {
@@ -125,6 +141,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
       setSubmitting(false);
     }
   };
+
 
   const handleDelete = async (reviewId: string) => {
     const token = localStorage.getItem("plugs_market_token");
