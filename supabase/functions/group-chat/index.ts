@@ -118,8 +118,12 @@ async function authenticateUser(supabase: ReturnType<typeof createClient>, sessi
   const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
 
-  const { data: user } = await supabase.from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();
+  const { data: user } = await supabase.from("app_users").select("id, username, grade, grades").eq("id", session.user_id).maybeSingle();
   return user;
+}
+
+function isAdminUser(user: any): boolean {
+  return user?.grade === "Admin" || (Array.isArray(user?.grades) && user.grades.includes("Admin"));
 }
 
 /* ── Telegram initData verification ── */
@@ -183,7 +187,7 @@ async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<
 }
 
 type Author =
-  | { kind: "app"; user: { id: string; username: string; grade: string }; displayName: string }
+  | { kind: "app"; user: { id: string; username: string; grade: string; grades?: string[] }; displayName: string }
   | { kind: "tg"; tg: TgUser; displayName: string };
 
 async function getAuthor(supabase: ReturnType<typeof createClient>, body: Record<string, unknown> | FormData): Promise<Author | null> {
@@ -408,7 +412,7 @@ Deno.serve(async (req) => {
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      const isAdmin = author.kind === "app" && author.user.grade === "Admin";
+      const isAdmin = author.kind === "app" && isAdminUser(author.user);
       if (settings && !settings.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
@@ -462,21 +466,31 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
-      if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
-      return json({ success: true }, 200, cors);
+      const { data: existing, error: readError } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      if (readError) {
+        console.error("delete_message read failed", { messageId, error: readError.message });
+        return json({ success: false, error: "Erreur de vérification du message" }, 500, cors);
+      }
+      if (!existing) return json({ success: true, already_deleted: true }, 200, cors);
+
+      const { data: deleted, error } = await supabase.from("group_messages").delete().eq("id", messageId).select("id").maybeSingle();
+      if (error || !deleted) {
+        console.error("delete_message failed", { messageId, error: error?.message || "No row deleted" });
+        return json({ success: false, error: error?.message ? `Erreur de suppression: ${error.message}` : "Erreur de suppression" }, 500, cors);
+      }
+      return json({ success: true, deleted_id: deleted.id }, 200, cors);
     }
 
     if (action === "toggle_chat") {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const enabled = body.enabled === true;
       const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
@@ -488,7 +502,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
       const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
@@ -533,7 +547,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const banId = body.ban_id;
       if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400, cors);
@@ -547,7 +561,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || (user.grade !== "Admin")) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const { data: bans } = await supabase.from("chat_bans").select("*").order("banned_at", { ascending: false }).limit(50);
       return json({ success: true, bans: bans || [] }, 200, cors);
@@ -557,7 +571,7 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const mode = body.mode;
       if (mode === "all") {
