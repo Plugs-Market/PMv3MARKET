@@ -702,7 +702,7 @@ const GroupChatPage = () => {
       {contextMenu && (() => {
         const msg = messages.find((m) => m.id === contextMenu.msgId);
         if (!msg) return null;
-        const isOwn = msg.user_id === user?.id;
+        const isOwn = myClientId != null && msg.user_id === myClientId;
         const isAdmin = user?.grade === "Admin";
         const menuW = 180;
         let itemCount = 1; // Reply always
