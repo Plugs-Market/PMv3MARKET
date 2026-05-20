@@ -1590,8 +1590,49 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     } catch { /* ignore */ }
   }
 
-  // Skip welcome message body (used when bot has welcome disabled but subscription still required)
-  if (skipWelcomeContent) return;
+  // Skip welcome message body (used when bot has welcome disabled but subscription still required).
+  // In ce cas (bot de secours avec accueil désactivé), on envoie quand même un message de redirection
+  // vers le bot principal — identique au message de succès de vérification d'abonnement.
+  if (skipWelcomeContent) {
+    if (isBackup) {
+      try {
+        const supaR = createClient(
+          Deno.env.get("SUPABASE_URL")!,
+          Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+        );
+        const successMsg = replaceTemplateTags(
+          welcome?.subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
+          from
+        );
+        if (successMsg.trim()) {
+          const { data: cfgUname } = await supaR
+            .from("telegram_config")
+            .select("bot_username")
+            .eq("id", 1)
+            .maybeSingle();
+          const mainUname = (cfgUname?.bot_username || "").replace(/^@/, "");
+          const body: Record<string, unknown> = {
+            chat_id: chatId,
+            text: successMsg,
+            parse_mode: "HTML",
+          };
+          if (mainUname) {
+            body.reply_markup = {
+              inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
+            };
+          }
+          await fetch(`${tgBase}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+        }
+      } catch (e) {
+        console.error("backup redirect message error:", e);
+      }
+    }
+    return;
+  }
 
   const text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;

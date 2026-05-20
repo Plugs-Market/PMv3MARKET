@@ -19,6 +19,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.66.2",
+    date: "2026-05-20",
+    title: "Bot de secours : redirection vers le bot principal quand l'accueil est désactivé",
+    changes: [
+      "🤖 Quand le message d'accueil du bot de secours est désactivé, le bot envoie désormais automatiquement un message de redirection vers le bot principal (texte du message de succès d'abonnement + bouton « 🤖 BOT PRINCIPAL »)",
+      "🎯 Comportement identique au message envoyé après vérification réussie de l'abonnement",
+      "🔗 Le bouton ouvre directement le bot principal via son @username configuré dans Telegram > Configuration",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.66.1",
     date: "2026-05-20",
     title: "Telegram : message de vérification supprimé si l'utilisateur est déjà abonné",
