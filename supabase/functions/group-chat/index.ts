@@ -373,7 +373,9 @@ Deno.serve(async (req) => {
         return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
       }
 
-      const authPromise = getAuthor(supabase, body);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       let msgQuery = supabase
         .from("group_messages")
@@ -382,8 +384,7 @@ Deno.serve(async (req) => {
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
 
-      const [author, msgRes] = await Promise.all([authPromise, msgQuery]);
-      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      const msgRes = await msgQuery;
       if (msgRes.error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
 
       checkRateLimit(supabase, authorRateKey(author, "chat_read"), 60, 1).catch(() => {});
