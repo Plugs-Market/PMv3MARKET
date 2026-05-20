@@ -203,7 +203,28 @@ const GroupChatPage = () => {
   }, [tgInitData]);
 
 
-  // Close context menu on outside click
+  const isAdminUser = user?.grade === "Admin";
+
+  const loadActiveBans = useCallback(async () => {
+    if (!isAdminUser) return;
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "get_bans", session_token: token },
+    });
+    if (!data?.success) return;
+    const set = new Set<string>();
+    for (const b of data.bans || []) {
+      if (!b.is_active) continue;
+      if (b.expires_at && new Date(b.expires_at).getTime() < Date.now()) continue;
+      if (b.telegram_chat_id) set.add(`tg:${b.telegram_chat_id}`);
+      else if (b.user_id) set.add(b.user_id);
+    }
+    setBannedTargets(set);
+  }, [isAdminUser]);
+
+  useEffect(() => { loadActiveBans(); }, [loadActiveBans]);
+
   useEffect(() => {
     const handler = () => setContextMenu(null);
     if (contextMenu) {
