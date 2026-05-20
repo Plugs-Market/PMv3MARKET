@@ -17,6 +17,7 @@ import AdminCoupons from "@/components/AdminCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import AdminStocks from "@/components/AdminStocks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import { scrollToPageTop } from "@/lib/scroll";
 
 const AdminShop = ({ onBack }: { onBack: () => void;}) => {
   const { user } = useAuth();
