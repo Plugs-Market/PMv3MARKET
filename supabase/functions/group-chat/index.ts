@@ -360,11 +360,8 @@ Deno.serve(async (req) => {
       return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
     }
 
-    /* ── get_messages: AUTHENTIFICATION OBLIGATOIRE ── */
+    /* ── get_messages: AUTH (session ou Telegram) ── */
     if (action === "get_messages") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-
       const rawLimit = body.limit;
       const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
       const before = body.before;
@@ -372,27 +369,26 @@ Deno.serve(async (req) => {
         return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
       }
 
-      // Auth + messages query in PARALLEL — auth gates the response but messages query starts immediately
-      const authPromise = authenticateUser(supabase, sessionToken);
+      const authPromise = getAuthor(supabase, body);
 
       let msgQuery = supabase
         .from("group_messages")
-        .select("id, user_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
+        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
 
-      const [user, msgRes] = await Promise.all([authPromise, msgQuery]);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const [author, msgRes] = await Promise.all([authPromise, msgQuery]);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (msgRes.error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
 
-      // Rate limit fire-and-forget (non-blocking) — won't block the response
-      checkRateLimit(supabase, `chat_read:${user.id}`, 60, 1).catch(() => {});
+      checkRateLimit(supabase, authorRateKey(author, "chat_read"), 60, 1).catch(() => {});
 
       const messages = msgRes.data || [];
       const decrypted = await Promise.all(
         messages.map(async (m: any) => ({
-          id: m.id, user_id: m.user_id,
+          id: m.id,
+          user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
           username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content),
           message_type: m.message_type, created_at: m.created_at,
@@ -406,19 +402,18 @@ Deno.serve(async (req) => {
 
 
     if (action === "send_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
-      if (await isUserBanned(supabase, user.id)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
       const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled && user.grade !== "Admin") {
+      const isAdmin = author.kind === "app" && author.user.grade === "Admin";
+      if (settings && !settings.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
-      const allowed = await checkRateLimit(supabase, `chat_send:${user.id}`, 30, 1);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_send"), 30, 1);
       if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429, cors);
 
       const rawContent = body.content;
@@ -426,7 +421,7 @@ Deno.serve(async (req) => {
       const content = sanitizeText(rawContent.trim());
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
-      const [encUsername, encContent] = await Promise.all([encrypt(user.username), encrypt(content)]);
+      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(content)]);
 
       // Handle reply
       let replyToId: string | null = null;
@@ -442,8 +437,12 @@ Deno.serve(async (req) => {
         }
       }
 
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
       const { data: msg, error } = await supabase.from("group_messages").insert({
-        user_id: user.id, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
+        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "text",
         reply_to_id: replyToId, reply_to_username: replyToUsername, reply_to_content: replyToContent,
       }).select().single();
 
@@ -451,7 +450,7 @@ Deno.serve(async (req) => {
       return json({
         success: true,
         message: {
-          id: msg.id, user_id: msg.user_id, username: user.username, content, message_type: "text", created_at: msg.created_at,
+          id: msg.id, user_id: authorClientId(author), username: author.displayName, content, message_type: "text", created_at: msg.created_at,
           reply_to_id: replyToId,
           reply_to_username: replyToId ? await decrypt(replyToUsername!) : null,
           reply_to_content: replyToId ? await decrypt(replyToContent!) : null,
