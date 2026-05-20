@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { scrollToPageTop } from "@/lib/scroll";
 
 interface IconPreset {
   id: string;
