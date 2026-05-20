@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
         };
       });
 
-      // Check if logged-in user has purchased this product
+      // Any logged-in user can submit a review (subject to admin approval)
       let canReview = false;
       if (session_token) {
         const tokenBytes2 = new TextEncoder().encode(session_token);
@@ -194,23 +194,7 @@ Deno.serve(async (req) => {
           .eq("token_hash", tokenHash2)
           .gt("expires_at", new Date().toISOString())
           .maybeSingle();
-        if (sess) {
-          // Check if user has an order containing this product
-          const { data: orderItems } = await supabase
-            .from("order_items")
-            .select("order_id")
-            .eq("product_id", product_id);
-          if (orderItems && orderItems.length > 0) {
-            const orderIds = [...new Set(orderItems.map((oi: any) => oi.order_id))];
-            const { data: userOrders } = await supabase
-              .from("orders")
-              .select("id")
-              .eq("user_id", sess.user_id)
-              .in("id", orderIds)
-              .limit(1);
-            canReview = !!(userOrders && userOrders.length > 0);
-          }
-        }
+        if (sess) canReview = true;
       }
 
       return json({ success: true, reviews: formatted, can_review: canReview });
@@ -252,25 +236,6 @@ Deno.serve(async (req) => {
 
       if (existing) return json({ error: "Vous avez déjà laissé un avis sur ce produit" }, 400);
 
-      // Check if user has purchased this product
-      const { data: orderItems } = await supabase
-        .from("order_items")
-        .select("order_id")
-        .eq("product_id", product_id);
-      if (!orderItems || orderItems.length === 0) {
-        return json({ error: "Vous devez avoir acheté ce produit pour laisser un avis" }, 403);
-      }
-      const purchaseOrderIds = [...new Set(orderItems.map((oi: any) => oi.order_id))];
-      const { data: userOrders } = await supabase
-        .from("orders")
-        .select("id")
-        .eq("user_id", session.user_id)
-        .in("id", purchaseOrderIds)
-        .limit(1);
-      if (!userOrders || userOrders.length === 0) {
-        return json({ error: "Vous devez avoir acheté ce produit pour laisser un avis" }, 403);
-      }
-
       const { error: insertError } = await supabase
         .from("product_reviews")
         .insert({
@@ -279,6 +244,8 @@ Deno.serve(async (req) => {
           rating: Math.round(rating),
           comment: comment.trim(),
           is_anonymous: !!is_anonymous,
+          source: "app",
+          status: "pending",
         });
 
       if (insertError) return json({ error: insertError.message }, 500);

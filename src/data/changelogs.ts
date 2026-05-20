@@ -19,6 +19,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.67.0",
+    date: "2026-05-20",
+    title: "Avis produits : ouverts à tous les utilisateurs avec modération admin",
+    changes: [
+      "🌐 Tout utilisateur connecté peut désormais laisser un avis sur un produit, qu'il l'ait acheté ou non",
+      "🛡️ Les avis postés depuis l'app sont soumis à modération (statut « pending ») et n'apparaissent publiquement qu'après validation admin — même flux que les avis Telegram",
+      "✉️ Notification Telegram admin envoyée à chaque nouvel avis en attente",
+      "🧹 Suppression du gating « Achetez ce produit pour pouvoir laisser un avis » et du contrôle d'achat côté edge function",
+      "💬 Message de soumission mis à jour : « Avis envoyé ! Il sera publié après validation par un administrateur. »",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/product-reviews/index.ts",
+        "src/components/ProductReviews.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.66.2",
     date: "2026-05-20",
     title: "Bot Telegram : flux d'accueil optimisé, avis avec modération et redirection secours",
