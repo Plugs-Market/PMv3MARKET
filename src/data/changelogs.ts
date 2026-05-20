@@ -19,6 +19,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.68.1",
+    date: "2026-05-20",
+    title: "Tchat groupe : corrections suppression admin, bannissement & temps réel",
+    changes: [
+      "🔧 Suppression admin réparée : migration DB `ALTER PUBLICATION supabase_realtime ADD TABLE public.group_messages WITH (publish = 'insert, update, delete')` — la publication Realtime bloquait les `DELETE` sur `group_messages`, rendant la suppression admin impossible",
+      "🔄 Temps réel fiabilisé : hybride Supabase Realtime + polling toutes les 5 secondes (`CHAT_POLL_INTERVAL`) + rechargement au `focus` et `visibilitychange` de la page — les messages arrivent désormais même si le WebSocket est instable",
+      "🚫 Accès bloqué pour utilisateurs bannis : l'action `get_messages` de l'edge function retourne une erreur 403 dès qu'un utilisateur banni tente de charger le tchat — le frontend affiche un écran d'accès refusé avec icône Shield et vide les messages + cache",
+      "🔀 Bannissement / Débannissement toggle : le bouton admin affiche « Bannir » ou « Débannir » selon l'état actif (`bannedTargets`), avec chargement initial des bans via `get_bans` — un second clic sur un utilisateur banni le déban",
+      "📛 Edge function `unban_user` : support du débannissement par `username` (lookup dans `app_users`) ou `telegram_chat_id` (Mini App), mise à jour `is_active = false` sur tous les bans actifs de la cible",
+      "🧹 Nettoyage du cache local (`sessionStorage`) quand un ban est détecté (erreur 403) pour éviter l'affichage fantôme des anciens messages",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260520220132_4db86f17-22d9-4060-8ef1-bd69e89e65f3.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.68.0",
     date: "2026-05-20",
     title: "Tchat groupe : accès Mini App Telegram, pagination inversée, scroll auto & modération admin fiabilisée",
