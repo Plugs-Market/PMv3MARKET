@@ -325,28 +325,50 @@ const GroupChatPage = () => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
 
+  const mergeFreshMessages = useCallback((fresh: ChatMessage[], { forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    if (!fresh.length) return;
+    const shouldStickToBottom = forceScroll || isNearBottom();
+    setMessages((prev) => {
+      const byId = new Map(prev.map((m) => [m.id, m]));
+      let changed = false;
+      for (const msg of fresh) {
+        if (!byId.has(msg.id)) changed = true;
+        byId.set(msg.id, msg);
+      }
+      if (!changed) return prev;
+      const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      latestMessageAtRef.current = merged.at(-1)?.created_at ?? null;
+      markMessagesAsSeen(merged);
+      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 900));
+      return merged;
+    });
+  }, [isNearBottom, scrollToBottom]);
+
+  const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    const auth = authPayload();
+    if (!auth.session_token && !auth.tg_init_data) return;
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "get_messages", ...auth, limit: 30 },
+    });
+    if (data?.success) {
+      setUserBanned(false);
+      mergeFreshMessages(data.messages || [], { forceScroll });
+      return;
+    }
+    if (data?.error?.includes("banni")) {
+      setUserBanned(true);
+      setMessages([]);
+      writeCachedMessages([]);
+    }
+  }, [authPayload, mergeFreshMessages]);
+
   useEffect(() => {
     const channel = supabase
       .channel("group-chat-realtime")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
-        async () => {
-          const auth = authPayload();
-          if (!auth.session_token && !auth.tg_init_data) return;
-          const { data } = await supabase.functions.invoke("group-chat", {
-            body: { action: "get_messages", ...auth, limit: 1 },
-          });
-          if (data?.success && data.messages.length) {
-            const newMsg = data.messages[data.messages.length - 1];
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === newMsg.id)) return prev;
-              markMessagesAsSeen([...prev, newMsg]);
-              return [...prev, newMsg];
-            });
-            scrollToBottom();
-          }
-        }
+        () => { fetchLatestMessages(); }
       )
       .on(
         "postgres_changes",
@@ -358,7 +380,20 @@ const GroupChatPage = () => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [scrollToBottom, authPayload]);
+  }, [fetchLatestMessages]);
+
+  useEffect(() => {
+    if (!canChat || userBanned) return;
+    const interval = setInterval(() => { fetchLatestMessages(); }, CHAT_POLL_INTERVAL);
+    const onFocus = () => { fetchLatestMessages({ forceScroll: isNearBottom() }); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [canChat, userBanned, fetchLatestMessages, isNearBottom]);
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
