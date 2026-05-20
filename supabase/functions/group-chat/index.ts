@@ -557,10 +557,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "edit_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
@@ -570,10 +568,12 @@ Deno.serve(async (req) => {
       const content = sanitizeText(rawContent.trim());
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
-      // Verify ownership
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id, message_type").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id, message_type").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
-      if (existing.user_id !== user.id) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      const isOwner = author.kind === "app"
+        ? existing.user_id === author.user.id
+        : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
+      if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
       if (existing.message_type !== "text") return json({ success: false, error: "Seuls les messages texte peuvent être modifiés" }, 400, cors);
 
       const encContent = await encrypt(content);
@@ -584,18 +584,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete_own_message") {
-      const sessionToken = body.session_token;
-      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
-      const user = await authenticateUser(supabase, sessionToken);
-      if (!user) return json({ success: false, error: "Session invalide" }, 401, cors);
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      // Verify ownership
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
-      if (existing.user_id !== user.id) return json({ success: false, error: "Non autorisé" }, 403, cors);
+      const isOwner = author.kind === "app"
+        ? existing.user_id === author.user.id
+        : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
+      if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
       if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
