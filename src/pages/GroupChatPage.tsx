@@ -193,10 +193,11 @@ const GroupChatPage = () => {
 
   useEffect(() => {
     const load = async () => {
-      const token = localStorage.getItem("plugs_market_token");
+      const auth = authPayload();
+      const hasAuth = !!auth.session_token || !!auth.tg_init_data;
       const [msgRes, statusRes] = await Promise.all([
-        token
-          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", session_token: token, limit: INITIAL_LIMIT } })
+        hasAuth
+          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", ...auth, limit: INITIAL_LIMIT } })
           : Promise.resolve({ data: { success: true, messages: [] } }),
         supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
       ]);
@@ -218,7 +219,8 @@ const GroupChatPage = () => {
       }
     };
     load();
-  }, [user?.id]);
+  }, [user?.id, tgUser?.id, authPayload]);
+
 
   // Load older messages when scrolling near top
   const loadOlderMessages = useCallback(async () => {
