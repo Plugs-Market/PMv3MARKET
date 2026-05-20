@@ -153,6 +153,21 @@ const GroupChatPage = () => {
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" }), 30);
   }, []);
 
+  // Effective identity: app user OR Telegram Mini App user
+  const tgInitData = isTelegram ? getTelegramInitData() : "";
+  const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
+  const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
+  const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
+
+  // Build auth payload for edge function calls
+  const authPayload = useCallback((): Record<string, unknown> => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (token) return { session_token: token };
+    if (tgInitData) return { tg_init_data: tgInitData };
+    return {};
+  }, [tgInitData]);
+
+
   // Close context menu on outside click
   useEffect(() => {
     const handler = () => setContextMenu(null);
