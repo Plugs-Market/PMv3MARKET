@@ -201,9 +201,7 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
-      requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-      });
+      scrollToBottom(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -227,16 +225,12 @@ const GroupChatPage = () => {
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
-      // Initial jump to bottom: instant (not smooth) for snappy UX
-      if (!initialScrolledRef.current) {
-        initialScrolledRef.current = true;
-        requestAnimationFrame(() => {
-          bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-        });
-      }
+      // Always jump to bottom on (re)load — instant for snappy UX
+      initialScrolledRef.current = true;
+      scrollToBottom(false);
     };
     load();
-  }, [user?.id, tgUser?.id, authPayload]);
+  }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
 
 
   // Load older messages when scrolling near top
