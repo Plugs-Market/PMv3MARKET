@@ -21,13 +21,15 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.67.0",
     date: "2026-05-20",
-    title: "Avis produits : ouverts à tous les utilisateurs avec modération admin",
+    title: "Avis produits : ouverts à tous les utilisateurs (app + Mini App Telegram) avec modération admin",
     changes: [
       "🌐 Tout utilisateur connecté peut désormais laisser un avis sur un produit, qu'il l'ait acheté ou non",
-      "🛡️ Les avis postés depuis l'app sont soumis à modération (statut « pending ») et n'apparaissent publiquement qu'après validation admin — même flux que les avis Telegram",
+      "📱 Les visiteurs non connectés ouvrant le site via la Mini App Telegram peuvent aussi poster un avis — leur Telegram id, @username et prénom sont utilisés comme infos d'expéditeur (même format que les avis du bot)",
+      "🔐 Validation cryptographique de l'initData Telegram (HMAC-SHA256 avec le token bot principal/secours) côté edge function — toute soumission non signée est rejetée",
+      "🛡️ Tous les avis (app + Telegram Mini App + bot) sont en statut « pending » et n'apparaissent publiquement qu'après validation par un admin",
       "✉️ Notification Telegram admin envoyée à chaque nouvel avis en attente",
       "🧹 Suppression du gating « Achetez ce produit pour pouvoir laisser un avis » et du contrôle d'achat côté edge function",
-      "💬 Message de soumission mis à jour : « Avis envoyé ! Il sera publié après validation par un administrateur. »",
+      "🆕 Nouvelle action edge function : add_telegram_review",
     ],
     files: {
       modified: [
