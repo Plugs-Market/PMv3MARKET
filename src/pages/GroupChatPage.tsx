@@ -109,6 +109,7 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
 
 const GroupChatPage = () => {
   const { user } = useAuth();
+  const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
