@@ -456,16 +456,35 @@ const GroupChatPage = () => {
     }
   };
 
-  const handleAdminBan = async (msg: ChatMessage) => {
+  const handleAdminBanToggle = async (msg: ChatMessage) => {
     setContextMenu(null);
-    const reason = prompt("Raison du bannissement (optionnel) :");
-    if (reason === null) return;
     const token = localStorage.getItem("plugs_market_token");
+    const isBanned = bannedTargets.has(msg.user_id);
 
     // Détecte un utilisateur Telegram (user_id de la forme "tg:<chat_id>")
     const tgMatch = typeof msg.user_id === "string" && msg.user_id.startsWith("tg:")
       ? msg.user_id.slice(3)
       : null;
+
+    if (isBanned) {
+      const payload: Record<string, unknown> = {
+        action: "unban_user",
+        session_token: token,
+        username: msg.username,
+      };
+      if (tgMatch && /^\d+$/.test(tgMatch)) payload.telegram_chat_id = Number(tgMatch);
+      const { data, error } = await supabase.functions.invoke("group-chat", { body: payload });
+      if (error || !data?.success) {
+        alert(data?.error || "Erreur lors du débannissement");
+        return;
+      }
+      setBannedTargets((prev) => { const n = new Set(prev); n.delete(msg.user_id); return n; });
+      alert(`${msg.username} a été débanni du tchat.`);
+      return;
+    }
+
+    const reason = prompt("Raison du bannissement (optionnel) :");
+    if (reason === null) return;
     const payload: Record<string, unknown> = {
       action: "ban_user",
       session_token: token,
@@ -479,8 +498,10 @@ const GroupChatPage = () => {
       alert(data?.error || "Erreur lors du bannissement");
       return;
     }
+    setBannedTargets((prev) => { const n = new Set(prev); n.add(msg.user_id); return n; });
     alert(`${msg.username} a été banni du tchat.`);
   };
+
 
   const handleEditStart = (msg: ChatMessage) => {
     setContextMenu(null);
