@@ -148,26 +148,37 @@ const GroupChatPage = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialScrolledRef = useRef(false);
+  const forceInitialBottomRef = useRef(false);
+  const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const getViewport = useCallback((): HTMLDivElement | null => {
     if (scrollViewportRef.current) return scrollViewportRef.current;
-    const v = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    const v = document.querySelector('.chat-scroll-area [data-radix-scroll-area-viewport]') as HTMLDivElement | null;
     if (v) scrollViewportRef.current = v;
     return v;
   }, []);
 
-  const scrollToBottom = useCallback((smooth: boolean = true) => {
+  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+    bottomScrollTimersRef.current.forEach(clearTimeout);
+    bottomScrollTimersRef.current = [];
+
     const run = () => {
       const v = getViewport();
       if (v) {
-        v.scrollTo({ top: v.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
+        else v.scrollTop = v.scrollHeight;
       } else {
         bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
       }
     };
+
     requestAnimationFrame(run);
-    setTimeout(run, 80);
-    setTimeout(run, 250);
+    [60, 140, 320, 650, 1100, 1700, 2400].forEach((delay) => {
+      if (delay <= retryForMs) {
+        bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
+      }
+    });
   }, [getViewport]);
 
   // Effective identity: app user OR Telegram Mini App user
