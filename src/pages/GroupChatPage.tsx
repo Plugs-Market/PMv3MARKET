@@ -404,17 +404,22 @@ const GroupChatPage = () => {
 
   const clearImage = () => { setImageFile(null); setImagePreview(null); };
 
-  const handleSendImage = async () => {
-    if (!user || !imageFile || uploadingImage) return;
-    setUploadingImage(true);
+  const appendAuthForm = (fd: FormData) => {
     const token = localStorage.getItem("plugs_market_token");
+    if (token) fd.append("session_token", token);
+    else if (tgInitData) fd.append("tg_init_data", tgInitData);
+  };
+
+  const handleSendImage = async () => {
+    if (!canChat || !imageFile || uploadingImage) return;
+    setUploadingImage(true);
 
     const formData = new FormData();
-    formData.append("session_token", token || "");
+    appendAuthForm(formData);
     formData.append("image", imageFile);
 
     const optimistic: ChatMessage = {
-      id: "temp-img-" + Date.now(), user_id: user.id, username: user.username,
+      id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimistic]);
