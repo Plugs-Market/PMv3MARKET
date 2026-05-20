@@ -118,8 +118,12 @@ async function authenticateUser(supabase: ReturnType<typeof createClient>, sessi
   const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
 
-  const { data: user } = await supabase.from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();
+  const { data: user } = await supabase.from("app_users").select("id, username, grade, grades").eq("id", session.user_id).maybeSingle();
   return user;
+}
+
+function isAdminUser(user: any): boolean {
+  return user?.grade === "Admin" || (Array.isArray(user?.grades) && user.grades.includes("Admin"));
 }
 
 /* ── Telegram initData verification ── */
@@ -462,21 +466,31 @@ Deno.serve(async (req) => {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
-      if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
-      return json({ success: true }, 200, cors);
+      const { data: existing, error: readError } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      if (readError) {
+        console.error("delete_message read failed", { messageId, error: readError.message });
+        return json({ success: false, error: "Erreur de vérification du message" }, 500, cors);
+      }
+      if (!existing) return json({ success: true, already_deleted: true }, 200, cors);
+
+      const { data: deleted, error } = await supabase.from("group_messages").delete().eq("id", messageId).select("id").maybeSingle();
+      if (error || !deleted) {
+        console.error("delete_message failed", { messageId, error: error?.message || "No row deleted" });
+        return json({ success: false, error: error?.message ? `Erreur de suppression: ${error.message}` : "Erreur de suppression" }, 500, cors);
+      }
+      return json({ success: true, deleted_id: deleted.id }, 200, cors);
     }
 
     if (action === "toggle_chat") {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
       const user = await authenticateUser(supabase, sessionToken);
-      if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const enabled = body.enabled === true;
       const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
