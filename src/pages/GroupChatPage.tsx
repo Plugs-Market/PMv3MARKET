@@ -147,7 +147,6 @@ const GroupChatPage = () => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialScrolledRef = useRef(false);
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -241,7 +240,6 @@ const GroupChatPage = () => {
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
       // Always jump to bottom on (re)load — instant for snappy UX
-      initialScrolledRef.current = true;
       forceInitialBottomRef.current = true;
       scrollToBottom(false, 2400);
     };
