@@ -334,10 +334,9 @@ const GroupChatPage = () => {
 
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
-    const token = localStorage.getItem("plugs_market_token");
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     await supabase.functions.invoke("group-chat", {
-      body: { action: "delete_own_message", session_token: token, message_id: messageId },
+      body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
     });
   };
 
@@ -376,7 +375,6 @@ const GroupChatPage = () => {
     if (!editingMsg) return;
     const text = editInput.trim();
     if (!text || text.length > 2000) return;
-    const token = localStorage.getItem("plugs_market_token");
 
     // Optimistic update
     setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: text } : m));
@@ -384,10 +382,9 @@ const GroupChatPage = () => {
     setEditInput("");
 
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "edit_message", session_token: token, message_id: editingMsg.id, content: text },
+      body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
     });
     if (!data?.success) {
-      // Revert
       setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
     }
   };
