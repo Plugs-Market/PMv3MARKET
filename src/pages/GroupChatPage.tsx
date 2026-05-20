@@ -143,6 +143,7 @@ const GroupChatPage = () => {
   // Pagination state (infinite scroll up)
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [bannedTargets, setBannedTargets] = useState<Set<string>>(new Set());
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -202,7 +203,28 @@ const GroupChatPage = () => {
   }, [tgInitData]);
 
 
-  // Close context menu on outside click
+  const isAdminUser = user?.grade === "Admin";
+
+  const loadActiveBans = useCallback(async () => {
+    if (!isAdminUser) return;
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "get_bans", session_token: token },
+    });
+    if (!data?.success) return;
+    const set = new Set<string>();
+    for (const b of data.bans || []) {
+      if (!b.is_active) continue;
+      if (b.expires_at && new Date(b.expires_at).getTime() < Date.now()) continue;
+      if (b.telegram_chat_id) set.add(`tg:${b.telegram_chat_id}`);
+      else if (b.user_id) set.add(b.user_id);
+    }
+    setBannedTargets(set);
+  }, [isAdminUser]);
+
+  useEffect(() => { loadActiveBans(); }, [loadActiveBans]);
+
   useEffect(() => {
     const handler = () => setContextMenu(null);
     if (contextMenu) {
@@ -434,16 +456,35 @@ const GroupChatPage = () => {
     }
   };
 
-  const handleAdminBan = async (msg: ChatMessage) => {
+  const handleAdminBanToggle = async (msg: ChatMessage) => {
     setContextMenu(null);
-    const reason = prompt("Raison du bannissement (optionnel) :");
-    if (reason === null) return;
     const token = localStorage.getItem("plugs_market_token");
+    const isBanned = bannedTargets.has(msg.user_id);
 
     // Détecte un utilisateur Telegram (user_id de la forme "tg:<chat_id>")
     const tgMatch = typeof msg.user_id === "string" && msg.user_id.startsWith("tg:")
       ? msg.user_id.slice(3)
       : null;
+
+    if (isBanned) {
+      const payload: Record<string, unknown> = {
+        action: "unban_user",
+        session_token: token,
+        username: msg.username,
+      };
+      if (tgMatch && /^\d+$/.test(tgMatch)) payload.telegram_chat_id = Number(tgMatch);
+      const { data, error } = await supabase.functions.invoke("group-chat", { body: payload });
+      if (error || !data?.success) {
+        alert(data?.error || "Erreur lors du débannissement");
+        return;
+      }
+      setBannedTargets((prev) => { const n = new Set(prev); n.delete(msg.user_id); return n; });
+      alert(`${msg.username} a été débanni du tchat.`);
+      return;
+    }
+
+    const reason = prompt("Raison du bannissement (optionnel) :");
+    if (reason === null) return;
     const payload: Record<string, unknown> = {
       action: "ban_user",
       session_token: token,
@@ -457,8 +498,10 @@ const GroupChatPage = () => {
       alert(data?.error || "Erreur lors du bannissement");
       return;
     }
+    setBannedTargets((prev) => { const n = new Set(prev); n.add(msg.user_id); return n; });
     alert(`${msg.username} a été banni du tchat.`);
   };
+
 
   const handleEditStart = (msg: ChatMessage) => {
     setContextMenu(null);
@@ -887,13 +930,18 @@ const GroupChatPage = () => {
                     <Trash2 size={16} />
                     Supprimer
                   </button>
-                  <button
-                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
-                    onClick={() => handleAdminBan(msg)}
-                  >
-                    <Shield size={16} />
-                    Bannir
-                  </button>
+                  {(() => {
+                    const isTargetBanned = bannedTargets.has(msg.user_id);
+                    return (
+                      <button
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                        onClick={() => handleAdminBanToggle(msg)}
+                      >
+                        <Shield size={16} />
+                        {isTargetBanned ? "Débannir" : "Bannir"}
+                      </button>
+                    );
+                  })()}
                 </>
               )}
             </div>
