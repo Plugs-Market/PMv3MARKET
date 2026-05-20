@@ -147,27 +147,37 @@ const GroupChatPage = () => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialScrolledRef = useRef(false);
+  const forceInitialBottomRef = useRef(false);
+  const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const getViewport = useCallback((): HTMLDivElement | null => {
     if (scrollViewportRef.current) return scrollViewportRef.current;
-    const v = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    const v = document.querySelector('.chat-scroll-area [data-radix-scroll-area-viewport]') as HTMLDivElement | null;
     if (v) scrollViewportRef.current = v;
     return v;
   }, []);
 
-  const scrollToBottom = useCallback((smooth: boolean = true) => {
+  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+    bottomScrollTimersRef.current.forEach(clearTimeout);
+    bottomScrollTimersRef.current = [];
+
     const run = () => {
       const v = getViewport();
       if (v) {
-        v.scrollTo({ top: v.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
+        else v.scrollTop = v.scrollHeight;
       } else {
         bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
       }
     };
+
     requestAnimationFrame(run);
-    setTimeout(run, 80);
-    setTimeout(run, 250);
+    [60, 140, 320, 650, 1100, 1700, 2400].forEach((delay) => {
+      if (delay <= retryForMs) {
+        bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
+      }
+    });
   }, [getViewport]);
 
   // Effective identity: app user OR Telegram Mini App user
@@ -201,10 +211,14 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
-      scrollToBottom(false);
+      forceInitialBottomRef.current = true;
+      scrollToBottom(false, 2400);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      bottomScrollTimersRef.current.forEach(clearTimeout);
+      if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+    };
+  }, [scrollToBottom]);
 
   useEffect(() => {
     const load = async () => {
@@ -226,11 +240,20 @@ const GroupChatPage = () => {
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
       // Always jump to bottom on (re)load — instant for snappy UX
-      initialScrolledRef.current = true;
-      scrollToBottom(false);
+      forceInitialBottomRef.current = true;
+      scrollToBottom(false, 2400);
     };
     load();
   }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
+
+  useEffect(() => {
+    if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
+    scrollToBottom(false, 2400);
+    if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+    initialBottomSettleTimerRef.current = setTimeout(() => {
+      forceInitialBottomRef.current = false;
+    }, 2600);
+  }, [messages.length, loading, scrollToBottom]);
 
 
   // Load older messages when scrolling near top
@@ -274,7 +297,7 @@ const GroupChatPage = () => {
 
   // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
   useEffect(() => {
-    const root = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    const root = getViewport();
     if (!root) return;
     scrollViewportRef.current = root;
     const onScroll = () => {
@@ -282,7 +305,7 @@ const GroupChatPage = () => {
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages]);
+  }, [loadOlderMessages, getViewport]);
 
   // Persist messages to cache as they change
   useEffect(() => {
@@ -635,7 +658,7 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <ScrollArea className="flex-1 px-3">
+      <ScrollArea className="chat-scroll-area flex-1 px-3">
         <div className="py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
@@ -689,6 +712,7 @@ const GroupChatPage = () => {
                         {msg.message_type === "image" ? (
                           <img src={msg.content} alt="Image partagée"
                             className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
+                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
                             onClick={() => setLightboxUrl(msg.content)} />
                         ) : msg.message_type === "voice" ? (
                           <VoicePlayer src={msg.content} isMe={isMe} />
