@@ -143,6 +143,7 @@ const GroupChatPage = () => {
   // Pagination state (infinite scroll up)
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [bannedTargets, setBannedTargets] = useState<Set<string>>(new Set());
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
