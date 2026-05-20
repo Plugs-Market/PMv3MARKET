@@ -930,13 +930,18 @@ const GroupChatPage = () => {
                     <Trash2 size={16} />
                     Supprimer
                   </button>
-                  <button
-                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
-                    onClick={() => handleAdminBan(msg)}
-                  >
-                    <Shield size={16} />
-                    Bannir
-                  </button>
+                  {(() => {
+                    const isTargetBanned = bannedTargets.has(msg.user_id);
+                    return (
+                      <button
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                        onClick={() => handleAdminBanToggle(msg)}
+                      >
+                        <Shield size={16} />
+                        {isTargetBanned ? "Débannir" : "Bannir"}
+                      </button>
+                    );
+                  })()}
                 </>
               )}
             </div>
