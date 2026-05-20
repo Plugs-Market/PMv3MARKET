@@ -19,6 +19,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.66.1",
+    date: "2026-05-20",
+    title: "Telegram : message de vérification supprimé si l'utilisateur est déjà abonné",
+    changes: [
+      "🤫 Après la validation du captcha (ou un /start), si l'utilisateur est déjà membre de tous les canaux/bots requis, le message « ✅ Vous avez bien rejoint tous les canaux et bots requis... » n'est plus envoyé",
+      "🎯 Le message de confirmation reste affiché uniquement quand l'utilisateur clique explicitement sur le bouton « ✅ Vérifier l'abonnement » (action volontaire de vérification)",
+      "🚪 Si certains canaux/bots manquent, le message d'invitation à rejoindre s'affiche normalement comme avant",
+    ],
+    files: {
+      modified: ["supabase/functions/telegram-webhook/index.ts", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.66.0",
     date: "2026-05-15",
     title: "Avis Telegram : expéditeur capturé + modération admin complète",
