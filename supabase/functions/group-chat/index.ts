@@ -490,15 +490,34 @@ Deno.serve(async (req) => {
       const user = await authenticateUser(supabase, sessionToken);
       if (!user || user.grade !== "Admin") return json({ success: false, error: "Non autorisé" }, 403, cors);
 
+      const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
+      const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
+      const expiresAt = durationHours ? new Date(Date.now() + durationHours * 3600_000).toISOString() : null;
+
+      // Ban par telegram_chat_id (utilisateur Telegram sans compte app)
+      const tgChatIdRaw = body.telegram_chat_id;
+      const tgChatId = typeof tgChatIdRaw === "number"
+        ? tgChatIdRaw
+        : (typeof tgChatIdRaw === "string" && /^\d+$/.test(tgChatIdRaw) ? Number(tgChatIdRaw) : null);
+
+      if (tgChatId) {
+        const displayName = isString(body.username) && body.username.trim().length > 0
+          ? body.username.trim().substring(0, 100)
+          : `tg:${tgChatId}`;
+        await supabase.from("chat_bans").update({ is_active: false }).eq("telegram_chat_id", tgChatId).eq("is_active", true);
+        const { error } = await supabase.from("chat_bans").insert({
+          user_id: null, telegram_chat_id: tgChatId, username: displayName,
+          reason, banned_by: user.id, expires_at: expiresAt, is_active: true,
+        });
+        if (error) return json({ success: false, error: "Erreur de bannissement" }, 500, cors);
+        return json({ success: true }, 200, cors);
+      }
+
       const username = body.username;
       if (!isString(username) || username.length < 1 || username.length > 100) return json({ success: false, error: "Pseudo invalide" }, 400, cors);
 
       const { data: targetUser } = await supabase.from("app_users").select("id, username").eq("username", username.trim()).maybeSingle();
-      if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404, cors);
-
-      const reason = isString(body.reason) ? sanitizeText(body.reason).substring(0, 200) : "";
-      const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
-      const expiresAt = durationHours ? new Date(Date.now() + durationHours * 3600_000).toISOString() : null;
+      if (!targetUser) return json({ success: false, error: "Utilisateur introuvable (pour bannir un membre Telegram, utilisez l'option depuis le tchat)" }, 404, cors);
 
       await supabase.from("chat_bans").update({ is_active: false }).eq("user_id", targetUser.id).eq("is_active", true);
 
