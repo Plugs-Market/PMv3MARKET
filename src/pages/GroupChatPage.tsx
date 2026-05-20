@@ -241,9 +241,14 @@ const GroupChatPage = () => {
       if (msgRes.data?.success) {
         const fresh: ChatMessage[] = msgRes.data.messages || [];
         setMessages(fresh);
+        latestMessageAtRef.current = fresh.at(-1)?.created_at ?? null;
         writeCachedMessages(fresh);
         markMessagesAsSeen(fresh);
         setHasMore(fresh.length >= INITIAL_LIMIT);
+      } else if (msgRes.data?.error?.includes("banni")) {
+        setUserBanned(true);
+        setMessages([]);
+        writeCachedMessages([]);
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
