@@ -311,12 +311,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploadingPwaIcon(false); }
   };
 
+  const goToSection = (section: WebsiteSection) => {
+    setActiveSection(section);
+    scrollToPageTop();
+  };
+
   const websiteWidgets: WidgetItem[] = [
-    { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => setActiveSection("site") },
-    { id: "theme", label: "Thème & couleurs", description: "Personnaliser les couleurs du site", icon: Palette, onClick: () => setActiveSection("theme") },
-    { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => setActiveSection("social") },
-    { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => setActiveSection("pwa") },
-    { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => setActiveSection("faq") },
+    { id: "site", label: "Site", description: "Titre, slogan et bannière", icon: Globe, onClick: () => goToSection("site") },
+    { id: "theme", label: "Thème & couleurs", description: "Personnaliser les couleurs du site", icon: Palette, onClick: () => goToSection("theme") },
+    { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => goToSection("social") },
+    { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
+    { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
   ];
 
   if (activeSection === "home") {
@@ -334,7 +339,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     );
   }
 
-  const goBackToHome = () => setActiveSection("home");
+  const goBackToHome = () => goToSection("home");
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
