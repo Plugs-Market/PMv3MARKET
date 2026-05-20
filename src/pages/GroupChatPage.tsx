@@ -311,11 +311,11 @@ const GroupChatPage = () => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [scrollToBottom]);
+  }, [scrollToBottom, authPayload]);
 
   // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
-    if (!user) return;
+    if (!canChat) return;
     e.preventDefault();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
