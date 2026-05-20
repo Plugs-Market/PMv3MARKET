@@ -551,9 +551,26 @@ Deno.serve(async (req) => {
       if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const banId = body.ban_id;
-      if (!isValidUUID(banId)) return json({ success: false, error: "ID invalide" }, 400, cors);
+      const tgChatIdRaw = body.telegram_chat_id;
+      const tgChatId = typeof tgChatIdRaw === "number"
+        ? tgChatIdRaw
+        : (typeof tgChatIdRaw === "string" && /^\d+$/.test(tgChatIdRaw) ? Number(tgChatIdRaw) : null);
+      const username = isString(body.username) ? body.username.trim() : "";
 
-      const { error } = await supabase.from("chat_bans").update({ is_active: false }).eq("id", banId);
+      let query = supabase.from("chat_bans").update({ is_active: false }).eq("is_active", true);
+      if (isValidUUID(banId)) {
+        query = query.eq("id", banId);
+      } else if (tgChatId) {
+        query = query.eq("telegram_chat_id", tgChatId);
+      } else if (username.length > 0) {
+        const { data: targetUser } = await supabase.from("app_users").select("id").eq("username", username).maybeSingle();
+        if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404, cors);
+        query = query.eq("user_id", targetUser.id);
+      } else {
+        return json({ success: false, error: "Cible invalide" }, 400, cors);
+      }
+
+      const { error } = await query;
       if (error) return json({ success: false, error: "Erreur" }, 500, cors);
       return json({ success: true }, 200, cors);
     }
