@@ -149,9 +149,26 @@ const GroupChatPage = () => {
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialScrolledRef = useRef(false);
 
-  const scrollToBottom = useCallback((smooth: boolean = true) => {
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" }), 30);
+  const getViewport = useCallback((): HTMLDivElement | null => {
+    if (scrollViewportRef.current) return scrollViewportRef.current;
+    const v = document.querySelector('[data-radix-scroll-area-viewport]') as HTMLDivElement | null;
+    if (v) scrollViewportRef.current = v;
+    return v;
   }, []);
+
+  const scrollToBottom = useCallback((smooth: boolean = true) => {
+    const run = () => {
+      const v = getViewport();
+      if (v) {
+        v.scrollTo({ top: v.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+      } else {
+        bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+      }
+    };
+    requestAnimationFrame(run);
+    setTimeout(run, 80);
+    setTimeout(run, 250);
+  }, [getViewport]);
 
   // Effective identity: app user OR Telegram Mini App user
   const tgInitData = isTelegram ? getTelegramInitData() : "";
@@ -184,9 +201,7 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
-      requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-      });
+      scrollToBottom(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -210,16 +225,12 @@ const GroupChatPage = () => {
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
-      // Initial jump to bottom: instant (not smooth) for snappy UX
-      if (!initialScrolledRef.current) {
-        initialScrolledRef.current = true;
-        requestAnimationFrame(() => {
-          bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-        });
-      }
+      // Always jump to bottom on (re)load — instant for snappy UX
+      initialScrolledRef.current = true;
+      scrollToBottom(false);
     };
     load();
-  }, [user?.id, tgUser?.id, authPayload]);
+  }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
 
 
   // Load older messages when scrolling near top
