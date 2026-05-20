@@ -54,6 +54,76 @@ async function decryptAES(encrypted: string): Promise<string> {
   }
 }
 
+// AES-GCM key used for telegram bot token (matches telegram-webhook encryption scheme)
+let _cachedTgKey: CryptoKey | null = null;
+async function getTgKey(): Promise<CryptoKey> {
+  if (_cachedTgKey) return _cachedTgKey;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  _cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  return _cachedTgKey;
+}
+
+async function decryptTgToken(b64: string): Promise<string> {
+  const key = await getTgKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+// Validate Telegram Mini App initData using bot token (HMAC-SHA256).
+// Returns parsed user if valid, else null.
+async function verifyTelegramInitData(
+  initData: string,
+  botTokens: string[],
+): Promise<{ id: number; username?: string; first_name?: string; last_name?: string } | null> {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const dataCheckArr: string[] = [];
+    const keys = Array.from(params.keys()).sort();
+    for (const k of keys) dataCheckArr.push(`${k}=${params.get(k)}`);
+    const dataCheckString = dataCheckArr.join("\n");
+
+    for (const botToken of botTokens) {
+      if (!botToken) continue;
+      const secretKey = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode("WebAppData"),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
+      const hmacKey = await crypto.subtle.importKey(
+        "raw",
+        secret,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
+      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (computed === hash) {
+        const userJson = params.get("user");
+        if (!userJson) return null;
+        const user = JSON.parse(userJson);
+        if (!user?.id) return null;
+        // Optional: check auth_date is recent (within 24h)
+        const authDate = parseInt(params.get("auth_date") || "0", 10);
+        if (authDate && Date.now() / 1000 - authDate > 86400) return null;
+        return user;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -72,7 +142,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, product_id, rating, comment, is_anonymous, session_token, review_id } =
+    const { action, product_id, rating, comment, is_anonymous, session_token, review_id, init_data } =
       await req.json();
 
     // GET ALL REVIEWS — public
@@ -283,7 +353,96 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
-    // DELETE REVIEW — owner only
+    // ADD REVIEW VIA TELEGRAM MINI APP — validated by initData signature
+    if (action === "add_telegram_review") {
+      if (!init_data || typeof init_data !== "string") {
+        return json({ error: "init_data Telegram requis" }, 401);
+      }
+      if (!product_id) return json({ error: "product_id requis" }, 400);
+      if (!rating || rating < 1 || rating > 5) return json({ error: "Note entre 1 et 5" }, 400);
+      if (typeof comment !== "string" || comment.trim().length === 0)
+        return json({ error: "Commentaire requis" }, 400);
+      if (comment.trim().length > 1000)
+        return json({ error: "Commentaire trop long (max 1000)" }, 400);
+
+      // Load bot tokens to validate the signature (main + backup)
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted, backup_bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+
+      const tokens: string[] = [];
+      try {
+        if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted));
+      } catch {}
+      try {
+        if (cfg?.backup_bot_token_encrypted)
+          tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted));
+      } catch {}
+
+      if (tokens.length === 0) return json({ error: "Bot Telegram non configuré" }, 500);
+
+      const tgUser = await verifyTelegramInitData(init_data, tokens);
+      if (!tgUser) return json({ error: "Signature Telegram invalide" }, 401);
+
+      // Prevent duplicates from same Telegram user on same product
+      const { data: existing } = await supabase
+        .from("product_reviews")
+        .select("id")
+        .eq("product_id", product_id)
+        .eq("telegram_chat_id", tgUser.id)
+        .maybeSingle();
+      if (existing) return json({ error: "Vous avez déjà laissé un avis sur ce produit" }, 400);
+
+      const { error: insertError } = await supabase.from("product_reviews").insert({
+        product_id,
+        user_id: null,
+        rating: Math.round(rating),
+        comment: comment.trim(),
+        is_anonymous: !!is_anonymous,
+        source: "telegram",
+        status: "pending",
+        telegram_chat_id: tgUser.id,
+        telegram_username: tgUser.username ?? null,
+        telegram_first_name: tgUser.first_name ?? null,
+      });
+
+      if (insertError) return json({ error: insertError.message }, 500);
+
+      // Notify admin
+      try {
+        const { data: prod } = await supabase
+          .from("products")
+          .select("name")
+          .eq("id", product_id)
+          .maybeSingle();
+        const productName = prod?.name ? await decryptAES(prod.name) : "Produit";
+        const displayName = is_anonymous
+          ? "Anonyme"
+          : tgUser.username
+            ? `@${tgUser.username} (Telegram)`
+            : `${tgUser.first_name || "Utilisateur Telegram"} (Telegram)`;
+        notifyAdmin(
+          supabase,
+          "review_created",
+          {
+            username: displayName,
+            product_name: productName,
+            rating: Math.round(rating),
+            message_preview: comment.trim().slice(0, 200),
+          },
+          {
+            text: "⭐ Voir les avis",
+            url: `https://v2.plugs-market.fr/?admin=reviews&product=${product_id}`,
+          },
+        );
+      } catch {}
+
+      return json({ success: true });
+    }
+
+
     if (action === "delete_review") {
       if (!session_token) return json({ error: "Non authentifié" }, 401);
 

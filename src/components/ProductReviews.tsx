@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTelegram } from "@/hooks/useTelegram";
 import { Star, Send, Trash2, User, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,6 +62,7 @@ function timeAgo(dateStr: string) {
 
 export default function ProductReviews({ productId }: { productId: string }) {
   const { user } = useAuth();
+  const { isTelegram } = useTelegram();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -98,16 +100,32 @@ export default function ProductReviews({ productId }: { productId: string }) {
     setSubmitting(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: {
-          action: "add_review",
-          product_id: productId,
-          rating,
-          comment: comment.trim(),
-          is_anonymous: isAnonymous,
-          session_token: token,
-        },
-      });
+      const tgInitData =
+        typeof window !== "undefined"
+          ? (window as any)?.Telegram?.WebApp?.initData || ""
+          : "";
+
+      const useTelegramFlow = !user && isTelegram && tgInitData;
+
+      const body = useTelegramFlow
+        ? {
+            action: "add_telegram_review",
+            product_id: productId,
+            rating,
+            comment: comment.trim(),
+            is_anonymous: isAnonymous,
+            init_data: tgInitData,
+          }
+        : {
+            action: "add_review",
+            product_id: productId,
+            rating,
+            comment: comment.trim(),
+            is_anonymous: isAnonymous,
+            session_token: token,
+          };
+
+      const { data, error } = await supabase.functions.invoke("product-reviews", { body });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de l'envoi");
       } else {
@@ -123,6 +141,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
       setSubmitting(false);
     }
   };
+
 
   const handleDelete = async (reviewId: string) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -158,12 +177,14 @@ export default function ProductReviews({ productId }: { productId: string }) {
         )}
       </div>
 
-      {/* Form — any logged-in user can post (subject to admin approval) */}
-      {user && !hasReviewed && (
+      {/* Form — logged-in users OR Telegram Mini App visitors (both subject to admin approval) */}
+      {((user && !hasReviewed) || (!user && isTelegram)) && (
         <div className="rounded-xl border border-border bg-secondary/50 p-4 space-y-3">
           <p className="text-sm font-medium text-foreground">Laisser un avis</p>
           <p className="text-[11px] text-muted-foreground -mt-1">
-            Votre avis sera publié après validation par un administrateur.
+            {!user && isTelegram
+              ? "Avis envoyé via Telegram, publié après validation d'un administrateur."
+              : "Votre avis sera publié après validation par un administrateur."}
           </p>
 
           <StarRating value={rating} onChange={setRating} />
@@ -196,7 +217,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
         </div>
       )}
 
-      {!user && (
+      {!user && !isTelegram && (
         <p className="text-sm text-muted-foreground text-center py-2">
           Connectez-vous pour laisser un avis
         </p>
