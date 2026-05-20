@@ -699,6 +699,38 @@ const GroupChatPage = () => {
     return () => { document.body.style.paddingBottom = prev; };
   }, []);
 
+  if (userBanned) {
+    return (
+      <div className="fixed inset-0 flex flex-col bg-background">
+        <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
+            <p className="text-xs text-destructive flex items-center gap-1">
+              <Shield size={10} /> Accès bloqué
+            </p>
+          </div>
+        </div>
+        <div className="flex-1 flex items-center justify-center px-6 text-center">
+          <div className="max-w-sm space-y-4">
+            <div className="h-14 w-14 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto border border-destructive/30">
+              <Shield size={28} />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-bold text-foreground">Accès au tchat refusé</h2>
+              <p className="text-sm text-muted-foreground mt-2">Votre accès au tchat groupe a été suspendu.</p>
+            </div>
+            <Button onClick={() => navigate("/")} className="rounded-full">
+              Retour à l’accueil
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 flex flex-col bg-background">
       {/* Header */}
