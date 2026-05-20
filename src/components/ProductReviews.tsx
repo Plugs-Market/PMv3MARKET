@@ -111,7 +111,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de l'envoi");
       } else {
-        toast.success("Avis publié !");
+        toast.success("Avis envoyé ! Il sera publié après validation par un administrateur.");
         setRating(0);
         setComment("");
         setIsAnonymous(false);
