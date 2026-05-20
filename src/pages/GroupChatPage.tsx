@@ -377,10 +377,16 @@ const GroupChatPage = () => {
   const handleAdminDelete = async (messageId: string) => {
     setContextMenu(null);
     const token = localStorage.getItem("plugs_market_token");
+    const prevSnapshot = messages;
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    await supabase.functions.invoke("group-chat", {
+    const { data, error } = await supabase.functions.invoke("group-chat", {
       body: { action: "delete_message", session_token: token, message_id: messageId },
     });
+    if (error || !data?.success) {
+      // Restore optimistic delete on failure
+      setMessages(prevSnapshot);
+      alert(data?.error || "Erreur lors de la suppression du message");
+    }
   };
 
   const handleAdminBan = async (msg: ChatMessage) => {
@@ -388,14 +394,25 @@ const GroupChatPage = () => {
     const reason = prompt("Raison du bannissement (optionnel) :");
     if (reason === null) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "ban_user", session_token: token, username: msg.username, reason: reason || "" },
-    });
-    if (data?.success) {
-      alert(`${msg.username} a été banni du tchat.`);
-    } else {
+
+    // Détecte un utilisateur Telegram (user_id de la forme "tg:<chat_id>")
+    const tgMatch = typeof msg.user_id === "string" && msg.user_id.startsWith("tg:")
+      ? msg.user_id.slice(3)
+      : null;
+    const payload: Record<string, unknown> = {
+      action: "ban_user",
+      session_token: token,
+      username: msg.username,
+      reason: reason || "",
+    };
+    if (tgMatch && /^\d+$/.test(tgMatch)) payload.telegram_chat_id = Number(tgMatch);
+
+    const { data, error } = await supabase.functions.invoke("group-chat", { body: payload });
+    if (error || !data?.success) {
       alert(data?.error || "Erreur lors du bannissement");
+      return;
     }
+    alert(`${msg.username} a été banni du tchat.`);
   };
 
   const handleEditStart = (msg: ChatMessage) => {
