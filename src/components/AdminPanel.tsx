@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { scrollToPageTop } from "@/lib/scroll";
 import { useAuth } from "@/hooks/useAuth";
 import AdminBottomNav, { AdminTab } from "@/components/AdminBottomNav";
 import AdminDashboard from "@/components/AdminDashboard";
@@ -17,16 +18,12 @@ import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminCasino from "@/components/AdminCasino";
-import { scrollToPageTop } from "@/lib/scroll";
+
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
-
-  const navigateAdmin = (tab: AdminTab) => {
-    setActiveTab(tab);
-    scrollToPageTop();
-  };
+  const navigateAdmin = (tab: AdminTab) => { setActiveTab(tab); scrollToPageTop(); };
 
   if (user?.grade !== "Admin") {
     return (
@@ -53,7 +50,8 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "casino" && <AdminCasino onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "casino" && <AdminCasino onBack={() => navigateAdmin("tools")} />}
+
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
     </div>
   );
