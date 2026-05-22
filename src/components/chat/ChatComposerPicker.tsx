@@ -283,6 +283,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
         )}
       </div>
     </div>
-    </>
+    </>,
+    document.body
   );
 }
