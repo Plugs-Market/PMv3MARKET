@@ -667,6 +667,7 @@ const GroupChatPage = () => {
       reply_to_id: replyTo?.id || null,
       reply_to_username: replyTo?.username || null,
       reply_to_content: replyTo?.content || null,
+      avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
     scrollToBottom();
