@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Smile, Sticker, Film, Search, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
