@@ -133,6 +133,7 @@ const GroupChatPage = () => {
   const [editInput, setEditInput] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [emojiMap, setEmojiMap] = useState<Record<string, string>>({});
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
