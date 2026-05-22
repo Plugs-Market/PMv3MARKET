@@ -34,6 +34,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
   const [emojiPacks, setEmojiPacks] = useState<EmojiPack[]>([]);
   const [customEmojis, setCustomEmojis] = useState<CustomEmoji[]>([]);
   const [activeStickerPack, setActiveStickerPack] = useState<string | null>(null);
+  const [emojiQuery, setEmojiQuery] = useState("");
 
   const [gifQuery, setGifQuery] = useState("");
   const [gifs, setGifs] = useState<Gif[]>([]);
