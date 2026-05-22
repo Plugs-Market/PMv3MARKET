@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
       const shortcode = ((formData.get("shortcode") as string) || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
       const file = formData.get("file") as File | null;
       if (!packId || !shortcode || !file || file.size === 0) return json({ success: false, error: "Paramètres invalides" }, 400);
-      if (file.size > 256 * 1024) return json({ success: false, error: "Image trop volumineuse (max 256 Ko)" }, 400);
+      if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Image trop volumineuse (max 2 Mo)" }, 400);
       const url = await uploadImage(supabase, file, `emojis/${packId}`);
       const { data: existing } = await supabase.from("custom_emojis").select("position").eq("pack_id", packId).order("position", { ascending: false }).limit(1);
       const pos = (existing?.[0]?.position ?? -1) + 1;
