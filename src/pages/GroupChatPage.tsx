@@ -132,6 +132,7 @@ const GroupChatPage = () => {
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -651,6 +652,33 @@ const GroupChatPage = () => {
       setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
     }
     setUploadingImage(false);
+  };
+
+  const handleSendMedia = async (mediaType: "sticker" | "gif", url: string) => {
+    if (!canChat) { setShowAuth(true); return; }
+    const optimistic: ChatMessage = {
+      id: `temp-${mediaType}-` + Date.now(), user_id: myClientId || "", username: myDisplayName,
+      content: url, message_type: mediaType, created_at: new Date().toISOString(),
+      avatar_url: myAvatarUrl,
+      reply_to_id: replyTo?.id || null,
+      reply_to_username: replyTo?.username || null,
+      reply_to_content: replyTo?.content || null,
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    const currentReply = replyTo;
+    setReplyTo(null);
+    setPickerOpen(false);
+    scrollToBottom();
+
+    const { data } = await supabase.functions.invoke("group-chat", {
+      body: { action: "send_media", ...authPayload(), media_type: mediaType, url, reply_to_id: currentReply?.id || undefined },
+    });
+    if (data?.success) {
+      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+    } else {
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      if (data?.error) alert(data.error);
+    }
   };
 
   const handleSend = async () => {
