@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, Wallet, BarChart3, Puzzle, Database, MessageSquare, ScrollText } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, Wallet, BarChart3, Puzzle, Database, MessageSquare, ScrollText, Sticker } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -10,6 +10,7 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
   const widgets: WidgetItem[] = [
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
     { id: "chat", label: "Tchat Groupe", description: "Gérer le tchat communautaire", icon: MessageSquare, onClick: () => onNavigate?.("chat") },
+    { id: "stickers", label: "Stickers & Emojis", description: "Packs stickers et emojis personnalisés", icon: Sticker, onClick: () => onNavigate?.("stickers") },
     { id: "wallet", label: "Wallet Bitcoin", description: "Gérer le portefeuille BTC", icon: Wallet, onClick: () => onNavigate?.("wallet") },
     { id: "ltcwallet", label: "Wallet Litecoin", description: "Gérer le portefeuille LTC", icon: Wallet, onClick: () => onNavigate?.("ltcwallet") },
     { id: "ethwallet", label: "Wallet Ethereum", description: "Gérer le portefeuille ETH", icon: Wallet, onClick: () => onNavigate?.("ethwallet") },
