@@ -18,6 +18,7 @@ import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminCasino from "@/components/AdminCasino";
+import AdminStickers from "@/components/AdminStickers";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -51,6 +52,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "casino" && <AdminCasino onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
     </div>
