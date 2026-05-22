@@ -19,6 +19,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.69.0",
+    date: "2026-05-22",
+    title: "Corrections design & UX tchat groupe + panel admin",
+    changes: [
+      "🛠️ Dashboard admin : suppression du double affichage du menu après la dernière mise à jour",
+      "💾 Panel admin Telegram : sauvegarde du message d'accueil réparée (redeploy edge function `admin-telegram`)",
+      "📱 Tchat groupe : bulles de messages qui débordaient hors écran à droite — contraintes de largeur renforcées (`max-w-[100dvw]`, `min-w-0`, `overflow-x-hidden`)",
+      "✉️ Bulles envoyées (outgoing) recadrées correctement à droite sans dépasser le viewport (`max-w-[86%] sm:max-w-[75%]`, `box-border`)",
+      "🧱 Wrapper parent et zone de scroll du tchat passés en `w-full max-w-[100dvw]` avec centrage `mx-auto max-w-2xl` pour une meilleure ergonomie mobile",
+      "🔁 Remplacement du `ScrollArea` racine par un `div` natif `overflow-y-auto overflow-x-hidden overscroll-contain` pour fiabiliser le wrap des messages longs",
+      "💬 Barre de saisie contrainte à `max-w-full min-w-0 overflow-hidden` pour éviter tout débordement horizontal",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/components/AdminPanel.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.68.1",
     date: "2026-05-20",
     title: "Tchat groupe : corrections suppression admin, bannissement & temps réel",
