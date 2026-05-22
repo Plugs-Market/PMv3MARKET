@@ -18,6 +18,11 @@ interface Props {
   onPickGif: (g: Gif) => void;
 }
 
+// Module-level cache to keep GIFs across picker open/close
+const gifCache = new Map<string, { ts: number; gifs: Gif[] }>();
+const GIF_TTL = 5 * 60 * 1000;
+
+
 const STANDARD_EMOJIS: { label: string; chars: string[] }[] = [
   { label: "Sourires", chars: "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌 😔 😪 🤤 😴".split(" ") },
   { label: "Cœurs", chars: "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ♥️ 💌".split(" ") },
