@@ -542,6 +542,7 @@ const GroupChatPage = () => {
     const optimistic: ChatMessage = {
       id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
+      avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
     clearImage();
