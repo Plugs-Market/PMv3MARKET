@@ -26,6 +26,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const updateCoverInputRef = useRef<HTMLInputElement>(null);
   const emojiFileRef = useRef<HTMLInputElement>(null);
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
