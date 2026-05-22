@@ -99,6 +99,18 @@ Deno.serve(async (req) => {
       return json({ success: true, pack: data });
     }
 
+    if (action === "update_sticker_pack_cover" && formData) {
+      const packId = (formData.get("pack_id") as string) || "";
+      if (!packId) return json({ success: false, error: "pack_id requis" }, 400);
+      const cover = formData.get("cover") as File | null;
+      if (!cover || cover.size === 0) return json({ success: false, error: "Fichier requis" }, 400);
+      if (!allowedImageTypes.has(cover.type)) return json({ success: false, error: "Format non supporté" }, 400);
+      const coverUrl = await uploadImage(supabase, cover, "covers");
+      const { data, error } = await supabase.from("sticker_packs").update({ cover_url: coverUrl }).eq("id", packId).select().single();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, pack: data });
+    }
+
     if (action === "delete_sticker_pack") {
       const id = body.pack_id;
       if (!id) return json({ success: false, error: "pack_id requis" }, 400);
