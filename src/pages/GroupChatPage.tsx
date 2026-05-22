@@ -453,9 +453,14 @@ const GroupChatPage = () => {
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    await supabase.functions.invoke("group-chat", {
-      body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
-    });
+    if (messageId.startsWith("temp-")) return;
+    try {
+      await supabase.functions.invoke("group-chat", {
+        body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
+      });
+    } catch (e) {
+      console.warn("delete_own_message failed", e);
+    }
   };
 
   const handleAdminDelete = async (messageId: string) => {
