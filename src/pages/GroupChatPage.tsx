@@ -453,9 +453,14 @@ const GroupChatPage = () => {
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    await supabase.functions.invoke("group-chat", {
-      body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
-    });
+    if (messageId.startsWith("temp-")) return;
+    try {
+      await supabase.functions.invoke("group-chat", {
+        body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
+      });
+    } catch (e) {
+      console.warn("delete_own_message failed", e);
+    }
   };
 
   const handleAdminDelete = async (messageId: string) => {
@@ -534,10 +539,16 @@ const GroupChatPage = () => {
     setEditingMsg(null);
     setEditInput("");
 
-    const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
-    });
-    if (!data?.success) {
+    if (editingMsg.id.startsWith("temp-")) return;
+    try {
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
+      });
+      if (!data?.success) {
+        setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
+      }
+    } catch (e) {
+      console.warn("edit_message failed", e);
       setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
     }
   };
