@@ -19,6 +19,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.70.0",
+    date: "2026-05-22",
+    title: "Tchat groupe : stickers, emojis, GIFs & fiabilité",
+    changes: [
+      "🖼️ Stickers admin : possibilité d'ajouter une icône à chaque pack de stickers (affichée dans la bulle de sélection du picker en bas du tchat) — champ `icon_url` géré côté front (`AdminStickers.tsx`) et persisté via l'edge function `admin-stickers`",
+      "😀 Picker emojis : les packs personnalisés sont désormais affichés en tête de la popup (avant les emojis natifs) pour un accès rapide",
+      "🔍 Barre de recherche emojis : ajout d'un champ de recherche dans le picker pour filtrer rapidement par nom/keyword",
+      "⌨️ Fix clavier : la barre de recherche emoji n'ouvrait pas le clavier au clic sur mobile — input remis focusable et hors d'un conteneur bloquant le focus",
+      "🎞️ Onglet GIFs réparé : passage de l'API Tenor v2 (qui nécessitait une clé) à l'API v1 compatible avec la clé démo `LIVDSRZULELA`, plus gestion d'erreur détaillée (`tenor-search`)",
+      "🔥 GIFs tendances affichés par défaut à l'ouverture de l'onglet GIF (endpoint `trending` v1) au lieu d'une liste vide",
+      "⚡ Performance GIFs : cache module persistant (`Map` + TTL 5 min), préchargement du trending dès l'ouverture du picker, debounce recherche réduit à 250ms",
+      "📦 Envoi GIFs allégé : utilisation de la version `tinygif` (~10× plus légère) au lieu du GIF pleine résolution dans le tchat pour un affichage instantané",
+      "🛡️ Fix écran blanc 404 « Message introuvable » : l'édition/suppression d'un message encore en état optimiste (ID `temp-…`) ignore désormais l'appel edge et est entourée d'un `try/catch` pour préserver l'UI",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminStickers.tsx",
+        "src/components/chat/ChatComposerPicker.tsx",
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/admin-stickers/index.ts",
+        "supabase/functions/tenor-search/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.69.0",
     date: "2026-05-22",
     title: "Corrections design & UX tchat groupe + panel admin",
