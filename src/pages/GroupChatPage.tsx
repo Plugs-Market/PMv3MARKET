@@ -887,15 +887,19 @@ const GroupChatPage = () => {
                     </div>
                   );
 
+                  const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
+
                   return (
                     <div key={msg.id} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
                       {!isMe && Avatar}
                       <div
-                        className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden px-3 py-2 rounded-2xl relative select-none ${
-                          isMe
-                            ? "bg-primary/90 text-primary-foreground rounded-br-md"
-                            : "bg-card border border-border/50 rounded-bl-md"
-                        } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50" : ""}`}
+                        className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden relative select-none ${
+                          isMedia
+                            ? "bg-transparent p-0"
+                            : isMe
+                              ? "bg-primary/90 text-primary-foreground rounded-2xl rounded-br-md px-3 py-2"
+                              : "bg-card border border-border/50 rounded-2xl rounded-bl-md px-3 py-2"
+                        } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50 rounded-2xl" : ""}`}
                         onTouchStart={(e) => handleLongPressStart(msg, e)}
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
@@ -907,9 +911,9 @@ const GroupChatPage = () => {
                         }}
                       >
                         {showUsername && (
-                          <p className="text-[11px] font-semibold text-primary mb-0.5 truncate">{msg.username}</p>
+                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{msg.username}</p>
                         )}
-                        {msg.reply_to_id && (
+                        {msg.reply_to_id && !isMedia && (
                           <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
                             <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
                             <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{msg.reply_to_content}</p>
@@ -922,7 +926,7 @@ const GroupChatPage = () => {
                             onClick={() => setLightboxUrl(msg.content)} />
                         ) : msg.message_type === "sticker" ? (
                           <img src={msg.content} alt="Sticker" loading="lazy"
-                            className="max-w-[160px] max-h-[160px] object-contain"
+                            className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
                             onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
                         ) : msg.message_type === "gif" ? (
                           <img src={msg.content} alt="GIF" loading="lazy"
@@ -932,9 +936,9 @@ const GroupChatPage = () => {
                         ) : msg.message_type === "voice" ? (
                           <VoicePlayer src={msg.content} isMe={isMe} />
                         ) : (
-                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{msg.content}</p>
+                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderWithEmojis(msg.content)}</p>
                         )}
-                        <p className={`text-[10px] mt-1 text-right ${isMe ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                        <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
                         </p>
                       </div>
