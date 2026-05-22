@@ -285,7 +285,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
                       <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) addEmoji(f); }} />
                       <Button size="sm" variant="outline" onClick={() => emojiFileRef.current?.click()} disabled={busy} className="rounded-full w-full">
-                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 256 Ko)
+                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 2 Mo)
                       </Button>
                     </div>
                   )}
