@@ -58,7 +58,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     fd.append("name", name);
     const cover = coverInputRef.current?.files?.[0];
     if (cover) fd.append("cover", cover);
-    await callForm(fd);
+    const result = await callForm(fd);
+    if (result?.pack?.id) setActivePackId(result.pack.id);
     if (coverInputRef.current) coverInputRef.current.value = "";
     await load();
     setBusy(false);
@@ -103,7 +104,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     const name = window.prompt("Nom du pack d'emojis :");
     if (!name) return;
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "create_emoji_pack", name, session_token: token() } });
+    const { data } = await supabase.functions.invoke("admin-stickers", { body: { action: "create_emoji_pack", name, session_token: token() } });
+    if (data?.pack?.id) setActiveEPackId(data.pack.id);
     await load();
     setBusy(false);
   };
