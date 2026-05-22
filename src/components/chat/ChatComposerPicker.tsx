@@ -151,48 +151,71 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
       {/* Content */}
       <div className="h-[294px] overflow-y-auto overscroll-contain">
         {tab === "emoji" && (
-          <div className="px-2 py-2 space-y-3">
-            {STANDARD_EMOJIS.map((cat) => (
-              <div key={cat.label}>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 mb-1">{cat.label}</p>
-                <div className="grid grid-cols-8 gap-1">
-                  {cat.chars.map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => onPickEmoji(c)}
-                      className="aspect-square flex items-center justify-center text-xl hover:bg-accent/40 active:bg-accent/60 rounded-md"
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
+          <div className="flex flex-col h-full">
+            <div className="p-2 border-b border-border/40">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={emojiQuery}
+                  onChange={(e) => setEmojiQuery(e.target.value)}
+                  placeholder="Rechercher un emoji…"
+                  className="w-full bg-background/60 border border-border/50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
+                />
               </div>
-            ))}
-            {emojiPacks.length > 0 && (
-              <div className="pt-2 border-t border-border/40">
-                {emojiPacks.map((p) => {
-                  const list = emojisByPack.get(p.id) || [];
-                  if (!list.length) return null;
-                  return (
-                    <div key={p.id} className="mb-3">
-                      <p className="text-[10px] uppercase tracking-wide text-primary px-1 mb-1">{p.name}</p>
-                      <div className="grid grid-cols-8 gap-1">
-                        {list.map((e) => (
-                          <button
-                            key={e.id}
-                            onClick={() => onPickCustomEmoji(e)}
-                            title={`:${e.shortcode}:`}
-                            className="aspect-square flex items-center justify-center hover:bg-accent/40 active:bg-accent/60 rounded-md p-1"
-                          >
-                            <img src={e.image_url} alt={e.shortcode} className="w-full h-full object-contain" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            </div>
+            <div className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
+              {(() => {
+                const q = emojiQuery.trim().toLowerCase();
+                return (
+                  <>
+                    {/* Custom emoji packs FIRST */}
+                    {emojiPacks.map((p) => {
+                      const list = (emojisByPack.get(p.id) || []).filter((e) => !q || e.shortcode.toLowerCase().includes(q));
+                      if (!list.length) return null;
+                      return (
+                        <div key={p.id}>
+                          <p className="text-[10px] uppercase tracking-wide text-primary px-1 mb-1">{p.name}</p>
+                          <div className="grid grid-cols-8 gap-1">
+                            {list.map((e) => (
+                              <button
+                                key={e.id}
+                                onClick={() => onPickCustomEmoji(e)}
+                                title={`:${e.shortcode}:`}
+                                className="aspect-square flex items-center justify-center hover:bg-accent/40 active:bg-accent/60 rounded-md p-1"
+                              >
+                                <img src={e.image_url} alt={e.shortcode} className="w-full h-full object-contain" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Standard emojis */}
+                    {STANDARD_EMOJIS.map((cat) => {
+                      const chars = q ? cat.chars.filter((c) => cat.label.toLowerCase().includes(q)) : cat.chars;
+                      if (!chars.length) return null;
+                      return (
+                        <div key={cat.label}>
+                          <p className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 mb-1">{cat.label}</p>
+                          <div className="grid grid-cols-8 gap-1">
+                            {chars.map((c) => (
+                              <button
+                                key={c}
+                                onClick={() => onPickEmoji(c)}
+                                className="aspect-square flex items-center justify-center text-xl hover:bg-accent/40 active:bg-accent/60 rounded-md"
+                              >
+                                {c}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
