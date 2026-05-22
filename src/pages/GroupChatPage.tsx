@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -8,6 +8,7 @@ import { getTelegramInitData } from "@/lib/telegram";
 import { supabase } from "@/integrations/supabase/client";
 import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
+import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 
 interface ChatMessage {
   id: string;
@@ -859,6 +860,15 @@ const GroupChatPage = () => {
                         {msg.message_type === "image" ? (
                           <img src={msg.content} alt="Image partagée"
                             className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
+                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                            onClick={() => setLightboxUrl(msg.content)} />
+                        ) : msg.message_type === "sticker" ? (
+                          <img src={msg.content} alt="Sticker" loading="lazy"
+                            className="max-w-[160px] max-h-[160px] object-contain"
+                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
+                        ) : msg.message_type === "gif" ? (
+                          <img src={msg.content} alt="GIF" loading="lazy"
+                            className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
                             onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
                             onClick={() => setLightboxUrl(msg.content)} />
                         ) : msg.message_type === "voice" ? (
