@@ -394,6 +394,8 @@ Deno.serve(async (req) => {
         messages.map(async (m: any) => ({
           id: m.id,
           user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
+          telegram_chat_id: m.telegram_chat_id ?? null,
+          app_user_id: m.user_id ?? null,
           username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content),
           message_type: m.message_type, created_at: m.created_at,
@@ -402,8 +404,77 @@ Deno.serve(async (req) => {
           reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
         }))
       );
-      return json({ success: true, messages: decrypted.reverse() }, 200, cors);
+
+      // ----- Enrichissement des avatars -----
+      const appUserIds = Array.from(new Set(decrypted.map((m) => m.app_user_id).filter((v): v is string => !!v)));
+      const tgChatIds = Array.from(new Set(decrypted.map((m) => m.telegram_chat_id).filter((v): v is number => v != null)));
+
+      const appAvatars = new Map<string, string | null>();
+      if (appUserIds.length > 0) {
+        const { data: appUsers } = await supabase.from("app_users").select("id, avatar_url").in("id", appUserIds);
+        (appUsers || []).forEach((u: any) => appAvatars.set(u.id, u.avatar_url || null));
+      }
+
+      const tgAvatars = new Map<number, string | null>();
+      if (tgChatIds.length > 0) {
+        const { data: tgRows } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, photo_url, photo_fetched_at")
+          .in("chat_id", tgChatIds);
+        const STALE_MS = 7 * 24 * 60 * 60 * 1000;
+        const toFetch: number[] = [];
+        (tgRows || []).forEach((r: any) => {
+          tgAvatars.set(Number(r.chat_id), r.photo_url || null);
+          const stale = !r.photo_fetched_at || (Date.now() - new Date(r.photo_fetched_at).getTime()) > STALE_MS;
+          if (stale) toFetch.push(Number(r.chat_id));
+        });
+        // Pour les chat_ids absents de la table → tente aussi
+        tgChatIds.forEach((id) => { if (!tgAvatars.has(id)) toFetch.push(id); });
+
+        if (toFetch.length > 0) {
+          const tokens = await getBotTokens(supabase);
+          if (tokens.length > 0) {
+            const botToken = tokens[0];
+            await Promise.all(toFetch.slice(0, 20).map(async (chatId) => {
+              try {
+                const ctrl = new AbortController();
+                const timeout = setTimeout(() => ctrl.abort(), 3500);
+                const photosRes = await fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`, { signal: ctrl.signal });
+                const photosData = await photosRes.json();
+                clearTimeout(timeout);
+                let photoUrl: string | null = null;
+                const photoSizes = photosData?.result?.photos?.[0];
+                if (Array.isArray(photoSizes) && photoSizes.length > 0) {
+                  const best = photoSizes[Math.min(1, photoSizes.length - 1)];
+                  const fileId = best?.file_id;
+                  if (fileId) {
+                    const fileRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
+                    const fileData = await fileRes.json();
+                    const filePath = fileData?.result?.file_path;
+                    if (filePath) photoUrl = `https://api.telegram.org/file/bot${botToken}/${filePath}`;
+                  }
+                }
+                tgAvatars.set(chatId, photoUrl);
+                await supabase.from("telegram_interactions").upsert({
+                  chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString(),
+                }, { onConflict: "chat_id" });
+              } catch { /* ignore */ }
+            }));
+          }
+        }
+      }
+
+      const enriched = decrypted.map((m) => {
+        let avatar_url: string | null = null;
+        if (m.app_user_id) avatar_url = appAvatars.get(m.app_user_id) || null;
+        else if (m.telegram_chat_id != null) avatar_url = tgAvatars.get(Number(m.telegram_chat_id)) || null;
+        const { app_user_id, telegram_chat_id, ...rest } = m as any;
+        return { ...rest, avatar_url };
+      });
+
+      return json({ success: true, messages: enriched.reverse() }, 200, cors);
     }
+
 
 
     if (action === "send_message") {

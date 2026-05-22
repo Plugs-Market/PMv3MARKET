@@ -2009,6 +2009,8 @@ export type Database = {
           last_name: string | null
           last_seen_at: string
           message_count: number
+          photo_fetched_at: string | null
+          photo_url: string | null
           used_backup_bot: boolean
           used_main_bot: boolean
           username: string | null
@@ -2027,6 +2029,8 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          photo_fetched_at?: string | null
+          photo_url?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
@@ -2045,6 +2049,8 @@ export type Database = {
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
+          photo_fetched_at?: string | null
+          photo_url?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null

@@ -19,6 +19,7 @@ interface ChatMessage {
   reply_to_id?: string | null;
   reply_to_username?: string | null;
   reply_to_content?: string | null;
+  avatar_url?: string | null;
 }
 
 const CACHE_KEY = "site_settings_cache";
@@ -183,6 +184,7 @@ const GroupChatPage = () => {
   const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
   const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
   const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
+  const myAvatarUrl: string | null = user?.avatar_url ?? (tgUser?.photo_url ?? null);
 
   const authPayload = useCallback((): Record<string, unknown> => {
     const token = localStorage.getItem("plugs_market_token");
@@ -540,6 +542,7 @@ const GroupChatPage = () => {
     const optimistic: ChatMessage = {
       id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
+      avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
     clearImage();
@@ -621,6 +624,7 @@ const GroupChatPage = () => {
     const optimistic: ChatMessage = {
       id: "temp-voice-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
       content: "", message_type: "voice", created_at: new Date().toISOString(),
+      avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
     scrollToBottom();
@@ -663,6 +667,7 @@ const GroupChatPage = () => {
       reply_to_id: replyTo?.id || null,
       reply_to_username: replyTo?.username || null,
       reply_to_content: replyTo?.content || null,
+      avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
     scrollToBottom();
@@ -795,12 +800,39 @@ const GroupChatPage = () => {
                 </div>
                 {group.messages.map((msg, i) => {
                   const isMe = myClientId != null && msg.user_id === myClientId;
-                  const showUsername = !isMe && (i === 0 || group.messages[i - 1].user_id !== msg.user_id);
+                  const prevMsg = i > 0 ? group.messages[i - 1] : null;
+                  const nextMsg = i < group.messages.length - 1 ? group.messages[i + 1] : null;
+                  const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
+                  const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
+                  const initial = (msg.username || "?").replace(/^@/, "").trim().charAt(0).toUpperCase() || "?";
+
+                  const Avatar = (
+                    <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
+                      {showAvatar ? (
+                        msg.avatar_url ? (
+                          <img
+                            src={msg.avatar_url}
+                            alt={msg.username}
+                            className="w-full h-full rounded-full object-cover border border-border/40"
+                            loading="lazy"
+                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                          />
+                        ) : (
+                          <div className={`w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border ${
+                            isMe ? "bg-primary/30 text-primary-foreground border-primary/40" : "bg-primary/20 text-primary border-primary/30"
+                          }`}>
+                            {initial}
+                          </div>
+                        )
+                      ) : null}
+                    </div>
+                  );
 
                   return (
-                    <div key={msg.id} className={`flex w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                      {!isMe && Avatar}
                       <div
-                        className={`box-border min-w-0 max-w-[86%] sm:max-w-[75%] overflow-hidden px-3 py-2 rounded-2xl relative select-none ${
+                        className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden px-3 py-2 rounded-2xl relative select-none ${
                           isMe
                             ? "bg-primary/90 text-primary-foreground rounded-br-md"
                             : "bg-card border border-border/50 rounded-bl-md"
@@ -838,6 +870,7 @@ const GroupChatPage = () => {
                           {formatTime(msg.created_at)}
                         </p>
                       </div>
+                      {isMe && Avatar}
                     </div>
                   );
                 })}
