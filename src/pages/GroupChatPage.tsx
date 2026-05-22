@@ -589,7 +589,7 @@ const GroupChatPage = () => {
       });
       const data = await res.json();
       if (data?.success) {
-        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
       } else {
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       }
@@ -674,7 +674,7 @@ const GroupChatPage = () => {
       });
       const data = await res.json();
       if (data?.success) {
-        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
       } else {
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       }
@@ -704,7 +704,7 @@ const GroupChatPage = () => {
       body: { action: "send_media", ...authPayload(), media_type: mediaType, url, reply_to_id: currentReply?.id || undefined },
     });
     if (data?.success) {
-      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
     } else {
       setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       if (data?.error) alert(data.error);
@@ -739,7 +739,7 @@ const GroupChatPage = () => {
     });
 
     if (data?.success) {
-      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? data.message : m)));
+      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
     } else {
       setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       if (data?.error?.includes("banni")) setUserBanned(true);
