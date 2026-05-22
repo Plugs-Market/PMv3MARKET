@@ -1123,7 +1123,7 @@ const GroupChatPage = () => {
                 onPickEmoji={(c) => setInput((v) => (v + c).slice(0, 2000))}
                 onPickCustomEmoji={(e) => setInput((v) => (v + `:${e.shortcode}:`).slice(0, 2000))}
                 onPickSticker={(s) => handleSendMedia("sticker", s.image_url)}
-                onPickGif={(g) => handleSendMedia("gif", g.url)}
+                onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
               <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
                 <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />

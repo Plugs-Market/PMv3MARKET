@@ -18,6 +18,11 @@ interface Props {
   onPickGif: (g: Gif) => void;
 }
 
+// Module-level cache to keep GIFs across picker open/close
+const gifCache = new Map<string, { ts: number; gifs: Gif[] }>();
+const GIF_TTL = 5 * 60 * 1000;
+
+
 const STANDARD_EMOJIS: { label: string; chars: string[] }[] = [
   { label: "Sourires", chars: "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌 😔 😪 🤤 😴".split(" ") },
   { label: "Cœurs", chars: "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ♥️ 💌".split(" ") },
@@ -63,7 +68,31 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
     return () => { cancel = true; };
   }, [open]);
 
-  // Fetch gifs (trending / search)
+  // Prefetch trending dès l'ouverture (avant même le tab GIF) + cache module
+  useEffect(() => {
+    if (!open) return;
+    const cached = gifCache.get("trending");
+    if (cached && Date.now() - cached.ts < GIF_TTL) {
+      setGifs(cached.gifs);
+      lastFetchedRef.current = "trending";
+      return;
+    }
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("tenor-search", {
+          body: { action: "trending", limit: 24 },
+        });
+        if (data?.success) {
+          const list = data.gifs || [];
+          gifCache.set("trending", { ts: Date.now(), gifs: list });
+          setGifs(list);
+          lastFetchedRef.current = "trending";
+        }
+      } catch {}
+    })();
+  }, [open]);
+
+  // Search debounced
   useEffect(() => {
     if (!open || tab !== "gif") return;
     if (gifDebounceRef.current) window.clearTimeout(gifDebounceRef.current);
@@ -71,19 +100,31 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
       const q = gifQuery.trim();
       const key = q ? `s:${q}` : "trending";
       if (lastFetchedRef.current === key) return;
+      const cached = gifCache.get(key);
+      if (cached && Date.now() - cached.ts < GIF_TTL) {
+        setGifs(cached.gifs);
+        lastFetchedRef.current = key;
+        return;
+      }
       lastFetchedRef.current = key;
       setLoadingGifs(true);
       try {
         const { data } = await supabase.functions.invoke("tenor-search", {
           body: { action: q ? "search" : "trending", q, limit: 24 },
         });
-        if (data?.success) setGifs(data.gifs || []);
+        if (data?.success) {
+          const list = data.gifs || [];
+          gifCache.set(key, { ts: Date.now(), gifs: list });
+          setGifs(list);
+        }
       } finally {
         setLoadingGifs(false);
       }
-    }, 350);
+    }, 250);
     return () => { if (gifDebounceRef.current) window.clearTimeout(gifDebounceRef.current); };
   }, [open, tab, gifQuery]);
+
+
 
   const stickersByPack = useMemo(() => {
     const map = new Map<string, Sticker[]>();
