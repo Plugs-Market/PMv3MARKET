@@ -56,14 +56,16 @@ Deno.serve(async (req) => {
 
     let url = "";
     if (action === "search" && q) {
-      url = `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(q)}&key=${TENOR_KEY}&client_key=${CLIENT_KEY}&limit=${limit}&media_filter=tinygif,gif&locale=${locale}&contentfilter=high`;
+      url = `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${TENOR_KEY}&client_key=${CLIENT_KEY}&limit=${limit}&media_filter=minimal&locale=${locale}&contentfilter=high`;
     } else {
-      url = `https://tenor.googleapis.com/v2/featured?key=${TENOR_KEY}&client_key=${CLIENT_KEY}&limit=${limit}&media_filter=tinygif,gif&locale=${locale}&contentfilter=high`;
+      url = `https://g.tenor.com/v1/trending?key=${TENOR_KEY}&client_key=${CLIENT_KEY}&limit=${limit}&media_filter=minimal&locale=${locale}&contentfilter=high`;
     }
 
     const r = await fetch(url);
     if (!r.ok) {
-      return new Response(JSON.stringify({ success: false, error: `Tenor ${r.status}` }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const text = await r.text().catch(() => "");
+      console.error("Tenor error", r.status, text);
+      return new Response(JSON.stringify({ success: false, error: `Tenor ${r.status}`, detail: text.slice(0, 200) }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const data = await r.json();
     const out = { success: true, gifs: normalize(data.results || []) };
