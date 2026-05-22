@@ -21,17 +21,39 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.70.0",
     date: "2026-05-22",
-    title: "Tchat groupe : stickers, emojis, GIFs & fiabilité",
+    title: "Tchat groupe : stickers packs, picker emojis/GIFs, performance & fiabilité",
     changes: [
-      "🖼️ Stickers admin : possibilité d'ajouter une icône à chaque pack de stickers (affichée dans la bulle de sélection du picker en bas du tchat) — champ `icon_url` géré côté front (`AdminStickers.tsx`) et persisté via l'edge function `admin-stickers`",
-      "😀 Picker emojis : les packs personnalisés sont désormais affichés en tête de la popup (avant les emojis natifs) pour un accès rapide",
-      "🔍 Barre de recherche emojis : ajout d'un champ de recherche dans le picker pour filtrer rapidement par nom/keyword",
-      "⌨️ Fix clavier : la barre de recherche emoji n'ouvrait pas le clavier au clic sur mobile — input remis focusable et hors d'un conteneur bloquant le focus",
-      "🎞️ Onglet GIFs réparé : passage de l'API Tenor v2 (qui nécessitait une clé) à l'API v1 compatible avec la clé démo `LIVDSRZULELA`, plus gestion d'erreur détaillée (`tenor-search`)",
-      "🔥 GIFs tendances affichés par défaut à l'ouverture de l'onglet GIF (endpoint `trending` v1) au lieu d'une liste vide",
-      "⚡ Performance GIFs : cache module persistant (`Map` + TTL 5 min), préchargement du trending dès l'ouverture du picker, debounce recherche réduit à 250ms",
-      "📦 Envoi GIFs allégé : utilisation de la version `tinygif` (~10× plus légère) au lieu du GIF pleine résolution dans le tchat pour un affichage instantané",
-      "🛡️ Fix écran blanc 404 « Message introuvable » : l'édition/suppression d'un message encore en état optimiste (ID `temp-…`) ignore désormais l'appel edge et est entourée d'un `try/catch` pour préserver l'UI",
+      "━━━━━━━━━━ 🖼️ STICKERS — Icônes de packs ━━━━━━━━━━",
+      "🖼️ [AdminStickers.tsx] Ajout d'un champ `icon_url` pour chaque pack de stickers (upload image dédiée) — affiché dans la barre d'onglets de packs en bas du picker tchat (`ChatComposerPicker.tsx`, section sticker packs tabs)",
+      "🖼️ [admin-stickers/index.ts] Actions `create_pack` / `update_pack` : ajout du paramètre `icon_url` (string nullable) persisté en DB sur `sticker_packs.icon_url`",
+      "🖼️ [ChatComposerPicker.tsx] Rendu de l'icône du pack dans la bulle de sélection (fallback emoji par défaut si `icon_url` absent)",
+
+      "━━━━━━━━━━ 😀 PICKER EMOJIS — Packs en tête + recherche ━━━━━━━━━━",
+      "😀 [ChatComposerPicker.tsx] Réordonnancement de l'onglet « Emojis » : les packs d'emojis personnalisés (custom) sont rendus AVANT la liste des emojis natifs Unicode",
+      "🔍 [ChatComposerPicker.tsx] Ajout d'un `<input type=\"search\">` en haut de l'onglet emojis avec state local `emojiQuery`, filtrage par `name`/`keywords` sur les packs custom + natifs (matching `toLowerCase().includes()`)",
+      "⌨️ [ChatComposerPicker.tsx] Fix clavier mobile : l'input search était dans un conteneur avec `onPointerDown` / `tabIndex={-1}` qui volait le focus. Ajout de `onPointerDown={(e) => e.stopPropagation()}` sur l'input + retrait du blocage focus parent pour que le clavier virtuel s'ouvre au tap",
+
+      "━━━━━━━━━━ 🎞️ GIFs — API Tenor & trending par défaut ━━━━━━━━━━",
+      "🎞️ [tenor-search/index.ts] Migration API Tenor v2 → v1 : URL `tenor.googleapis.com/v2/search` remplacée par `g.tenor.com/v1/search` (compatible clé démo publique `LIVDSRZULELA` sans secret requis)",
+      "🔥 [tenor-search/index.ts] Endpoint trending : `v2/featured` → `v1/trending` — appelé sans `q` pour afficher les GIFs populaires du moment par défaut à l'ouverture de l'onglet GIF",
+      "🛠️ [tenor-search/index.ts] Gestion d'erreur améliorée : `r.text().catch(() => \"\")` pour récupérer le détail Tenor + réponse `status: 200` avec `{ success: false, detail: text.slice(0, 200) }` pour debug front",
+      "🛠️ [tenor-search/index.ts] Paramètre `media_filter=minimal` au lieu de `tinygif,gif` (compat v1)",
+
+      "━━━━━━━━━━ ⚡ PERFORMANCE — GIFs picker & envoi ━━━━━━━━━━",
+      "⚡ [ChatComposerPicker.tsx] Cache module persistant : `const gifCache = new Map<string, { ts: number; gifs: Gif[] }>()` avec `GIF_TTL = 5 * 60_000` — clé = `trending` ou `search:<query>`, vérification `Date.now() - cached.ts < GIF_TTL` avant fetch",
+      "⚡ [ChatComposerPicker.tsx] Préchargement : dès l'ouverture du picker (avant clic sur onglet GIF), fetch silencieux du `trending` pour remplir le cache",
+      "⚡ [ChatComposerPicker.tsx] Debounce de la recherche GIF : `setTimeout` 350ms → 250ms pour réactivité accrue",
+      "📦 [GroupChatPage.tsx, ~ligne 1126, `onPickGif`] Envoi de `g.preview || g.url` (tinygif ~10× plus léger) au lieu de `g.url` (GIF pleine résolution) — affichage quasi-instantané dans la liste des messages",
+
+      "━━━━━━━━━━ 🛡️ FIABILITÉ — Messages optimistes (temp-) ━━━━━━━━━━",
+      "🛡️ [GroupChatPage.tsx, `handleDeleteOwn`] Guard `if (messageId.startsWith(\"temp-\")) return;` pour éviter l'appel edge sur un message pas encore persisté en DB",
+      "🛡️ [GroupChatPage.tsx, `handleDeleteOwn`] Bloc `try/catch` autour de `supabase.functions.invoke(\"group-chat\", …)` pour éviter l'écran blanc (`has_blank_screen: true`) en cas d'erreur 404",
+      "🛡️ [GroupChatPage.tsx, `handleEditSubmit`] Même guard `temp-` + `try/catch` : restauration du `content` original du message dans le state local en cas d'échec de l'action `edit_message`",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/components/AdminStickers.tsx`, `src/components/chat/ChatComposerPicker.tsx`, `src/pages/GroupChatPage.tsx`, `supabase/functions/admin-stickers/index.ts`, `supabase/functions/tenor-search/index.ts`",
+      "📋 Migration DB requise : colonne `icon_url TEXT NULL` sur `sticker_packs` (si absente dans le remix)",
+      "📋 Edge functions à redéployer : `admin-stickers`, `tenor-search` (auto-déploy via Lovable)",
     ],
     files: {
       modified: [
