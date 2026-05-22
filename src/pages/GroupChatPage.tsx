@@ -155,6 +155,35 @@ const GroupChatPage = () => {
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
+  // Load custom emoji shortcode map for inline rendering
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      const { data } = await supabase
+        .from("custom_emojis")
+        .select("shortcode, image_url");
+      if (cancel || !data) return;
+      const map: Record<string, string> = {};
+      data.forEach((e: any) => { if (e.shortcode && e.image_url) map[e.shortcode.toLowerCase()] = e.image_url; });
+      setEmojiMap(map);
+    })();
+    return () => { cancel = true; };
+  }, []);
+
+  const renderWithEmojis = useCallback((text: string) => {
+    if (!text) return text;
+    const parts = text.split(/(:[a-zA-Z0-9_+-]+:)/g);
+    return parts.map((p, i) => {
+      const m = p.match(/^:([a-zA-Z0-9_+-]+):$/);
+      if (m) {
+        const url = emojiMap[m[1].toLowerCase()];
+        if (url) return <img key={i} src={url} alt={p} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />;
+      }
+      return <span key={i}>{p}</span>;
+    });
+  }, [emojiMap]);
+
+
   const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
     bottomScrollTimersRef.current = [];
