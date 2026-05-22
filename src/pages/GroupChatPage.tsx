@@ -539,10 +539,16 @@ const GroupChatPage = () => {
     setEditingMsg(null);
     setEditInput("");
 
-    const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
-    });
-    if (!data?.success) {
+    if (editingMsg.id.startsWith("temp-")) return;
+    try {
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
+      });
+      if (!data?.success) {
+        setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
+      }
+    } catch (e) {
+      console.warn("edit_message failed", e);
       setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: editingMsg.content } : m));
     }
   };
