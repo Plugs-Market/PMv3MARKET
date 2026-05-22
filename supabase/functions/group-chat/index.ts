@@ -534,6 +534,75 @@ Deno.serve(async (req) => {
       }, 200, cors);
     }
 
+    if (action === "send_media") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      const isAdmin = author.kind === "app" && isAdminUser(author.user);
+      if (settings && !settings.chat_enabled && !isAdmin) {
+        return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+      }
+
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_send"), 30, 1);
+      if (!allowed) return json({ success: false, error: "Trop de messages, réessayez dans un instant" }, 429, cors);
+
+      const mediaType = (body as any).media_type;
+      const url = (body as any).url;
+      if (mediaType !== "sticker" && mediaType !== "gif") return json({ success: false, error: "Type média invalide" }, 400, cors);
+      if (!isString(url) || url.length > 1024) return json({ success: false, error: "URL invalide" }, 400, cors);
+
+      const allowedHosts = ["supabase.co", "tenor.com", "tenor.googleapis.com", "media.tenor.com", "c.tenor.com"];
+      try {
+        const u = new URL(url);
+        if (!allowedHosts.some((h) => u.hostname === h || u.hostname.endsWith("." + h))) {
+          return json({ success: false, error: "Source média non autorisée" }, 400, cors);
+        }
+      } catch {
+        return json({ success: false, error: "URL invalide" }, 400, cors);
+      }
+
+      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(url)]);
+
+      let replyToId: string | null = null;
+      let replyToUsername: string | null = null;
+      let replyToContent: string | null = null;
+      if (isValidUUID(body.reply_to_id)) {
+        const { data: replyMsg } = await supabase.from("group_messages").select("id, encrypted_username, encrypted_content, message_type").eq("id", body.reply_to_id as string).maybeSingle();
+        if (replyMsg) {
+          replyToId = replyMsg.id;
+          const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
+          replyToUsername = await encrypt(decUser);
+          const previewMap: Record<string, string> = { image: "📷 Image", voice: "🎤 Vocal", sticker: "💟 Sticker", gif: "🎞️ GIF" };
+          const preview = previewMap[replyMsg.message_type] || decContent.substring(0, 100);
+          replyToContent = await encrypt(preview);
+        }
+      }
+
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
+      const { data: msg, error } = await supabase.from("group_messages").insert({
+        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: mediaType,
+        reply_to_id: replyToId, reply_to_username: replyToUsername, reply_to_content: replyToContent,
+      }).select().single();
+
+      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
+      return json({
+        success: true,
+        message: {
+          id: msg.id, user_id: authorClientId(author), username: author.displayName, content: url, message_type: mediaType, created_at: msg.created_at,
+          reply_to_id: replyToId,
+          reply_to_username: replyToId ? await decrypt(replyToUsername!) : null,
+          reply_to_content: replyToId ? await decrypt(replyToContent!) : null,
+        },
+      }, 200, cors);
+    }
+
+
+
     if (action === "delete_message") {
       const sessionToken = body.session_token;
       if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
