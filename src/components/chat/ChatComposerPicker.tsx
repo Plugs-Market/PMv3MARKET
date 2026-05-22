@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Smile, Sticker, Film, Search, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -105,15 +106,16 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <>
       <div
-        className="fixed inset-0 z-[60]"
+        className="fixed inset-0 z-[9998]"
         onClick={onClose}
         onMouseDown={(e) => e.preventDefault()}
+        onTouchStart={(e) => e.preventDefault()}
       />
     <div
-      className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden z-[70]"
+      className="fixed left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden z-[9999]"
       style={{ height: 340, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 84px)' }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -281,6 +283,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
         )}
       </div>
     </div>
-    </>
+    </>,
+    document.body
   );
 }
