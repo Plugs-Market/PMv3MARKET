@@ -138,7 +138,10 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const callForm = async (fd: FormData) => {
     const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-stickers`;
-    await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
+    const res = await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.success === false) throw new Error(data?.error || "Upload impossible");
+    return data;
   };
 
   const packStickers = stickers.filter((s) => s.pack_id === activePackId);
@@ -217,7 +220,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
                         onChange={(e) => addStickers(e.target.files)} />
                       <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={busy} className="rounded-full w-full">
                         {busy ? <Loader2 size={14} className="animate-spin mr-1" /> : <Upload size={14} className="mr-1" />}
-                        Ajouter des stickers (PNG/WEBP/GIF, max 1Mo)
+                        Ajouter des stickers (PNG/WEBP/GIF/JPG, max 5 Mo)
                       </Button>
                     </div>
                   )}
@@ -282,10 +285,10 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
                   {!readOnly && (
                     <div>
-                      <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif" className="hidden"
+                      <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif,image/jpeg" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) addEmoji(f); }} />
                       <Button size="sm" variant="outline" onClick={() => emojiFileRef.current?.click()} disabled={busy} className="rounded-full w-full">
-                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 2 Mo)
+                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 5 Mo)
                       </Button>
                     </div>
                   )}
