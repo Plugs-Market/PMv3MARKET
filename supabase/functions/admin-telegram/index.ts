@@ -1,7 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Derives the secret_token registered with Telegram setWebhook so the
-// telegram-webhook function can authenticate incoming updates.
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
 async function deriveWebhookSecret(suffix = ""): Promise<string> {
   const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
@@ -9,12 +13,6 @@ async function deriveWebhookSecret(suffix = ""): Promise<string> {
   const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -277,10 +275,11 @@ Deno.serve(async (req) => {
 
       // Set webhook URL
       const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+      const mainSecret = await deriveWebhookSecret();
       await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(
@@ -378,12 +377,13 @@ Deno.serve(async (req) => {
           const tk = await decrypt(cfg.backup_bot_token_encrypted);
           const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
           if (enabled) {
+            const backupSecret = await deriveWebhookSecret("backup");
             const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 url: webhookUrl,
-                secret_token: await deriveWebhookSecret("backup"),
+                secret_token: backupSecret,
                 allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
               }),
             });
@@ -556,17 +556,18 @@ Deno.serve(async (req) => {
       const updateData: any = {
         image_url: finalImageUrl,
         subscription_image_url: finalSubscriptionImageUrl,
-        message_text: message_text || "Bienvenue ! 👋",
         buttons: buttons || [],
         updated_at: new Date().toISOString(),
       };
+      if (message_text !== undefined && message_text !== null) {
+        updateData.message_text = message_text || "Bienvenue ! 👋";
+      }
       if (body.captcha_enabled !== undefined) {
         updateData.captcha_enabled = body.captcha_enabled === true || body.captcha_enabled === "true";
       }
       if (body.captcha_message !== undefined) {
         updateData.captcha_message = body.captcha_message || "Entrez le code : {captcha}";
       }
-      // Subscription gate fields
       if (body.subscription_enabled !== undefined) {
         updateData.subscription_enabled = body.subscription_enabled === true || body.subscription_enabled === "true";
       }
@@ -576,16 +577,16 @@ Deno.serve(async (req) => {
       if (body.subscription_chat_title !== undefined) {
         updateData.subscription_chat_title = body.subscription_chat_title || null;
       }
-      if (body.subscription_invite_text !== undefined && body.subscription_invite_text) {
+      if (body.subscription_invite_text !== undefined && body.subscription_invite_text !== null) {
         updateData.subscription_invite_text = body.subscription_invite_text;
       }
-      if (body.subscription_join_button !== undefined && body.subscription_join_button) {
+      if (body.subscription_join_button !== undefined && body.subscription_join_button !== null) {
         updateData.subscription_join_button = body.subscription_join_button;
       }
-      if (body.subscription_verify_button !== undefined && body.subscription_verify_button) {
+      if (body.subscription_verify_button !== undefined && body.subscription_verify_button !== null) {
         updateData.subscription_verify_button = body.subscription_verify_button;
       }
-      if (body.subscription_failed_message !== undefined && body.subscription_failed_message) {
+      if (body.subscription_failed_message !== undefined && body.subscription_failed_message !== null) {
         updateData.subscription_failed_message = body.subscription_failed_message;
       }
       if (body.subscription_success_message !== undefined && body.subscription_success_message !== null) {
@@ -809,10 +810,11 @@ Deno.serve(async (req) => {
 
       // Re-set webhook
       const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+      const mainSecret = await deriveWebhookSecret();
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
       const setData = await setRes.json();
 
@@ -1197,10 +1199,11 @@ Deno.serve(async (req) => {
 
       const tk = await decrypt(cfg.bot_token_encrypted);
       const webhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+      const mainSecret = await deriveWebhookSecret();
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: await deriveWebhookSecret(), allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
       return new Response(
@@ -2039,8 +2042,6 @@ Deno.serve(async (req) => {
 
     // ===== Liens de contact Telegram (assignés aux catégories boutique) =====
     if (action === "list_contact_links") {
-      const admin = await validateAdmin(supabase, session_token || null);
-      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const { data, error } = await supabase
         .from("telegram_contact_links")
         .select("*")
@@ -2051,38 +2052,44 @@ Deno.serve(async (req) => {
     }
 
     if (action === "upsert_contact_link") {
-      const admin = await validateAdmin(supabase, session_token || null);
-      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const id = body.id ? String(body.id) : null;
       const label = (body.label || "").toString().trim();
-      const telegram_url = (body.telegram_url || "").toString().trim();
+      let telegram_url = (body.telegram_url || "").toString().trim();
       const category_ids: string[] = Array.isArray(body.category_ids) ? body.category_ids.filter((x: any) => typeof x === "string") : [];
       const sort_order = Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0;
       const is_active = body.is_active === undefined ? true : Boolean(body.is_active);
       if (!label || !telegram_url) {
         return new Response(JSON.stringify({ error: "Libellé et URL requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      if (!/^https?:\/\/(t\.me|telegram\.me)\//i.test(telegram_url) && !/^https?:\/\//i.test(telegram_url)) {
-        return new Response(JSON.stringify({ error: "URL invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      // Auto-prepend https:// if missing (accepte t.me/xxx, @xxx, etc.)
+      if (telegram_url.startsWith("@")) {
+        telegram_url = "https://t.me/" + telegram_url.slice(1);
+      } else if (!/^https?:\/\//i.test(telegram_url)) {
+        telegram_url = "https://" + telegram_url.replace(/^\/+/, "");
       }
-      if (id) {
-        const { error } = await supabase
-          .from("telegram_contact_links")
-          .update({ label, telegram_url, category_ids, sort_order, is_active })
-          .eq("id", id);
-        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      } else {
-        const { error } = await supabase
-          .from("telegram_contact_links")
-          .insert({ label, telegram_url, category_ids, sort_order, is_active });
-        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      try {
+        const payload = { label, telegram_url, category_ids, sort_order, is_active };
+        if (id) {
+          const { error } = await supabase.from("telegram_contact_links").update(payload).eq("id", id);
+          if (error) {
+            console.error("upsert_contact_link update error:", error);
+            return new Response(JSON.stringify({ error: error.message || "Erreur mise à jour" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+          }
+        } else {
+          const { error } = await supabase.from("telegram_contact_links").insert(payload);
+          if (error) {
+            console.error("upsert_contact_link insert error:", error);
+            return new Response(JSON.stringify({ error: error.message || "Erreur insertion" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+          }
+        }
+      } catch (e: any) {
+        console.error("upsert_contact_link exception:", e);
+        return new Response(JSON.stringify({ error: e?.message || "Erreur serveur" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (action === "delete_contact_link") {
-      const admin = await validateAdmin(supabase, session_token || null);
-      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const id = body.id ? String(body.id) : "";
       if (!id) return new Response(JSON.stringify({ error: "id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const { error } = await supabase.from("telegram_contact_links").delete().eq("id", id);

@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { getTelegramInitData } from "@/lib/telegram";
@@ -91,7 +90,7 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="flex items-center gap-2 min-w-[160px]">
+    <div className="flex w-full min-w-0 items-center gap-2">
       <audio ref={audioRef} src={src} preload="metadata" />
       <button onClick={toggle} className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${isMe ? "bg-white/20 text-primary-foreground" : "bg-primary/20 text-primary"}`}>
         {playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
@@ -127,20 +126,17 @@ const GroupChatPage = () => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
   });
 
-  // Context menu state
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
 
-  // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Pagination state (infinite scroll up)
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [bannedTargets, setBannedTargets] = useState<Set<string>>(new Set());
@@ -153,12 +149,7 @@ const GroupChatPage = () => {
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const getViewport = useCallback((): HTMLDivElement | null => {
-    if (scrollViewportRef.current) return scrollViewportRef.current;
-    const v = document.querySelector('.chat-scroll-area [data-radix-scroll-area-viewport]') as HTMLDivElement | null;
-    if (v) scrollViewportRef.current = v;
-    return v;
-  }, []);
+  const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
   const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
@@ -188,13 +179,11 @@ const GroupChatPage = () => {
     return v.scrollHeight - v.scrollTop - v.clientHeight < 180;
   }, [getViewport]);
 
-  // Effective identity: app user OR Telegram Mini App user
   const tgInitData = isTelegram ? getTelegramInitData() : "";
   const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
   const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
   const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
 
-  // Build auth payload for edge function calls
   const authPayload = useCallback((): Record<string, unknown> => {
     const token = localStorage.getItem("plugs_market_token");
     if (token) return { session_token: token };
@@ -234,7 +223,6 @@ const GroupChatPage = () => {
     }
   }, [contextMenu]);
 
-  // Hydrate from cache instantly so the user lands at the bottom right away
   useEffect(() => {
     const cached = readCachedMessages();
     if (cached.length) {
@@ -272,7 +260,6 @@ const GroupChatPage = () => {
       }
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
-      // Always jump to bottom on (re)load — instant for snappy UX
       forceInitialBottomRef.current = true;
       scrollToBottom(false, 2400);
     };
@@ -289,7 +276,6 @@ const GroupChatPage = () => {
   }, [messages.length, loading, scrollToBottom]);
 
 
-  // Load older messages when scrolling near top
   const loadOlderMessages = useCallback(async () => {
     if (loadingMore || !hasMore || messages.length === 0) return;
     const auth = authPayload();
@@ -328,7 +314,6 @@ const GroupChatPage = () => {
     }
   }, [loadingMore, hasMore, messages, authPayload]);
 
-  // Find scroll viewport (Radix ScrollArea internal node) and listen for scroll-to-top
   useEffect(() => {
     const root = getViewport();
     if (!root) return;
@@ -340,7 +325,6 @@ const GroupChatPage = () => {
     return () => root.removeEventListener("scroll", onScroll);
   }, [loadOlderMessages, getViewport]);
 
-  // Persist messages to cache as they change
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
@@ -414,7 +398,6 @@ const GroupChatPage = () => {
     };
   }, [canChat, userBanned, fetchLatestMessages, isNearBottom]);
 
-  // Long press handlers
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
     if (!canChat) return;
     e.preventDefault();
@@ -450,7 +433,6 @@ const GroupChatPage = () => {
       body: { action: "delete_message", session_token: token, message_id: messageId },
     });
     if (error || !data?.success) {
-      // Restore optimistic delete on failure
       setMessages(prevSnapshot);
       alert(data?.error || "Erreur lors de la suppression du message");
     }
@@ -461,7 +443,6 @@ const GroupChatPage = () => {
     const token = localStorage.getItem("plugs_market_token");
     const isBanned = bannedTargets.has(msg.user_id);
 
-    // Détecte un utilisateur Telegram (user_id de la forme "tg:<chat_id>")
     const tgMatch = typeof msg.user_id === "string" && msg.user_id.startsWith("tg:")
       ? msg.user_id.slice(3)
       : null;
@@ -515,7 +496,6 @@ const GroupChatPage = () => {
     const text = editInput.trim();
     if (!text || text.length > 2000) return;
 
-    // Optimistic update
     setMessages((prev) => prev.map((m) => m.id === editingMsg.id ? { ...m, content: text } : m));
     setEditingMsg(null);
     setEditInput("");
@@ -584,7 +564,6 @@ const GroupChatPage = () => {
     setUploadingImage(false);
   };
 
-  /* ── Voice recording ── */
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -732,7 +711,6 @@ const GroupChatPage = () => {
     else { groupedMessages.push({ date: dateKey, messages: [msg] }); }
   });
 
-  // Neutralize global body padding-bottom (used for floating BottomNav) on this fullscreen page
   useEffect(() => {
     const prev = document.body.style.paddingBottom;
     document.body.style.paddingBottom = "0px";
@@ -772,7 +750,7 @@ const GroupChatPage = () => {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-background">
+    <div className="fixed inset-0 flex w-full max-w-[100dvw] min-w-0 flex-col overflow-hidden bg-background">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
@@ -795,8 +773,8 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <ScrollArea className="chat-scroll-area flex-1 px-3">
-        <div className="py-4 space-y-1">
+      <div ref={scrollViewportRef} className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3">
+        <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
               <Loader2 className="animate-spin text-primary" size={32} />
@@ -809,7 +787,7 @@ const GroupChatPage = () => {
             </div>
           ) : (
             groupedMessages.map((group) => (
-              <div key={group.date}>
+              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card/60 backdrop-blur-sm px-3 py-1 rounded-full border border-border/30">
                     {formatDateSeparator(group.messages[0].created_at)}
@@ -820,9 +798,9 @@ const GroupChatPage = () => {
                   const showUsername = !isMe && (i === 0 || group.messages[i - 1].user_id !== msg.user_id);
 
                   return (
-                    <div key={msg.id} className={`flex mb-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} className={`flex w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
                       <div
-                        className={`max-w-[80%] px-3 py-2 rounded-2xl relative select-none ${
+                        className={`box-border min-w-0 max-w-[86%] sm:max-w-[75%] overflow-hidden px-3 py-2 rounded-2xl relative select-none ${
                           isMe
                             ? "bg-primary/90 text-primary-foreground rounded-br-md"
                             : "bg-card border border-border/50 rounded-bl-md"
@@ -841,9 +819,9 @@ const GroupChatPage = () => {
                           <p className="text-[11px] font-semibold text-primary mb-0.5 truncate">{msg.username}</p>
                         )}
                         {msg.reply_to_id && (
-                          <div className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
-                            <p className="text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
-                            <p className={`text-[11px] truncate ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{msg.reply_to_content}</p>
+                          <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
+                            <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
+                            <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{msg.reply_to_content}</p>
                           </div>
                         )}
                         {msg.message_type === "image" ? (
@@ -854,7 +832,7 @@ const GroupChatPage = () => {
                         ) : msg.message_type === "voice" ? (
                           <VoicePlayer src={msg.content} isMe={isMe} />
                         ) : (
-                          <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{msg.content}</p>
                         )}
                         <p className={`text-[10px] mt-1 text-right ${isMe ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                           {formatTime(msg.created_at)}
@@ -868,7 +846,7 @@ const GroupChatPage = () => {
           )}
           <div ref={bottomRef} />
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Context menu overlay */}
       {contextMenu && (() => {
@@ -877,10 +855,10 @@ const GroupChatPage = () => {
         const isOwn = myClientId != null && msg.user_id === myClientId;
         const isAdmin = user?.grade === "Admin";
         const menuW = 180;
-        let itemCount = 1; // Reply always
-        if (isOwn && msg.message_type === "text") itemCount++; // Edit
-        if (isOwn) itemCount++; // Delete own
-        if (!isOwn && isAdmin) itemCount += 2; // Admin delete + ban
+        let itemCount = 1;
+        if (isOwn && msg.message_type === "text") itemCount++;
+        if (isOwn) itemCount++;
+        if (!isOwn && isAdmin) itemCount += 2;
         const menuH = itemCount * 48;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
@@ -1004,7 +982,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Input bar */}
-      <div className="px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
+      <div className="w-full max-w-full min-w-0 overflow-hidden px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
         {!chatEnabled && !userBanned ? (
           <div className="text-center py-2">
             <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
@@ -1019,7 +997,6 @@ const GroupChatPage = () => {
           </div>
         ) : canChat ? (
           isRecording ? (
-            /* Recording UI */
             <div className="flex items-center gap-3 max-w-2xl mx-auto">
               <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px] text-destructive" onClick={cancelRecording}>
                 <X size={20} />
@@ -1034,16 +1011,16 @@ const GroupChatPage = () => {
               </Button>
             </div>
           ) : (
-            <div className="flex items-end gap-2 max-w-2xl mx-auto">
+            <div className="flex w-full max-w-2xl min-w-0 items-end gap-2 mx-auto overflow-hidden">
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
               <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
                 onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
                 <ImagePlus size={20} />
               </Button>
-              <div className="flex-1 relative">
+              <div className="flex-1 min-w-0 relative">
                 <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
                   placeholder="Message chiffré..." maxLength={2000} rows={1}
-                  className="w-full resize-none bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
+                  className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
                   style={{ minHeight: 42 }}
                   onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
               </div>
