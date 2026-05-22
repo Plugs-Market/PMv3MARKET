@@ -8,6 +8,8 @@ const corsHeaders = {
 };
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const MAX_PACK_MEDIA_BYTES = 5 * 1024 * 1024;
+const allowedImageTypes = new Set(["image/png", "image/webp", "image/gif", "image/jpeg"]);
 
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -115,13 +117,17 @@ Deno.serve(async (req) => {
       let pos = (existing?.[0]?.position ?? -1) + 1;
 
       const inserted: any[] = [];
+      const rejected: string[] = [];
       for (const f of files.slice(0, 30)) {
-        if (!f || f.size === 0 || f.size > 1024 * 1024) continue;
-        if (!/^image\//.test(f.type)) continue;
+        if (!f || f.size === 0) { rejected.push("Fichier vide"); continue; }
+        if (f.size > MAX_PACK_MEDIA_BYTES) { rejected.push(`${f.name}: max 5 Mo`); continue; }
+        if (!allowedImageTypes.has(f.type)) { rejected.push(`${f.name}: format non supporté`); continue; }
         const url = await uploadImage(supabase, f, `stickers/${packId}`);
         const { data, error } = await supabase.from("stickers").insert({ pack_id: packId, image_url: url, position: pos++ }).select().single();
-        if (!error && data) inserted.push(data);
+        if (error) rejected.push(`${f.name}: ${error.message}`);
+        else if (data) inserted.push(data);
       }
+      if (inserted.length === 0) return json({ success: false, error: rejected[0] || "Aucun sticker ajouté" }, 400);
       return json({ success: true, stickers: inserted });
     }
 
@@ -154,7 +160,8 @@ Deno.serve(async (req) => {
       const shortcode = ((formData.get("shortcode") as string) || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
       const file = formData.get("file") as File | null;
       if (!packId || !shortcode || !file || file.size === 0) return json({ success: false, error: "Paramètres invalides" }, 400);
-      if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Image trop volumineuse (max 2 Mo)" }, 400);
+      if (file.size > MAX_PACK_MEDIA_BYTES) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400);
+      if (!allowedImageTypes.has(file.type)) return json({ success: false, error: "Format non supporté" }, 400);
       const url = await uploadImage(supabase, file, `emojis/${packId}`);
       const { data: existing } = await supabase.from("custom_emojis").select("position").eq("pack_id", packId).order("position", { ascending: false }).limit(1);
       const pos = (existing?.[0]?.position ?? -1) + 1;

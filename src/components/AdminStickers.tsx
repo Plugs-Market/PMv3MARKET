@@ -58,7 +58,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     fd.append("name", name);
     const cover = coverInputRef.current?.files?.[0];
     if (cover) fd.append("cover", cover);
-    await callForm(fd);
+    const result = await callForm(fd);
+    if (result?.pack?.id) setActivePackId(result.pack.id);
     if (coverInputRef.current) coverInputRef.current.value = "";
     await load();
     setBusy(false);
@@ -76,15 +77,20 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
   const addStickers = async (files: FileList | null) => {
     if (!files || !files.length || !activePackId) return;
     setBusy(true);
-    const fd = new FormData();
-    fd.append("action", "add_stickers");
-    fd.append("session_token", token());
-    fd.append("pack_id", activePackId);
-    Array.from(files).forEach((f) => fd.append("files", f));
-    await callForm(fd);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    await load();
-    setBusy(false);
+    try {
+      const fd = new FormData();
+      fd.append("action", "add_stickers");
+      fd.append("session_token", token());
+      fd.append("pack_id", activePackId);
+      Array.from(files).forEach((f) => fd.append("files", f));
+      await callForm(fd);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Upload impossible");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteSticker = async (id: string) => {
@@ -98,7 +104,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     const name = window.prompt("Nom du pack d'emojis :");
     if (!name) return;
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "create_emoji_pack", name, session_token: token() } });
+    const { data } = await supabase.functions.invoke("admin-stickers", { body: { action: "create_emoji_pack", name, session_token: token() } });
+    if (data?.pack?.id) setActiveEPackId(data.pack.id);
     await load();
     setBusy(false);
   };
@@ -117,16 +124,21 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     const shortcode = window.prompt("Shortcode de l'emoji (ex: fire) :");
     if (!shortcode) return;
     setBusy(true);
-    const fd = new FormData();
-    fd.append("action", "add_emoji");
-    fd.append("session_token", token());
-    fd.append("pack_id", activeEPackId);
-    fd.append("shortcode", shortcode);
-    fd.append("file", file);
-    await callForm(fd);
-    if (emojiFileRef.current) emojiFileRef.current.value = "";
-    await load();
-    setBusy(false);
+    try {
+      const fd = new FormData();
+      fd.append("action", "add_emoji");
+      fd.append("session_token", token());
+      fd.append("pack_id", activeEPackId);
+      fd.append("shortcode", shortcode);
+      fd.append("file", file);
+      await callForm(fd);
+      if (emojiFileRef.current) emojiFileRef.current.value = "";
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Upload impossible");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteEmoji = async (id: string) => {
@@ -138,7 +150,10 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const callForm = async (fd: FormData) => {
     const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-stickers`;
-    await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
+    const res = await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.success === false) throw new Error(data?.error || "Upload impossible");
+    return data;
   };
 
   const packStickers = stickers.filter((s) => s.pack_id === activePackId);
@@ -213,11 +228,11 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
                   {!readOnly && (
                     <div>
-                      <input ref={fileInputRef} type="file" multiple accept="image/png,image/webp,image/gif" className="hidden"
+                      <input ref={fileInputRef} type="file" multiple accept="image/png,image/webp,image/gif,image/jpeg" className="hidden"
                         onChange={(e) => addStickers(e.target.files)} />
                       <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={busy} className="rounded-full w-full">
                         {busy ? <Loader2 size={14} className="animate-spin mr-1" /> : <Upload size={14} className="mr-1" />}
-                        Ajouter des stickers (PNG/WEBP/GIF, max 1Mo)
+                        Ajouter des stickers (PNG/WEBP/GIF/JPG, max 5 Mo)
                       </Button>
                     </div>
                   )}
@@ -282,10 +297,10 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
                   {!readOnly && (
                     <div>
-                      <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif" className="hidden"
+                      <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif,image/jpeg" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) addEmoji(f); }} />
                       <Button size="sm" variant="outline" onClick={() => emojiFileRef.current?.click()} disabled={busy} className="rounded-full w-full">
-                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 2 Mo)
+                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 5 Mo)
                       </Button>
                     </div>
                   )}
