@@ -100,6 +100,24 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     setBusy(false);
   };
 
+  const updatePackCover = async (file: File) => {
+    if (!activePackId) return;
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("action", "update_sticker_pack_cover");
+      fd.append("session_token", token());
+      fd.append("pack_id", activePackId);
+      fd.append("cover", file);
+      await callForm(fd);
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Upload impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const createEmojiPack = async () => {
     const name = window.prompt("Nom du pack d'emojis :");
     if (!name) return;
