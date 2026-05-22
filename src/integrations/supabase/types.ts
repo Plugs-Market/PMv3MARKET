@@ -515,6 +515,71 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_emoji_packs: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          position: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          position?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          position?: number
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      custom_emojis: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string
+          pack_id: string
+          position: number
+          shortcode: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url: string
+          pack_id: string
+          position?: number
+          shortcode: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string
+          pack_id?: string
+          position?: number
+          shortcode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_emojis_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "custom_emoji_packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       eth_invoices: {
         Row: {
           amount_eur: number
@@ -1635,6 +1700,74 @@ export type Database = {
           url?: string
         }
         Relationships: []
+      }
+      sticker_packs: {
+        Row: {
+          cover_url: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          position: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          cover_url?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          position?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          cover_url?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          position?: number
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      stickers: {
+        Row: {
+          created_at: string
+          emoji: string | null
+          id: string
+          image_url: string
+          pack_id: string
+          position: number
+        }
+        Insert: {
+          created_at?: string
+          emoji?: string | null
+          id?: string
+          image_url: string
+          pack_id: string
+          position?: number
+        }
+        Update: {
+          created_at?: string
+          emoji?: string | null
+          id?: string
+          image_url?: string
+          pack_id?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stickers_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "sticker_packs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stock_movements: {
         Row: {
