@@ -232,7 +232,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
                         onChange={(e) => addStickers(e.target.files)} />
                       <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={busy} className="rounded-full w-full">
                         {busy ? <Loader2 size={14} className="animate-spin mr-1" /> : <Upload size={14} className="mr-1" />}
-                        Ajouter des stickers (PNG/WEBP/GIF/JPG, max 5 Mo)
+                        Ajouter des stickers (PNG/WEBP/GIF/JPG)
                       </Button>
                     </div>
                   )}
@@ -300,7 +300,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
                       <input ref={emojiFileRef} type="file" accept="image/png,image/webp,image/gif,image/jpeg" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) addEmoji(f); }} />
                       <Button size="sm" variant="outline" onClick={() => emojiFileRef.current?.click()} disabled={busy} className="rounded-full w-full">
-                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji (max 5 Mo)
+                        <ImageIcon size={14} className="mr-1" /> Ajouter un emoji
                       </Button>
                     </div>
                   )}
