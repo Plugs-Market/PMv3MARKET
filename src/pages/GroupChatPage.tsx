@@ -1082,30 +1082,45 @@ const GroupChatPage = () => {
               </Button>
             </div>
           ) : (
-            <div className="flex w-full max-w-2xl min-w-0 items-end gap-2 mx-auto overflow-hidden">
-              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
-              <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
-                onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
-                <ImagePlus size={20} />
-              </Button>
-              <div className="flex-1 min-w-0 relative">
-                <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
-                  placeholder="Message chiffré..." maxLength={2000} rows={1}
-                  className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
-                  style={{ minHeight: 42 }}
-                  onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+            <div className="relative w-full max-w-2xl mx-auto">
+              <ChatComposerPicker
+                open={pickerOpen}
+                onClose={() => setPickerOpen(false)}
+                onPickEmoji={(c) => setInput((v) => (v + c).slice(0, 2000))}
+                onPickCustomEmoji={(e) => setInput((v) => (v + `:${e.shortcode}:`).slice(0, 2000))}
+                onPickSticker={(s) => handleSendMedia("sticker", s.image_url)}
+                onPickGif={(g) => handleSendMedia("gif", g.url)}
+              />
+              <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
+                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
+                <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
+                  onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
+                  <ImagePlus size={20} />
+                </Button>
+                <Button variant="ghost" size="icon" className={`shrink-0 rounded-full h-[42px] w-[42px] ${pickerOpen ? "text-primary" : ""}`}
+                  onClick={() => setPickerOpen((v) => !v)} disabled={uploadingImage}>
+                  <Smile size={20} />
+                </Button>
+                <div className="flex-1 min-w-0 relative">
+                  <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
+                    onFocus={() => setPickerOpen(false)}
+                    placeholder="Message chiffré..." maxLength={2000} rows={1}
+                    className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
+                    style={{ minHeight: 42 }}
+                    onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+                </div>
+                {input.trim() || imageFile ? (
+                  <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
+                    disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
+                    {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={startRecording}
+                    disabled={uploadingImage}>
+                    <Mic size={20} />
+                  </Button>
+                )}
               </div>
-              {input.trim() || imageFile ? (
-                <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
-                  disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
-                  {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                </Button>
-              ) : (
-                <Button variant="ghost" size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={startRecording}
-                  disabled={uploadingImage}>
-                  <Mic size={20} />
-                </Button>
-              )}
             </div>
           )
         ) : (
