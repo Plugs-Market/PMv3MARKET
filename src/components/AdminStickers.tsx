@@ -26,6 +26,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const updateCoverInputRef = useRef<HTMLInputElement>(null);
   const emojiFileRef = useRef<HTMLInputElement>(null);
 
   const token = () => localStorage.getItem("plugs_market_token") || "";
@@ -98,6 +99,24 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     await supabase.functions.invoke("admin-stickers", { body: { action: "delete_sticker", sticker_id: id, session_token: token() } });
     await load();
     setBusy(false);
+  };
+
+  const updatePackCover = async (file: File) => {
+    if (!activePackId) return;
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("action", "update_sticker_pack_cover");
+      fd.append("session_token", token());
+      fd.append("pack_id", activePackId);
+      fd.append("cover", file);
+      await callForm(fd);
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Upload impossible");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const createEmojiPack = async () => {
@@ -217,12 +236,28 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
               {activePackId && (
                 <div className="bg-card/60 border border-border/40 rounded-xl p-3 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold">{packs.find((p) => p.id === activePackId)?.name}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {packs.find((p) => p.id === activePackId)?.cover_url ? (
+                        <img src={packs.find((p) => p.id === activePackId)!.cover_url!} alt="" className="w-8 h-8 rounded-lg object-cover border border-border/40" />
+                      ) : (
+                        <div className="w-8 h-8 rounded-lg bg-background/60 border border-dashed border-border/40 flex items-center justify-center">
+                          <ImageIcon size={14} className="text-muted-foreground" />
+                        </div>
+                      )}
+                      <p className="text-sm font-semibold truncate">{packs.find((p) => p.id === activePackId)?.name}</p>
+                    </div>
                     {!readOnly && (
-                      <Button size="sm" variant="destructive" onClick={() => deleteStickerPack(activePackId)} disabled={busy} className="rounded-full">
-                        <Trash2 size={12} className="mr-1" /> Supprimer pack
-                      </Button>
+                      <div className="flex gap-1.5 shrink-0">
+                        <input ref={updateCoverInputRef} type="file" accept="image/png,image/webp,image/gif,image/jpeg" className="hidden"
+                          onChange={(e) => { const f = e.target.files?.[0]; if (f) updatePackCover(f); e.currentTarget.value = ""; }} />
+                        <Button size="sm" variant="outline" onClick={() => updateCoverInputRef.current?.click()} disabled={busy} className="rounded-full">
+                          <ImageIcon size={12} className="mr-1" /> Icône
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => deleteStickerPack(activePackId)} disabled={busy} className="rounded-full">
+                          <Trash2 size={12} />
+                        </Button>
+                      </div>
                     )}
                   </div>
 
