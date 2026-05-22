@@ -27,6 +27,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   chat: { label: "Tchat", icon: MessageCircle },
   changelogs: { label: "Changelogs", icon: ScrollText },
   casino: { label: "Casino", icon: Dices },
+  stickers: { label: "Stickers", icon: Sticker },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
