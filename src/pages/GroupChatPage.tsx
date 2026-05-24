@@ -1648,6 +1648,23 @@ const GroupChatPage = () => {
         )}
       </div>
 
+      {/* Floating mentions bubble (Telegram-style) */}
+      {unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
+        <button
+          type="button"
+          onClick={jumpToNextMention}
+          aria-label={`${unseenMentions.length} mention${unseenMentions.length > 1 ? "s" : ""} non lue${unseenMentions.length > 1 ? "s" : ""}`}
+          className="fixed right-3 z-[9998] h-12 w-12 rounded-full bg-card/95 backdrop-blur-xl border border-accent/60 shadow-[0_0_20px_-4px_hsl(var(--accent))] flex items-center justify-center text-accent hover:scale-105 active:scale-95 transition-transform"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
+        >
+          <AtSign size={22} />
+          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-accent text-accent-foreground text-[11px] font-bold flex items-center justify-center ring-2 ring-background">
+            {unseenMentions.length > 99 ? "99+" : unseenMentions.length}
+          </span>
+        </button>,
+        document.body
+      )}
+
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
       {mentionState && mentionSuggestions.length > 0 && typeof document !== "undefined" && createPortal(
         <div
