@@ -21,6 +21,7 @@ interface ChatMessage {
   reply_to_username?: string | null;
   reply_to_content?: string | null;
   avatar_url?: string | null;
+  media_group_id?: string | null;
 }
 
 const CACHE_KEY = "site_settings_cache";
@@ -164,10 +165,11 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
   const [siteIcon, setSiteIcon] = useState<string | null>(() => {
@@ -683,19 +685,33 @@ const GroupChatPage = () => {
   };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowed.includes(file.type)) { alert("Format non supporté. Utilisez JPG, PNG, WebP ou GIF."); return; }
-    if (file.size > 5 * 1024 * 1024) { alert("Image trop volumineuse (max 5 Mo)."); return; }
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onload = (ev) => setImagePreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    const remaining = 9 - imageFiles.length;
+    if (remaining <= 0) { alert("Maximum 9 images par envoi."); e.target.value = ""; return; }
+    const toAdd: { file: File; preview: string }[] = [];
+    for (const file of files.slice(0, remaining)) {
+      if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
+      if (file.size > 5 * 1024 * 1024) { alert(`Image trop volumineuse (max 5 Mo): ${file.name}`); continue; }
+      toAdd.push({ file, preview: URL.createObjectURL(file) });
+    }
+    if (toAdd.length > 0) setImageFiles((prev) => [...prev, ...toAdd]);
+    if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
     e.target.value = "";
   };
 
-  const clearImage = () => { setImageFile(null); setImagePreview(null); };
+  const removeImageAt = (idx: number) => {
+    setImageFiles((prev) => {
+      const item = prev[idx];
+      if (item) URL.revokeObjectURL(item.preview);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const clearImage = () => {
+    setImageFiles((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
+  };
 
   const appendAuthForm = (fd: FormData) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -704,20 +720,29 @@ const GroupChatPage = () => {
   };
 
   const handleSendImage = async () => {
-    if (!canChat || !imageFile || uploadingImage) return;
+    if (!canChat || imageFiles.length === 0 || uploadingImage) return;
     setUploadingImage(true);
 
     const formData = new FormData();
     appendAuthForm(formData);
-    formData.append("image", imageFile);
+    imageFiles.forEach((item, idx) => formData.append(`image${idx}`, item.file));
 
-    const optimistic: ChatMessage = {
-      id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
-      content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
+    const tempGroupId = imageFiles.length > 1 ? `temp-grp-${Date.now()}` : null;
+    const baseTs = Date.now();
+    const optimistic: ChatMessage[] = imageFiles.map((item, idx) => ({
+      id: `temp-img-${baseTs}-${idx}`,
+      user_id: myClientId || "",
+      username: myDisplayName,
+      content: item.preview,
+      message_type: "image",
+      created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
-    };
-    setMessages((prev) => [...prev, optimistic]);
-    clearImage();
+      media_group_id: tempGroupId,
+    }));
+    const optimisticIds = new Set(optimistic.map((o) => o.id));
+    setMessages((prev) => [...prev, ...optimistic]);
+    const previewsToRevoke = imageFiles.map((p) => p.preview);
+    setImageFiles([]);
     scrollToBottom();
 
     try {
@@ -728,16 +753,20 @@ const GroupChatPage = () => {
         body: formData,
       });
       const data = await res.json();
-      if (data?.success) {
-        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
+      if (data?.success && Array.isArray(data.messages)) {
+        const enriched: ChatMessage[] = data.messages.map((m: any) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
+        setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
       } else {
-        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+        setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
       }
     } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
+    } finally {
+      previewsToRevoke.forEach((u) => URL.revokeObjectURL(u));
+      setUploadingImage(false);
     }
-    setUploadingImage(false);
   };
+
 
   const startRecording = async () => {
     try {
@@ -853,7 +882,7 @@ const GroupChatPage = () => {
 
   const handleSend = async () => {
     if (!canChat) { setShowAuth(true); return; }
-    if (imageFile) { await handleSendImage(); return; }
+    if (imageFiles.length > 0) { await handleSendImage(); return; }
     const text = input.trim();
     if (!text || sending) return;
 
@@ -1004,9 +1033,26 @@ const GroupChatPage = () => {
                   </span>
                 </div>
                 {group.messages.map((msg, i) => {
-                  const isMe = myClientId != null && msg.user_id === myClientId;
+                  // Regroupement des messages images partageant un media_group_id
                   const prevMsg = i > 0 ? group.messages[i - 1] : null;
-                  const nextMsg = i < group.messages.length - 1 ? group.messages[i + 1] : null;
+                  if (msg.media_group_id && prevMsg && prevMsg.media_group_id === msg.media_group_id) {
+                    return null; // déjà rendu dans le premier message du groupe
+                  }
+                  let mediaGroup: ChatMessage[] | null = null;
+                  let lastIndexInGroup = i;
+                  if (msg.media_group_id && msg.message_type === "image") {
+                    mediaGroup = [msg];
+                    for (let j = i + 1; j < group.messages.length; j++) {
+                      const next = group.messages[j];
+                      if (next.media_group_id === msg.media_group_id && next.message_type === "image") {
+                        mediaGroup.push(next);
+                        lastIndexInGroup = j;
+                      } else break;
+                    }
+                    if (mediaGroup.length < 2) mediaGroup = null;
+                  }
+                  const isMe = myClientId != null && msg.user_id === myClientId;
+                  const nextMsg = lastIndexInGroup < group.messages.length - 1 ? group.messages[lastIndexInGroup + 1] : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
                   const shownName = displayUsername(msg.username);
@@ -1075,6 +1121,20 @@ const GroupChatPage = () => {
                             ? safeHttpUrl(msg.content)
                             : null;
                           if (msg.message_type === "image") {
+                            if (mediaGroup) {
+                              const urls = mediaGroup.map((mm) => safeHttpUrl(mm.content)).filter((u): u is string => !!u);
+                              const cols = urls.length === 2 || urls.length === 4 ? 2 : 3;
+                              return (
+                                <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
+                                  {urls.map((u, idx) => (
+                                    <button key={idx} type="button" onClick={() => setLightboxUrl(u)}
+                                      className="aspect-square overflow-hidden rounded-md bg-card/60">
+                                      <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                                    </button>
+                                  ))}
+                                </div>
+                              );
+                            }
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
                             return (
                               <img src={mediaSafe} alt="Image partagée"
@@ -1227,15 +1287,24 @@ const GroupChatPage = () => {
         </div>
       )}
 
-      {/* Image preview */}
-      {imagePreview && (
+      {/* Image previews (multi) */}
+      {imageFiles.length > 0 && (
         <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
-          <div className="relative inline-block">
-            <img src={imagePreview} alt="Aperçu" className="h-20 rounded-lg object-cover" />
-            <button onClick={clearImage}
-              className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
-              <X size={12} />
-            </button>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {imageFiles.map((item, idx) => (
+              <div key={idx} className="relative shrink-0">
+                <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                <button
+                  type="button"
+                  onClick={() => removeImageAt(idx)}
+                  className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                  aria-label="Retirer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            <span className="text-[11px] text-muted-foreground shrink-0 px-1">{imageFiles.length}/9</span>
           </div>
         </div>
       )}
@@ -1296,7 +1365,7 @@ const GroupChatPage = () => {
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
               <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
-                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
+                <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
                   onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
                   <ImagePlus size={20} />
@@ -1313,9 +1382,9 @@ const GroupChatPage = () => {
                     style={{ minHeight: 42 }}
                     onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
                 </div>
-                {input.trim() || imageFile ? (
+                {input.trim() || imageFiles.length > 0 ? (
                   <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
-                    disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
+                    disabled={(!input.trim() && imageFiles.length === 0) || sending || uploadingImage}>
                     {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                   </Button>
                 ) : (

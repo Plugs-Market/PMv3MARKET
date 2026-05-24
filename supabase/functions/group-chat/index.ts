@@ -381,35 +381,59 @@ Deno.serve(async (req) => {
         }, 200, cors);
       }
 
-      /* ── Image upload ── */
-      const file = imageFile;
+      /* ── Image upload (1 à 9 fichiers) ── */
+      // Collecte: image (legacy single) + image0..image8 (multi)
+      const imageFiles: File[] = [];
+      if (imageFile && imageFile instanceof File) imageFiles.push(imageFile);
+      for (let i = 0; i < 9; i++) {
+        const f = formData.get(`image${i}`);
+        if (f && f instanceof File) imageFiles.push(f);
+      }
+      if (imageFiles.length === 0) return json({ success: false, error: "Image requise" }, 400, cors);
+      if (imageFiles.length > 9) return json({ success: false, error: "Maximum 9 images par envoi" }, 400, cors);
+
       const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
       if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
 
-      if (!file || !(file instanceof File)) return json({ success: false, error: "Image requise" }, 400, cors);
-      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400, cors);
-      if (file.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400, cors);
+      for (const f of imageFiles) {
+        if (!ALLOWED_IMAGE_TYPES.includes(f.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400, cors);
+        if (f.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400, cors);
+      }
 
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
-      const path = `${folderId}/${safeName}`;
+      const groupId = imageFiles.length > 1 ? crypto.randomUUID() : null;
+      const sentMessages: any[] = [];
+      const clientId = authorClientId(author);
 
-      const arrayBuffer = await file.arrayBuffer();
-      const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: file.type, upsert: false });
-      if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500, cors);
+      for (const f of imageFiles) {
+        const ext = f.name.split(".").pop()?.toLowerCase() || "jpg";
+        const safeName = `${crypto.randomUUID()}.${ext.replace(/[^a-z0-9]/g, "")}`;
+        const path = `${folderId}/${safeName}`;
+        const arrayBuffer = await f.arrayBuffer();
+        const { error: uploadError } = await supabase.storage.from("chat-images").upload(path, arrayBuffer, { contentType: f.type, upsert: false });
+        if (uploadError) return json({ success: false, error: "Erreur d'upload" }, 500, cors);
+        const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
+        const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
+        const insertRow: Record<string, unknown> = {
+          ...insertBase,
+          encrypted_username: encUsername,
+          encrypted_content: encContent,
+          message_type: "image",
+        };
+        if (groupId) insertRow.media_group_id = groupId;
+        const { data: msg, error } = await supabase.from("group_messages").insert(insertRow).select().single();
+        if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
+        sentMessages.push({
+          id: msg.id, user_id: clientId, username: author.displayName,
+          content: urlData.publicUrl, message_type: "image", created_at: msg.created_at,
+          media_group_id: groupId,
+        });
+      }
 
-      const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path);
-      const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
-
-      const { data: msg, error } = await supabase.from("group_messages").insert({
-        ...insertBase, encrypted_username: encUsername, encrypted_content: encContent, message_type: "image",
-      }).select().single();
-
-      if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
-
+      // Compat: si un seul fichier, on renvoie aussi `message`
       return json({
         success: true,
-        message: { id: msg.id, user_id: authorClientId(author), username: author.displayName, content: urlData.publicUrl, message_type: "image", created_at: msg.created_at },
+        message: sentMessages[0],
+        messages: sentMessages,
       }, 200, cors);
     }
 
@@ -440,7 +464,7 @@ Deno.serve(async (req) => {
 
       let msgQuery = supabase
         .from("group_messages")
-        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
+        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content, media_group_id")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
@@ -460,6 +484,7 @@ Deno.serve(async (req) => {
           username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content),
           message_type: m.message_type, created_at: m.created_at,
+          media_group_id: m.media_group_id || null,
           reply_to_id: m.reply_to_id || null,
           reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
           reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
