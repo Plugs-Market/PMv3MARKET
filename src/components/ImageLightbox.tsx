@@ -119,17 +119,29 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
           style={{ transform: `translateX(calc(${-index * 100}% + ${dragX}px))` }}
           onTransitionEnd={() => setAnimating(false)}
         >
-          {list.map((url, i) => (
-            <div key={i} className="shrink-0 w-full h-full flex items-center justify-center px-3">
-              <img
-                src={url}
-                alt={`Média ${i + 1}`}
-                className="max-w-[94vw] max-h-[85vh] rounded-xl object-contain border border-border shadow-lg select-none"
-                draggable={false}
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          ))}
+          {list.map((url, i) => {
+            const isVideo = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+            return (
+              <div key={i} className="shrink-0 w-full h-full flex items-center justify-center px-3">
+                {isVideo ? (
+                  <video
+                    src={url}
+                    controls
+                    playsInline
+                    className="max-w-[94vw] max-h-[85vh] rounded-xl object-contain border border-border shadow-lg select-none bg-black"
+                  />
+                ) : (
+                  <img
+                    src={url}
+                    alt={`Média ${i + 1}`}
+                    className="max-w-[94vw] max-h-[85vh] rounded-xl object-contain border border-border shadow-lg select-none"
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
