@@ -161,9 +161,10 @@ const GroupChatPage = () => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
-  const [siteIcon] = useState<string | null>(() => {
+  const [siteIcon, setSiteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
   });
+
 
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
