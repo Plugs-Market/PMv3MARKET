@@ -838,12 +838,14 @@ Deno.serve(async (req) => {
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { data: existing, error: readError } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      const { data: existing, error: readError } = await supabase.from("group_messages").select("id, encrypted_content, message_type").eq("id", messageId).maybeSingle();
       if (readError) {
         console.error("delete_message read failed", { messageId, error: readError.message });
         return json({ success: false, error: "Erreur de vérification du message" }, 500, cors);
       }
       if (!existing) return json({ success: true, already_deleted: true }, 200, cors);
+
+      await deleteMessageStorage(supabase, existing.message_type, existing.encrypted_content);
 
       const { data: deleted, error } = await supabase.from("group_messages").delete().eq("id", messageId).select("id").maybeSingle();
       if (error || !deleted) {
