@@ -185,6 +185,9 @@ const GroupChatPage = () => {
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [emojiMap, setEmojiMap] = useState<Record<string, string>>({});
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [mentionState, setMentionState] = useState<{ query: string; start: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
