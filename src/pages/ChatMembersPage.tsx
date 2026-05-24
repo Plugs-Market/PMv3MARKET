@@ -52,6 +52,33 @@ const ChatMembersPage = () => {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [preview, setPreview] = useState<MediaItem | null>(null);
+  const [mediaMenu, setMediaMenu] = useState<{ item: MediaItem; x: number; y: number } | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFired = useRef(false);
+
+  const startLongPress = (item: MediaItem, x: number, y: number) => {
+    longPressFired.current = false;
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = setTimeout(() => {
+      longPressFired.current = true;
+      if (navigator.vibrate) navigator.vibrate(30);
+      setMediaMenu({ item, x, y });
+    }, 500);
+  };
+  const cancelLongPress = () => {
+    if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+  };
+
+  useEffect(() => {
+    if (!mediaMenu) return;
+    const close = () => setMediaMenu(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [mediaMenu]);
 
   const buildAuth = useCallback(async () => {
     await loadTelegramScript();
