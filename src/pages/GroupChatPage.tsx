@@ -1056,7 +1056,7 @@ const GroupChatPage = () => {
                             return voiceSafe ? <VoicePlayer src={voiceSafe} isMe={isMe} /> : <p className="text-xs text-muted-foreground italic">Audio invalide</p>;
                           }
                           return (
-                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
+                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content, isMe)}</p>
                           );
                         })()}
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
