@@ -114,9 +114,10 @@ const ChatMembersPage = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-foreground truncate">
-                          @{m.username}
+                          {m.username}
                           {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
                         </p>
+
                         {m.source === "telegram" && (
                           <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
                         )}
