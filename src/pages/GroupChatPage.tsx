@@ -501,25 +501,10 @@ const GroupChatPage = () => {
     }
   }, [authPayload, mergeFreshMessages]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel("group-chat-realtime")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "group_messages" },
-        () => { fetchLatestMessages(); }
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "group_messages" },
-        (payload) => {
-          setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
-        }
-      )
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [fetchLatestMessages]);
+  // Realtime postgres_changes désactivé pour raison de sécurité :
+  // la table group_messages n'est plus publiée dans supabase_realtime afin
+  // d'empêcher tout client (clé anon publique) de s'abonner et lire les
+  // messages en direct. Le polling 5s + refresh sur focus prend le relais.
 
   useEffect(() => {
     if (!canChat || userBanned) return;
