@@ -109,6 +109,29 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
   );
 };
 
+// Whitelist URL helper: returns the URL only if it uses a safe scheme.
+// Prevents javascript:, data:, vbscript: and other XSS-prone schemes
+// from ending up in href or src attributes.
+const safeHttpUrl = (raw: unknown): string | null => {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Allow only http(s); reject schemes like javascript:, data:, blob:, file:, vbscript:
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+};
+
+// Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
+const MAX_RENDER_LEN = 8000;
+
+
+
 const Spoiler = ({ children }: { children: React.ReactNode }) => {
   const [revealed, setRevealed] = useState(false);
   return (
@@ -199,14 +222,16 @@ const GroupChatPage = () => {
 
   const renderMessageContent = useCallback((text: string) => {
     if (!text) return text;
+    // Cap input to avoid ReDoS / huge render trees from malicious or buggy clients.
+    const safe = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
 
     const renderEmojis = (raw: string, prefix: string): React.ReactNode[] => {
       const parts = raw.split(/(:[a-zA-Z0-9_+-]+:)/g);
       return parts.filter(Boolean).map((ep, i) => {
         const m = ep.match(/^:([a-zA-Z0-9_+-]+):$/);
         if (m) {
-          const url = emojiMap[m[1].toLowerCase()];
-          if (url) return <img key={`${prefix}-e-${i}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />;
+          const url = safeHttpUrl(emojiMap[m[1].toLowerCase()]);
+          if (url) return <img key={`${prefix}-e-${i}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" referrerPolicy="no-referrer" />;
         }
         return <span key={`${prefix}-t-${i}`}>{ep}</span>;
       });
@@ -231,18 +256,28 @@ const GroupChatPage = () => {
       return out;
     };
 
-    const urlRegex = /(https?:\/\/\S+)/g;
-    const parts = text.split(urlRegex);
+    const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+    const parts = safe.split(urlRegex);
     const nodes: React.ReactNode[] = [];
     let idx = 0;
     for (const part of parts) {
       if (!part) continue;
-      if (/^https?:\/\/\S+/.test(part)) {
-        nodes.push(
-          <a key={`u-${idx++}`} href={part} target="_blank" rel="noopener noreferrer" className="underline break-all text-primary hover:opacity-80">
-            {part}
-          </a>
-        );
+      if (/^https?:\/\//i.test(part)) {
+        // Strip common trailing punctuation that shouldn't be part of the link
+        const trailMatch = part.match(/[).,!?;:]+$/);
+        const trail = trailMatch ? trailMatch[0] : "";
+        const urlPart = trail ? part.slice(0, -trail.length) : part;
+        const validated = safeHttpUrl(urlPart);
+        if (validated) {
+          nodes.push(
+            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline break-all text-primary hover:opacity-80">
+              {urlPart}
+            </a>
+          );
+          if (trail) nodes.push(<span key={`tr-${idx++}`}>{trail}</span>);
+        } else {
+          nodes.push(<span key={`bad-${idx++}`}>{part}</span>);
+        }
       } else {
         nodes.push(...parseFormatting(part, `p-${idx++}`));
       }
@@ -946,21 +981,25 @@ const GroupChatPage = () => {
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
                       {showAvatar ? (
-                        msg.avatar_url ? (
-                          <img
-                            src={msg.avatar_url}
-                            alt={msg.username}
-                            className="w-full h-full rounded-full object-cover border border-border/40"
-                            loading="lazy"
-                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                          />
-                        ) : (
-                          <div className={`w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border ${
-                            isMe ? "bg-primary/30 text-primary-foreground border-primary/40" : "bg-primary/20 text-primary border-primary/30"
-                          }`}>
-                            {initial}
-                          </div>
-                        )
+                        (() => {
+                          const avatarSafe = safeHttpUrl(msg.avatar_url);
+                          return avatarSafe ? (
+                            <img
+                              src={avatarSafe}
+                              alt={msg.username}
+                              className="w-full h-full rounded-full object-cover border border-border/40"
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                            />
+                          ) : (
+                            <div className={`w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border ${
+                              isMe ? "bg-primary/30 text-primary-foreground border-primary/40" : "bg-primary/20 text-primary border-primary/30"
+                            }`}>
+                              {initial}
+                            </div>
+                          );
+                        })()
                       ) : null}
                     </div>
                   );
@@ -997,25 +1036,44 @@ const GroupChatPage = () => {
                             <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{/^https?:\/\//i.test(msg.reply_to_content || "") ? "📎 Fichier" : msg.reply_to_content}</p>
                           </div>
                         )}
-                        {msg.message_type === "image" ? (
-                          <img src={msg.content} alt="Image partagée"
-                            className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
-                            onClick={() => setLightboxUrl(msg.content)} />
-                        ) : msg.message_type === "sticker" ? (
-                          <img src={msg.content} alt="Sticker" loading="lazy"
-                            className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
-                        ) : msg.message_type === "gif" ? (
-                          <img src={msg.content} alt="GIF" loading="lazy"
-                            className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
-                            onClick={() => setLightboxUrl(msg.content)} />
-                        ) : msg.message_type === "voice" ? (
-                          <VoicePlayer src={msg.content} isMe={isMe} />
-                        ) : (
-                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
-                        )}
+                        {(() => {
+                          const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
+                            ? safeHttpUrl(msg.content)
+                            : null;
+                          if (msg.message_type === "image") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="Image partagée"
+                                className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy" referrerPolicy="no-referrer"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onClick={() => setLightboxUrl(mediaSafe)} />
+                            );
+                          }
+                          if (msg.message_type === "sticker") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Sticker invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
+                                className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
+                            );
+                          }
+                          if (msg.message_type === "gif") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">GIF invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
+                                className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onClick={() => setLightboxUrl(mediaSafe)} />
+                            );
+                          }
+                          if (msg.message_type === "voice") {
+                            const voiceSafe = safeHttpUrl(msg.content);
+                            return voiceSafe ? <VoicePlayer src={voiceSafe} isMe={isMe} /> : <p className="text-xs text-muted-foreground italic">Audio invalide</p>;
+                          }
+                          return (
+                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
+                          );
+                        })()}
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
                         </p>
