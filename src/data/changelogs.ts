@@ -19,6 +19,50 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.71.0",
+    date: "2026-05-24",
+    title: "Tchat groupe : linkification URLs, formatage texte Markdown-like et audit sécurité XSS",
+    changes: [
+      "━━━━━━━━━━ 🔗 LINKIFICATION AUTOMATIQUE DES URLs ━━━━━━━━━━",
+      "🔗 [GroupChatPage.tsx] Détection automatique de toute URL http(s) dans le contenu texte des messages via regex `/(https?:\\/\\/[^\\s<>\"']+)/gi`",
+      "🔗 Rendu en `<a>` avec `target=\"_blank\"`, `rel=\"noopener noreferrer nofollow ugc\"` — empêche le tabnabbing et signale le contenu UGC aux moteurs de recherche",
+      "🔗 Ponctuation finale (`. , ; : ! ?`) sortie du lien cliquable pour éviter les URLs cassées du type `https://x.com).`",
+      "🔗 Classe CSS `underline break-all text-primary hover:opacity-80` pour un rendu lisible et responsive sur mobile",
+
+      "━━━━━━━━━━ ✍️ FORMATAGE TEXTE (style Telegram) ━━━━━━━━━━",
+      "✍️ [GroupChatPage.tsx] Support de `**gras**` → rendu `<strong>` avec `font-bold`",
+      "✍️ Support de `__italique__` → rendu `<em>` avec `italic`",
+      "✍️ Support de `~~barré~~` → rendu `<s>` avec `line-through`",
+      "✍️ Support de `||spoiler||` → composant `<Spoiler>` avec blur + opacité réduite ; clic pour révéler le texte",
+      "✍️ Support de `` `code` `` → rendu `<code>` avec `bg-muted px-1.5 py-0.5 rounded text-xs font-mono`",
+      "✍️ Parsing séquentiel : les URLs restent prioritaires, le formatage s'applique ensuite sur les segments texte restants",
+      "✍️ Les emojis (natifs et custom) sont toujours rendus inline dans les parties texte via la map existante",
+
+      "━━━━━━━━━━ 🛡️ SÉCURITÉ XSS — Audit & renforcement ━━━━━━━━━━",
+      "🛡️ Helper `safeHttpUrl()` ajouté : whitelist stricte des schémas — seuls `http:` et `https:` sont acceptés ; rejet immédiat de `javascript:`, `data:`, `vbscript:`, `blob:`, `file:`",
+      "🛡️ Tous les attributs `href` des liens sont validés par `safeHttpUrl()` avant rendu — lien invalide rendu comme texte brut non cliquable",
+      "🛡️ Tous les attributs `src` des images (avatar, image, sticker, GIF, emoji custom) sont validés par `safeHttpUrl()` — fallback « Image invalide » si URL non conforme",
+      "🛡️ `referrerPolicy=\"no-referrer\"` ajouté sur toutes les balises `<img>` du tchat pour empêcher le leak de l'URL de session vers des CDNs externes",
+      "🛡️ `rel` des liens enrichi de `nofollow ugc` en plus de `noopener noreferrer`",
+      "🛡️ Cap anti-ReDoS / DoS : `MAX_RENDER_LEN = 8000` — tout message dépassant cette limite est tronqué avant parsing regex (formatage + URLs), évitant tout backtracking catastrophique sur input malicieux",
+      "🛡️ Regex URL durcie : `[^\\s<>\"']+` au lieu de `\\S+` — refuse les caractères `<`, `>`, `\"`, `'` dans l'URL (défense en profondeur contre injection d'attributs)",
+      "🛡️ Voice messages (`<audio>`) : attribut `src` également validé par `safeHttpUrl()`",
+      "🛡️ Vérification de l'absence totale de `dangerouslySetInnerHTML` et `innerHTML` dans le code du tchat — le rendu reste 100 % React typé (éléments JSX purs)",
+      "🛡️ Reply preview (`reply_to_content`) affiché comme texte brut sans interprétation HTML — impossible d'injecter du markup via une réponse à un message",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichier unique à copier : `src/pages/GroupChatPage.tsx`",
+      "📋 Aucune migration DB requise",
+      "📋 Aucune edge function à redéployer",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.70.0",
     date: "2026-05-22",
     title: "Tchat groupe : stickers packs, picker emojis/GIFs, performance & fiabilité",
