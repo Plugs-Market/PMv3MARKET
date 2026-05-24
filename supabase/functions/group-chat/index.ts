@@ -475,6 +475,89 @@ Deno.serve(async (req) => {
       return json({ success: true, messages: enriched.reverse() }, 200, cors);
     }
 
+    /* ── get_members: liste des membres ayant discuté ── */
+    if (action === "get_members") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      checkRateLimit(supabase, authorRateKey(author, "chat_members"), 30, 1).catch(() => {});
+
+      const { data: rows, error } = await supabase
+        .from("group_messages")
+        .select("user_id, telegram_chat_id, encrypted_username, created_at")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
+
+      type MemberAgg = {
+        key: string;
+        app_user_id: string | null;
+        telegram_chat_id: number | null;
+        encrypted_username: string;
+        last_seen_at: string;
+        message_count: number;
+      };
+      const map = new Map<string, MemberAgg>();
+      for (const m of rows || []) {
+        const appId: string | null = (m as any).user_id ?? null;
+        const tgId: number | null = (m as any).telegram_chat_id ?? null;
+        const key = appId ? `u:${appId}` : (tgId != null ? `tg:${tgId}` : null);
+        if (!key) continue;
+        const existing = map.get(key);
+        if (existing) {
+          existing.message_count += 1;
+        } else {
+          map.set(key, {
+            key,
+            app_user_id: appId,
+            telegram_chat_id: tgId,
+            encrypted_username: (m as any).encrypted_username,
+            last_seen_at: (m as any).created_at,
+            message_count: 1,
+          });
+        }
+      }
+
+      const members = Array.from(map.values());
+      const appUserIds = members.map((m) => m.app_user_id).filter((v): v is string => !!v);
+      const tgChatIds = members.map((m) => m.telegram_chat_id).filter((v): v is number => v != null);
+
+      const appAvatars = new Map<string, string | null>();
+      if (appUserIds.length > 0) {
+        const { data: appUsers } = await supabase.from("app_users").select("id, avatar_url").in("id", appUserIds);
+        (appUsers || []).forEach((u: any) => appAvatars.set(u.id, u.avatar_url || null));
+      }
+
+      const tgAvatars = new Map<number, string | null>();
+      if (tgChatIds.length > 0) {
+        const { data: tgRows } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, photo_url")
+          .in("chat_id", tgChatIds);
+        (tgRows || []).forEach((r: any) => tgAvatars.set(Number(r.chat_id), r.photo_url || null));
+      }
+
+      const enriched = await Promise.all(members.map(async (m) => {
+        let avatar_url: string | null = null;
+        if (m.app_user_id) avatar_url = appAvatars.get(m.app_user_id) || null;
+        else if (m.telegram_chat_id != null) avatar_url = tgAvatars.get(m.telegram_chat_id) || null;
+        return {
+          id: m.key,
+          username: await decrypt(m.encrypted_username),
+          avatar_url,
+          last_seen_at: m.last_seen_at,
+          message_count: m.message_count,
+          source: m.telegram_chat_id != null ? "telegram" : "app",
+        };
+      }));
+
+      enriched.sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
+      return json({ success: true, members: enriched }, 200, cors);
+    }
+
+
+
 
 
     if (action === "send_message") {
