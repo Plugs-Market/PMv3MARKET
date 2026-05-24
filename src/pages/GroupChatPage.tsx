@@ -685,19 +685,33 @@ const GroupChatPage = () => {
   };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowed.includes(file.type)) { alert("Format non supporté. Utilisez JPG, PNG, WebP ou GIF."); return; }
-    if (file.size > 5 * 1024 * 1024) { alert("Image trop volumineuse (max 5 Mo)."); return; }
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onload = (ev) => setImagePreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    const remaining = 9 - imageFiles.length;
+    if (remaining <= 0) { alert("Maximum 9 images par envoi."); e.target.value = ""; return; }
+    const toAdd: { file: File; preview: string }[] = [];
+    for (const file of files.slice(0, remaining)) {
+      if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
+      if (file.size > 5 * 1024 * 1024) { alert(`Image trop volumineuse (max 5 Mo): ${file.name}`); continue; }
+      toAdd.push({ file, preview: URL.createObjectURL(file) });
+    }
+    if (toAdd.length > 0) setImageFiles((prev) => [...prev, ...toAdd]);
+    if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
     e.target.value = "";
   };
 
-  const clearImage = () => { setImageFile(null); setImagePreview(null); };
+  const removeImageAt = (idx: number) => {
+    setImageFiles((prev) => {
+      const item = prev[idx];
+      if (item) URL.revokeObjectURL(item.preview);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const clearImage = () => {
+    setImageFiles((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
+  };
 
   const appendAuthForm = (fd: FormData) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -706,20 +720,29 @@ const GroupChatPage = () => {
   };
 
   const handleSendImage = async () => {
-    if (!canChat || !imageFile || uploadingImage) return;
+    if (!canChat || imageFiles.length === 0 || uploadingImage) return;
     setUploadingImage(true);
 
     const formData = new FormData();
     appendAuthForm(formData);
-    formData.append("image", imageFile);
+    imageFiles.forEach((item, idx) => formData.append(`image${idx}`, item.file));
 
-    const optimistic: ChatMessage = {
-      id: "temp-img-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
-      content: imagePreview || "", message_type: "image", created_at: new Date().toISOString(),
+    const tempGroupId = imageFiles.length > 1 ? `temp-grp-${Date.now()}` : null;
+    const baseTs = Date.now();
+    const optimistic: ChatMessage[] = imageFiles.map((item, idx) => ({
+      id: `temp-img-${baseTs}-${idx}`,
+      user_id: myClientId || "",
+      username: myDisplayName,
+      content: item.preview,
+      message_type: "image",
+      created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
-    };
-    setMessages((prev) => [...prev, optimistic]);
-    clearImage();
+      media_group_id: tempGroupId,
+    }));
+    const optimisticIds = new Set(optimistic.map((o) => o.id));
+    setMessages((prev) => [...prev, ...optimistic]);
+    const previewsToRevoke = imageFiles.map((p) => p.preview);
+    setImageFiles([]);
     scrollToBottom();
 
     try {
@@ -730,16 +753,20 @@ const GroupChatPage = () => {
         body: formData,
       });
       const data = await res.json();
-      if (data?.success) {
-        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
+      if (data?.success && Array.isArray(data.messages)) {
+        const enriched: ChatMessage[] = data.messages.map((m: any) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
+        setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
       } else {
-        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+        setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
       }
     } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
+    } finally {
+      previewsToRevoke.forEach((u) => URL.revokeObjectURL(u));
+      setUploadingImage(false);
     }
-    setUploadingImage(false);
   };
+
 
   const startRecording = async () => {
     try {
