@@ -1009,12 +1009,14 @@ Deno.serve(async (req) => {
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id, encrypted_content, message_type").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: true }, 200, cors);
       const isOwner = author.kind === "app"
         ? existing.user_id === author.user.id
         : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
       if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
+
+      await deleteMessageStorage(supabase, existing.message_type, existing.encrypted_content);
 
       const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
       if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
