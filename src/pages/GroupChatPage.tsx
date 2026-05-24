@@ -1009,7 +1009,8 @@ const GroupChatPage = () => {
                   const nextMsg = i < group.messages.length - 1 ? group.messages[i + 1] : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
-                  const initial = (msg.username || "?").replace(/^@/, "").trim().charAt(0).toUpperCase() || "?";
+                  const shownName = displayUsername(msg.username);
+                  const initial = shownName.charAt(0).toUpperCase() || "?";
 
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
