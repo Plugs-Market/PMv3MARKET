@@ -464,7 +464,7 @@ Deno.serve(async (req) => {
 
       let msgQuery = supabase
         .from("group_messages")
-        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content")
+        .select("id, user_id, telegram_chat_id, encrypted_username, encrypted_content, message_type, created_at, reply_to_id, reply_to_username, reply_to_content, media_group_id")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
