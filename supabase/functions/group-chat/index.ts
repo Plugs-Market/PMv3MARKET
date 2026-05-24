@@ -539,14 +539,7 @@ Deno.serve(async (req) => {
         (appUsers || []).forEach((u: any) => appAvatars.set(u.id, u.avatar_url || null));
       }
 
-      const tgAvatars = new Map<number, string | null>();
-      if (tgChatIds.length > 0) {
-        const { data: tgRows } = await supabase
-          .from("telegram_interactions")
-          .select("chat_id, photo_url")
-          .in("chat_id", tgChatIds);
-        (tgRows || []).forEach((r: any) => tgAvatars.set(Number(r.chat_id), r.photo_url || null));
-      }
+      const tgAvatars = await loadTgAvatars(supabase, tgChatIds);
 
       const enriched = await Promise.all(members.map(async (m) => {
         let avatar_url: string | null = null;
