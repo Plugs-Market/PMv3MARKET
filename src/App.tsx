@@ -49,6 +49,8 @@ const App = () => (
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/features" element={<FeaturesPage />} />
                 <Route path="/chat" element={<GroupChatPage />} />
+                <Route path="/chat/members" element={<ChatMembersPage />} />
+
                 <Route path="/infos" element={<InfosPage />} />
                 <Route path="/casino" element={<CasinoPage />} />
                 <Route path="*" element={<NotFound />} />
