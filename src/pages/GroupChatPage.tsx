@@ -30,6 +30,7 @@ interface ChatMessage {
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
+const CHAT_MENTIONS_SEEN_KEY = "plugs_market_chat_mentions_seen";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
 const CHAT_POLL_INTERVAL = 5_000;
