@@ -198,6 +198,7 @@ const GroupChatPage = () => {
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const forceInitialBottomRef = useRef(false);
@@ -513,11 +514,13 @@ const GroupChatPage = () => {
 
   const mergeFreshMessages = useCallback((fresh: ChatMessage[], { forceScroll = false }: { forceScroll?: boolean } = {}) => {
     if (!fresh.length) return;
+    const filtered = fresh.filter((m) => !deletedIdsRef.current.has(m.id));
+    if (!filtered.length) return;
     const shouldStickToBottom = forceScroll || isNearBottom();
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
-      for (const msg of fresh) {
+      for (const msg of filtered) {
         if (!byId.has(msg.id)) changed = true;
         byId.set(msg.id, msg);
       }
@@ -585,6 +588,7 @@ const GroupChatPage = () => {
 
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
+    deletedIdsRef.current.add(messageId);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     if (messageId.startsWith("temp-")) return;
     try {
@@ -600,17 +604,20 @@ const GroupChatPage = () => {
     setContextMenu(null);
     const token = localStorage.getItem("plugs_market_token");
     const prevSnapshot = messages;
+    deletedIdsRef.current.add(messageId);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     try {
       const { data, error } = await supabase.functions.invoke("group-chat", {
         body: { action: "delete_message", session_token: token, message_id: messageId },
       });
       if (error || !data?.success) {
+        deletedIdsRef.current.delete(messageId);
         setMessages(prevSnapshot);
         alert(data?.error || "Erreur lors de la suppression du message");
       }
     } catch (e) {
       console.warn("admin delete_message failed", e);
+      deletedIdsRef.current.delete(messageId);
       setMessages(prevSnapshot);
     }
   };
