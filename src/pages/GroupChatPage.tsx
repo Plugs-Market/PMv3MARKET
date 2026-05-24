@@ -109,6 +109,20 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
   );
 };
 
+const Spoiler = ({ children }: { children: React.ReactNode }) => {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <span
+      onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
+      className={`cursor-pointer rounded px-1 transition-all ${revealed ? "" : "bg-foreground/30 text-transparent select-none [filter:blur(4px)]"}`}
+    >
+      {children}
+    </span>
+  );
+};
+
+
+
 const GroupChatPage = () => {
   const { user } = useAuth();
   const { user: tgUser, isTelegram } = useTelegram();
