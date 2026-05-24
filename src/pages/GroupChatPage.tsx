@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign } from "lucide-react";
+import { ArrowLeft, Send, Shield, Users, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -1192,8 +1192,8 @@ const GroupChatPage = () => {
         <div className="flex-1 min-w-0">
           <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <Shield size={10} className="text-green-400" />
-            Chiffrement AES-256-GCM
+            <Users size={10} className="text-primary" />
+            {participants.length} utilisateur{participants.length > 1 ? "s" : ""}
           </p>
         </div>
         <button
