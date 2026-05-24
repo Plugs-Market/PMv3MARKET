@@ -1062,7 +1062,7 @@ const GroupChatPage = () => {
                         }}
                       >
                         {showUsername && (
-                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{msg.username}</p>
+                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
                         )}
                         {msg.reply_to_id && !isMedia && (
                           <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
