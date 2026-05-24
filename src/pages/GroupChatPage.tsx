@@ -588,6 +588,7 @@ const GroupChatPage = () => {
 
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
+    deletedIdsRef.current.add(messageId);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     if (messageId.startsWith("temp-")) return;
     try {
@@ -603,17 +604,20 @@ const GroupChatPage = () => {
     setContextMenu(null);
     const token = localStorage.getItem("plugs_market_token");
     const prevSnapshot = messages;
+    deletedIdsRef.current.add(messageId);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     try {
       const { data, error } = await supabase.functions.invoke("group-chat", {
         body: { action: "delete_message", session_token: token, message_id: messageId },
       });
       if (error || !data?.success) {
+        deletedIdsRef.current.delete(messageId);
         setMessages(prevSnapshot);
         alert(data?.error || "Erreur lors de la suppression du message");
       }
     } catch (e) {
       console.warn("admin delete_message failed", e);
+      deletedIdsRef.current.delete(messageId);
       setMessages(prevSnapshot);
     }
   };
