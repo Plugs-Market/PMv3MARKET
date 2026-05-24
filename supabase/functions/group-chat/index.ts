@@ -484,6 +484,7 @@ Deno.serve(async (req) => {
           username: await decrypt(m.encrypted_username),
           content: await decrypt(m.encrypted_content),
           message_type: m.message_type, created_at: m.created_at,
+          media_group_id: m.media_group_id || null,
           reply_to_id: m.reply_to_id || null,
           reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
           reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
