@@ -22,6 +22,7 @@ interface ChatMessage {
   reply_to_content?: string | null;
   avatar_url?: string | null;
   media_group_id?: string | null;
+  uploading?: boolean;
 }
 
 const CACHE_KEY = "site_settings_cache";
@@ -738,6 +739,7 @@ const GroupChatPage = () => {
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
       media_group_id: tempGroupId,
+      uploading: true,
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
@@ -1122,14 +1124,21 @@ const GroupChatPage = () => {
                             : null;
                           if (msg.message_type === "image") {
                             if (mediaGroup) {
-                              const urls = mediaGroup.map((mm) => safeHttpUrl(mm.content)).filter((u): u is string => !!u);
-                              const cols = urls.length === 2 || urls.length === 4 ? 2 : 3;
+                              const items = mediaGroup
+                                .map((mm) => ({ url: safeHttpUrl(mm.content), uploading: !!mm.uploading }))
+                                .filter((it) => !!it.url) as { url: string; uploading: boolean }[];
+                              const cols = items.length === 2 || items.length === 4 ? 2 : 3;
                               return (
                                 <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
-                                  {urls.map((u, idx) => (
-                                    <button key={idx} type="button" onClick={() => setLightboxUrl(u)}
-                                      className="aspect-square overflow-hidden rounded-md bg-card/60">
-                                      <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                                  {items.map((it, idx) => (
+                                    <button key={idx} type="button" onClick={() => !it.uploading && setLightboxUrl(it.url)}
+                                      className="relative aspect-square overflow-hidden rounded-md bg-card/60">
+                                      <img src={it.url} alt="" loading="lazy" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
+                                      {it.uploading && (
+                                        <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
+                                          <Loader2 size={22} className="animate-spin text-primary" />
+                                        </div>
+                                      )}
                                     </button>
                                   ))}
                                 </div>
@@ -1137,10 +1146,17 @@ const GroupChatPage = () => {
                             }
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
                             return (
-                              <img src={mediaSafe} alt="Image partagée"
-                                className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy" referrerPolicy="no-referrer"
-                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
-                                onClick={() => setLightboxUrl(mediaSafe)} />
+                              <div className="relative inline-block">
+                                <img src={mediaSafe} alt="Image partagée"
+                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" referrerPolicy="no-referrer"
+                                  onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                  onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
+                                {msg.uploading && (
+                                  <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
+                                    <Loader2 size={24} className="animate-spin text-primary" />
+                                  </div>
+                                )}
+                              </div>
                             );
                           }
                           if (msg.message_type === "sticker") {
