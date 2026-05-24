@@ -43,7 +43,7 @@ const ChatMembersPage = () => {
       const initData = getTelegramInitData();
       const body: Record<string, unknown> = { action: "get_members" };
       if (token) body.session_token = token;
-      if (initData) body.telegram_init_data = initData;
+      if (initData) body.tg_init_data = initData;
       try {
         const { data, error } = await supabase.functions.invoke("group-chat", { body });
         if (cancelled) return;
