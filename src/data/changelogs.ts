@@ -30,6 +30,39 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.74.6",
+    date: "2026-05-24",
+    title: "Admin — compression client des images produits & optimisation upload médias",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🗜️ COMPRESSION CLIENT — Upload images produits (Admin) ━━━━━━━━━━",
+      "🗜️ [src/lib/imageCompression.ts] Extension du module avec options personnalisées : maxDim, quality, minSizeBytes",
+      "🗜️ [src/components/AdminProductsSection.tsx] Compression WebP + redimensionnement à 2048 px max (qualité 0.85) avant envoi au storage",
+      "🗜️ Images < 200 Ko conservées telles quelles (pas de re-encodage inutile)",
+      "🗜️ Si le résultat compressé est plus lourd que l'original, l'original est conservé",
+      "🗜️ Réduction typique : photo iPhone 12 Mo → 600 Ko–1.5 Mo (gain de 8-20×)",
+      "🗜️ Limite d'upload existante de 10 Mo inchangée — la compression fait passer les photos largement en dessous",
+
+      "━━━━━━━━━━ 💰 RÉDUCTION COÛTS CLOUD — Pas de limite admin ajoutée ━━━━━━━━━━",
+      "💰 Les vidéos ne sont PAS restreintes pour les admin — aucune limite d'upload supplémentaire",
+      "💰 Seule la compression image réduit la facture Cloud (storage + bandwidth)",
+      "💰 Les admins peuvent continuer d'uploader des vidéos sans restriction de format/durée/résolution",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/lib/imageCompression.ts`, `src/components/AdminProductsSection.tsx`",
+      "📋 Aucune migration DB requise",
+      "📋 Aucune edge function à redéployer",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      modified: [
+        "src/lib/imageCompression.ts",
+        "src/components/AdminProductsSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.74.5",
     date: "2026-05-24",
     title: "Tchat : viewer médias, upload multiple, compression client, upload direct & purge auto",
