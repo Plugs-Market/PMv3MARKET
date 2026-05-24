@@ -428,9 +428,10 @@ const GroupChatPage = () => {
     const el = document.getElementById(`chat-msg-${next.id}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      // Inset highlight (no overflow on small screens)
+      el.classList.add("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
       window.setTimeout(() => {
-        el.classList.remove("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+        el.classList.remove("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
       }, 1800);
     }
     setSeenMentions((prev) => {
@@ -1027,6 +1028,9 @@ const GroupChatPage = () => {
 
     setSending(true);
     setInput("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "42px";
+    }
 
     const optimistic: ChatMessage = {
       id: "temp-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
@@ -1560,7 +1564,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Input bar */}
-      <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
+      <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 pt-4 pb-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
         {!chatEnabled && !userBanned ? (
           <div className="text-center py-2">
             <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
@@ -1598,7 +1602,7 @@ const GroupChatPage = () => {
                 onPickSticker={(s) => handleSendMedia("sticker", s.image_url)}
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
-              <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
+              <div className="flex w-full min-w-0 items-end gap-2 overflow-visible pt-1">
                 <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
                   onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
@@ -1623,9 +1627,9 @@ const GroupChatPage = () => {
                     onKeyDown={handleKeyDown}
                     onFocus={() => setPickerOpen(false)}
                     placeholder="Message chiffré..." maxLength={2000} rows={1}
-                    className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
-                    style={{ minHeight: 42 }}
-                    onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+                    className="w-full max-w-full min-w-0 resize-none overflow-y-auto bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
+                    style={{ minHeight: 42, maxHeight: 130 }}
+                    onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 130) + "px"; }} />
                 </div>
                 {input.trim() || imageFiles.length > 0 ? (
                   <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
