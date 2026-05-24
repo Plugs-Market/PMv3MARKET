@@ -30,10 +30,10 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.72.1",
+    version: "2.72.3",
     date: "2026-05-24",
     title: "Système de synchronisation cross-remix — changelog scopes & REMIX_SYNC.md",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🏷️ CHAMPS SCOPE — Filtrage intelligent des mises à jour ━━━━━━━━━━",
       "🏷️ [src/data/changelogs.ts] Nouveau type `ChangelogScope = 'safe-remix' | 'requires-config' | 'breaking' | 'source-only'`",
