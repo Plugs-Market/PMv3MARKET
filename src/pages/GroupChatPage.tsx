@@ -1197,7 +1197,12 @@ const GroupChatPage = () => {
                               return (
                                 <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
                                   {items.map((it, idx) => (
-                                    <button key={idx} type="button" onClick={() => !it.uploading && setLightboxUrl(it.url)}
+                                    <button key={idx} type="button" onClick={() => {
+                                      if (it.uploading) return;
+                                      setLightboxGroup(items.map((x) => x.url));
+                                      setLightboxIndex(idx);
+                                      setLightboxUrl(it.url);
+                                    }}
                                       className="relative aspect-square overflow-hidden rounded-md bg-card/60">
                                       <img src={it.url} alt="" loading="lazy" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
                                       {it.uploading && (
@@ -1486,7 +1491,7 @@ const GroupChatPage = () => {
       </div>
 
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
-      {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
+      {lightboxUrl && <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />}
     </div>
   );
 };
