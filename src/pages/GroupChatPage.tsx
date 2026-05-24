@@ -601,12 +601,17 @@ const GroupChatPage = () => {
     const token = localStorage.getItem("plugs_market_token");
     const prevSnapshot = messages;
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    const { data, error } = await supabase.functions.invoke("group-chat", {
-      body: { action: "delete_message", session_token: token, message_id: messageId },
-    });
-    if (error || !data?.success) {
+    try {
+      const { data, error } = await supabase.functions.invoke("group-chat", {
+        body: { action: "delete_message", session_token: token, message_id: messageId },
+      });
+      if (error || !data?.success) {
+        setMessages(prevSnapshot);
+        alert(data?.error || "Erreur lors de la suppression du message");
+      }
+    } catch (e) {
+      console.warn("admin delete_message failed", e);
       setMessages(prevSnapshot);
-      alert(data?.error || "Erreur lors de la suppression du message");
     }
   };
 

@@ -986,7 +986,7 @@ Deno.serve(async (req) => {
       if (content.length === 0 || content.length > 2000) return json({ success: false, error: "Message invalide (1-2000 caractères)" }, 400, cors);
 
       const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id, message_type").eq("id", messageId).maybeSingle();
-      if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
+      if (!existing) return json({ success: false, error: "Message introuvable" }, 200, cors);
       const isOwner = author.kind === "app"
         ? existing.user_id === author.user.id
         : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
@@ -1008,7 +1008,7 @@ Deno.serve(async (req) => {
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
       const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id").eq("id", messageId).maybeSingle();
-      if (!existing) return json({ success: false, error: "Message introuvable" }, 404, cors);
+      if (!existing) return json({ success: true }, 200, cors);
       const isOwner = author.kind === "app"
         ? existing.user_id === author.user.id
         : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
