@@ -108,6 +108,30 @@ async function decrypt(encrypted: string): Promise<string> {
   } catch { return "[message chiffré]"; }
 }
 
+/* ── Storage cleanup helper ── */
+async function deleteMessageStorage(
+  supabase: ReturnType<typeof createClient>,
+  messageType: string | null,
+  encryptedContent: string | null,
+): Promise<void> {
+  try {
+    if (!encryptedContent) return;
+    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif") return;
+    const url = await decrypt(encryptedContent);
+    if (!url || url === "[message chiffré]") return;
+    const marker = "/storage/v1/object/public/chat-images/";
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
+    if (!path) return;
+    const { error } = await supabase.storage.from("chat-images").remove([path]);
+    if (error) console.error("storage cleanup failed", { path, error: error.message });
+  } catch (e) {
+    console.error("deleteMessageStorage exception", e);
+  }
+}
+
+
 /* ── Auth helper ── */
 async function authenticateUser(supabase: ReturnType<typeof createClient>, sessionToken: string) {
   if (!isString(sessionToken) || sessionToken.length < 10 || sessionToken.length > 512) return null;
