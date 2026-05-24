@@ -79,22 +79,27 @@ Deno.serve(async (req) => {
         const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
         const fileName = `banner_${Date.now()}.${ext}`;
 
-        const { data: oldFiles } = await supabase.storage.from("site-banners").list();
-        if (oldFiles && oldFiles.length > 0) {
-          await supabase.storage.from("site-banners").remove(oldFiles.map((f: any) => f.name));
-        }
-
+        // 1) Upload d'ABORD le nouveau fichier (avant toute suppression)
         const arrayBuffer = await file.arrayBuffer();
         const { error: uploadError } = await supabase.storage
           .from("site-banners")
           .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
-
         if (uploadError) return json({ success: false, error: uploadError.message }, 500);
 
         const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
         const publicUrl = urlData.publicUrl;
 
+        // 2) Mettre à jour la DB AVANT de supprimer (en cas d'échec on garde l'ancien)
         await supabase.from("site_settings").update({ banner_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        // 3) Maintenant seulement, nettoyer les ANCIENS banners (UNIQUEMENT les `banner_*`, jamais les autres fichiers du bucket comme pwa_icon_*)
+        const { data: oldFiles } = await supabase.storage.from("site-banners").list();
+        if (oldFiles) {
+          const toRemove = oldFiles
+            .filter((f: any) => f.name.startsWith("banner_") && f.name !== fileName)
+            .map((f: any) => f.name);
+          if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+        }
 
         return json({ success: true, banner_url: publicUrl });
       }
@@ -105,27 +110,31 @@ Deno.serve(async (req) => {
         const ext = file.name.split(".").pop()?.toLowerCase() || "png";
         const fileName = `pwa_icon_${Date.now()}.${ext}`;
 
-        // Remove old pwa icons
-        const { data: oldPwa } = await supabase.storage.from("site-banners").list();
-        if (oldPwa) {
-          const toRemove = oldPwa.filter((f: any) => f.name.startsWith("pwa_icon_")).map((f: any) => f.name);
-          if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
-        }
-
+        // 1) Upload d'abord (n'efface jamais avant succès)
         const arrayBuffer = await file.arrayBuffer();
         const { error: uploadError } = await supabase.storage
           .from("site-banners")
           .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
-
         if (uploadError) return json({ success: false, error: uploadError.message }, 500);
 
         const { data: urlData } = supabase.storage.from("site-banners").getPublicUrl(fileName);
         const publicUrl = urlData.publicUrl;
 
+        // 2) Update DB
         await supabase.from("site_settings").update({ pwa_icon_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+
+        // 3) Nettoyer UNIQUEMENT les anciens pwa_icon_*, jamais le banner
+        const { data: oldPwa } = await supabase.storage.from("site-banners").list();
+        if (oldPwa) {
+          const toRemove = oldPwa
+            .filter((f: any) => f.name.startsWith("pwa_icon_") && f.name !== fileName)
+            .map((f: any) => f.name);
+          if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
+        }
 
         return json({ success: true, pwa_icon_url: publicUrl });
       }
+
 
       if (action === "upload_banner_video") {
         const allowedVideo = ["video/mp4", "video/webm", "video/quicktime"];
