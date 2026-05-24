@@ -164,6 +164,7 @@ const GroupChatPage = () => {
   const { user } = useAuth();
   const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();
+  const location = useLocation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
