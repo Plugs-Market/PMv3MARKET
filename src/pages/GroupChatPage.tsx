@@ -1036,25 +1036,44 @@ const GroupChatPage = () => {
                             <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{/^https?:\/\//i.test(msg.reply_to_content || "") ? "📎 Fichier" : msg.reply_to_content}</p>
                           </div>
                         )}
-                        {msg.message_type === "image" ? (
-                          <img src={msg.content} alt="Image partagée"
-                            className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
-                            onClick={() => setLightboxUrl(msg.content)} />
-                        ) : msg.message_type === "sticker" ? (
-                          <img src={msg.content} alt="Sticker" loading="lazy"
-                            className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
-                        ) : msg.message_type === "gif" ? (
-                          <img src={msg.content} alt="GIF" loading="lazy"
-                            className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
-                            onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
-                            onClick={() => setLightboxUrl(msg.content)} />
-                        ) : msg.message_type === "voice" ? (
-                          <VoicePlayer src={msg.content} isMe={isMe} />
-                        ) : (
-                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
-                        )}
+                        {(() => {
+                          const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
+                            ? safeHttpUrl(msg.content)
+                            : null;
+                          if (msg.message_type === "image") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="Image partagée"
+                                className="rounded-lg max-w-full max-h-60 object-cover cursor-pointer" loading="lazy" referrerPolicy="no-referrer"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onClick={() => setLightboxUrl(mediaSafe)} />
+                            );
+                          }
+                          if (msg.message_type === "sticker") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Sticker invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
+                                className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
+                            );
+                          }
+                          if (msg.message_type === "gif") {
+                            if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">GIF invalide</p>;
+                            return (
+                              <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
+                                className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
+                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onClick={() => setLightboxUrl(mediaSafe)} />
+                            );
+                          }
+                          if (msg.message_type === "voice") {
+                            const voiceSafe = safeHttpUrl(msg.content);
+                            return voiceSafe ? <VoicePlayer src={voiceSafe} isMe={isMe} /> : <p className="text-xs text-muted-foreground italic">Audio invalide</p>;
+                          }
+                          return (
+                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
+                          );
+                        })()}
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
                         </p>
