@@ -1007,9 +1007,66 @@ const GroupChatPage = () => {
   };
 
 
+  // === Mentions @ ===
+  const participants = useMemo(() => {
+    const seen = new Map<string, { username: string; avatar: string | null; isTelegram: boolean }>();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      const raw = (m.username || "").replace(/^@/, "").trim();
+      if (!raw) continue;
+      const isTg = /^tg\d+$/i.test(raw);
+      const display = displayUsername(m.username);
+      if (display === "Utilisateur Telegram") continue;
+      const key = display.toLowerCase();
+      if (!seen.has(key)) seen.set(key, { username: display, avatar: m.avatar_url || null, isTelegram: isTg });
+    }
+    return Array.from(seen.values());
+  }, [messages]);
+
+  const mentionSuggestions = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.toLowerCase();
+    const filtered = q
+      ? participants.filter((p) => p.username.toLowerCase().includes(q))
+      : participants;
+    return filtered.slice(0, 6);
+  }, [mentionState, participants]);
+
+  const updateMentionFromCaret = (value: string, caret: number) => {
+    const before = value.slice(0, caret);
+    const m = before.match(/(^|\s)@([\p{L}\p{N}_]{0,30})$/u);
+    if (m) {
+      setMentionState({ query: m[2], start: caret - m[2].length - 1 });
+      setMentionIdx(0);
+    } else if (mentionState) {
+      setMentionState(null);
+    }
+  };
+
+  const insertMention = (username: string) => {
+    if (!mentionState) return;
+    const ta = textareaRef.current;
+    const caret = ta?.selectionStart ?? input.length;
+    const newVal = (input.slice(0, mentionState.start) + "@" + username + " " + input.slice(caret)).slice(0, 2000);
+    setInput(newVal);
+    setMentionState(null);
+    requestAnimationFrame(() => {
+      const pos = mentionState.start + username.length + 2;
+      ta?.focus();
+      try { ta?.setSelectionRange(pos, pos); } catch { /* ignore */ }
+    });
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (mentionState && mentionSuggestions.length > 0) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionSuggestions.length); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); insertMention(mentionSuggestions[mentionIdx].username); return; }
+      if (e.key === "Escape") { e.preventDefault(); setMentionState(null); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
   };
+
 
   const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
