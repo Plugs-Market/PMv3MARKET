@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -1491,7 +1492,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Input bar */}
-      <div className="w-full max-w-full min-w-0 overflow-hidden px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
+      <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
         {!chatEnabled && !userBanned ? (
           <div className="text-center py-2">
             <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
@@ -1529,35 +1530,6 @@ const GroupChatPage = () => {
                 onPickSticker={(s) => handleSendMedia("sticker", s.image_url)}
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
-              {mentionState && mentionSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 bottom-full mb-2 z-30 bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto">
-                  {mentionSuggestions.map((p, idx) => {
-                    const avatarSafe = safeHttpUrl(p.avatar);
-                    return (
-                      <button
-                        key={p.username}
-                        type="button"
-                        onMouseDown={(e) => { e.preventDefault(); insertMention(p.username); }}
-                        onMouseEnter={() => setMentionIdx(idx)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 text-left transition ${idx === mentionIdx ? "bg-primary/15" : "hover:bg-primary/10"}`}
-                      >
-                        {avatarSafe ? (
-                          <img src={avatarSafe} alt={p.username} className="w-8 h-8 rounded-full object-cover border border-border/40" referrerPolicy="no-referrer" />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-xs font-semibold">
-                            {p.username.charAt(0).toUpperCase()}
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold truncate">{p.username}</p>
-                          <p className="text-[10px] text-muted-foreground">{p.isTelegram ? "Telegram" : "Membre"}</p>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground">@</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
               <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
                 <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
@@ -1609,6 +1581,39 @@ const GroupChatPage = () => {
       </div>
 
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
+      {mentionState && mentionSuggestions.length > 0 && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed left-2 right-2 sm:left-1/2 sm:right-auto sm:w-full sm:max-w-2xl sm:-translate-x-1/2 z-[9999] bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }}
+        >
+          {mentionSuggestions.map((p, idx) => {
+            const avatarSafe = safeHttpUrl(p.avatar);
+            return (
+              <button
+                key={p.username}
+                type="button"
+                onMouseDown={(e) => { e.preventDefault(); insertMention(p.username); }}
+                onMouseEnter={() => setMentionIdx(idx)}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-left transition ${idx === mentionIdx ? "bg-primary/15" : "hover:bg-primary/10"}`}
+              >
+                {avatarSafe ? (
+                  <img src={avatarSafe} alt={p.username} className="w-8 h-8 rounded-full object-cover border border-border/40" referrerPolicy="no-referrer" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-xs font-semibold">
+                    {p.username.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">{p.username}</p>
+                  <p className="text-[10px] text-muted-foreground">{p.isTelegram ? "Telegram" : "Membre"}</p>
+                </div>
+                <span className="text-[11px] text-muted-foreground">@</span>
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
       {lightboxUrl && <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />}
     </div>
   );
