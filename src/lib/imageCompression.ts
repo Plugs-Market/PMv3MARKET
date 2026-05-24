@@ -9,7 +9,7 @@ const COMPRESSIBLE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 async function loadImageBitmap(file: File): Promise<ImageBitmap> {
   // createImageBitmap respecte l'orientation EXIF dans les navigateurs récents.
   try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" as ImageOrientationOptions["imageOrientation"] });
+    return await createImageBitmap(file, { imageOrientation: "from-image" as ImageOrientation });
   } catch {
     return await createImageBitmap(file);
   }
