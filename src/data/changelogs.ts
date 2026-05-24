@@ -11,8 +11,8 @@ export interface ChangelogEntry {
   version: string;
   date: string;
   title: string;
-  /** Portée — guide l'IA lors d'une sync cross-projet (cf. REMIX_SYNC.md) */
-  scope: ChangelogScope;
+  /** Portée — guide l'IA lors d'une sync cross-projet (cf. REMIX_SYNC.md). Défaut : safe-remix */
+  scope?: ChangelogScope;
   changes: string[];
   /** Fichiers créés, modifiés ou supprimés pour cette version */
   files: {
