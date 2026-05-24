@@ -220,7 +220,7 @@ const GroupChatPage = () => {
     });
   }, [emojiMap]);
 
-  const renderMessageContent = useCallback((text: string) => {
+  const renderMessageContent = useCallback((text: string, isMe: boolean = false) => {
     if (!text) return text;
     // Cap input to avoid ReDoS / huge render trees from malicious or buggy clients.
     const safe = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
