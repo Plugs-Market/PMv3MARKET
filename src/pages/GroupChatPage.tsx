@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
+import { compressImage } from "@/lib/imageCompression";
 
 interface ChatMessage {
   id: string;
