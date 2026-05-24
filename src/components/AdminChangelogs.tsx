@@ -22,12 +22,29 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
       </p>
 
       <div className="space-y-4">
-        {changelogs.map((entry, i) => (
+        {changelogs.map((entry, i) => {
+          const scope = entry.scope ?? "safe-remix";
+          const scopeStyles: Record<string, string> = {
+            "safe-remix": "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+            "requires-config": "bg-amber-500/15 text-amber-400 border-amber-500/30",
+            "breaking": "bg-rose-500/15 text-rose-400 border-rose-500/30",
+            "source-only": "bg-slate-500/15 text-slate-400 border-slate-500/30",
+          };
+          const scopeLabel: Record<string, string> = {
+            "safe-remix": "Safe remix",
+            "requires-config": "Config requise",
+            "breaking": "Breaking",
+            "source-only": "Source uniquement",
+          };
+          return (
           <div key={i} className="glass-card p-4 rounded-xl card-neon-border">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <Badge variant="secondary" className="font-mono text-xs">
                 v{entry.version}
               </Badge>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full border ${scopeStyles[scope]}`}>
+                {scopeLabel[scope]}
+              </span>
               <span className="text-[10px] text-muted-foreground/60">{entry.date}</span>
             </div>
             <h3 className="font-semibold text-sm mb-2">{entry.title}</h3>
@@ -63,7 +80,8 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
