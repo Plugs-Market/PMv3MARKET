@@ -940,13 +940,19 @@ const GroupChatPage = () => {
             Chiffrement AES-256-GCM
           </p>
         </div>
-        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+        <button
+          type="button"
+          onClick={() => navigate("/chat/members")}
+          aria-label="Voir les membres du tchat"
+          className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden ring-1 ring-primary/30 hover:ring-primary/60 transition-all active:scale-95"
+        >
           {siteIcon ? (
             <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
           ) : (
             <span className="text-sm font-bold text-primary">{messages.length}</span>
           )}
-        </div>
+        </button>
+
       </div>
 
       {/* Messages area */}
