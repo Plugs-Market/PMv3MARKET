@@ -193,18 +193,32 @@ const GroupChatPage = () => {
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
-  // Fetch site icon if not cached yet (premier chargement)
+  // Fetch site icon DIRECTEMENT depuis site_settings (sans edge function, sans cache)
+  // pour un affichage instantané et toujours à jour avec l'admin.
   useEffect(() => {
-    if (siteIcon) return;
     let cancel = false;
-    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
-      if (cancel) return;
-      if (data?.success && data.settings?.pwa_icon_url) {
-        setSiteIcon(data.settings.pwa_icon_url);
-      }
-    });
+    supabase
+      .from("site_settings")
+      .select("pwa_icon_url")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancel) return;
+        const url = (data as any)?.pwa_icon_url as string | null | undefined;
+        if (url) {
+          // Render storage transform : on réduit à 96px (suffisant pour un 36px @2x) et qualité 70
+          // pour un chargement quasi-instantané.
+          const optimized = url.includes("/storage/v1/object/public/")
+            ? url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") + "?width=96&height=96&quality=70&resize=cover"
+            : url;
+          setSiteIcon(optimized);
+        } else {
+          setSiteIcon(null);
+        }
+      });
     return () => { cancel = true; };
-  }, [siteIcon]);
+  }, []);
+
 
 
   // Load custom emoji shortcode map for inline rendering
