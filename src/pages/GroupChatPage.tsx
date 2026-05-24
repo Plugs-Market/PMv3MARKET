@@ -981,21 +981,25 @@ const GroupChatPage = () => {
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
                       {showAvatar ? (
-                        msg.avatar_url ? (
-                          <img
-                            src={msg.avatar_url}
-                            alt={msg.username}
-                            className="w-full h-full rounded-full object-cover border border-border/40"
-                            loading="lazy"
-                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                          />
-                        ) : (
-                          <div className={`w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border ${
-                            isMe ? "bg-primary/30 text-primary-foreground border-primary/40" : "bg-primary/20 text-primary border-primary/30"
-                          }`}>
-                            {initial}
-                          </div>
-                        )
+                        (() => {
+                          const avatarSafe = safeHttpUrl(msg.avatar_url);
+                          return avatarSafe ? (
+                            <img
+                              src={avatarSafe}
+                              alt={msg.username}
+                              className="w-full h-full rounded-full object-cover border border-border/40"
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                            />
+                          ) : (
+                            <div className={`w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border ${
+                              isMe ? "bg-primary/30 text-primary-foreground border-primary/40" : "bg-primary/20 text-primary border-primary/30"
+                            }`}>
+                              {initial}
+                            </div>
+                          );
+                        })()
                       ) : null}
                     </div>
                   );
