@@ -109,6 +109,29 @@ const VoicePlayer = ({ src, isMe }: { src: string; isMe: boolean }) => {
   );
 };
 
+// Whitelist URL helper: returns the URL only if it uses a safe scheme.
+// Prevents javascript:, data:, vbscript: and other XSS-prone schemes
+// from ending up in href or src attributes.
+const safeHttpUrl = (raw: unknown): string | null => {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Allow only http(s); reject schemes like javascript:, data:, blob:, file:, vbscript:
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+};
+
+// Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
+const MAX_RENDER_LEN = 8000;
+
+
+
 const Spoiler = ({ children }: { children: React.ReactNode }) => {
   const [revealed, setRevealed] = useState(false);
   return (
