@@ -1246,7 +1246,7 @@ const GroupChatPage = () => {
           <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-3 py-2 border-l-2 border-primary">
             <Reply size={14} className="text-primary shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold text-primary truncate">{replyTo.username}</p>
+              <p className="text-[11px] font-semibold text-primary truncate">{displayUsername(replyTo.username)}</p>
               <p className="text-[11px] text-muted-foreground truncate">{replyTo.content}</p>
             </div>
             <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
