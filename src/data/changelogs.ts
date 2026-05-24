@@ -30,6 +30,64 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.72.4",
+    date: "2026-05-24",
+    title: "Tchat : icône app, page membres, liens visibles & fix sécurité upload admin-website",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔗 LIENS VISIBLES DANS BULLE ENVOYEUR ━━━━━━━━━━",
+      "🔗 [GroupChatPage.tsx] Les URLs dans les messages de l'envoyeur étaient peu visibles (couleur proche du fond de bulle)",
+      "🔗 Classe CSS `font-bold text-white underline break-all` appliquée aux liens pour un contraste maximal sur fond coloré",
+      "🔗 Les liens restent cliquables (`target='_blank'`, `rel='noopener noreferrer nofollow ugc'`) et se distinguent clairement du texte normal",
+
+      "━━━━━━━━━━ 🖼️ ICÔNE APP EN HAUT DU TCHAT ━━━━━━━━━━",
+      "🖼️ [GroupChatPage.tsx] Remplacement de l'appel edge function `admin-website` `get_settings` par une requête PostgREST directe sur `site_settings` (table publique, requête instantanée)",
+      "🖼️ Suppression du cache `localStorage` pour l'icône — récupération live à chaque ouverture du tchat",
+      "🖼️ Optimisation image via Storage Render (`/storage/v1/render/image/public/...?width=96&height=96&quality=70&resize=cover`) — fichier réduit à ~5-10 Ko pour chargement quasi-instantané",
+      "🖼️ L'icône affichée est toujours synchronisée avec l'upload dans Admin → Website → Icône de l'application",
+
+      "━━━━━━━━━━ 👥 PAGE MEMBRES DU TCHAT (/chat/members) ━━━━━━━━━━",
+      "👥 [ChatMembersPage.tsx] Nouvelle page accessible via le clic sur la photo de l'app en haut du tchat (comportement style Telegram)",
+      "👥 Liste des membres ayant participé au tchat, triés du plus récent au plus ancien (par `last_seen_at`)",
+      "👥 Affichage : avatar, pseudo (sans @), date relative de dernière activité (`à l'instant`, `il y a X min/h/j`), nombre de messages",
+      "👥 Badge source (`app` ou `telegram`) indiquant d'où vient l'utilisateur",
+      "👥 Guard admin (`Shield`) pour accès réservé — les visiteurs non-connectés ou non-admins sont redirigés",
+      "👥 Retrait du `@` devant le pseudo — pas de page profil public, le pseudo s'affiche tel quel",
+
+      "━━━━━━━━━━ 🛡️ FIX SÉCURITÉ UPLOAD ADMIN-WEBSITE — Bucket site-banners ━━━━━━━━━━",
+      "🛡️ [admin-website/index.ts] `upload_banner` : avant, `storage.list()` sans filtre supprimait TOUS les fichiers du bucket, y compris `pwa_icon_*` et `social_icon_*`",
+      "🛡️ Nouveau comportement safe : filtre `name.startsWith('banner_')` avant suppression + upload du nouveau fichier AVANT le nettoyage de l'ancien",
+      "🛡️ `upload_pwa_icon` : filtre `name.startsWith('pwa_icon_')` — ne touche jamais les banners ni les icônes sociales",
+      "🛡️ `remove_pwa_icon` : même filtre `pwa_icon_` sur la suppression",
+      "🛡️ `remove_banner` : filtre `name.startsWith('banner_')` ajouté — suppression ciblée, impossible d'effacer l'icône app ou les icônes sociales par erreur",
+      "🛡️ Ordre sécurisé : upload nouveau → update DB → puis suppression ancien. Si l'upload échoue, l'ancienne image reste intacte.",
+
+      "━━━━━━━━━━ 🧹 MIGRATION — NETTOYAGE URL ICÔNE MORTE ━━━━━━━━━━",
+      "🧹 [Migration 20260524213053] `UPDATE site_settings SET pwa_icon_url = NULL WHERE pwa_icon_url LIKE '%pwa_icon_1779495307795%'`",
+      "🧹 Nettoie l'URL d'icône d'application morte (supprimée par le bug `upload_banner`) pour permettre un ré-upload propre",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/pages/GroupChatPage.tsx`, `src/pages/ChatMembersPage.tsx`, `src/App.tsx`, `supabase/functions/admin-website/index.ts`, `supabase/functions/group-chat/index.ts`",
+      "📋 Migration SQL à exécuter : `20260524213053_89e489ea-2bd8-4dce-974f-c858fa690e31.sql` (nettoyage URL icône morte)",
+      "📋 Edge function à redéployer : `admin-website`, `group-chat`",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      created: [
+        "src/pages/ChatMembersPage.tsx",
+        "supabase/migrations/20260524213053_89e489ea-2bd8-4dce-974f-c858fa690e31.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/pages/ChatMembersPage.tsx",
+        "src/App.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.72.3",
     date: "2026-05-24",
     title: "Système de synchronisation cross-remix — changelog scopes & REMIX_SYNC.md",
