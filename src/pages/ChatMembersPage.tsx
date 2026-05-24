@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3 } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -52,6 +52,33 @@ const ChatMembersPage = () => {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [preview, setPreview] = useState<MediaItem | null>(null);
+  const [mediaMenu, setMediaMenu] = useState<{ item: MediaItem; x: number; y: number } | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFired = useRef(false);
+
+  const startLongPress = (item: MediaItem, x: number, y: number) => {
+    longPressFired.current = false;
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = setTimeout(() => {
+      longPressFired.current = true;
+      if (navigator.vibrate) navigator.vibrate(30);
+      setMediaMenu({ item, x, y });
+    }, 500);
+  };
+  const cancelLongPress = () => {
+    if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+  };
+
+  useEffect(() => {
+    if (!mediaMenu) return;
+    const close = () => setMediaMenu(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [mediaMenu]);
 
   const buildAuth = useCallback(async () => {
     await loadTelegramScript();
@@ -233,7 +260,12 @@ const ChatMembersPage = () => {
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setPreview(m)}
+                      onClick={() => { if (!longPressFired.current) setPreview(m); }}
+                      onTouchStart={(e) => startLongPress(m, e.touches[0].clientX, e.touches[0].clientY)}
+                      onTouchEnd={cancelLongPress}
+                      onTouchMove={cancelLongPress}
+                      onTouchCancel={cancelLongPress}
+                      onContextMenu={(e) => { e.preventDefault(); setMediaMenu({ item: m, x: e.clientX, y: e.clientY }); }}
                       className="aspect-square relative overflow-hidden rounded-lg bg-card/60 border border-border/40 group focus:outline-none focus:ring-2 focus:ring-primary/60"
                     >
                       {video ? (
@@ -261,6 +293,36 @@ const ChatMembersPage = () => {
           onClose={() => setPreview(null)}
         />
       )}
+
+      {/* Context menu on long-press media */}
+      {mediaMenu && (() => {
+        const menuW = 200;
+        const menuH = 48;
+        const x = Math.min(mediaMenu.x, window.innerWidth - menuW - 8);
+        const y = Math.min(mediaMenu.y, window.innerHeight - menuH - 8);
+        return (
+          <div className="fixed inset-0 z-50" onClick={() => setMediaMenu(null)} onTouchStart={() => setMediaMenu(null)}>
+            <div
+              className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
+              style={{ left: x, top: y, width: menuW }}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+            >
+              <button
+                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                onClick={() => {
+                  const id = mediaMenu.item.id;
+                  setMediaMenu(null);
+                  navigate("/chat", { state: { jumpTo: id } });
+                }}
+              >
+                <MessageCircle size={16} className="text-primary" />
+                Voir dans le tchat
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

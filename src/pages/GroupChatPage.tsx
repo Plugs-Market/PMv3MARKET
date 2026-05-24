@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Send, Shield, Users, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
@@ -164,6 +164,7 @@ const GroupChatPage = () => {
   const { user } = useAuth();
   const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();
+  const location = useLocation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
@@ -568,6 +569,43 @@ const GroupChatPage = () => {
       setLoadingMore(false);
     }
   }, [loadingMore, hasMore, messages, authPayload]);
+
+  // Jump to a specific message when navigated with state.jumpTo (from media tab)
+  const jumpTargetRef = useRef<string | null>(null);
+  const jumpAttemptsRef = useRef(0);
+  useEffect(() => {
+    const target = (location.state as { jumpTo?: string } | null)?.jumpTo;
+    if (target && jumpTargetRef.current !== target) {
+      jumpTargetRef.current = target;
+      jumpAttemptsRef.current = 0;
+    }
+  }, [location.state]);
+
+  useEffect(() => {
+    const target = jumpTargetRef.current;
+    if (!target || loading) return;
+    const found = messages.find((m) => m.id === target);
+    if (found) {
+      jumpTargetRef.current = null;
+      navigate(location.pathname, { replace: true, state: {} });
+      setTimeout(() => {
+        const el = document.getElementById(`chat-msg-${target}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.add("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
+          window.setTimeout(() => {
+            el.classList.remove("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
+          }, 1800);
+        }
+      }, 100);
+    } else if (hasMore && !loadingMore && jumpAttemptsRef.current < 20) {
+      jumpAttemptsRef.current += 1;
+      loadOlderMessages();
+    } else if (!hasMore) {
+      jumpTargetRef.current = null;
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [messages, loading, hasMore, loadingMore, loadOlderMessages, navigate, location.pathname]);
 
   useEffect(() => {
     const root = getViewport();
