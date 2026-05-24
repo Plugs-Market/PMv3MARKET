@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { getTelegramInitData, loadTelegramScript } from "@/lib/telegram";
+import ImageLightbox from "@/components/ImageLightbox";
 
 interface Member {
   id: string;
