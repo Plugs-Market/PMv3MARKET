@@ -19,6 +19,54 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.71.2",
+    date: "2026-05-24",
+    title: "Sécurité : renforcement RLS Realtime, policies RESTRICTIVE et bucket Storage",
+    changes: [
+      "━━━━━━━━━━ 🔐 REALTIME MESSAGES — Suppression de la diffusion publique ━━━━━━━━━━",
+      "🔐 [Migration] `ALTER PUBLICATION supabase_realtime DROP TABLE public.group_messages` — retire la table `group_messages` du flux temps réel public",
+      "🔐 Aucun client (même authentifié) ne peut plus s'abonner au canal `postgres_changes` sur `group_messages` et écouter les messages en direct",
+      "🔐 [GroupChatPage.tsx] Désactivation du `useEffect` temps réel (`supabase.channel('group-chat-realtime')`) — remplacé par un commentaire indiquant que le polling 5s + refresh au focus prend le relais",
+      "🔐 [useChatMentions.tsx] Désactivation du `useEffect` temps réel (`supabase.channel('chat-mentions-realtime')`) sur `group_messages` — remplacé par un commentaire indiquant que le poll 30s + refresh suffit pour le badge de mentions",
+      "🔐 Impact utilisateur : AUCUN — le tchat continue de fonctionner normalement via le polling 5s (messages) et 30s (badge mentions) déjà en place",
+
+      "━━━━━━━━━━ 🛡️ POLICIES RESTRICTIVES — Blocage PERMISSIVE → RESTRICTIVE ━━━━━━━━━━",
+      "🛡️ [Migration] Table `shipping_methods` : suppression et recréation des 3 policies `deny_delete`, `deny_update`, `deny_write` en mode `RESTRICTIVE` (au lieu de `PERMISSIVE`)",
+      "🛡️ Table `theme_settings` : même conversion des 3 policies `deny_delete`, `deny_update`, `deny_write` de `PERMISSIVE` → `RESTRICTIVE`",
+      "🛡️ Une policy `RESTRICTIVE` avec `USING (false)` / `WITH CHECK (false)` bloque TOUJOURS l'opération, même si une autre policy `PERMISSIVE` grant existe — impossible à contourner par ajout futur de grants",
+      "🛡️ Les edge functions admin utilisant `service_role` bypassent RLS et ne sont pas affectées — lecture/écriture admin inchangée",
+      "🛡️ Impact utilisateur : AUCUN — les tables `shipping_methods` et `theme_settings` restent en lecture seule pour les visiteurs, admin uniquement en écriture",
+
+      "━━━━━━━━━━ 🗂️ STORAGE BUCKET — Suppression du listing public ━━━━━━━━━━",
+      "🗂️ [Migration] `DROP POLICY IF EXISTS 'Public read chat-stickers' ON storage.objects` — retire la règle SELECT publique sur le bucket `chat-stickers`",
+      "🗂️ Avant : n'importe quel visiteur (anon) pouvait lister TOUS les fichiers du bucket via une requête SELECT sur `storage.objects`",
+      "🗂️ Après : le listing est interdit ; les fichiers restent accessibles via leurs URLs publiques directes (le bucket reste public en lecture)",
+      "🗂️ Les stickers s'affichent toujours normalement dans le tchat car les URLs directes (`/storage/v1/object/public/chat-stickers/...`) ne passent pas par RLS",
+      "🗂️ Les edge functions admin (`admin-stickers`) bypassent RLS et continuent de lister/gérer les fichiers sans changement",
+      "🗂️ Impact utilisateur : AUCUN — affichage des stickers, envoi et réception inchangés",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 3 migrations SQL à exécuter (dans l'ordre) :",
+      "   1. `ALTER PUBLICATION supabase_realtime DROP TABLE public.group_messages`",
+      "   2. Recréation RESTRICTIVE des policies `shipping_methods` et `theme_settings`",
+      "   3. `DROP POLICY 'Public read chat-stickers' ON storage.objects`",
+      "📋 Fichiers frontend à copier (si remix a déjà le tchat temps réel) : `src/pages/GroupChatPage.tsx`, `src/hooks/useChatMentions.tsx`",
+      "📋 Aucune edge function à redéployer",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260524200741_eab4f872-3052-4670-89fe-61980dee3f6c.sql",
+        "supabase/migrations/20260524201653_dc2fe7a9-45c9-442d-82db-fd7074482165.sql",
+        "supabase/migrations/20260524202625_cb2589b9-66e3-4aa6-bd5c-5e29a7be3c7e.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/hooks/useChatMentions.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.71.0",
     date: "2026-05-24",
     title: "Tchat groupe : linkification URLs, formatage texte Markdown-like et audit sécurité XSS",
