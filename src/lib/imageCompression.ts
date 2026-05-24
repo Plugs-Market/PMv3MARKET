@@ -2,9 +2,17 @@
 // Stratégie: resize à MAX_DIM (longueur du plus grand côté) + conversion WebP qualité 0.82.
 // Fallback: si WebP non supporté ou résultat plus gros que l'original, on garde l'original.
 
-const MAX_DIM = 1600;
-const QUALITY = 0.82;
+const DEFAULT_MAX_DIM = 1600;
+const DEFAULT_QUALITY = 0.82;
+const DEFAULT_MIN_SIZE = 200 * 1024;
 const COMPRESSIBLE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export interface CompressOptions {
+  maxDim?: number;
+  quality?: number;
+  /** Taille en dessous de laquelle on ne re-encode pas. Défaut 200 Ko. */
+  minSizeBytes?: number;
+}
 
 async function loadImageBitmap(file: File): Promise<ImageBitmap> {
   // createImageBitmap respecte l'orientation EXIF dans les navigateurs récents.
