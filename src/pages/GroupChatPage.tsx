@@ -343,7 +343,7 @@ const GroupChatPage = () => {
           nodes.push(<span key={`bad-${idx++}`}>{part}</span>);
         }
       } else {
-        nodes.push(...parseFormatting(part, `p-${idx++}`));
+        nodes.push(...renderWithMentions(part, `p-${idx++}`));
       }
     }
     return nodes;
