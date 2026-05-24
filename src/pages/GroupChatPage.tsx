@@ -127,6 +127,15 @@ const safeHttpUrl = (raw: unknown): string | null => {
   }
 };
 
+// Affichage public: pas de @, pas de "tgXXXXX" (ne jamais exposer l'ID Telegram publiquement)
+const displayUsername = (raw: string | null | undefined): string => {
+  if (!raw) return "Utilisateur Telegram";
+  const cleaned = raw.replace(/^@/, "").trim();
+  if (!cleaned) return "Utilisateur Telegram";
+  if (/^tg\d+$/i.test(cleaned)) return "Utilisateur Telegram";
+  return cleaned;
+};
+
 // Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
 const MAX_RENDER_LEN = 8000;
 
