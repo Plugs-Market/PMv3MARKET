@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { getTelegramUser, getTelegramInitData } from "@/lib/telegram";
 
 const STORAGE_KEY = "plugs_market_chat_last_seen";
 const POLL_INTERVAL = 30_000; // 30s fallback poll
@@ -27,16 +28,28 @@ const setLastSeenNow = () => {
   localStorage.setItem(STORAGE_KEY, String(Date.now()));
 };
 
-const isMentionOrReply = (msg: ChatMessage, username: string, userId: string): boolean => {
-  if (msg.user_id === userId) return false;
-  // Reply to one of the user's messages
-  if (msg.reply_to_username && msg.reply_to_username.toLowerCase() === username.toLowerCase()) {
+const normalize = (s: string) => s.replace(/^@/, "").trim().toLowerCase();
+
+const isMentionOrReply = (
+  msg: ChatMessage,
+  myNames: string[],
+  myClientId: string | null,
+): boolean => {
+  if (myClientId && msg.user_id === myClientId) return false;
+  const names = myNames.map(normalize).filter(Boolean);
+  if (names.length === 0) return false;
+
+  // Reply to one of my messages
+  if (msg.reply_to_username && names.includes(normalize(msg.reply_to_username))) {
     return true;
   }
-  // Mention "@username" in content (text only)
+  // Mention "@name" in text content
   if (msg.message_type === "text" && msg.content) {
-    const re = new RegExp(`(^|[^a-z0-9_])@${username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9_]|$)`, "i");
-    if (re.test(msg.content)) return true;
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(^|[^a-z0-9_])@${escaped}([^a-z0-9_]|$)`, "i");
+      if (re.test(msg.content)) return true;
+    }
   }
   return false;
 };
@@ -47,8 +60,21 @@ export const useChatMentions = () => {
   const [count, setCount] = useState(0);
   const fetchingRef = useRef(false);
 
+  // Identité : site user OU utilisateur Telegram Mini App
+  const { user: tgUser, isTelegram } = getTelegramUser();
+  const tgDisplayName = tgUser
+    ? (tgUser.username
+        ? tgUser.username
+        : ([tgUser.first_name, tgUser.last_name].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ").trim()))
+    : "";
+  const myNames: string[] = [];
+  if (user?.username) myNames.push(user.username);
+  if (tgDisplayName) myNames.push(tgDisplayName);
+  const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
+  const hasIdentity = myNames.length > 0 && !!myClientId;
+
   const fetchCount = useCallback(async () => {
-    if (!user?.username || !user?.id) {
+    if (!hasIdentity) {
       setCount(0);
       return;
     }
@@ -56,16 +82,19 @@ export const useChatMentions = () => {
     fetchingRef.current = true;
     try {
       const token = localStorage.getItem("plugs_market_token");
-      if (!token) return;
-      const { data } = await supabase.functions.invoke("group-chat", {
-        body: { action: "get_messages", session_token: token, limit: 100 },
-      });
+      const tgInitData = isTelegram ? getTelegramInitData() : "";
+      const body: Record<string, unknown> = { action: "get_messages", limit: 100 };
+      if (token) body.session_token = token;
+      else if (tgInitData) body.tg_init_data = tgInitData;
+      else { setCount(0); return; }
+
+      const { data } = await supabase.functions.invoke("group-chat", { body });
       if (!data?.success || !Array.isArray(data.messages)) return;
       const lastSeen = getLastSeen();
       const unread = (data.messages as ChatMessage[]).filter((m) => {
         const ts = new Date(m.created_at).getTime();
         if (ts <= lastSeen) return false;
-        return isMentionOrReply(m, user.username, user.id);
+        return isMentionOrReply(m, myNames, myClientId);
       });
       setCount(unread.length);
     } catch {
@@ -73,7 +102,7 @@ export const useChatMentions = () => {
     } finally {
       fetchingRef.current = false;
     }
-  }, [user?.id, user?.username]);
+  }, [hasIdentity, isTelegram, myNames.join("|"), myClientId]);
 
   const onChatPage = location.pathname === "/chat";
 
@@ -82,18 +111,15 @@ export const useChatMentions = () => {
     if (!onChatPage) return;
     setLastSeenNow();
     setCount(0);
-    // Keep lastSeen fresh so any incoming message stays "seen"
     const interval = setInterval(() => {
       setLastSeenNow();
       setCount(0);
     }, 2000);
-    // Also update on tab hide/close so reload doesn't re-show old notifs
     const onHide = () => setLastSeenNow();
     window.addEventListener("beforeunload", onHide);
     document.addEventListener("visibilitychange", onHide);
     return () => {
       clearInterval(interval);
-      // Final mark-as-seen when leaving /chat
       setLastSeenNow();
       window.removeEventListener("beforeunload", onHide);
       document.removeEventListener("visibilitychange", onHide);
@@ -102,19 +128,14 @@ export const useChatMentions = () => {
 
   // Initial + poll (skip when on chat page)
   useEffect(() => {
-    if (!user?.id || onChatPage) {
-      if (!user?.id) setCount(0);
+    if (!hasIdentity || onChatPage) {
+      if (!hasIdentity) setCount(0);
       return;
     }
     fetchCount();
     const interval = setInterval(fetchCount, POLL_INTERVAL);
     return () => clearInterval(interval);
-  }, [user?.id, fetchCount, onChatPage]);
-
-  // Realtime: refetch on new messages (skip when on chat page)
-  // Realtime désactivé (sécurité) : group_messages n'est plus dans la
-  // publication supabase_realtime. Le poll 30s + le refresh sur ouverture
-  // de /chat suffisent pour mettre à jour le badge de mentions.
+  }, [hasIdentity, fetchCount, onChatPage]);
 
   return count;
 };
