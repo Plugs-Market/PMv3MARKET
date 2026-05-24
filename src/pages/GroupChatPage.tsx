@@ -1256,15 +1256,24 @@ const GroupChatPage = () => {
         </div>
       )}
 
-      {/* Image preview */}
-      {imagePreview && (
+      {/* Image previews (multi) */}
+      {imageFiles.length > 0 && (
         <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
-          <div className="relative inline-block">
-            <img src={imagePreview} alt="Aperçu" className="h-20 rounded-lg object-cover" />
-            <button onClick={clearImage}
-              className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
-              <X size={12} />
-            </button>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {imageFiles.map((item, idx) => (
+              <div key={idx} className="relative shrink-0">
+                <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                <button
+                  type="button"
+                  onClick={() => removeImageAt(idx)}
+                  className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                  aria-label="Retirer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            <span className="text-[11px] text-muted-foreground shrink-0 px-1">{imageFiles.length}/9</span>
           </div>
         </div>
       )}
