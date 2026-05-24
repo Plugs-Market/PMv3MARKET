@@ -1,7 +1,18 @@
+/**
+ * Portée d'application d'un changelog pour la synchronisation cross-remix :
+ * - `safe-remix`    : peut être appliqué tel quel à n'importe quel remix (UI, sécurité, refacto)
+ * - `requires-config` : nécessite une action manuelle (secret, token, config admin) après copie
+ * - `breaking`      : changement non rétro-compatible (schéma DB incompatible, suppression d'API)
+ * - `source-only`   : spécifique au projet source (branding, contenu métier) — NE PAS migrer
+ */
+export type ChangelogScope = "safe-remix" | "requires-config" | "breaking" | "source-only";
+
 export interface ChangelogEntry {
   version: string;
   date: string;
   title: string;
+  /** Portée — guide l'IA lors d'une sync cross-projet (cf. REMIX_SYNC.md) */
+  scope: ChangelogScope;
   changes: string[];
   /** Fichiers créés, modifiés ou supprimés pour cette version */
   files: {
