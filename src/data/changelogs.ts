@@ -33,6 +33,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.71.2",
     date: "2026-05-24",
     title: "Sécurité : renforcement RLS Realtime, policies RESTRICTIVE et bucket Storage",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔐 REALTIME MESSAGES — Suppression de la diffusion publique ━━━━━━━━━━",
       "🔐 [Migration] `ALTER PUBLICATION supabase_realtime DROP TABLE public.group_messages` — retire la table `group_messages` du flux temps réel public",
