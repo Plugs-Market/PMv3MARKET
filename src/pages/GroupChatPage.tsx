@@ -686,21 +686,28 @@ const GroupChatPage = () => {
     }
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
     if (files.length === 0) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const remaining = 9 - imageFiles.length;
-    if (remaining <= 0) { alert("Maximum 9 images par envoi."); e.target.value = ""; return; }
-    const toAdd: { file: File; preview: string }[] = [];
+    if (remaining <= 0) { alert("Maximum 9 images par envoi."); return; }
+
+    const accepted: File[] = [];
     for (const file of files.slice(0, remaining)) {
       if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
-      if (file.size > 5 * 1024 * 1024) { alert(`Image trop volumineuse (max 5 Mo): ${file.name}`); continue; }
-      toAdd.push({ file, preview: URL.createObjectURL(file) });
+      // Limite haute (avant compression) pour accepter les photos brutes des smartphones haut de gamme
+      if (file.size > 30 * 1024 * 1024) { alert(`Image trop volumineuse (max 30 Mo): ${file.name}`); continue; }
+      accepted.push(file);
     }
-    if (toAdd.length > 0) setImageFiles((prev) => [...prev, ...toAdd]);
+    if (accepted.length === 0) return;
+
+    // Compression côté client (resize ≤1600px + WebP) → réduit fortement les coûts Cloud
+    const compressed = await Promise.all(accepted.map((f) => compressImage(f)));
+    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    setImageFiles((prev) => [...prev, ...toAdd]);
     if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
-    e.target.value = "";
   };
 
   const removeImageAt = (idx: number) => {
