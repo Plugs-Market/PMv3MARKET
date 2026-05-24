@@ -748,6 +748,7 @@ export type Database = {
           encrypted_content: string
           encrypted_username: string
           id: string
+          media_group_id: string | null
           message_type: string
           reply_to_content: string | null
           reply_to_id: string | null
@@ -761,6 +762,7 @@ export type Database = {
           encrypted_content: string
           encrypted_username: string
           id?: string
+          media_group_id?: string | null
           message_type?: string
           reply_to_content?: string | null
           reply_to_id?: string | null
@@ -774,6 +776,7 @@ export type Database = {
           encrypted_content?: string
           encrypted_username?: string
           id?: string
+          media_group_id?: string | null
           message_type?: string
           reply_to_content?: string | null
           reply_to_id?: string | null
