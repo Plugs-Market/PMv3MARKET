@@ -193,6 +193,20 @@ const GroupChatPage = () => {
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
+  // Fetch site icon if not cached yet (premier chargement)
+  useEffect(() => {
+    if (siteIcon) return;
+    let cancel = false;
+    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
+      if (cancel) return;
+      if (data?.success && data.settings?.pwa_icon_url) {
+        setSiteIcon(data.settings.pwa_icon_url);
+      }
+    });
+    return () => { cancel = true; };
+  }, [siteIcon]);
+
+
   // Load custom emoji shortcode map for inline rendering
   useEffect(() => {
     let cancel = false;
