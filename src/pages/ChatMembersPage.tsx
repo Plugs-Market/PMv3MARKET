@@ -253,33 +253,13 @@ const ChatMembersPage = () => {
         </div>
       </div>
 
-      {/* Lightbox */}
+      {/* Lightbox carousel */}
       {preview && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPreview(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); setPreview(null); }}
-            className="absolute top-4 right-4 h-10 w-10 rounded-full bg-card/80 border border-border/40 flex items-center justify-center text-foreground hover:bg-card"
-            aria-label="Fermer"
-          >
-            <X size={20} />
-          </button>
-          <div className="max-w-full max-h-full" onClick={(e) => e.stopPropagation()}>
-            {isVideoUrl(preview.url) ? (
-              <video src={preview.url} controls autoPlay className="max-h-[90vh] max-w-[95vw] rounded-lg" />
-            ) : (
-              <img src={preview.url} alt="" className="max-h-[90vh] max-w-[95vw] rounded-lg object-contain" />
-            )}
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              {new Date(preview.created_at).toLocaleString("fr-FR")}
-            </p>
-          </div>
-        </div>
+        <ImageLightbox
+          images={media.map((m) => m.url)}
+          initialIndex={Math.max(0, media.findIndex((m) => m.id === preview.id))}
+          onClose={() => setPreview(null)}
+        />
       )}
     </div>
   );
