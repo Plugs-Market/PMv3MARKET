@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,6 +13,13 @@ interface Member {
   last_seen_at: string;
   message_count: number;
   source: "app" | "telegram";
+}
+
+interface MediaItem {
+  id: string;
+  url: string;
+  message_type: string;
+  created_at: string;
 }
 
 const formatRelative = (iso: string) => {
@@ -28,38 +35,80 @@ const formatRelative = (iso: string) => {
   return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
 };
 
+const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u);
+
 const ChatMembersPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"members" | "media">("members");
 
+  const [members, setMembers] = useState<Member[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [membersError, setMembersError] = useState<string | null>(null);
+
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [preview, setPreview] = useState<MediaItem | null>(null);
+
+  const buildAuth = useCallback(async () => {
+    await loadTelegramScript();
+    const token = localStorage.getItem("plugs_market_token");
+    const initData = getTelegramInitData();
+    const body: Record<string, unknown> = {};
+    if (token) body.session_token = token;
+    if (initData) body.tg_init_data = initData;
+    return body;
+  }, []);
+
+  // Charge membres
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await loadTelegramScript();
-      const token = localStorage.getItem("plugs_market_token");
-      const initData = getTelegramInitData();
-      const body: Record<string, unknown> = { action: "get_members" };
-      if (token) body.session_token = token;
-      if (initData) body.tg_init_data = initData;
+      const base = await buildAuth();
       try {
-        const { data, error } = await supabase.functions.invoke("group-chat", { body });
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_members" } });
         if (cancelled) return;
-        if (error || !data?.success) {
-          setError(data?.error || "Erreur de chargement");
-        } else {
-          setMembers(data.members || []);
-        }
+        if (error || !data?.success) setMembersError(data?.error || "Erreur de chargement");
+        else setMembers(data.members || []);
       } catch {
-        if (!cancelled) setError("Erreur réseau");
+        if (!cancelled) setMembersError("Erreur réseau");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setMembersLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [buildAuth]);
+
+  // Charge médias à la demande
+  useEffect(() => {
+    if (tab !== "media" || mediaLoaded) return;
+    let cancelled = false;
+    setMediaLoading(true);
+    (async () => {
+      const base = await buildAuth();
+      try {
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_media" } });
+        if (cancelled) return;
+        if (error || !data?.success) setMediaError(data?.error || "Erreur de chargement");
+        else setMedia(data.media || []);
+      } catch {
+        if (!cancelled) setMediaError("Erreur réseau");
+      } finally {
+        if (!cancelled) { setMediaLoading(false); setMediaLoaded(true); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, mediaLoaded, buildAuth]);
+
+  // Lock body scroll when preview open
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPreview(null); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [preview]);
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
@@ -68,80 +117,169 @@ const ChatMembersPage = () => {
           <ArrowLeft size={20} />
         </Button>
         <div className="flex-1 min-w-0">
-          <h1 className="font-display text-lg font-bold neon-text truncate">Membres du tchat</h1>
+          <h1 className="font-display text-lg font-bold neon-text truncate">Statistique du groupe</h1>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <Users2 size={10} className="text-primary" />
-            {loading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`}
+            <BarChart3 size={10} className="text-primary" />
+            {tab === "members"
+              ? (membersLoading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`)
+              : (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
+            }
           </p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
+        <div className="mx-auto w-full max-w-2xl grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("members")}
+            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+              tab === "members"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <Users2 size={14} /> Membres
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("media")}
+            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+              tab === "media"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <ImageIcon size={14} /> Médias
+          </button>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto w-full max-w-2xl">
-          {loading ? (
-            <div className="flex justify-center py-20">
-              <Loader2 className="animate-spin text-primary" size={32} />
-            </div>
-          ) : error ? (
-            <div className="text-center py-20 text-destructive">
-              <Shield size={48} className="mx-auto mb-4 opacity-60" />
-              <p>{error}</p>
-            </div>
-          ) : members.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground">
-              <Users2 size={48} className="mx-auto mb-4 text-primary/40" />
-              <p className="font-display text-lg">Aucun membre actif</p>
-              <p className="text-sm mt-1">Personne n'a encore discuté dans le tchat.</p>
-            </div>
-          ) : (
-            <ul className="space-y-2">
-              {members.map((m) => {
-                // Nettoyage affichage: pas de @, pas de "tgXXXX" (ancien fallback exposant l'ID Telegram)
-                const cleanName = m.username
-                  .replace(/^@/, "")
-                  .replace(/^tg\d+$/i, "Utilisateur Telegram")
-                  .trim() || "Utilisateur Telegram";
-                const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
-                return (
-                  <li
-                    key={m.id}
-                    className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm"
-                  >
-                    <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
-                      {m.avatar_url ? (
-                        <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
-                      ) : (
-                        <span className="text-base font-bold text-primary">
-                          {cleanName.charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold text-foreground truncate">
-                          {cleanName}
-                          {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
-                        </p>
-
-                        {m.source === "telegram" && (
-                          <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
+          {tab === "members" ? (
+            membersLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : membersError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{membersError}</p>
+              </div>
+            ) : members.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Users2 size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun membre actif</p>
+                <p className="text-sm mt-1">Personne n'a encore discuté dans le tchat.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {members.map((m) => {
+                  const cleanName = m.username
+                    .replace(/^@/, "")
+                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                    .trim() || "Utilisateur Telegram";
+                  const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
+                  return (
+                    <li key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                      <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
+                        {m.avatar_url ? (
+                          <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
+                        ) : (
+                          <span className="text-base font-bold text-primary">{cleanName.charAt(0).toUpperCase()}</span>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Vu {formatRelative(m.last_seen_at)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                      <MessageSquare size={12} />
-                      <span>{m.message_count}</span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-foreground truncate">
+                            {cleanName}
+                            {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
+                          </p>
+                          {m.source === "telegram" && (
+                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">Vu {formatRelative(m.last_seen_at)}</p>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                        <MessageSquare size={12} />
+                        <span>{m.message_count}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : (
+            mediaLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : mediaError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{mediaError}</p>
+              </div>
+            ) : media.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <ImageIcon size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun média</p>
+                <p className="text-sm mt-1">Aucune photo ni vidéo n'a encore été partagée.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5">
+                {media.map((m) => {
+                  const video = isVideoUrl(m.url);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPreview(m)}
+                      className="aspect-square relative overflow-hidden rounded-lg bg-card/60 border border-border/40 group focus:outline-none focus:ring-2 focus:ring-primary/60"
+                    >
+                      {video ? (
+                        <video src={m.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                      ) : (
+                        <img src={m.url} alt="" loading="lazy" className="h-full w-full object-cover transition group-active:scale-95" />
+                      )}
+                      {video && (
+                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[10px] px-1 rounded">▶</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )
           )}
         </div>
       </div>
+
+      {/* Lightbox */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPreview(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setPreview(null); }}
+            className="absolute top-4 right-4 h-10 w-10 rounded-full bg-card/80 border border-border/40 flex items-center justify-center text-foreground hover:bg-card"
+            aria-label="Fermer"
+          >
+            <X size={20} />
+          </button>
+          <div className="max-w-full max-h-full" onClick={(e) => e.stopPropagation()}>
+            {isVideoUrl(preview.url) ? (
+              <video src={preview.url} controls autoPlay className="max-h-[90vh] max-w-[95vw] rounded-lg" />
+            ) : (
+              <img src={preview.url} alt="" className="max-h-[90vh] max-w-[95vw] rounded-lg object-contain" />
+            )}
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              {new Date(preview.created_at).toLocaleString("fr-FR")}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

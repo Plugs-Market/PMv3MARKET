@@ -563,6 +563,32 @@ Deno.serve(async (req) => {
       return json({ success: true, members: enriched }, 200, cors);
     }
 
+    /* ── get_media: liste des médias (photos) partagés dans le tchat ── */
+    if (action === "get_media") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      checkRateLimit(supabase, authorRateKey(author, "chat_media"), 30, 1).catch(() => {});
+
+      const { data: rows, error } = await supabase
+        .from("group_messages")
+        .select("id, encrypted_content, message_type, created_at")
+        .in("message_type", ["image"])
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
+
+      const media = await Promise.all((rows || []).map(async (m: any) => ({
+        id: m.id,
+        url: await decrypt(m.encrypted_content),
+        message_type: m.message_type,
+        created_at: m.created_at,
+      })));
+
+      return json({ success: true, media }, 200, cors);
+    }
+
 
 
 
