@@ -449,6 +449,91 @@ Deno.serve(async (req) => {
       return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
     }
 
+    /* ── prepare_image_uploads: génère des signed upload URLs (uploads directs client → bucket) ── */
+    if (action === "prepare_image_uploads") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+
+      const files = body.files;
+      if (!Array.isArray(files) || files.length === 0) return json({ success: false, error: "files requis" }, 400, cors);
+      if (files.length > 9) return json({ success: false, error: "Maximum 9 images par envoi" }, 400, cors);
+
+      for (const f of files) {
+        const t = (f as any)?.type;
+        const s = (f as any)?.size;
+        if (!isString(t) || !ALLOWED_IMAGE_TYPES.includes(t)) return json({ success: false, error: "Format non supporté" }, 400, cors);
+        if (typeof s !== "number" || s <= 0 || s > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse" }, 400, cors);
+      }
+
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
+      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
+
+      const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
+      const uploads: { path: string; token: string }[] = [];
+      for (const f of files) {
+        const mime: string = (f as any).type;
+        const ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
+        const path = `${folderId}/${crypto.randomUUID()}.${ext}`;
+        const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
+        if (error || !data?.token) return json({ success: false, error: "Préparation upload échouée" }, 500, cors);
+        uploads.push({ path, token: data.token });
+      }
+      return json({ success: true, uploads }, 200, cors);
+    }
+
+    /* ── commit_image_uploads: chiffre + insère les messages pour des fichiers déjà uploadés ── */
+    if (action === "commit_image_uploads") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const paths = body.paths;
+      if (!Array.isArray(paths) || paths.length === 0 || paths.length > 9) {
+        return json({ success: false, error: "paths invalide" }, 400, cors);
+      }
+      const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
+      const insertBase: Record<string, unknown> = author.kind === "app"
+        ? { user_id: author.user.id, source: "app" }
+        : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
+
+      // Validation stricte: chaque path doit appartenir au dossier de l'auteur (anti-spoof)
+      for (const p of paths) {
+        if (!isString(p) || !p.startsWith(`${folderId}/`) || p.includes("..")) {
+          return json({ success: false, error: "Path non autorisé" }, 403, cors);
+        }
+      }
+
+      const groupId = paths.length > 1 ? crypto.randomUUID() : null;
+      const sentMessages: any[] = [];
+      const clientId = authorClientId(author);
+
+      for (const path of paths) {
+        const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path as string);
+        const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
+        const insertRow: Record<string, unknown> = {
+          ...insertBase,
+          encrypted_username: encUsername,
+          encrypted_content: encContent,
+          message_type: "image",
+        };
+        if (groupId) insertRow.media_group_id = groupId;
+        const { data: msg, error } = await supabase.from("group_messages").insert(insertRow).select().single();
+        if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
+        sentMessages.push({
+          id: msg.id, user_id: clientId, username: author.displayName,
+          content: urlData.publicUrl, message_type: "image", created_at: msg.created_at,
+          media_group_id: groupId,
+        });
+      }
+
+      return json({ success: true, message: sentMessages[0], messages: sentMessages }, 200, cors);
+    }
+
+
     /* ── get_messages: AUTH (session ou Telegram) ── */
     if (action === "get_messages") {
       const rawLimit = body.limit;

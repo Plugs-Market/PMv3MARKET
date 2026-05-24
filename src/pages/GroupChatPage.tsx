@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
+import { compressImage } from "@/lib/imageCompression";
 
 interface ChatMessage {
   id: string;
@@ -685,21 +686,28 @@ const GroupChatPage = () => {
     }
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
     if (files.length === 0) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const remaining = 9 - imageFiles.length;
-    if (remaining <= 0) { alert("Maximum 9 images par envoi."); e.target.value = ""; return; }
-    const toAdd: { file: File; preview: string }[] = [];
+    if (remaining <= 0) { alert("Maximum 9 images par envoi."); return; }
+
+    const accepted: File[] = [];
     for (const file of files.slice(0, remaining)) {
       if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
-      if (file.size > 5 * 1024 * 1024) { alert(`Image trop volumineuse (max 5 Mo): ${file.name}`); continue; }
-      toAdd.push({ file, preview: URL.createObjectURL(file) });
+      // Limite haute (avant compression) pour accepter les photos brutes des smartphones haut de gamme
+      if (file.size > 30 * 1024 * 1024) { alert(`Image trop volumineuse (max 30 Mo): ${file.name}`); continue; }
+      accepted.push(file);
     }
-    if (toAdd.length > 0) setImageFiles((prev) => [...prev, ...toAdd]);
+    if (accepted.length === 0) return;
+
+    // Compression côté client (resize ≤1600px + WebP) → réduit fortement les coûts Cloud
+    const compressed = await Promise.all(accepted.map((f) => compressImage(f)));
+    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    setImageFiles((prev) => [...prev, ...toAdd]);
     if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
-    e.target.value = "";
   };
 
   const removeImageAt = (idx: number) => {
@@ -724,13 +732,10 @@ const GroupChatPage = () => {
     if (!canChat || imageFiles.length === 0 || uploadingImage) return;
     setUploadingImage(true);
 
-    const formData = new FormData();
-    appendAuthForm(formData);
-    imageFiles.forEach((item, idx) => formData.append(`image${idx}`, item.file));
-
     const tempGroupId = imageFiles.length > 1 ? `temp-grp-${Date.now()}` : null;
     const baseTs = Date.now();
-    const optimistic: ChatMessage[] = imageFiles.map((item, idx) => ({
+    const filesToUpload = imageFiles.slice();
+    const optimistic: ChatMessage[] = filesToUpload.map((item, idx) => ({
       id: `temp-img-${baseTs}-${idx}`,
       user_id: myClientId || "",
       username: myDisplayName,
@@ -743,25 +748,59 @@ const GroupChatPage = () => {
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
-    const previewsToRevoke = imageFiles.map((p) => p.preview);
+    const previewsToRevoke = filesToUpload.map((p) => p.preview);
     setImageFiles([]);
     scrollToBottom();
 
+    const fnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
+    const authBody: Record<string, string> = {};
+    const token = localStorage.getItem("plugs_market_token");
+    if (token) authBody.session_token = token;
+    else if (tgInitData) authBody.tg_init_data = tgInitData;
+
     try {
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
-      const res = await fetch(url, {
+      // 1) Demander des signed upload URLs (aucun byte d'image n'atteint l'edge function)
+      const prepRes = await fetch(fnUrl, {
         method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-        body: formData,
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "prepare_image_uploads",
+          ...authBody,
+          files: filesToUpload.map((f) => ({ type: f.file.type, size: f.file.size })),
+        }),
       });
-      const data = await res.json();
+      const prep = await prepRes.json();
+      if (!prep?.success || !Array.isArray(prep.uploads) || prep.uploads.length !== filesToUpload.length) {
+        throw new Error(prep?.error || "Préparation upload échouée");
+      }
+
+      // 2) Upload direct client → bucket (économise CPU + bande passante edge)
+      await Promise.all(prep.uploads.map(async (u: any, idx: number) => {
+        const { error } = await supabase.storage
+          .from("chat-images")
+          .uploadToSignedUrl(u.path, u.token, filesToUpload[idx].file, { contentType: filesToUpload[idx].file.type });
+        if (error) throw error;
+      }));
+
+      // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths
+      const commitRes = await fetch(fnUrl, {
+        method: "POST",
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "commit_image_uploads",
+          ...authBody,
+          paths: prep.uploads.map((u: any) => u.path),
+        }),
+      });
+      const data = await commitRes.json();
       if (data?.success && Array.isArray(data.messages)) {
         const enriched: ChatMessage[] = data.messages.map((m: any) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
         setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
       } else {
         setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
       }
-    } catch {
+    } catch (err) {
+      console.warn("send image failed", err);
       setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
     } finally {
       previewsToRevoke.forEach((u) => URL.revokeObjectURL(u));
