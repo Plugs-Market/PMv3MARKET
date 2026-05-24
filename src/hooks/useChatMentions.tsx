@@ -112,27 +112,9 @@ export const useChatMentions = () => {
   }, [user?.id, fetchCount, onChatPage]);
 
   // Realtime: refetch on new messages (skip when on chat page)
-  useEffect(() => {
-    if (!user?.id) return;
-    const channel = supabase
-      .channel("chat-mentions-realtime")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "group_messages" },
-        () => {
-          if (onChatPage) {
-            setLastSeenNow();
-            setCount(0);
-            return;
-          }
-          fetchCount();
-        }
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id, fetchCount, onChatPage]);
+  // Realtime désactivé (sécurité) : group_messages n'est plus dans la
+  // publication supabase_realtime. Le poll 30s + le refresh sur ouverture
+  // de /chat suffisent pour mettre à jour le badge de mentions.
 
   return count;
 };
