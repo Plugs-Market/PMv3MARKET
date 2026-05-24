@@ -570,6 +570,43 @@ const GroupChatPage = () => {
     }
   }, [loadingMore, hasMore, messages, authPayload]);
 
+  // Jump to a specific message when navigated with state.jumpTo (from media tab)
+  const jumpTargetRef = useRef<string | null>(null);
+  const jumpAttemptsRef = useRef(0);
+  useEffect(() => {
+    const target = (location.state as { jumpTo?: string } | null)?.jumpTo;
+    if (target && jumpTargetRef.current !== target) {
+      jumpTargetRef.current = target;
+      jumpAttemptsRef.current = 0;
+    }
+  }, [location.state]);
+
+  useEffect(() => {
+    const target = jumpTargetRef.current;
+    if (!target || loading) return;
+    const found = messages.find((m) => m.id === target);
+    if (found) {
+      jumpTargetRef.current = null;
+      navigate(location.pathname, { replace: true, state: {} });
+      setTimeout(() => {
+        const el = document.getElementById(`chat-msg-${target}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.add("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
+          window.setTimeout(() => {
+            el.classList.remove("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
+          }, 1800);
+        }
+      }, 100);
+    } else if (hasMore && !loadingMore && jumpAttemptsRef.current < 20) {
+      jumpAttemptsRef.current += 1;
+      loadOlderMessages();
+    } else if (!hasMore) {
+      jumpTargetRef.current = null;
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [messages, loading, hasMore, loadingMore, loadOlderMessages, navigate, location.pathname]);
+
   useEffect(() => {
     const root = getViewport();
     if (!root) return;
