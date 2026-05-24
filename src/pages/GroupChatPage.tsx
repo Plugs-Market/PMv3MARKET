@@ -1627,9 +1627,9 @@ const GroupChatPage = () => {
                     onKeyDown={handleKeyDown}
                     onFocus={() => setPickerOpen(false)}
                     placeholder="Message chiffré..." maxLength={2000} rows={1}
-                    className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
-                    style={{ minHeight: 42 }}
-                    onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
+                    className="w-full max-w-full min-w-0 resize-none overflow-y-auto bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
+                    style={{ minHeight: 42, maxHeight: 130 }}
+                    onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 130) + "px"; }} />
                 </div>
                 {input.trim() || imageFiles.length > 0 ? (
                   <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
