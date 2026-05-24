@@ -586,15 +586,26 @@ const GroupChatPage = () => {
     }
   };
 
+  const collectGroupIds = (messageId: string): string[] => {
+    const target = messages.find((m) => m.id === messageId);
+    if (!target?.media_group_id) return [messageId];
+    const ids = messages.filter((m) => m.media_group_id === target.media_group_id).map((m) => m.id);
+    return ids.length ? ids : [messageId];
+  };
+
   const handleDeleteOwn = async (messageId: string) => {
     setContextMenu(null);
-    deletedIdsRef.current.add(messageId);
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    if (messageId.startsWith("temp-")) return;
+    const ids = collectGroupIds(messageId);
+    ids.forEach((id) => deletedIdsRef.current.add(id));
+    setMessages((prev) => prev.filter((m) => !ids.includes(m.id)));
+    const realIds = ids.filter((id) => !id.startsWith("temp-"));
+    if (realIds.length === 0) return;
     try {
-      await supabase.functions.invoke("group-chat", {
-        body: { action: "delete_own_message", ...authPayload(), message_id: messageId },
-      });
+      await Promise.all(realIds.map((id) =>
+        supabase.functions.invoke("group-chat", {
+          body: { action: "delete_own_message", ...authPayload(), message_id: id },
+        })
+      ));
     } catch (e) {
       console.warn("delete_own_message failed", e);
     }
@@ -604,20 +615,24 @@ const GroupChatPage = () => {
     setContextMenu(null);
     const token = localStorage.getItem("plugs_market_token");
     const prevSnapshot = messages;
-    deletedIdsRef.current.add(messageId);
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    const ids = collectGroupIds(messageId);
+    ids.forEach((id) => deletedIdsRef.current.add(id));
+    setMessages((prev) => prev.filter((m) => !ids.includes(m.id)));
     try {
-      const { data, error } = await supabase.functions.invoke("group-chat", {
-        body: { action: "delete_message", session_token: token, message_id: messageId },
-      });
-      if (error || !data?.success) {
-        deletedIdsRef.current.delete(messageId);
+      const results = await Promise.all(ids.map((id) =>
+        supabase.functions.invoke("group-chat", {
+          body: { action: "delete_message", session_token: token, message_id: id },
+        })
+      ));
+      const failed = results.find((r) => r.error || !r.data?.success);
+      if (failed) {
+        ids.forEach((id) => deletedIdsRef.current.delete(id));
         setMessages(prevSnapshot);
-        alert(data?.error || "Erreur lors de la suppression du message");
+        alert(failed.data?.error || "Erreur lors de la suppression du message");
       }
     } catch (e) {
       console.warn("admin delete_message failed", e);
-      deletedIdsRef.current.delete(messageId);
+      ids.forEach((id) => deletedIdsRef.current.delete(id));
       setMessages(prevSnapshot);
     }
   };
