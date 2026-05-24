@@ -1121,6 +1121,20 @@ const GroupChatPage = () => {
                             ? safeHttpUrl(msg.content)
                             : null;
                           if (msg.message_type === "image") {
+                            if (mediaGroup) {
+                              const urls = mediaGroup.map((mm) => safeHttpUrl(mm.content)).filter((u): u is string => !!u);
+                              const cols = urls.length === 2 || urls.length === 4 ? 2 : 3;
+                              return (
+                                <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
+                                  {urls.map((u, idx) => (
+                                    <button key={idx} type="button" onClick={() => setLightboxUrl(u)}
+                                      className="aspect-square overflow-hidden rounded-md bg-card/60">
+                                      <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                                    </button>
+                                  ))}
+                                </div>
+                              );
+                            }
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
                             return (
                               <img src={mediaSafe} alt="Image partagée"
