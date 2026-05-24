@@ -185,11 +185,42 @@ const GroupChatPage = () => {
 
   const renderMessageContent = useCallback((text: string) => {
     if (!text) return text;
+
+    const renderEmojis = (raw: string, prefix: string): React.ReactNode[] => {
+      const parts = raw.split(/(:[a-zA-Z0-9_+-]+:)/g);
+      return parts.filter(Boolean).map((ep, i) => {
+        const m = ep.match(/^:([a-zA-Z0-9_+-]+):$/);
+        if (m) {
+          const url = emojiMap[m[1].toLowerCase()];
+          if (url) return <img key={`${prefix}-e-${i}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />;
+        }
+        return <span key={`${prefix}-t-${i}`}>{ep}</span>;
+      });
+    };
+
+    const parseFormatting = (raw: string, prefix: string): React.ReactNode[] => {
+      const regex = /(\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||`([^`\n]+?)`)/g;
+      const out: React.ReactNode[] = [];
+      let last = 0;
+      let i = 0;
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(raw)) !== null) {
+        if (m.index > last) out.push(...renderEmojis(raw.slice(last, m.index), `${prefix}-${i++}`));
+        if (m[2] !== undefined) out.push(<strong key={`${prefix}-b-${i++}`} className="font-bold">{renderEmojis(m[2], `${prefix}-bi${i}`)}</strong>);
+        else if (m[3] !== undefined) out.push(<em key={`${prefix}-i-${i++}`} className="italic">{renderEmojis(m[3], `${prefix}-ii${i}`)}</em>);
+        else if (m[4] !== undefined) out.push(<s key={`${prefix}-s-${i++}`} className="line-through opacity-80">{renderEmojis(m[4], `${prefix}-si${i}`)}</s>);
+        else if (m[5] !== undefined) out.push(<Spoiler key={`${prefix}-sp-${i++}`}>{renderEmojis(m[5], `${prefix}-spi${i}`)}</Spoiler>);
+        else if (m[6] !== undefined) out.push(<code key={`${prefix}-c-${i++}`} className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{m[6]}</code>);
+        last = m.index + m[0].length;
+      }
+      if (last < raw.length) out.push(...renderEmojis(raw.slice(last), `${prefix}-end`));
+      return out;
+    };
+
     const urlRegex = /(https?:\/\/\S+)/g;
     const parts = text.split(urlRegex);
     const nodes: React.ReactNode[] = [];
     let idx = 0;
-
     for (const part of parts) {
       if (!part) continue;
       if (/^https?:\/\/\S+/.test(part)) {
@@ -199,23 +230,9 @@ const GroupChatPage = () => {
           </a>
         );
       } else {
-        const emojiParts = part.split(/(:[a-zA-Z0-9_+-]+:)/g);
-        for (const ep of emojiParts) {
-          const m = ep.match(/^:([a-zA-Z0-9_+-]+):$/);
-          if (m) {
-            const url = emojiMap[m[1].toLowerCase()];
-            if (url) {
-              nodes.push(<img key={`e-${idx++}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />);
-            } else {
-              nodes.push(<span key={`t-${idx++}`}>{ep}</span>);
-            }
-          } else {
-            nodes.push(<span key={`t-${idx++}`}>{ep}</span>);
-          }
-        }
+        nodes.push(...parseFormatting(part, `p-${idx++}`));
       }
     }
-
     return nodes;
   }, [emojiMap]);
 
