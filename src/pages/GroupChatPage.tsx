@@ -983,7 +983,7 @@ const GroupChatPage = () => {
                         ) : msg.message_type === "voice" ? (
                           <VoicePlayer src={msg.content} isMe={isMe} />
                         ) : (
-                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderWithEmojis(msg.content)}</p>
+                          <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
                         )}
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
