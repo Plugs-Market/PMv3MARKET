@@ -1564,7 +1564,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Input bar */}
-      <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 py-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
+      <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 pt-4 pb-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
         {!chatEnabled && !userBanned ? (
           <div className="text-center py-2">
             <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
