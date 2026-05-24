@@ -108,6 +108,30 @@ async function decrypt(encrypted: string): Promise<string> {
   } catch { return "[message chiffré]"; }
 }
 
+/* ── Storage cleanup helper ── */
+async function deleteMessageStorage(
+  supabase: ReturnType<typeof createClient>,
+  messageType: string | null,
+  encryptedContent: string | null,
+): Promise<void> {
+  try {
+    if (!encryptedContent) return;
+    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif") return;
+    const url = await decrypt(encryptedContent);
+    if (!url || url === "[message chiffré]") return;
+    const marker = "/storage/v1/object/public/chat-images/";
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
+    if (!path) return;
+    const { error } = await supabase.storage.from("chat-images").remove([path]);
+    if (error) console.error("storage cleanup failed", { path, error: error.message });
+  } catch (e) {
+    console.error("deleteMessageStorage exception", e);
+  }
+}
+
+
 /* ── Auth helper ── */
 async function authenticateUser(supabase: ReturnType<typeof createClient>, sessionToken: string) {
   if (!isString(sessionToken) || sessionToken.length < 10 || sessionToken.length > 512) return null;
@@ -838,12 +862,14 @@ Deno.serve(async (req) => {
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { data: existing, error: readError } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      const { data: existing, error: readError } = await supabase.from("group_messages").select("id, encrypted_content, message_type").eq("id", messageId).maybeSingle();
       if (readError) {
         console.error("delete_message read failed", { messageId, error: readError.message });
         return json({ success: false, error: "Erreur de vérification du message" }, 500, cors);
       }
       if (!existing) return json({ success: true, already_deleted: true }, 200, cors);
+
+      await deleteMessageStorage(supabase, existing.message_type, existing.encrypted_content);
 
       const { data: deleted, error } = await supabase.from("group_messages").delete().eq("id", messageId).select("id").maybeSingle();
       if (error || !deleted) {
@@ -1007,12 +1033,14 @@ Deno.serve(async (req) => {
       const messageId = body.message_id;
       if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
 
-      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id").eq("id", messageId).maybeSingle();
+      const { data: existing } = await supabase.from("group_messages").select("id, user_id, telegram_chat_id, encrypted_content, message_type").eq("id", messageId).maybeSingle();
       if (!existing) return json({ success: true }, 200, cors);
       const isOwner = author.kind === "app"
         ? existing.user_id === author.user.id
         : existing.telegram_chat_id != null && Number(existing.telegram_chat_id) === Number(author.tg.id);
       if (!isOwner) return json({ success: false, error: "Non autorisé" }, 403, cors);
+
+      await deleteMessageStorage(supabase, existing.message_type, existing.encrypted_content);
 
       const { error } = await supabase.from("group_messages").delete().eq("id", messageId);
       if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
