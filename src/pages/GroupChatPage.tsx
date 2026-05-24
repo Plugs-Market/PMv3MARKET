@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -185,6 +185,9 @@ const GroupChatPage = () => {
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [emojiMap, setEmojiMap] = useState<Record<string, string>>({});
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [mentionState, setMentionState] = useState<{ query: string; start: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -299,6 +302,24 @@ const GroupChatPage = () => {
       return out;
     };
 
+    const renderWithMentions = (raw: string, prefix: string): React.ReactNode[] => {
+      const mentionRegex = /(^|[\s.,;:!?(])@([\p{L}\p{N}_]{1,30})/gu;
+      const out: React.ReactNode[] = [];
+      let last = 0; let i = 0; let m: RegExpExecArray | null;
+      while ((m = mentionRegex.exec(raw)) !== null) {
+        const mStart = m.index + m[1].length;
+        if (mStart > last) out.push(...parseFormatting(raw.slice(last, mStart), `${prefix}-pre-${i}`));
+        out.push(
+          <span key={`${prefix}-mn-${i++}`} className={`font-semibold ${isMe ? "text-white underline decoration-white/40 underline-offset-2" : "text-primary underline decoration-primary/40 underline-offset-2"}`}>
+            @{m[2]}
+          </span>
+        );
+        last = mStart + 1 + m[2].length;
+      }
+      if (last < raw.length) out.push(...parseFormatting(raw.slice(last), `${prefix}-end`));
+      return out;
+    };
+
     const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
     const parts = safe.split(urlRegex);
     const nodes: React.ReactNode[] = [];
@@ -322,7 +343,7 @@ const GroupChatPage = () => {
           nodes.push(<span key={`bad-${idx++}`}>{part}</span>);
         }
       } else {
-        nodes.push(...parseFormatting(part, `p-${idx++}`));
+        nodes.push(...renderWithMentions(part, `p-${idx++}`));
       }
     }
     return nodes;
@@ -986,9 +1007,66 @@ const GroupChatPage = () => {
   };
 
 
+  // === Mentions @ ===
+  const participants = useMemo(() => {
+    const seen = new Map<string, { username: string; avatar: string | null; isTelegram: boolean }>();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      const raw = (m.username || "").replace(/^@/, "").trim();
+      if (!raw) continue;
+      const isTg = /^tg\d+$/i.test(raw);
+      const display = displayUsername(m.username);
+      if (display === "Utilisateur Telegram") continue;
+      const key = display.toLowerCase();
+      if (!seen.has(key)) seen.set(key, { username: display, avatar: m.avatar_url || null, isTelegram: isTg });
+    }
+    return Array.from(seen.values());
+  }, [messages]);
+
+  const mentionSuggestions = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.toLowerCase();
+    const filtered = q
+      ? participants.filter((p) => p.username.toLowerCase().includes(q))
+      : participants;
+    return filtered.slice(0, 6);
+  }, [mentionState, participants]);
+
+  const updateMentionFromCaret = (value: string, caret: number) => {
+    const before = value.slice(0, caret);
+    const m = before.match(/(^|\s)@([\p{L}\p{N}_]{0,30})$/u);
+    if (m) {
+      setMentionState({ query: m[2], start: caret - m[2].length - 1 });
+      setMentionIdx(0);
+    } else if (mentionState) {
+      setMentionState(null);
+    }
+  };
+
+  const insertMention = (username: string) => {
+    if (!mentionState) return;
+    const ta = textareaRef.current;
+    const caret = ta?.selectionStart ?? input.length;
+    const newVal = (input.slice(0, mentionState.start) + "@" + username + " " + input.slice(caret)).slice(0, 2000);
+    setInput(newVal);
+    setMentionState(null);
+    requestAnimationFrame(() => {
+      const pos = mentionState.start + username.length + 2;
+      ta?.focus();
+      try { ta?.setSelectionRange(pos, pos); } catch { /* ignore */ }
+    });
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (mentionState && mentionSuggestions.length > 0) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionSuggestions.length); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); insertMention(mentionSuggestions[mentionIdx].username); return; }
+      if (e.key === "Escape") { e.preventDefault(); setMentionState(null); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
   };
+
 
   const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
@@ -1451,6 +1529,35 @@ const GroupChatPage = () => {
                 onPickSticker={(s) => handleSendMedia("sticker", s.image_url)}
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
+              {mentionState && mentionSuggestions.length > 0 && (
+                <div className="absolute left-0 right-0 bottom-full mb-2 z-30 bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto">
+                  {mentionSuggestions.map((p, idx) => {
+                    const avatarSafe = safeHttpUrl(p.avatar);
+                    return (
+                      <button
+                        key={p.username}
+                        type="button"
+                        onMouseDown={(e) => { e.preventDefault(); insertMention(p.username); }}
+                        onMouseEnter={() => setMentionIdx(idx)}
+                        className={`w-full flex items-center gap-3 px-3 py-2 text-left transition ${idx === mentionIdx ? "bg-primary/15" : "hover:bg-primary/10"}`}
+                      >
+                        {avatarSafe ? (
+                          <img src={avatarSafe} alt={p.username} className="w-8 h-8 rounded-full object-cover border border-border/40" referrerPolicy="no-referrer" />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-xs font-semibold">
+                            {p.username.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold truncate">{p.username}</p>
+                          <p className="text-[10px] text-muted-foreground">{p.isTelegram ? "Telegram" : "Membre"}</p>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground">@</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div className="flex w-full min-w-0 items-end gap-2 overflow-hidden">
                 <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
@@ -1462,7 +1569,18 @@ const GroupChatPage = () => {
                   <Smile size={20} />
                 </Button>
                 <div className="flex-1 min-w-0 relative">
-                  <textarea value={input} onChange={(e) => setInput(e.target.value.slice(0, 2000))} onKeyDown={handleKeyDown}
+                  <textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => {
+                      const v = e.target.value.slice(0, 2000);
+                      setInput(v);
+                      updateMentionFromCaret(v, e.target.selectionStart ?? v.length);
+                    }}
+                    onKeyUp={(e) => updateMentionFromCaret(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
+                    onClick={(e) => updateMentionFromCaret(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
+                    onBlur={() => setTimeout(() => setMentionState(null), 150)}
+                    onKeyDown={handleKeyDown}
                     onFocus={() => setPickerOpen(false)}
                     placeholder="Message chiffré..." maxLength={2000} rows={1}
                     className="w-full max-w-full min-w-0 resize-none overflow-hidden bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 [font-size:16px_!important]"
