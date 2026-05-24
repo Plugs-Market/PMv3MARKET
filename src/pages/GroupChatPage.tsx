@@ -161,9 +161,10 @@ const GroupChatPage = () => {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
-  const [siteIcon] = useState<string | null>(() => {
+  const [siteIcon, setSiteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
   });
+
 
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
@@ -191,6 +192,20 @@ const GroupChatPage = () => {
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
+
+  // Fetch site icon if not cached yet (premier chargement)
+  useEffect(() => {
+    if (siteIcon) return;
+    let cancel = false;
+    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
+      if (cancel) return;
+      if (data?.success && data.settings?.pwa_icon_url) {
+        setSiteIcon(data.settings.pwa_icon_url);
+      }
+    });
+    return () => { cancel = true; };
+  }, [siteIcon]);
+
 
   // Load custom emoji shortcode map for inline rendering
   useEffect(() => {
@@ -925,13 +940,19 @@ const GroupChatPage = () => {
             Chiffrement AES-256-GCM
           </p>
         </div>
-        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+        <button
+          type="button"
+          onClick={() => navigate("/chat/members")}
+          aria-label="Voir les membres du tchat"
+          className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden ring-1 ring-primary/30 hover:ring-primary/60 transition-all active:scale-95"
+        >
           {siteIcon ? (
             <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
           ) : (
             <span className="text-sm font-bold text-primary">{messages.length}</span>
           )}
-        </div>
+        </button>
+
       </div>
 
       {/* Messages area */}
