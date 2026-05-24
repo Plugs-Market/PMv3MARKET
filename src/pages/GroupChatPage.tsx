@@ -1028,6 +1028,9 @@ const GroupChatPage = () => {
 
     setSending(true);
     setInput("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "42px";
+    }
 
     const optimistic: ChatMessage = {
       id: "temp-" + Date.now(), user_id: myClientId || "", username: myDisplayName,
