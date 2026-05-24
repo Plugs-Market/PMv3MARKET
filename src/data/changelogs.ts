@@ -30,6 +30,88 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.74.5",
+    date: "2026-05-24",
+    title: "Tchat : viewer médias, upload multiple, compression client, upload direct & purge auto",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 📊 PAGE STATISTIQUE DU GROUPE — Onglets Membres & Médias ━━━━━━━━━━",
+      "📊 [ChatMembersPage.tsx] Renommage de la page et ajout d'une navigation par onglets (Membres / Médias)",
+      "📊 Onglet Membres : liste des participants du tchat triés par dernière activité, avec avatar, pseudo, badge source (app/telegram) et nombre de messages",
+      "📊 Onglet Médias : grille de 4 médias par ligne (photos + vidéos du tchat) avec infinite scroll lazy loading",
+      "📊 Popup viewer adaptatif au clic sur un média de la grille — lecture vidéo ou zoom image, fermeture par overlay ou bouton X pour revenir à la liste",
+      "📊 Guard admin (Shield) conservé — accès réservé aux admins, redirection des visiteurs",
+
+      "━━━━━━━━━━ 🖼️ MÉDIAS CLIQUABLES DANS LE TCHAT ━━━━━━━━━━",
+      "🖼️ [GroupChatPage.tsx] Les images et vidéos envoyées dans les bulles de message sont désormais cliquables",
+      "🖼️ Clic sur un média → ouverture d'un popup viewer plein écran avec lecture vidéo ou zoom image",
+      "🖼️ Fermeture du popup par clic sur l'overlay sombre ou la croix en haut à droite — retour immédiat au fil du tchat",
+
+      "━━━━━━━━━━ 📤 UPLOAD MULTIPLE (jusqu'à 9 médias) ━━━━━━━━━━",
+      "📤 [GroupChatPage.tsx] Sélection multiple jusqu'à 9 fichiers image/vidéo simultanément depuis le picker mobile",
+      "📤 Les médias sélectionnés s'affichent en grille dans la zone de composition avant envoi",
+      "📤 Affichage en grille également dans le message final envoyé (jusqu'à 9 miniatures organisées en grid responsive)",
+
+      "━━━━━━━━━━ ⏳ GRID PREVIEW AVEC SPINNER DE PROGRESSION ━━━━━━━━━━",
+      "⏳ Lors de l'envoi de plusieurs médias, chaque fichier affiche sa propre preview avec un spinner de progression animé",
+      "⏳ Le spinner indique l'avancement de l'upload fichier par fichier dans la grille de prévisualisation",
+      "⏳ Une fois l'upload terminé, le spinner disparaît et la miniature devient cliquable",
+
+      "━━━━━━━━━━ 📏 LIMITE D'UPLOAD AUGMENTÉE À 25 Mo ━━━━━━━━━━",
+      "📏 [group-chat/index.ts] Limite MAX_IMAGE_SIZE passée de 5 Mo à 25 Mo (25 * 1024 * 1024)",
+      "📏 Couvre les photos haute résolution des iPhone Pro Max (48MP, 3-15 Mo en JPEG HEIF)",
+      "📏 Message d'erreur mis à jour : 'max 25 Mo' au lieu de 'max 5 Mo'",
+
+      "━━━━━━━━━━ 🗜️ COMPRESSION CLIENT D'IMAGES — WebP + Resize ━━━━━━━━━━",
+      "🗜️ [src/lib/imageCompression.ts] Nouveau module de compression 100 % côté client avant envoi",
+      "🗜️ Redimensionnement : longueur du plus grand côté limitée à 1600 px (downscale si besoin, pas d'upscale)",
+      "🗜️ Conversion WebP avec qualité 0.82 (fallback JPEG si WebP indisponible)",
+      "🗜️ Images < 200 Ko et GIF conservés tels quels (pas de re-encodage inutile)",
+      "🗜️ Si le résultat compressé est plus lourd que l'original, l'original est conservé",
+      "🗜️ createImageBitmap gère l'orientation EXIF (rotation auto des photos iPhone)",
+      "🗜️ Compression séquentielle (file par file) pour éviter la saturation mémoire sur mobile",
+      "🗜️ Réduction typique : photo iPhone 12 Mo → 400-800 Ko (gain de 10-20× sur storage + bandwidth)",
+
+      "━━━━━━━━━━ 🚀 UPLOAD DIRECT — Bypass Edge Function (Signed URLs) ━━━━━━━━━━",
+      "🚀 [group-chat/index.ts] Nouvelle action `prepare_image_uploads` : génère des Signed Upload URLs pour le bucket `chat-images`",
+      "🚀 [group-chat/index.ts] Nouvelle action `commit_image_uploads` : chiffre les URLs finales (AES-GCM) et insère les messages en DB",
+      "🚀 [GroupChatPage.tsx] Le client upload directement via `supabase.storage.uploadToSignedUrl` — les octets ne transitent plus par l'Edge Function",
+      "🚀 Réduction des coûts Edge : suppression du double transit (client → edge → storage), seule la préparation et le commit passent par l'edge",
+      "🚀 Résilience : si l'upload échoue, le commit n'est pas appelé — pas de message fantôme en DB",
+
+      "━━━━━━━━━━ 🧹 PURGE AUTOMATIQUE DES MÉDIAS ANCIENS ━━━━━━━━━━",
+      "🧹 [supabase/functions/purge-old-chat-media/index.ts] Nouvelle edge function qui supprime les médias de tchat de +90 jours",
+      "🧹 Déchiffrement AES-GCM des URLs `encrypted_content` pour extraire les chemins Storage à supprimer",
+      "🧹 Suppression des fichiers physiques dans le bucket `chat-images` puis nettoyage des lignes `group_messages`",
+      "🧹 Traitement par batch de 200 lignes pour éviter les timeouts",
+      "🧹 Cron job `pg_cron` programmé quotidiennement à 4h00 du matin via migration SQL",
+      "🧹 Réduction de la facture Cloud : stockage cumulé des images/voice nettoyé automatiquement",
+
+      "━━━━━━━━━━ 🗄️ MIGRATION DB ━━━━━━━━━━",
+      "🗄️ [Migration 20260524220829] Ajout colonne `media_group_id` (uuid) sur `group_messages` + index `idx_group_messages_media_group_id` pour grouper les uploads multiples",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/pages/GroupChatPage.tsx`, `src/pages/ChatMembersPage.tsx`, `src/lib/imageCompression.ts`, `supabase/functions/group-chat/index.ts`",
+      "📋 Edge functions à créer/déployer : `purge-old-chat-media` (nouvelle)",
+      "📋 Edge function à redéployer : `group-chat`",
+      "📋 Migration DB à exécuter : `20260524220829_b69e2879-1854-4657-a14b-70b2884cd4c4.sql` (media_group_id + index)",
+      "📋 Optionnel : activer `pg_cron` et planifier l'appel à `purge-old-chat-media` si le remix utilise le tchat groupe",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      created: [
+        "src/lib/imageCompression.ts",
+        "supabase/functions/purge-old-chat-media/index.ts",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/pages/ChatMembersPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.72.4",
     date: "2026-05-24",
     title: "Tchat : icône app, page membres, liens visibles & fix sécurité upload admin-website",
