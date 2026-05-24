@@ -222,14 +222,16 @@ const GroupChatPage = () => {
 
   const renderMessageContent = useCallback((text: string) => {
     if (!text) return text;
+    // Cap input to avoid ReDoS / huge render trees from malicious or buggy clients.
+    const safe = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
 
     const renderEmojis = (raw: string, prefix: string): React.ReactNode[] => {
       const parts = raw.split(/(:[a-zA-Z0-9_+-]+:)/g);
       return parts.filter(Boolean).map((ep, i) => {
         const m = ep.match(/^:([a-zA-Z0-9_+-]+):$/);
         if (m) {
-          const url = emojiMap[m[1].toLowerCase()];
-          if (url) return <img key={`${prefix}-e-${i}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />;
+          const url = safeHttpUrl(emojiMap[m[1].toLowerCase()]);
+          if (url) return <img key={`${prefix}-e-${i}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" referrerPolicy="no-referrer" />;
         }
         return <span key={`${prefix}-t-${i}`}>{ep}</span>;
       });
@@ -254,18 +256,28 @@ const GroupChatPage = () => {
       return out;
     };
 
-    const urlRegex = /(https?:\/\/\S+)/g;
-    const parts = text.split(urlRegex);
+    const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+    const parts = safe.split(urlRegex);
     const nodes: React.ReactNode[] = [];
     let idx = 0;
     for (const part of parts) {
       if (!part) continue;
-      if (/^https?:\/\/\S+/.test(part)) {
-        nodes.push(
-          <a key={`u-${idx++}`} href={part} target="_blank" rel="noopener noreferrer" className="underline break-all text-primary hover:opacity-80">
-            {part}
-          </a>
-        );
+      if (/^https?:\/\//i.test(part)) {
+        // Strip common trailing punctuation that shouldn't be part of the link
+        const trailMatch = part.match(/[).,!?;:]+$/);
+        const trail = trailMatch ? trailMatch[0] : "";
+        const urlPart = trail ? part.slice(0, -trail.length) : part;
+        const validated = safeHttpUrl(urlPart);
+        if (validated) {
+          nodes.push(
+            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline break-all text-primary hover:opacity-80">
+              {urlPart}
+            </a>
+          );
+          if (trail) nodes.push(<span key={`tr-${idx++}`}>{trail}</span>);
+        } else {
+          nodes.push(<span key={`bad-${idx++}`}>{part}</span>);
+        }
       } else {
         nodes.push(...parseFormatting(part, `p-${idx++}`));
       }
