@@ -260,7 +260,11 @@ async function getAuthor(supabase: ReturnType<typeof createClient>, body: Record
     if (tokens.length === 0) return null;
     const tg = await verifyTelegramInitData(initData, tokens);
     if (tg) {
-      const displayName = tg.username ? `@${tg.username}` : (tg.first_name || `tg${tg.id}`);
+      const fullName = [tg.first_name, tg.last_name].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ").trim();
+      // Pas de @ devant le pseudo Telegram, pas d'exposition publique de l'ID
+      const displayName = (tg.username && tg.username.trim().length > 0)
+        ? tg.username.trim()
+        : (fullName.length > 0 ? fullName : "Utilisateur Telegram");
       return { kind: "tg", tg, displayName };
     }
   }
