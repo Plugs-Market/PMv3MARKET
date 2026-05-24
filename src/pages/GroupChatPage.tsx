@@ -183,6 +183,42 @@ const GroupChatPage = () => {
     });
   }, [emojiMap]);
 
+  const renderMessageContent = useCallback((text: string) => {
+    if (!text) return text;
+    const urlRegex = /(https?:\/\/\S+)/g;
+    const parts = text.split(urlRegex);
+    const nodes: React.ReactNode[] = [];
+    let idx = 0;
+
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^https?:\/\/\S+/.test(part)) {
+        nodes.push(
+          <a key={`u-${idx++}`} href={part} target="_blank" rel="noopener noreferrer" className="underline break-all text-primary hover:opacity-80">
+            {part}
+          </a>
+        );
+      } else {
+        const emojiParts = part.split(/(:[a-zA-Z0-9_+-]+:)/g);
+        for (const ep of emojiParts) {
+          const m = ep.match(/^:([a-zA-Z0-9_+-]+):$/);
+          if (m) {
+            const url = emojiMap[m[1].toLowerCase()];
+            if (url) {
+              nodes.push(<img key={`e-${idx++}`} src={url} alt={ep} className="inline-block align-text-bottom w-5 h-5 mx-0.5" loading="lazy" />);
+            } else {
+              nodes.push(<span key={`t-${idx++}`}>{ep}</span>);
+            }
+          } else {
+            nodes.push(<span key={`t-${idx++}`}>{ep}</span>);
+          }
+        }
+      }
+    }
+
+    return nodes;
+  }, [emojiMap]);
+
 
   const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
