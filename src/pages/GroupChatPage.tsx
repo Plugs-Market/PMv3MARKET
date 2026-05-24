@@ -1294,7 +1294,7 @@ const GroupChatPage = () => {
                   const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
 
                   return (
-                    <div key={msg.id} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 transition-shadow rounded-2xl ${isMe ? "justify-end" : "justify-start"}`}>
                       {!isMe && Avatar}
                       <div
                         className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden relative select-none ${
