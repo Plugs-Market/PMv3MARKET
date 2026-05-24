@@ -30,6 +30,55 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.72.1",
+    date: "2026-05-24",
+    title: "Système de synchronisation cross-remix — changelog scopes & REMIX_SYNC.md",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🏷️ CHAMPS SCOPE — Filtrage intelligent des mises à jour ━━━━━━━━━━",
+      "🏷️ [src/data/changelogs.ts] Nouveau type `ChangelogScope = 'safe-remix' | 'requires-config' | 'breaking' | 'source-only'`",
+      "🏷️ Champ `scope?: ChangelogScope` ajouté à `ChangelogEntry` — défaut `safe-remix` si absent",
+      "🏷️ V2.71.2 déjà tagguée `safe-remix` — les 3 fixes de sécurité (Realtime, RESTRICTIVE, Storage) sont auto-applicables à tout remix",
+      "🏷️ Objectif : permettre à une IA de synchronisation de trier les entrées à migrer sans devoir analyser le code",
+
+      "━━━━━━━━━━ 📋 REMIX_SYNC.md — Guide officiel de synchronisation cross-remix ━━━━━━━━━━",
+      "📋 Fichier créé à la racine du projet : `REMIX_SYNC.md`",
+      "📋 Définition des fichiers PROTÉGÉS (jamais à écraser) : `src/data/products.ts`, `src/index.css` (palette), `tailwind.config.ts`, `index.html`, `public/`, `src/assets/`, `supabase/config.toml`",
+      "📋 Définition des fichiers AUTO-GÉNÉRÉS (jamais à copier) : `src/integrations/supabase/client.ts`, `src/integrations/supabase/types.ts`, `.env`",
+      "📋 Définition des fichiers SAFE à copier : `src/components/**`, `src/hooks/**`, `src/pages/**`, `src/lib/**`, `supabase/functions/**`, `supabase/migrations/**`",
+      "📋 Sémantique `scope` documentée avec tableau récapitulatif et actions associées",
+      "📋 Versionnage semver (patch/minor/major) mappé sur les scopes",
+      "📋 Checklist manuelle des secrets et config par remix (TELEGRAM_BOT_TOKEN, TENOR_API_KEY, wallets BTCPay/ETH/LTC, webhooks plugins, compte admin, message bienvenue, méthodes de livraison, thème)",
+      "📋 Ordre d'application d'un batch : migrations SQL → fichiers frontend → build check → version suivante",
+      "📋 Prompt prêt-à-copier/coller dans le chat d'un remix cible (avec @Plugs Market v2)",
+
+      "━━━━━━━━━━ 🎨 ADMINCHANGELOGS — Badges de portée visuels ━━━━━━━━━━",
+      "🎨 [src/components/AdminChangelogs.tsx] Affichage de badges colorés pour chaque entrée selon son `scope`",
+      "🎨 Badge vert (`safe-remix`) — sécurité / refacto / fix UI sans impact",
+      "🎨 Badge ambre (`requires-config`) — nouvelle feature nécessitant config admin ou secret post-sync",
+      "🎨 Badge rouge (`breaking`) — breaking change nécessitant confirmation explicite",
+      "🎨 Badge gris (`source-only`) — spécifique au source (branding, produits), ignorer lors du remix",
+
+      "━━━━━━━━━━ 🧠 MÉMOIRE PROJET — Règles du système changelog ━━━━━━━━━━",
+      "🧠 [mem://features/changelog-system.md] Mise à jour avec les règles critiques : champ `scope` obligatoire dès qu'il s'agit d'une feature sécurité ou breaking, format date ISO (YYYY-MM-DD), liste exhaustive des fichiers créés/modifiés/supprimés, résumé remix en fin de changes",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/data/changelogs.ts`, `src/components/AdminChangelogs.tsx`, `REMIX_SYNC.md`",
+      "📋 Aucune migration DB requise",
+      "📋 Aucune edge function à redéployer",
+      "📋 Action post-sync manuelle : vérifier les secrets listés dans REMIX_SYNC.md § Secrets et config par remix",
+    ],
+    files: {
+      created: [
+        "REMIX_SYNC.md",
+      ],
+      modified: [
+        "src/data/changelogs.ts",
+        "src/components/AdminChangelogs.tsx",
+      ],
+    },
+  },
+  {
     version: "2.71.2",
     date: "2026-05-24",
     title: "Sécurité : renforcement RLS Realtime, policies RESTRICTIVE et bucket Storage",
