@@ -514,11 +514,13 @@ const GroupChatPage = () => {
 
   const mergeFreshMessages = useCallback((fresh: ChatMessage[], { forceScroll = false }: { forceScroll?: boolean } = {}) => {
     if (!fresh.length) return;
+    const filtered = fresh.filter((m) => !deletedIdsRef.current.has(m.id));
+    if (!filtered.length) return;
     const shouldStickToBottom = forceScroll || isNearBottom();
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
-      for (const msg of fresh) {
+      for (const msg of filtered) {
         if (!byId.has(msg.id)) changed = true;
         byId.set(msg.id, msg);
       }
