@@ -1033,9 +1033,26 @@ const GroupChatPage = () => {
                   </span>
                 </div>
                 {group.messages.map((msg, i) => {
-                  const isMe = myClientId != null && msg.user_id === myClientId;
+                  // Regroupement des messages images partageant un media_group_id
                   const prevMsg = i > 0 ? group.messages[i - 1] : null;
-                  const nextMsg = i < group.messages.length - 1 ? group.messages[i + 1] : null;
+                  if (msg.media_group_id && prevMsg && prevMsg.media_group_id === msg.media_group_id) {
+                    return null; // déjà rendu dans le premier message du groupe
+                  }
+                  let mediaGroup: ChatMessage[] | null = null;
+                  let lastIndexInGroup = i;
+                  if (msg.media_group_id && msg.message_type === "image") {
+                    mediaGroup = [msg];
+                    for (let j = i + 1; j < group.messages.length; j++) {
+                      const next = group.messages[j];
+                      if (next.media_group_id === msg.media_group_id && next.message_type === "image") {
+                        mediaGroup.push(next);
+                        lastIndexInGroup = j;
+                      } else break;
+                    }
+                    if (mediaGroup.length < 2) mediaGroup = null;
+                  }
+                  const isMe = myClientId != null && msg.user_id === myClientId;
+                  const nextMsg = lastIndexInGroup < group.messages.length - 1 ? group.messages[lastIndexInGroup + 1] : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
                   const shownName = displayUsername(msg.username);
