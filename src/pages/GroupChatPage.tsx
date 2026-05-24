@@ -1205,6 +1205,17 @@ const GroupChatPage = () => {
                   const shownName = displayUsername(msg.username);
                   const initial = shownName.charAt(0).toUpperCase() || "?";
 
+                  // Détection : message qui me mentionne ou qui répond à un de mes messages
+                  const myNameNorm = (myDisplayName || "").replace(/^@/, "").trim().toLowerCase();
+                  const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
+                    && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm;
+                  let isMentionToMe = false;
+                  if (!isMe && myNameNorm && msg.message_type === "text" && msg.content) {
+                    const esc = myNameNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                    isMentionToMe = new RegExp(`(^|[^a-z0-9_])@${esc}([^a-z0-9_]|$)`, "i").test(msg.content);
+                  }
+                  const highlightMe = isReplyToMe || isMentionToMe;
+
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
                       {showAvatar ? (
@@ -1242,7 +1253,9 @@ const GroupChatPage = () => {
                             ? "bg-transparent p-0"
                             : isMe
                               ? "bg-primary/90 text-primary-foreground rounded-2xl rounded-br-md px-3 py-2"
-                              : "bg-card border border-border/50 rounded-2xl rounded-bl-md px-3 py-2"
+                              : highlightMe
+                                ? "bg-accent/20 border-l-4 border-accent rounded-2xl rounded-bl-md px-3 py-2 ring-1 ring-accent/50 shadow-[0_0_18px_-6px_hsl(var(--accent))]"
+                                : "bg-card border border-border/50 rounded-2xl rounded-bl-md px-3 py-2"
                         } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50 rounded-2xl" : ""}`}
                         onTouchStart={(e) => handleLongPressStart(msg, e)}
                         onTouchEnd={handleLongPressEnd}
@@ -1254,6 +1267,12 @@ const GroupChatPage = () => {
                           }
                         }}
                       >
+                        {highlightMe && !isMedia && (
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-accent mb-1 flex items-center gap-1">
+                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                            {isReplyToMe ? "Réponse à toi" : "Tu es mentionné"}
+                          </p>
+                        )}
                         {showUsername && (
                           <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
                         )}
