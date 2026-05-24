@@ -739,6 +739,7 @@ const GroupChatPage = () => {
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
       media_group_id: tempGroupId,
+      uploading: true,
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
