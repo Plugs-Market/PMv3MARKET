@@ -302,6 +302,24 @@ const GroupChatPage = () => {
       return out;
     };
 
+    const renderWithMentions = (raw: string, prefix: string): React.ReactNode[] => {
+      const mentionRegex = /(^|[\s.,;:!?(])@([\p{L}\p{N}_]{1,30})/gu;
+      const out: React.ReactNode[] = [];
+      let last = 0; let i = 0; let m: RegExpExecArray | null;
+      while ((m = mentionRegex.exec(raw)) !== null) {
+        const mStart = m.index + m[1].length;
+        if (mStart > last) out.push(...parseFormatting(raw.slice(last, mStart), `${prefix}-pre-${i}`));
+        out.push(
+          <span key={`${prefix}-mn-${i++}`} className={`font-semibold ${isMe ? "text-white underline decoration-white/40 underline-offset-2" : "text-primary underline decoration-primary/40 underline-offset-2"}`}>
+            @{m[2]}
+          </span>
+        );
+        last = mStart + 1 + m[2].length;
+      }
+      if (last < raw.length) out.push(...parseFormatting(raw.slice(last), `${prefix}-end`));
+      return out;
+    };
+
     const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
     const parts = safe.split(urlRegex);
     const nodes: React.ReactNode[] = [];
