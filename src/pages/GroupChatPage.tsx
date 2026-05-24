@@ -1491,7 +1491,7 @@ const GroupChatPage = () => {
       </div>
 
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
-      {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
+      {lightboxUrl && <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />}
     </div>
   );
 };
