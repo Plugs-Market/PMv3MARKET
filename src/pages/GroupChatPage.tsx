@@ -428,9 +428,10 @@ const GroupChatPage = () => {
     const el = document.getElementById(`chat-msg-${next.id}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      // Inset highlight (no overflow on small screens)
+      el.classList.add("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
       window.setTimeout(() => {
-        el.classList.remove("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+        el.classList.remove("ring-2", "ring-inset", "ring-accent", "bg-accent/10");
       }, 1800);
     }
     setSeenMentions((prev) => {
