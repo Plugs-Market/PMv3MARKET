@@ -30,7 +30,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const ALLOWED_AUDIO_TYPES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 25 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
 
 function isString(v: unknown): v is string { return typeof v === "string"; }
@@ -397,7 +397,7 @@ Deno.serve(async (req) => {
 
       for (const f of imageFiles) {
         if (!ALLOWED_IMAGE_TYPES.includes(f.type)) return json({ success: false, error: "Format non supporté (JPG, PNG, WebP, GIF)" }, 400, cors);
-        if (f.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 5 Mo)" }, 400, cors);
+        if (f.size > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse (max 25 Mo)" }, 400, cors);
       }
 
       const groupId = imageFiles.length > 1 ? crypto.randomUUID() : null;
