@@ -12,6 +12,7 @@ import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { compressImage } from "@/lib/imageCompression";
 
 interface Props {
   products: DBProduct[];
