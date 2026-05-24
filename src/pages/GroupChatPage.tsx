@@ -165,10 +165,11 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [userBanned, setUserBanned] = useState(false);
   const [siteIcon, setSiteIcon] = useState<string | null>(() => {
