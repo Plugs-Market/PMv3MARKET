@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile } from "lucide-react";
+import { ArrowLeft, Send, Shield, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +30,7 @@ interface ChatMessage {
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
+const CHAT_MENTIONS_SEEN_KEY = "plugs_market_chat_mentions_seen";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
 const CHAT_POLL_INTERVAL = 5_000;
@@ -388,6 +389,54 @@ const GroupChatPage = () => {
         : ([tgUser.first_name, tgUser.last_name].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ").trim() || "Utilisateur Telegram"))
     : "");
   const myAvatarUrl: string | null = user?.avatar_url ?? (tgUser?.photo_url ?? null);
+
+  // === Mentions / replies indicator (Telegram-style floating bubble) ===
+  const myNameNorm = useMemo(
+    () => (myDisplayName || "").replace(/^@/, "").trim().toLowerCase(),
+    [myDisplayName],
+  );
+
+  const isMsgMentioningMe = useCallback((msg: ChatMessage): boolean => {
+    if (!myNameNorm) return false;
+    if (myClientId && msg.user_id === myClientId) return false;
+    if (msg.reply_to_username && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm) return true;
+    if (msg.message_type === "text" && msg.content) {
+      const esc = myNameNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(^|[^a-z0-9_])@${esc}([^a-z0-9_]|$)`, "i").test(msg.content);
+    }
+    return false;
+  }, [myNameNorm, myClientId]);
+
+  const [seenMentions, setSeenMentions] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(CHAT_MENTIONS_SEEN_KEY) || "[]")); }
+    catch { return new Set(); }
+  });
+
+  const persistSeenMentions = useCallback((set: Set<string>) => {
+    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch {}
+  }, []);
+
+  const unseenMentions = useMemo(() => {
+    return messages
+      .filter((m) => isMsgMentioningMe(m) && !seenMentions.has(m.id))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }, [messages, isMsgMentioningMe, seenMentions]);
+
+  const jumpToNextMention = useCallback(() => {
+    const next = unseenMentions[0];
+    if (!next) return;
+    const el = document.getElementById(`chat-msg-${next.id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      window.setTimeout(() => {
+        el.classList.remove("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      }, 1800);
+    }
+    setSeenMentions((prev) => {
+      const ns = new Set(prev); ns.add(next.id); persistSeenMentions(ns); return ns;
+    });
+  }, [unseenMentions, persistSeenMentions]);
 
   const authPayload = useCallback((): Record<string, unknown> => {
     const token = localStorage.getItem("plugs_market_token");
@@ -1245,7 +1294,7 @@ const GroupChatPage = () => {
                   const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
 
                   return (
-                    <div key={msg.id} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 transition-shadow rounded-2xl ${isMe ? "justify-end" : "justify-start"}`}>
                       {!isMe && Avatar}
                       <div
                         className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden relative select-none ${
@@ -1598,6 +1647,23 @@ const GroupChatPage = () => {
           </Button>
         )}
       </div>
+
+      {/* Floating mentions bubble (Telegram-style) */}
+      {unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
+        <button
+          type="button"
+          onClick={jumpToNextMention}
+          aria-label={`${unseenMentions.length} mention${unseenMentions.length > 1 ? "s" : ""} non lue${unseenMentions.length > 1 ? "s" : ""}`}
+          className="fixed right-3 z-[9998] h-12 w-12 rounded-full bg-card/95 backdrop-blur-xl border border-accent/60 shadow-[0_0_20px_-4px_hsl(var(--accent))] flex items-center justify-center text-accent hover:scale-105 active:scale-95 transition-transform"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
+        >
+          <AtSign size={22} />
+          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-accent text-accent-foreground text-[11px] font-bold flex items-center justify-center ring-2 ring-background">
+            {unseenMentions.length > 99 ? "99+" : unseenMentions.length}
+          </span>
+        </button>,
+        document.body
+      )}
 
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
       {mentionState && mentionSuggestions.length > 0 && typeof document !== "undefined" && createPortal(
