@@ -1,0 +1,1 @@
+UPDATE public.telegram_interactions SET photo_fetched_at = NULL;
