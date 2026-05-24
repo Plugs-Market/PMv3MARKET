@@ -390,6 +390,54 @@ const GroupChatPage = () => {
     : "");
   const myAvatarUrl: string | null = user?.avatar_url ?? (tgUser?.photo_url ?? null);
 
+  // === Mentions / replies indicator (Telegram-style floating bubble) ===
+  const myNameNorm = useMemo(
+    () => (myDisplayName || "").replace(/^@/, "").trim().toLowerCase(),
+    [myDisplayName],
+  );
+
+  const isMsgMentioningMe = useCallback((msg: ChatMessage): boolean => {
+    if (!myNameNorm) return false;
+    if (myClientId && msg.user_id === myClientId) return false;
+    if (msg.reply_to_username && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm) return true;
+    if (msg.message_type === "text" && msg.content) {
+      const esc = myNameNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(^|[^a-z0-9_])@${esc}([^a-z0-9_]|$)`, "i").test(msg.content);
+    }
+    return false;
+  }, [myNameNorm, myClientId]);
+
+  const [seenMentions, setSeenMentions] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(CHAT_MENTIONS_SEEN_KEY) || "[]")); }
+    catch { return new Set(); }
+  });
+
+  const persistSeenMentions = useCallback((set: Set<string>) => {
+    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch {}
+  }, []);
+
+  const unseenMentions = useMemo(() => {
+    return messages
+      .filter((m) => isMsgMentioningMe(m) && !seenMentions.has(m.id))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }, [messages, isMsgMentioningMe, seenMentions]);
+
+  const jumpToNextMention = useCallback(() => {
+    const next = unseenMentions[0];
+    if (!next) return;
+    const el = document.getElementById(`chat-msg-${next.id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      window.setTimeout(() => {
+        el.classList.remove("ring-2", "ring-accent", "ring-offset-2", "ring-offset-background");
+      }, 1800);
+    }
+    setSeenMentions((prev) => {
+      const ns = new Set(prev); ns.add(next.id); persistSeenMentions(ns); return ns;
+    });
+  }, [unseenMentions, persistSeenMentions]);
+
   const authPayload = useCallback((): Record<string, unknown> => {
     const token = localStorage.getItem("plugs_market_token");
     if (token) return { session_token: token };
