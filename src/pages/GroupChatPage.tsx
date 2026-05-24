@@ -220,7 +220,7 @@ const GroupChatPage = () => {
     });
   }, [emojiMap]);
 
-  const renderMessageContent = useCallback((text: string) => {
+  const renderMessageContent = useCallback((text: string, isMe: boolean = false) => {
     if (!text) return text;
     // Cap input to avoid ReDoS / huge render trees from malicious or buggy clients.
     const safe = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
@@ -270,7 +270,7 @@ const GroupChatPage = () => {
         const validated = safeHttpUrl(urlPart);
         if (validated) {
           nodes.push(
-            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline break-all text-primary hover:opacity-80">
+            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className={`underline decoration-dotted underline-offset-2 break-all font-bold ${isMe ? "text-white hover:opacity-80" : "text-primary hover:opacity-80"}`}>
               {urlPart}
             </a>
           );
@@ -1056,7 +1056,7 @@ const GroupChatPage = () => {
                             return voiceSafe ? <VoicePlayer src={voiceSafe} isMe={isMe} /> : <p className="text-xs text-muted-foreground italic">Audio invalide</p>;
                           }
                           return (
-                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content)}</p>
+                            <p className="block w-full max-w-full min-w-0 overflow-hidden text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] [word-break:break-word]">{renderMessageContent(msg.content, isMe)}</p>
                           );
                         })()}
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
