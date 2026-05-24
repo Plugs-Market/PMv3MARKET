@@ -80,7 +80,8 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
