@@ -12,6 +12,7 @@ import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { compressImage } from "@/lib/imageCompression";
 
 interface Props {
   products: DBProduct[];
@@ -201,13 +202,25 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+    const rawFiles = Array.from(e.target.files || []);
+    if (rawFiles.length === 0) return;
     setUploading(true);
     imageCancelRef.current = false;
-    setImageQueueTotal(files.length);
+    setImageQueueTotal(rawFiles.length);
     setImageQueueDone(0);
     try {
+      // Compression client (WebP + resize 2048px max) — réduit storage + bandwidth.
+      // La limite de 10 Mo (uploadOneImage) reste appliquée sur le fichier final.
+      const files: File[] = [];
+      for (const f of rawFiles) {
+        if (imageCancelRef.current) break;
+        setImageCurrentName(f.name);
+        try {
+          files.push(await compressImage(f, { maxDim: 2048, quality: 0.85 }));
+        } catch {
+          files.push(f);
+        }
+      }
       for (let i = 0; i < files.length; i++) {
         if (imageCancelRef.current) break;
         try {
