@@ -1351,9 +1351,9 @@ const GroupChatPage = () => {
                     style={{ minHeight: 42 }}
                     onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 128) + "px"; }} />
                 </div>
-                {input.trim() || imageFile ? (
+                {input.trim() || imageFiles.length > 0 ? (
                   <Button size="icon" className="rounded-full h-[42px] w-[42px] shrink-0" onClick={handleSend}
-                    disabled={(!input.trim() && !imageFile) || sending || uploadingImage}>
+                    disabled={(!input.trim() && imageFiles.length === 0) || sending || uploadingImage}>
                     {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                   </Button>
                 ) : (
