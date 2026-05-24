@@ -260,7 +260,12 @@ const ChatMembersPage = () => {
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setPreview(m)}
+                      onClick={() => { if (!longPressFired.current) setPreview(m); }}
+                      onTouchStart={(e) => startLongPress(m, e.touches[0].clientX, e.touches[0].clientY)}
+                      onTouchEnd={cancelLongPress}
+                      onTouchMove={cancelLongPress}
+                      onTouchCancel={cancelLongPress}
+                      onContextMenu={(e) => { e.preventDefault(); setMediaMenu({ item: m, x: e.clientX, y: e.clientY }); }}
                       className="aspect-square relative overflow-hidden rounded-lg bg-card/60 border border-border/40 group focus:outline-none focus:ring-2 focus:ring-primary/60"
                     >
                       {video ? (
@@ -288,6 +293,36 @@ const ChatMembersPage = () => {
           onClose={() => setPreview(null)}
         />
       )}
+
+      {/* Context menu on long-press media */}
+      {mediaMenu && (() => {
+        const menuW = 200;
+        const menuH = 48;
+        const x = Math.min(mediaMenu.x, window.innerWidth - menuW - 8);
+        const y = Math.min(mediaMenu.y, window.innerHeight - menuH - 8);
+        return (
+          <div className="fixed inset-0 z-50" onClick={() => setMediaMenu(null)} onTouchStart={() => setMediaMenu(null)}>
+            <div
+              className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
+              style={{ left: x, top: y, width: menuW }}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+            >
+              <button
+                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                onClick={() => {
+                  const id = mediaMenu.item.id;
+                  setMediaMenu(null);
+                  navigate("/chat", { state: { jumpTo: id } });
+                }}
+              >
+                <MessageCircle size={16} className="text-primary" />
+                Voir dans le tchat
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
