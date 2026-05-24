@@ -198,6 +198,7 @@ const GroupChatPage = () => {
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const forceInitialBottomRef = useRef(false);
