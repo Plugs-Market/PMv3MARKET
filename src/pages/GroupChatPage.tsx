@@ -270,7 +270,7 @@ const GroupChatPage = () => {
         const validated = safeHttpUrl(urlPart);
         if (validated) {
           nodes.push(
-            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline break-all text-primary hover:opacity-80">
+            <a key={`u-${idx++}`} href={validated} target="_blank" rel="noopener noreferrer nofollow ugc" className={`underline decoration-dotted underline-offset-2 break-all font-bold ${isMe ? "text-white hover:opacity-80" : "text-primary hover:opacity-80"}`}>
               {urlPart}
             </a>
           );
