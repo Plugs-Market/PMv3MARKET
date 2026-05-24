@@ -882,7 +882,7 @@ const GroupChatPage = () => {
 
   const handleSend = async () => {
     if (!canChat) { setShowAuth(true); return; }
-    if (imageFile) { await handleSendImage(); return; }
+    if (imageFiles.length > 0) { await handleSendImage(); return; }
     const text = input.trim();
     if (!text || sending) return;
 
