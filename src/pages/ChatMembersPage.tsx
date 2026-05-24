@@ -96,7 +96,12 @@ const ChatMembersPage = () => {
           ) : (
             <ul className="space-y-2">
               {members.map((m) => {
-                const isMe = !!user?.username && m.username.toLowerCase() === user.username.toLowerCase();
+                // Nettoyage affichage: pas de @, pas de "tgXXXX" (ancien fallback exposant l'ID Telegram)
+                const cleanName = m.username
+                  .replace(/^@/, "")
+                  .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                  .trim() || "Utilisateur Telegram";
+                const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
                 return (
                   <li
                     key={m.id}
@@ -104,17 +109,17 @@ const ChatMembersPage = () => {
                   >
                     <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
                       {m.avatar_url ? (
-                        <img src={m.avatar_url} alt={m.username} className="h-full w-full object-cover" loading="lazy" />
+                        <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
                       ) : (
                         <span className="text-base font-bold text-primary">
-                          {m.username.charAt(0).toUpperCase()}
+                          {cleanName.charAt(0).toUpperCase()}
                         </span>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-foreground truncate">
-                          {m.username}
+                          {cleanName}
                           {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
                         </p>
 

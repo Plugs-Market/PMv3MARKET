@@ -127,6 +127,15 @@ const safeHttpUrl = (raw: unknown): string | null => {
   }
 };
 
+// Affichage public: pas de @, pas de "tgXXXXX" (ne jamais exposer l'ID Telegram publiquement)
+const displayUsername = (raw: string | null | undefined): string => {
+  if (!raw) return "Utilisateur Telegram";
+  const cleaned = raw.replace(/^@/, "").trim();
+  if (!cleaned) return "Utilisateur Telegram";
+  if (/^tg\d+$/i.test(cleaned)) return "Utilisateur Telegram";
+  return cleaned;
+};
+
 // Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
 const MAX_RENDER_LEN = 8000;
 
@@ -346,7 +355,11 @@ const GroupChatPage = () => {
   const tgInitData = isTelegram ? getTelegramInitData() : "";
   const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
   const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
-  const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
+  const myDisplayName: string = user?.username ?? (tgUser
+    ? (tgUser.username
+        ? tgUser.username
+        : ([tgUser.first_name, tgUser.last_name].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ").trim() || "Utilisateur Telegram"))
+    : "");
   const myAvatarUrl: string | null = user?.avatar_url ?? (tgUser?.photo_url ?? null);
 
   const authPayload = useCallback((): Record<string, unknown> => {
@@ -996,7 +1009,8 @@ const GroupChatPage = () => {
                   const nextMsg = i < group.messages.length - 1 ? group.messages[i + 1] : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
-                  const initial = (msg.username || "?").replace(/^@/, "").trim().charAt(0).toUpperCase() || "?";
+                  const shownName = displayUsername(msg.username);
+                  const initial = shownName.charAt(0).toUpperCase() || "?";
 
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
@@ -1006,7 +1020,7 @@ const GroupChatPage = () => {
                           return avatarSafe ? (
                             <img
                               src={avatarSafe}
-                              alt={msg.username}
+                              alt={shownName}
                               className="w-full h-full rounded-full object-cover border border-border/40"
                               loading="lazy"
                               referrerPolicy="no-referrer"
@@ -1048,11 +1062,11 @@ const GroupChatPage = () => {
                         }}
                       >
                         {showUsername && (
-                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{msg.username}</p>
+                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
                         )}
                         {msg.reply_to_id && !isMedia && (
                           <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
-                            <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{msg.reply_to_username}</p>
+                            <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{displayUsername(msg.reply_to_username)}</p>
                             <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{/^https?:\/\//i.test(msg.reply_to_content || "") ? "📎 Fichier" : msg.reply_to_content}</p>
                           </div>
                         )}
@@ -1232,7 +1246,7 @@ const GroupChatPage = () => {
           <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-3 py-2 border-l-2 border-primary">
             <Reply size={14} className="text-primary shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold text-primary truncate">{replyTo.username}</p>
+              <p className="text-[11px] font-semibold text-primary truncate">{displayUsername(replyTo.username)}</p>
               <p className="text-[11px] text-muted-foreground truncate">{replyTo.content}</p>
             </div>
             <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
