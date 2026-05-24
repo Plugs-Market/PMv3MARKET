@@ -186,6 +186,63 @@ async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<
   return tokens;
 }
 
+// Récupère les avatars Telegram, en rafraîchissant ceux périmés (>24h) ou manquants depuis l'API Telegram.
+async function loadTgAvatars(
+  supabase: ReturnType<typeof createClient>,
+  tgChatIds: number[],
+): Promise<Map<number, string | null>> {
+  const tgAvatars = new Map<number, string | null>();
+  if (tgChatIds.length === 0) return tgAvatars;
+
+  const { data: tgRows } = await supabase
+    .from("telegram_interactions")
+    .select("chat_id, photo_url, photo_fetched_at")
+    .in("chat_id", tgChatIds);
+
+  const STALE_MS = 24 * 60 * 60 * 1000; // 24h
+  const toFetch: number[] = [];
+  (tgRows || []).forEach((r: any) => {
+    tgAvatars.set(Number(r.chat_id), r.photo_url || null);
+    const stale = !r.photo_fetched_at || (Date.now() - new Date(r.photo_fetched_at).getTime()) > STALE_MS;
+    if (stale) toFetch.push(Number(r.chat_id));
+  });
+  tgChatIds.forEach((id) => { if (!tgAvatars.has(id)) toFetch.push(id); });
+
+  if (toFetch.length === 0) return tgAvatars;
+
+  const tokens = await getBotTokens(supabase);
+  if (tokens.length === 0) return tgAvatars;
+  const botToken = tokens[0];
+
+  await Promise.all(Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
+    try {
+      const ctrl = new AbortController();
+      const timeout = setTimeout(() => ctrl.abort(), 3500);
+      const photosRes = await fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`, { signal: ctrl.signal });
+      const photosData = await photosRes.json();
+      clearTimeout(timeout);
+      let photoUrl: string | null = null;
+      const photoSizes = photosData?.result?.photos?.[0];
+      if (Array.isArray(photoSizes) && photoSizes.length > 0) {
+        const best = photoSizes[Math.min(1, photoSizes.length - 1)];
+        const fileId = best?.file_id;
+        if (fileId) {
+          const fileRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
+          const fileData = await fileRes.json();
+          const filePath = fileData?.result?.file_path;
+          if (filePath) photoUrl = `https://api.telegram.org/file/bot${botToken}/${filePath}`;
+        }
+      }
+      tgAvatars.set(chatId, photoUrl);
+      await supabase.from("telegram_interactions").upsert({
+        chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString(),
+      }, { onConflict: "chat_id" });
+    } catch { /* ignore */ }
+  }));
+
+  return tgAvatars;
+}
+
 type Author =
   | { kind: "app"; user: { id: string; username: string; grade: string; grades?: string[] }; displayName: string }
   | { kind: "tg"; tg: TgUser; displayName: string };
