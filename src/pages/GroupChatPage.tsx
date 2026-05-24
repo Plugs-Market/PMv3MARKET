@@ -1020,7 +1020,7 @@ const GroupChatPage = () => {
                           return avatarSafe ? (
                             <img
                               src={avatarSafe}
-                              alt={msg.username}
+                              alt={shownName}
                               className="w-full h-full rounded-full object-cover border border-border/40"
                               loading="lazy"
                               referrerPolicy="no-referrer"
