@@ -1581,6 +1581,39 @@ const GroupChatPage = () => {
       </div>
 
       <AuthModal open={showAuth} onOpenChange={setShowAuth} />
+      {mentionState && mentionSuggestions.length > 0 && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed left-2 right-2 sm:left-1/2 sm:right-auto sm:w-full sm:max-w-2xl sm:-translate-x-1/2 z-[9999] bg-card/95 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }}
+        >
+          {mentionSuggestions.map((p, idx) => {
+            const avatarSafe = safeHttpUrl(p.avatar);
+            return (
+              <button
+                key={p.username}
+                type="button"
+                onMouseDown={(e) => { e.preventDefault(); insertMention(p.username); }}
+                onMouseEnter={() => setMentionIdx(idx)}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-left transition ${idx === mentionIdx ? "bg-primary/15" : "hover:bg-primary/10"}`}
+              >
+                {avatarSafe ? (
+                  <img src={avatarSafe} alt={p.username} className="w-8 h-8 rounded-full object-cover border border-border/40" referrerPolicy="no-referrer" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-xs font-semibold">
+                    {p.username.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">{p.username}</p>
+                  <p className="text-[10px] text-muted-foreground">{p.isTelegram ? "Telegram" : "Membre"}</p>
+                </div>
+                <span className="text-[11px] text-muted-foreground">@</span>
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
       {lightboxUrl && <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />}
     </div>
   );
