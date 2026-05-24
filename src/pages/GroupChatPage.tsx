@@ -346,7 +346,11 @@ const GroupChatPage = () => {
   const tgInitData = isTelegram ? getTelegramInitData() : "";
   const canChat = !!user || (isTelegram && !!tgUser && tgInitData.length > 0);
   const myClientId: string | null = user?.id ?? (tgUser ? `tg:${tgUser.id}` : null);
-  const myDisplayName: string = user?.username ?? (tgUser ? (tgUser.username ? `@${tgUser.username}` : (tgUser.first_name || `tg${tgUser.id}`)) : "");
+  const myDisplayName: string = user?.username ?? (tgUser
+    ? (tgUser.username
+        ? tgUser.username
+        : ([tgUser.first_name, tgUser.last_name].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ").trim() || "Utilisateur Telegram"))
+    : "");
   const myAvatarUrl: string | null = user?.avatar_url ?? (tgUser?.photo_url ?? null);
 
   const authPayload = useCallback((): Record<string, unknown> => {
