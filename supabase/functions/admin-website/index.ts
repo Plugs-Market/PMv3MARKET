@@ -270,9 +270,11 @@ Deno.serve(async (req) => {
     }
 
     if (action === "remove_banner") {
+      // Ne supprimer QUE les fichiers banner_*, jamais les pwa_icon_* ni les social_icon_*
       const { data: files } = await supabase.storage.from("site-banners").list();
       if (files && files.length > 0) {
-        await supabase.storage.from("site-banners").remove(files.map((f: any) => f.name));
+        const toRemove = files.filter((f: any) => f.name.startsWith("banner_")).map((f: any) => f.name);
+        if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
       }
       await supabase.from("site_settings").update({ banner_url: null, updated_at: new Date().toISOString() }).eq("id", 1);
       return json({ success: true });
