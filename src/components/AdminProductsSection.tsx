@@ -13,7 +13,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/imageCompression";
-import { validateVideoFile } from "@/lib/videoValidation";
 
 interface Props {
   products: DBProduct[];
@@ -298,14 +297,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   };
 
   const uploadOneVideo = async (file: File): Promise<string | null> => {
-    // Validation pré-upload (taille / durée / résolution) — économise du Cloud
-    const check = await validateVideoFile(file, {
-      maxSizeBytes: 80 * 1024 * 1024,
-      maxDurationSec: 90,
-      maxDimension: 1920,
-    });
-    if (!check.ok) {
-      toast.error(`${check.error} — ${file.name}`);
+    if (file.size > 1024 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
       return null;
     }
     const signed = await callAdmin("create_product_video_upload_url", { file_name: file.name });
