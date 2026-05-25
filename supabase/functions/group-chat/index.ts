@@ -1063,6 +1063,15 @@ Deno.serve(async (req) => {
       const durationHours = typeof body.duration_hours === "number" ? body.duration_hours : null;
       const expiresAt = durationHours ? new Date(Date.now() + durationHours * 3600_000).toISOString() : null;
 
+      // Helper: ban telegram interaction + delete its chat messages
+      const banTelegramChat = async (tgChatId: number) => {
+        await supabase
+          .from("telegram_interactions")
+          .update({ is_banned: true, ban_reason: reason || null, ban_until: expiresAt, banned_at: new Date().toISOString() })
+          .eq("chat_id", tgChatId);
+        await supabase.from("group_messages").delete().eq("telegram_chat_id", tgChatId);
+      };
+
       // Ban par telegram_chat_id (utilisateur Telegram sans compte app)
       const tgChatIdRaw = body.telegram_chat_id;
       const tgChatId = typeof tgChatIdRaw === "number"
@@ -1079,13 +1088,19 @@ Deno.serve(async (req) => {
           reason, banned_by: user.id, expires_at: expiresAt, is_active: true,
         });
         if (error) return json({ success: false, error: "Erreur de bannissement" }, 500, cors);
+
+        await banTelegramChat(tgChatId);
         return json({ success: true }, 200, cors);
       }
 
       const username = body.username;
       if (!isString(username) || username.length < 1 || username.length > 100) return json({ success: false, error: "Pseudo invalide" }, 400, cors);
 
-      const { data: targetUser } = await supabase.from("app_users").select("id, username").eq("username", username.trim()).maybeSingle();
+      const { data: targetUser } = await supabase
+        .from("app_users")
+        .select("id, username, telegram_id")
+        .eq("username", username.trim())
+        .maybeSingle();
       if (!targetUser) return json({ success: false, error: "Utilisateur introuvable (pour bannir un membre Telegram, utilisez l'option depuis le tchat)" }, 404, cors);
 
       await supabase.from("chat_bans").update({ is_active: false }).eq("user_id", targetUser.id).eq("is_active", true);
@@ -1095,6 +1110,22 @@ Deno.serve(async (req) => {
       });
 
       if (error) return json({ success: false, error: "Erreur de bannissement" }, 500, cors);
+
+      // Bannir le compte du site + invalider toutes les sessions
+      await supabase
+        .from("app_users")
+        .update({ is_banned: true, ban_reason: reason || null, ban_until: expiresAt, banned_at: new Date().toISOString() })
+        .eq("id", targetUser.id);
+      await supabase.from("session_tokens").delete().eq("user_id", targetUser.id);
+
+      // Supprimer tous ses messages du tchat (par user_id)
+      await supabase.from("group_messages").delete().eq("user_id", targetUser.id);
+
+      // Bannir aussi côté bot Telegram s'il a un compte lié + supprimer messages tg liés
+      if (targetUser.telegram_id) {
+        await banTelegramChat(Number(targetUser.telegram_id));
+      }
+
       return json({ success: true }, 200, cors);
     }
 
@@ -1111,21 +1142,54 @@ Deno.serve(async (req) => {
         : (typeof tgChatIdRaw === "string" && /^\d+$/.test(tgChatIdRaw) ? Number(tgChatIdRaw) : null);
       const username = isString(body.username) ? body.username.trim() : "";
 
-      let query = supabase.from("chat_bans").update({ is_active: false }).eq("is_active", true);
+      // Récupérer les bans concernés pour propager le déban
+      let targetQuery = supabase.from("chat_bans").select("id, user_id, telegram_chat_id").eq("is_active", true);
       if (isValidUUID(banId)) {
-        query = query.eq("id", banId);
+        targetQuery = targetQuery.eq("id", banId);
       } else if (tgChatId) {
-        query = query.eq("telegram_chat_id", tgChatId);
+        targetQuery = targetQuery.eq("telegram_chat_id", tgChatId);
       } else if (username.length > 0) {
         const { data: targetUser } = await supabase.from("app_users").select("id").eq("username", username).maybeSingle();
         if (!targetUser) return json({ success: false, error: "Utilisateur introuvable" }, 404, cors);
-        query = query.eq("user_id", targetUser.id);
+        targetQuery = targetQuery.eq("user_id", targetUser.id);
       } else {
         return json({ success: false, error: "Cible invalide" }, 400, cors);
       }
+      const { data: targetBans } = await targetQuery;
 
-      const { error } = await query;
-      if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+      // Désactiver les bans
+      if (targetBans && targetBans.length > 0) {
+        const ids = targetBans.map((b: any) => b.id);
+        const { error } = await supabase.from("chat_bans").update({ is_active: false }).in("id", ids);
+        if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+
+        // Propager le déban
+        const userIds = Array.from(new Set(targetBans.map((b: any) => b.user_id).filter(Boolean)));
+        const tgIds = Array.from(new Set(targetBans.map((b: any) => b.telegram_chat_id).filter(Boolean)));
+
+        if (userIds.length > 0) {
+          await supabase
+            .from("app_users")
+            .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
+            .in("id", userIds);
+
+          // Récupérer les telegram_id liés pour débanner aussi côté bot
+          const { data: linkedUsers } = await supabase
+            .from("app_users")
+            .select("telegram_id")
+            .in("id", userIds);
+          const linkedTg = (linkedUsers || []).map((u: any) => u.telegram_id).filter(Boolean);
+          for (const t of linkedTg) tgIds.push(Number(t));
+        }
+
+        if (tgIds.length > 0) {
+          await supabase
+            .from("telegram_interactions")
+            .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
+            .in("chat_id", tgIds);
+        }
+      }
+
       return json({ success: true }, 200, cors);
     }
 
