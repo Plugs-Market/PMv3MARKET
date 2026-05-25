@@ -285,11 +285,11 @@ const ChatMembersPage = () => {
 
       {/* Tabs */}
       <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
-        <div className="mx-auto w-full max-w-2xl grid grid-cols-3 gap-2">
+        <div className="mx-auto w-full max-w-2xl grid grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => setTab("members")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "members"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -300,7 +300,7 @@ const ChatMembersPage = () => {
           <button
             type="button"
             onClick={() => setTab("media")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "media"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -311,7 +311,7 @@ const ChatMembersPage = () => {
           <button
             type="button"
             onClick={() => setTab("audio")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "audio"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -319,8 +319,20 @@ const ChatMembersPage = () => {
           >
             <Mic size={14} /> Audio
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("links")}
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
+              tab === "links"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <Link2 size={14} /> Liens
+          </button>
         </div>
       </div>
+
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto w-full max-w-2xl">
