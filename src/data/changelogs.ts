@@ -65,7 +65,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
-
+  {
     version: "2.77.1",
     date: "2026-05-25",
     title: "UX Profil & filtres d'accueil",
