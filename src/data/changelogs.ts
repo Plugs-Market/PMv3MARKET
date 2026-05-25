@@ -30,6 +30,56 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.75.2",
+    date: "2026-05-25",
+    title: "Tchat — onglet Audio, onglet Liens & recherche/filtre Membres dans les stats",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎙️ ONGLET AUDIO DANS LES STATISTIQUES ━━━━━━━━━━",
+      "🎙️ [ChatMembersPage.tsx] Nouvel onglet 'Audio' dans la page de statistiques du tchat (4e onglet : Membres / Médias / Audio / Liens)",
+      "🎙️ Liste tous les messages vocaux (message_type = 'voice') envoyés dans le tchat, du plus récent au plus vieux",
+      "🎙️ Chaque vocal affiche : avatar/icône micro, pseudo nettoyé (@ et tg\d+ → 'Utilisateur Telegram'), date relative, et lecteur audio natif",
+      "🎙️ [group-chat/index.ts] Nouvelle action `get_audio` : requête sur `group_messages` filtrée par `message_type = 'voice'`, limitée à 500 résultats, avec déchiffrement AES-GCM du contenu et du pseudo",
+      "🎙️ Rate-limiting : 30 requêtes par minute sur l'action `chat_audio`",
+      "🎙️ Chargement à la demande (lazy) : les vocaux ne sont récupérés que lorsque l'utilisateur clique sur l'onglet",
+
+      "━━━━━━━━━━ 🔗 ONGLET LIENS DANS LES STATISTIQUES ━━━━━━━━━━",
+      "🔗 [ChatMembersPage.tsx] Nouvel onglet 'Liens' dans la page de statistiques (style Telegram avec preview de métadonnées)",
+      "🔗 Liste tous les liens extraits des messages texte du tchat, du plus récent au plus vieux",
+      "🔗 Extraction des URLs via regex `/(https?:\\/\\/[^\\s<>\"']+)/gi` sur les messages `message_type = 'text'`",
+      "🔗 [group-chat/index.ts] Nouvelle action `get_links` : lecture de 800 messages texte maximum, extraction des liens, déduplication par couple `(message_id, url)`",
+      "🔗 Fetch des métadonnées OpenGraph pour chaque lien : `og:title`, `twitter:title`, `og:description`, `og:image` — avec fallback sur `<title>`",
+      "🔗 Limite de 40 liens enrichis pour contrôler la latence (timeout 4s par requête fetch)",
+      "🔗 Nettoyage des entités HTML (`&amp;`, `&quot;`, `&#39;`, `&#\d+;`)",
+      "🔗 Preview affichée : favicon Google S2, image OG (16:8), titre, description, domaine, auteur et date relative",
+      "🔗 Clic sur un lien → ouverture dans un nouvel onglet (`target='_blank'`, `rel='noopener noreferrer'`)",
+      "🔗 Rate-limiting : 30 requêtes par minute sur l'action `chat_links`",
+
+      "━━━━━━━━━━ 🔍 RECHERCHE ET TRI DES MEMBRES ━━━━━━━━━━",
+      "🔍 [ChatMembersPage.tsx] Nouvelle barre de recherche dans l'onglet Membres (input avec icône Search et bouton d'effacement X)",
+      "🔍 Recherche case-insensitive sur le pseudo nettoyé (suppression du @ et remplacement tg\d+ par 'Utilisateur Telegram')",
+      "🔍 Bouton filtre `SlidersHorizontal` qui ouvre une popup de tri avec 3 options :",
+      "🔍   1. Messages reçus plus récent (par défaut) — tri par `last_seen_at` décroissant",
+      "🔍   2. Plus de messages envoyés — tri par `message_count` décroissant",
+      "🔍   3. Par ordre alphabétique — tri par nom nettoyé avec `localeCompare('fr', { sensitivity: 'base' })`",
+      "🔍 Le tri et la recherche sont combinés via `useMemo` pour des performances optimales",
+      "🔍 Message 'Aucun membre trouvé' si la recherche ne retourne rien",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/pages/ChatMembersPage.tsx`, `supabase/functions/group-chat/index.ts`",
+      "📋 Aucune migration DB requise",
+      "📋 Edge function `group-chat` à redéployer (nouvelles actions `get_audio` et `get_links`)",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      modified: [
+        "src/pages/ChatMembersPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.75.1",
     date: "2026-05-25",
     title: "Tchat — fluidité du scroll, chargement progressif, bulle scroll-down & fix lightbox",
