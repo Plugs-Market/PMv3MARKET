@@ -732,7 +732,7 @@ const GroupChatPage = () => {
   useEffect(() => {
     if (!canChat || userBanned) return;
     const interval = setInterval(() => { fetchLatestMessages(); }, CHAT_POLL_INTERVAL);
-    const onFocus = () => { fetchLatestMessages({ forceScroll: isNearBottom() }); };
+    const onFocus = () => { if (isNearBottom()) fetchLatestMessages({ forceScroll: true }); };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     return () => {
