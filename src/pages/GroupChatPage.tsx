@@ -732,6 +732,7 @@ const GroupChatPage = () => {
           hasNew = true;
           byId.set(msg.id, msg);
         } else if (reactionsKey(existing.reactions) !== reactionsKey(msg.reactions)) {
+          if (pendingReactionsRef.current.has(msg.id)) continue;
           changed = true;
           byId.set(msg.id, { ...existing, reactions: msg.reactions });
         }
