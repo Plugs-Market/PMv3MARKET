@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
