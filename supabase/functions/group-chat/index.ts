@@ -688,6 +688,14 @@ Deno.serve(async (req) => {
         return { ...rest, avatar_url };
       });
 
+      // ----- Reactions -----
+      const selfKey = authorClientId(author);
+      const reactionsMap = await loadReactionsForMessages(supabase, enriched.map((m) => m.id), selfKey);
+      const enrichedWithReactions = enriched.map((m) => ({ ...m, reactions: reactionsMap.get(m.id) || [] }));
+
+      return json({ success: true, messages: enrichedWithReactions.reverse() }, 200, cors);
+    }
+
       return json({ success: true, messages: enriched.reverse() }, 200, cors);
     }
 
