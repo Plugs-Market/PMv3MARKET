@@ -140,6 +140,23 @@ const ChatMembersPage = () => {
     return () => document.removeEventListener("keydown", onKey);
   }, [preview]);
 
+  // Redirect non-authenticated / non-Telegram users
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    const canAccess = !!user || (isTelegram && !!tgUser);
+    if (!canAccess) {
+      navigate("/chat", { replace: true });
+    }
+  }, [authLoading, tgLoading, user, isTelegram, tgUser, navigate]);
+
+  if (authLoading || tgLoading) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background z-50">
+        <Loader2 className="animate-spin text-primary" size={32} />
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
       <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
