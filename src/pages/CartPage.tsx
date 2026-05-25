@@ -144,9 +144,10 @@ const CartPage = () => {
     };
 
     if (username) {
-      const nativeUrl = `tg://resolve?domain=${username}`;
-      const webFallback = `https://t.me/${username}`;
-      toast.success("Message copié — collez-le dans Telegram puis envoyez");
+      const encoded = encodeURIComponent(message);
+      const nativeUrl = `tg://resolve?domain=${username}&text=${encoded}`;
+      const webFallback = `https://t.me/${username}?text=${encoded}`;
+      toast.success("Redirection vers Telegram…");
       openTelegram(nativeUrl, webFallback);
     } else {
       toast.success("Message copié — collez-le dans Telegram puis envoyez");
