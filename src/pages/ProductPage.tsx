@@ -162,16 +162,14 @@ const ProductPage = () => {
             {product.name}
           </h1>
         </div>
-        {user && (
-          <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
-            <ShoppingCart size={20} className="text-primary" />
-            {cartCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
-                {cartCount > 99 ? "99+" : cartCount}
-              </span>
-            )}
-          </Button>
-        )}
+        <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
+          <ShoppingCart size={20} className="text-primary" />
+          {cartCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </Button>
       </div>
 
       {/* Images */}

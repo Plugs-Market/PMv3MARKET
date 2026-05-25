@@ -309,19 +309,17 @@ const Index = () => {
                   >
                     {viewMode === "list" ? <LayoutGrid size={18} /> : <List size={18} />}
                   </button>
-                  {user && (
-                    <button
-                      onClick={() => navigate("/cart")}
-                      className="relative p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <ShoppingCart size={18} />
-                      {cartCount > 0 && (
-                        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
-                          {cartCount}
-                        </span>
-                      )}
-                    </button>
-                  )}
+                  <button
+                    onClick={() => navigate("/cart")}
+                    className="relative p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <ShoppingCart size={18} />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                        {cartCount}
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
 
