@@ -163,13 +163,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
           <span className="text-foreground font-medium">Commandes</span>
         </button>
         <button
-            onClick={() => openPanel(() => setShowSettings(true))}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Settings className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Paramètres</span>
-        </button>
-        <button
           onClick={logout}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:border-destructive/50 transition-all text-left"
         >
