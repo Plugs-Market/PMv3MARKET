@@ -1250,7 +1250,7 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <div ref={scrollViewportRef} className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3">
+      <div ref={scrollViewportRef} className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]">
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
@@ -1264,7 +1264,7 @@ const GroupChatPage = () => {
             </div>
           ) : (
             groupedMessages.map((group) => (
-              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
+              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden [content-visibility:auto] [contain-intrinsic-size:auto_800px]">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card/60 backdrop-blur-sm px-3 py-1 rounded-full border border-border/30">
                     {formatDateSeparator(group.messages[0].created_at)}
@@ -1336,7 +1336,7 @@ const GroupChatPage = () => {
                   const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
 
                   return (
-                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 transition-shadow rounded-2xl ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 transition-shadow rounded-2xl [content-visibility:auto] [contain-intrinsic-size:auto_64px] [contain:layout_paint_style] ${isMe ? "justify-end" : "justify-start"}`}>
                       {!isMe && Avatar}
                       <div
                         className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden relative select-none ${
