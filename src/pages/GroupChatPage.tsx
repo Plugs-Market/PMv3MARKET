@@ -630,18 +630,33 @@ const GroupChatPage = () => {
     const root = getViewport();
     if (!root) return;
     scrollViewportRef.current = root;
+    let raf = 0;
     const onScroll = () => {
-      if (Date.now() - lastAutoScrollAtRef.current > 250 && !isNearBottom()) {
-        manualScrollLockRef.current = true;
-        cancelBottomScroll();
-      } else if (isNearBottom()) {
-        manualScrollLockRef.current = false;
-      }
-      if (root.scrollTop < 80) loadOlderMessages();
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const distanceFromBottom = root.scrollHeight - root.scrollTop - root.clientHeight;
+        const nearBottom = distanceFromBottom < 180;
+        if (Date.now() - lastAutoScrollAtRef.current > 250 && !nearBottom) {
+          manualScrollLockRef.current = true;
+          cancelBottomScroll();
+        } else if (nearBottom) {
+          manualScrollLockRef.current = false;
+          const pending = pendingFreshMessagesRef.current;
+          if (pending.length) {
+            pendingFreshMessagesRef.current = [];
+            mergeFreshMessages(pending, { forceScroll: true });
+          }
+        }
+        if (root.scrollTop < 80) loadOlderMessages();
+      });
     };
     root.addEventListener("scroll", onScroll, { passive: true });
-    return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages, getViewport, isNearBottom, cancelBottomScroll]);
+    return () => {
+      root.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages]);
 
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
