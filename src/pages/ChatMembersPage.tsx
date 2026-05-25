@@ -423,6 +423,53 @@ const ChatMembersPage = () => {
               )}
             </div>
 
+            {chatEnabled === false && (
+              <div className="mt-3 rounded-xl bg-background/40 border border-border/40 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Réouverture automatique</p>
+                  <p className="text-xs text-muted-foreground">
+                    Programme une date/heure de réouverture. Sans programmation, le tchat reste fermé jusqu'à réouverture manuelle.
+                  </p>
+                </div>
+
+                {chatReopenAt && (
+                  <p className="text-xs text-primary">
+                    🕒 Réouverture prévue le <span className="font-semibold">{formatReopen(chatReopenAt)}</span>
+                  </p>
+                )}
+
+                <input
+                  type="datetime-local"
+                  value={reopenDraft}
+                  min={toDatetimeLocal(new Date(Date.now() + 60_000).toISOString())}
+                  onChange={(e) => setReopenDraft(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-background border border-border/60 text-sm text-foreground focus:outline-none focus:border-primary"
+                />
+
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    disabled={reopenSaving || !reopenDraft}
+                    onClick={() => saveReopenAt(false)}
+                  >
+                    {reopenSaving ? <Loader2 size={14} className="animate-spin" /> : (chatReopenAt ? "Mettre à jour" : "Programmer")}
+                  </Button>
+                  {chatReopenAt && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reopenSaving}
+                      onClick={() => saveReopenAt(true)}
+                    >
+                      Annuler
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+
             <p className="text-[10px] text-muted-foreground text-center mt-4">
               D'autres paramètres avancés sont disponibles dans le panel admin → Tchat
             </p>
