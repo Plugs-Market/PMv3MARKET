@@ -849,7 +849,7 @@ const GroupChatPage = () => {
 
   const REACTION_EMOJIS = ["👍","❤️","🔥","😂","😮","😢","🙏","👏","🎉","💯","😍","🤔","😡","👀","🙌","💪"];
 
-  const myDisplayName = (user?.username || tgUser?.username || tgUser?.first_name || "").trim();
+  // myDisplayName declared above
 
   const toggleReaction = useCallback(async (messageId: string, emoji: string) => {
     if (messageId.startsWith("temp-")) return;
