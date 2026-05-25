@@ -56,6 +56,28 @@ const ChatMembersPage = () => {
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [membersError, setMembersError] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberSort, setMemberSort] = useState<"recent" | "messages" | "alpha">("recent");
+  const [sortOpen, setSortOpen] = useState(false);
+
+  const cleanMemberName = (raw: string) => raw
+    .replace(/^@/, "")
+    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+    .trim() || "Utilisateur Telegram";
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    let arr = members.filter((m) => !q || cleanMemberName(m.username).toLowerCase().includes(q));
+    if (memberSort === "messages") {
+      arr = [...arr].sort((a, b) => b.message_count - a.message_count);
+    } else if (memberSort === "alpha") {
+      arr = [...arr].sort((a, b) => cleanMemberName(a.username).localeCompare(cleanMemberName(b.username), "fr", { sensitivity: "base" }));
+    } else {
+      arr = [...arr].sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
+    }
+    return arr;
+  }, [members, memberSearch, memberSort]);
+
 
 
   const [media, setMedia] = useState<MediaItem[]>([]);
