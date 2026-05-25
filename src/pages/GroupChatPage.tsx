@@ -735,6 +735,7 @@ const GroupChatPage = () => {
         raf = 0;
         const distanceFromBottom = root.scrollHeight - root.scrollTop - root.clientHeight;
         const nearBottom = distanceFromBottom < 180;
+        setShowScrollDown(distanceFromBottom > 320);
         if (Date.now() - lastAutoScrollAtRef.current > 250 && !nearBottom) {
           manualScrollLockRef.current = true;
           cancelBottomScroll();
