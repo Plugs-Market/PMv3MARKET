@@ -745,7 +745,7 @@ const GroupChatPage = () => {
             mergeFreshMessages(pending, { forceScroll: true });
           }
         }
-        if (root.scrollTop < 80) loadOlderMessages();
+        if (!initialHydrating && root.scrollTop < 80) loadOlderMessages();
       });
     };
     root.addEventListener("scroll", onScroll, { passive: true });
@@ -754,7 +754,7 @@ const GroupChatPage = () => {
       root.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages]);
+  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages, initialHydrating]);
 
   const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
     if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
