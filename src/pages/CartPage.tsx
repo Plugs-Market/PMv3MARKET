@@ -87,15 +87,32 @@ const CartPage = () => {
       toast.error("Aucun contact Telegram configuré pour cette catégorie");
       return;
     }
-    const lines = items.map((it) => {
-      const variant = it.variant_label ? ` — ${it.variant_label}` : "";
-      return `• ${it.product_name}${variant} × ${it.quantity} (${(it.price * it.quantity).toFixed(2)} €)`;
-    });
+
+    // Récupère les noms de catégories pour formatter le message
+    const allCatIds = Array.from(new Set(items.flatMap((it) => it.category_ids || [])));
+    let catNames: Record<string, string> = {};
+    if (allCatIds.length > 0) {
+      const { data: cats } = await supabase
+        .from("categories")
+        .select("id, name")
+        .in("id", allCatIds);
+      (cats || []).forEach((c: any) => {
+        catNames[c.id] = c.name;
+      });
+    }
+
     const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
+
+    // Format par catégorie : chaque item est affiché sous sa catégorie
+    const itemBlocks = items.map((it) => {
+      const catName = (it.category_ids || []).map((cid) => catNames[cid]).filter(Boolean)[1] || "Produit";
+      const variant = it.variant_label ? ` — ${it.variant_label}` : "";
+      return `• ${catName} — \n\n${it.product_name}${variant} × ${it.quantity} (${(it.price * it.quantity).toFixed(2)} €)`;
+    });
+
     const message =
-      `🛒 Nouvelle commande MEET-UP\n` +
-      `👤 ${user?.username ?? ""}\n\n` +
-      `${lines.join("\n")}\n\n` +
+      `🛒  MEET-UP COMMANDE\n\n` +
+      `${itemBlocks.join("\n\n")}\n\n` +
       `Total : ${totalSum.toFixed(2)} €`;
 
     try { await navigator.clipboard.writeText(message); } catch {}
