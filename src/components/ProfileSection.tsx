@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
@@ -112,8 +112,9 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>
         <button
           onClick={logout}
-          className="text-sm text-destructive hover:underline"
+          className="flex items-center gap-1.5 text-sm text-destructive hover:underline"
         >
+          <LogOut size={16} />
           Déconnexion
         </button>
       </div>
