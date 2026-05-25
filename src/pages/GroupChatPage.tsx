@@ -550,10 +550,11 @@ const GroupChatPage = () => {
 
 
   const loadOlderMessages = useCallback(async () => {
-    if (loadingMore || !hasMore || messages.length === 0) return;
+    if (loadingMoreRef.current || loadingMore || !hasMore || messages.length === 0) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
 
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     const oldestCreatedAt = messages[0].created_at;
     const viewport = scrollViewportRef.current;
@@ -583,6 +584,7 @@ const GroupChatPage = () => {
         }
       }
     } finally {
+      loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }, [loadingMore, hasMore, messages, authPayload]);
