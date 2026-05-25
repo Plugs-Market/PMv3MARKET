@@ -30,6 +30,42 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.78.0",
+    date: "2026-05-25",
+    title: "Réorganisation du Panel Admin & ordre personnalisable",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🗂️ RÉORGANISATION DU PANEL ADMIN ━━━━━━━━━━",
+      "💳 L'accès aux portefeuilles BTC / ETH / LTC est désormais regroupé dans la page Boutique → Mode de paiement, juste sous le bouton d'activation du mode concerné",
+      "📦 Les raccourcis Menu et Stock sont regroupés dans une nouvelle page Produits accessible depuis Gestion Boutique",
+      "🎫 Les pages Commandes et Tickets sont fusionnées dans un nouvel espace Service Client",
+      "⭐ Le raccourci Avis est déplacé depuis Gestion Boutique vers la page Gestion Produits",
+      "⚙️ Nouveau raccourci Paramètres dans Gestion Boutique qui regroupe Shipping, Coupons / Promos et Modes de paiement",
+      "↩️ Le retour depuis Gestion Produits ramène désormais vers Gestion Boutique au lieu du Dashboard",
+
+      "━━━━━━━━━━ 🔀 ORDRE PERSONNALISABLE DES ONGLETS ━━━━━━━━━━",
+      "🔀 Possibilité de réorganiser librement l'ordre des raccourcis sur toutes les pages du Panel Admin (Dashboard, Boutique, Produits, Paramètres, Outils, Telegram, Site, Service Client)",
+      "🖱️ Une poignée dédiée à gauche de chaque tuile permet de la déplacer sans bloquer le défilement de la page",
+      "💾 L'ordre choisi est sauvegardé côté serveur et reste identique sur tous les appareils et après duplication du projet",
+    ],
+    files: {
+      created: [
+        "src/components/AdminProducts.tsx",
+        "src/components/AdminCustomerService.tsx",
+        "supabase/functions/admin-widget-order/index.ts",
+      ],
+      modified: [
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminShop.tsx",
+        "src/components/AdminTools.tsx",
+        "src/components/AdminPaymentMethods.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/components/DraggableWidgetGrid.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.77.1",
     date: "2026-05-25",
     title: "UX Profil & filtres d'accueil",
