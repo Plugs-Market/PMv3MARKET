@@ -1739,7 +1739,7 @@ const GroupChatPage = () => {
               onTouchStart={(e) => e.stopPropagation()}
             >
               {canReact && (
-                <div className="flex items-center gap-1 px-2 py-2 border-b border-border/60 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1 px-2 py-2 border-b border-border/60 overflow-x-auto">
                   {REACTION_EMOJIS.slice(0, 8).map((emo) => {
                     const mine = msg.reactions?.find((r) => r.emoji === emo)?.mine;
                     return (
@@ -1827,7 +1827,7 @@ const GroupChatPage = () => {
         return (
           <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4" onClick={() => setReactionListFor(null)}>
             <div className="bg-card border border-border/60 rounded-2xl w-full max-w-sm shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center gap-1 px-3 py-2 border-b border-border/50 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1 px-3 py-2 border-b border-border/50 overflow-x-auto">
                 {reactions.map((r) => (
                   <button
                     key={r.emoji}
