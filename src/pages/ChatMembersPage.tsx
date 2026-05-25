@@ -4,6 +4,7 @@ import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTelegram } from "@/hooks/useTelegram";
 import { getTelegramInitData, loadTelegramScript } from "@/lib/telegram";
 import ImageLightbox from "@/components/ImageLightbox";
 
