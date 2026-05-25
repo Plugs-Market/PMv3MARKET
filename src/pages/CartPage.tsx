@@ -119,8 +119,6 @@ const CartPage = () => {
       `${itemBlocks.join("\n\n")}\n\n` +
       `Total : ${totalSum.toFixed(2)}€`;
 
-    try { await navigator.clipboard.writeText(message); } catch {}
-
     const openTelegram = (primaryUrl: string, fallbackUrl?: string) => {
       let leftBrowser = false;
 
@@ -194,6 +192,7 @@ const CartPage = () => {
       toast.success("Redirection vers Telegram…");
       openTelegram(nativeUrl, webFallback);
     } else {
+      try { await navigator.clipboard.writeText(message); } catch {}
       toast.success("Message copié — collez-le dans Telegram puis envoyez");
       openTelegram(rawUrl);
     }
