@@ -18,10 +18,14 @@ export type Database = {
         Row: {
           avatar_url: string | null
           balance_eur: number
+          ban_reason: string | null
+          ban_until: string | null
+          banned_at: string | null
           created_at: string
           grade: string
           grades: string[]
           id: string
+          is_banned: boolean
           is_verified: boolean
           password_hash: string
           seed_hash: string
@@ -32,10 +36,14 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           balance_eur?: number
+          ban_reason?: string | null
+          ban_until?: string | null
+          banned_at?: string | null
           created_at?: string
           grade?: string
           grades?: string[]
           id?: string
+          is_banned?: boolean
           is_verified?: boolean
           password_hash: string
           seed_hash: string
@@ -46,10 +54,14 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           balance_eur?: number
+          ban_reason?: string | null
+          ban_until?: string | null
+          banned_at?: string | null
           created_at?: string
           grade?: string
           grades?: string[]
           id?: string
+          is_banned?: boolean
           is_verified?: boolean
           password_hash?: string
           seed_hash?: string

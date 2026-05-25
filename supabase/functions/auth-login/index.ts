@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
 
     const { data: user, error } = await supabase
       .from("app_users")
-      .select("id, username, grade, password_hash, balance_eur, avatar_url")
+      .select("id, username, grade, password_hash, balance_eur, avatar_url, is_banned, ban_reason, ban_until")
       .eq("username", normalizedUsername)
       .maybeSingle();
 
@@ -361,6 +361,26 @@ Deno.serve(async (req) => {
         JSON.stringify({ success: false, error: "Pseudo ou mot de passe incorrect" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // Vérification ban: si ban expiré, lever automatiquement
+    if ((user as any).is_banned) {
+      const banUntil = (user as any).ban_until as string | null;
+      if (banUntil && new Date(banUntil).getTime() <= Date.now()) {
+        await supabase
+          .from("app_users")
+          .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
+          .eq("id", user.id);
+      } else {
+        const reason = (user as any).ban_reason as string | null;
+        const msg = banUntil
+          ? `Compte banni jusqu'au ${new Date(banUntil).toLocaleString("fr-FR")}${reason ? ` — ${reason}` : ""}`
+          : `Compte banni définitivement${reason ? ` — ${reason}` : ""}`;
+        return new Response(
+          JSON.stringify({ success: false, error: msg }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     // Support bcrypt variants and legacy SHA-256 hashes.
