@@ -1232,12 +1232,13 @@ const GroupChatPage = () => {
 
   const fmtRecTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
-  const groupedMessages: { date: string; messages: ChatMessage[] }[] = [];
-  messages.forEach((msg) => {
+  const groupedMessages: { date: string; items: typeof renderedMessages }[] = [];
+  renderedMessages.forEach((item) => {
+    const { msg } = item;
     const dateKey = new Date(msg.created_at).toDateString();
     const last = groupedMessages[groupedMessages.length - 1];
-    if (last && last.date === dateKey) { last.messages.push(msg); }
-    else { groupedMessages.push({ date: dateKey, messages: [msg] }); }
+    if (last && last.date === dateKey) { last.items.push(item); }
+    else { groupedMessages.push({ date: dateKey, items: [item] }); }
   });
 
   useEffect(() => {
