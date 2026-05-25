@@ -24,6 +24,14 @@ interface MediaItem {
   created_at: string;
 }
 
+interface AudioItem {
+  id: string;
+  url: string;
+  username: string;
+  message_type: string;
+  created_at: string;
+}
+
 const formatRelative = (iso: string) => {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
