@@ -26,6 +26,25 @@ function json(data: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+// Récupère le statut effectif du tchat. Si une heure de réouverture auto est passée, réactive et nettoie.
+async function getChatStatus(supabase: any): Promise<{ chat_enabled: boolean; chat_reopen_at: string | null }> {
+  const { data: settings } = await supabase
+    .from("site_settings")
+    .select("chat_enabled, chat_reopen_at")
+    .eq("id", 1)
+    .maybeSingle();
+  let enabled: boolean = settings?.chat_enabled ?? true;
+  let reopenAt: string | null = settings?.chat_reopen_at ?? null;
+  if (!enabled && reopenAt && new Date(reopenAt).getTime() <= Date.now()) {
+    await supabase
+      .from("site_settings")
+      .update({ chat_enabled: true, chat_reopen_at: null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    enabled = true;
+    reopenAt = null;
+  }
+  return { chat_enabled: enabled, chat_reopen_at: reopenAt };
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
