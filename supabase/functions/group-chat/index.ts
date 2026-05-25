@@ -863,9 +863,9 @@ Deno.serve(async (req) => {
 
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      const sendStatus = await getChatStatus(supabase);
       const isAdmin = author.kind === "app" && isAdminUser(author.user);
-      if (settings && !settings.chat_enabled && !isAdmin) {
+      if (!sendStatus.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
@@ -919,9 +919,9 @@ Deno.serve(async (req) => {
       if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      const mediaStatus = await getChatStatus(supabase);
       const isAdmin = author.kind === "app" && isAdminUser(author.user);
-      if (settings && !settings.chat_enabled && !isAdmin) {
+      if (!mediaStatus.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
