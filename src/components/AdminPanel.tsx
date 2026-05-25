@@ -39,6 +39,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
@@ -51,7 +52,6 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
-      
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
