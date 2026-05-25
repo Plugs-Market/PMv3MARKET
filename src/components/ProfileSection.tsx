@@ -108,7 +108,15 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <h2 className="font-display text-2xl font-bold neon-text mb-6">Mon Profil</h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>
+        <button
+          onClick={logout}
+          className="text-sm text-destructive hover:underline"
+        >
+          Déconnexion
+        </button>
+      </div>
       <div className="flex items-center gap-4 p-5 rounded-2xl bg-card card-neon-border mb-4">
         <Avatar className="h-16 w-16 ring-2 ring-primary/30">
           {appUser.avatar_url && <AvatarImage src={appUser.avatar_url} alt={displayName} />}
