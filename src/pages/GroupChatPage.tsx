@@ -699,6 +699,7 @@ const GroupChatPage = () => {
       });
     };
     root.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
     return () => {
       root.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
