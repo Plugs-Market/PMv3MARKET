@@ -30,6 +30,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.79.3",
+    date: "2026-05-25",
+    title: "Partage du panier vers Telegram amélioré",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ AMÉLIORATIONS ━━━━━━━━━━",
+      "✨ Nouvelle mise en page du message panier copié vers Telegram, plus claire et lisible pour le destinataire",
+      "✨ Pré-remplissage automatique du message dans la conversation Telegram sélectionnée",
+      "✨ Copie automatique du message dans le presse-papier en secours si Telegram ne peut pas être ouvert directement",
+
+      "━━━━━━━━━━ 🔧 CORRECTIONS ━━━━━━━━━━",
+      "🔧 Correction du déchiffrement des noms et descriptions de produits dans le message copié (plus de texte illisible)",
+      "🔧 Le message n'est plus collé en double dans la zone de saisie Telegram après envoi",
+      "🔧 Ouverture de Telegram plus fiable entre application native et version web, sans double pré-remplissage",
+    ],
+    files: {
+      modified: [
+        "src/pages/CartPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.79.2",
     date: "2026-05-25",
     title: "Optimisation du tchat & correction des réactions",
