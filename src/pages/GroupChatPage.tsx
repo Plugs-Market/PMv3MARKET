@@ -1442,8 +1442,8 @@ const GroupChatPage = () => {
                                       setLightboxIndex(idx);
                                       setLightboxUrl(it.url);
                                     }}
-                                      className="relative aspect-square overflow-hidden rounded-md bg-card/60">
-                                      <img src={it.url} alt="" loading="lazy" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
+                                    className="relative aspect-square overflow-hidden rounded-md bg-card/60">
+                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
                                       {it.uploading && (
                                         <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
                                           <Loader2 size={22} className="animate-spin text-primary" />
@@ -1458,7 +1458,7 @@ const GroupChatPage = () => {
                             return (
                               <div className="relative inline-block">
                                 <img src={mediaSafe} alt="Image partagée"
-                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" referrerPolicy="no-referrer"
+                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                   onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
                                 {msg.uploading && (
@@ -1472,7 +1472,7 @@ const GroupChatPage = () => {
                           if (msg.message_type === "sticker") {
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Sticker invalide</p>;
                             return (
-                              <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
+                              <img src={mediaSafe} alt="Sticker" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
                             );
@@ -1480,7 +1480,7 @@ const GroupChatPage = () => {
                           if (msg.message_type === "gif") {
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">GIF invalide</p>;
                             return (
-                              <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
+                              <img src={mediaSafe} alt="GIF" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                 onClick={() => setLightboxUrl(mediaSafe)} />
