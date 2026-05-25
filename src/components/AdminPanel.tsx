@@ -19,6 +19,7 @@ import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
+import AdminCustomerService from "@/components/AdminCustomerService";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
