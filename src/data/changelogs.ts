@@ -30,6 +30,35 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.77.0",
+    date: "2026-05-25",
+    title: "Paramètres du tchat depuis les stats & bannissement global",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ⚙️ PARAMÈTRES DU TCHAT (ADMIN) ━━━━━━━━━━",
+      "⚙️ Nouvelle icône Paramètres à droite du titre dans la page des statistiques du tchat (visible uniquement par les admins)",
+      "⚙️ Popup de configuration rapide accessible sans quitter la page stats",
+      "🔓 Toggle d'ouverture/fermeture du tchat directement depuis la popup (remplace l'ancien bouton)",
+      "⏰ Programmation d'une heure de réouverture automatique : si activée, le tchat se rouvre tout seul à l'heure prévue ; sinon il reste fermé jusqu'à réouverture manuelle",
+      "🗑️ Suppression de messages depuis la popup : choix entre 'tout supprimer' ou 'plus de X jours' (1, 3, 7, 14, 30 jours)",
+
+      "━━━━━━━━━━ 🚫 BANNISSEMENT GLOBAL ━━━━━━━━━━",
+      "🚫 Bannir un membre du tchat le bannit désormais aussi du site et du bot Telegram en une seule action",
+      "🔐 Les sessions actives du membre banni sont immédiatement invalidées (déconnexion forcée)",
+      "🛡️ La connexion au site est bloquée pour un compte banni, avec affichage de la raison et de la durée du bannissement",
+      "🗑️ Tous les messages du membre banni sont supprimés de manière irréversible du tchat (côté app et Telegram)",
+      "♻️ Le débannissement réactive automatiquement l'accès au site et au bot Telegram",
+      "⏳ Les bans temporaires expirent automatiquement à la prochaine tentative de connexion",
+    ],
+    files: {
+      modified: [
+        "src/pages/ChatMembersPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "supabase/functions/auth-login/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
     version: "2.76.0",
     date: "2026-05-25",
     title: "Suppression complète du Casino",
