@@ -721,15 +721,25 @@ const GroupChatPage = () => {
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
+      let hasNew = false;
+      const reactionsKey = (rs?: MessageReaction[]) =>
+        (rs || []).map((r) => `${r.emoji}:${r.count}:${r.mine ? 1 : 0}`).join("|");
       for (const msg of filtered) {
-        if (!byId.has(msg.id)) changed = true;
-        byId.set(msg.id, msg);
+        const existing = byId.get(msg.id);
+        if (!existing) {
+          changed = true;
+          hasNew = true;
+          byId.set(msg.id, msg);
+        } else if (reactionsKey(existing.reactions) !== reactionsKey(msg.reactions)) {
+          changed = true;
+          byId.set(msg.id, { ...existing, reactions: msg.reactions });
+        }
       }
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
-      setVisibleMessageCount((count) => Math.min(merged.length, count + (merged.length - prev.length)));
-      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
+      if (hasNew) setVisibleMessageCount((count) => Math.min(merged.length, count + (merged.length - prev.length)));
+      if (shouldStickToBottom && hasNew) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
   }, [isNearBottom, scrollToBottom]);
