@@ -1543,7 +1543,12 @@ const GroupChatPage = () => {
                                 <img src={mediaSafe} alt="Image partagée"
                                   className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
-                                  onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
+                                  onClick={() => {
+                                    if (msg.uploading) return;
+                                    setLightboxGroup([mediaSafe]);
+                                    setLightboxIndex(0);
+                                    setLightboxUrl(mediaSafe);
+                                  }} />
                                 {msg.uploading && (
                                   <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
                                     <Loader2 size={24} className="animate-spin text-primary" />
@@ -1566,7 +1571,11 @@ const GroupChatPage = () => {
                               <img src={mediaSafe} alt="GIF" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
-                                onClick={() => setLightboxUrl(mediaSafe)} />
+                                onClick={() => {
+                                  setLightboxGroup([mediaSafe]);
+                                  setLightboxIndex(0);
+                                  setLightboxUrl(mediaSafe);
+                                }} />
                             );
                           }
                           if (msg.message_type === "voice") {
