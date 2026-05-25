@@ -706,6 +706,7 @@ const GroupChatPage = () => {
   }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages]);
 
   const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
     const { data } = await supabase.functions.invoke("group-chat", {
