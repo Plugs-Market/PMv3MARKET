@@ -377,15 +377,15 @@ const GroupChatPage = () => {
       const v = getViewport();
       lastAutoScrollAtRef.current = Date.now();
       if (v) {
-        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
+        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "auto" });
         else v.scrollTop = v.scrollHeight;
       } else {
-        bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
       }
     };
 
     requestAnimationFrame(run);
-    [60, 140, 320, 650, 1100, 1700, 2400].forEach((delay) => {
+    [80, 220, 520].forEach((delay) => {
       if (delay <= retryForMs) {
         bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
       }
