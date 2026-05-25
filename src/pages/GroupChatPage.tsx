@@ -27,6 +27,11 @@ interface ChatMessage {
   uploading?: boolean;
 }
 
+interface PreparedUpload {
+  path: string;
+  token: string;
+}
+
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
