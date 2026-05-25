@@ -38,15 +38,15 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
     <div className="min-h-screen bg-background pb-24">
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
-      {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "stats" && <AdminStats onBack={() => navigateAdmin("tools")} />}
       {activeTab === "tools" && <AdminTools onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "plugins" && <AdminPlugins onBack={() => navigateAdmin("tools")} />}
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -58,7 +58,9 @@ const fmtDate = (s: string) => {
   } catch { return s; }
 };
 
-const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
+const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
+
+const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
@@ -159,28 +161,41 @@ const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
         </div>
       ) : (
         <div className="space-y-3">
-          {methods.map((m) => (
-            <div
-              key={m.id}
-              className="p-4 rounded-xl bg-card card-neon-border flex items-center gap-4"
-            >
-              {ICONS[m.code] || <div className="w-10 h-10 rounded-full bg-muted" />}
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-foreground">{m.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {m.is_enabled ? "Disponible pour les utilisateurs" : "Masqué côté utilisateur"}
-                </p>
+          {methods.map((m) => {
+            const configTab = CONFIG_TAB[m.code];
+            return (
+              <div key={m.id} className="space-y-2">
+                <div className="p-4 rounded-xl bg-card card-neon-border flex items-center gap-4">
+                  {ICONS[m.code] || <div className="w-10 h-10 rounded-full bg-muted" />}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground">{m.label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.is_enabled ? "Disponible pour les utilisateurs" : "Masqué côté utilisateur"}
+                    </p>
+                  </div>
+                  {updatingCode === m.code ? (
+                    <Loader2 className="animate-spin text-primary" size={18} />
+                  ) : (
+                    <Switch
+                      checked={m.is_enabled}
+                      onCheckedChange={(v) => toggle(m, v)}
+                    />
+                  )}
+                </div>
+                {configTab && onNavigate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onNavigate(configTab)}
+                    className="w-full justify-center gap-2"
+                  >
+                    <Settings size={14} />
+                    Configurer le wallet {METHOD_LABELS[m.code]}
+                  </Button>
+                )}
               </div>
-              {updatingCode === m.code ? (
-                <Loader2 className="animate-spin text-primary" size={18} />
-              ) : (
-                <Switch
-                  checked={m.is_enabled}
-                  onCheckedChange={(v) => toggle(m, v)}
-                />
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
