@@ -357,6 +357,53 @@ async function isAuthorBanned(supabase: ReturnType<typeof createClient>, author:
   return true;
 }
 
+/* ── Reactions helpers ── */
+const ALLOWED_REACTION_EMOJIS = ["👍","❤️","🔥","😂","😮","😢","🙏","👏","🎉","💯","😍","🤔","😡","👀","🙌","💪"];
+function isValidEmoji(v: unknown): v is string {
+  return isString(v) && ALLOWED_REACTION_EMOJIS.includes(v);
+}
+
+async function loadReactionsForMessages(
+  supabase: ReturnType<typeof createClient>,
+  messageIds: string[],
+  selfKey: string | null,
+): Promise<Map<string, Array<{ emoji: string; count: number; users: string[]; mine: boolean }>>> {
+  const result = new Map<string, Array<{ emoji: string; count: number; users: string[]; mine: boolean }>>();
+  if (messageIds.length === 0) return result;
+  const { data: rows } = await supabase
+    .from("group_message_reactions")
+    .select("message_id, user_key, encrypted_username, emoji")
+    .in("message_id", messageIds);
+  if (!rows || rows.length === 0) return result;
+
+  const cache = new Map<string, string>();
+  const decryptCached = async (enc: string) => {
+    if (cache.has(enc)) return cache.get(enc)!;
+    const u = await decrypt(enc);
+    cache.set(enc, u);
+    return u;
+  };
+
+  type Acc = { count: number; users: string[]; mine: boolean };
+  const perMsg = new Map<string, Map<string, Acc>>();
+  for (const r of rows as any[]) {
+    const msgMap = perMsg.get(r.message_id) || new Map<string, Acc>();
+    const acc = msgMap.get(r.emoji) || { count: 0, users: [], mine: false };
+    acc.count += 1;
+    const uname = await decryptCached(r.encrypted_username);
+    acc.users.push(uname);
+    if (selfKey && r.user_key === selfKey) acc.mine = true;
+    msgMap.set(r.emoji, acc);
+    perMsg.set(r.message_id, msgMap);
+  }
+  perMsg.forEach((emojiMap, msgId) => {
+    const arr = Array.from(emojiMap.entries()).map(([emoji, a]) => ({ emoji, count: a.count, users: a.users, mine: a.mine }));
+    arr.sort((a, b) => b.count - a.count);
+    result.set(msgId, arr);
+  });
+  return result;
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
 
@@ -641,8 +688,15 @@ Deno.serve(async (req) => {
         return { ...rest, avatar_url };
       });
 
-      return json({ success: true, messages: enriched.reverse() }, 200, cors);
+      // ----- Reactions -----
+      const selfKey = authorClientId(author);
+      const reactionsMap = await loadReactionsForMessages(supabase, enriched.map((m) => m.id), selfKey);
+      const enrichedWithReactions = enriched.map((m) => ({ ...m, reactions: reactionsMap.get(m.id) || [] }));
+
+      return json({ success: true, messages: enrichedWithReactions.reverse() }, 200, cors);
     }
+
+
 
     /* ── get_members: liste des membres ayant discuté ── */
     if (action === "get_members") {
@@ -1272,6 +1326,68 @@ Deno.serve(async (req) => {
       if (error) return json({ success: false, error: "Erreur de suppression" }, 500, cors);
 
       return json({ success: true }, 200, cors);
+    }
+
+    if (action === "toggle_reaction") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const status = await getChatStatus(supabase);
+      if (!status.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+
+      const messageId = body.message_id;
+      const emoji = body.emoji;
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
+      if (!isValidEmoji(emoji)) return json({ success: false, error: "Emoji non autorisé" }, 400, cors);
+
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_react"), 60, 1);
+      if (!allowed) return json({ success: false, error: "Trop de réactions, réessayez plus tard" }, 429, cors);
+
+      const { data: msg } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      if (!msg) return json({ success: false, error: "Message introuvable" }, 404, cors);
+
+      const userKey = authorClientId(author);
+
+      // Limit: max 5 distinct emojis per user per message
+      const { data: mine } = await supabase
+        .from("group_message_reactions")
+        .select("id, emoji")
+        .eq("message_id", messageId)
+        .eq("user_key", userKey);
+      const existing = (mine || []).find((r: any) => r.emoji === emoji);
+      let added = false;
+      if (existing) {
+        await supabase.from("group_message_reactions").delete().eq("id", existing.id);
+      } else {
+        if ((mine || []).length >= 5) {
+          return json({ success: false, error: "Maximum 5 réactions différentes par message" }, 400, cors);
+        }
+        const encUsername = await encrypt(author.displayName);
+        const { error } = await supabase.from("group_message_reactions").insert({
+          message_id: messageId,
+          user_key: userKey,
+          encrypted_username: encUsername,
+          emoji,
+        });
+        if (error) return json({ success: false, error: "Erreur d'ajout" }, 500, cors);
+        added = true;
+      }
+
+      const reactionsMap = await loadReactionsForMessages(supabase, [messageId], userKey);
+      return json({ success: true, added, reactions: reactionsMap.get(messageId) || [] }, 200, cors);
+    }
+
+    if (action === "get_reactions") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const messageId = body.message_id;
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
+
+      const reactionsMap = await loadReactionsForMessages(supabase, [messageId], authorClientId(author));
+      return json({ success: true, reactions: reactionsMap.get(messageId) || [] }, 200, cors);
     }
 
     return json({ success: false, error: "Action inconnue" }, 400, cors);

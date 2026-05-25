@@ -12,6 +12,13 @@ import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
 
+interface MessageReaction {
+  emoji: string;
+  count: number;
+  users: string[];
+  mine: boolean;
+}
+
 interface ChatMessage {
   id: string;
   user_id: string;
@@ -25,6 +32,7 @@ interface ChatMessage {
   avatar_url?: string | null;
   media_group_id?: string | null;
   uploading?: boolean;
+  reactions?: MessageReaction[];
 }
 
 interface PreparedUpload {
@@ -194,6 +202,8 @@ const GroupChatPage = () => {
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
+  const [reactionListFor, setReactionListFor] = useState<{ msgId: string; emoji: string } | null>(null);
+  const reactionLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [emojiMap, setEmojiMap] = useState<Record<string, string>>({});
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -836,6 +846,48 @@ const GroupChatPage = () => {
       console.warn("delete_own_message failed", e);
     }
   };
+
+  const REACTION_EMOJIS = ["👍","❤️","🔥","😂","😮","😢","🙏","👏","🎉","💯","😍","🤔","😡","👀","🙌","💪"];
+
+  // myDisplayName declared above
+
+  const toggleReaction = useCallback(async (messageId: string, emoji: string) => {
+    if (messageId.startsWith("temp-")) return;
+    // Optimistic update
+    setMessages((prev) => prev.map((m) => {
+      if (m.id !== messageId) return m;
+      const reactions = [...(m.reactions || [])];
+      const idx = reactions.findIndex((r) => r.emoji === emoji);
+      if (idx >= 0) {
+        const r = reactions[idx];
+        if (r.mine) {
+          const newCount = r.count - 1;
+          const newUsers = r.users.filter((u) => u !== myDisplayName);
+          if (newCount <= 0) reactions.splice(idx, 1);
+          else reactions[idx] = { ...r, count: newCount, users: newUsers, mine: false };
+        } else {
+          reactions[idx] = { ...r, count: r.count + 1, users: [...r.users, myDisplayName], mine: true };
+        }
+      } else {
+        reactions.push({ emoji, count: 1, users: [myDisplayName], mine: true });
+      }
+      reactions.sort((a, b) => b.count - a.count);
+      return { ...m, reactions };
+    }));
+    try {
+      const { data, error } = await supabase.functions.invoke("group-chat", {
+        body: { action: "toggle_reaction", ...authPayload(), message_id: messageId, emoji },
+      });
+      if (error || !data?.success) {
+        console.warn("toggle_reaction failed", data?.error || error);
+        return;
+      }
+      setMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, reactions: data.reactions || [] } : m));
+    } catch (e) {
+      console.warn("toggle_reaction exception", e);
+    }
+  }, [authPayload, myDisplayName]);
+
 
   const handleAdminDelete = async (messageId: string) => {
     setContextMenu(null);
@@ -1597,6 +1649,58 @@ const GroupChatPage = () => {
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
                         </p>
+                        {msg.reactions && msg.reactions.length > 0 && (
+                          <div className={`flex flex-wrap gap-1 mt-1 ${isMedia ? "px-1" : ""}`}>
+                            {msg.reactions.map((r) => (
+                              <button
+                                key={r.emoji}
+                                type="button"
+                                onTouchStart={(e) => {
+                                  e.stopPropagation();
+                                  if (reactionLongPressTimer.current) clearTimeout(reactionLongPressTimer.current);
+                                  reactionLongPressTimer.current = setTimeout(() => {
+                                    setReactionListFor({ msgId: msg.id, emoji: r.emoji });
+                                    reactionLongPressTimer.current = null;
+                                  }, 450);
+                                }}
+                                onTouchEnd={(e) => {
+                                  e.stopPropagation();
+                                  if (reactionLongPressTimer.current) {
+                                    clearTimeout(reactionLongPressTimer.current);
+                                    reactionLongPressTimer.current = null;
+                                    if (canChat) toggleReaction(msg.id, r.emoji);
+                                  }
+                                }}
+                                onTouchCancel={() => {
+                                  if (reactionLongPressTimer.current) {
+                                    clearTimeout(reactionLongPressTimer.current);
+                                    reactionLongPressTimer.current = null;
+                                  }
+                                }}
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setReactionListFor({ msgId: msg.id, emoji: r.emoji });
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (canChat) toggleReaction(msg.id, r.emoji);
+                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
+                                  r.mine
+                                    ? "bg-primary/25 border-primary/70 text-foreground"
+                                    : isMe
+                                      ? "bg-white/15 border-white/20 text-primary-foreground"
+                                      : "bg-background/50 border-border/50 text-foreground"
+                                }`}
+                                aria-label={`Réaction ${r.emoji}, ${r.count}`}
+                              >
+                                <span className="leading-none">{r.emoji}</span>
+                                <span className="font-semibold leading-none">{r.count}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       {isMe && Avatar}
                     </div>
@@ -1616,14 +1720,16 @@ const GroupChatPage = () => {
         if (!msg) return null;
         const isOwn = myClientId != null && msg.user_id === myClientId;
         const isAdmin = user?.grade === "Admin";
-        const menuW = 180;
+        const menuW = 220;
         let itemCount = 1;
         if (isOwn && msg.message_type === "text") itemCount++;
         if (isOwn) itemCount++;
         if (!isOwn && isAdmin) itemCount += 2;
-        const menuH = itemCount * 48;
+        const reactionBarH = 48; // emoji bar above
+        const menuH = itemCount * 48 + reactionBarH;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
+        const canReact = canChat && !msg.id.startsWith("temp-");
         return (
           <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
             <div
@@ -1632,6 +1738,29 @@ const GroupChatPage = () => {
               onClick={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
+              {canReact && (
+                <div className="flex items-center gap-1 px-2 py-2 border-b border-border/60 overflow-x-auto">
+                  {REACTION_EMOJIS.slice(0, 8).map((emo) => {
+                    const mine = msg.reactions?.find((r) => r.emoji === emo)?.mine;
+                    return (
+                      <button
+                        key={emo}
+                        type="button"
+                        onClick={() => {
+                          setContextMenu(null);
+                          toggleReaction(msg.id, emo);
+                        }}
+                        className={`shrink-0 h-9 w-9 flex items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${
+                          mine ? "bg-primary/30 ring-1 ring-primary/70" : "hover:bg-accent/50"
+                        }`}
+                        aria-label={`Réagir avec ${emo}`}
+                      >
+                        {emo}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <button
                 className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                 onClick={() => {
@@ -1688,6 +1817,54 @@ const GroupChatPage = () => {
           </div>
         );
       })()}
+
+      {/* Reactions list modal — qui a réagi */}
+      {reactionListFor && (() => {
+        const msg = messages.find((m) => m.id === reactionListFor.msgId);
+        const reactions = msg?.reactions || [];
+        const selected = reactions.find((r) => r.emoji === reactionListFor.emoji);
+        if (!msg) return null;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4" onClick={() => setReactionListFor(null)}>
+            <div className="bg-card border border-border/60 rounded-2xl w-full max-w-sm shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-1 px-3 py-2 border-b border-border/50 overflow-x-auto">
+                {reactions.map((r) => (
+                  <button
+                    key={r.emoji}
+                    type="button"
+                    onClick={() => setReactionListFor({ msgId: msg.id, emoji: r.emoji })}
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm transition-colors ${
+                      r.emoji === reactionListFor.emoji ? "bg-primary/25 ring-1 ring-primary/70" : "hover:bg-accent/50"
+                    }`}
+                  >
+                    <span>{r.emoji}</span>
+                    <span className="text-xs font-semibold">{r.count}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="max-h-72 overflow-y-auto py-1">
+                {(selected?.users || []).map((u, i) => (
+                  <div key={`${u}-${i}`} className="flex items-center gap-2 px-4 py-2 text-sm">
+                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
+                      {(u || "?").charAt(0).toUpperCase()}
+                    </div>
+                    <span className="truncate flex-1">{displayUsername(u)}</span>
+                    <span className="text-base">{reactionListFor.emoji}</span>
+                  </div>
+                ))}
+                {(!selected || selected.users.length === 0) && (
+                  <p className="text-xs text-muted-foreground text-center py-4">Aucune réaction</p>
+                )}
+              </div>
+              <button
+                onClick={() => setReactionListFor(null)}
+                className="w-full px-4 py-3 text-sm text-muted-foreground border-t border-border/50 hover:bg-accent/30"
+              >Fermer</button>
+            </div>
+          </div>
+        );
+      })()}
+
 
       {/* Edit modal */}
       {editingMsg && (
