@@ -18,7 +18,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "reviews" | "shipping" | "coupons" | "payments">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "shipping" | "coupons" | "payments">("home");
 
   if (user?.grade !== "Admin") return null;
 
@@ -43,7 +43,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
     { id: "support", label: "Service Client", description: "Commandes & tickets clients", icon: Headset, onClick: () => onNavigate?.("support") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
-    { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
   ];
@@ -78,15 +77,12 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
         <Store className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">
           {activeSection === "shipping" && "Shipping"}
-          {activeSection === "reviews" && "Avis"}
           {activeSection === "coupons" && "Coupons / Promos"}
         </h2>
       </div>
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
-      ) : activeSection === "reviews" ? (
-        <AdminReviews />
       ) : activeSection === "shipping" ? (
         <AdminShipping />
       ) : activeSection === "coupons" ? (

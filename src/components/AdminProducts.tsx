@@ -15,7 +15,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
 
   if (user?.grade !== "Admin") return null;
 
@@ -42,6 +42,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
   ];
 
   if (activeSection === "home") {
@@ -73,6 +74,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
         <h2 className="font-display text-xl font-bold neon-text">
           {activeSection === "products" && "Produits"}
           {activeSection === "categories" && "Menus"}
+          {activeSection === "reviews" && "Avis"}
         </h2>
       </div>
 
@@ -92,6 +94,8 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
           onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
           onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
         />
+      ) : activeSection === "reviews" ? (
+        <AdminReviews />
       ) : null}
     </div>
   );
