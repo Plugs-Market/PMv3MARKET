@@ -44,6 +44,8 @@ async function getChatStatus(supabase: any): Promise<{ chat_enabled: boolean; ch
     reopenAt = null;
   }
   return { chat_enabled: enabled, chat_reopen_at: reopenAt };
+}
+
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
