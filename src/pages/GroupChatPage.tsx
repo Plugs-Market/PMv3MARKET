@@ -39,6 +39,9 @@ const CHAT_MENTIONS_SEEN_KEY = "plugs_market_chat_mentions_seen";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
 const CHAT_POLL_INTERVAL = 5_000;
+const INITIAL_VISIBLE_MESSAGES = 34;
+const INITIAL_STAGE_BATCH = 16;
+const INITIAL_STAGE_DELAY = 80;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
@@ -205,6 +208,8 @@ const GroupChatPage = () => {
 
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [initialHydrating, setInitialHydrating] = useState(false);
+  const [visibleMessageCount, setVisibleMessageCount] = useState(INITIAL_VISIBLE_MESSAGES);
   const [bannedTargets, setBannedTargets] = useState<Set<string>>(new Set());
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -221,6 +226,7 @@ const GroupChatPage = () => {
   const pendingFreshMessagesRef = useRef<ChatMessage[]>([]);
   const lastTouchYRef = useRef<number | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
+  const hydrateTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
@@ -402,6 +408,35 @@ const GroupChatPage = () => {
     });
   }, [cancelBottomScroll, getViewport]);
 
+  const clearHydrationTimers = useCallback(() => {
+    hydrateTimersRef.current.forEach(clearTimeout);
+    hydrateTimersRef.current = [];
+  }, []);
+
+  const revealInitialMessages = useCallback((total: number) => {
+    clearHydrationTimers();
+    const startCount = Math.min(total, INITIAL_VISIBLE_MESSAGES);
+    setVisibleMessageCount(startCount);
+    if (total <= startCount) {
+      setInitialHydrating(false);
+      return;
+    }
+
+    setInitialHydrating(true);
+    let nextCount = startCount;
+    const tick = () => {
+      nextCount = Math.min(total, nextCount + INITIAL_STAGE_BATCH);
+      setVisibleMessageCount(nextCount);
+      scrollToBottom(false, 0, true);
+      if (nextCount >= total) {
+        setInitialHydrating(false);
+        return;
+      }
+      hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+    };
+    hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+  }, [clearHydrationTimers, scrollToBottom]);
+
   const isNearBottom = useCallback((): boolean => {
     const v = getViewport();
     if (!v) return true;
@@ -435,8 +470,13 @@ const GroupChatPage = () => {
     return false;
   }, [myNameNorm, myClientId]);
 
+  const visibleMessages = useMemo(() => {
+    if (visibleMessageCount >= messages.length) return messages;
+    return messages.slice(-visibleMessageCount);
+  }, [messages, visibleMessageCount]);
+
   const renderedMessages = useMemo(() => {
-    return messages.map((msg) => {
+    return visibleMessages.map((msg) => {
       const shownName = displayUsername(msg.username);
       const isMe = myClientId != null && msg.user_id === myClientId;
       const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
@@ -444,7 +484,7 @@ const GroupChatPage = () => {
       const isMentionToMe = !isMe && isMsgMentioningMe(msg);
       return { msg, shownName, initial: shownName.charAt(0).toUpperCase() || "?", isMe, highlightMe: isReplyToMe || isMentionToMe, isReplyToMe };
     });
-  }, [messages, myClientId, myNameNorm, isMsgMentioningMe]);
+  }, [visibleMessages, myClientId, myNameNorm, isMsgMentioningMe]);
 
   const [seenMentions, setSeenMentions] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem(CHAT_MENTIONS_SEEN_KEY) || "[]")); }
@@ -522,14 +562,16 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
+      revealInitialMessages(cached.length);
       forceInitialBottomRef.current = true;
-      scrollToBottom(false, 2400);
+      scrollToBottom(false, 520, true);
     }
     return () => {
       bottomScrollTimersRef.current.forEach(clearTimeout);
+      clearHydrationTimers();
       if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
     };
-  }, [scrollToBottom]);
+  }, [clearHydrationTimers, revealInitialMessages, scrollToBottom]);
 
   useEffect(() => {
     const load = async () => {
@@ -544,6 +586,7 @@ const GroupChatPage = () => {
       if (msgRes.data?.success) {
         const fresh: ChatMessage[] = msgRes.data.messages || [];
         setMessages(fresh);
+        revealInitialMessages(fresh.length);
         writeCachedMessages(fresh);
         markMessagesAsSeen(fresh);
         setHasMore(fresh.length >= INITIAL_LIMIT);
@@ -555,18 +598,18 @@ const GroupChatPage = () => {
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
       forceInitialBottomRef.current = true;
-      scrollToBottom(false, 2400);
+      scrollToBottom(false, 520, true);
     };
     load();
-  }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
+  }, [user?.id, tgUser?.id, authPayload, revealInitialMessages, scrollToBottom]);
 
   useEffect(() => {
     if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
-    scrollToBottom(false, 2400);
+    scrollToBottom(false, 520, true);
     if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
     initialBottomSettleTimerRef.current = setTimeout(() => {
       forceInitialBottomRef.current = false;
-    }, 2600);
+    }, 900);
   }, [messages.length, loading, scrollToBottom]);
 
 
@@ -591,6 +634,7 @@ const GroupChatPage = () => {
         if (older.length === 0) {
           setHasMore(false);
         } else {
+          setVisibleMessageCount((count) => count + older.length);
           setMessages((prev) => {
             const ids = new Set(prev.map((m) => m.id));
             return [...older.filter((m) => !ids.has(m.id)), ...prev];
@@ -673,6 +717,7 @@ const GroupChatPage = () => {
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
+      setVisibleMessageCount((count) => Math.min(merged.length, count + (merged.length - prev.length)));
       if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
@@ -700,7 +745,7 @@ const GroupChatPage = () => {
             mergeFreshMessages(pending, { forceScroll: true });
           }
         }
-        if (root.scrollTop < 80) loadOlderMessages();
+        if (!initialHydrating && root.scrollTop < 80) loadOlderMessages();
       });
     };
     root.addEventListener("scroll", onScroll, { passive: true });
@@ -709,7 +754,7 @@ const GroupChatPage = () => {
       root.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages]);
+  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages, initialHydrating]);
 
   const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
     if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
@@ -1343,8 +1388,9 @@ const GroupChatPage = () => {
       >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
-            <div className="flex justify-center py-20">
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground">
               <Loader2 className="animate-spin text-primary" size={32} />
+              <p className="text-xs">Chargement du tchat...</p>
             </div>
           ) : messages.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">
@@ -1353,8 +1399,17 @@ const GroupChatPage = () => {
               <p className="text-sm mt-1">Soyez le premier à envoyer un message !</p>
             </div>
           ) : (
-            groupedMessages.map((group) => (
-              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
+            <>
+              {(initialHydrating || loadingMore) && (
+                <div className="sticky top-2 z-10 flex justify-center py-2">
+                  <div className="flex items-center gap-2 rounded-full border border-border/50 bg-card px-3 py-1.5 text-[11px] text-muted-foreground shadow-lg">
+                    <Loader2 size={13} className="animate-spin text-primary" />
+                    {initialHydrating ? "Chargement des anciens messages..." : "Chargement..."}
+                  </div>
+                </div>
+              )}
+              {groupedMessages.map((group) => (
+                <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card px-3 py-1 rounded-full border border-border/30">
                     {formatDateSeparator(group.items[0].msg.created_at)}
@@ -1528,8 +1583,9 @@ const GroupChatPage = () => {
                     </div>
                   );
                 })}
-              </div>
-            ))
+                </div>
+              ))}
+            </>
           )}
           <div ref={bottomRef} />
         </div>
