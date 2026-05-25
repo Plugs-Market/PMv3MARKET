@@ -5,25 +5,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Star, Truck, Tag, CreditCard, Headset } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
-import AdminOrders from "@/components/AdminOrders";
 import AdminReviews from "@/components/AdminReviews";
-import AdminTickets from "@/components/AdminTickets";
 import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
-import AdminStocks from "@/components/AdminStocks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
-  const [isChildFullScreen, setIsChildFullScreen] = useState(false);
+  const [activeSection, setActiveSection] = useState<"home" | "reviews" | "shipping" | "coupons" | "payments">("home");
 
   if (user?.grade !== "Admin") return null;
 
