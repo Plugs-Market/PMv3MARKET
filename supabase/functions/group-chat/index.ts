@@ -631,8 +631,12 @@ Deno.serve(async (req) => {
       const rawLimit = body.limit;
       const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit) ? Math.max(1, Math.min(rawLimit, 200)) : 50;
       const before = body.before;
+      const since = body.since;
       if (before !== undefined && before !== null && !isValidISODate(before)) {
         return json({ success: false, error: "Paramètre 'before' invalide" }, 400, cors);
+      }
+      if (since !== undefined && since !== null && !isValidISODate(since)) {
+        return json({ success: false, error: "Paramètre 'since' invalide" }, 400, cors);
       }
 
       const author = await getAuthor(supabase, body);
@@ -645,6 +649,7 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: false })
         .limit(limit);
       if (before) msgQuery = msgQuery.lt("created_at", before as string);
+      if (since) msgQuery = msgQuery.gt("created_at", since as string);
 
       const msgRes = await msgQuery;
       if (msgRes.error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
