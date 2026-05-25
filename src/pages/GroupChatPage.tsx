@@ -1824,7 +1824,7 @@ const GroupChatPage = () => {
         )}
       </div>
 
-      {/* Floating mentions bubble (Telegram-style) */}
+      {/* Floating mentions bubble (Telegram-style) - priority over scroll-down */}
       {unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
         <button
           type="button"
@@ -1837,6 +1837,25 @@ const GroupChatPage = () => {
           <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-accent text-accent-foreground text-[11px] font-bold flex items-center justify-center ring-2 ring-background">
             {unseenMentions.length > 99 ? "99+" : unseenMentions.length}
           </span>
+        </button>,
+        document.body
+      )}
+
+      {/* Floating scroll-to-bottom bubble (only when no mentions) */}
+      {unseenMentions.length === 0 && showScrollDown && typeof document !== "undefined" && createPortal(
+        <button
+          type="button"
+          onClick={() => scrollToBottom(true, 300, true)}
+          aria-label="Revenir au dernier message"
+          className="fixed right-3 z-[9998] h-12 w-12 rounded-full bg-card/95 backdrop-blur-xl border border-primary/60 shadow-[0_0_20px_-4px_hsl(var(--primary))] flex items-center justify-center text-primary hover:scale-105 active:scale-95 transition-transform"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
+        >
+          <ChevronDown size={24} />
+          {pendingFreshMessagesRef.current.length > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center ring-2 ring-background">
+              {pendingFreshMessagesRef.current.length > 99 ? "99+" : pendingFreshMessagesRef.current.length}
+            </span>
+          )}
         </button>,
         document.body
       )}
