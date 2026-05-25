@@ -135,7 +135,7 @@ const ChatMembersPage = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [tab, mediaLoaded, buildAuth]);
+  }, [tab, mediaLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
   // Lock body scroll when preview open
   useEffect(() => {
