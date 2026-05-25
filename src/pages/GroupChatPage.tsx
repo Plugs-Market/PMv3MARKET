@@ -1239,14 +1239,17 @@ const GroupChatPage = () => {
 
   const fmtRecTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
-  const groupedMessages: { date: string; items: typeof renderedMessages }[] = [];
-  renderedMessages.forEach((item) => {
-    const { msg } = item;
-    const dateKey = new Date(msg.created_at).toDateString();
-    const last = groupedMessages[groupedMessages.length - 1];
-    if (last && last.date === dateKey) { last.items.push(item); }
-    else { groupedMessages.push({ date: dateKey, items: [item] }); }
-  });
+  const groupedMessages = useMemo(() => {
+    const groups: { date: string; items: typeof renderedMessages }[] = [];
+    renderedMessages.forEach((item) => {
+      const { msg } = item;
+      const dateKey = new Date(msg.created_at).toDateString();
+      const last = groups[groups.length - 1];
+      if (last && last.date === dateKey) { last.items.push(item); }
+      else { groups.push({ date: dateKey, items: [item] }); }
+    });
+    return groups;
+  }, [renderedMessages]);
 
   useEffect(() => {
     const prev = document.body.style.paddingBottom;
