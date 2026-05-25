@@ -62,7 +62,7 @@ const ChatMembersPage = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
-  const [tab, setTab] = useState<"members" | "media" | "audio">("members");
+  const [tab, setTab] = useState<"members" | "media" | "audio" | "links">("members");
 
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
