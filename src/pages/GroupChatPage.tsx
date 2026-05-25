@@ -355,16 +355,18 @@ const GroupChatPage = () => {
   }, [emojiMap]);
 
 
-  const cancelBottomScroll = useCallback(() => {
+  const cancelBottomScroll = useCallback((stopInitialSettle = true) => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
     bottomScrollTimersRef.current = [];
-    if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
-    initialBottomSettleTimerRef.current = null;
-    forceInitialBottomRef.current = false;
+    if (stopInitialSettle) {
+      if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+      initialBottomSettleTimerRef.current = null;
+      forceInitialBottomRef.current = false;
+    }
   }, []);
 
   const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
-    cancelBottomScroll();
+    cancelBottomScroll(false);
 
     const run = () => {
       if (manualScrollLockRef.current) return;
