@@ -204,6 +204,7 @@ const GroupChatPage = () => {
   const [replyTo, setReplyTo] = useState<{ id: string; username: string; content: string } | null>(null);
   const [reactionListFor, setReactionListFor] = useState<{ msgId: string; emoji: string } | null>(null);
   const reactionLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingReactionsRef = useRef<Set<string>>(new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [emojiMap, setEmojiMap] = useState<Record<string, string>>({});
   const textareaRef = useRef<HTMLTextAreaElement>(null);
