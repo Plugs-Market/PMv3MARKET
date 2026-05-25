@@ -94,6 +94,8 @@ const ChatMembersPage = () => {
 
   // Charge membres
   useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
     let cancelled = false;
     (async () => {
       const base = await buildAuth();
@@ -109,10 +111,13 @@ const ChatMembersPage = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [buildAuth]);
+  }, [buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
+
 
   // Charge médias à la demande
   useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
     if (tab !== "media" || mediaLoaded) return;
     let cancelled = false;
     setMediaLoading(true);
@@ -130,7 +135,7 @@ const ChatMembersPage = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [tab, mediaLoaded, buildAuth]);
+  }, [tab, mediaLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
   // Lock body scroll when preview open
   useEffect(() => {
