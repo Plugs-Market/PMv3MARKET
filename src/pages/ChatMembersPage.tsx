@@ -367,14 +367,16 @@ const ChatMembersPage = () => {
                     : "Personne ne peut envoyer de messages"}
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant={chatEnabled ? "outline" : "default"}
-                disabled={chatStatusLoading || chatToggling || chatEnabled === null}
-                onClick={toggleChatEnabled}
-              >
-                {chatToggling ? <Loader2 size={14} className="animate-spin" /> : chatEnabled ? "Fermer" : "Ouvrir"}
-              </Button>
+              {chatToggling ? (
+                <Loader2 size={16} className="animate-spin text-primary" />
+              ) : (
+                <Switch
+                  checked={!!chatEnabled}
+                  disabled={chatStatusLoading || chatEnabled === null}
+                  onCheckedChange={toggleChatEnabled}
+                  aria-label="Activer ou désactiver le tchat"
+                />
+              )}
             </div>
 
             <p className="text-[10px] text-muted-foreground text-center mt-4">
