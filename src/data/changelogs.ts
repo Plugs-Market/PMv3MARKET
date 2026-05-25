@@ -59,6 +59,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
+  {
     version: "2.76.0",
     date: "2026-05-25",
     title: "Suppression complète du Casino",
