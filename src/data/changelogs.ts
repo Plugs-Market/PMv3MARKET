@@ -30,6 +30,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.79.1",
+    date: "2026-05-25",
+    title: "Refonte de la page Nos Fonctionnalités",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "✨ Page Nos Fonctionnalités entièrement remise à jour avec toutes les capacités actuelles de la plateforme",
+      "✨ Ajout de 9 sections thématiques claires : Catalogue, Paiements, Tchat, Compte, Support, Telegram, Plugins, Admin Boutique, Admin Site",
+      "✨ Plus de 60 fonctionnalités détaillées et orientées utilisateur",
+      "✨ Badges visuels (Nouveau, Live, Pro) pour mettre en avant les fonctionnalités phares",
+
+      "━━━━━━━━━━ 🎨 AMÉLIORATIONS ━━━━━━━━━━",
+      "🎨 Sous-titres descriptifs sur chaque section pour mieux comprendre ce que la plateforme propose",
+      "🎨 Compteurs en haut de page indiquant le nombre de sections et de fonctionnalités",
+      "🎨 Descriptions plus vivantes et concrètes, sans jargon technique",
+      "🎨 Mise en avant des nouveautés récentes : réactions emoji, tchat temps réel, mentions, stickers, GIFs Tenor",
+      "🎨 Détail complet des outils admin : dashboard draggable, console Telegram, export/import DB, changelogs publics",
+    ],
+    files: {
+      modified: [
+        "src/pages/FeaturesPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.79.0",
     date: "2026-05-25",
     title: "Système de réactions par emoji dans le tchat groupe",
