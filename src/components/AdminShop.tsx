@@ -42,8 +42,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   const shopWidgets: WidgetItem[] = [
     { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
-    { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
-    { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
+    { id: "support", label: "Service Client", description: "Commandes & tickets clients", icon: Headset, onClick: () => onNavigate?.("support") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
@@ -72,39 +71,32 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   }
 
   return (
-    <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
-      {!isChildFullScreen && (
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
-            <ArrowLeft size={20} />
-          </Button>
-          <Store className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">
-            {activeSection === "orders" && "Commandes"}
-            {activeSection === "tickets" && "Tickets"}
-            {activeSection === "shipping" && "Shipping"}
-            {activeSection === "reviews" && "Avis"}
-            {activeSection === "coupons" && "Coupons / Promos"}
-          </h2>
-        </div>
-      )}
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Store className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">
+          {activeSection === "shipping" && "Shipping"}
+          {activeSection === "reviews" && "Avis"}
+          {activeSection === "coupons" && "Coupons / Promos"}
+        </h2>
+      </div>
 
-      {loading && activeSection !== "orders" ? (
+      {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "reviews" ? (
         <AdminReviews />
-      ) : activeSection === "tickets" ? (
-        <AdminTickets />
       ) : activeSection === "shipping" ? (
         <AdminShipping />
       ) : activeSection === "coupons" ? (
         <AdminCoupons />
-      ) : (
-        <AdminOrders onFullScreenChange={setIsChildFullScreen} />
-      )}
+      ) : null}
     </div>
   );
 };
+
 
 // --- Categories Section ---
 interface CatSectionProps {
