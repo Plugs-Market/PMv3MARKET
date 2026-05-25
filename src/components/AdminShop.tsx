@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard, Boxes } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, ClipboardList, GripVertical, Star, TicketCheck, Truck, Tag, CreditCard } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -22,7 +22,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "stocks" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin") return null;
@@ -45,9 +45,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   };
 
   const shopWidgets: WidgetItem[] = [
-    { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
-    { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
-    { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
@@ -77,10 +75,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     return <AdminPaymentMethods onBack={goBackToHome} onNavigate={onNavigate} />;
   }
 
-  if (activeSection === "stocks") {
-    return <AdminStocks onBack={goBackToHome} />;
-  }
-
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
       {!isChildFullScreen && (
@@ -90,8 +84,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
           </Button>
           <Store className="text-primary" size={24} />
           <h2 className="font-display text-xl font-bold neon-text">
-            {activeSection === "categories" && "Menus"}
-            {activeSection === "products" && "Produits"}
             {activeSection === "orders" && "Commandes"}
             {activeSection === "tickets" && "Tickets"}
             {activeSection === "shipping" && "Shipping"}
@@ -103,20 +95,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
       {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
-      ) : activeSection === "categories" ? (
-        <CategoriesSection
-          categories={categories}
-          onAdd={async (name) => { if (await callAdmin("add_category", { name })) { toast.success("Menu ajouté"); refetch(); } }}
-          onRename={async (id, name) => { if (await callAdmin("rename_category", { id, name })) { toast.success("Menu renommé"); refetch(); } }}
-          onDelete={async (id) => { if (await callAdmin("delete_category", { id })) { toast.success("Menu supprimé"); refetch(); } }}
-          onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
-          onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
-          onReorderCats={async (ids) => { await callAdmin("reorder_categories", { category_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
-          onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
-          onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
-        />
-      ) : activeSection === "products" ? (
-        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} />
       ) : activeSection === "reviews" ? (
         <AdminReviews />
       ) : activeSection === "tickets" ? (
@@ -144,7 +122,7 @@ interface CatSectionProps {
   onSetShipping: (categoryId: string, shippingMethodIds: string[]) => void;
 }
 
-const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
+export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
@@ -400,7 +378,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
 };
 
 // --- Subcategories Drag List ---
-const SubcategoriesDragList = ({
+export const SubcategoriesDragList = ({
   subcategories, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
 }: {
   subcategories: { id: string; name: string }[]; catId: string;
