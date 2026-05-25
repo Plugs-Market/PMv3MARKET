@@ -45,9 +45,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   };
 
   const shopWidgets: WidgetItem[] = [
-    { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
-    { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
-    { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
