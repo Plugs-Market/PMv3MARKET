@@ -865,6 +865,7 @@ const GroupChatPage = () => {
 
   const toggleReaction = useCallback(async (messageId: string, emoji: string) => {
     if (messageId.startsWith("temp-")) return;
+    pendingReactionsRef.current.add(messageId);
     // Optimistic update
     setMessages((prev) => prev.map((m) => {
       if (m.id !== messageId) return m;
@@ -894,11 +895,24 @@ const GroupChatPage = () => {
         console.warn("toggle_reaction failed", data?.error || error);
         return;
       }
-      setMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, reactions: data.reactions || [] } : m));
+      // Reconcile only if server state differs from optimistic state
+      const serverReactions: MessageReaction[] = data.reactions || [];
+      const key = (rs: MessageReaction[]) =>
+        [...rs].sort((a, b) => a.emoji.localeCompare(b.emoji))
+          .map((r) => `${r.emoji}:${r.count}:${r.mine ? 1 : 0}`).join("|");
+      setMessages((prev) => prev.map((m) => {
+        if (m.id !== messageId) return m;
+        if (key(m.reactions || []) === key(serverReactions)) return m;
+        return { ...m, reactions: serverReactions };
+      }));
     } catch (e) {
       console.warn("toggle_reaction exception", e);
+    } finally {
+      // Release pending lock after a short grace period so the next poll uses server truth
+      setTimeout(() => pendingReactionsRef.current.delete(messageId), 800);
     }
   }, [authPayload, myDisplayName]);
+
 
 
   const handleAdminDelete = async (messageId: string) => {
