@@ -121,7 +121,6 @@ const CartPage = () => {
 
     try { await navigator.clipboard.writeText(message); } catch {}
 
-    const encoded = encodeURIComponent(message);
     const openTelegram = (primaryUrl: string, fallbackUrl?: string) => {
       if (pendingWindow) {
         pendingWindow.location.replace(primaryUrl);
@@ -145,9 +144,9 @@ const CartPage = () => {
     };
 
     if (username) {
-      const nativeUrl = `tg://resolve?domain=${username}&text=${encoded}`;
-      const webFallback = `https://t.me/${username}?text=${encoded}`;
-      toast.success("Message pré-rempli dans Telegram (également copié)");
+      const nativeUrl = `tg://resolve?domain=${username}`;
+      const webFallback = `https://t.me/${username}`;
+      toast.success("Message copié — collez-le dans Telegram puis envoyez");
       openTelegram(nativeUrl, webFallback);
     } else {
       toast.success("Message copié — collez-le dans Telegram puis envoyez");
