@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,6 +32,17 @@ interface AudioItem {
   created_at: string;
 }
 
+interface LinkItem {
+  id: string;
+  url: string;
+  domain: string;
+  username: string;
+  created_at: string;
+  title?: string;
+  description?: string;
+  image?: string;
+}
+
 const formatRelative = (iso: string) => {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
@@ -51,7 +62,7 @@ const ChatMembersPage = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
-  const [tab, setTab] = useState<"members" | "media" | "audio">("members");
+  const [tab, setTab] = useState<"members" | "media" | "audio" | "links">("members");
 
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
@@ -91,6 +102,11 @@ const ChatMembersPage = () => {
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [audioLoaded, setAudioLoaded] = useState(false);
+
+  const [links, setLinks] = useState<LinkItem[]>([]);
+  const [linksLoading, setLinksLoading] = useState(false);
+  const [linksError, setLinksError] = useState<string | null>(null);
+  const [linksLoaded, setLinksLoaded] = useState(false);
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFired = useRef(false);
@@ -197,6 +213,29 @@ const ChatMembersPage = () => {
     return () => { cancelled = true; };
   }, [tab, audioLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
+  // Charge liens à la demande
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
+    if (tab !== "links" || linksLoaded) return;
+    let cancelled = false;
+    setLinksLoading(true);
+    (async () => {
+      const base = await buildAuth();
+      try {
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_links" } });
+        if (cancelled) return;
+        if (error || !data?.success) setLinksError(data?.error || "Erreur de chargement");
+        else setLinks(data.links || []);
+      } catch {
+        if (!cancelled) setLinksError("Erreur réseau");
+      } finally {
+        if (!cancelled) { setLinksLoading(false); setLinksLoaded(true); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, linksLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
+
   // Lock body scroll when preview open
   useEffect(() => {
     if (!preview) return;
@@ -236,7 +275,9 @@ const ChatMembersPage = () => {
               ? (membersLoading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`)
               : tab === "media"
               ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
-              : (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+              : tab === "audio"
+              ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+              : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)
             }
           </p>
         </div>
@@ -244,11 +285,11 @@ const ChatMembersPage = () => {
 
       {/* Tabs */}
       <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
-        <div className="mx-auto w-full max-w-2xl grid grid-cols-3 gap-2">
+        <div className="mx-auto w-full max-w-2xl grid grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => setTab("members")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "members"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -259,7 +300,7 @@ const ChatMembersPage = () => {
           <button
             type="button"
             onClick={() => setTab("media")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "media"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -270,7 +311,7 @@ const ChatMembersPage = () => {
           <button
             type="button"
             onClick={() => setTab("audio")}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
               tab === "audio"
                 ? "bg-primary/20 text-primary border border-primary/40"
                 : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
@@ -278,8 +319,20 @@ const ChatMembersPage = () => {
           >
             <Mic size={14} /> Audio
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("links")}
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
+              tab === "links"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <Link2 size={14} /> Liens
+          </button>
         </div>
       </div>
+
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto w-full max-w-2xl">
@@ -415,7 +468,7 @@ const ChatMembersPage = () => {
                 })}
               </div>
             )
-          ) : (
+          ) : tab === "audio" ? (
             audioLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
             ) : audioError ? (
@@ -448,6 +501,61 @@ const ChatMembersPage = () => {
                         <p className="text-[11px] text-muted-foreground shrink-0">{formatRelative(a.created_at)}</p>
                       </div>
                       <audio src={a.url} controls preload="none" className="w-full h-9" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : (
+            linksLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : linksError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{linksError}</p>
+              </div>
+            ) : links.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Link2 size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun lien</p>
+                <p className="text-sm mt-1">Aucun lien n'a encore été partagé.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {links.map((l) => {
+                  const cleanName = (l.username || "")
+                    .replace(/^@/, "")
+                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                    .trim() || "Utilisateur Telegram";
+                  const favicon = `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(l.domain)}`;
+                  return (
+                    <li key={l.id} className="rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm overflow-hidden">
+                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="block hover:bg-accent/30 transition">
+                        {l.image && (
+                          <div className="w-full aspect-[16/8] bg-muted overflow-hidden">
+                            <img src={l.image} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} />
+                          </div>
+                        )}
+                        <div className="p-3 flex gap-3">
+                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0 border border-border/40">
+                            <img src={favicon} alt="" className="h-6 w-6" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground truncate">{l.title || l.domain}</p>
+                            {l.description && (
+                              <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{l.description}</p>
+                            )}
+                            <div className="flex items-center gap-1 mt-1 text-[11px] text-primary truncate">
+                              <ExternalLink size={10} className="shrink-0" />
+                              <span className="truncate">{l.domain}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </a>
+                      <div className="px-3 pb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span className="truncate">Par {cleanName}</span>
+                        <span className="shrink-0">{formatRelative(l.created_at)}</span>
+                      </div>
                     </li>
                   );
                 })}

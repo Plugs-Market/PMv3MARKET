@@ -750,6 +750,90 @@ Deno.serve(async (req) => {
       return json({ success: true, audio }, 200, cors);
     }
 
+    /* ── get_links: liste des liens partagés dans les messages texte ── */
+    if (action === "get_links") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      checkRateLimit(supabase, authorRateKey(author, "chat_links"), 30, 1).catch(() => {});
+
+      const { data: rows, error } = await supabase
+        .from("group_messages")
+        .select("id, encrypted_username, encrypted_content, message_type, created_at")
+        .eq("message_type", "text")
+        .order("created_at", { ascending: false })
+        .limit(800);
+      if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
+
+      const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+      type LinkItem = { id: string; url: string; domain: string; username: string; created_at: string; title?: string; description?: string; image?: string };
+      const items: LinkItem[] = [];
+      const seen = new Set<string>();
+
+      for (const m of (rows || []) as any[]) {
+        const text = await decrypt(m.encrypted_content);
+        if (!text) continue;
+        const matches = text.match(urlRegex);
+        if (!matches) continue;
+        const username = m.encrypted_username ? await decrypt(m.encrypted_username) : "Inconnu";
+        for (const raw of matches) {
+          const url = raw.replace(/[),.;!?]+$/, "");
+          const key = `${m.id}|${url}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          let domain = "";
+          try { domain = new URL(url).hostname.replace(/^www\./, ""); } catch { continue; }
+          items.push({ id: `${m.id}-${items.length}`, url, domain, username, created_at: m.created_at });
+        }
+      }
+
+      // Fetch OG metadata (cap to 40 to limit latency)
+      const TO_FETCH = items.slice(0, 40);
+      const decodeEntities = (s: string) => s
+        .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+      const pickMeta = (html: string, names: string[]): string | undefined => {
+        for (const name of names) {
+          const re = new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]*content=["']([^"']+)["']`, "i");
+          const m1 = html.match(re);
+          if (m1) return decodeEntities(m1[1]);
+          const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${name}["']`, "i");
+          const m2 = html.match(re2);
+          if (m2) return decodeEntities(m2[1]);
+        }
+        return undefined;
+      };
+      await Promise.all(TO_FETCH.map(async (it) => {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 4000);
+          const res = await fetch(it.url, {
+            redirect: "follow",
+            signal: ctrl.signal,
+            headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
+          });
+          clearTimeout(t);
+          if (!res.ok) return;
+          const ct = res.headers.get("content-type") || "";
+          if (!ct.includes("text/html")) return;
+          const buf = await res.arrayBuffer();
+          // Lire ~200 Ko max pour limiter la mémoire
+          const html = new TextDecoder("utf-8", { fatal: false }).decode(buf.slice(0, 200_000));
+          const title = pickMeta(html, ["og:title", "twitter:title"]) || (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim());
+          const description = pickMeta(html, ["og:description", "twitter:description", "description"]);
+          let image = pickMeta(html, ["og:image", "twitter:image"]);
+          if (image && image.startsWith("//")) image = "https:" + image;
+          if (image && image.startsWith("/")) { try { image = new URL(image, it.url).toString(); } catch { image = undefined; } }
+          it.title = title ? decodeEntities(title) : undefined;
+          it.description = description;
+          it.image = image;
+        } catch { /* ignore */ }
+      }));
+
+      return json({ success: true, links: items }, 200, cors);
+    }
+
 
 
 
