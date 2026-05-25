@@ -28,8 +28,18 @@ const Index = () => {
   const { count: cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(user?.preferred_menu_id || "__all__");
-  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState(() => {
+    try {
+      const saved = localStorage.getItem("selected_category_id");
+      if (saved) return saved;
+    } catch {}
+    return user?.preferred_menu_id || "__all__";
+  });
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState(() => {
+    try {
+      return localStorage.getItem("selected_subcategory_id") || "";
+    } catch { return ""; }
+  });
   const [showAdmin, setShowAdmin] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
