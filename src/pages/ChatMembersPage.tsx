@@ -313,7 +313,76 @@ const ChatMembersPage = () => {
             }
           </p>
         </div>
+        {isAdmin && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSettingsOpen(true)}
+            className="shrink-0 text-primary hover:text-primary"
+            aria-label="Paramètres du tchat"
+          >
+            <Settings size={20} />
+          </Button>
+        )}
       </div>
+
+      {isAdmin && settingsOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4"
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-card card-neon-border neon-glow p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 mb-4">
+              <Settings size={18} className="text-primary" />
+              <h2 className="font-display text-base font-bold neon-text flex-1">Paramètres du tchat</h2>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="p-1 rounded-full text-muted-foreground hover:text-foreground"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-background/40 border border-border/40 p-4 flex items-center gap-3">
+              {chatEnabled ? (
+                <Unlock size={18} className="text-primary shrink-0" />
+              ) : (
+                <Lock size={18} className="text-destructive shrink-0" />
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  {chatStatusLoading || chatEnabled === null
+                    ? "Chargement…"
+                    : chatEnabled
+                    ? "Tchat ouvert"
+                    : "Tchat fermé"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {chatEnabled
+                    ? "Les membres peuvent envoyer des messages"
+                    : "Personne ne peut envoyer de messages"}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant={chatEnabled ? "outline" : "default"}
+                disabled={chatStatusLoading || chatToggling || chatEnabled === null}
+                onClick={toggleChatEnabled}
+              >
+                {chatToggling ? <Loader2 size={14} className="animate-spin" /> : chatEnabled ? "Fermer" : "Ouvrir"}
+              </Button>
+            </div>
+
+            <p className="text-[10px] text-muted-foreground text-center mt-4">
+              D'autres paramètres avancés sont disponibles dans le panel admin → Tchat
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
