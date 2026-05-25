@@ -30,6 +30,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.79.2",
+    date: "2026-05-25",
+    title: "Optimisation du tchat & correction des réactions",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ⚡ PERFORMANCE DU TCHAT ━━━━━━━━━━",
+      "⚡ Affichage quasi instantané des messages dès la 2ᵉ visite grâce à un cache persistant local",
+      "⚡ Premier chargement allégé : seulement les 40 derniers messages pour un démarrage ultra-rapide",
+      "⚡ Synchronisation incrémentale : à chaque rafraîchissement, seuls les nouveaux messages depuis la dernière lecture sont récupérés",
+      "⚡ Rafraîchissement intelligent des réactions : les compteurs d'emoji se mettent à jour automatiquement sur les messages récents sans recharger toute la conversation",
+      "⚡ Polling optimisé : les messages rechargés par lot sont réduits pour alléger la charge réseau",
+
+      "━━━━━━━━━━ 🔧 CORRECTIONS ━━━━━━━━━━",
+      "🔧 Suppression de l'erreur 'Erreur d'ajout' lors d'un double-clic rapide sur une réaction emoji",
+      "🔧 Les réactions envoyées trop rapidement sont désormais ignorées silencieusement au lieu d'afficher une erreur",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.79.1",
     date: "2026-05-25",
     title: "Refonte de la page Nos Fonctionnalités",
