@@ -92,12 +92,31 @@ const Index = () => {
     });
   }, []);
 
-  // Sync preferred menu when user changes (login/logout)
+  // Sync preferred menu when user changes (login/logout) — only si rien n'est déjà sauvegardé
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("selected_category_id");
+      if (saved) return;
+    } catch {}
     if (user?.preferred_menu_id && !selectedCategoryId) {
       setSelectedCategoryId(user.preferred_menu_id);
     }
   }, [user?.preferred_menu_id]);
+
+  // Persist filter choices
+  useEffect(() => {
+    try {
+      if (selectedCategoryId) localStorage.setItem("selected_category_id", selectedCategoryId);
+      else localStorage.removeItem("selected_category_id");
+    } catch {}
+  }, [selectedCategoryId]);
+
+  useEffect(() => {
+    try {
+      if (selectedSubcategoryId) localStorage.setItem("selected_subcategory_id", selectedSubcategoryId);
+      else localStorage.removeItem("selected_subcategory_id");
+    } catch {}
+  }, [selectedSubcategoryId]);
 
   const { categories, products, loading, refetch } = useShopData();
 
