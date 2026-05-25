@@ -1388,8 +1388,9 @@ const GroupChatPage = () => {
       >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
-            <div className="flex justify-center py-20">
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground">
               <Loader2 className="animate-spin text-primary" size={32} />
+              <p className="text-xs">Chargement du tchat...</p>
             </div>
           ) : messages.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">
@@ -1398,8 +1399,17 @@ const GroupChatPage = () => {
               <p className="text-sm mt-1">Soyez le premier à envoyer un message !</p>
             </div>
           ) : (
-            groupedMessages.map((group) => (
-              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
+            <>
+              {(initialHydrating || loadingMore) && (
+                <div className="sticky top-2 z-10 flex justify-center py-2">
+                  <div className="flex items-center gap-2 rounded-full border border-border/50 bg-card px-3 py-1.5 text-[11px] text-muted-foreground shadow-lg">
+                    <Loader2 size={13} className="animate-spin text-primary" />
+                    {initialHydrating ? "Chargement des anciens messages..." : "Chargement..."}
+                  </div>
+                </div>
+              )}
+              {groupedMessages.map((group) => (
+                <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card px-3 py-1 rounded-full border border-border/30">
                     {formatDateSeparator(group.items[0].msg.created_at)}
@@ -1573,8 +1583,9 @@ const GroupChatPage = () => {
                     </div>
                   );
                 })}
-              </div>
-            ))
+                </div>
+              ))}
+            </>
           )}
           <div ref={bottomRef} />
         </div>
