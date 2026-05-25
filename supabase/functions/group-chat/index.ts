@@ -357,6 +357,53 @@ async function isAuthorBanned(supabase: ReturnType<typeof createClient>, author:
   return true;
 }
 
+/* ── Reactions helpers ── */
+const ALLOWED_REACTION_EMOJIS = ["👍","❤️","🔥","😂","😮","😢","🙏","👏","🎉","💯","😍","🤔","😡","👀","🙌","💪"];
+function isValidEmoji(v: unknown): v is string {
+  return isString(v) && ALLOWED_REACTION_EMOJIS.includes(v);
+}
+
+async function loadReactionsForMessages(
+  supabase: ReturnType<typeof createClient>,
+  messageIds: string[],
+  selfKey: string | null,
+): Promise<Map<string, Array<{ emoji: string; count: number; users: string[]; mine: boolean }>>> {
+  const result = new Map<string, Array<{ emoji: string; count: number; users: string[]; mine: boolean }>>();
+  if (messageIds.length === 0) return result;
+  const { data: rows } = await supabase
+    .from("group_message_reactions")
+    .select("message_id, user_key, encrypted_username, emoji")
+    .in("message_id", messageIds);
+  if (!rows || rows.length === 0) return result;
+
+  const cache = new Map<string, string>();
+  const decryptCached = async (enc: string) => {
+    if (cache.has(enc)) return cache.get(enc)!;
+    const u = await decrypt(enc);
+    cache.set(enc, u);
+    return u;
+  };
+
+  type Acc = { count: number; users: string[]; mine: boolean };
+  const perMsg = new Map<string, Map<string, Acc>>();
+  for (const r of rows as any[]) {
+    const msgMap = perMsg.get(r.message_id) || new Map<string, Acc>();
+    const acc = msgMap.get(r.emoji) || { count: 0, users: [], mine: false };
+    acc.count += 1;
+    const uname = await decryptCached(r.encrypted_username);
+    acc.users.push(uname);
+    if (selfKey && r.user_key === selfKey) acc.mine = true;
+    msgMap.set(r.emoji, acc);
+    perMsg.set(r.message_id, msgMap);
+  }
+  perMsg.forEach((emojiMap, msgId) => {
+    const arr = Array.from(emojiMap.entries()).map(([emoji, a]) => ({ emoji, count: a.count, users: a.users, mine: a.mine }));
+    arr.sort((a, b) => b.count - a.count);
+    result.set(msgId, arr);
+  });
+  return result;
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
 
