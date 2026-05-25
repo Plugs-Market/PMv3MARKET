@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
