@@ -634,6 +634,7 @@ const GroupChatPage = () => {
         if (older.length === 0) {
           setHasMore(false);
         } else {
+          setVisibleMessageCount((count) => count + older.length);
           setMessages((prev) => {
             const ids = new Set(prev.map((m) => m.id));
             return [...older.filter((m) => !ids.has(m.id)), ...prev];
