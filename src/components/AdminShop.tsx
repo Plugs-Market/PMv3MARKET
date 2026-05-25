@@ -18,7 +18,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "shipping" | "coupons" | "payments">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "payments">("home");
 
   if (user?.grade !== "Admin") return null;
 
@@ -42,12 +42,17 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   const shopWidgets: WidgetItem[] = [
     { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
     { id: "support", label: "Service Client", description: "Commandes & tickets clients", icon: Headset, onClick: () => onNavigate?.("support") },
+    { id: "settings", label: "Paramètres", description: "Shipping, coupons, modes de paiement", icon: Settings, onClick: () => goToSection("settings") },
+  ];
+
+  const settingsWidgets: WidgetItem[] = [
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
   ];
 
   const goBackToHome = () => goToSection("home");
+  const goBackToSettings = () => goToSection("settings");
 
   if (activeSection === "home") {
     return (
@@ -64,14 +69,29 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     );
   }
 
+  if (activeSection === "settings") {
+    return (
+      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Settings className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Paramètres</h2>
+        </div>
+        <DraggableWidgetGrid items={settingsWidgets} storageKey="admin_shop_settings_order" />
+      </div>
+    );
+  }
+
   if (activeSection === "payments") {
-    return <AdminPaymentMethods onBack={goBackToHome} onNavigate={onNavigate} />;
+    return <AdminPaymentMethods onBack={goBackToSettings} onNavigate={onNavigate} />;
   }
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+        <Button variant="ghost" size="icon" onClick={goBackToSettings} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
         <Store className="text-primary" size={24} />
