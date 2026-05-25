@@ -58,7 +58,9 @@ const fmtDate = (s: string) => {
   } catch { return s; }
 };
 
-const AdminPaymentMethods = ({ onBack }: { onBack: () => void }) => {
+const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
+
+const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
