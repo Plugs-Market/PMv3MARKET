@@ -152,6 +152,29 @@ const ChatMembersPage = () => {
     return () => { cancelled = true; };
   }, [tab, mediaLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
+  // Charge audios à la demande
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
+    if (tab !== "audio" || audioLoaded) return;
+    let cancelled = false;
+    setAudioLoading(true);
+    (async () => {
+      const base = await buildAuth();
+      try {
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_audio" } });
+        if (cancelled) return;
+        if (error || !data?.success) setAudioError(data?.error || "Erreur de chargement");
+        else setAudio(data.audio || []);
+      } catch {
+        if (!cancelled) setAudioError("Erreur réseau");
+      } finally {
+        if (!cancelled) { setAudioLoading(false); setAudioLoaded(true); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, audioLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
+
   // Lock body scroll when preview open
   useEffect(() => {
     if (!preview) return;
