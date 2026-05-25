@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { getTelegramInitData, loadTelegramScript } from "@/lib/telegram";
 import ImageLightbox from "@/components/ImageLightbox";
+import { toast } from "sonner";
 
 interface Member {
   id: string;
@@ -80,6 +81,31 @@ const ChatMembersPage = () => {
   const [chatToggling, setChatToggling] = useState(false);
   const [reopenDraft, setReopenDraft] = useState("");
   const [reopenSaving, setReopenSaving] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<"all" | "period">("period");
+  const [deleteDays, setDeleteDays] = useState("7");
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteMessages = useCallback(async () => {
+    const confirmText = deleteMode === "all"
+      ? "Supprimer TOUS les messages du tchat ?"
+      : `Supprimer les messages de plus de ${deleteDays} jours ?`;
+    if (!confirm(confirmText)) return;
+    setDeleting(true);
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: {
+          action: "bulk_delete_messages",
+          session_token: sessionToken,
+          mode: deleteMode,
+          days: deleteMode === "period" ? parseInt(deleteDays) : undefined,
+        },
+      });
+      if (data?.success) toast.success(`${data.deleted_count || 0} messages supprimés`);
+      else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setDeleting(false); }
+  }, [deleteMode, deleteDays]);
 
   const toDatetimeLocal = (iso: string) => {
     const d = new Date(iso);
@@ -469,6 +495,53 @@ const ChatMembersPage = () => {
               </div>
             )}
 
+
+            <div className="mt-3 rounded-xl bg-background/40 border border-border/40 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Trash2 size={16} className="text-destructive" />
+                <p className="text-sm font-semibold text-foreground">Supprimer des messages</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setDeleteMode("period")}
+                  className={`flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-all ${deleteMode === "period" ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground border border-border"}`}
+                >
+                  Par période
+                </button>
+                <button
+                  onClick={() => setDeleteMode("all")}
+                  className={`flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-all ${deleteMode === "all" ? "bg-destructive text-destructive-foreground" : "bg-secondary text-foreground border border-border"}`}
+                >
+                  Tout supprimer
+                </button>
+              </div>
+              {deleteMode === "period" && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Messages de plus de X jours</p>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {["1", "3", "7", "14", "30"].map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => setDeleteDays(d)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${deleteDays === d ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground border border-border"}`}
+                      >
+                        {d} jour{parseInt(d) > 1 ? "s" : ""}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <Button
+                variant="destructive"
+                size="sm"
+                className="w-full gap-2"
+                onClick={handleDeleteMessages}
+                disabled={deleting}
+              >
+                <Trash2 size={14} />
+                {deleting ? "Suppression..." : deleteMode === "all" ? "Supprimer tous les messages" : `Supprimer les messages > ${deleteDays}j`}
+              </Button>
+            </div>
 
             <p className="text-[10px] text-muted-foreground text-center mt-4">
               D'autres paramètres avancés sont disponibles dans le panel admin → Tchat
