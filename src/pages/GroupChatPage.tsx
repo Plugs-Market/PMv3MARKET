@@ -1426,7 +1426,7 @@ const GroupChatPage = () => {
                               <div className="relative inline-block">
                                 <img src={mediaSafe} alt="Image partagée"
                                   className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" referrerPolicy="no-referrer"
-                                  onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                  onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                   onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
                                 {msg.uploading && (
                                   <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
@@ -1441,7 +1441,7 @@ const GroupChatPage = () => {
                             return (
                               <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
                                 className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
-                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
+                                onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
                             );
                           }
                           if (msg.message_type === "gif") {
@@ -1449,7 +1449,7 @@ const GroupChatPage = () => {
                             return (
                               <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
-                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                 onClick={() => setLightboxUrl(mediaSafe)} />
                             );
                           }
