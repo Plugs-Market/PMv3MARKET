@@ -696,8 +696,7 @@ Deno.serve(async (req) => {
       return json({ success: true, messages: enrichedWithReactions.reverse() }, 200, cors);
     }
 
-      return json({ success: true, messages: enriched.reverse() }, 200, cors);
-    }
+
 
     /* ── get_members: liste des membres ayant discuté ── */
     if (action === "get_members") {
