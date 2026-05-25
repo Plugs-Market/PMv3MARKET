@@ -100,12 +100,27 @@ const CartPage = () => {
 
     try { await navigator.clipboard.writeText(message); } catch {}
 
-    // Tente d'ouvrir avec ?text= (pris en charge par certains clients/bots) sinon ouvre le lien et le message est dans le presse-papiers
-    const sep = telegramLink.telegram_url.includes("?") ? "&" : "?";
-    const url = `${telegramLink.telegram_url}${sep}text=${encodeURIComponent(message)}`;
+    // Telegram ne pré-remplit le champ texte que via le schéma natif tg://resolve?domain=...&text=...
+    // (les URLs https://t.me/USER?text=... n'injectent plus le message dans le champ).
+    // On extrait le username depuis le lien configuré, on tente d'ouvrir l'app native,
+    // et on garde une redirection web en fallback si l'app n'est pas installée.
+    const encoded = encodeURIComponent(message);
+    const rawUrl = telegramLink.telegram_url.trim();
+    const usernameMatch = rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=|^@?)([A-Za-z0-9_]{4,})/);
+    const username = usernameMatch ? usernameMatch[1] : null;
 
-    toast.success("Message copié — collez-le dans Telegram puis envoyez");
-    window.open(url, "_blank");
+    if (username) {
+      const tgNative = `tg://resolve?domain=${username}&text=${encoded}`;
+      const webFallback = `https://t.me/${username}?text=${encoded}`;
+      toast.success("Message pré-rempli dans Telegram (également copié)");
+      // Tente le schéma natif (prefill garanti sur l'app), bascule sur le lien web sinon
+      window.location.href = tgNative;
+      setTimeout(() => { window.open(webFallback, "_blank"); }, 600);
+    } else {
+      const sep = rawUrl.includes("?") ? "&" : "?";
+      toast.success("Message copié — collez-le dans Telegram puis envoyez");
+      window.open(`${rawUrl}${sep}text=${encoded}`, "_blank");
+    }
   };
 
 
