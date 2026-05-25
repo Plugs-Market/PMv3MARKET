@@ -1328,6 +1328,68 @@ Deno.serve(async (req) => {
       return json({ success: true }, 200, cors);
     }
 
+    if (action === "toggle_reaction") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const status = await getChatStatus(supabase);
+      if (!status.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+
+      const messageId = body.message_id;
+      const emoji = body.emoji;
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
+      if (!isValidEmoji(emoji)) return json({ success: false, error: "Emoji non autorisé" }, 400, cors);
+
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_react"), 60, 1);
+      if (!allowed) return json({ success: false, error: "Trop de réactions, réessayez plus tard" }, 429, cors);
+
+      const { data: msg } = await supabase.from("group_messages").select("id").eq("id", messageId).maybeSingle();
+      if (!msg) return json({ success: false, error: "Message introuvable" }, 404, cors);
+
+      const userKey = authorClientId(author);
+
+      // Limit: max 5 distinct emojis per user per message
+      const { data: mine } = await supabase
+        .from("group_message_reactions")
+        .select("id, emoji")
+        .eq("message_id", messageId)
+        .eq("user_key", userKey);
+      const existing = (mine || []).find((r: any) => r.emoji === emoji);
+      let added = false;
+      if (existing) {
+        await supabase.from("group_message_reactions").delete().eq("id", existing.id);
+      } else {
+        if ((mine || []).length >= 5) {
+          return json({ success: false, error: "Maximum 5 réactions différentes par message" }, 400, cors);
+        }
+        const encUsername = await encrypt(author.displayName);
+        const { error } = await supabase.from("group_message_reactions").insert({
+          message_id: messageId,
+          user_key: userKey,
+          encrypted_username: encUsername,
+          emoji,
+        });
+        if (error) return json({ success: false, error: "Erreur d'ajout" }, 500, cors);
+        added = true;
+      }
+
+      const reactionsMap = await loadReactionsForMessages(supabase, [messageId], userKey);
+      return json({ success: true, added, reactions: reactionsMap.get(messageId) || [] }, 200, cors);
+    }
+
+    if (action === "get_reactions") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
+
+      const messageId = body.message_id;
+      if (!isValidUUID(messageId)) return json({ success: false, error: "ID de message invalide" }, 400, cors);
+
+      const reactionsMap = await loadReactionsForMessages(supabase, [messageId], authorClientId(author));
+      return json({ success: true, reactions: reactionsMap.get(messageId) || [] }, 200, cors);
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400, cors);
   } catch { return json({ success: false, error: "Erreur interne" }, 500, cors); }
 });
