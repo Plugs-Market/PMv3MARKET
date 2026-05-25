@@ -39,6 +39,9 @@ const CHAT_MENTIONS_SEEN_KEY = "plugs_market_chat_mentions_seen";
 const INITIAL_LIMIT = 100;
 const PAGE_SIZE = 50;
 const CHAT_POLL_INTERVAL = 5_000;
+const INITIAL_VISIBLE_MESSAGES = 34;
+const INITIAL_STAGE_BATCH = 16;
+const INITIAL_STAGE_DELAY = 80;
 
 const markMessagesAsSeen = (messages: ChatMessage[]) => {
   const latestSeenAt = messages.reduce((latest, message) => {
