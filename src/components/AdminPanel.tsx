@@ -19,6 +19,7 @@ import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
+import AdminCustomerService from "@/components/AdminCustomerService";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -40,6 +41,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
