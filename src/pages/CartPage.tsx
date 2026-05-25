@@ -582,13 +582,15 @@ const CartPage = () => {
               <span className="text-sm font-medium text-muted-foreground">Total</span>
               <span className="text-lg font-bold text-primary">{total.toFixed(2)} €</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Votre solde</span>
-              <span className={`text-sm font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
-                {Number(balance).toFixed(2)} €
-              </span>
-            </div>
-            {!balanceCanAfford && (
+            {user && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Votre solde</span>
+                <span className={`text-sm font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
+                  {Number(balance).toFixed(2)} €
+                </span>
+              </div>
+            )}
+            {user && !balanceCanAfford && (
               <p className="text-xs text-muted-foreground">Solde insuffisant — choisissez un autre mode de paiement ci-dessous</p>
             )}
           </div>
