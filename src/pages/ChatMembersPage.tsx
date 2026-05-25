@@ -41,7 +41,8 @@ const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u);
 
 const ChatMembersPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
   const [tab, setTab] = useState<"members" | "media">("members");
 
   const [members, setMembers] = useState<Member[]>([]);
