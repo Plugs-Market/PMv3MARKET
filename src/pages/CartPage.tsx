@@ -88,6 +88,15 @@ const CartPage = () => {
       return;
     }
 
+    const rawUrl = telegramLink.telegram_url.trim();
+    const isInvite = /t\.me\/(\+|joinchat\/)/i.test(rawUrl);
+    const usernameMatch = !isInvite
+      ? rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=)([A-Za-z0-9_]{4,32})/i)
+        ?? rawUrl.match(/^@?([A-Za-z0-9_]{4,32})$/)
+      : null;
+    const username = usernameMatch ? usernameMatch[1] : null;
+    const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
+
     // Récupère les noms de catégories pour formatter le message
     const allCatIds = Array.from(new Set(items.flatMap((it) => it.category_ids || [])));
     let catNames: Record<string, string> = {};
@@ -117,32 +126,37 @@ const CartPage = () => {
 
     try { await navigator.clipboard.writeText(message); } catch {}
 
-    // Telegram ne pré-remplit le champ texte que via le schéma natif tg://resolve?domain=...&text=...
-    // (les URLs https://t.me/USER?text=... n'injectent plus le message dans le champ).
-    // On extrait le username depuis le lien configuré, on tente d'ouvrir l'app native,
-    // et on garde une redirection web en fallback si l'app n'est pas installée.
     const encoded = encodeURIComponent(message);
-    const rawUrl = telegramLink.telegram_url.trim();
+    const openTelegram = (primaryUrl: string, fallbackUrl?: string) => {
+      if (pendingWindow) {
+        pendingWindow.location.replace(primaryUrl);
 
-    // Liens d'invitation (t.me/+xxx, t.me/joinchat/xxx) : pas de username résoluble,
-    // on ouvre tel quel (le prefill texte n'est pas supporté sur ces liens).
-    const isInvite = /t\.me\/(\+|joinchat\/)/i.test(rawUrl);
-    // Extraction username uniquement pour les liens utilisateur/bot standards
-    const usernameMatch = !isInvite
-      ? rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=)([A-Za-z0-9_]{4,32})/i)
-        ?? rawUrl.match(/^@?([A-Za-z0-9_]{4,32})$/)
-      : null;
-    const username = usernameMatch ? usernameMatch[1] : null;
+        if (fallbackUrl && fallbackUrl !== primaryUrl) {
+          window.setTimeout(() => {
+            try {
+              if (!pendingWindow.closed && pendingWindow.location.href === "about:blank") {
+                pendingWindow.location.replace(fallbackUrl);
+              }
+            } catch {
+              pendingWindow.location.replace(fallbackUrl);
+            }
+          }, 900);
+        }
+
+        return;
+      }
+
+      window.location.href = fallbackUrl && fallbackUrl !== primaryUrl ? fallbackUrl : primaryUrl;
+    };
 
     if (username) {
+      const nativeUrl = `tg://resolve?domain=${username}&text=${encoded}`;
       const webFallback = `https://t.me/${username}?text=${encoded}`;
       toast.success("Message pré-rempli dans Telegram (également copié)");
-      // Ouvre directement le lien web : Telegram bascule sur l'app native si installée,
-      // et le ?text= est honoré sur les chats bots/utilisateurs supportés.
-      window.open(webFallback, "_blank");
+      openTelegram(nativeUrl, webFallback);
     } else {
       toast.success("Message copié — collez-le dans Telegram puis envoyez");
-      window.open(rawUrl, "_blank");
+      openTelegram(rawUrl);
     }
   };
 
