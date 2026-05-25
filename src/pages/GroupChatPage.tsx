@@ -212,6 +212,9 @@ const GroupChatPage = () => {
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualScrollLockRef = useRef(false);
   const lastAutoScrollAtRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const pendingFreshMessagesRef = useRef<ChatMessage[]>([]);
+  const lastTouchYRef = useRef<number | null>(null);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
