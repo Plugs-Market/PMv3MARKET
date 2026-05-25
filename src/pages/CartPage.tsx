@@ -122,25 +122,69 @@ const CartPage = () => {
     try { await navigator.clipboard.writeText(message); } catch {}
 
     const openTelegram = (primaryUrl: string, fallbackUrl?: string) => {
+      let leftBrowser = false;
+
+      const cleanup = () => {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+        window.removeEventListener("pagehide", markLeftBrowser);
+        window.removeEventListener("blur", handleBlur);
+      };
+
+      const markLeftBrowser = () => {
+        leftBrowser = true;
+        cleanup();
+
+        if (pendingWindow) {
+          try {
+            if (!pendingWindow.closed && pendingWindow.location.href === "about:blank") {
+              pendingWindow.close();
+            }
+          } catch {
+            // Ignore cross-context access errors when the Telegram app takes over.
+          }
+        }
+      };
+
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === "hidden") {
+          markLeftBrowser();
+        }
+      };
+
+      const handleBlur = () => {
+        window.setTimeout(() => {
+          if (document.visibilityState === "hidden") {
+            markLeftBrowser();
+          }
+        }, 0);
+      };
+
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+      window.addEventListener("pagehide", markLeftBrowser, { once: true });
+      window.addEventListener("blur", handleBlur);
+
       if (pendingWindow) {
         pendingWindow.location.replace(primaryUrl);
+      } else {
+        window.location.href = primaryUrl;
+      }
 
-        if (fallbackUrl && fallbackUrl !== primaryUrl) {
-          window.setTimeout(() => {
-            try {
-              if (!pendingWindow.closed && pendingWindow.location.href === "about:blank") {
-                pendingWindow.location.replace(fallbackUrl);
-              }
-            } catch {
+      if (fallbackUrl && fallbackUrl !== primaryUrl) {
+        window.setTimeout(() => {
+          if (!leftBrowser && document.visibilityState === "visible") {
+            if (pendingWindow) {
               pendingWindow.location.replace(fallbackUrl);
+            } else {
+              window.location.href = fallbackUrl;
             }
-          }, 900);
-        }
+          }
 
+          cleanup();
+        }, 1200);
         return;
       }
 
-      window.location.href = fallbackUrl && fallbackUrl !== primaryUrl ? fallbackUrl : primaryUrl;
+      window.setTimeout(cleanup, 1200);
     };
 
     if (username) {
