@@ -425,6 +425,17 @@ const GroupChatPage = () => {
     return false;
   }, [myNameNorm, myClientId]);
 
+  const renderedMessages = useMemo(() => {
+    return messages.map((msg) => {
+      const shownName = displayUsername(msg.username);
+      const isMe = myClientId != null && msg.user_id === myClientId;
+      const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
+        && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm;
+      const isMentionToMe = !isMe && isMsgMentioningMe(msg);
+      return { msg, shownName, initial: shownName.charAt(0).toUpperCase() || "?", isMe, highlightMe: isReplyToMe || isMentionToMe, isReplyToMe };
+    });
+  }, [messages, myClientId, myNameNorm, isMsgMentioningMe]);
+
   const [seenMentions, setSeenMentions] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem(CHAT_MENTIONS_SEEN_KEY) || "[]")); }
     catch { return new Set(); }
