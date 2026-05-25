@@ -30,6 +30,58 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.75.1",
+    date: "2026-05-25",
+    title: "Tchat — navigation mentions, carrousel médias stats, limite input & fix UI",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 💬 NAVIGATION MENTIONS & RÉPONSES (style Telegram) ━━━━━━━━━━",
+      "💬 [GroupChatPage.tsx] Nouvelle bulle flottante en haut à droite du tchat affichant le nombre de mentions/réponses non lues",
+      "💬 Clic sur la bulle → scroll automatique au premier message concerné, puis au suivant dans l'ordre chronologique",
+      "💬 Le message ciblé reçoit un surlignage temporaire (ring + bg accent) visible pendant 1.8 s puis disparaît",
+      "💬 Le surlignage est responsive et ne déborde plus de l'écran sur mobile",
+      "💬 Le message est marqué comme 'vu' : la mention est retirée de la bulle et de la DB",
+
+      "━━━━━━━━━━ 🖼️ CARROUSEL MÉDIAS DANS L'ONGLET STATS ━━━━━━━━━━",
+      "🖼️ [ChatMembersPage.tsx] L'onglet Médias de la page de statistiques utilise désormais le carrousel ImageLightbox complet",
+      "🖼️ Navigation swipe + flèches + compteur entre TOUS les médias du tchat (pas seulement ceux d'un message)",
+      "🖼️ [ImageLightbox.tsx] Support vidéo intégré : lecture auto et contrôles natifs pour les fichiers MP4/WebM/MOV",
+
+      "━━━━━━━━━━ 📍 'VOIR DANS LE TCHAT' DEPUIS L'ONGLET MÉDIAS ━━━━━━━━━━",
+      "📍 [ChatMembersPage.tsx] Long-press (500 ms) sur un média de la grille ouvre un menu contextuel",
+      "📍 Option 'Voir dans le tchat' redirige vers le fil de discussion et scroll jusqu'au message d'origine",
+      "📍 Si le message est hors du batch actif, chargement automatique de l'historique jusqu'à le retrouver (max 20 tentatives)",
+      "📍 Surlignage temporaire identique à celui des mentions sur le message cible",
+
+      "━━━━━━━━━━ 👥 NOMBRE D'UTILISATEURS EN SLOGAN ━━━━━━━━━━",
+      "👥 [GroupChatPage.tsx] Remplacement du slogan statique 'Chiffrement AES' par le nombre réel d'utilisateurs uniques du tchat",
+      "👥 Le compteur se met à jour automatiquement via une requête PostgREST sur group_chat_participants",
+
+      "━━━━━━━━━━ ✏️ LIMITE DE L'INPUT À 5 LIGNES ━━━━━━━━━━",
+      "✏️ [GroupChatPage.tsx] La zone de saisie de message est limitée à 5 lignes visibles maximum",
+      "✏️ Au-delà, l'utilisateur scrolle à l'intérieur du textarea pour naviguer dans son long message",
+      "✏️ Après envoi, l'input retrouve automatiquement sa hauteur initiale (1 ligne)",
+
+      "━━━━━━━━━━ 🔧 FIXES UI ━━━━━━━━━━",
+      "🔧 Surlignage temporaire de message (ring accent) ajusté pour être pleinement visible et responsive sans déborder",
+      "🔧 Ajout de padding en haut de l'input de saisie pour éviter que le surlignage de focus soit caché par les éléments au-dessus",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/pages/GroupChatPage.tsx`, `src/pages/ChatMembersPage.tsx`, `src/components/ImageLightbox.tsx`",
+      "📋 Aucune migration DB requise",
+      "📋 Aucune edge function à redéployer",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/pages/ChatMembersPage.tsx",
+        "src/components/ImageLightbox.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.74.6",
     date: "2026-05-24",
     title: "Admin — compression client des images produits & optimisation upload médias",
