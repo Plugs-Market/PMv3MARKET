@@ -491,7 +491,7 @@ function generateCaptchaBMP(code: string): Uint8Array {
 
 const SITE_BASE_URL = "https://v2.plugs-market.fr";
 const URL_SLUGS: Record<string, string> = {
-  "{casino}": `${SITE_BASE_URL}/casino`,
+  
   "{home}": `${SITE_BASE_URL}/`,
   "{menu}": `${SITE_BASE_URL}/`,
   "{cart}": `${SITE_BASE_URL}/cart`,

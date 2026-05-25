@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus, Dices } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
@@ -10,7 +10,7 @@ import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import TelegramLinkWidget from "@/components/TelegramLinkWidget";
-import CasinoSlotMachine from "@/components/CasinoSlotMachine";
+
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface ProfileSectionProps {
@@ -31,7 +31,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [showSettings, setShowSettings] = useState(false);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
-  const [showCasino, setShowCasino] = useState(false);
+  
 
   useEffect(() => {
     if (initialShowOrders || initialTicketOrderId) {
@@ -44,9 +44,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     return <AdminPanel onBack={onAdminBack} />;
   }
 
-  if (showCasino && appUser) {
-    return <CasinoSlotMachine onBack={() => setShowCasino(false)} />;
-  }
 
   if (showOrders && appUser) {
     return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
@@ -155,13 +152,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         >
           <ShoppingBag className="text-primary" size={20} />
           <span className="text-foreground font-medium">Commandes</span>
-        </button>
-        <button
-            onClick={() => openPanel(() => setShowCasino(true))}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
-        >
-          <Dices className="text-primary" size={20} />
-          <span className="text-foreground font-medium">Casino 🎰</span>
         </button>
         <button
             onClick={() => openPanel(() => setShowSettings(true))}
