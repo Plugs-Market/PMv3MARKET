@@ -557,14 +557,16 @@ const GroupChatPage = () => {
     if (cached.length) {
       setMessages(cached);
       setLoading(false);
+      revealInitialMessages(cached.length);
       forceInitialBottomRef.current = true;
-      scrollToBottom(false, 2400);
+      scrollToBottom(false, 520, true);
     }
     return () => {
       bottomScrollTimersRef.current.forEach(clearTimeout);
+      clearHydrationTimers();
       if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
     };
-  }, [scrollToBottom]);
+  }, [clearHydrationTimers, revealInitialMessages, scrollToBottom]);
 
   useEffect(() => {
     const load = async () => {
@@ -579,6 +581,7 @@ const GroupChatPage = () => {
       if (msgRes.data?.success) {
         const fresh: ChatMessage[] = msgRes.data.messages || [];
         setMessages(fresh);
+        revealInitialMessages(fresh.length);
         writeCachedMessages(fresh);
         markMessagesAsSeen(fresh);
         setHasMore(fresh.length >= INITIAL_LIMIT);
@@ -590,7 +593,7 @@ const GroupChatPage = () => {
       if (statusRes.data?.success) setChatEnabled(statusRes.data.chat_enabled);
       setLoading(false);
       forceInitialBottomRef.current = true;
-      scrollToBottom(false, 2400);
+      scrollToBottom(false, 520, true);
     };
     load();
   }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
