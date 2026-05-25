@@ -30,6 +30,41 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.79.0",
+    date: "2026-05-25",
+    title: "Système de réactions par emoji dans le tchat groupe",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 😄 RÉACTIONS PAR ÉMOJI ━━━━━━━━━━",
+      "😄 Possibilité de réagir aux messages du tchat groupe avec des emojis, comme sur Telegram",
+      "😄 Plusieurs réactions par message : chaque membre peut ajouter plusieurs emojis différents sur un même message",
+      "😄 Le nombre de réactions est affiché sous chaque message concerné, à côté de l'emoji",
+      "😄 Accès aux réactions via le menu d'interaction de chaque message (icône 😊)",
+      "😄 Sous-menu dédié listant l'ensemble des réactions et des membres ayant réagi",
+
+      "━━━━━━━━━━ ⚡ TEMPS RÉEL ET FLUIDITÉ ━━━━━━━━━━",
+      "⚡ Les réactions apparaissent et disparaissent en temps réel sans avoir à rafraîchir la page",
+      "⚡ Synchronisation ultra-rapide du tchat toutes les secondes pour une expérience instantanée",
+      "⚡ Toggle d'une réaction immédiat : ajout ou retrait d'un emoji sans délai ni clignotement",
+      "⚡ Gestion des conflits entre l'état local et la synchronisation serveur pour éviter les retours en arrière",
+
+      "━━━━━━━━━━ 🔧 CORRECTIONS ━━━━━━━━━━",
+      "🔧 Résolution de l'erreur 'Action inconnue' sur certaines commandes du tchat",
+      "🔧 Les réactions envoyées par d'autres membres s'affichent désormais automatiquement",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260525131125_d189563a-6184-4e60-9f74-82ab022b042f.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/integrations/supabase/types.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.78.0",
     date: "2026-05-25",
     title: "Réorganisation du Panel Admin & ordre personnalisable",
