@@ -1264,7 +1264,7 @@ const GroupChatPage = () => {
             </div>
           ) : (
             groupedMessages.map((group) => (
-              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
+              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden [content-visibility:auto] [contain-intrinsic-size:auto_800px]">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card/60 backdrop-blur-sm px-3 py-1 rounded-full border border-border/30">
                     {formatDateSeparator(group.messages[0].created_at)}
