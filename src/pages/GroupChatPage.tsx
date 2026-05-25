@@ -210,6 +210,8 @@ const GroupChatPage = () => {
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const manualScrollLockRef = useRef(false);
+  const lastAutoScrollAtRef = useRef(0);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
@@ -353,12 +355,21 @@ const GroupChatPage = () => {
   }, [emojiMap]);
 
 
-  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+  const cancelBottomScroll = useCallback(() => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
     bottomScrollTimersRef.current = [];
+    if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+    initialBottomSettleTimerRef.current = null;
+    forceInitialBottomRef.current = false;
+  }, []);
+
+  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+    cancelBottomScroll();
 
     const run = () => {
+      if (manualScrollLockRef.current) return;
       const v = getViewport();
+      lastAutoScrollAtRef.current = Date.now();
       if (v) {
         if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
         else v.scrollTop = v.scrollHeight;
@@ -373,7 +384,7 @@ const GroupChatPage = () => {
         bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
       }
     });
-  }, [getViewport]);
+  }, [cancelBottomScroll, getViewport]);
 
   const isNearBottom = useCallback((): boolean => {
     const v = getViewport();
