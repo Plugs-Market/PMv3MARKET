@@ -116,6 +116,8 @@ const ChatMembersPage = () => {
 
   // Charge médias à la demande
   useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
     if (tab !== "media" || mediaLoaded) return;
     let cancelled = false;
     setMediaLoading(true);
