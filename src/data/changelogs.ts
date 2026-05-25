@@ -30,7 +30,7 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.75.1",
+    version: "2.75.0",
     date: "2026-05-25",
     title: "Tchat — navigation mentions, carrousel médias stats, limite input & fix UI",
     scope: "safe-remix",
