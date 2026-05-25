@@ -468,7 +468,7 @@ const ChatMembersPage = () => {
                 })}
               </div>
             )
-          ) : (
+          ) : tab === "audio" ? (
             audioLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
             ) : audioError ? (
