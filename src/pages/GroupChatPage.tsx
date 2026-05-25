@@ -790,7 +790,7 @@ const GroupChatPage = () => {
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
     const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "get_messages", ...auth, limit: 30 },
+      body: { action: "get_messages", ...auth, limit: POLL_LIMIT },
     });
     if (data?.success) {
       setUserBanned(false);
