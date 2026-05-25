@@ -789,9 +789,13 @@ const GroupChatPage = () => {
     if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
-    const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "get_messages", ...auth, limit: POLL_LIMIT },
-    });
+    // Polling incrémental : on ne demande que les messages plus récents que le dernier connu.
+    // Si on n'a rien encore, on demande les derniers POLL_LIMIT messages.
+    const current = messagesRef.current;
+    const lastCreatedAt = current.length ? current[current.length - 1].created_at : null;
+    const body: Record<string, unknown> = { action: "get_messages", ...auth, limit: POLL_LIMIT };
+    if (lastCreatedAt) body.since = lastCreatedAt;
+    const { data } = await supabase.functions.invoke("group-chat", { body });
     if (data?.success) {
       setUserBanned(false);
       mergeFreshMessages(data.messages || [], { forceScroll });
