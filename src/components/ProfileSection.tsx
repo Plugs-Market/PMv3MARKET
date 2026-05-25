@@ -122,15 +122,24 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
             {appUser.grade || "membre"}
           </span>
         </div>
-        {isAdmin && (
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={onOpenAdmin}
+              aria-label="Panel Admin"
+              className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
+            >
+              <Shield size={20} />
+            </button>
+          )}
           <button
-            onClick={onOpenAdmin}
-            aria-label="Panel Admin"
+            onClick={() => openPanel(() => setShowSettings(true))}
+            aria-label="Paramètres"
             className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
           >
-            <Shield size={20} />
+            <Settings size={20} />
           </button>
-        )}
+        </div>
       </div>
       <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
         <Euro className="text-green-400" size={22} />
