@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
@@ -108,7 +108,15 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <h2 className="font-display text-2xl font-bold neon-text mb-6">Mon Profil</h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>
+        <button
+          onClick={logout}
+          className="text-sm text-destructive hover:underline"
+        >
+          Déconnexion
+        </button>
+      </div>
       <div className="flex items-center gap-4 p-5 rounded-2xl bg-card card-neon-border mb-4">
         <Avatar className="h-16 w-16 ring-2 ring-primary/30">
           {appUser.avatar_url && <AvatarImage src={appUser.avatar_url} alt={displayName} />}
@@ -161,13 +169,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         >
           <ShoppingBag className="text-primary" size={20} />
           <span className="text-foreground font-medium">Commandes</span>
-        </button>
-        <button
-          onClick={logout}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:border-destructive/50 transition-all text-left"
-        >
-          <LogOut className="text-destructive" size={20} />
-          <span className="text-destructive font-medium">Déconnexion</span>
         </button>
       </div>
     </div>
