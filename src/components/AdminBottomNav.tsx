@@ -13,6 +13,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   dashboard: { label: "Dashboard", icon: LayoutDashboard },
   users: { label: "Users", icon: Users },
   shop: { label: "Boutique", icon: Store },
+  products: { label: "Produits", icon: Package },
   telegram: { label: "Telegram", icon: Bot },
   faq: { label: "FAQ", icon: HelpCircle },
   website: { label: "Website", icon: Globe },
@@ -26,7 +27,6 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
   changelogs: { label: "Changelogs", icon: ScrollText },
-  
   stickers: { label: "Stickers", icon: Sticker },
 };
 
