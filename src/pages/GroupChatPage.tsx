@@ -717,6 +717,7 @@ const GroupChatPage = () => {
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
+      setVisibleMessageCount((count) => Math.min(merged.length, count + (merged.length - prev.length)));
       if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
