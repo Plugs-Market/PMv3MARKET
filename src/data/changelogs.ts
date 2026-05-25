@@ -30,10 +30,10 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "3.0.0",
+    version: "2.76.0",
     date: "2026-05-25",
     title: "Suppression complète du Casino",
-    scope: "breaking",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🗑️ SUPPRESSION DU CASINO ━━━━━━━━━━",
       "🗑️ Retrait total de la fonctionnalité Casino de l'application (côté utilisateur, panel admin et bot Telegram)",
@@ -56,7 +56,7 @@ export const changelogs: ChangelogEntry[] = [
       "🗄️ Suppression des fonctions backend dédiées au Casino (jeu et administration)",
 
       "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
-      "📋 ⚠️ Changement BREAKING : les données du Casino sont définitivement supprimées et irrécupérables",
+      "📋 Migration idempotente (`DROP TABLE IF EXISTS ... CASCADE`) — s'applique proprement sur tout remix, qu'il ait utilisé le casino ou non",
       "📋 Fichiers supprimés : page Casino, slot machine, écran admin Casino",
       "📋 Fichiers modifiés : App, navigation admin, dashboard admin, panel admin, section Profil, éditeur Telegram",
       "📋 Edge functions supprimées : `casino-game`, `admin-casino`",
