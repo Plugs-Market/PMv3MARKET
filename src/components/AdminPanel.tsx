@@ -40,7 +40,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
