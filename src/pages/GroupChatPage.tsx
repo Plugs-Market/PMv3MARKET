@@ -44,9 +44,10 @@ const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
 const CHAT_MENTIONS_SEEN_KEY = "plugs_market_chat_mentions_seen";
-const INITIAL_LIMIT = 100;
-const PAGE_SIZE = 50;
+const INITIAL_LIMIT = 40;
+const PAGE_SIZE = 40;
 const CHAT_POLL_INTERVAL = 1_000;
+const POLL_LIMIT = 15;
 const INITIAL_VISIBLE_MESSAGES = 34;
 const INITIAL_STAGE_BATCH = 16;
 const INITIAL_STAGE_DELAY = 80;
@@ -61,9 +62,12 @@ const markMessagesAsSeen = (messages: ChatMessage[]) => {
   localStorage.setItem(CHAT_LAST_SEEN_KEY, String(Math.max(currentSeenAt, latestSeenAt, Date.now())));
 };
 
+// Cache persistant cross-session : localStorage permet d'afficher instantanément
+// les derniers messages dès la 2ème visite, sans attendre la réponse réseau.
 const readCachedMessages = (): ChatMessage[] => {
   try {
-    const raw = sessionStorage.getItem(CHAT_MESSAGES_CACHE_KEY);
+    const raw = localStorage.getItem(CHAT_MESSAGES_CACHE_KEY)
+      ?? sessionStorage.getItem(CHAT_MESSAGES_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.slice(-INITIAL_LIMIT) : [];
@@ -72,7 +76,8 @@ const readCachedMessages = (): ChatMessage[] => {
 
 const writeCachedMessages = (msgs: ChatMessage[]) => {
   try {
-    sessionStorage.setItem(CHAT_MESSAGES_CACHE_KEY, JSON.stringify(msgs.slice(-INITIAL_LIMIT)));
+    const payload = JSON.stringify(msgs.slice(-INITIAL_LIMIT));
+    localStorage.setItem(CHAT_MESSAGES_CACHE_KEY, payload);
   } catch { /* ignore quota */ }
 };
 
