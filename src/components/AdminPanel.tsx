@@ -5,6 +5,7 @@ import AdminBottomNav, { AdminTab } from "@/components/AdminBottomNav";
 import AdminDashboard from "@/components/AdminDashboard";
 import AdminUsersList from "@/components/AdminUsersList";
 import AdminShop from "@/components/AdminShop";
+import AdminProducts from "@/components/AdminProducts";
 import AdminTelegram from "@/components/AdminTelegram";
 import AdminFAQ from "@/components/AdminFAQ";
 import AdminWebsite from "@/components/AdminWebsite";
@@ -17,7 +18,6 @@ import AdminPlugins from "@/components/AdminPlugins";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
-
 import AdminStickers from "@/components/AdminStickers";
 
 
