@@ -1818,6 +1818,54 @@ const GroupChatPage = () => {
         );
       })()}
 
+      {/* Reactions list modal — qui a réagi */}
+      {reactionListFor && (() => {
+        const msg = messages.find((m) => m.id === reactionListFor.msgId);
+        const reactions = msg?.reactions || [];
+        const selected = reactions.find((r) => r.emoji === reactionListFor.emoji);
+        if (!msg) return null;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4" onClick={() => setReactionListFor(null)}>
+            <div className="bg-card border border-border/60 rounded-2xl w-full max-w-sm shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-1 px-3 py-2 border-b border-border/50 overflow-x-auto no-scrollbar">
+                {reactions.map((r) => (
+                  <button
+                    key={r.emoji}
+                    type="button"
+                    onClick={() => setReactionListFor({ msgId: msg.id, emoji: r.emoji })}
+                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm transition-colors ${
+                      r.emoji === reactionListFor.emoji ? "bg-primary/25 ring-1 ring-primary/70" : "hover:bg-accent/50"
+                    }`}
+                  >
+                    <span>{r.emoji}</span>
+                    <span className="text-xs font-semibold">{r.count}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="max-h-72 overflow-y-auto py-1">
+                {(selected?.users || []).map((u, i) => (
+                  <div key={`${u}-${i}`} className="flex items-center gap-2 px-4 py-2 text-sm">
+                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
+                      {(u || "?").charAt(0).toUpperCase()}
+                    </div>
+                    <span className="truncate flex-1">{displayUsername(u)}</span>
+                    <span className="text-base">{reactionListFor.emoji}</span>
+                  </div>
+                ))}
+                {(!selected || selected.users.length === 0) && (
+                  <p className="text-xs text-muted-foreground text-center py-4">Aucune réaction</p>
+                )}
+              </div>
+              <button
+                onClick={() => setReactionListFor(null)}
+                className="w-full px-4 py-3 text-sm text-muted-foreground border-t border-border/50 hover:bg-accent/30"
+              >Fermer</button>
+            </div>
+          </div>
+        );
+      })()}
+
+
       {/* Edit modal */}
       {editingMsg && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-4" onClick={() => setEditingMsg(null)}>
