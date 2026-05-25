@@ -601,15 +601,15 @@ const GroupChatPage = () => {
       scrollToBottom(false, 520, true);
     };
     load();
-  }, [user?.id, tgUser?.id, authPayload, scrollToBottom]);
+  }, [user?.id, tgUser?.id, authPayload, revealInitialMessages, scrollToBottom]);
 
   useEffect(() => {
     if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
-    scrollToBottom(false, 2400);
+    scrollToBottom(false, 520, true);
     if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
     initialBottomSettleTimerRef.current = setTimeout(() => {
       forceInitialBottomRef.current = false;
-    }, 2600);
+    }, 900);
   }, [messages.length, loading, scrollToBottom]);
 
 
