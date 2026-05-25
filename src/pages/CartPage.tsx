@@ -106,20 +106,26 @@ const CartPage = () => {
     // et on garde une redirection web en fallback si l'app n'est pas installée.
     const encoded = encodeURIComponent(message);
     const rawUrl = telegramLink.telegram_url.trim();
-    const usernameMatch = rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=|^@?)([A-Za-z0-9_]{4,})/);
+
+    // Liens d'invitation (t.me/+xxx, t.me/joinchat/xxx) : pas de username résoluble,
+    // on ouvre tel quel (le prefill texte n'est pas supporté sur ces liens).
+    const isInvite = /t\.me\/(\+|joinchat\/)/i.test(rawUrl);
+    // Extraction username uniquement pour les liens utilisateur/bot standards
+    const usernameMatch = !isInvite
+      ? rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=)([A-Za-z0-9_]{4,32})/i)
+        ?? rawUrl.match(/^@?([A-Za-z0-9_]{4,32})$/)
+      : null;
     const username = usernameMatch ? usernameMatch[1] : null;
 
     if (username) {
-      const tgNative = `tg://resolve?domain=${username}&text=${encoded}`;
       const webFallback = `https://t.me/${username}?text=${encoded}`;
       toast.success("Message pré-rempli dans Telegram (également copié)");
-      // Tente le schéma natif (prefill garanti sur l'app), bascule sur le lien web sinon
-      window.location.href = tgNative;
-      setTimeout(() => { window.open(webFallback, "_blank"); }, 600);
+      // Ouvre directement le lien web : Telegram bascule sur l'app native si installée,
+      // et le ?text= est honoré sur les chats bots/utilisateurs supportés.
+      window.open(webFallback, "_blank");
     } else {
-      const sep = rawUrl.includes("?") ? "&" : "?";
       toast.success("Message copié — collez-le dans Telegram puis envoyez");
-      window.open(`${rawUrl}${sep}text=${encoded}`, "_blank");
+      window.open(rawUrl, "_blank");
     }
   };
 
