@@ -1270,7 +1270,12 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <div ref={scrollViewportRef} className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]">
+      <div
+        ref={scrollViewportRef}
+        onWheel={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
+        onTouchMove={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
+        className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]"
+      >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
