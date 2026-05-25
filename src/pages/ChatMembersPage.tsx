@@ -275,7 +275,9 @@ const ChatMembersPage = () => {
               ? (membersLoading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`)
               : tab === "media"
               ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
-              : (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+              : tab === "audio"
+              ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+              : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)
             }
           </p>
         </div>
