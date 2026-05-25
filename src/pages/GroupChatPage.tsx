@@ -652,7 +652,7 @@ const GroupChatPage = () => {
     if (!filtered.length) return;
     const shouldStickToBottom = forceScroll || (!manualScrollLockRef.current && isNearBottom());
     if (!shouldStickToBottom && document.visibilityState === "visible") {
-      const existingIds = new Set(messages.map((m) => m.id));
+      const existingIds = new Set(messagesRef.current.map((m) => m.id));
       const pendingIds = new Set(pendingFreshMessagesRef.current.map((m) => m.id));
       const unseen = filtered.filter((m) => !existingIds.has(m.id) && !pendingIds.has(m.id));
       if (unseen.length) pendingFreshMessagesRef.current = [...pendingFreshMessagesRef.current, ...unseen].slice(-60);
@@ -671,7 +671,7 @@ const GroupChatPage = () => {
       if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
-  }, [isNearBottom, messages, scrollToBottom]);
+  }, [isNearBottom, scrollToBottom]);
 
   useEffect(() => {
     const root = getViewport();
