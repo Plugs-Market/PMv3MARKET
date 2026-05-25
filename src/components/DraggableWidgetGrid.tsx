@@ -1,5 +1,6 @@
-import { useState, useRef, useCallback, useEffect, type ReactNode } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { LucideIcon } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface WidgetItem {
   id: string;
@@ -32,6 +33,31 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   const touchStartPos = useRef<{ x: number; y: number } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
+  // Charger l'ordre depuis la BDD (persiste à travers les remix)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("admin_widget_orders")
+        .select("ordered_ids")
+        .eq("key", storageKey)
+        .maybeSingle();
+      if (cancelled || !data?.ordered_ids?.length) return;
+      const itemIds = items.map((i) => i.id);
+      const filtered = (data.ordered_ids as string[]).filter((id) => itemIds.includes(id));
+      const missing = itemIds.filter((id) => !filtered.includes(id));
+      const merged = [...filtered, ...missing];
+      setOrderedIds(merged);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(merged));
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
   // Sync when items change (new widgets added/removed)
   useEffect(() => {
     const itemIds = items.map((i) => i.id);
@@ -49,7 +75,18 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   const saveOrder = useCallback(
     (ids: string[]) => {
       setOrderedIds(ids);
-      localStorage.setItem(storageKey, JSON.stringify(ids));
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(ids));
+      } catch {}
+      // Persistance BDD via edge function admin
+      const token = localStorage.getItem("plugs_market_token");
+      if (token) {
+        supabase.functions
+          .invoke("admin-widget-order", {
+            body: { session_token: token, key: storageKey, ordered_ids: ids },
+          })
+          .catch(() => {});
+      }
     },
     [storageKey]
   );
