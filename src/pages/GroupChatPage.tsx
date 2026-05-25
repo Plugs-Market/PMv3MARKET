@@ -234,6 +234,35 @@ const GroupChatPage = () => {
     messagesRef.current = messages;
   }, [messages]);
 
+  const clearHydrationTimers = useCallback(() => {
+    hydrateTimersRef.current.forEach(clearTimeout);
+    hydrateTimersRef.current = [];
+  }, []);
+
+  const revealInitialMessages = useCallback((total: number) => {
+    clearHydrationTimers();
+    const startCount = Math.min(total, INITIAL_VISIBLE_MESSAGES);
+    setVisibleMessageCount(startCount);
+    if (total <= startCount) {
+      setInitialHydrating(false);
+      return;
+    }
+
+    setInitialHydrating(true);
+    let nextCount = startCount;
+    const tick = () => {
+      nextCount = Math.min(total, nextCount + INITIAL_STAGE_BATCH);
+      setVisibleMessageCount(nextCount);
+      scrollToBottom(false, 0, true);
+      if (nextCount >= total) {
+        setInitialHydrating(false);
+        return;
+      }
+      hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+    };
+    hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+  }, [clearHydrationTimers, scrollToBottom]);
+
   // Fetch site icon DIRECTEMENT depuis site_settings (sans edge function, sans cache)
   // pour un affichage instantané et toujours à jour avec l'admin.
   useEffect(() => {
