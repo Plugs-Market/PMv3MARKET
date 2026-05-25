@@ -1016,9 +1016,39 @@ Deno.serve(async (req) => {
       if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const enabled = body.enabled === true;
-      const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
+      // Quand on rouvre manuellement, on efface l'éventuelle heure de réouverture programmée.
+      const update: Record<string, unknown> = { chat_enabled: enabled, updated_at: new Date().toISOString() };
+      if (enabled) update.chat_reopen_at = null;
+      const { error } = await supabase.from("site_settings").update(update).eq("id", 1);
       if (error) return json({ success: false, error: "Erreur" }, 500, cors);
       return json({ success: true, chat_enabled: enabled }, 200, cors);
+    }
+
+    if (action === "set_chat_reopen_at") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
+
+      const raw = body.reopen_at;
+      let reopenAt: string | null = null;
+      if (raw === null || raw === "" || typeof raw === "undefined") {
+        reopenAt = null;
+      } else if (isString(raw)) {
+        const d = new Date(raw);
+        if (isNaN(d.getTime())) return json({ success: false, error: "Date invalide" }, 400, cors);
+        if (d.getTime() <= Date.now()) return json({ success: false, error: "L'heure doit être dans le futur" }, 400, cors);
+        reopenAt = d.toISOString();
+      } else {
+        return json({ success: false, error: "Format invalide" }, 400, cors);
+      }
+
+      const { error } = await supabase
+        .from("site_settings")
+        .update({ chat_reopen_at: reopenAt, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+      return json({ success: true, chat_reopen_at: reopenAt }, 200, cors);
     }
 
     if (action === "ban_user") {
