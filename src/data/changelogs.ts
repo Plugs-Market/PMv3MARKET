@@ -30,6 +30,71 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.75.1",
+    date: "2026-05-25",
+    title: "Tchat — fluidité du scroll, chargement progressif, bulle scroll-down & fix lightbox",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛡️ AUTHENTIFICATION PAGE STATS ━━━━━━━━━━",
+      "🛡️ [ChatMembersPage.tsx] Ajout d'un guard d'authentification : si l'utilisateur n'est pas connecté (web) et n'ouvre pas depuis Telegram WebApp, redirection automatique vers /chat",
+      "🛡️ Les requêtes get_members et get_media sont bloquées tant que l'utilisateur n'est pas authentifié, évitant les erreurs 401 Unauthorized",
+      "🛡️ Affichage d'un loader pendant la vérification des deux méthodes d'authentification (web + Telegram)",
+
+      "━━━━━━━━━━ 🔄 FLUIDITÉ DU SCROLL ━━━━━━━━━━",
+      "🔄 [GroupChatPage.tsx] `content-visibility: auto` sur les groupes de date et chaque message pour sauter le rendu des messages hors-écran (gain énorme sur les longues conversations)",
+      "🔄 `contain: layout paint style` sur chaque message pour isoler le rendu des bulles et éviter les re-rendus coûteux",
+      "🔄 GPU-compositing sur le viewport (`transform: translateZ(1px)`, `overflow-anchor: none`, `-webkit-overflow-scrolling: touch`) pour un scroll fluide sans saccades",
+      "🔄 Remplacement ultérieur de `content-visibility` par `contain: layout paint` + `transform: translate3d(1px,1px,0)` pour éviter les sauts de scroll",
+      "🔄 Suppression du `backdrop-blur` sur les bulles pour réduire la charge GPU pendant le scroll",
+      "🔄 Ajout de `decoding='async'` sur les images et GIFs pour libérer le thread principal pendant le scroll",
+
+      "━━━━━━━━━━ 🔒 VERROU DE SCROLL MANUEL ━━━━━━━━━━",
+      "🔒 [GroupChatPage.tsx] Nouveau `manualScrollLockRef` qui reste actif tant que l'utilisateur scrolle manuellement vers le haut",
+      "🔒 Annulation automatique de tous les auto-scrolls, timers d'ancrage et `onLoad` de médias pendant le verrou",
+      "🔒 Tampon `pendingFreshMessagesRef` : les nouveaux messages reçus pendant la lecture de l'historique sont différés et affichés uniquement quand l'utilisateur revient en bas",
+      "🔒 Handlers `onWheel` et `onTouchMove` sur le viewport qui activent le verrou dès que l'utilisateur remonte",
+      "🔒 Paramètre `force` sur `scrollToBottom` : si `false`, le verrou bloque l'ancrage ; si `true`, il force le bas (envoi de message, clic scroll-down)",
+
+      "━━━━━━━━━━ 🧠 MÉMOÏSATION & POLLING INTELLIGENT ━━━━━━━━━━",
+      "🧠 [GroupChatPage.tsx] `renderedMessages` et `groupedMessages` sont maintenant mémoïsés via `useMemo` pour réduire les recalculs DOM pendant le scroll",
+      "🧠 Suspension du polling `fetchLatestMessages` automatiquement quand l'utilisateur remonte dans l'historique, évitant les interruptions de progression",
+      "🧠 Reprise du polling uniquement quand l'utilisateur revient en bas du tchat",
+
+      "━━━━━━━━━━ ⏳ CHARGEMENT PROGRESSIF DES ANCIENS MESSAGES (style Telegram) ━━━━━━━━━━",
+      "⏳ [GroupChatPage.tsx] Au démarrage, seuls les 34 derniers messages sont rendus (INITIAL_VISIBLE_MESSAGES = 34)",
+      "⏳ Les messages précédents apparaissent progressivement par lots de 16 (INITIAL_STAGE_BATCH = 16) toutes les 80 ms",
+      "⏳ Spinner 'Chargement des anciens messages...' sticky en haut du tchat pendant l'hydratation initiale",
+      "⏳ `hydrateTimersRef` pour nettoyer proprement tous les timers de révélation au démontage ou au changement de page",
+      "⏳ Le chargement incrémental d'historique (scroll vers le haut) est bloqué pendant l'hydratation initiale pour éviter les conflits",
+
+      "━━━━━━━━━━ ⬇️ BULLE 'REVENIR AU DERNIER MESSAGE' ━━━━━━━━━━",
+      "⬇️ [GroupChatPage.tsx] Nouvelle bulle flottante `fixed right-3 z-[9998]` avec icône `ChevronDown` affichée quand l'utilisateur s'éloigne de plus de 320 px du bas",
+      "⬇️ Badge de notification indiquant le nombre de messages reçus pendant la lecture de l'historique (pendingFreshMessages)",
+      "⬇️ Clic sur la bulle → `scrollToBottom(true, 300, true)` pour forcer le retour en bas et afficher les messages en attente",
+      "⬇️ Priorité aux mentions : la bulle de mentions/réponses reste toujours prioritaire sur la bulle scroll-down si les deux sont actives",
+
+      "━━━━━━━━━━ 🖼️ FIX LIGHTBOX IMAGE UNIQUE ━━━━━━━━━━",
+      "🖼️ [GroupChatPage.tsx] Correction du bug où cliquer sur une image seule (ou GIF) n'ouvrait pas la popup : mise à jour systématique de `lightboxGroup`, `lightboxIndex` et `lightboxUrl`",
+      "🖼️ Suppression du `preventDefault` du long-press du message parent qui bloquait le clic/tap sur l'image",
+      "🖼️ Encapsulation de l'image unique dans un `<button type='button'>` avec `stopPropagation` sur `onTouchStart` et `onMouseDown` pour isoler le clic",
+      "🖼️ Affichage via `createPortal` sur `document.body` pour que la popup s'ouvre au-dessus de tout élément, sans interférence du DOM parent",
+      "🖼️ Loader sur l'image unique si le message est encore en cours d'upload (`msg.uploading`)",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 Fichiers à copier : `src/pages/GroupChatPage.tsx`, `src/pages/ChatMembersPage.tsx`",
+      "📋 Aucune migration DB requise",
+      "📋 Aucune edge function à redéployer",
+      "📋 Aucune action post-sync manuelle requise",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/pages/ChatMembersPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.75.0",
     date: "2026-05-25",
     title: "Tchat — navigation mentions, carrousel médias stats, limite input & fix UI",
