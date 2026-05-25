@@ -1539,24 +1539,28 @@ const GroupChatPage = () => {
                             }
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Image invalide</p>;
                             return (
-                              <div className="relative inline-block">
+                              <button
+                                type="button"
+                                className="relative inline-block max-w-full overflow-hidden rounded-lg text-left active:scale-[0.99] transition-transform"
+                                onTouchStart={(e) => e.stopPropagation()}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (msg.uploading) return;
+                                  setLightboxGroup([mediaSafe]);
+                                  setLightboxIndex(0);
+                                  setLightboxUrl(mediaSafe);
+                                }}
+                              >
                                 <img src={mediaSafe} alt="Image partagée"
-                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                                  onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
-                                  onTouchStart={(e) => e.stopPropagation()}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (msg.uploading) return;
-                                    setLightboxGroup([mediaSafe]);
-                                    setLightboxIndex(0);
-                                    setLightboxUrl(mediaSafe);
-                                  }} />
+                                  className={`block rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                                  onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
                                 {msg.uploading && (
                                   <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
                                     <Loader2 size={24} className="animate-spin text-primary" />
                                   </div>
                                 )}
-                              </div>
+                              </button>
                             );
                           }
                           if (msg.message_type === "sticker") {
