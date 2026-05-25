@@ -1370,8 +1370,16 @@ Deno.serve(async (req) => {
           encrypted_username: encUsername,
           emoji,
         });
-        if (error) return json({ success: false, error: "Erreur d'ajout" }, 500, cors);
-        added = true;
+        if (error) {
+          // Race condition: la réaction existe déjà (double-clic / requêtes parallèles)
+          if ((error as any).code === "23505") {
+            added = true;
+          } else {
+            return json({ success: false, error: "Erreur d'ajout" }, 500, cors);
+          }
+        } else {
+          added = true;
+        }
       }
 
       const reactionsMap = await loadReactionsForMessages(supabase, [messageId], userKey);
