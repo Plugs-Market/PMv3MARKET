@@ -75,14 +75,32 @@ const ChatMembersPage = () => {
   const isAdmin = user?.grade === "Admin";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatEnabled, setChatEnabled] = useState<boolean | null>(null);
+  const [chatReopenAt, setChatReopenAt] = useState<string | null>(null);
   const [chatStatusLoading, setChatStatusLoading] = useState(false);
   const [chatToggling, setChatToggling] = useState(false);
+  const [reopenDraft, setReopenDraft] = useState("");
+  const [reopenSaving, setReopenSaving] = useState(false);
+
+  const toDatetimeLocal = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => n.toString().padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const formatReopen = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+  };
 
   const fetchChatStatus = useCallback(async () => {
     setChatStatusLoading(true);
     try {
       const { data } = await supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } });
-      if (data?.success) setChatEnabled(!!data.chat_enabled);
+      if (data?.success) {
+        setChatEnabled(!!data.chat_enabled);
+        setChatReopenAt(data.chat_reopen_at ?? null);
+        setReopenDraft(data.chat_reopen_at ? toDatetimeLocal(data.chat_reopen_at) : "");
+      }
     } catch { /* ignore */ }
     finally { setChatStatusLoading(false); }
   }, []);
@@ -95,10 +113,35 @@ const ChatMembersPage = () => {
       const { data } = await supabase.functions.invoke("group-chat", {
         body: { action: "toggle_chat", session_token: sessionToken, enabled: !chatEnabled },
       });
-      if (data?.success) setChatEnabled(!chatEnabled);
+      if (data?.success) {
+        setChatEnabled(!chatEnabled);
+        if (!chatEnabled) {
+          // on rouvre → reset reopen
+          setChatReopenAt(null);
+          setReopenDraft("");
+        }
+      }
     } catch { /* ignore */ }
     finally { setChatToggling(false); }
   }, [chatEnabled]);
+
+  const saveReopenAt = useCallback(async (clear = false) => {
+    setReopenSaving(true);
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const payload: Record<string, unknown> = {
+        action: "set_chat_reopen_at",
+        session_token: sessionToken,
+        reopen_at: clear ? null : (reopenDraft ? new Date(reopenDraft).toISOString() : null),
+      };
+      const { data } = await supabase.functions.invoke("group-chat", { body: payload });
+      if (data?.success) {
+        setChatReopenAt(data.chat_reopen_at ?? null);
+        if (clear) setReopenDraft("");
+      }
+    } catch { /* ignore */ }
+    finally { setReopenSaving(false); }
+  }, [reopenDraft]);
 
   useEffect(() => {
     if (settingsOpen && isAdmin && chatEnabled === null) fetchChatStatus();
@@ -379,6 +422,53 @@ const ChatMembersPage = () => {
                 />
               )}
             </div>
+
+            {chatEnabled === false && (
+              <div className="mt-3 rounded-xl bg-background/40 border border-border/40 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Réouverture automatique</p>
+                  <p className="text-xs text-muted-foreground">
+                    Programme une date/heure de réouverture. Sans programmation, le tchat reste fermé jusqu'à réouverture manuelle.
+                  </p>
+                </div>
+
+                {chatReopenAt && (
+                  <p className="text-xs text-primary">
+                    🕒 Réouverture prévue le <span className="font-semibold">{formatReopen(chatReopenAt)}</span>
+                  </p>
+                )}
+
+                <input
+                  type="datetime-local"
+                  value={reopenDraft}
+                  min={toDatetimeLocal(new Date(Date.now() + 60_000).toISOString())}
+                  onChange={(e) => setReopenDraft(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-background border border-border/60 text-sm text-foreground focus:outline-none focus:border-primary"
+                />
+
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    disabled={reopenSaving || !reopenDraft}
+                    onClick={() => saveReopenAt(false)}
+                  >
+                    {reopenSaving ? <Loader2 size={14} className="animate-spin" /> : (chatReopenAt ? "Mettre à jour" : "Programmer")}
+                  </Button>
+                  {chatReopenAt && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reopenSaving}
+                      onClick={() => saveReopenAt(true)}
+                    >
+                      Annuler
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
 
             <p className="text-[10px] text-muted-foreground text-center mt-4">
               D'autres paramètres avancés sont disponibles dans le panel admin → Tchat

@@ -26,6 +26,27 @@ function json(data: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+// Récupère le statut effectif du tchat. Si une heure de réouverture auto est passée, réactive et nettoie.
+async function getChatStatus(supabase: any): Promise<{ chat_enabled: boolean; chat_reopen_at: string | null }> {
+  const { data: settings } = await supabase
+    .from("site_settings")
+    .select("chat_enabled, chat_reopen_at")
+    .eq("id", 1)
+    .maybeSingle();
+  let enabled: boolean = settings?.chat_enabled ?? true;
+  let reopenAt: string | null = settings?.chat_reopen_at ?? null;
+  if (!enabled && reopenAt && new Date(reopenAt).getTime() <= Date.now()) {
+    await supabase
+      .from("site_settings")
+      .update({ chat_enabled: true, chat_reopen_at: null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    enabled = true;
+    reopenAt = null;
+  }
+  return { chat_enabled: enabled, chat_reopen_at: reopenAt };
+}
+
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -364,8 +385,8 @@ Deno.serve(async (req) => {
 
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+      const status = await getChatStatus(supabase);
+      if (!status.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
       const insertBase: Record<string, unknown> = author.kind === "app"
@@ -469,8 +490,8 @@ Deno.serve(async (req) => {
     if (!isString(action)) return json({ success: false, error: "Action requise" }, 400, cors);
 
     if (action === "get_chat_status") {
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
+      const status = await getChatStatus(supabase);
+      return json({ success: true, chat_enabled: status.chat_enabled, chat_reopen_at: status.chat_reopen_at }, 200, cors);
     }
 
     /* ── prepare_image_uploads: génère des signed upload URLs (uploads directs client → bucket) ── */
@@ -479,8 +500,8 @@ Deno.serve(async (req) => {
       if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+      const status2 = await getChatStatus(supabase);
+      if (!status2.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
       const files = body.files;
       if (!Array.isArray(files) || files.length === 0) return json({ success: false, error: "files requis" }, 400, cors);
@@ -844,9 +865,9 @@ Deno.serve(async (req) => {
 
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      const sendStatus = await getChatStatus(supabase);
       const isAdmin = author.kind === "app" && isAdminUser(author.user);
-      if (settings && !settings.chat_enabled && !isAdmin) {
+      if (!sendStatus.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
@@ -900,9 +921,9 @@ Deno.serve(async (req) => {
       if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
+      const mediaStatus = await getChatStatus(supabase);
       const isAdmin = author.kind === "app" && isAdminUser(author.user);
-      if (settings && !settings.chat_enabled && !isAdmin) {
+      if (!mediaStatus.chat_enabled && !isAdmin) {
         return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
       }
 
@@ -997,9 +1018,39 @@ Deno.serve(async (req) => {
       if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
 
       const enabled = body.enabled === true;
-      const { error } = await supabase.from("site_settings").update({ chat_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
+      // Quand on rouvre manuellement, on efface l'éventuelle heure de réouverture programmée.
+      const update: Record<string, unknown> = { chat_enabled: enabled, updated_at: new Date().toISOString() };
+      if (enabled) update.chat_reopen_at = null;
+      const { error } = await supabase.from("site_settings").update(update).eq("id", 1);
       if (error) return json({ success: false, error: "Erreur" }, 500, cors);
       return json({ success: true, chat_enabled: enabled }, 200, cors);
+    }
+
+    if (action === "set_chat_reopen_at") {
+      const sessionToken = body.session_token;
+      if (!isString(sessionToken)) return json({ success: false, error: "Non authentifié" }, 401, cors);
+      const user = await authenticateUser(supabase, sessionToken);
+      if (!user || !isAdminUser(user)) return json({ success: false, error: "Non autorisé" }, 403, cors);
+
+      const raw = body.reopen_at;
+      let reopenAt: string | null = null;
+      if (raw === null || raw === "" || typeof raw === "undefined") {
+        reopenAt = null;
+      } else if (isString(raw)) {
+        const d = new Date(raw);
+        if (isNaN(d.getTime())) return json({ success: false, error: "Date invalide" }, 400, cors);
+        if (d.getTime() <= Date.now()) return json({ success: false, error: "L'heure doit être dans le futur" }, 400, cors);
+        reopenAt = d.toISOString();
+      } else {
+        return json({ success: false, error: "Format invalide" }, 400, cors);
+      }
+
+      const { error } = await supabase
+        .from("site_settings")
+        .update({ chat_reopen_at: reopenAt, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) return json({ success: false, error: "Erreur" }, 500, cors);
+      return json({ success: true, chat_reopen_at: reopenAt }, 200, cors);
     }
 
     if (action === "ban_user") {
@@ -1162,3 +1213,4 @@ Deno.serve(async (req) => {
     return json({ success: false, error: "Action inconnue" }, 400, cors);
   } catch { return json({ success: false, error: "Erreur interne" }, 500, cors); }
 });
+

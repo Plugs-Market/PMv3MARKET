@@ -1430,6 +1430,7 @@ export type Database = {
           banner_url: string | null
           banner_videos: string[]
           chat_enabled: boolean
+          chat_reopen_at: string | null
           default_view_mode: string
           id: number
           pwa_icon_url: string | null
@@ -1441,6 +1442,7 @@ export type Database = {
           banner_url?: string | null
           banner_videos?: string[]
           chat_enabled?: boolean
+          chat_reopen_at?: string | null
           default_view_mode?: string
           id?: number
           pwa_icon_url?: string | null
@@ -1452,6 +1454,7 @@ export type Database = {
           banner_url?: string | null
           banner_videos?: string[]
           chat_enabled?: boolean
+          chat_reopen_at?: string | null
           default_view_mode?: string
           id?: number
           pwa_icon_url?: string | null
