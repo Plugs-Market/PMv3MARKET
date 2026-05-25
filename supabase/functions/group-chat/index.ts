@@ -383,8 +383,8 @@ Deno.serve(async (req) => {
 
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+      const status = await getChatStatus(supabase);
+      if (!status.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
       const insertBase: Record<string, unknown> = author.kind === "app"
@@ -488,8 +488,8 @@ Deno.serve(async (req) => {
     if (!isString(action)) return json({ success: false, error: "Action requise" }, 400, cors);
 
     if (action === "get_chat_status") {
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      return json({ success: true, chat_enabled: settings?.chat_enabled ?? true }, 200, cors);
+      const status = await getChatStatus(supabase);
+      return json({ success: true, chat_enabled: status.chat_enabled, chat_reopen_at: status.chat_reopen_at }, 200, cors);
     }
 
     /* ── prepare_image_uploads: génère des signed upload URLs (uploads directs client → bucket) ── */
@@ -498,8 +498,8 @@ Deno.serve(async (req) => {
       if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
       if (await isAuthorBanned(supabase, author)) return json({ success: false, error: "Vous êtes banni du tchat" }, 403, cors);
 
-      const { data: settings } = await supabase.from("site_settings").select("chat_enabled").eq("id", 1).maybeSingle();
-      if (settings && !settings.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
+      const status2 = await getChatStatus(supabase);
+      if (!status2.chat_enabled) return json({ success: false, error: "Le tchat est temporairement fermé" }, 403, cors);
 
       const files = body.files;
       if (!Array.isArray(files) || files.length === 0) return json({ success: false, error: "files requis" }, 400, cors);
