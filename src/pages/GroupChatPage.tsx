@@ -982,7 +982,8 @@ const GroupChatPage = () => {
       }
 
       // 2) Upload direct client → bucket (économise CPU + bande passante edge)
-      await Promise.all(prep.uploads.map(async (u: any, idx: number) => {
+      const uploads = prep.uploads as PreparedUpload[];
+      await Promise.all(uploads.map(async (u, idx: number) => {
         const { error } = await supabase.storage
           .from("chat-images")
           .uploadToSignedUrl(u.path, u.token, filesToUpload[idx].file, { contentType: filesToUpload[idx].file.type });
@@ -996,12 +997,12 @@ const GroupChatPage = () => {
         body: JSON.stringify({
           action: "commit_image_uploads",
           ...authBody,
-          paths: prep.uploads.map((u: any) => u.path),
+          paths: uploads.map((u) => u.path),
         }),
       });
       const data = await commitRes.json();
       if (data?.success && Array.isArray(data.messages)) {
-        const enriched: ChatMessage[] = data.messages.map((m: any) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
+        const enriched: ChatMessage[] = (data.messages as ChatMessage[]).map((m) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
         setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
       } else {
         setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
