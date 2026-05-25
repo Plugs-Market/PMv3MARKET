@@ -12,6 +12,13 @@ import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
 
+interface MessageReaction {
+  emoji: string;
+  count: number;
+  users: string[];
+  mine: boolean;
+}
+
 interface ChatMessage {
   id: string;
   user_id: string;
@@ -25,6 +32,7 @@ interface ChatMessage {
   avatar_url?: string | null;
   media_group_id?: string | null;
   uploading?: boolean;
+  reactions?: MessageReaction[];
 }
 
 interface PreparedUpload {
