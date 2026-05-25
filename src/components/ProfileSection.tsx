@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, LogOut, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
