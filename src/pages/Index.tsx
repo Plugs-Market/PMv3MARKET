@@ -288,12 +288,7 @@ const Index = () => {
                   categories={categories}
                   selectedCategoryId={effectiveCategoryId}
                   onCategoryChange={(id) => {
-                    if (!id) {
-                      setSelectedCategoryId("");
-                      setSelectedSubcategoryId("");
-                      return;
-                    }
-                    setSelectedCategoryId(id);
+                    setSelectedCategoryId(id || "__all__");
                     setSelectedSubcategoryId("");
                   }}
                   selectedSubcategoryId={selectedSubcategoryId}
@@ -336,12 +331,7 @@ const Index = () => {
                   selectedCategoryId={effectiveCategoryId}
                   selectedSubcategoryId={selectedSubcategoryId}
                   onCategoryChange={(id) => {
-                    if (!id) {
-                      setSelectedCategoryId("");
-                      setSelectedSubcategoryId("");
-                      return;
-                    }
-                    setSelectedCategoryId(id);
+                    setSelectedCategoryId(id || "__all__");
                     setSelectedSubcategoryId("");
                   }}
                   onSubcategoryChange={setSelectedSubcategoryId}
