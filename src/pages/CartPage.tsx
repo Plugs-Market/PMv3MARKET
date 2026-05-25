@@ -112,17 +112,18 @@ const CartPage = () => {
 
     const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
 
-    // Format par catégorie : chaque item est affiché sous sa catégorie
+    // Format : "CATÉGORIE — NOM PRODUIT\nVARIANTE × QTY - TOTAL €"
     const itemBlocks = items.map((it) => {
-      const catName = (it.category_ids || []).map((cid) => catNames[cid]).filter(Boolean)[1] || "Produit";
-      const variant = it.variant_label ? ` — ${it.variant_label}` : "";
-      return `• ${catName} — \n\n${it.product_name}${variant} × ${it.quantity} (${(it.price * it.quantity).toFixed(2)} €)`;
+      const catName = (it.category_ids || []).map((cid) => catNames[cid]).filter(Boolean)[0] || "";
+      const header = catName ? `${catName} — ${it.product_name}` : it.product_name;
+      const variant = it.variant_label ? `${it.variant_label} × ${it.quantity}` : `× ${it.quantity}`;
+      return `${header}\n${variant} - ${(it.price * it.quantity).toFixed(2)} €`;
     });
 
     const message =
-      `🛒  MEET-UP COMMANDE\n\n` +
+      `🛍️ MEET-UP COMMANDE 🛍️\n\n` +
       `${itemBlocks.join("\n\n")}\n\n` +
-      `Total : ${totalSum.toFixed(2)} €`;
+      `Total : ${totalSum.toFixed(2)}€`;
 
     try { await navigator.clipboard.writeText(message); } catch {}
 
