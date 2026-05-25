@@ -847,6 +847,48 @@ const GroupChatPage = () => {
     }
   };
 
+  const REACTION_EMOJIS = ["👍","❤️","🔥","😂","😮","😢","🙏","👏","🎉","💯","😍","🤔","😡","👀","🙌","💪"];
+
+  const myDisplayName = (user?.username || tgUser?.username || tgUser?.first_name || "").trim();
+
+  const toggleReaction = useCallback(async (messageId: string, emoji: string) => {
+    if (messageId.startsWith("temp-")) return;
+    // Optimistic update
+    setMessages((prev) => prev.map((m) => {
+      if (m.id !== messageId) return m;
+      const reactions = [...(m.reactions || [])];
+      const idx = reactions.findIndex((r) => r.emoji === emoji);
+      if (idx >= 0) {
+        const r = reactions[idx];
+        if (r.mine) {
+          const newCount = r.count - 1;
+          const newUsers = r.users.filter((u) => u !== myDisplayName);
+          if (newCount <= 0) reactions.splice(idx, 1);
+          else reactions[idx] = { ...r, count: newCount, users: newUsers, mine: false };
+        } else {
+          reactions[idx] = { ...r, count: r.count + 1, users: [...r.users, myDisplayName], mine: true };
+        }
+      } else {
+        reactions.push({ emoji, count: 1, users: [myDisplayName], mine: true });
+      }
+      reactions.sort((a, b) => b.count - a.count);
+      return { ...m, reactions };
+    }));
+    try {
+      const { data, error } = await supabase.functions.invoke("group-chat", {
+        body: { action: "toggle_reaction", ...authPayload(), message_id: messageId, emoji },
+      });
+      if (error || !data?.success) {
+        console.warn("toggle_reaction failed", data?.error || error);
+        return;
+      }
+      setMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, reactions: data.reactions || [] } : m));
+    } catch (e) {
+      console.warn("toggle_reaction exception", e);
+    }
+  }, [authPayload, myDisplayName]);
+
+
   const handleAdminDelete = async (messageId: string) => {
     setContextMenu(null);
     const token = localStorage.getItem("plugs_market_token");
