@@ -19,7 +19,7 @@ import AdminStocks from "@/components/AdminStocks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-const AdminShop = ({ onBack }: { onBack: () => void;}) => {
+const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "categories" | "products" | "stocks" | "orders" | "reviews" | "tickets" | "shipping" | "coupons" | "payments">("home");
