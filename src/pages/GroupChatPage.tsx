@@ -797,7 +797,6 @@ const GroupChatPage = () => {
 
   const handleLongPressStart = (msg: ChatMessage, e: React.TouchEvent | React.MouseEvent) => {
     if (!canChat) return;
-    e.preventDefault();
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     longPressTimer.current = setTimeout(() => {
@@ -1519,7 +1518,8 @@ const GroupChatPage = () => {
                               return (
                                 <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
                                   {items.map((it, idx) => (
-                                    <button key={idx} type="button" onClick={() => {
+                                    <button key={idx} type="button" onTouchStart={(e) => e.stopPropagation()} onClick={(e) => {
+                                      e.stopPropagation();
                                       if (it.uploading) return;
                                       setLightboxGroup(items.map((x) => x.url));
                                       setLightboxIndex(idx);
@@ -1543,7 +1543,9 @@ const GroupChatPage = () => {
                                 <img src={mediaSafe} alt="Image partagée"
                                   className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
-                                  onClick={() => {
+                                  onTouchStart={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     if (msg.uploading) return;
                                     setLightboxGroup([mediaSafe]);
                                     setLightboxIndex(0);
@@ -1571,7 +1573,9 @@ const GroupChatPage = () => {
                               <img src={mediaSafe} alt="GIF" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
-                                onClick={() => {
+                                onTouchStart={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setLightboxGroup([mediaSafe]);
                                   setLightboxIndex(0);
                                   setLightboxUrl(mediaSafe);
@@ -1903,7 +1907,10 @@ const GroupChatPage = () => {
         </div>,
         document.body
       )}
-      {lightboxUrl && <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />}
+      {lightboxUrl && createPortal(
+        <ImageLightbox src={lightboxUrl} images={lightboxGroup || undefined} initialIndex={lightboxIndex} onClose={() => { setLightboxUrl(null); setLightboxGroup(null); setLightboxIndex(0); }} />,
+        document.body
+      )}
     </div>
   );
 };
