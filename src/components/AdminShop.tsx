@@ -144,7 +144,7 @@ interface CatSectionProps {
   onSetShipping: (categoryId: string, shippingMethodIds: string[]) => void;
 }
 
-const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
+export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
@@ -400,7 +400,7 @@ const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, on
 };
 
 // --- Subcategories Drag List ---
-const SubcategoriesDragList = ({
+export const SubcategoriesDragList = ({
   subcategories, catId, onDeleteSub, onReorderSubs, setNewSubName, setShowAddSubModal,
 }: {
   subcategories: { id: string; name: string }[]; catId: string;
