@@ -30,6 +30,60 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "3.0.0",
+    date: "2026-05-25",
+    title: "Suppression complète du Casino",
+    scope: "breaking",
+    changes: [
+      "━━━━━━━━━━ 🗑️ SUPPRESSION DU CASINO ━━━━━━━━━━",
+      "🗑️ Retrait total de la fonctionnalité Casino de l'application (côté utilisateur, panel admin et bot Telegram)",
+      "🗑️ Suppression du bouton 'Casino 🎰' dans la section Profil utilisateur",
+      "🗑️ Suppression de la page Casino accessible via /casino (route retirée)",
+      "🗑️ Suppression de la machine à sous (slot machine) et de toutes ses animations",
+
+      "━━━━━━━━━━ 🛠️ NETTOYAGE PANEL ADMIN ━━━━━━━━━━",
+      "🛠️ Suppression du widget 'Casino' dans le Dashboard Admin",
+      "🛠️ Suppression de l'onglet Casino dans la barre de navigation admin",
+      "🛠️ Suppression de l'écran d'administration du Casino (gains, taux, statistiques, packs de jetons, conversions)",
+
+      "━━━━━━━━━━ 🤖 NETTOYAGE BOT TELEGRAM ━━━━━━━━━━",
+      "🤖 Suppression du slug d'URL `{casino}` dans le système de messages du bot Telegram",
+      "🤖 Mise à jour de la documentation des slugs disponibles dans l'éditeur de message de bienvenue",
+
+      "━━━━━━━━━━ 🗄️ NETTOYAGE BASE DE DONNÉES ━━━━━━━━━━",
+      "🗄️ Suppression de toutes les tables liées au Casino (configuration, cagnotte, parties, achats, conversions, état des joueurs)",
+      "🗄️ Suppression des données associées (historique des spins, jetons, gains, conversions EUR)",
+      "🗄️ Suppression des fonctions backend dédiées au Casino (jeu et administration)",
+
+      "━━━━━━━━━━ 📋 RÉSUMÉ POUR UPDATE DE REMIX ━━━━━━━━━━",
+      "📋 ⚠️ Changement BREAKING : les données du Casino sont définitivement supprimées et irrécupérables",
+      "📋 Fichiers supprimés : page Casino, slot machine, écran admin Casino",
+      "📋 Fichiers modifiés : App, navigation admin, dashboard admin, panel admin, section Profil, éditeur Telegram",
+      "📋 Edge functions supprimées : `casino-game`, `admin-casino`",
+      "📋 Edge function `telegram-webhook` redéployée (slug `{casino}` retiré)",
+      "📋 Migration DB requise : suppression des tables `casino_config`, `casino_pool`, `casino_state`, `casino_spins`, `casino_purchases`, `casino_conversions`",
+    ],
+    files: {
+      modified: [
+        "src/App.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/components/AdminDashboard.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/components/AdminTelegramWelcome.tsx",
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+      ],
+      deleted: [
+        "src/pages/CasinoPage.tsx",
+        "src/components/CasinoSlotMachine.tsx",
+        "src/components/AdminCasino.tsx",
+        "supabase/functions/casino-game/index.ts",
+        "supabase/functions/admin-casino/index.ts",
+      ],
+    },
+  },
+  {
     version: "2.75.2",
     date: "2026-05-25",
     title: "Tchat — onglet Audio, onglet Liens & recherche/filtre Membres dans les stats",
