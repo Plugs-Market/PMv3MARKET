@@ -1,4 +1,4 @@
-import { Shield } from "lucide-react";
+import { Shield, MessageSquare } from "lucide-react";
 import { Users, Store, Globe, Wrench } from "lucide-react";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -35,6 +35,13 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
       description: "Outils de gestion du site",
       icon: Wrench,
       onClick: () => onNavigate?.("tools"),
+    },
+    {
+      id: "chat",
+      label: "Tchat Groupe",
+      description: "Gérer le tchat communautaire",
+      icon: MessageSquare,
+      onClick: () => onNavigate?.("chat"),
     },
   ];
 
