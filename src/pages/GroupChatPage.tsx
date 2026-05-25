@@ -239,7 +239,7 @@ const GroupChatPage = () => {
       .maybeSingle()
       .then(({ data }) => {
         if (cancel) return;
-        const url = (data as any)?.pwa_icon_url as string | null | undefined;
+        const url = data?.pwa_icon_url as string | null | undefined;
         if (url) {
           // Render storage transform : on réduit à 96px (suffisant pour un 36px @2x) et qualité 70
           // pour un chargement quasi-instantané.
@@ -265,7 +265,7 @@ const GroupChatPage = () => {
         .select("shortcode, image_url");
       if (cancel || !data) return;
       const map: Record<string, string> = {};
-      data.forEach((e: any) => { if (e.shortcode && e.image_url) map[e.shortcode.toLowerCase()] = e.image_url; });
+      data.forEach((e: { shortcode: string | null; image_url: string | null }) => { if (e.shortcode && e.image_url) map[e.shortcode.toLowerCase()] = e.image_url; });
       setEmojiMap(map);
     })();
     return () => { cancel = true; };
@@ -452,7 +452,7 @@ const GroupChatPage = () => {
   });
 
   const persistSeenMentions = useCallback((set: Set<string>) => {
-    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch {}
+    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch { /* ignore storage quota */ }
   }, []);
 
   const unseenMentions = useMemo(() => {
