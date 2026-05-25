@@ -495,6 +495,50 @@ const ChatMembersPage = () => {
           </div>
         );
       })()}
+
+      {/* Sort popup */}
+      {sortOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => setSortOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-sm bg-card border-t sm:border border-border/60 sm:rounded-2xl rounded-t-2xl p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display text-base font-bold neon-text">Trier les membres</h3>
+              <button type="button" onClick={() => setSortOpen(false)} className="p-1 rounded-full text-muted-foreground hover:text-foreground">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {([
+                { id: "recent", label: "Message reçu plus récent" },
+                { id: "messages", label: "Plus de messages envoyés" },
+                { id: "alpha", label: "Par ordre alphabétique" },
+              ] as const).map((opt) => {
+                const active = memberSort === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => { setMemberSort(opt.id); setSortOpen(false); }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-3 rounded-xl text-sm transition ${
+                      active
+                        ? "bg-primary/20 text-primary border border-primary/40"
+                        : "bg-card/60 text-foreground border border-border/40 hover:border-primary/40"
+                    }`}
+                  >
+                    <span className="font-medium text-left">{opt.label}</span>
+                    {active && <Check size={16} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
