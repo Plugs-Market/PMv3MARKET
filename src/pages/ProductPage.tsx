@@ -111,10 +111,6 @@ const ProductPage = () => {
   const canAdd = !isVitrineOnly && !isSelectedVitrine && variantsReady && (!hasMultipleTypes || !!selectedType) && !outOfStock;
 
   const handleAddToCart = async () => {
-    if (!user) {
-      toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter au panier.", variant: "destructive" });
-      return;
-    }
     if (hasVariants && !variantsReady) {
       toast({ title: hasGroups && !selectedGroupId ? "Sélectionnez un type" : "Sélectionnez une déclinaison", variant: "destructive" });
       return;
@@ -138,11 +134,17 @@ const ProductPage = () => {
       variant_label: composedLabel,
       price: displayPrice,
       selected_product_type: effectiveType || undefined,
+      product_name: product.name,
+      product_image: imageUrls[0] || null,
+      product_type: product.product_type,
+      category_ids: product.category_ids,
     });
     setAdding(false);
 
     if (result.success) {
       toast({ title: "Ajouté au panier !", description: composedLabel ? `${product.name} — ${composedLabel}` : product.name });
+    } else if (result.requiresLogin) {
+      toast({ title: "Connexion requise", description: "Connectez-vous pour ajouter ce produit au panier.", variant: "destructive" });
     } else {
       toast({ title: "Erreur", description: result.error, variant: "destructive" });
     }

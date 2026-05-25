@@ -344,16 +344,9 @@ const CartPage = () => {
     }
   };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 pb-24">
-        <ShoppingCart size={48} className="text-muted-foreground" />
-        <p className="text-muted-foreground">Connectez-vous pour voir votre panier</p>
-        <Button variant="outline" onClick={() => navigate("/")}>Retour</Button>
-        <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
-      </div>
-    );
-  }
+  // Guests are allowed to view the cart only when they have eligible items
+  // (MEET-UP products linked to a Telegram contact). With an empty guest cart
+  // we still show the standard empty-cart screen below.
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -589,13 +582,15 @@ const CartPage = () => {
               <span className="text-sm font-medium text-muted-foreground">Total</span>
               <span className="text-lg font-bold text-primary">{total.toFixed(2)} €</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Votre solde</span>
-              <span className={`text-sm font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
-                {Number(balance).toFixed(2)} €
-              </span>
-            </div>
-            {!balanceCanAfford && (
+            {user && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Votre solde</span>
+                <span className={`text-sm font-semibold ${balanceCanAfford ? "text-foreground" : "text-destructive"}`}>
+                  {Number(balance).toFixed(2)} €
+                </span>
+              </div>
+            )}
+            {user && !balanceCanAfford && (
               <p className="text-xs text-muted-foreground">Solde insuffisant — choisissez un autre mode de paiement ci-dessous</p>
             )}
           </div>
