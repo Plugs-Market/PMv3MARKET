@@ -298,42 +298,79 @@ const ChatMembersPage = () => {
                 <p className="text-sm mt-1">Personne n'a encore discuté dans le tchat.</p>
               </div>
             ) : (
-              <ul className="space-y-2">
-                {members.map((m) => {
-                  const cleanName = m.username
-                    .replace(/^@/, "")
-                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
-                    .trim() || "Utilisateur Telegram";
-                  const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
-                  return (
-                    <li key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
-                      <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
-                        {m.avatar_url ? (
-                          <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
-                        ) : (
-                          <span className="text-base font-bold text-primary">{cleanName.charAt(0).toUpperCase()}</span>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-foreground truncate">
-                            {cleanName}
-                            {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
-                          </p>
-                          {m.source === "telegram" && (
-                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground">Vu {formatRelative(m.last_seen_at)}</p>
-                      </div>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                        <MessageSquare size={12} />
-                        <span>{m.message_count}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="relative flex-1">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                    <input
+                      type="text"
+                      value={memberSearch}
+                      onChange={(e) => setMemberSearch(e.target.value)}
+                      placeholder="Rechercher un membre…"
+                      className="w-full h-10 pl-9 pr-9 rounded-xl bg-card/60 border border-border/40 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      style={{ fontSize: 16 }}
+                    />
+                    {memberSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setMemberSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground hover:text-foreground"
+                        aria-label="Effacer"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSortOpen(true)}
+                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-card/60 border border-border/40 text-foreground hover:text-primary"
+                    aria-label="Trier"
+                  >
+                    <SlidersHorizontal size={16} />
+                  </button>
+                </div>
+                {filteredMembers.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <Search size={32} className="mx-auto mb-2 text-primary/40" />
+                    <p className="text-sm">Aucun membre trouvé</p>
+                  </div>
+                ) : (
+                  <ul className="space-y-2">
+                    {filteredMembers.map((m) => {
+                      const cleanName = cleanMemberName(m.username);
+                      const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
+                      return (
+                        <li key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                          <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
+                            {m.avatar_url ? (
+                              <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
+                            ) : (
+                              <span className="text-base font-bold text-primary">{cleanName.charAt(0).toUpperCase()}</span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold text-foreground truncate">
+                                {cleanName}
+                                {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
+                              </p>
+                              {m.source === "telegram" && (
+                                <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">Vu {formatRelative(m.last_seen_at)}</p>
+                          </div>
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                            <MessageSquare size={12} />
+                            <span>{m.message_count}</span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
             )
           ) : tab === "media" ? (
             mediaLoading ? (
