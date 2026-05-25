@@ -32,6 +32,17 @@ interface AudioItem {
   created_at: string;
 }
 
+interface LinkItem {
+  id: string;
+  url: string;
+  domain: string;
+  username: string;
+  created_at: string;
+  title?: string;
+  description?: string;
+  image?: string;
+}
+
 const formatRelative = (iso: string) => {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
