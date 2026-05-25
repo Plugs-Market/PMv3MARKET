@@ -365,11 +365,12 @@ const GroupChatPage = () => {
     }
   }, []);
 
-  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700, force = false) => {
     cancelBottomScroll(false);
+    if (force) manualScrollLockRef.current = false;
 
     const run = () => {
-      if (manualScrollLockRef.current) return;
+      if (manualScrollLockRef.current && !force) return;
       const v = getViewport();
       lastAutoScrollAtRef.current = Date.now();
       if (v) {
@@ -656,7 +657,7 @@ const GroupChatPage = () => {
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
-      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300));
+      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
   }, [isNearBottom, scrollToBottom]);
