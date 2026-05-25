@@ -1331,12 +1331,12 @@ const GroupChatPage = () => {
               <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden [content-visibility:auto] [contain-intrinsic-size:auto_800px]">
                 <div className="flex justify-center my-3">
                   <span className="text-[11px] text-muted-foreground bg-card/60 backdrop-blur-sm px-3 py-1 rounded-full border border-border/30">
-                    {formatDateSeparator(group.messages[0].created_at)}
+                    {formatDateSeparator(group.items[0].msg.created_at)}
                   </span>
                 </div>
-                {group.messages.map((msg, i) => {
+                {group.items.map(({ msg, shownName, initial, isMe, highlightMe, isReplyToMe }, i) => {
                   // Regroupement des messages images partageant un media_group_id
-                  const prevMsg = i > 0 ? group.messages[i - 1] : null;
+                  const prevMsg = i > 0 ? group.items[i - 1].msg : null;
                   if (msg.media_group_id && prevMsg && prevMsg.media_group_id === msg.media_group_id) {
                     return null; // déjà rendu dans le premier message du groupe
                   }
@@ -1344,8 +1344,8 @@ const GroupChatPage = () => {
                   let lastIndexInGroup = i;
                   if (msg.media_group_id && msg.message_type === "image") {
                     mediaGroup = [msg];
-                    for (let j = i + 1; j < group.messages.length; j++) {
-                      const next = group.messages[j];
+                    for (let j = i + 1; j < group.items.length; j++) {
+                      const next = group.items[j].msg;
                       if (next.media_group_id === msg.media_group_id && next.message_type === "image") {
                         mediaGroup.push(next);
                         lastIndexInGroup = j;
@@ -1353,23 +1353,9 @@ const GroupChatPage = () => {
                     }
                     if (mediaGroup.length < 2) mediaGroup = null;
                   }
-                  const isMe = myClientId != null && msg.user_id === myClientId;
-                  const nextMsg = lastIndexInGroup < group.messages.length - 1 ? group.messages[lastIndexInGroup + 1] : null;
+                  const nextMsg = lastIndexInGroup < group.items.length - 1 ? group.items[lastIndexInGroup + 1].msg : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
-                  const shownName = displayUsername(msg.username);
-                  const initial = shownName.charAt(0).toUpperCase() || "?";
-
-                  // Détection : message qui me mentionne ou qui répond à un de mes messages
-                  const myNameNorm = (myDisplayName || "").replace(/^@/, "").trim().toLowerCase();
-                  const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
-                    && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm;
-                  let isMentionToMe = false;
-                  if (!isMe && myNameNorm && msg.message_type === "text" && msg.content) {
-                    const esc = myNameNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                    isMentionToMe = new RegExp(`(^|[^a-z0-9_])@${esc}([^a-z0-9_]|$)`, "i").test(msg.content);
-                  }
-                  const highlightMe = isReplyToMe || isMentionToMe;
 
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
