@@ -506,6 +506,61 @@ const ChatMembersPage = () => {
                 })}
               </ul>
             )
+          ) : (
+            linksLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : linksError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{linksError}</p>
+              </div>
+            ) : links.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Link2 size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun lien</p>
+                <p className="text-sm mt-1">Aucun lien n'a encore été partagé.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {links.map((l) => {
+                  const cleanName = (l.username || "")
+                    .replace(/^@/, "")
+                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                    .trim() || "Utilisateur Telegram";
+                  const favicon = `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(l.domain)}`;
+                  return (
+                    <li key={l.id} className="rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm overflow-hidden">
+                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="block hover:bg-accent/30 transition">
+                        {l.image && (
+                          <div className="w-full aspect-[16/8] bg-muted overflow-hidden">
+                            <img src={l.image} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} />
+                          </div>
+                        )}
+                        <div className="p-3 flex gap-3">
+                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0 border border-border/40">
+                            <img src={favicon} alt="" className="h-6 w-6" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground truncate">{l.title || l.domain}</p>
+                            {l.description && (
+                              <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{l.description}</p>
+                            )}
+                            <div className="flex items-center gap-1 mt-1 text-[11px] text-primary truncate">
+                              <ExternalLink size={10} className="shrink-0" />
+                              <span className="truncate">{l.domain}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </a>
+                      <div className="px-3 pb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span className="truncate">Par {cleanName}</span>
+                        <span className="shrink-0">{formatRelative(l.created_at)}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
           )}
         </div>
       </div>
