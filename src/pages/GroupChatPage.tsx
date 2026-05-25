@@ -408,6 +408,35 @@ const GroupChatPage = () => {
     });
   }, [cancelBottomScroll, getViewport]);
 
+  const clearHydrationTimers = useCallback(() => {
+    hydrateTimersRef.current.forEach(clearTimeout);
+    hydrateTimersRef.current = [];
+  }, []);
+
+  const revealInitialMessages = useCallback((total: number) => {
+    clearHydrationTimers();
+    const startCount = Math.min(total, INITIAL_VISIBLE_MESSAGES);
+    setVisibleMessageCount(startCount);
+    if (total <= startCount) {
+      setInitialHydrating(false);
+      return;
+    }
+
+    setInitialHydrating(true);
+    let nextCount = startCount;
+    const tick = () => {
+      nextCount = Math.min(total, nextCount + INITIAL_STAGE_BATCH);
+      setVisibleMessageCount(nextCount);
+      scrollToBottom(false, 0, true);
+      if (nextCount >= total) {
+        setInitialHydrating(false);
+        return;
+      }
+      hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+    };
+    hydrateTimersRef.current.push(setTimeout(tick, INITIAL_STAGE_DELAY));
+  }, [clearHydrationTimers, scrollToBottom]);
+
   const isNearBottom = useCallback((): boolean => {
     const v = getViewport();
     if (!v) return true;
