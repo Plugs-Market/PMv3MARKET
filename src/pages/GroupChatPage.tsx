@@ -1720,14 +1720,16 @@ const GroupChatPage = () => {
         if (!msg) return null;
         const isOwn = myClientId != null && msg.user_id === myClientId;
         const isAdmin = user?.grade === "Admin";
-        const menuW = 180;
+        const menuW = 220;
         let itemCount = 1;
         if (isOwn && msg.message_type === "text") itemCount++;
         if (isOwn) itemCount++;
         if (!isOwn && isAdmin) itemCount += 2;
-        const menuH = itemCount * 48;
+        const reactionBarH = 48; // emoji bar above
+        const menuH = itemCount * 48 + reactionBarH;
         const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
+        const canReact = canChat && !msg.id.startsWith("temp-");
         return (
           <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
             <div
@@ -1736,6 +1738,29 @@ const GroupChatPage = () => {
               onClick={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
+              {canReact && (
+                <div className="flex items-center gap-1 px-2 py-2 border-b border-border/60 overflow-x-auto no-scrollbar">
+                  {REACTION_EMOJIS.slice(0, 8).map((emo) => {
+                    const mine = msg.reactions?.find((r) => r.emoji === emo)?.mine;
+                    return (
+                      <button
+                        key={emo}
+                        type="button"
+                        onClick={() => {
+                          setContextMenu(null);
+                          toggleReaction(msg.id, emo);
+                        }}
+                        className={`shrink-0 h-9 w-9 flex items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${
+                          mine ? "bg-primary/30 ring-1 ring-primary/70" : "hover:bg-accent/50"
+                        }`}
+                        aria-label={`Réagir avec ${emo}`}
+                      >
+                        {emo}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <button
                 className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                 onClick={() => {
