@@ -71,6 +71,38 @@ const ChatMembersPage = () => {
   const [memberSort, setMemberSort] = useState<"recent" | "messages" | "alpha">("recent");
   const [sortOpen, setSortOpen] = useState(false);
 
+  const isAdmin = user?.grade === "Admin";
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [chatEnabled, setChatEnabled] = useState<boolean | null>(null);
+  const [chatStatusLoading, setChatStatusLoading] = useState(false);
+  const [chatToggling, setChatToggling] = useState(false);
+
+  const fetchChatStatus = useCallback(async () => {
+    setChatStatusLoading(true);
+    try {
+      const { data } = await supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } });
+      if (data?.success) setChatEnabled(!!data.chat_enabled);
+    } catch { /* ignore */ }
+    finally { setChatStatusLoading(false); }
+  }, []);
+
+  const toggleChatEnabled = useCallback(async () => {
+    if (chatEnabled === null) return;
+    setChatToggling(true);
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: { action: "toggle_chat", session_token: sessionToken, enabled: !chatEnabled },
+      });
+      if (data?.success) setChatEnabled(!chatEnabled);
+    } catch { /* ignore */ }
+    finally { setChatToggling(false); }
+  }, [chatEnabled]);
+
+  useEffect(() => {
+    if (settingsOpen && isAdmin && chatEnabled === null) fetchChatStatus();
+  }, [settingsOpen, isAdmin, chatEnabled, fetchChatStatus]);
+
   const cleanMemberName = (raw: string) => raw
     .replace(/^@/, "")
     .replace(/^tg\d+$/i, "Utilisateur Telegram")
