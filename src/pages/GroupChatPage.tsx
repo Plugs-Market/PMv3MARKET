@@ -210,6 +210,8 @@ const GroupChatPage = () => {
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const manualScrollLockRef = useRef(false);
+  const lastAutoScrollAtRef = useRef(0);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
@@ -353,12 +355,24 @@ const GroupChatPage = () => {
   }, [emojiMap]);
 
 
-  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700) => {
+  const cancelBottomScroll = useCallback((stopInitialSettle = true) => {
     bottomScrollTimersRef.current.forEach(clearTimeout);
     bottomScrollTimersRef.current = [];
+    if (stopInitialSettle) {
+      if (initialBottomSettleTimerRef.current) clearTimeout(initialBottomSettleTimerRef.current);
+      initialBottomSettleTimerRef.current = null;
+      forceInitialBottomRef.current = false;
+    }
+  }, []);
+
+  const scrollToBottom = useCallback((smooth: boolean = true, retryForMs = 700, force = false) => {
+    cancelBottomScroll(false);
+    if (force) manualScrollLockRef.current = false;
 
     const run = () => {
+      if (manualScrollLockRef.current && !force) return;
       const v = getViewport();
+      lastAutoScrollAtRef.current = Date.now();
       if (v) {
         if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
         else v.scrollTop = v.scrollHeight;
@@ -373,7 +387,7 @@ const GroupChatPage = () => {
         bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
       }
     });
-  }, [getViewport]);
+  }, [cancelBottomScroll, getViewport]);
 
   const isNearBottom = useCallback((): boolean => {
     const v = getViewport();
@@ -612,11 +626,17 @@ const GroupChatPage = () => {
     if (!root) return;
     scrollViewportRef.current = root;
     const onScroll = () => {
+      if (Date.now() - lastAutoScrollAtRef.current > 250 && !isNearBottom()) {
+        manualScrollLockRef.current = true;
+        cancelBottomScroll();
+      } else if (isNearBottom()) {
+        manualScrollLockRef.current = false;
+      }
       if (root.scrollTop < 80) loadOlderMessages();
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages, getViewport]);
+  }, [loadOlderMessages, getViewport, isNearBottom, cancelBottomScroll]);
 
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
@@ -626,7 +646,7 @@ const GroupChatPage = () => {
     if (!fresh.length) return;
     const filtered = fresh.filter((m) => !deletedIdsRef.current.has(m.id));
     if (!filtered.length) return;
-    const shouldStickToBottom = forceScroll || isNearBottom();
+    const shouldStickToBottom = forceScroll || (!manualScrollLockRef.current && isNearBottom());
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
@@ -637,7 +657,7 @@ const GroupChatPage = () => {
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
-      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 900));
+      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300, forceScroll));
       return merged;
     });
   }, [isNearBottom, scrollToBottom]);
@@ -887,7 +907,7 @@ const GroupChatPage = () => {
     setMessages((prev) => [...prev, ...optimistic]);
     const previewsToRevoke = filesToUpload.map((p) => p.preview);
     setImageFiles([]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const fnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
     const authBody: Record<string, string> = {};
@@ -1006,7 +1026,7 @@ const GroupChatPage = () => {
       avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     try {
       const formData = new FormData();
@@ -1045,7 +1065,7 @@ const GroupChatPage = () => {
     const currentReply = replyTo;
     setReplyTo(null);
     setPickerOpen(false);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const { data } = await supabase.functions.invoke("group-chat", {
       body: { action: "send_media", ...authPayload(), media_type: mediaType, url, reply_to_id: currentReply?.id || undefined },
@@ -1079,7 +1099,7 @@ const GroupChatPage = () => {
       avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const currentReply = replyTo;
     setReplyTo(null);
@@ -1250,7 +1270,12 @@ const GroupChatPage = () => {
       </div>
 
       {/* Messages area */}
-      <div ref={scrollViewportRef} className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]">
+      <div
+        ref={scrollViewportRef}
+        onWheel={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
+        onTouchMove={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
+        className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]"
+      >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
             <div className="flex justify-center py-20">
@@ -1409,7 +1434,7 @@ const GroupChatPage = () => {
                               <div className="relative inline-block">
                                 <img src={mediaSafe} alt="Image partagée"
                                   className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" referrerPolicy="no-referrer"
-                                  onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                  onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                   onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
                                 {msg.uploading && (
                                   <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
@@ -1424,7 +1449,7 @@ const GroupChatPage = () => {
                             return (
                               <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
                                 className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
-                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }} />
+                                onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
                             );
                           }
                           if (msg.message_type === "gif") {
@@ -1432,7 +1457,7 @@ const GroupChatPage = () => {
                             return (
                               <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
-                                onLoad={() => { if (forceInitialBottomRef.current) scrollToBottom(false, 1200); }}
+                                onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                 onClick={() => setLightboxUrl(mediaSafe)} />
                             );
                           }
