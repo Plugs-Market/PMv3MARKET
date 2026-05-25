@@ -344,16 +344,9 @@ const CartPage = () => {
     }
   };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 pb-24">
-        <ShoppingCart size={48} className="text-muted-foreground" />
-        <p className="text-muted-foreground">Connectez-vous pour voir votre panier</p>
-        <Button variant="outline" onClick={() => navigate("/")}>Retour</Button>
-        <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
-      </div>
-    );
-  }
+  // Guests are allowed to view the cart only when they have eligible items
+  // (MEET-UP products linked to a Telegram contact). With an empty guest cart
+  // we still show the standard empty-cart screen below.
 
   return (
     <div className="min-h-screen bg-background pb-24">
