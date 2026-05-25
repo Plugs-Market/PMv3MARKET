@@ -215,8 +215,13 @@ const GroupChatPage = () => {
   const loadingMoreRef = useRef(false);
   const pendingFreshMessagesRef = useRef<ChatMessage[]>([]);
   const lastTouchYRef = useRef<number | null>(null);
+  const messagesRef = useRef<ChatMessage[]>([]);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Fetch site icon DIRECTEMENT depuis site_settings (sans edge function, sans cache)
   // pour un affichage instantané et toujours à jour avec l'admin.
