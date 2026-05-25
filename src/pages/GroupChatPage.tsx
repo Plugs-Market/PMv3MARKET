@@ -27,6 +27,11 @@ interface ChatMessage {
   uploading?: boolean;
 }
 
+interface PreparedUpload {
+  path: string;
+  token: string;
+}
+
 const CACHE_KEY = "site_settings_cache";
 const CHAT_LAST_SEEN_KEY = "plugs_market_chat_last_seen";
 const CHAT_MESSAGES_CACHE_KEY = "plugs_market_chat_messages_cache";
@@ -212,8 +217,16 @@ const GroupChatPage = () => {
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualScrollLockRef = useRef(false);
   const lastAutoScrollAtRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const pendingFreshMessagesRef = useRef<ChatMessage[]>([]);
+  const lastTouchYRef = useRef<number | null>(null);
+  const messagesRef = useRef<ChatMessage[]>([]);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Fetch site icon DIRECTEMENT depuis site_settings (sans edge function, sans cache)
   // pour un affichage instantané et toujours à jour avec l'admin.
@@ -226,7 +239,7 @@ const GroupChatPage = () => {
       .maybeSingle()
       .then(({ data }) => {
         if (cancel) return;
-        const url = (data as any)?.pwa_icon_url as string | null | undefined;
+        const url = data?.pwa_icon_url as string | null | undefined;
         if (url) {
           // Render storage transform : on réduit à 96px (suffisant pour un 36px @2x) et qualité 70
           // pour un chargement quasi-instantané.
@@ -252,7 +265,7 @@ const GroupChatPage = () => {
         .select("shortcode, image_url");
       if (cancel || !data) return;
       const map: Record<string, string> = {};
-      data.forEach((e: any) => { if (e.shortcode && e.image_url) map[e.shortcode.toLowerCase()] = e.image_url; });
+      data.forEach((e: { shortcode: string | null; image_url: string | null }) => { if (e.shortcode && e.image_url) map[e.shortcode.toLowerCase()] = e.image_url; });
       setEmojiMap(map);
     })();
     return () => { cancel = true; };
@@ -374,15 +387,15 @@ const GroupChatPage = () => {
       const v = getViewport();
       lastAutoScrollAtRef.current = Date.now();
       if (v) {
-        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
+        if (smooth) v.scrollTo({ top: v.scrollHeight, behavior: "auto" });
         else v.scrollTop = v.scrollHeight;
       } else {
-        bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
       }
     };
 
     requestAnimationFrame(run);
-    [60, 140, 320, 650, 1100, 1700, 2400].forEach((delay) => {
+    [80, 220, 520].forEach((delay) => {
       if (delay <= retryForMs) {
         bottomScrollTimersRef.current.push(setTimeout(() => requestAnimationFrame(run), delay));
       }
@@ -422,13 +435,24 @@ const GroupChatPage = () => {
     return false;
   }, [myNameNorm, myClientId]);
 
+  const renderedMessages = useMemo(() => {
+    return messages.map((msg) => {
+      const shownName = displayUsername(msg.username);
+      const isMe = myClientId != null && msg.user_id === myClientId;
+      const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
+        && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm;
+      const isMentionToMe = !isMe && isMsgMentioningMe(msg);
+      return { msg, shownName, initial: shownName.charAt(0).toUpperCase() || "?", isMe, highlightMe: isReplyToMe || isMentionToMe, isReplyToMe };
+    });
+  }, [messages, myClientId, myNameNorm, isMsgMentioningMe]);
+
   const [seenMentions, setSeenMentions] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem(CHAT_MENTIONS_SEEN_KEY) || "[]")); }
     catch { return new Set(); }
   });
 
   const persistSeenMentions = useCallback((set: Set<string>) => {
-    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch {}
+    try { localStorage.setItem(CHAT_MENTIONS_SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch { /* ignore storage quota */ }
   }, []);
 
   const unseenMentions = useMemo(() => {
@@ -547,10 +571,11 @@ const GroupChatPage = () => {
 
 
   const loadOlderMessages = useCallback(async () => {
-    if (loadingMore || !hasMore || messages.length === 0) return;
+    if (loadingMoreRef.current || loadingMore || !hasMore || messages.length === 0) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
 
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     const oldestCreatedAt = messages[0].created_at;
     const viewport = scrollViewportRef.current;
@@ -580,6 +605,7 @@ const GroupChatPage = () => {
         }
       }
     } finally {
+      loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }, [loadingMore, hasMore, messages, authPayload]);
@@ -622,23 +648,6 @@ const GroupChatPage = () => {
   }, [messages, loading, hasMore, loadingMore, loadOlderMessages, navigate, location.pathname]);
 
   useEffect(() => {
-    const root = getViewport();
-    if (!root) return;
-    scrollViewportRef.current = root;
-    const onScroll = () => {
-      if (Date.now() - lastAutoScrollAtRef.current > 250 && !isNearBottom()) {
-        manualScrollLockRef.current = true;
-        cancelBottomScroll();
-      } else if (isNearBottom()) {
-        manualScrollLockRef.current = false;
-      }
-      if (root.scrollTop < 80) loadOlderMessages();
-    };
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages, getViewport, isNearBottom, cancelBottomScroll]);
-
-  useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
 
@@ -647,6 +656,13 @@ const GroupChatPage = () => {
     const filtered = fresh.filter((m) => !deletedIdsRef.current.has(m.id));
     if (!filtered.length) return;
     const shouldStickToBottom = forceScroll || (!manualScrollLockRef.current && isNearBottom());
+    if (!shouldStickToBottom && document.visibilityState === "visible") {
+      const existingIds = new Set(messagesRef.current.map((m) => m.id));
+      const pendingIds = new Set(pendingFreshMessagesRef.current.map((m) => m.id));
+      const unseen = filtered.filter((m) => !existingIds.has(m.id) && !pendingIds.has(m.id));
+      if (unseen.length) pendingFreshMessagesRef.current = [...pendingFreshMessagesRef.current, ...unseen].slice(-60);
+      return;
+    }
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
@@ -662,7 +678,41 @@ const GroupChatPage = () => {
     });
   }, [isNearBottom, scrollToBottom]);
 
+  useEffect(() => {
+    const root = getViewport();
+    if (!root) return;
+    scrollViewportRef.current = root;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const distanceFromBottom = root.scrollHeight - root.scrollTop - root.clientHeight;
+        const nearBottom = distanceFromBottom < 180;
+        if (Date.now() - lastAutoScrollAtRef.current > 250 && !nearBottom) {
+          manualScrollLockRef.current = true;
+          cancelBottomScroll();
+        } else if (nearBottom) {
+          manualScrollLockRef.current = false;
+          const pending = pendingFreshMessagesRef.current;
+          if (pending.length) {
+            pendingFreshMessagesRef.current = [];
+            mergeFreshMessages(pending, { forceScroll: true });
+          }
+        }
+        if (root.scrollTop < 80) loadOlderMessages();
+      });
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      root.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages]);
+
   const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
+    if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
     const { data } = await supabase.functions.invoke("group-chat", {
@@ -688,7 +738,7 @@ const GroupChatPage = () => {
   useEffect(() => {
     if (!canChat || userBanned) return;
     const interval = setInterval(() => { fetchLatestMessages(); }, CHAT_POLL_INTERVAL);
-    const onFocus = () => { fetchLatestMessages({ forceScroll: isNearBottom() }); };
+    const onFocus = () => { if (isNearBottom()) fetchLatestMessages({ forceScroll: true }); };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     return () => {
@@ -932,7 +982,8 @@ const GroupChatPage = () => {
       }
 
       // 2) Upload direct client → bucket (économise CPU + bande passante edge)
-      await Promise.all(prep.uploads.map(async (u: any, idx: number) => {
+      const uploads = prep.uploads as PreparedUpload[];
+      await Promise.all(uploads.map(async (u, idx: number) => {
         const { error } = await supabase.storage
           .from("chat-images")
           .uploadToSignedUrl(u.path, u.token, filesToUpload[idx].file, { contentType: filesToUpload[idx].file.type });
@@ -946,12 +997,12 @@ const GroupChatPage = () => {
         body: JSON.stringify({
           action: "commit_image_uploads",
           ...authBody,
-          paths: prep.uploads.map((u: any) => u.path),
+          paths: uploads.map((u) => u.path),
         }),
       });
       const data = await commitRes.json();
       if (data?.success && Array.isArray(data.messages)) {
-        const enriched: ChatMessage[] = data.messages.map((m: any) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
+        const enriched: ChatMessage[] = (data.messages as ChatMessage[]).map((m) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
         setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
       } else {
         setMessages((prev) => prev.filter((m) => !optimisticIds.has(m.id)));
@@ -1194,13 +1245,17 @@ const GroupChatPage = () => {
 
   const fmtRecTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
-  const groupedMessages: { date: string; messages: ChatMessage[] }[] = [];
-  messages.forEach((msg) => {
-    const dateKey = new Date(msg.created_at).toDateString();
-    const last = groupedMessages[groupedMessages.length - 1];
-    if (last && last.date === dateKey) { last.messages.push(msg); }
-    else { groupedMessages.push({ date: dateKey, messages: [msg] }); }
-  });
+  const groupedMessages = useMemo(() => {
+    const groups: { date: string; items: typeof renderedMessages }[] = [];
+    renderedMessages.forEach((item) => {
+      const { msg } = item;
+      const dateKey = new Date(msg.created_at).toDateString();
+      const last = groups[groups.length - 1];
+      if (last && last.date === dateKey) { last.items.push(item); }
+      else { groups.push({ date: dateKey, items: [item] }); }
+    });
+    return groups;
+  }, [renderedMessages]);
 
   useEffect(() => {
     const prev = document.body.style.paddingBottom;
@@ -1243,7 +1298,7 @@ const GroupChatPage = () => {
   return (
     <div className="fixed inset-0 flex w-full max-w-[100dvw] min-w-0 flex-col overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+      <div className="flex items-center gap-3 px-4 py-3 bg-card border-b border-border/50 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
@@ -1273,8 +1328,18 @@ const GroupChatPage = () => {
       <div
         ref={scrollViewportRef}
         onWheel={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
-        onTouchMove={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
-        className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translateZ(0)] [-webkit-overflow-scrolling:touch] [will-change:scroll-position]"
+        onTouchStart={(e) => { lastTouchYRef.current = e.touches[0]?.clientY ?? null; }}
+        onTouchMove={(e) => {
+          const y = e.touches[0]?.clientY ?? null;
+          const prev = lastTouchYRef.current;
+          lastTouchYRef.current = y;
+          if (prev != null && y != null && y > prev && !isNearBottom()) {
+            manualScrollLockRef.current = true;
+            cancelBottomScroll();
+          }
+        }}
+        onTouchEnd={() => { lastTouchYRef.current = null; }}
+        className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translate3d(0,0,0)] [-webkit-overflow-scrolling:touch]"
       >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
           {loading ? (
@@ -1289,15 +1354,15 @@ const GroupChatPage = () => {
             </div>
           ) : (
             groupedMessages.map((group) => (
-              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden [content-visibility:auto] [contain-intrinsic-size:auto_800px]">
+              <div key={group.date} className="w-full max-w-full min-w-0 overflow-x-hidden">
                 <div className="flex justify-center my-3">
-                  <span className="text-[11px] text-muted-foreground bg-card/60 backdrop-blur-sm px-3 py-1 rounded-full border border-border/30">
-                    {formatDateSeparator(group.messages[0].created_at)}
+                  <span className="text-[11px] text-muted-foreground bg-card px-3 py-1 rounded-full border border-border/30">
+                    {formatDateSeparator(group.items[0].msg.created_at)}
                   </span>
                 </div>
-                {group.messages.map((msg, i) => {
+                {group.items.map(({ msg, shownName, initial, isMe, highlightMe, isReplyToMe }, i) => {
                   // Regroupement des messages images partageant un media_group_id
-                  const prevMsg = i > 0 ? group.messages[i - 1] : null;
+                  const prevMsg = i > 0 ? group.items[i - 1].msg : null;
                   if (msg.media_group_id && prevMsg && prevMsg.media_group_id === msg.media_group_id) {
                     return null; // déjà rendu dans le premier message du groupe
                   }
@@ -1305,8 +1370,8 @@ const GroupChatPage = () => {
                   let lastIndexInGroup = i;
                   if (msg.media_group_id && msg.message_type === "image") {
                     mediaGroup = [msg];
-                    for (let j = i + 1; j < group.messages.length; j++) {
-                      const next = group.messages[j];
+                    for (let j = i + 1; j < group.items.length; j++) {
+                      const next = group.items[j].msg;
                       if (next.media_group_id === msg.media_group_id && next.message_type === "image") {
                         mediaGroup.push(next);
                         lastIndexInGroup = j;
@@ -1314,23 +1379,9 @@ const GroupChatPage = () => {
                     }
                     if (mediaGroup.length < 2) mediaGroup = null;
                   }
-                  const isMe = myClientId != null && msg.user_id === myClientId;
-                  const nextMsg = lastIndexInGroup < group.messages.length - 1 ? group.messages[lastIndexInGroup + 1] : null;
+                  const nextMsg = lastIndexInGroup < group.items.length - 1 ? group.items[lastIndexInGroup + 1].msg : null;
                   const showUsername = !isMe && (!prevMsg || prevMsg.user_id !== msg.user_id);
                   const showAvatar = !nextMsg || nextMsg.user_id !== msg.user_id;
-                  const shownName = displayUsername(msg.username);
-                  const initial = shownName.charAt(0).toUpperCase() || "?";
-
-                  // Détection : message qui me mentionne ou qui répond à un de mes messages
-                  const myNameNorm = (myDisplayName || "").replace(/^@/, "").trim().toLowerCase();
-                  const isReplyToMe = !isMe && !!myNameNorm && !!msg.reply_to_username
-                    && msg.reply_to_username.replace(/^@/, "").trim().toLowerCase() === myNameNorm;
-                  let isMentionToMe = false;
-                  if (!isMe && myNameNorm && msg.message_type === "text" && msg.content) {
-                    const esc = myNameNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                    isMentionToMe = new RegExp(`(^|[^a-z0-9_])@${esc}([^a-z0-9_]|$)`, "i").test(msg.content);
-                  }
-                  const highlightMe = isReplyToMe || isMentionToMe;
 
                   const Avatar = (
                     <div className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 self-end mb-0.5">
@@ -1361,7 +1412,7 @@ const GroupChatPage = () => {
                   const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
 
                   return (
-                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 transition-shadow rounded-2xl [content-visibility:auto] [contain-intrinsic-size:auto_64px] [contain:layout_paint_style] ${isMe ? "justify-end" : "justify-start"}`}>
+                    <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 rounded-2xl [contain:layout_paint_style] ${isMe ? "justify-end" : "justify-start"}`}>
                       {!isMe && Avatar}
                       <div
                         className={`box-border min-w-0 max-w-[78%] sm:max-w-[70%] overflow-hidden relative select-none ${
@@ -1417,8 +1468,8 @@ const GroupChatPage = () => {
                                       setLightboxIndex(idx);
                                       setLightboxUrl(it.url);
                                     }}
-                                      className="relative aspect-square overflow-hidden rounded-md bg-card/60">
-                                      <img src={it.url} alt="" loading="lazy" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
+                                    className="relative aspect-square overflow-hidden rounded-md bg-card/60">
+                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
                                       {it.uploading && (
                                         <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
                                           <Loader2 size={22} className="animate-spin text-primary" />
@@ -1433,7 +1484,7 @@ const GroupChatPage = () => {
                             return (
                               <div className="relative inline-block">
                                 <img src={mediaSafe} alt="Image partagée"
-                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" referrerPolicy="no-referrer"
+                                  className={`rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                   onClick={() => !msg.uploading && setLightboxUrl(mediaSafe)} />
                                 {msg.uploading && (
@@ -1447,7 +1498,7 @@ const GroupChatPage = () => {
                           if (msg.message_type === "sticker") {
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">Sticker invalide</p>;
                             return (
-                              <img src={mediaSafe} alt="Sticker" loading="lazy" referrerPolicy="no-referrer"
+                              <img src={mediaSafe} alt="Sticker" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="max-w-[180px] max-h-[180px] object-contain drop-shadow-lg"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
                             );
@@ -1455,7 +1506,7 @@ const GroupChatPage = () => {
                           if (msg.message_type === "gif") {
                             if (!mediaSafe) return <p className="text-xs text-muted-foreground italic">GIF invalide</p>;
                             return (
-                              <img src={mediaSafe} alt="GIF" loading="lazy" referrerPolicy="no-referrer"
+                              <img src={mediaSafe} alt="GIF" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                 className="rounded-lg max-w-[220px] max-h-[220px] object-contain cursor-pointer"
                                 onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }}
                                 onClick={() => setLightboxUrl(mediaSafe)} />
