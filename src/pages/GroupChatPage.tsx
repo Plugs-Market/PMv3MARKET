@@ -208,6 +208,8 @@ const GroupChatPage = () => {
 
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [initialHydrating, setInitialHydrating] = useState(false);
+  const [visibleMessageCount, setVisibleMessageCount] = useState(INITIAL_VISIBLE_MESSAGES);
   const [bannedTargets, setBannedTargets] = useState<Set<string>>(new Set());
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -224,6 +226,7 @@ const GroupChatPage = () => {
   const pendingFreshMessagesRef = useRef<ChatMessage[]>([]);
   const lastTouchYRef = useRef<number | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
+  const hydrateTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
