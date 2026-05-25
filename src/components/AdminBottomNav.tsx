@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, Package, LucideIcon } from "lucide-react";
 
 export type AdminTab = "dashboard" | "users" | "shop" | "products" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers";
 
