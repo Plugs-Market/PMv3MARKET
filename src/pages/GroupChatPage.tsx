@@ -227,6 +227,7 @@ const GroupChatPage = () => {
   const lastTouchYRef = useRef<number | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const hydrateTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [showScrollDown, setShowScrollDown] = useState(false);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
