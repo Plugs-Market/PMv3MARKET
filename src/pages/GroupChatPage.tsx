@@ -623,11 +623,17 @@ const GroupChatPage = () => {
     if (!root) return;
     scrollViewportRef.current = root;
     const onScroll = () => {
+      if (Date.now() - lastAutoScrollAtRef.current > 250 && !isNearBottom()) {
+        manualScrollLockRef.current = true;
+        cancelBottomScroll();
+      } else if (isNearBottom()) {
+        manualScrollLockRef.current = false;
+      }
       if (root.scrollTop < 80) loadOlderMessages();
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [loadOlderMessages, getViewport]);
+  }, [loadOlderMessages, getViewport, isNearBottom, cancelBottomScroll]);
 
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
@@ -637,7 +643,7 @@ const GroupChatPage = () => {
     if (!fresh.length) return;
     const filtered = fresh.filter((m) => !deletedIdsRef.current.has(m.id));
     if (!filtered.length) return;
-    const shouldStickToBottom = forceScroll || isNearBottom();
+    const shouldStickToBottom = forceScroll || (!manualScrollLockRef.current && isNearBottom());
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]));
       let changed = false;
@@ -648,7 +654,7 @@ const GroupChatPage = () => {
       if (!changed) return prev;
       const merged = Array.from(byId.values()).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       markMessagesAsSeen(merged);
-      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 900));
+      if (shouldStickToBottom) requestAnimationFrame(() => scrollToBottom(true, 300));
       return merged;
     });
   }, [isNearBottom, scrollToBottom]);
