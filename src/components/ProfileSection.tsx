@@ -122,6 +122,15 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
             {appUser.grade || "membre"}
           </span>
         </div>
+        {isAdmin && (
+          <button
+            onClick={onOpenAdmin}
+            aria-label="Panel Admin"
+            className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
+          >
+            <Shield size={20} />
+          </button>
+        )}
       </div>
       <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
         <Euro className="text-green-400" size={22} />
@@ -137,15 +146,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
       <TelegramLinkWidget />
       <div className="space-y-2">
-        {isAdmin && (
-          <button
-            onClick={onOpenAdmin}
-            className="w-full flex items-center gap-4 p-4 rounded-xl bg-primary/10 card-neon-border hover:neon-glow transition-shadow text-left border-primary/30"
-          >
-            <Shield className="text-primary" size={20} />
-            <span className="text-primary font-semibold">Panel Admin</span>
-          </button>
-        )}
         <button
             onClick={() => openPanel(() => setShowOrders(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
