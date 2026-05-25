@@ -74,7 +74,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   }
 
   if (activeSection === "payments") {
-    return <AdminPaymentMethods onBack={goBackToHome} />;
+    return <AdminPaymentMethods onBack={goBackToHome} onNavigate={onNavigate} />;
   }
 
   if (activeSection === "stocks") {
