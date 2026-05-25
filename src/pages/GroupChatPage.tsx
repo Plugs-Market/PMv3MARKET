@@ -1318,7 +1318,17 @@ const GroupChatPage = () => {
       <div
         ref={scrollViewportRef}
         onWheel={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
-        onTouchMove={() => { if (!isNearBottom()) { manualScrollLockRef.current = true; cancelBottomScroll(); } }}
+        onTouchStart={(e) => { lastTouchYRef.current = e.touches[0]?.clientY ?? null; }}
+        onTouchMove={(e) => {
+          const y = e.touches[0]?.clientY ?? null;
+          const prev = lastTouchYRef.current;
+          lastTouchYRef.current = y;
+          if (prev != null && y != null && y > prev && !isNearBottom()) {
+            manualScrollLockRef.current = true;
+            cancelBottomScroll();
+          }
+        }}
+        onTouchEnd={() => { lastTouchYRef.current = null; }}
         className="flex-1 min-h-0 w-full max-w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 [overflow-anchor:none] [transform:translate3d(0,0,0)] [-webkit-overflow-scrolling:touch]"
       >
         <div className="mx-auto w-full max-w-2xl min-w-0 overflow-x-hidden py-4 space-y-1">
