@@ -75,10 +75,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     return <AdminPaymentMethods onBack={goBackToHome} onNavigate={onNavigate} />;
   }
 
-  if (activeSection === "stocks") {
-    return <AdminStocks onBack={goBackToHome} />;
-  }
-
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-28 max-w-2xl mx-auto`}>
       {!isChildFullScreen && (
@@ -88,8 +84,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
           </Button>
           <Store className="text-primary" size={24} />
           <h2 className="font-display text-xl font-bold neon-text">
-            {activeSection === "categories" && "Menus"}
-            {activeSection === "products" && "Produits"}
             {activeSection === "orders" && "Commandes"}
             {activeSection === "tickets" && "Tickets"}
             {activeSection === "shipping" && "Shipping"}
@@ -101,20 +95,6 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
       {loading && activeSection !== "orders" ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
-      ) : activeSection === "categories" ? (
-        <CategoriesSection
-          categories={categories}
-          onAdd={async (name) => { if (await callAdmin("add_category", { name })) { toast.success("Menu ajouté"); refetch(); } }}
-          onRename={async (id, name) => { if (await callAdmin("rename_category", { id, name })) { toast.success("Menu renommé"); refetch(); } }}
-          onDelete={async (id) => { if (await callAdmin("delete_category", { id })) { toast.success("Menu supprimé"); refetch(); } }}
-          onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
-          onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
-          onReorderCats={async (ids) => { await callAdmin("reorder_categories", { category_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
-          onReorderSubs={async (ids) => { await callAdmin("reorder_subcategories", { subcategory_ids: ids }); toast.success("Ordre mis à jour"); refetch(); }}
-          onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
-        />
-      ) : activeSection === "products" ? (
-        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} />
       ) : activeSection === "reviews" ? (
         <AdminReviews />
       ) : activeSection === "tickets" ? (
