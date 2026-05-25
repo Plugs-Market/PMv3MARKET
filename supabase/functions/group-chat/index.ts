@@ -1213,3 +1213,4 @@ Deno.serve(async (req) => {
     return json({ success: false, error: "Action inconnue" }, 400, cors);
   } catch { return json({ success: false, error: "Erreur interne" }, 500, cors); }
 });
+
