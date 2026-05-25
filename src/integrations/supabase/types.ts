@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_widget_orders: {
+        Row: {
+          key: string
+          ordered_ids: string[]
+          updated_at: string
+        }
+        Insert: {
+          key: string
+          ordered_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          key?: string
+          ordered_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       app_users: {
         Row: {
           avatar_url: string | null
