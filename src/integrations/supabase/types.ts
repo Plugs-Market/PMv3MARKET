@@ -583,6 +583,33 @@ export type Database = {
         }
         Relationships: []
       }
+      group_message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          encrypted_username: string
+          id: string
+          message_id: string
+          user_key: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          encrypted_username: string
+          id?: string
+          message_id: string
+          user_key: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          encrypted_username?: string
+          id?: string
+          message_id?: string
+          user_key?: string
+        }
+        Relationships: []
+      }
       group_messages: {
         Row: {
           created_at: string
