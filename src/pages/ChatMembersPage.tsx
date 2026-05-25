@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle } from "lucide-react";
+import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,6 +24,14 @@ interface MediaItem {
   created_at: string;
 }
 
+interface AudioItem {
+  id: string;
+  url: string;
+  username: string;
+  message_type: string;
+  created_at: string;
+}
+
 const formatRelative = (iso: string) => {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
@@ -43,11 +51,12 @@ const ChatMembersPage = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
-  const [tab, setTab] = useState<"members" | "media">("members");
+  const [tab, setTab] = useState<"members" | "media" | "audio">("members");
 
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [membersError, setMembersError] = useState<string | null>(null);
+
 
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
@@ -55,6 +64,12 @@ const ChatMembersPage = () => {
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [preview, setPreview] = useState<MediaItem | null>(null);
   const [mediaMenu, setMediaMenu] = useState<{ item: MediaItem; x: number; y: number } | null>(null);
+
+  const [audio, setAudio] = useState<AudioItem[]>([]);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [audioLoaded, setAudioLoaded] = useState(false);
+
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFired = useRef(false);
 
@@ -137,6 +152,29 @@ const ChatMembersPage = () => {
     return () => { cancelled = true; };
   }, [tab, mediaLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
+  // Charge audios à la demande
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
+    if (tab !== "audio" || audioLoaded) return;
+    let cancelled = false;
+    setAudioLoading(true);
+    (async () => {
+      const base = await buildAuth();
+      try {
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_audio" } });
+        if (cancelled) return;
+        if (error || !data?.success) setAudioError(data?.error || "Erreur de chargement");
+        else setAudio(data.audio || []);
+      } catch {
+        if (!cancelled) setAudioError("Erreur réseau");
+      } finally {
+        if (!cancelled) { setAudioLoading(false); setAudioLoaded(true); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, audioLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
+
   // Lock body scroll when preview open
   useEffect(() => {
     if (!preview) return;
@@ -174,7 +212,9 @@ const ChatMembersPage = () => {
             <BarChart3 size={10} className="text-primary" />
             {tab === "members"
               ? (membersLoading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`)
-              : (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
+              : tab === "media"
+              ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
+              : (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
             }
           </p>
         </div>
@@ -182,7 +222,7 @@ const ChatMembersPage = () => {
 
       {/* Tabs */}
       <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
-        <div className="mx-auto w-full max-w-2xl grid grid-cols-2 gap-2">
+        <div className="mx-auto w-full max-w-2xl grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setTab("members")}
@@ -204,6 +244,17 @@ const ChatMembersPage = () => {
             }`}
           >
             <ImageIcon size={14} /> Médias
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("audio")}
+            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+              tab === "audio"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <Mic size={14} /> Audio
           </button>
         </div>
       </div>
@@ -262,7 +313,7 @@ const ChatMembersPage = () => {
                 })}
               </ul>
             )
-          ) : (
+          ) : tab === "media" ? (
             mediaLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
             ) : mediaError ? (
@@ -304,6 +355,44 @@ const ChatMembersPage = () => {
                   );
                 })}
               </div>
+            )
+          ) : (
+            audioLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : audioError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{audioError}</p>
+              </div>
+            ) : audio.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Mic size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun vocal</p>
+                <p className="text-sm mt-1">Aucun message vocal n'a encore été partagé.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {audio.map((a) => {
+                  const cleanName = (a.username || "")
+                    .replace(/^@/, "")
+                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                    .trim() || "Utilisateur Telegram";
+                  return (
+                    <li key={a.id} className="p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                      <div className="flex items-center justify-between mb-2 gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 border border-primary/30">
+                            <Mic size={14} className="text-primary" />
+                          </div>
+                          <p className="text-sm font-semibold text-foreground truncate">{cleanName}</p>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground shrink-0">{formatRelative(a.created_at)}</p>
+                      </div>
+                      <audio src={a.url} controls preload="none" className="w-full h-9" />
+                    </li>
+                  );
+                })}
+              </ul>
             )
           )}
         </div>
