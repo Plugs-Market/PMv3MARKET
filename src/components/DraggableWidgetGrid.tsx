@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, GripVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface WidgetItem {
