@@ -313,7 +313,7 @@ const ChatMembersPage = () => {
                 })}
               </ul>
             )
-          ) : (
+          ) : tab === "media" ? (
             mediaLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
             ) : mediaError ? (
