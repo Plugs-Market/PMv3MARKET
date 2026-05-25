@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
+import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ const CartPage = () => {
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
+  const { categories } = useShopData();
   const [checkingOut, setCheckingOut] = useState(false);
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
   const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
@@ -97,18 +99,10 @@ const CartPage = () => {
     const username = usernameMatch ? usernameMatch[1] : null;
     const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
 
-    // Récupère les noms de catégories pour formatter le message
-    const allCatIds = Array.from(new Set(items.flatMap((it) => it.category_ids || [])));
-    let catNames: Record<string, string> = {};
-    if (allCatIds.length > 0) {
-      const { data: cats } = await supabase
-        .from("categories")
-        .select("id, name")
-        .in("id", allCatIds);
-      (cats || []).forEach((c: any) => {
-        catNames[c.id] = c.name;
-      });
-    }
+    const catNames = categories.reduce<Record<string, string>>((acc, category) => {
+      acc[category.id] = category.name;
+      return acc;
+    }, {});
 
     const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
 
