@@ -26,11 +26,9 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     return items.map((i) => i.id);
   });
 
-  const [dragMode, setDragMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchStartPos = useRef<{ x: number; y: number } | null>(null);
+  const touchCurrentItem = useRef<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Charger l'ordre depuis la BDD (persiste à travers les remix)
