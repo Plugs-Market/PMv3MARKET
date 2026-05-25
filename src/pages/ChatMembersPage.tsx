@@ -222,7 +222,7 @@ const ChatMembersPage = () => {
 
       {/* Tabs */}
       <div className="px-4 pt-3 pb-2 bg-card/40 border-b border-border/40">
-        <div className="mx-auto w-full max-w-2xl grid grid-cols-2 gap-2">
+        <div className="mx-auto w-full max-w-2xl grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setTab("members")}
@@ -244,6 +244,17 @@ const ChatMembersPage = () => {
             }`}
           >
             <ImageIcon size={14} /> Médias
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("audio")}
+            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition ${
+              tab === "audio"
+                ? "bg-primary/20 text-primary border border-primary/40"
+                : "bg-card/60 text-muted-foreground border border-border/40 hover:text-foreground"
+            }`}
+          >
+            <Mic size={14} /> Audio
           </button>
         </div>
       </div>
