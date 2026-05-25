@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -322,6 +322,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => goToSection("social") },
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
+    { id: "stickers", label: "Stickers & Emojis", description: "Packs stickers et emojis personnalisés", icon: Sticker, onClick: () => onNavigate?.("stickers") },
   ];
 
   if (activeSection === "home") {
