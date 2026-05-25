@@ -907,7 +907,7 @@ const GroupChatPage = () => {
     setMessages((prev) => [...prev, ...optimistic]);
     const previewsToRevoke = filesToUpload.map((p) => p.preview);
     setImageFiles([]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const fnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
     const authBody: Record<string, string> = {};
@@ -1026,7 +1026,7 @@ const GroupChatPage = () => {
       avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     try {
       const formData = new FormData();
@@ -1065,7 +1065,7 @@ const GroupChatPage = () => {
     const currentReply = replyTo;
     setReplyTo(null);
     setPickerOpen(false);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const { data } = await supabase.functions.invoke("group-chat", {
       body: { action: "send_media", ...authPayload(), media_type: mediaType, url, reply_to_id: currentReply?.id || undefined },
@@ -1099,7 +1099,7 @@ const GroupChatPage = () => {
       avatar_url: myAvatarUrl,
     };
     setMessages((prev) => [...prev, optimistic]);
-    scrollToBottom();
+    scrollToBottom(true, 700, true);
 
     const currentReply = replyTo;
     setReplyTo(null);
