@@ -81,6 +81,31 @@ const ChatMembersPage = () => {
   const [chatToggling, setChatToggling] = useState(false);
   const [reopenDraft, setReopenDraft] = useState("");
   const [reopenSaving, setReopenSaving] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<"all" | "period">("period");
+  const [deleteDays, setDeleteDays] = useState("7");
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteMessages = useCallback(async () => {
+    const confirmText = deleteMode === "all"
+      ? "Supprimer TOUS les messages du tchat ?"
+      : `Supprimer les messages de plus de ${deleteDays} jours ?`;
+    if (!confirm(confirmText)) return;
+    setDeleting(true);
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("group-chat", {
+        body: {
+          action: "bulk_delete_messages",
+          session_token: sessionToken,
+          mode: deleteMode,
+          days: deleteMode === "period" ? parseInt(deleteDays) : undefined,
+        },
+      });
+      if (data?.success) toast.success(`${data.deleted_count || 0} messages supprimés`);
+      else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setDeleting(false); }
+  }, [deleteMode, deleteDays]);
 
   const toDatetimeLocal = (iso: string) => {
     const d = new Date(iso);
