@@ -785,16 +785,21 @@ const GroupChatPage = () => {
     };
   }, [loadOlderMessages, getViewport, cancelBottomScroll, mergeFreshMessages, initialHydrating]);
 
+  // Compteur de polls pour alterner entre fetch incrémental (since) et fetch complet
+  // (refresh des réactions sur les messages récents).
+  const pollTickRef = useRef(0);
   const fetchLatestMessages = useCallback(async ({ forceScroll = false }: { forceScroll?: boolean } = {}) => {
     if (document.visibilityState === "visible" && manualScrollLockRef.current && !forceScroll) return;
     const auth = authPayload();
     if (!auth.session_token && !auth.tg_init_data) return;
-    // Polling incrémental : on ne demande que les messages plus récents que le dernier connu.
-    // Si on n'a rien encore, on demande les derniers POLL_LIMIT messages.
     const current = messagesRef.current;
     const lastCreatedAt = current.length ? current[current.length - 1].created_at : null;
+    // Tous les 5 polls (~5s) ou si on force le scroll : fetch complet pour rafraîchir les réactions.
+    // Sinon : fetch incrémental ultra léger via `since`.
+    pollTickRef.current = (pollTickRef.current + 1) % 5;
+    const useIncremental = !!lastCreatedAt && !forceScroll && pollTickRef.current !== 0;
     const body: Record<string, unknown> = { action: "get_messages", ...auth, limit: POLL_LIMIT };
-    if (lastCreatedAt) body.since = lastCreatedAt;
+    if (useIncremental) body.since = lastCreatedAt;
     const { data } = await supabase.functions.invoke("group-chat", { body });
     if (data?.success) {
       setUserBanned(false);
