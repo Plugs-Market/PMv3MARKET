@@ -356,6 +356,44 @@ const ChatMembersPage = () => {
                 })}
               </div>
             )
+          ) : (
+            audioLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={32} /></div>
+            ) : audioError ? (
+              <div className="text-center py-20 text-destructive">
+                <Shield size={48} className="mx-auto mb-4 opacity-60" />
+                <p>{audioError}</p>
+              </div>
+            ) : audio.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground">
+                <Mic size={48} className="mx-auto mb-4 text-primary/40" />
+                <p className="font-display text-lg">Aucun vocal</p>
+                <p className="text-sm mt-1">Aucun message vocal n'a encore été partagé.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {audio.map((a) => {
+                  const cleanName = (a.username || "")
+                    .replace(/^@/, "")
+                    .replace(/^tg\d+$/i, "Utilisateur Telegram")
+                    .trim() || "Utilisateur Telegram";
+                  return (
+                    <li key={a.id} className="p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                      <div className="flex items-center justify-between mb-2 gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 border border-primary/30">
+                            <Mic size={14} className="text-primary" />
+                          </div>
+                          <p className="text-sm font-semibold text-foreground truncate">{cleanName}</p>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground shrink-0">{formatRelative(a.created_at)}</p>
+                      </div>
+                      <audio src={a.url} controls preload="none" className="w-full h-9" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )
           )}
         </div>
       </div>
