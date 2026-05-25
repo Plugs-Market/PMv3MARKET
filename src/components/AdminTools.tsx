@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, Wallet, BarChart3, Puzzle, Database, ScrollText } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Puzzle, Database, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -9,9 +9,6 @@ interface AdminToolsProps {
 const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
   const widgets: WidgetItem[] = [
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
-    { id: "wallet", label: "Wallet Bitcoin", description: "Gérer le portefeuille BTC", icon: Wallet, onClick: () => onNavigate?.("wallet") },
-    { id: "ltcwallet", label: "Wallet Litecoin", description: "Gérer le portefeuille LTC", icon: Wallet, onClick: () => onNavigate?.("ltcwallet") },
-    { id: "ethwallet", label: "Wallet Ethereum", description: "Gérer le portefeuille ETH", icon: Wallet, onClick: () => onNavigate?.("ethwallet") },
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "plugins", label: "Plugins & API", description: "Webhooks, clés API & intégrations", icon: Puzzle, onClick: () => onNavigate?.("plugins") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
