@@ -30,6 +30,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.77.1",
+    date: "2026-05-25",
+    title: "UX Profil & filtres d'accueil",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🏠 FILTRES DE LA PAGE D'ACCUEIL ━━━━━━━━━━",
+      "🔖 Les choix de menu et de sous-catégorie sont désormais mémorisés automatiquement, même après avoir consulté un produit et être revenu en arrière",
+      "🔖 Fonctionne pour tous les visiteurs, connectés ou non, via une sauvegarde locale transparente",
+      "🏠 Sélectionner un menu dans le filtre affiche directement la liste complète des produits au lieu d'une page de sélection intermédiaire",
+
+      "━━━━━━━━━━ 👤 PAGE MON PROFIL ━━━━━━━━━━",
+      "🛡️ Le bouton d'accès au Panel Admin est désormais une icône ronde discrète placée à droite du nom d'utilisateur (visible uniquement par les admins)",
+      "⚙️ Le bouton Paramètres devient une icône ronde à côté du bouton Admin, accessible à tous les utilisateurs connectés",
+      "🚪 Le bouton Déconnexion est remonté à côté du titre 'Mon Profil' en haut de page, sous forme de lien texte rouge avec icône",
+    ],
+    files: {
+      modified: [
+        "src/pages/Index.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.77.0",
     date: "2026-05-25",
     title: "Paramètres du tchat depuis les stats & bannissement global",
