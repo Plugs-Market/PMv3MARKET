@@ -1649,6 +1649,58 @@ const GroupChatPage = () => {
                         <p className={`text-[10px] mt-1 ${isMedia ? "px-1 text-muted-foreground" : "text-right"} ${!isMedia && isMe ? "text-primary-foreground/60" : !isMedia ? "text-muted-foreground" : ""}`}>
                           {formatTime(msg.created_at)}
                         </p>
+                        {msg.reactions && msg.reactions.length > 0 && (
+                          <div className={`flex flex-wrap gap-1 mt-1 ${isMedia ? "px-1" : ""}`}>
+                            {msg.reactions.map((r) => (
+                              <button
+                                key={r.emoji}
+                                type="button"
+                                onTouchStart={(e) => {
+                                  e.stopPropagation();
+                                  if (reactionLongPressTimer.current) clearTimeout(reactionLongPressTimer.current);
+                                  reactionLongPressTimer.current = setTimeout(() => {
+                                    setReactionListFor({ msgId: msg.id, emoji: r.emoji });
+                                    reactionLongPressTimer.current = null;
+                                  }, 450);
+                                }}
+                                onTouchEnd={(e) => {
+                                  e.stopPropagation();
+                                  if (reactionLongPressTimer.current) {
+                                    clearTimeout(reactionLongPressTimer.current);
+                                    reactionLongPressTimer.current = null;
+                                    if (canChat) toggleReaction(msg.id, r.emoji);
+                                  }
+                                }}
+                                onTouchCancel={() => {
+                                  if (reactionLongPressTimer.current) {
+                                    clearTimeout(reactionLongPressTimer.current);
+                                    reactionLongPressTimer.current = null;
+                                  }
+                                }}
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setReactionListFor({ msgId: msg.id, emoji: r.emoji });
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (canChat) toggleReaction(msg.id, r.emoji);
+                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
+                                  r.mine
+                                    ? "bg-primary/25 border-primary/70 text-foreground"
+                                    : isMe
+                                      ? "bg-white/15 border-white/20 text-primary-foreground"
+                                      : "bg-background/50 border-border/50 text-foreground"
+                                }`}
+                                aria-label={`Réaction ${r.emoji}, ${r.count}`}
+                              >
+                                <span className="leading-none">{r.emoji}</span>
+                                <span className="font-semibold leading-none">{r.count}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       {isMe && Avatar}
                     </div>
