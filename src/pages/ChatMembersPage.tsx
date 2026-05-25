@@ -213,6 +213,29 @@ const ChatMembersPage = () => {
     return () => { cancelled = true; };
   }, [tab, audioLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
 
+  // Charge liens à la demande
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    if (!user && !(isTelegram && tgUser)) return;
+    if (tab !== "links" || linksLoaded) return;
+    let cancelled = false;
+    setLinksLoading(true);
+    (async () => {
+      const base = await buildAuth();
+      try {
+        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_links" } });
+        if (cancelled) return;
+        if (error || !data?.success) setLinksError(data?.error || "Erreur de chargement");
+        else setLinks(data.links || []);
+      } catch {
+        if (!cancelled) setLinksError("Erreur réseau");
+      } finally {
+        if (!cancelled) { setLinksLoading(false); setLinksLoaded(true); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, linksLoaded, buildAuth, authLoading, tgLoading, user, isTelegram, tgUser]);
+
   // Lock body scroll when preview open
   useEffect(() => {
     if (!preview) return;
