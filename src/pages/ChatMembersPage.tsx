@@ -4,6 +4,7 @@ import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useTelegram } from "@/hooks/useTelegram";
 import { getTelegramInitData, loadTelegramScript } from "@/lib/telegram";
 import ImageLightbox from "@/components/ImageLightbox";
 
@@ -40,7 +41,8 @@ const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u);
 
 const ChatMembersPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
   const [tab, setTab] = useState<"members" | "media">("members");
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -137,6 +139,23 @@ const ChatMembersPage = () => {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [preview]);
+
+  // Redirect non-authenticated / non-Telegram users
+  useEffect(() => {
+    if (authLoading || tgLoading) return;
+    const canAccess = !!user || (isTelegram && !!tgUser);
+    if (!canAccess) {
+      navigate("/chat", { replace: true });
+    }
+  }, [authLoading, tgLoading, user, isTelegram, tgUser, navigate]);
+
+  if (authLoading || tgLoading) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background z-50">
+        <Loader2 className="animate-spin text-primary" size={32} />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
