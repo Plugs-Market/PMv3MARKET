@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, GripVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface WidgetItem {
@@ -26,11 +26,9 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     return items.map((i) => i.id);
   });
 
-  const [dragMode, setDragMode] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchStartPos = useRef<{ x: number; y: number } | null>(null);
+  const touchCurrentItem = useRef<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Charger l'ordre depuis la BDD (persiste à travers les remix)
@@ -102,107 +100,98 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     [orderedIds, saveOrder]
   );
 
-  // --- Long press detection ---
-  const clearLongPress = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
+  // --- Drag (mouse HTML5) ---
+  const handleDragStart = (index: number) => setDragIndex(index);
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    setOverIndex(index);
+  };
+  const handleDrop = (index: number) => {
+    if (dragIndex !== null && dragIndex !== index) reorder(dragIndex, index);
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setOverIndex(null);
   };
 
-  const handlePointerDown = (index: number, clientX: number, clientY: number) => {
-    touchStartPos.current = { x: clientX, y: clientY };
-    clearLongPress();
-    longPressTimer.current = setTimeout(() => {
-      setDragMode(true);
-      setDragIndex(index);
-      // Haptic feedback if available
-      if (navigator.vibrate) navigator.vibrate(30);
-    }, LONG_PRESS_MS);
+  // --- Touch handlers (mobile) ---
+  const handleTouchStart = (index: number) => {
+    touchCurrentItem.current = index;
+    setDragIndex(index);
   };
-
-  const handlePointerMove = (clientX: number, clientY: number) => {
-    // Cancel long press if finger moved too much
-    if (touchStartPos.current && !dragMode) {
-      const dx = Math.abs(clientX - touchStartPos.current.x);
-      const dy = Math.abs(clientY - touchStartPos.current.y);
-      if (dx > 10 || dy > 10) clearLongPress();
-    }
-
-    if (!dragMode || dragIndex === null || !gridRef.current) return;
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchCurrentItem.current === null || !gridRef.current) return;
+    const touch = e.touches[0];
     const els = gridRef.current.querySelectorAll("[data-widget-idx]");
     for (let i = 0; i < els.length; i++) {
       const rect = els[i].getBoundingClientRect();
-      if (
-        clientX >= rect.left &&
-        clientX <= rect.right &&
-        clientY >= rect.top &&
-        clientY <= rect.bottom
-      ) {
+      if (touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
         setOverIndex(i);
         break;
       }
     }
   };
-
-  const handlePointerUp = () => {
-    clearLongPress();
-    if (dragMode && dragIndex !== null && overIndex !== null) {
-      reorder(dragIndex, overIndex);
+  const handleTouchEnd = () => {
+    if (
+      touchCurrentItem.current !== null &&
+      overIndex !== null &&
+      touchCurrentItem.current !== overIndex
+    ) {
+      reorder(touchCurrentItem.current, overIndex);
     }
-    setDragMode(false);
+    touchCurrentItem.current = null;
     setDragIndex(null);
     setOverIndex(null);
-    touchStartPos.current = null;
   };
 
   return (
-    <div
-      ref={gridRef}
-      className="flex flex-col gap-2"
-      onMouseLeave={handlePointerUp}
-    >
+    <div ref={gridRef} className="flex flex-col gap-2">
       {orderedItems.map((item, idx) => {
         const Icon = item.icon;
         const isDragging = dragIndex === idx;
         const isOver = overIndex === idx && dragIndex !== idx;
 
         return (
-          <button
+          <div
             key={item.id}
             data-widget-idx={idx}
-            onClick={() => {
-              if (!dragMode) item.onClick();
-            }}
-            onMouseDown={(e) => handlePointerDown(idx, e.clientX, e.clientY)}
-            onMouseMove={(e) => handlePointerMove(e.clientX, e.clientY)}
-            onMouseUp={handlePointerUp}
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              handlePointerDown(idx, t.clientX, t.clientY);
-            }}
-            onTouchMove={(e) => {
-              e.preventDefault();
-              const t = e.touches[0];
-              handlePointerMove(t.clientX, t.clientY);
-            }}
-            onTouchEnd={handlePointerUp}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl bg-card card-neon-border text-left transition-all duration-200 select-none ${
+            onDragOver={(e) => handleDragOver(e, idx)}
+            onDrop={() => handleDrop(idx)}
+            onDragEnd={handleDragEnd}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl bg-card card-neon-border transition-all duration-200 ${
               isDragging
-                ? "opacity-50 scale-95 ring-2 ring-primary"
+                ? "opacity-50 scale-95"
                 : isOver
-                ? "ring-2 ring-primary/50 scale-[1.02]"
-                : "hover:neon-glow"
-            } ${dragMode ? "cursor-grab" : ""}`}
+                ? "ring-2 ring-primary"
+                : ""
+            }`}
           >
-            <div className="w-9 h-9 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-              <Icon size={18} className="text-primary" />
+            <div
+              draggable
+              onDragStart={() => handleDragStart(idx)}
+              onTouchStart={() => handleTouchStart(idx)}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground"
+            >
+              <GripVertical size={18} />
             </div>
-            <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-sm font-semibold text-foreground truncate">{item.label}</span>
-              <span className="text-[11px] text-muted-foreground truncate">{item.description}</span>
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={item.onClick}
+              className="flex items-center gap-3 flex-1 min-w-0 text-left"
+            >
+              <div className="w-9 h-9 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                <Icon size={18} className="text-primary" />
+              </div>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="text-sm font-semibold text-foreground truncate">{item.label}</span>
+                <span className="text-[11px] text-muted-foreground truncate">{item.description}</span>
+              </div>
+            </button>
+          </div>
         );
       })}
     </div>
