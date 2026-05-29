@@ -38,7 +38,7 @@ const sections: FeatureSection[] = [
     subtitle: "Tout encaisser, tout dépenser, en crypto comme en PCS — sans friction.",
     icon: <CreditCard size={18} className="text-primary" />,
     features: [
-      { icon: <Wallet size={16} />, title: "Bitcoin (BTC)", description: "Facturation BTCPay Server, adresse dédiée par commande et confirmation on-chain automatique." },
+      { icon: <Wallet size={16} />, title: "Bitcoin (BTC)", description: "Wallet HD intégré, adresse dédiée par commande et confirmation on-chain automatique." },
       { icon: <Wallet size={16} />, title: "Litecoin (LTC)", description: "Paiements rapides et frais minimes via générateur de factures LTC intégré." },
       { icon: <Wallet size={16} />, title: "Ethereum (ETH)", description: "Support natif ETH avec vérification de transaction et conversion EUR en temps réel." },
       { icon: <CreditCard size={16} />, title: "Recharge par ticket PCS", description: "Créditez votre solde par tickets PCS pour payer ensuite sans crypto." },
