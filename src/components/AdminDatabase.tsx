@@ -33,8 +33,10 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
       const a = document.createElement("a");
       a.href = url;
       a.download = `backup_db_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setLastExport(data.exported_at);
       toast.success("Export base de données terminé !");
     } catch (e: any) {
