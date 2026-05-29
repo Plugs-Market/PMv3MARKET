@@ -33,7 +33,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.80.1",
     date: "2026-05-29",
     title: "Retrait complet de l'intégration BTCPay Server",
-    scope: "breaking",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🗑️ SUPPRESSIONS ━━━━━━━━━━",
       "🗑️ Suppression complète de l'intégration BTCPay Server — le wallet Bitcoin HD natif du panel admin devient l'unique solution de paiement BTC",
@@ -62,7 +62,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.80.0",
     date: "2026-05-29",
     title: "Outil admin Base de données — sécurité & rotation de clé",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ ✨ NOUVELLES FONCTIONNALITÉS ━━━━━━━━━━",
       "✨ Nouvel outil **Rotation de la clé de chiffrement** dans l'admin Base de données : rechiffre toutes les données sensibles (wallets BTC/ETH/LTC, adresses de livraison, messages du tchat) avec une nouvelle clé AES-256-GCM sans perte de données",
