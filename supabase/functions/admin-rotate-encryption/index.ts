@@ -7,7 +7,7 @@ const corsHeaders = {
 
 // Tables + colonnes contenant des données chiffrées AES-GCM (format "iv_b64:ct_b64")
 const ENCRYPTED_FIELDS: Array<{ table: string; columns: string[]; pk?: string }> = [
-  { table: "btcpay_config", columns: ["api_key_encrypted"], pk: "id" },
+  
   { table: "bitcoin_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
   { table: "ethereum_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
   { table: "litecoin_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
