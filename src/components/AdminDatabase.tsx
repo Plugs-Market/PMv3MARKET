@@ -80,8 +80,10 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
       const a = document.createElement("a");
       a.href = url;
       a.download = `backup_storage_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setLastStorageExport(data.exported_at);
       toast.success("Export storage terminé !");
     } catch (e: any) {
