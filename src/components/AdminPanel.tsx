@@ -20,6 +20,7 @@ import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
+import AdminAIAssistant from "@/components/AdminAIAssistant";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -55,6 +56,8 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "aiassistant" && <AdminAIAssistant onBack={() => navigateAdmin("tools")} />}
+
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
     </div>
