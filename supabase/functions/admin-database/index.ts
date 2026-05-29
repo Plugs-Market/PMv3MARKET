@@ -15,7 +15,7 @@ const EXPORTABLE_TABLES = [
   "plugin_webhooks","plugin_webhook_logs","rate_limits","social_links",
 ];
 
-const STORAGE_BUCKETS = ["product-images", "telegram-images", "site-banners", "ticket-attachments"];
+
 
 const importOrder = [
   "site_settings","categories","subcategories","farms","shipping_methods",
