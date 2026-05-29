@@ -206,7 +206,7 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
             <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-foreground mb-1">Rotation clé de chiffrement</h3>
               <p className="text-sm text-muted-foreground mb-2">
-                Rechiffre toutes les données sensibles (BTCPay, wallets, adresses livraison, tchat) avec une nouvelle clé AES-256-GCM.
+                Rechiffre toutes les données sensibles (wallets, adresses livraison, tchat) avec une nouvelle clé AES-256-GCM.
               </p>
               <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 mb-3 flex gap-2 text-xs text-amber-200">
                 <ShieldAlert size={14} className="shrink-0 mt-0.5" />
