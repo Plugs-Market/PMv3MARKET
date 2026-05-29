@@ -1,7 +1,13 @@
 import { useState, useRef } from "react";
-import { ArrowLeft, Database, Download, Upload, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Database, Download, Upload, Loader2, CheckCircle2, AlertTriangle, KeyRound, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -9,12 +15,52 @@ interface AdminDatabaseProps {
   onBack: () => void;
 }
 
+type RotateResult = {
+  totalRotated: number;
+  totalFailed: number;
+  results: Record<string, { total: number; rotated: number; failed: number; errors: string[] }>;
+  next_step?: string;
+};
+
 const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [lastExport, setLastExport] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<Record<string, { inserted: number; error?: string }> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [oldKey, setOldKey] = useState("");
+  const [newKey, setNewKey] = useState("");
+  const [newKeyConfirm, setNewKeyConfirm] = useState("");
+  const [rotating, setRotating] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [rotateResult, setRotateResult] = useState<RotateResult | null>(null);
+
+  const handleRotate = async () => {
+    setConfirmOpen(false);
+    setRotating(true);
+    setRotateResult(null);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-rotate-encryption", {
+        body: { action: "rotate", token, old_key: oldKey.trim(), new_key: newKey.trim() },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur rotation");
+      setRotateResult(data);
+      if (data.totalFailed > 0) {
+        toast.warning(`Rotation partielle : ${data.totalRotated} OK, ${data.totalFailed} échecs`);
+      } else {
+        toast.success(`Rotation terminée : ${data.totalRotated} champs rechiffrés`);
+      }
+      setOldKey(""); setNewKey(""); setNewKeyConfirm("");
+    } catch (e: any) {
+      toast.error(e.message || "Erreur lors de la rotation");
+    } finally {
+      setRotating(false);
+    }
+  };
+
+  const canRotate = oldKey.trim().length >= 16 && newKey.trim().length >= 16 && newKey === newKeyConfirm && oldKey !== newKey;
 
   const handleExport = async () => {
     setExporting(true);
