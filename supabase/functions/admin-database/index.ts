@@ -10,7 +10,7 @@ const EXPORTABLE_TABLES = [
   "product_subcategories","product_variants","shipping_methods","category_shipping_methods",
   "faq_items","app_users","orders","order_items","order_shipping_fields","cart_items",
   "coupons","coupon_uses","invoices","session_tokens","support_tickets","ticket_messages",
-  "product_reviews","bitcoin_wallet","btcpay_config","telegram_config","telegram_welcome",
+  "product_reviews","bitcoin_wallet","telegram_config","telegram_welcome",
   "telegram_groups","telegram_interactions","telegram_captcha","plugins","plugin_api_keys",
   "plugin_webhooks","plugin_webhook_logs","rate_limits","social_links",
 ];
