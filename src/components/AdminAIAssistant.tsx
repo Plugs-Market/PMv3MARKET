@@ -92,51 +92,21 @@ const AdminAIAssistant = ({ onBack }: { onBack: () => void }) => {
         }),
       });
 
-      if (!resp.ok || !resp.body) {
-        const j = await resp.json().catch(() => ({}));
+      const j = await resp.json().catch(() => ({} as any));
+      if (!resp.ok || !j.success) {
         toast.error(j.error || "Erreur IA");
         setMessages((prev) => prev.slice(0, -1));
-        setStreaming(false);
         return;
       }
+      if (j.conversation_id && !activeId) setActiveId(j.conversation_id);
 
-      const convId = resp.headers.get("X-Conversation-Id");
-      if (convId && !activeId) setActiveId(convId);
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      let assistant = "";
-      let done = false;
-
-      while (!done) {
-        const { value, done: d } = await reader.read();
-        if (d) break;
-        buf += decoder.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          let line = buf.slice(0, nl);
-          buf = buf.slice(nl + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (line.startsWith(":") || line.trim() === "") continue;
-          if (!line.startsWith("data: ")) continue;
-          const js = line.slice(6).trim();
-          if (js === "[DONE]") { done = true; break; }
-          try {
-            const p = JSON.parse(js);
-            const c = p.choices?.[0]?.delta?.content;
-            if (typeof c === "string") {
-              assistant += c;
-              setMessages((prev) => {
-                const copy = [...prev];
-                copy[copy.length - 1] = { role: "assistant", content: assistant };
-                return copy;
-              });
-            }
-          } catch { buf = line + "\n" + buf; break; }
-        }
-      }
+      setMessages((prev) => {
+        const copy = [...prev];
+        copy[copy.length - 1] = { role: "assistant", content: j.reply || "" };
+        return copy;
+      });
       loadConversations();
+
     } catch (e) {
       console.error(e);
       toast.error("Erreur de connexion");
