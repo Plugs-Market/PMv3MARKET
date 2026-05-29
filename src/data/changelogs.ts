@@ -30,6 +30,67 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.80.1",
+    date: "2026-05-29",
+    title: "Retrait complet de l'intégration BTCPay Server",
+    scope: "breaking",
+    changes: [
+      "━━━━━━━━━━ 🗑️ SUPPRESSIONS ━━━━━━━━━━",
+      "🗑️ Suppression complète de l'intégration BTCPay Server — le wallet Bitcoin HD natif du panel admin devient l'unique solution de paiement BTC",
+      "🗑️ Suppression de l'edge function `admin-btcpay` (gestion config, test connexion, déconnexion)",
+      "🗑️ Suppression de la table `btcpay_config` de la base de données (URL serveur, store ID, clé API chiffrée)",
+      "🗑️ Retrait de `btcpay_config` des listes d'export/import et de rotation de clé de chiffrement",
+
+      "━━━━━━━━━━ ✏️ MISES À JOUR ━━━━━━━━━━",
+      "✏️ Mise à jour de la page Fonctionnalités : description Bitcoin remplacée par « Wallet HD intégré, adresse dédiée par commande »",
+      "✏️ Description du panneau de rotation de clé nettoyée (mention BTCPay retirée)",
+    ],
+    files: {
+      modified: [
+        "src/pages/FeaturesPage.tsx",
+        "src/components/AdminDatabase.tsx",
+        "supabase/functions/admin-database/index.ts",
+        "supabase/functions/admin-rotate-encryption/index.ts",
+        "src/data/changelogs.ts",
+      ],
+      deleted: [
+        "supabase/functions/admin-btcpay/index.ts",
+      ],
+    },
+  },
+  {
+    version: "2.80.0",
+    date: "2026-05-29",
+    title: "Outil admin Base de données — sécurité & rotation de clé",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVELLES FONCTIONNALITÉS ━━━━━━━━━━",
+      "✨ Nouvel outil **Rotation de la clé de chiffrement** dans l'admin Base de données : rechiffre toutes les données sensibles (wallets BTC/ETH/LTC, adresses de livraison, messages du tchat) avec une nouvelle clé AES-256-GCM sans perte de données",
+      "✨ Flux sécurisé en 3 étapes : export de sauvegarde → rotation avec ancienne + nouvelle clé → mise à jour du secret `AES_ENCRYPTION_KEY`",
+      "✨ Rapport détaillé par table après rotation (champs rechiffrés, échecs, erreurs)",
+      "✨ Confirmation de la nouvelle clé (double saisie) et vérification que l'ancienne clé correspond au secret actuel",
+
+      "━━━━━━━━━━ 🔒 SÉCURITÉ ━━━━━━━━━━",
+      "🔒 Export base de données 100% en mémoire : aucun fichier n'est uploadé sur Storage, transmission TLS directe vers le navigateur, blob révoqué automatiquement après téléchargement",
+      "🔒 Edge function `admin-rotate-encryption` protégée par session admin (token SHA-256 + grade `Admin`)",
+      "🔒 Suppression des fonctions de backup Storage (fichiers media) — seules les données de la base sont sauvegardables désormais",
+
+      "━━━━━━━━━━ 🔧 CORRECTIONS ━━━━━━━━━━",
+      "🔧 Correction du téléchargement du fichier d'export : le lien est maintenant attaché au DOM avant le clic (fichier disponible côté navigateur)",
+      "🔧 Nettoyage post-téléchargement : `URL.revokeObjectURL` appelé après 1s pour libérer la mémoire",
+    ],
+    files: {
+      created: [
+        "supabase/functions/admin-rotate-encryption/index.ts",
+      ],
+      modified: [
+        "src/components/AdminDatabase.tsx",
+        "supabase/functions/admin-database/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.79.3",
     date: "2026-05-25",
     title: "Partage du panier vers Telegram amélioré",
