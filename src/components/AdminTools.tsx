@@ -7,15 +7,16 @@ interface AdminToolsProps {
   onBack: () => void;
   onNavigate?: (tab: string) => void;}
 
+const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
+  const widgets: WidgetItem[] = [
     { id: "aiassistant", label: "Assistant IA", description: "Discuter avec l'IA pour t'aider", icon: Sparkles, onClick: () => onNavigate?.("aiassistant") },
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "plugins", label: "Plugins & API", description: "Webhooks, clés API & intégrations", icon: Puzzle, onClick: () => onNavigate?.("plugins") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
     { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
-
-    { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
   ];
+
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
