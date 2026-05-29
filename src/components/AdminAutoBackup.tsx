@@ -109,7 +109,7 @@ const AdminAutoBackup = () => {
             <Cloud className="text-cyan-400" size={24} />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground mb-1">Sauvegarde automatique Google Drive</h3>
+            <h3 className="font-semibold text-foreground mb-1">Sauvegarde automatique</h3>
             <p className="text-sm text-muted-foreground">
               Exporte la base et l'upload dans ton Google Drive privé selon l'intervalle choisi.
             </p>
@@ -212,12 +212,6 @@ const AdminAutoBackup = () => {
                       {h.trigger === "auto" ? "Auto" : "Manuel"} · {formatSize(h.size_bytes)}
                     </span>
                   </div>
-                  {h.drive_view_link && (
-                    <a href={h.drive_view_link} target="_blank" rel="noreferrer"
-                       className="text-cyan-400 hover:underline inline-flex items-center gap-1 mt-1">
-                      Ouvrir dans Drive <ExternalLink size={10} />
-                    </a>
-                  )}
                   {h.error && <p className="text-destructive text-[10px] mt-1 truncate">{h.error}</p>}
                 </div>
               ))}
