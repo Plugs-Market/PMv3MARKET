@@ -114,18 +114,20 @@ Deno.serve(async (req) => {
     if (body?.force) force = true;
   } catch (_) {}
 
-  // Auth: cron utilise service_role en Bearer ; manual passe par admin-backup qui set le header
+  // Charger les settings
+  const { data: settings } = await supabase.from("backup_settings").select("*").limit(1).single();
+
+  // Auth: service_role Bearer (manual) ou x-cron-secret == settings.cron_secret (auto)
   const auth = req.headers.get("authorization") || "";
   const cronSecret = req.headers.get("x-cron-secret") || "";
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  if (auth !== `Bearer ${svc}` && cronSecret !== svc) {
+  const okAuth = auth === `Bearer ${svc}` || (settings && cronSecret && cronSecret === settings.cron_secret);
+  if (!okAuth) {
     return new Response(JSON.stringify({ success: false, error: "unauthorized" }), {
       status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
-  // Charger les settings
-  const { data: settings } = await supabase.from("backup_settings").select("*").limit(1).single();
   if (!settings) {
     return new Response(JSON.stringify({ success: false, error: "no settings" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
