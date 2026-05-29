@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, token, data, storage } = await req.json();
+    const { action, token, data } = await req.json();
 
     const admin = await verifyAdmin(supabase, token);
     if (!admin) {
@@ -114,17 +114,6 @@ Deno.serve(async (req) => {
         break;
       case "import":
         result = await handleImportDB(supabase, data);
-        if (result.status) {
-          return new Response(JSON.stringify(result), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" }, status: result.status,
-          });
-        }
-        break;
-      case "export_storage":
-        result = await handleExportStorage(supabase);
-        break;
-      case "import_storage":
-        result = await handleImportStorage(supabase, storage);
         if (result.status) {
           return new Response(JSON.stringify(result), {
             headers: { ...corsHeaders, "Content-Type": "application/json" }, status: result.status,
