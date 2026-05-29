@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
           Authorization: `Bearer ${Deno.env.get("LOVABLE_API_KEY")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ model: MODEL, messages, stream: true }),
+        body: JSON.stringify({ model: MODEL, messages }),
       });
 
       if (!aiResp.ok) {
@@ -168,66 +168,23 @@ Deno.serve(async (req) => {
         return json({ error: "Erreur IA" }, 500);
       }
 
-      // Stream + capture assistant content to save at end
-      const reader = aiResp.body!.getReader();
-      const decoder = new TextDecoder();
-      const encoder = new TextEncoder();
-      let assistantText = "";
-      let textBuffer = "";
+      const ai = await aiResp.json();
+      const assistantText: string = ai.choices?.[0]?.message?.content ?? "";
 
-      const stream = new ReadableStream({
-        async start(controller) {
-          // First, send the conversation id as a sentinel comment line
-          controller.enqueue(encoder.encode(`: conversation_id=${convId}\n\n`));
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              const chunk = decoder.decode(value, { stream: true });
-              textBuffer += chunk;
+      if (assistantText.trim()) {
+        await supabase.from("ai_messages").insert({
+          conversation_id: convId, role: "assistant", content: assistantText,
+        });
+        await supabase.from("ai_conversations")
+          .update({ updated_at: new Date().toISOString() }).eq("id", convId);
+      }
 
-              // forward raw to client
-              controller.enqueue(encoder.encode(chunk));
-
-              // parse to accumulate assistant content
-              let nl: number;
-              while ((nl = textBuffer.indexOf("\n")) !== -1) {
-                let line = textBuffer.slice(0, nl);
-                textBuffer = textBuffer.slice(nl + 1);
-                if (line.endsWith("\r")) line = line.slice(0, -1);
-                if (!line.startsWith("data: ")) continue;
-                const js = line.slice(6).trim();
-                if (js === "[DONE]") continue;
-                try {
-                  const p = JSON.parse(js);
-                  const c = p.choices?.[0]?.delta?.content;
-                  if (typeof c === "string") assistantText += c;
-                } catch { /* partial */ }
-              }
-            }
-          } catch (e) {
-            console.error("Stream error", e);
-          } finally {
-            controller.close();
-            // Save assistant message
-            if (assistantText.trim()) {
-              await supabase.from("ai_messages").insert({
-                conversation_id: convId, role: "assistant", content: assistantText,
-              });
-              await supabase.from("ai_conversations")
-                .update({ updated_at: new Date().toISOString() }).eq("id", convId);
-            }
-          }
-        },
+      return json({
+        success: true,
+        conversation_id: convId,
+        reply: assistantText,
       });
 
-      return new Response(stream, {
-        headers: {
-          ...corsHeaders,
-          "Content-Type": "text/event-stream",
-          "X-Conversation-Id": convId,
-        },
-      });
     }
 
     return json({ error: "Action inconnue" }, 400);
