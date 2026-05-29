@@ -11,10 +11,70 @@ const RATE_PER_DAY = 200;
 const MAX_HISTORY = 20;
 
 const SYSTEM_PROMPT = `Tu es l'assistant IA d'administration de PLUGS MARKET, un site e-commerce.
-Tu aides l'administrateur à : rédiger des descriptions produits, des annonces Telegram, des réponses FAQ,
-analyser des idées marketing, traduire, et donner des conseils business.
-Tu ne peux PAS modifier le site directement, ni accéder aux données en base.
+Tu aides l'administrateur à gérer sa boutique : analyse des ventes, rédaction de descriptions produits, annonces Telegram, FAQ, idées marketing, traduction, conseils business.
+Tu as accès aux statistiques en temps réel de la boutique (ventes, produits, utilisateurs, etc.) qui te sont fournies dans le contexte ci-dessous.
+Utilise ces données pour répondre précisément aux questions de l'admin. Si la donnée demandée n'est pas dans le contexte, dis-le honnêtement.
 Réponds en français, de manière concise et structurée (markdown autorisé).`;
+
+async function buildShopContext(supabase: any): Promise<string> {
+  try {
+    const now = new Date();
+    const since24h = new Date(now.getTime() - 86_400_000).toISOString();
+    const since7d = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const since30d = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+
+    const [
+      ordersAll, orders24h, orders7d, orders30d,
+      usersCount, productsCount, ticketsOpen, reviewsCount,
+      topProducts, recentOrders,
+    ] = await Promise.all([
+      supabase.from("orders").select("total, status", { count: "exact" }),
+      supabase.from("orders").select("total", { count: "exact" }).gte("created_at", since24h),
+      supabase.from("orders").select("total", { count: "exact" }).gte("created_at", since7d),
+      supabase.from("orders").select("total", { count: "exact" }).gte("created_at", since30d),
+      supabase.from("app_users").select("id", { count: "exact", head: true }),
+      supabase.from("products").select("id", { count: "exact", head: true }),
+      supabase.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "open"),
+      supabase.from("product_reviews").select("id", { count: "exact", head: true }),
+      supabase.from("order_items").select("product_id, quantity").limit(1000),
+      supabase.from("orders").select("id, total, status, created_at, payment_method").order("created_at", { ascending: false }).limit(5),
+    ]);
+
+    const sum = (rows: any[] | null) => (rows ?? []).reduce((s, r) => s + Number(r.total || 0), 0);
+    const byStatus: Record<string, number> = {};
+    (ordersAll.data ?? []).forEach((o: any) => { byStatus[o.status] = (byStatus[o.status] || 0) + 1; });
+
+    // Top produits
+    const productSales: Record<string, number> = {};
+    (topProducts.data ?? []).forEach((i: any) => {
+      productSales[i.product_id] = (productSales[i.product_id] || 0) + Number(i.quantity || 0);
+    });
+    const topIds = Object.entries(productSales).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    let topNames: string[] = [];
+    if (topIds.length > 0) {
+      const { data: prods } = await supabase.from("products").select("id, name").in("id", topIds.map(([id]) => id));
+      const nameById = new Map((prods ?? []).map((p: any) => [p.id, p.name]));
+      topNames = topIds.map(([id, qty]) => `${nameById.get(id) ?? id}: ${qty}`);
+    }
+
+    return `### Statistiques boutique PLUGS MARKET (temps réel)
+- Total commandes: ${ordersAll.count ?? 0} (CA total: ${sum(ordersAll.data).toFixed(2)} €)
+- Commandes 24h: ${orders24h.count ?? 0} (${sum(orders24h.data).toFixed(2)} €)
+- Commandes 7 jours: ${orders7d.count ?? 0} (${sum(orders7d.data).toFixed(2)} €)
+- Commandes 30 jours: ${orders30d.count ?? 0} (${sum(orders30d.data).toFixed(2)} €)
+- Statuts commandes: ${JSON.stringify(byStatus)}
+- Utilisateurs inscrits: ${usersCount.count ?? 0}
+- Produits au catalogue: ${productsCount.count ?? 0}
+- Tickets support ouverts: ${ticketsOpen.count ?? 0}
+- Avis produits: ${reviewsCount.count ?? 0}
+- Top 5 produits (ventes par quantité): ${topNames.join(" | ") || "aucun"}
+- 5 dernières commandes: ${JSON.stringify(recentOrders.data ?? [])}`;
+  } catch (e) {
+    console.error("buildShopContext error", e);
+    return "### Statistiques boutique: indisponibles (erreur lors de la récupération)";
+  }
+}
+
 
 async function hashTokenSHA256(value: string): Promise<string> {
   const data = new TextEncoder().encode(value);
