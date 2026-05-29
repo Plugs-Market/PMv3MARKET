@@ -22,7 +22,7 @@ const importOrder = [
   "category_shipping_methods","products","product_categories","product_subcategories",
   "product_variants","faq_items","app_users","session_tokens","cart_items","orders",
   "order_items","order_shipping_fields","coupons","coupon_uses","invoices",
-  "support_tickets","ticket_messages","product_reviews","bitcoin_wallet","btcpay_config",
+  "support_tickets","ticket_messages","product_reviews","bitcoin_wallet",
   "telegram_config","telegram_welcome","telegram_groups","telegram_interactions",
   "telegram_captcha","plugins","plugin_api_keys","plugin_webhooks","plugin_webhook_logs",
   "rate_limits","social_links",
