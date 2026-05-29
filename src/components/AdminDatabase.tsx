@@ -155,6 +155,9 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
         </CardContent>
       </Card>
 
+      {/* Sauvegarde auto Google Drive */}
+      <AdminAutoBackup />
+
       {/* DB Import */}
       <Card className="card-neon-border mb-4">
         <CardContent className="p-5">
