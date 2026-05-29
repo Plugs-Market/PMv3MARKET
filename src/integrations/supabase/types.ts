@@ -205,6 +205,7 @@ export type Database = {
       backup_settings: {
         Row: {
           created_at: string
+          cron_secret: string
           drive_folder_id: string | null
           drive_folder_name: string | null
           enabled: boolean
@@ -218,6 +219,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          cron_secret?: string
           drive_folder_id?: string | null
           drive_folder_name?: string | null
           enabled?: boolean
@@ -231,6 +233,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          cron_secret?: string
           drive_folder_id?: string | null
           drive_folder_name?: string | null
           enabled?: boolean
