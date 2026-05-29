@@ -30,6 +30,35 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.81.0",
+    date: "2026-05-29",
+    title: "Sauvegarde auto de la base vers Google Drive",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "✨ Système de backup automatique programmable depuis Admin > Base de données",
+      "✨ Upload chiffré du dump JSON vers un dossier privé de ton Google Drive (connecteur Lovable Cloud)",
+      "✨ Fréquence configurable (heures), rétention configurable (rotation des plus anciens)",
+      "✨ Bouton « Lancer maintenant » pour backup manuel à la demande",
+      "✨ Historique des 50 derniers backups avec lien direct vers le fichier Drive",
+      "✨ Planificateur horaire pg_cron qui déclenche le backup quand l'intervalle est atteint",
+      "✨ Tables `backup_settings` (RLS RESTRICTIVE service_role only) + `backup_history`",
+      "✨ Edge functions `backup-run` (exécution) et `admin-backup` (config + historique)",
+    ],
+    files: {
+      created: [
+        "src/components/AdminAutoBackup.tsx",
+        "supabase/functions/backup-run/index.ts",
+        "supabase/functions/admin-backup/index.ts",
+      ],
+      modified: [
+        "src/components/AdminDatabase.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.80.1",
     date: "2026-05-29",
     title: "Retrait complet de l'intégration BTCPay Server",

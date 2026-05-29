@@ -9,6 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import AdminAutoBackup from "./AdminAutoBackup";
 import { toast } from "sonner";
 
 interface AdminDatabaseProps {
@@ -153,6 +154,9 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Sauvegarde auto Google Drive */}
+      <AdminAutoBackup />
 
       {/* DB Import */}
       <Card className="card-neon-border mb-4">

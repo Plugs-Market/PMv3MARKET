@@ -163,6 +163,90 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_history: {
+        Row: {
+          drive_file_id: string | null
+          drive_view_link: string | null
+          error: string | null
+          file_name: string | null
+          finished_at: string | null
+          id: string
+          size_bytes: number | null
+          started_at: string
+          status: string
+          trigger: string
+        }
+        Insert: {
+          drive_file_id?: string | null
+          drive_view_link?: string | null
+          error?: string | null
+          file_name?: string | null
+          finished_at?: string | null
+          id?: string
+          size_bytes?: number | null
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Update: {
+          drive_file_id?: string | null
+          drive_view_link?: string | null
+          error?: string | null
+          file_name?: string | null
+          finished_at?: string | null
+          id?: string
+          size_bytes?: number | null
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
+      backup_settings: {
+        Row: {
+          created_at: string
+          cron_secret: string
+          drive_folder_id: string | null
+          drive_folder_name: string | null
+          enabled: boolean
+          frequency_hours: number
+          id: string
+          last_error: string | null
+          last_run_at: string | null
+          last_status: string | null
+          retention_count: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          cron_secret?: string
+          drive_folder_id?: string | null
+          drive_folder_name?: string | null
+          enabled?: boolean
+          frequency_hours?: number
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          last_status?: string | null
+          retention_count?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          cron_secret?: string
+          drive_folder_id?: string | null
+          drive_folder_name?: string | null
+          enabled?: boolean
+          frequency_hours?: number
+          id?: string
+          last_error?: string | null
+          last_run_at?: string | null
+          last_status?: string | null
+          retention_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       bitcoin_wallet: {
         Row: {
           address: string | null
