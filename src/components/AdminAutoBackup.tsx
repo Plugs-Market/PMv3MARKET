@@ -109,10 +109,7 @@ const AdminAutoBackup = () => {
             <Cloud className="text-cyan-400" size={24} />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground mb-1">Sauvegarde automatique</h3>
-            <p className="text-sm text-muted-foreground">
-              Exporte la base et l'upload dans ton Google Drive privé selon l'intervalle choisi.
-            </p>
+            <h3 className="font-semibold text-foreground">Sauvegarde automatique</h3>
           </div>
         </div>
 
