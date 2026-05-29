@@ -1,4 +1,5 @@
-import { ArrowLeft, Wrench, Bot, BarChart3, Puzzle, Database, ScrollText } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Puzzle, Database, ScrollText, Sparkles } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
