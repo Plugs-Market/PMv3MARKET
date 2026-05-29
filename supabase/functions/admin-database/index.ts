@@ -15,7 +15,7 @@ const EXPORTABLE_TABLES = [
   "plugin_webhooks","plugin_webhook_logs","rate_limits","social_links",
 ];
 
-const STORAGE_BUCKETS = ["product-images", "telegram-images", "site-banners", "ticket-attachments"];
+
 
 const importOrder = [
   "site_settings","categories","subcategories","farms","shipping_methods",
@@ -85,106 +85,6 @@ async function handleImportDB(supabase: any, data: any) {
   return { success: true, results };
 }
 
-async function handleExportStorage(supabase: any) {
-  const storageData: Record<string, Array<{ path: string; base64: string; contentType: string }>> = {};
-  
-  for (const bucket of STORAGE_BUCKETS) {
-    storageData[bucket] = [];
-    const { data: files, error } = await supabase.storage.from(bucket).list("", { limit: 1000 });
-    if (error || !files) { console.error(`Storage list error on ${bucket}:`, error?.message); continue; }
-
-    const allFiles: string[] = [];
-    const toProcess = files.map((f: any) => ({ ...f, prefix: "" }));
-    
-    while (toProcess.length > 0) {
-      const item = toProcess.pop()!;
-      const fullPath = item.prefix ? `${item.prefix}/${item.name}` : item.name;
-      
-      if (item.id === null) {
-        const { data: subFiles } = await supabase.storage.from(bucket).list(fullPath, { limit: 1000 });
-        if (subFiles) {
-          for (const sf of subFiles) toProcess.push({ ...sf, prefix: fullPath });
-        }
-      } else {
-        allFiles.push(fullPath);
-      }
-    }
-
-    for (const filePath of allFiles) {
-      try {
-        const { data: blob, error: dlErr } = await supabase.storage.from(bucket).download(filePath);
-        if (dlErr || !blob) { console.error(`Download error ${bucket}/${filePath}:`, dlErr?.message); continue; }
-        
-        const arrayBuffer = await blob.arrayBuffer();
-        const bytes = new Uint8Array(arrayBuffer);
-        let binary = "";
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-        const base64 = btoa(binary);
-        
-        storageData[bucket].push({
-          path: filePath,
-          base64,
-          contentType: blob.type || "application/octet-stream",
-        });
-      } catch (e) {
-        console.error(`Error processing ${bucket}/${filePath}:`, e.message);
-      }
-    }
-  }
-
-  return { success: true, storage: storageData, exported_at: new Date().toISOString() };
-}
-
-async function handleImportStorage(supabase: any, storage: any) {
-  if (!storage || typeof storage !== "object") {
-    return { success: false, error: "Données storage invalides", status: 400 };
-  }
-
-  const results: Record<string, { uploaded: number; errors: number }> = {};
-
-  for (const bucket of STORAGE_BUCKETS) {
-    const files = storage[bucket];
-    results[bucket] = { uploaded: 0, errors: 0 };
-    if (!files || !Array.isArray(files) || files.length === 0) continue;
-
-    const { data: existing } = await supabase.storage.from(bucket).list("", { limit: 1000 });
-    if (existing?.length) {
-      const paths = existing.filter((f: any) => f.id !== null).map((f: any) => f.name);
-      if (paths.length > 0) await supabase.storage.from(bucket).remove(paths);
-      
-      const folders = existing.filter((f: any) => f.id === null);
-      for (const folder of folders) {
-        const { data: subFiles } = await supabase.storage.from(bucket).list(folder.name, { limit: 1000 });
-        if (subFiles?.length) {
-          const subPaths = subFiles.map((f: any) => `${folder.name}/${f.name}`);
-          await supabase.storage.from(bucket).remove(subPaths);
-        }
-      }
-    }
-
-    for (const file of files) {
-      try {
-        const binary = atob(file.base64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        const blob = new Blob([bytes], { type: file.contentType });
-
-        const { error: upErr } = await supabase.storage.from(bucket).upload(file.path, blob, {
-          contentType: file.contentType,
-          upsert: true,
-        });
-
-        if (upErr) { console.error(`Upload error ${bucket}/${file.path}:`, upErr.message); results[bucket].errors++; }
-        else { results[bucket].uploaded++; }
-      } catch (e) {
-        console.error(`Error importing ${bucket}/${file.path}:`, e.message);
-        results[bucket].errors++;
-      }
-    }
-  }
-
-  return { success: true, results };
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -197,7 +97,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, token, data, storage } = await req.json();
+    const { action, token, data } = await req.json();
 
     const admin = await verifyAdmin(supabase, token);
     if (!admin) {
@@ -214,17 +114,6 @@ Deno.serve(async (req) => {
         break;
       case "import":
         result = await handleImportDB(supabase, data);
-        if (result.status) {
-          return new Response(JSON.stringify(result), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" }, status: result.status,
-          });
-        }
-        break;
-      case "export_storage":
-        result = await handleExportStorage(supabase);
-        break;
-      case "import_storage":
-        result = await handleImportStorage(supabase, storage);
         if (result.status) {
           return new Response(JSON.stringify(result), {
             headers: { ...corsHeaders, "Content-Type": "application/json" }, status: result.status,
