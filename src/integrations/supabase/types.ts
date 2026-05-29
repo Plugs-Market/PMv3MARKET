@@ -196,33 +196,6 @@ export type Database = {
         }
         Relationships: []
       }
-      btcpay_config: {
-        Row: {
-          api_key_encrypted: string | null
-          id: number
-          is_connected: boolean
-          server_url: string
-          store_id: string
-          updated_at: string
-        }
-        Insert: {
-          api_key_encrypted?: string | null
-          id?: number
-          is_connected?: boolean
-          server_url?: string
-          store_id?: string
-          updated_at?: string
-        }
-        Update: {
-          api_key_encrypted?: string | null
-          id?: number
-          is_connected?: boolean
-          server_url?: string
-          store_id?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       cart_items: {
         Row: {
           created_at: string
