@@ -205,11 +205,15 @@ Deno.serve(async (req) => {
         supabase.from("ai_rate_limit").insert({ user_id: userId }),
       ]);
 
+      const shopContext = await buildShopContext(supabase);
+
       const messages = [
         { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: shopContext },
         ...(hist ?? []).map((m) => ({ role: m.role, content: m.content })),
         { role: "user", content: message },
       ];
+
 
       const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
