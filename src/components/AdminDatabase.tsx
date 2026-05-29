@@ -9,6 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import AdminAutoBackup from "./AdminAutoBackup";
 import { toast } from "sonner";
 
 interface AdminDatabaseProps {
