@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ComponentType, useCallback, useEffect, useMemo, useState } from "react";
+import type { LucideProps } from "lucide-react";
+
 import { ArrowLeft, ImageIcon, Video, Database, HardDrive, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
