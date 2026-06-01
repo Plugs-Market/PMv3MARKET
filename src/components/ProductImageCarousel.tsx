@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import CachedImage from "@/components/CachedImage";
 
 interface ProductImageCarouselProps {
   images: string[];
@@ -48,12 +49,13 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
         style={{ transform: `translateX(-${idx * 100}%)` }}
       >
         {filtered.map((src, i) => (
-          <img
+          <CachedImage
             key={`${src}-${i}`}
             src={src}
             alt={`${alt} ${i + 1}/${total}`}
             className="w-full h-full object-cover shrink-0"
             draggable={false}
+            loading="lazy"
           />
         ))}
       </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import CachedVideo from "@/components/CachedVideo";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -70,7 +71,7 @@ const HeroBanner = () => {
       style={!hasVideo && bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {hasVideo && currentVideo && (
-        <video
+        <CachedVideo
           ref={videoRef}
           key={currentVideo}
           src={currentVideo}
