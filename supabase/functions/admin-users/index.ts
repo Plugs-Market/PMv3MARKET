@@ -108,12 +108,24 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
+      // Decrypt last_ip (fallback for legacy plaintext values)
+      const decryptedUsers = await Promise.all(
+        (users || []).map(async (u: any) => {
+          if (!u.last_ip) return u;
+          try {
+            return { ...u, last_ip: await decryptAes(u.last_ip) };
+          } catch {
+            return u;
+          }
+        })
+      );
+
       const { count: totalCount } = await supabase
         .from("app_users")
         .select("*", { count: "exact", head: true });
 
       return new Response(
-        JSON.stringify({ success: true, users, totalCount: totalCount || 0 }),
+        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
