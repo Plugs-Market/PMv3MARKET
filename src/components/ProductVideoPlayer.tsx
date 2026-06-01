@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import CachedVideo from "@/components/CachedVideo";
 
 interface ProductVideoPlayerProps {
   videoUrls: string[];
@@ -172,7 +173,7 @@ const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, se
     <div className="space-y-3">
       <div ref={containerRef} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <div className="relative bg-black flex items-center justify-center overflow-hidden" style={{ height: "min(65vh, 500px)" }}>
-          <video
+          <CachedVideo
             ref={videoRef}
             src={currentVideoUrl}
             playsInline
