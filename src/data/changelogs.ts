@@ -30,6 +30,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.82.0",
+    date: "2026-06-01",
+    title: "Garde-fou upload bannières vidéo & fix Telegram interactions",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛡️ GARDE-FOU UPLOAD ━━━━━━━━━━",
+      "🛡️ Refus des fichiers .mov et video/quicktime sur l'upload de bannières vidéo (MP4/WebM uniquement)",
+      "🛡️ Plafonnement à 10 Mo par vidéo (contre 1000 Mo auparavant) pour protéger la bande passante Storage",
+      "🛡️ Message d'erreur explicite invitant à pré-compresser (720p, H.264, CRF 28) avant upload",
+
+      "━━━━━━━━━━ 🔧 FIX TELEGRAM INTERACTIONS ━━━━━━━━━━",
+      "🔧 Ajout des colonnes `photo_url` et `photo_fetched_at` sur la table `telegram_interactions`",
+      "🔧 Résolution des erreurs 400 Bad Request sur l'upsert telegram_interactions",
+
+      "━━━━━━━━━━ ℹ️ NOTE REMIX ━━━━━━━━━━",
+      "ℹ️ La migration de re-compression des bannières existantes du projet source n'est PAS portée (URLs spécifiques au Storage source) — recompresse manuellement tes propres bannières si nécessaire",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260601_telegram_interactions_photo.sql",
+      ],
+      modified: [
+        "supabase/functions/admin-website/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.81.0",
     date: "2026-05-29",
     title: "Sauvegarde automatique de la base de données",
