@@ -148,6 +148,15 @@ export function peekCachedUrl(url: string): string | undefined {
   return objectUrls.get(url);
 }
 
+/** Drop a previously-created object URL (e.g. after a load error). */
+export function discardCachedObjectUrl(url: string): void {
+  const obj = objectUrls.get(url);
+  if (obj) {
+    try { URL.revokeObjectURL(obj); } catch { /* ignore */ }
+    objectUrls.delete(url);
+  }
+}
+
 /**
  * Warm the cache for a URL in the background without ever returning a swapped URL.
  * Safe to call from media components: it will NOT change the src of an element
