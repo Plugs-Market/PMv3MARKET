@@ -380,7 +380,17 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
               <input type="text" placeholder="Rechercher par nom, username ou ID..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
-            <Button variant="ghost" size="icon" onClick={fetchTgUsers} className="shrink-0"><RefreshCw size={18} /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleRefreshReachability}
+              disabled={refreshingReach || loadingTg}
+              className="shrink-0"
+              title="Vérifier qui peut réellement recevoir les bots (après changement de token)"
+            >
+              <Radar size={18} className={refreshingReach ? "animate-pulse text-primary" : ""} />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={fetchTgUsers} disabled={loadingTg || refreshingReach} className="shrink-0"><RefreshCw size={18} className={loadingTg ? "animate-spin" : ""} /></Button>
           </div>
 
           <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
