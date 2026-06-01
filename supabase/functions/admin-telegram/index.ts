@@ -706,12 +706,23 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_telegram_users") {
-      const { data: users, error } = await supabase
-        .from("telegram_interactions")
-        .select("*")
-        .order("last_seen_at", { ascending: false });
+      // Pagination pour contourner la limite par défaut (1000 lignes) de PostgREST
+      const PAGE_SIZE = 1000;
+      let users: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from("telegram_interactions")
+          .select("*")
+          .order("last_seen_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        users = users.concat(page);
+        if (page.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
 
-      if (error) throw error;
 
       // Decrypt PII fields
       const decryptedUsers = await Promise.all(
