@@ -94,8 +94,12 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
+      const { count: totalCount } = await supabase
+        .from("app_users")
+        .select("*", { count: "exact", head: true });
+
       return new Response(
-        JSON.stringify({ success: true, users }),
+        JSON.stringify({ success: true, users, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

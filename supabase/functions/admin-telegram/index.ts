@@ -706,6 +706,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_telegram_users") {
+      const { count: totalCount } = await supabase
+        .from("telegram_interactions")
+        .select("*", { count: "exact", head: true });
+
       // Pagination pour contourner la limite par défaut (1000 lignes) de PostgREST
       const PAGE_SIZE = 1000;
       let users: any[] = [];
@@ -743,7 +747,7 @@ Deno.serve(async (req) => {
       );
 
       return new Response(
-        JSON.stringify({ success: true, users: decryptedUsers }),
+        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

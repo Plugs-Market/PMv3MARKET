@@ -72,6 +72,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
 
   // Site users state
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [totalSiteUsers, setTotalSiteUsers] = useState(0);
   const [loadingSite, setLoadingSite] = useState(true);
   const [editingUser, setEditingUser] = useState<string | null>(null);
   const [editingGrades, setEditingGrades] = useState<string[]>([]);
@@ -82,6 +83,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
 
   // Telegram users state
   const [tgUsers, setTgUsers] = useState<TelegramUser[]>([]);
+  const [totalTgUsers, setTotalTgUsers] = useState(0);
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
   const [banningUser, setBanningUser] = useState<TelegramUser | null>(null);
@@ -130,6 +132,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       setUsers(data.users);
+      setTotalSiteUsers(data.totalCount ?? data.users.length);
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
 
@@ -197,6 +200,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       setTgUsers(data.users || []);
+      setTotalTgUsers(data.totalCount ?? (data.users || []).length);
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingTg(false); }
   };
 
@@ -255,10 +259,10 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
       <Tabs defaultValue="site" className="w-full">
         <TabsList className="w-full mb-4">
           <TabsTrigger value="site" className="flex-1 text-xs gap-1.5">
-            <Users size={14} /> Site ({users.length})
+            <Users size={14} /> Site ({totalSiteUsers})
           </TabsTrigger>
           <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
-            <MessageSquare size={14} /> Telegram ({tgUsers.length})
+            <MessageSquare size={14} /> Telegram ({totalTgUsers})
           </TabsTrigger>
         </TabsList>
 
