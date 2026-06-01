@@ -58,21 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
     refreshUser();
-
-    // Track IP (encrypted server-side AES-GCM) for site & Telegram Mini App
-    try {
-      const token = localStorage.getItem("plugs_market_token");
-      const tg = (window as any)?.Telegram?.WebApp;
-      const tgChatId = tg?.initDataUnsafe?.user?.id;
-      if (token || tgChatId) {
-        supabase.functions.invoke("track-ip", {
-          body: {
-            session_token: token || undefined,
-            telegram_chat_id: tgChatId || undefined,
-          },
-        }).catch(() => {});
-      }
-    } catch {}
   }, []);
 
   useEffect(() => {
