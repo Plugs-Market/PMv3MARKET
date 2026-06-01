@@ -1,5 +1,5 @@
-import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
-import { peekCachedUrl, warmCache } from "@/lib/mediaCache";
+import { VideoHTMLAttributes, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { discardCachedObjectUrl, isUsingCachedObjectUrl, peekCachedUrl, warmCache } from "@/lib/mediaCache";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
@@ -13,8 +13,11 @@ type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
  *   - otherwise stick with the original network URL for the whole lifetime
  *     and just warm the cache in the background for the NEXT mount.
  */
-const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) => {
-  const [resolved] = useState<string>(() => peekCachedUrl(src) || src);
+const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, onError, ...rest }, ref) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [resolved, setResolved] = useState<string>(() => peekCachedUrl(src) || src);
+
+  useImperativeHandle(ref, () => videoRef.current as HTMLVideoElement);
 
   useEffect(() => {
     if (resolved === src) {
@@ -23,7 +26,17 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) 
     }
   }, [src, resolved]);
 
-  return <video ref={ref} src={resolved} {...rest} />;
+  const handleError: VideoHTMLAttributes<HTMLVideoElement>["onError"] = (event) => {
+    if (isUsingCachedObjectUrl(src, resolved)) {
+      discardCachedObjectUrl(src);
+      setResolved(src);
+      requestAnimationFrame(() => videoRef.current?.load());
+      return;
+    }
+    onError?.(event);
+  };
+
+  return <video ref={videoRef} src={resolved} onError={handleError} {...rest} />;
 });
 CachedVideo.displayName = "CachedVideo";
 
