@@ -81,9 +81,38 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
     }
   };
 
+  const handleRefreshReachability = async () => {
+    if (refreshingReach) return;
+    const confirmed = window.confirm(
+      "Vérifier maintenant quels utilisateurs sont réellement joignables par les bots ?\n\nChaque utilisateur sera testé via Telegram (sendChatAction). Les flags « Bot principal » / « Bot secours » seront mis à jour en conséquence. L'opération peut prendre jusqu'à 1 minute pour ~300 utilisateurs."
+    );
+    if (!confirmed) return;
+    setRefreshingReach(true);
+    const toastId = toast.loading("Vérification de la joignabilité en cours…");
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "refresh_user_reachability", session_token: sessionToken },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la vérification", { id: toastId });
+        return;
+      }
+      const parts: string[] = [];
+      if (data.main_checked) parts.push(`Principal : ${data.main_reachable}/${data.total}`);
+      if (data.backup_checked) parts.push(`Secours : ${data.backup_reachable}/${data.total}`);
+      toast.success(parts.join(" • ") || "Vérification terminée", { id: toastId });
+      await fetchUsers();
+    } catch {
+      toast.error("Erreur de connexion", { id: toastId });
+    } finally {
+      setRefreshingReach(false);
+    }
+  };
+
   useEffect(() => {
     fetchUsers();
   }, []);
+
 
   const handleBan = async () => {
     if (!banningUser) return;
