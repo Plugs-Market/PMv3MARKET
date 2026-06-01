@@ -239,7 +239,11 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     } catch { toast.error("Erreur de connexion"); } finally { setActionLoading(null); }
   };
 
-  useEffect(() => { fetchUsers(); fetchTgUsers(); }, []);
+  useEffect(() => {
+    if (!token || user?.grade !== "Admin") return;
+    fetchUsers();
+    fetchTgUsers();
+  }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) => u.username.toLowerCase().includes(searchSite.toLowerCase()));
   const filteredTg = tgUsers.filter((u) => {
