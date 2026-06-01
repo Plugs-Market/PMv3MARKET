@@ -731,18 +731,13 @@ Deno.serve(async (req) => {
       // Decrypt PII fields
       const decryptedUsers = await Promise.all(
         (users || []).map(async (u: any) => {
-          try {
-            return {
-              ...u,
-              username: u.username ? await decrypt(u.username) : null,
-              first_name: u.first_name ? await decrypt(u.first_name) : null,
-              last_name: u.last_name ? await decrypt(u.last_name) : null,
-              language_code: u.language_code ? await decrypt(u.language_code) : null,
-            };
-          } catch {
-            // Fallback for legacy unencrypted data
-            return u;
-          }
+          const out: any = { ...u };
+          try { if (u.username) out.username = await decrypt(u.username); } catch {}
+          try { if (u.first_name) out.first_name = await decrypt(u.first_name); } catch {}
+          try { if (u.last_name) out.last_name = await decrypt(u.last_name); } catch {}
+          try { if (u.language_code) out.language_code = await decrypt(u.language_code); } catch {}
+          try { if (u.last_ip) out.last_ip = await decrypt(u.last_ip); } catch {}
+          return out;
         })
       );
 
