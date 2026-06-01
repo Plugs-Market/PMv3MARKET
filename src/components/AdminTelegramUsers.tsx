@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Users, RefreshCw, Search, MessageSquare, Ban, ShieldCheck, Clock, X } from "lucide-react";
+import { ArrowLeft, Users, RefreshCw, Search, MessageSquare, Ban, ShieldCheck, Clock, X, Radar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
