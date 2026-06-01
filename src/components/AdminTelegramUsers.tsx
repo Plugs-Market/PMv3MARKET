@@ -59,6 +59,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [refreshingReach, setRefreshingReach] = useState(false);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
