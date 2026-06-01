@@ -102,6 +102,12 @@ async function resetRateLimit(supabase: ReturnType<typeof createClient>, key: st
   await supabase.from("rate_limits").delete().eq("key", key);
 }
 
+function getClientIp(req: Request): string | null {
+  const xff = req.headers.get("x-forwarded-for") || "";
+  const first = xff.split(",")[0]?.trim();
+  return first || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
