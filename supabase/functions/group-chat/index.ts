@@ -232,6 +232,9 @@ async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<
 }
 
 // Récupère les avatars Telegram, en rafraîchissant ceux périmés (>24h) ou manquants depuis l'API Telegram.
+// SÉCURITÉ: Le token du bot ne doit JAMAIS apparaître dans une URL renvoyée au client.
+// On télécharge la photo via l'API Telegram puis on la ré-upload dans le bucket public `chat-images`
+// sous `tg-avatars/{chatId}.{ext}` et on ne stocke que cette URL publique sans token.
 async function loadTgAvatars(
   supabase: ReturnType<typeof createClient>,
   tgChatIds: number[],
@@ -246,10 +249,14 @@ async function loadTgAvatars(
 
   const STALE_MS = 24 * 60 * 60 * 1000; // 24h
   const toFetch: number[] = [];
+  const isLeakyUrl = (u: string | null | undefined) =>
+    !!u && /api\.telegram\.org\/file\/bot/i.test(u);
   (tgRows || []).forEach((r: any) => {
-    tgAvatars.set(Number(r.chat_id), r.photo_url || null);
+    // Ne JAMAIS exposer une URL contenant le token: on masque et on force le rafraîchissement.
+    const safe = isLeakyUrl(r.photo_url) ? null : (r.photo_url || null);
+    tgAvatars.set(Number(r.chat_id), safe);
     const stale = !r.photo_fetched_at || (Date.now() - new Date(r.photo_fetched_at).getTime()) > STALE_MS;
-    if (stale) toFetch.push(Number(r.chat_id));
+    if (stale || isLeakyUrl(r.photo_url)) toFetch.push(Number(r.chat_id));
   });
   tgChatIds.forEach((id) => { if (!tgAvatars.has(id)) toFetch.push(id); });
 
@@ -258,6 +265,8 @@ async function loadTgAvatars(
   const tokens = await getBotTokens(supabase);
   if (tokens.length === 0) return tgAvatars;
   const botToken = tokens[0];
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 
   await Promise.all(Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
     try {
@@ -275,7 +284,25 @@ async function loadTgAvatars(
           const fileRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
           const fileData = await fileRes.json();
           const filePath = fileData?.result?.file_path;
-          if (filePath) photoUrl = `https://api.telegram.org/file/bot${botToken}/${filePath}`;
+          if (filePath) {
+            // Téléchargement serveur (le token reste côté serveur) puis ré-upload dans Storage.
+            const imgRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`);
+            if (imgRes.ok) {
+              const bytes = new Uint8Array(await imgRes.arrayBuffer());
+              const extRaw = (filePath.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+              const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
+              const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+              const objectPath = `tg-avatars/${chatId}.${ext}`;
+              const up = await supabase.storage.from("chat-images").upload(objectPath, bytes, {
+                contentType,
+                upsert: true,
+                cacheControl: "86400",
+              });
+              if (!up.error) {
+                photoUrl = `${supabaseUrl}/storage/v1/object/public/chat-images/${objectPath}?v=${Date.now()}`;
+              }
+            }
+          }
         }
       }
       tgAvatars.set(chatId, photoUrl);
