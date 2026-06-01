@@ -148,20 +148,6 @@ export function peekCachedUrl(url: string): string | undefined {
   return objectUrls.get(url);
 }
 
-/** True when a media element is currently using the in-memory cached blob URL. */
-export function isUsingCachedObjectUrl(url: string, currentSrc?: string): boolean {
-  if (!url || !currentSrc) return false;
-  return objectUrls.get(url) === currentSrc;
-}
-
-/** Drop only the active object URL so video playback can safely fall back to the original URL. */
-export function discardCachedObjectUrl(url: string): void {
-  const cached = objectUrls.get(url);
-  if (!cached) return;
-  URL.revokeObjectURL(cached);
-  objectUrls.delete(url);
-}
-
 /**
  * Warm the cache for a URL in the background without ever returning a swapped URL.
  * Safe to call from media components: it will NOT change the src of an element
