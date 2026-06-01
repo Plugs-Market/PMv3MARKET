@@ -4,7 +4,7 @@ import { warmCache } from "@/lib/mediaCache";
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
 /**
- * Drop-in <video> replacement that serves from IndexedDB cache when possible.
+ * Drop-in <video> replacement that warms IndexedDB cache without swapping src.
  *
  * IMPORTANT: To avoid breaking the native <video> lifecycle (which throws
  * "Lecture impossible" if the src is swapped after the user pressed play),
