@@ -196,3 +196,141 @@ export async function clearMediaCache(): Promise<void> {
     /* ignore */
   }
 }
+
+export type MediaCacheCategory = "images" | "videos" | "other";
+
+export type MediaCacheStats = {
+  totalBytes: number;
+  totalCount: number;
+  byCategory: Record<MediaCacheCategory, { bytes: number; count: number }>;
+  oldest: number | null;
+  newest: number | null;
+};
+
+function categorize(blob: Blob): MediaCacheCategory {
+  const t = (blob.type || "").toLowerCase();
+  if (t.startsWith("image/")) return "images";
+  if (t.startsWith("video/")) return "videos";
+  return "other";
+}
+
+/** Compute detailed stats about the IndexedDB media cache. */
+export async function getMediaCacheStats(): Promise<MediaCacheStats> {
+  const empty: MediaCacheStats = {
+    totalBytes: 0,
+    totalCount: 0,
+    byCategory: {
+      images: { bytes: 0, count: 0 },
+      videos: { bytes: 0, count: 0 },
+      other: { bytes: 0, count: 0 },
+    },
+    oldest: null,
+    newest: null,
+  };
+  try {
+    const db = await openDB();
+    return await new Promise<MediaCacheStats>((resolve, reject) => {
+      const stats: MediaCacheStats = JSON.parse(JSON.stringify(empty));
+      const req = tx(db, "readonly").objectStore(STORE).openCursor();
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) return resolve(stats);
+        const e = cur.value as Entry;
+        const cat = categorize(e.blob);
+        const size = e.size || 0;
+        stats.totalBytes += size;
+        stats.totalCount += 1;
+        stats.byCategory[cat].bytes += size;
+        stats.byCategory[cat].count += 1;
+        if (stats.oldest === null || e.createdAt < stats.oldest) stats.oldest = e.createdAt;
+        if (stats.newest === null || e.createdAt > stats.newest) stats.newest = e.createdAt;
+        cur.continue();
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return empty;
+  }
+}
+
+/** Approximate size of localStorage in bytes (UTF-16, 2 bytes/char). */
+export function getLocalStorageBytes(): number {
+  try {
+    if (typeof localStorage === "undefined") return 0;
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const v = localStorage.getItem(k) || "";
+      total += (k.length + v.length) * 2;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+/** Approximate quota / usage from Storage Manager API. */
+export async function getStorageEstimate(): Promise<{ usage: number; quota: number }> {
+  try {
+    if (navigator.storage?.estimate) {
+      const e = await navigator.storage.estimate();
+      return { usage: e.usage || 0, quota: e.quota || 0 };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { usage: 0, quota: 0 };
+}
+
+/**
+ * Clear the media cache while reporting progress (0..1).
+ * Deletes entries in small batches so the UI can show a Telegram-style progress bar.
+ */
+export async function clearMediaCacheWithProgress(
+  onProgress?: (ratio: number, done: number, total: number) => void
+): Promise<void> {
+  try {
+    const db = await openDB();
+    const keys: string[] = await new Promise((resolve, reject) => {
+      const r = tx(db, "readonly").objectStore(STORE).getAllKeys();
+      r.onsuccess = () => resolve((r.result as IDBValidKey[]).map(String));
+      r.onerror = () => reject(r.error);
+    });
+    const total = keys.length;
+    onProgress?.(total === 0 ? 1 : 0, 0, total);
+    if (total === 0) {
+      for (const u of objectUrls.values()) URL.revokeObjectURL(u);
+      objectUrls.clear();
+      return;
+    }
+    let done = 0;
+    const batchSize = Math.max(1, Math.ceil(total / 50));
+    for (let i = 0; i < keys.length; i += batchSize) {
+      const slice = keys.slice(i, i + batchSize);
+      await new Promise<void>((resolve, reject) => {
+        const t = tx(db, "readwrite");
+        const s = t.objectStore(STORE);
+        for (const k of slice) s.delete(k);
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+      });
+      done += slice.length;
+      onProgress?.(done / total, done, total);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    for (const u of objectUrls.values()) URL.revokeObjectURL(u);
+    objectUrls.clear();
+  } catch {
+    /* ignore */
+  }
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 o";
+  const units = ["o", "Ko", "Mo", "Go", "To"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = bytes / Math.pow(1024, i);
+  return `${value < 10 && i > 0 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
+}
+

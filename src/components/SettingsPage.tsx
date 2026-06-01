@@ -2,7 +2,9 @@ import { useState, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2 } from "lucide-react";
+import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2, HardDrive, ChevronRight } from "lucide-react";
+import StoragePage from "@/components/StoragePage";
+
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -43,7 +45,13 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   // Avatar
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showStorage, setShowStorage] = useState(false);
   if (!user) return null;
+
+  if (showStorage) {
+    return <StoragePage onBack={() => setShowStorage(false)} />;
+  }
+
 
   const initials = user.username.slice(0, 2).toUpperCase();
 
@@ -321,7 +329,26 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
         )}
       </div>
 
+      {/* Data & storage section */}
+      <div className="space-y-3 mt-6">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
+          Données et stockage
+        </h3>
+        <button
+          onClick={() => setShowStorage(true)}
+          className="w-full flex items-center gap-3 p-4 rounded-xl bg-card card-neon-border hover:bg-card/80 transition-colors text-left"
+        >
+          <HardDrive className="text-primary shrink-0" size={20} />
+          <div className="flex-1 min-w-0">
+            <p className="text-foreground font-medium">Stockage local</p>
+            <p className="text-xs text-muted-foreground">Voir l'utilisation et vider le cache</p>
+          </div>
+          <ChevronRight className="text-muted-foreground shrink-0" size={18} />
+        </button>
+      </div>
+
       {/* Telegram linking section */}
+
       <div className="space-y-3 mt-6">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
           Telegram
