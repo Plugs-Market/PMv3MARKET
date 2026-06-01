@@ -45,7 +45,13 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
   // Avatar
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showStorage, setShowStorage] = useState(false);
   if (!user) return null;
+
+  if (showStorage) {
+    return <StoragePage onBack={() => setShowStorage(false)} />;
+  }
+
 
   const initials = user.username.slice(0, 2).toUpperCase();
 
