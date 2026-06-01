@@ -220,11 +220,19 @@ Deno.serve(async (req) => {
       );
     }
 
+    const xff = req.headers.get("x-forwarded-for") || "";
+    const clientIp = xff.split(",")[0]?.trim()
+      || req.headers.get("cf-connecting-ip")
+      || req.headers.get("x-real-ip")
+      || null;
+
     const insertPayload: {
       username: string;
       password_hash: string;
       seed_hash: string;
       telegram_id?: number;
+      last_ip?: string;
+      last_ip_at?: string;
     } = {
       username: normalizedUsername,
       password_hash: passwordHash,
@@ -233,6 +241,10 @@ Deno.serve(async (req) => {
 
     if (typeof telegramId === "number") {
       insertPayload.telegram_id = telegramId;
+    }
+    if (clientIp) {
+      insertPayload.last_ip = clientIp;
+      insertPayload.last_ip_at = new Date().toISOString();
     }
 
     const { error: insertError } = await supabase.from("app_users").insert(insertPayload);

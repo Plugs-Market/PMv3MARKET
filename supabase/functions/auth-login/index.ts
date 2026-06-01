@@ -102,6 +102,12 @@ async function resetRateLimit(supabase: ReturnType<typeof createClient>, key: st
   await supabase.from("rate_limits").delete().eq("key", key);
 }
 
+function getClientIp(req: Request): string | null {
+  const xff = req.headers.get("x-forwarded-for") || "";
+  const first = xff.split(",")[0]?.trim();
+  return first || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -443,6 +449,16 @@ Deno.serve(async (req) => {
       token_hash: tokenHash,
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
+
+    // Track client IP (IPv4/IPv6)
+    const clientIp = getClientIp(req);
+    if (clientIp) {
+      await supabase
+        .from("app_users")
+        .update({ last_ip: clientIp, last_ip_at: new Date().toISOString() })
+        .eq("id", user.id);
+    }
+
 
     // Fire webhook (non-blocking)
     try {

@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,8 @@ interface AdminUser {
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
+  last_ip: string | null;
+  last_ip_at: string | null;
 }
 
 interface TelegramUser {
@@ -37,6 +39,8 @@ interface TelegramUser {
   bot_source?: string | null;
   used_main_bot?: boolean;
   used_backup_bot?: boolean;
+  last_ip?: string | null;
+  last_ip_at?: string | null;
 }
 
 const GRADES: { value: string; label: string; classes: string }[] = [
@@ -329,11 +333,20 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     ) : (
                       <div className="flex items-center gap-2 flex-1">
                         <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
-                                                  <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
-                            onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
+                          onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
                       </div>
                     )}
                   </div>
+
+                  <div className="flex items-center gap-2 mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs">
+                    <Globe size={12} className="text-primary shrink-0" />
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                    <span className="font-mono text-foreground truncate" title={u.last_ip_at ? new Date(u.last_ip_at).toLocaleString("fr-FR") : ""}>
+                      {u.last_ip || "—"}
+                    </span>
+                  </div>
+
 
                   {editingUser === u.id ? (
                     <div className="mt-3 pt-3 border-t border-border space-y-3">
@@ -504,6 +517,12 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span><span>{u.language_code || "—"}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Premier message</span><span>{formatDate(u.first_seen_at)}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
+                      <div className="col-span-2">
+                        <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
+                        <span className="font-mono text-foreground" title={u.last_ip ? "Capturée via la Mini App" : "Non transmise par l'API Bot Telegram"}>
+                          {u.last_ip || "— (non transmise par Telegram)"}
+                        </span>
+                      </div>
                     </div>
 
                                           <div className="mt-3 pt-3 border-t border-border">
