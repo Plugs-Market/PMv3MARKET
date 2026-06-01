@@ -14,6 +14,20 @@ async function hashTokenSHA256(value: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+async function getAesKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function decryptAes(b64: string): Promise<string> {
+  const key = await getAesKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+
 async function validateSession(supabase: ReturnType<typeof createClient>, token: string | null): Promise<{ id: string; grade: string } | null> {
   if (!token) return null;
 
@@ -94,12 +108,24 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
+      // Decrypt last_ip (fallback for legacy plaintext values)
+      const decryptedUsers = await Promise.all(
+        (users || []).map(async (u: any) => {
+          if (!u.last_ip) return u;
+          try {
+            return { ...u, last_ip: await decryptAes(u.last_ip) };
+          } catch {
+            return u;
+          }
+        })
+      );
+
       const { count: totalCount } = await supabase
         .from("app_users")
         .select("*", { count: "exact", head: true });
 
       return new Response(
-        JSON.stringify({ success: true, users, totalCount: totalCount || 0 }),
+        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

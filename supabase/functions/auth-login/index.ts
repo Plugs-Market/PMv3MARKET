@@ -108,6 +108,23 @@ function getClientIp(req: Request): string | null {
   return first || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
 }
 
+async function getAesKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encryptAes(text: string): Promise<string> {
+  const key = await getAesKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(text);
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  const combined = new Uint8Array(iv.length + new Uint8Array(cipher).length);
+  combined.set(iv);
+  combined.set(new Uint8Array(cipher), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -450,13 +467,18 @@ Deno.serve(async (req) => {
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
 
-    // Track client IP (IPv4/IPv6)
+    // Track client IP (IPv4/IPv6) — encrypted at rest (AES-GCM)
     const clientIp = getClientIp(req);
     if (clientIp) {
-      await supabase
-        .from("app_users")
-        .update({ last_ip: clientIp, last_ip_at: new Date().toISOString() })
-        .eq("id", user.id);
+      try {
+        const encryptedIp = await encryptAes(clientIp);
+        await supabase
+          .from("app_users")
+          .update({ last_ip: encryptedIp, last_ip_at: new Date().toISOString() })
+          .eq("id", user.id);
+      } catch (e) {
+        console.error("encrypt ip error:", e);
+      }
     }
 
 
