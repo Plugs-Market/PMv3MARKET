@@ -129,6 +129,7 @@ async function evictIfNeeded(incoming: number): Promise<void> {
 
 const inflight = new Map<string, Promise<string>>();
 const objectUrls = new Map<string, string>();
+const warmInflight = new Set<string>();
 
 function makeObjectUrl(url: string, blob: Blob): string {
   const existing = objectUrls.get(url);
@@ -136,6 +137,54 @@ function makeObjectUrl(url: string, blob: Blob): string {
   const obj = URL.createObjectURL(blob);
   objectUrls.set(url, obj);
   return obj;
+}
+
+/**
+ * Synchronous lookup: returns a cached object URL only if we already have the blob
+ * in memory or a previously created object URL exists. Never triggers a fetch.
+ */
+export function peekCachedUrl(url: string): string | undefined {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return undefined;
+  return objectUrls.get(url);
+}
+
+/**
+ * Warm the cache for a URL in the background without ever returning a swapped URL.
+ * Safe to call from media components: it will NOT change the src of an element
+ * already using the original URL — it just populates IndexedDB + the object-URL
+ * map so the NEXT mount can serve the blob immediately via peekCachedUrl().
+ */
+export async function warmCache(url: string): Promise<void> {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
+  if (objectUrls.has(url) || warmInflight.has(url)) return;
+  warmInflight.add(url);
+  try {
+    const entry = await getEntry(url);
+    if (entry && Date.now() - entry.createdAt < MAX_AGE_MS) {
+      makeObjectUrl(url, entry.blob);
+      void touch(url);
+      return;
+    }
+    const res = await fetch(url, { mode: "cors", credentials: "omit" });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const size = blob.size;
+    if (size > 0 && size < MAX_BYTES / 2) {
+      await evictIfNeeded(size);
+      await putEntry({
+        url,
+        blob,
+        size,
+        createdAt: Date.now(),
+        lastUsed: Date.now(),
+      }).catch(() => {});
+      makeObjectUrl(url, blob);
+    }
+  } catch {
+    /* ignore */
+  } finally {
+    warmInflight.delete(url);
+  }
 }
 
 /**
