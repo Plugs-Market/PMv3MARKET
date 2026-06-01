@@ -27,8 +27,9 @@ type Segment = {
   label: string;
   bytes: number;
   color: string;
-  Icon: React.ComponentType<{ size?: number; className?: string }>;
+  Icon: ComponentType<LucideProps>;
 };
+
 
 const StoragePage = ({ onBack }: StoragePageProps) => {
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
