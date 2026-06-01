@@ -31,6 +31,55 @@ async function encrypt(text: string): Promise<string> {
   return btoa(String.fromCharCode(...combined));
 }
 
+async function decrypt(b64: string): Promise<string> {
+  const key = await getKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+async function verifyTelegramInitData(initData: string, botTokens: string[]) {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const dataCheckString = Array.from(params.keys()).sort().map((k) => `${k}=${params.get(k)}`).join("\n");
+    for (const botToken of botTokens) {
+      const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
+      const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
+      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (computed === hash) {
+        const user = JSON.parse(params.get("user") || "null");
+        return user?.id ? user : null;
+      }
+    }
+  } catch (e) {
+    console.error("verify Telegram initData error:", e);
+  }
+  return null;
+}
+
+async function getBotTokens(supabase: ReturnType<typeof createClient>): Promise<string[]> {
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_token_encrypted, backup_bot_token_encrypted")
+    .eq("id", 1)
+    .maybeSingle();
+  const tokens: string[] = [];
+  try { if (cfg?.bot_token_encrypted) tokens.push(await decrypt(cfg.bot_token_encrypted)); } catch {}
+  try { if (cfg?.backup_bot_token_encrypted) tokens.push(await decrypt(cfg.backup_bot_token_encrypted)); } catch {}
+  return tokens;
+}
+
+async function encryptOrNull(value: unknown): Promise<string | null> {
+  return typeof value === "string" && value.trim() ? await encrypt(value.trim()) : null;
+}
+
 function getClientIp(req: Request): string | null {
   const xff = req.headers.get("x-forwarded-for") || "";
   const first = xff.split(",")[0]?.trim();
@@ -58,25 +107,16 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
-    const tgChatRaw = body?.telegram_chat_id;
-    let tgChatId = Number(tgChatRaw);
+    const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
+    const bodyTgUser = body?.telegram_user && typeof body.telegram_user === "object" ? body.telegram_user : null;
+    let tgUser: any = null;
 
-    // Fallback: parse Telegram initData if explicit chat id missing
-    if ((!Number.isFinite(tgChatId) || tgChatId <= 0) && typeof body?.telegram_init_data === "string" && body.telegram_init_data.length > 0) {
-      try {
-        const params = new URLSearchParams(body.telegram_init_data);
-        const userStr = params.get("user");
-        if (userStr) {
-          const parsed = JSON.parse(userStr);
-          const idFromInit = Number(parsed?.id);
-          if (Number.isFinite(idFromInit) && idFromInit > 0) {
-            tgChatId = idFromInit;
-          }
-        }
-      } catch (e) {
-        console.error("parse initData error:", e);
-      }
+    if (initData) {
+      tgUser = await verifyTelegramInitData(initData, await getBotTokens(supabase));
     }
+    if (!tgUser && bodyTgUser) tgUser = bodyTgUser;
+
+    const tgChatId = Number(tgUser?.id || body?.telegram_chat_id);
 
     const encryptedIp = await encrypt(ip);
     const now = new Date().toISOString();
@@ -103,24 +143,37 @@ Deno.serve(async (req) => {
 
     // Telegram Mini App user via chat id
     if (Number.isFinite(tgChatId) && tgChatId > 0) {
-      const { data: existing } = await supabase
-        .from("telegram_interactions")
-        .select("chat_id")
-        .eq("chat_id", tgChatId)
-        .maybeSingle();
-      if (existing) {
-        await supabase
-          .from("telegram_interactions")
-          .update({ last_ip: encryptedIp, last_ip_at: now })
-          .eq("chat_id", tgChatId);
-        trackedTg = true;
+      const telegramPatch: Record<string, unknown> = {
+        chat_id: tgChatId,
+        last_ip: encryptedIp,
+        last_ip_at: now,
+        last_seen_at: now,
+        used_main_bot: true,
+        bot_source: "main",
+      };
+      if (tgUser) {
+        const username = await encryptOrNull(tgUser.username);
+        const firstName = await encryptOrNull(tgUser.first_name);
+        const lastName = await encryptOrNull(tgUser.last_name);
+        const languageCode = await encryptOrNull(tgUser.language_code);
+        if (username) telegramPatch.username = username;
+        if (firstName) telegramPatch.first_name = firstName;
+        if (lastName) telegramPatch.last_name = lastName;
+        if (languageCode) telegramPatch.language_code = languageCode;
       }
 
+      const { error: tgError } = await supabase
+        .from("telegram_interactions")
+        .upsert(telegramPatch, { onConflict: "chat_id" });
+      if (tgError) console.error("track telegram ip update error:", tgError);
+      trackedTg = !tgError;
+
       // Also update app_users if telegram_id is linked
-      await supabase
+      const { error: appTgError } = await supabase
         .from("app_users")
         .update({ last_ip: encryptedIp, last_ip_at: now })
         .eq("telegram_id", tgChatId);
+      if (appTgError) console.error("track linked app user ip error:", appTgError);
     }
 
     return new Response(

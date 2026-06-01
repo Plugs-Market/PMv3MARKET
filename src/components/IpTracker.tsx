@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { loadTelegramScript } from "@/lib/telegram";
 
 /**
  * Tracks the user's IP on every navigation (real-time).
@@ -13,18 +14,28 @@ const IpTracker = () => {
   const inFlightRef = useRef<boolean>(false);
 
   useEffect(() => {
-    const now = Date.now();
-    if (inFlightRef.current) return;
-    if (now - lastSentAtRef.current < 15_000) return;
+    let cancelled = false;
+    let retryTimer: number | undefined;
 
-    try {
+    const track = async (attempt = 0) => {
+      if (cancelled || inFlightRef.current) return;
+      const now = Date.now();
+      if (now - lastSentAtRef.current < 15_000) return;
+
+      await loadTelegramScript();
+      if (cancelled) return;
+
       const token = localStorage.getItem("plugs_market_token");
       const tg = (window as any)?.Telegram?.WebApp;
       try { tg?.ready?.(); } catch {}
-      const tgChatId: number | undefined = tg?.initDataUnsafe?.user?.id;
+      const tgUser = tg?.initDataUnsafe?.user;
+      const tgChatId: number | undefined = tgUser?.id;
       const initData: string | undefined = tg?.initData || undefined;
 
-      if (!token && !tgChatId && !initData) return;
+      if (!token && !tgChatId && !initData) {
+        if (attempt < 8) retryTimer = window.setTimeout(() => track(attempt + 1), 600);
+        return;
+      }
 
       inFlightRef.current = true;
       lastSentAtRef.current = now;
@@ -34,17 +45,22 @@ const IpTracker = () => {
             session_token: token || undefined,
             telegram_chat_id: tgChatId || undefined,
             telegram_init_data: initData || undefined,
-            path: location.pathname,
+            telegram_user: tgUser || undefined,
+            path: `${location.pathname}${location.search}`,
           },
         })
         .catch(() => {})
         .finally(() => {
           inFlightRef.current = false;
         });
-    } catch {
-      inFlightRef.current = false;
-    }
-  }, [location.pathname]);
+    };
+
+    track();
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
+  }, [location.pathname, location.search]);
 
   return null;
 };
