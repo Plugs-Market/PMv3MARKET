@@ -450,6 +450,16 @@ Deno.serve(async (req) => {
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
 
+    // Track client IP (IPv4/IPv6)
+    const clientIp = getClientIp(req);
+    if (clientIp) {
+      await supabase
+        .from("app_users")
+        .update({ last_ip: clientIp, last_ip_at: new Date().toISOString() })
+        .eq("id", user.id);
+    }
+
+
     // Fire webhook (non-blocking)
     try {
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
