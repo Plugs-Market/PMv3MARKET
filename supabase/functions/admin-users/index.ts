@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     if (action === "list_users") {
       const { data: users, error } = await supabase
         .from("app_users")
-        .select("id, username, grade, grades, telegram_id, created_at, balance_eur")
+        .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
