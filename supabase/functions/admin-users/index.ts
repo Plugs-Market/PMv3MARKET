@@ -27,6 +27,9 @@ async function decryptAes(b64: string): Promise<string> {
   const data = combined.slice(12);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
   return new TextDecoder().decode(plain);
+}
+
+
 
 async function validateSession(supabase: ReturnType<typeof createClient>, token: string | null): Promise<{ id: string; grade: string } | null> {
   if (!token) return null;
