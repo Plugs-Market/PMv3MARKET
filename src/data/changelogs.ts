@@ -30,29 +30,77 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.82.0",
+    version: "2.84.0",
     date: "2026-06-01",
-    title: "Garde-fou upload bannières vidéo & fix Telegram interactions",
+    title: "Paramètres de stockage local — gestion du cache et données utilisateur",
     scope: "safe-remix",
     changes: [
-      "━━━━━━━━━━ 🛡️ GARDE-FOU UPLOAD ━━━━━━━━━━",
-      "🛡️ Refus des fichiers .mov et video/quicktime sur l'upload de bannières vidéo (MP4/WebM uniquement)",
-      "🛡️ Plafonnement à 10 Mo par vidéo (contre 1000 Mo auparavant) pour protéger la bande passante Storage",
-      "🛡️ Message d'erreur explicite invitant à pré-compresser (720p, H.264, CRF 28) avant upload",
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "✨ Nouvelle page « Stockage local » accessible depuis Profil > Paramètres > Données et stockage",
+      "✨ Graphique donut SVG interactif montrant la répartition du stockage : Photos, Vidéos, Autres médias, Préférences locales",
+      "✨ Liste détaillée des catégories avec icônes colorées, taille formatée et pourcentage d'utilisation",
+      "✨ Barre de progression du quota global du navigateur avec alerte si > 80 %",
+      "✨ Bouton « Vider le cache média » avec boîte de dialogue de confirmation et barre de progression animée",
+      "✨ Vidage par lots de 50 entrées pour fluidité et retour visuel en temps réel (0 → 100 %)",
+      "✨ Préférences locales (session, panier) préservées lors du vidage — seul le cache média est touché",
 
-      "━━━━━━━━━━ 🔧 FIX TELEGRAM INTERACTIONS ━━━━━━━━━━",
-      "🔧 Ajout des colonnes `photo_url` et `photo_fetched_at` sur la table `telegram_interactions`",
-      "🔧 Résolution des erreurs 400 Bad Request sur l'upsert telegram_interactions",
-
-      "━━━━━━━━━━ ℹ️ NOTE REMIX ━━━━━━━━━━",
-      "ℹ️ La migration de re-compression des bannières existantes du projet source n'est PAS portée (URLs spécifiques au Storage source) — recompresse manuellement tes propres bannières si nécessaire",
+      "━━━━━━━━━━ 🔒 SÉCURITÉ & UX ━━━━━━━━━━",
+      "🔒 L'utilisateur garde le contrôle total : confirmation explicite avant suppression",
+      "🔒 Les données sensibles (auth, panier, paramètres) ne sont jamais effacées par l'outil de vidage",
+      "🔒 Fallback transparent si IndexedDB est indisponible ou refusé par le navigateur",
     ],
     files: {
       created: [
-        "supabase/migrations/20260601_telegram_interactions_photo.sql",
+        "src/components/StoragePage.tsx",
       ],
       modified: [
-        "supabase/functions/admin-website/index.ts",
+        "src/components/SettingsPage.tsx",
+        "src/lib/mediaCache.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+    version: "2.83.0",
+    date: "2026-06-01",
+    title: "Cache IndexedDB local pour images et vidéos — réduction des coûts Storage",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "✨ Système de cache média côté client via IndexedDB avec stratégie stale-while-revalidate",
+      "✨ Quota configurable : 1 Go par défaut avec éviction LRU automatique lors du dépassement",
+      "✨ Durée de vie par défaut : 30 jours — les entrées expirées sont purgées automatiquement",
+      "✨ Stockage par hash SHA-256 de l'URL pour un accès O(1) et cohérence cross-session",
+      "✨ Fonction resolveCachedUrl() qui sert le blob depuis le cache si valide, sinon fetch + stockage",
+      "✨ Hook React useCachedMedia() pour consommer le cache facilement dans n'importe quel composant",
+      "✨ Composants CachedImage et CachedVideo prêts à l'emploi (drop-in replacement de <img> et <video>)",
+
+      "━━━━━━━━━━ 🎨 INTÉGRATIONS ━━━━━━━━━━",
+      "🎨 HeroBanner : la vidéo de bannière est désormais servie depuis le cache local après la 1ʳᵉ lecture",
+      "🎨 ProductImageCarousel : les images produit utilisent CachedImage avec lazy loading",
+      "🎨 ProductVideoPlayer : le lecteur vidéo produit intègre CachedVideo sans altération du comportement (play, pause, seek, contrôles natifs)",
+
+      "━━━━━━━━━━ ⚡ PERFORMANCE ━━━━━━━━━━",
+      "⚡ Réduction drastique des requêtes réseau répétées vers le Storage cloud",
+      "⚡ Affichage quasi instantané des médias dès la 2ᵉ visite",
+      "⚡ Gestion des requêtes inflight pour éviter les téléchargements en double simultanés",
+      "⚡ Fallback transparent à l'URL d'origine si IndexedDB est indisponible, plein, ou en erreur",
+
+      "━━━━━━━━━━ ℹ️ NOTE REMIX ━━━━━━━━━━",
+      "ℹ️ Aucune migration DB requise — le cache est entièrement côté client",
+      "ℹ️ Les fichiers déjà en ligne sur le Storage source restent accessibles normalement ; le cache ne fait que les copier localement",
+    ],
+    files: {
+      created: [
+        "src/lib/mediaCache.ts",
+        "src/hooks/useCachedMedia.ts",
+        "src/components/CachedImage.tsx",
+        "src/components/CachedVideo.tsx",
+      ],
+      modified: [
+        "src/components/HeroBanner.tsx",
+        "src/components/ProductImageCarousel.tsx",
+        "src/components/ProductVideoPlayer.tsx",
         "src/data/changelogs.ts",
       ],
     },
