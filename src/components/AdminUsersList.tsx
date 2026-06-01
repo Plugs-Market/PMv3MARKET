@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
