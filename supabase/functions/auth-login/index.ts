@@ -108,6 +108,23 @@ function getClientIp(req: Request): string | null {
   return first || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || null;
 }
 
+async function getAesKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encryptAes(text: string): Promise<string> {
+  const key = await getAesKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(text);
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  const combined = new Uint8Array(iv.length + new Uint8Array(cipher).length);
+  combined.set(iv);
+  combined.set(new Uint8Array(cipher), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
