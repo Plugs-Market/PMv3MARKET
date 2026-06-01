@@ -311,7 +311,14 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       )}
                     </p>
                     {u.username && (
-                      <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>
+                      <a
+                        href={`https://t.me/${u.username}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary font-mono hover:underline"
+                      >
+                        @{false ? maskText(u.username) : u.username}
+                      </a>
                     )}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
