@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ImageIcon, Video, Database, HardDrive, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  clearMediaCacheWithProgress,
+  formatBytes,
+  getLocalStorageBytes,
+  getMediaCacheStats,
+  getStorageEstimate,
+  type MediaCacheStats,
+} from "@/lib/mediaCache";
+
+interface StoragePageProps {
+  onBack: () => void;
+}
+
+type Segment = {
+  key: string;
+  label: string;
+  bytes: number;
+  color: string;
+  Icon: React.ComponentType<{ size?: number; className?: string }>;
+};
+
+const StoragePage = ({ onBack }: StoragePageProps) => {
+  const [stats, setStats] = useState<MediaCacheStats | null>(null);
+  const [localBytes, setLocalBytes] = useState(0);
+  const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
+  const [loading, setLoading] = useState(true);
+
+  const [clearing, setClearing] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const [s, e] = await Promise.all([getMediaCacheStats(), getStorageEstimate()]);
+    setStats(s);
+    setEstimate(e);
+    setLocalBytes(getLocalStorageBytes());
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const segments: Segment[] = useMemo(() => {
+    const s = stats;
+    return [
+      { key: "images", label: "Photos", bytes: s?.byCategory.images.bytes || 0, color: "hsl(195 90% 60%)", Icon: ImageIcon },
+      { key: "videos", label: "Vidéos", bytes: s?.byCategory.videos.bytes || 0, color: "hsl(265 85% 65%)", Icon: Video },
+      { key: "other", label: "Autres médias", bytes: s?.byCategory.other.bytes || 0, color: "hsl(35 95% 60%)", Icon: Sparkles },
+      { key: "local", label: "Préférences locales", bytes: localBytes, color: "hsl(150 70% 55%)", Icon: Database },
+    ];
+  }, [stats, localBytes]);
+
+  const total = segments.reduce((a, b) => a + b.bytes, 0);
+  const quotaUsedPct = estimate.quota > 0 ? Math.min(100, (estimate.usage / estimate.quota) * 100) : 0;
+
+  const handleClear = async () => {
+    setClearing(true);
+    setProgress(0);
+    try {
+      await clearMediaCacheWithProgress((r) => setProgress(Math.round(r * 100)));
+      // small pause so the user sees 100%
+      await new Promise((r) => setTimeout(r, 350));
+      await refresh();
+    } finally {
+      setClearing(false);
+      setProgress(0);
+    }
+  };
+
+  // Donut math
+  const R = 70;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  const donutSegs = segments
+    .filter((s) => s.bytes > 0)
+    .map((s) => {
+      const frac = total > 0 ? s.bytes / total : 0;
+      const dash = `${frac * C} ${C}`;
+      const seg = { ...s, dash, dashOffset: -offset, frac };
+      offset += frac * C;
+      return seg;
+    });
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <h2 className="font-display text-2xl font-bold neon-text">Données et stockage</h2>
+      </div>
+
+      {/* Donut chart */}
+      <div className="flex flex-col items-center gap-4 p-6 rounded-2xl bg-card card-neon-border mb-6">
+        <div className="relative h-48 w-48">
+          <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90">
+            <circle cx="90" cy="90" r={R} fill="none" stroke="hsl(var(--muted))" strokeOpacity={0.25} strokeWidth="18" />
+            {total > 0 &&
+              donutSegs.map((s) => (
+                <circle
+                  key={s.key}
+                  cx="90"
+                  cy="90"
+                  r={R}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth="18"
+                  strokeDasharray={s.dash}
+                  strokeDashoffset={s.dashOffset}
+                  strokeLinecap="butt"
+                />
+              ))}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            {loading ? (
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            ) : (
+              <>
+                <p className="font-display text-2xl font-bold neon-text">{formatBytes(total)}</p>
+                <p className="text-[11px] text-muted-foreground mt-1">utilisés</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="text-center">
+          <h3 className="font-semibold text-foreground">Utilisation du stockage</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            {estimate.quota > 0
+              ? `L'app utilise ${formatBytes(estimate.usage)} sur ${formatBytes(estimate.quota)} disponibles.`
+              : "Cache local, accélère le chargement de l'app."}
+          </p>
+          {estimate.quota > 0 && (
+            <div className="mt-3 h-1.5 w-48 rounded-full bg-muted/40 overflow-hidden">
+              <div
+                className="h-full bg-primary"
+                style={{ width: `${quotaUsedPct}%` }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Breakdown */}
+      <div className="rounded-2xl bg-card card-neon-border divide-y divide-border/50 mb-4 overflow-hidden">
+        {segments.map(({ key, label, bytes, color, Icon }) => {
+          const pct = total > 0 ? (bytes / total) * 100 : 0;
+          return (
+            <div key={key} className="flex items-center gap-3 p-4">
+              <div
+                className="h-9 w-9 rounded-full flex items-center justify-center shrink-0"
+                style={{ backgroundColor: `${color}33`, color }}
+              >
+                <Icon size={18} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <p className="text-foreground font-medium">{label}</p>
+                  <span className="text-xs text-muted-foreground">{pct.toFixed(1)}%</span>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground tabular-nums shrink-0">{formatBytes(bytes)}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Clear button */}
+      <Button
+        onClick={handleClear}
+        disabled={clearing || loading || total === 0}
+        className="w-full h-12 rounded-full font-semibold"
+      >
+        <Trash2 size={16} className="mr-2" />
+        Vider le cache média {total > 0 ? formatBytes(stats?.totalBytes || 0) : ""}
+      </Button>
+
+      <p className="text-[11px] text-center text-muted-foreground mt-3 leading-relaxed px-4">
+        Les médias resteront disponibles dans le cloud et seront retéléchargés à la demande.
+        Vos préférences locales (connexion, panier) ne sont pas affectées.
+      </p>
+
+      {/* Storage stats info */}
+      <div className="mt-6 p-4 rounded-xl bg-card/60 border border-border/40 flex items-start gap-3">
+        <HardDrive className="text-primary shrink-0 mt-0.5" size={18} />
+        <div className="text-xs text-muted-foreground leading-relaxed">
+          <p className="text-foreground font-medium mb-1">Comment ça marche ?</p>
+          Les photos et vidéos consultées sont stockées localement (cache IndexedDB) pendant 30 jours
+          maximum, jusqu'à 1 Go, pour réduire votre consommation de données.
+        </div>
+      </div>
+
+      {/* Progress dialog */}
+      <Dialog open={clearing} onOpenChange={() => { /* lock */ }}>
+        <DialogContent className="bg-card border-primary/20 max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="sr-only">Nettoyage du cache</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center py-8">
+            <div className="relative h-20 w-20 mb-4">
+              <Loader2 className="h-20 w-20 animate-spin text-primary/40" />
+              <Trash2 className="absolute inset-0 m-auto h-7 w-7 text-primary" />
+            </div>
+            <p className="font-display text-2xl font-bold neon-text mb-2">{progress}%</p>
+            <p className="text-xs text-muted-foreground text-center max-w-[240px]">
+              Veuillez garder cette fenêtre ouverte pendant que l'application vide votre cache.
+            </p>
+            <div className="mt-5 h-1.5 w-full rounded-full bg-muted/30 overflow-hidden">
+              <div
+                className="h-full bg-primary transition-[width] duration-200 ease-out"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default StoragePage;
