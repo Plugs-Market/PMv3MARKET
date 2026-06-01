@@ -59,7 +59,24 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const tgChatRaw = body?.telegram_chat_id;
-    const tgChatId = Number(tgChatRaw);
+    let tgChatId = Number(tgChatRaw);
+
+    // Fallback: parse Telegram initData if explicit chat id missing
+    if ((!Number.isFinite(tgChatId) || tgChatId <= 0) && typeof body?.telegram_init_data === "string" && body.telegram_init_data.length > 0) {
+      try {
+        const params = new URLSearchParams(body.telegram_init_data);
+        const userStr = params.get("user");
+        if (userStr) {
+          const parsed = JSON.parse(userStr);
+          const idFromInit = Number(parsed?.id);
+          if (Number.isFinite(idFromInit) && idFromInit > 0) {
+            tgChatId = idFromInit;
+          }
+        }
+      } catch (e) {
+        console.error("parse initData error:", e);
+      }
+    }
 
     const encryptedIp = await encrypt(ip);
     const now = new Date().toISOString();

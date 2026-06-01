@@ -13,7 +13,6 @@ const IpTracker = () => {
   const inFlightRef = useRef<boolean>(false);
 
   useEffect(() => {
-    // Throttle: max 1 call per 15s
     const now = Date.now();
     if (inFlightRef.current) return;
     if (now - lastSentAtRef.current < 15_000) return;
@@ -21,8 +20,11 @@ const IpTracker = () => {
     try {
       const token = localStorage.getItem("plugs_market_token");
       const tg = (window as any)?.Telegram?.WebApp;
-      const tgChatId = tg?.initDataUnsafe?.user?.id;
-      if (!token && !tgChatId) return;
+      try { tg?.ready?.(); } catch {}
+      const tgChatId: number | undefined = tg?.initDataUnsafe?.user?.id;
+      const initData: string | undefined = tg?.initData || undefined;
+
+      if (!token && !tgChatId && !initData) return;
 
       inFlightRef.current = true;
       lastSentAtRef.current = now;
@@ -31,6 +33,7 @@ const IpTracker = () => {
           body: {
             session_token: token || undefined,
             telegram_chat_id: tgChatId || undefined,
+            telegram_init_data: initData || undefined,
             path: location.pathname,
           },
         })
