@@ -72,6 +72,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
 
   // Site users state
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [totalSiteUsers, setTotalSiteUsers] = useState(0);
   const [loadingSite, setLoadingSite] = useState(true);
   const [editingUser, setEditingUser] = useState<string | null>(null);
   const [editingGrades, setEditingGrades] = useState<string[]>([]);
@@ -82,6 +83,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
 
   // Telegram users state
   const [tgUsers, setTgUsers] = useState<TelegramUser[]>([]);
+  const [totalTgUsers, setTotalTgUsers] = useState(0);
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
   const [banningUser, setBanningUser] = useState<TelegramUser | null>(null);
