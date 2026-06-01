@@ -31,18 +31,19 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   const touchCurrentItem = useRef<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  // Charger l'ordre depuis la BDD (persiste à travers les remix)
+  // Charger l'ordre depuis la BDD via edge function admin (persiste à travers les remix)
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
-        .from("admin_widget_orders")
-        .select("ordered_ids")
-        .eq("key", storageKey)
-        .maybeSingle();
-      if (cancelled || !data?.ordered_ids?.length) return;
+      const token = localStorage.getItem("plugs_market_token");
+      if (!token) return;
+      const { data } = await supabase.functions.invoke("admin-widget-order", {
+        body: { action: "get", session_token: token, key: storageKey },
+      });
+      const ordered = (data as any)?.ordered_ids as string[] | undefined;
+      if (cancelled || !ordered?.length) return;
       const itemIds = items.map((i) => i.id);
-      const filtered = (data.ordered_ids as string[]).filter((id) => itemIds.includes(id));
+      const filtered = ordered.filter((id) => itemIds.includes(id));
       const missing = itemIds.filter((id) => !filtered.includes(id));
       const merged = [...filtered, ...missing];
       setOrderedIds(merged);
