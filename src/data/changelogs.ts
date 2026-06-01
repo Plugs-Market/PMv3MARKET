@@ -30,7 +30,7 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.84.0",
+    version: "2.83.1",
     date: "2026-06-01",
     title: "Paramètres de stockage local — gestion du cache et données utilisateur",
     scope: "safe-remix",
@@ -48,6 +48,12 @@ export const changelogs: ChangelogEntry[] = [
       "🔒 L'utilisateur garde le contrôle total : confirmation explicite avant suppression",
       "🔒 Les données sensibles (auth, panier, paramètres) ne sont jamais effacées par l'outil de vidage",
       "🔒 Fallback transparent si IndexedDB est indisponible ou refusé par le navigateur",
+
+      "━━━━━━━━━━ 🔧 CORRECTIFS ━━━━━━━━━━",
+      "🔧 Correction du bug « Lecture impossible » sur les vidéos après retour navigation : CachedVideo garde l'URL originale et alimente le cache en arrière-plan via warmCache()",
+      "🔧 Correction du flash d'image cassée lors du refresh/navigation : CachedImage choisit définitivement son src au montage (blob si déjà en cache, sinon URL originale) via peekCachedUrl()",
+      "🔧 Ajout de discardCachedObjectUrl() pour nettoyer les URLs blob obsolètes après erreur de chargement",
+      "🔧 Nouvelles fonctions peekCachedUrl() (lecture synchrone sans fetch) et warmCache() (remplissage arrière-plan sans swap de src) dans mediaCache.ts",
     ],
     files: {
       created: [
@@ -56,6 +62,8 @@ export const changelogs: ChangelogEntry[] = [
       modified: [
         "src/components/SettingsPage.tsx",
         "src/lib/mediaCache.ts",
+        "src/components/CachedVideo.tsx",
+        "src/components/CachedImage.tsx",
         "src/data/changelogs.ts",
       ],
     },
