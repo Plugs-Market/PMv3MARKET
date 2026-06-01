@@ -1,10 +1,12 @@
-// Purge automatique des médias de tchat anciens (> RETENTION_DAYS)
-// Supprime à la fois les fichiers du bucket chat-images ET les lignes group_messages associées.
-// Réduit la facture Cloud (storage cumulé).
+// Purge des médias de tchat.
+// Modes:
+//  - cron auto (Bearer SUPABASE_SERVICE_ROLE_KEY) => purge > RETENTION_DAYS
+//  - admin manuel (session_token + grade Admin) => purge totale OU > N jours
+// Supprime fichiers du bucket chat-images ET lignes group_messages associées.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const RETENTION_DAYS = 90;
+const DEFAULT_RETENTION_DAYS = 90;
 const BATCH = 200;
 
 const corsHeaders = {
@@ -61,30 +63,64 @@ async function decrypt(encrypted: string): Promise<string | null> {
 }
 
 function extractStoragePath(publicUrl: string): string | null {
-  // .../storage/v1/object/public/chat-images/<path>
   const marker = "/chat-images/";
   const idx = publicUrl.indexOf(marker);
   if (idx === -1) return null;
   return decodeURIComponent(publicUrl.slice(idx + marker.length));
 }
 
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function verifyAdmin(supabase: any, token: string): Promise<boolean> {
+  if (!token) return false;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: sessions } = await supabase
+    .from("session_tokens").select("user_id")
+    .eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).limit(1);
+  if (!sessions?.length) return false;
+  const { data: user } = await supabase
+    .from("app_users").select("grade").eq("id", sessions[0].user_id).single();
+  return user?.grade === "Admin";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  // Auth: only accept calls bearing the service role key (cron / server-to-server)
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const auth = req.headers.get("authorization") || "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token || token !== serviceKey) {
-    return new Response(
-      JSON.stringify({ error: "unauthorized" }),
-      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
-
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
 
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  // --- Auth: service-role (cron) OU admin session token ---
+  const auth = req.headers.get("authorization") || "";
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const isCron = bearer && bearer === serviceKey;
+
+  let mode: "all" | "older" = "older";
+  let retentionDays = DEFAULT_RETENTION_DAYS;
+
+  if (!isCron) {
+    let body: any = {};
+    try { body = await req.json(); } catch { /* ignore */ }
+    const sessionToken = body?.session_token || "";
+    const ok = await verifyAdmin(supabase, sessionToken);
+    if (!ok) {
+      return new Response(
+        JSON.stringify({ error: "unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    if (body?.mode === "all") mode = "all";
+    if (typeof body?.days === "number" && body.days >= 0) retentionDays = body.days;
+  }
+
+  const cutoff = mode === "all"
+    ? new Date().toISOString()
+    : new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+
   let totalRows = 0;
   let totalFiles = 0;
 
@@ -120,8 +156,16 @@ Deno.serve(async (req) => {
       if (data.length < BATCH) break;
     }
 
+    // Mode "all": purge aussi les messages texte
+    if (mode === "all") {
+      const { count } = await supabase
+        .from("group_messages").delete({ count: "exact" })
+        .neq("id", "00000000-0000-0000-0000-000000000000");
+      totalRows += count || 0;
+    }
+
     return new Response(
-      JSON.stringify({ success: true, cutoff, deleted_rows: totalRows, deleted_files: totalFiles }),
+      JSON.stringify({ success: true, mode, cutoff, deleted_rows: totalRows, deleted_files: totalFiles }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
