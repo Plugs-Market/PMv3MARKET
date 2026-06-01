@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,6 +88,35 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [refreshingReach, setRefreshingReach] = useState(false);
+
+  const handleRefreshReachability = async () => {
+    if (refreshingReach) return;
+    const confirmed = window.confirm(
+      "Vérifier maintenant quels utilisateurs sont réellement joignables par les bots ?\n\nChaque utilisateur sera testé via Telegram (sendChatAction). Les flags « Bot principal » / « Bot secours » seront mis à jour en conséquence. L'opération peut prendre jusqu'à 1 minute pour ~300 utilisateurs."
+    );
+    if (!confirmed) return;
+    setRefreshingReach(true);
+    const toastId = toast.loading("Vérification de la joignabilité en cours…");
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "refresh_user_reachability", session_token: token },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la vérification", { id: toastId });
+        return;
+      }
+      const parts: string[] = [];
+      if (data.main_checked) parts.push(`Principal : ${data.main_reachable}/${data.total}`);
+      if (data.backup_checked) parts.push(`Secours : ${data.backup_reachable}/${data.total}`);
+      toast.success(parts.join(" • ") || "Vérification terminée", { id: toastId });
+      await fetchTgUsers();
+    } catch {
+      toast.error("Erreur de connexion", { id: toastId });
+    } finally {
+      setRefreshingReach(false);
+    }
+  };
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -351,7 +380,17 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
               <input type="text" placeholder="Rechercher par nom, username ou ID..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
-            <Button variant="ghost" size="icon" onClick={fetchTgUsers} className="shrink-0"><RefreshCw size={18} /></Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleRefreshReachability}
+              disabled={refreshingReach || loadingTg}
+              className="shrink-0"
+              title="Vérifier qui peut réellement recevoir les bots (après changement de token)"
+            >
+              <Radar size={18} className={refreshingReach ? "animate-pulse text-primary" : ""} />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={fetchTgUsers} disabled={loadingTg || refreshingReach} className="shrink-0"><RefreshCw size={18} className={loadingTg ? "animate-spin" : ""} /></Button>
           </div>
 
           <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
