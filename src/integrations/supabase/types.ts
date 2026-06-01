@@ -119,6 +119,8 @@ export type Database = {
           id: string
           is_banned: boolean
           is_verified: boolean
+          last_ip: string | null
+          last_ip_at: string | null
           password_hash: string
           seed_hash: string
           telegram_id: number | null
@@ -137,6 +139,8 @@ export type Database = {
           id?: string
           is_banned?: boolean
           is_verified?: boolean
+          last_ip?: string | null
+          last_ip_at?: string | null
           password_hash: string
           seed_hash: string
           telegram_id?: number | null
@@ -155,6 +159,8 @@ export type Database = {
           id?: string
           is_banned?: boolean
           is_verified?: boolean
+          last_ip?: string | null
+          last_ip_at?: string | null
           password_hash?: string
           seed_hash?: string
           telegram_id?: number | null
@@ -2144,6 +2150,8 @@ export type Database = {
           id: string
           is_banned: boolean
           language_code: string | null
+          last_ip: string | null
+          last_ip_at: string | null
           last_name: string | null
           last_seen_at: string
           message_count: number
@@ -2164,6 +2172,8 @@ export type Database = {
           id?: string
           is_banned?: boolean
           language_code?: string | null
+          last_ip?: string | null
+          last_ip_at?: string | null
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
@@ -2184,6 +2194,8 @@ export type Database = {
           id?: string
           is_banned?: boolean
           language_code?: string | null
+          last_ip?: string | null
+          last_ip_at?: string | null
           last_name?: string | null
           last_seen_at?: string
           message_count?: number
