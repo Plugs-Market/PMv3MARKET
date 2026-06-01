@@ -64,12 +64,12 @@ Deno.serve(async (req) => {
 
       const isVideoAction = action === "upload_banner_video";
       const allowed = isVideoAction
-        ? ["video/mp4", "video/webm", "video/quicktime"]
+        ? ["video/mp4", "video/webm"]
         : ["image/jpeg", "image/png", "image/webp"];
       if (!allowed.includes(file.type)) {
         return json({
           success: false,
-          error: isVideoAction ? "Format vidéo non supporté (MP4, WebM, MOV)" : "Format non supporté (JPG, PNG, WebP)",
+          error: isVideoAction ? "Format vidéo non supporté. Utilisez MP4 ou WebM compressé (les .MOV sont refusés car trop lourds)." : "Format non supporté (JPG, PNG, WebP)",
         }, 400);
       }
 
@@ -137,9 +137,9 @@ Deno.serve(async (req) => {
 
 
       if (action === "upload_banner_video") {
-        const allowedVideo = ["video/mp4", "video/webm", "video/quicktime"];
-        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté (MP4, WebM, MOV)" }, 400);
-        if (file.size > 1000 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 1000 Mo)" }, 400);
+        const allowedVideo = ["video/mp4", "video/webm"];
+        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté. MP4 ou WebM uniquement (les .MOV explosent la bande passante)." }, 400);
+        if (file.size > 10 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 10 Mo). Compressez-la avant upload (720p, H.264, CRF 28)." }, 400);
 
         const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
         const fileName = `banner_video_${Date.now()}.${ext}`;
