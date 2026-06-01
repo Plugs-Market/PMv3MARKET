@@ -18,6 +18,8 @@ interface AdminUser {
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
+  last_ip: string | null;
+  last_ip_at: string | null;
 }
 
 interface TelegramUser {
@@ -37,6 +39,8 @@ interface TelegramUser {
   bot_source?: string | null;
   used_main_bot?: boolean;
   used_backup_bot?: boolean;
+  last_ip?: string | null;
+  last_ip_at?: string | null;
 }
 
 const GRADES: { value: string; label: string; classes: string }[] = [
