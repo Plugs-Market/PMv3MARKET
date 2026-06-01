@@ -519,8 +519,8 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
-                        <span className="font-mono text-foreground" title={u.last_ip ? "Capturée via la Mini App" : "Non transmise par l'API Bot Telegram"}>
-                          {u.last_ip || "— (non transmise par Telegram)"}
+                        <span className="font-mono text-foreground" title={u.last_ip ? `Capturée via la Mini App${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}` : "IP visible uniquement après ouverture de la Mini App"}>
+                          {u.last_ip || "— (en attente d'ouverture Mini App)"}
                         </span>
                       </div>
                     </div>
