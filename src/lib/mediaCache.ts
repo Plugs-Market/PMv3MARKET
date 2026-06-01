@@ -9,7 +9,7 @@
 const DB_NAME = "media-cache-v1";
 const STORE = "blobs";
 const META = "meta";
-const MAX_BYTES = 200 * 1024 * 1024; // 200 MB
+const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 type Entry = {
