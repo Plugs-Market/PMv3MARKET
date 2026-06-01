@@ -94,6 +94,14 @@ export const changelogs: ChangelogEntry[] = [
       "⚡ Gestion des requêtes inflight pour éviter les téléchargements en double simultanés",
       "⚡ Fallback transparent à l'URL d'origine si IndexedDB est indisponible, plein, ou en erreur",
 
+      "━━━━━━━━━━ 🔧 CORRECTIFS ━━━━━━━━━━",
+      "🔧 Correction du bug « Lecture impossible » sur les vidéos après navigation/refresh : CachedVideo garde désormais l'URL originale comme src et alimente le cache en arrière-plan via warmCache() au lieu de résoudre le blob après montage",
+      "🔧 Correction du flash d'image cassée lors du refresh ou retour navigation : CachedImage choisit définitivement son src au montage (blob: via peekCachedUrl() si déjà en cache, sinon l'URL originale) et ne le modifie plus jamais",
+      "🔧 Ajout de discardCachedObjectUrl() pour révoquer et nettoyer les URLs blob obsolètes après une erreur de chargement",
+      "🔧 Nouvelle fonction peekCachedUrl() : recherche synchrone dans la map objectUrls sans jamais déclencher de fetch — utilisée pour choisir le src initial",
+      "🔧 Nouvelle fonction warmCache() : remplit IndexedDB + la map objectUrls en arrière-plan sans jamais retourner une URL blob ni swapper le src d'un élément déjà monté",
+      "🔧 Set warmInflight pour éviter les doublons de requêtes de cache en arrière-plan",
+
       "━━━━━━━━━━ ℹ️ NOTE REMIX ━━━━━━━━━━",
       "ℹ️ Aucune migration DB requise — le cache est entièrement côté client",
       "ℹ️ Les fichiers déjà en ligne sur le Storage source restent accessibles normalement ; le cache ne fait que les copier localement",
