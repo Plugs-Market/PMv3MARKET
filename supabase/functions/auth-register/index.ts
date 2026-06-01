@@ -260,8 +260,12 @@ Deno.serve(async (req) => {
       insertPayload.telegram_id = telegramId;
     }
     if (clientIp) {
-      insertPayload.last_ip = clientIp;
-      insertPayload.last_ip_at = new Date().toISOString();
+      try {
+        insertPayload.last_ip = await encryptAes(clientIp);
+        insertPayload.last_ip_at = new Date().toISOString();
+      } catch (e) {
+        console.error("encrypt ip error:", e);
+      }
     }
 
     const { error: insertError } = await supabase.from("app_users").insert(insertPayload);
