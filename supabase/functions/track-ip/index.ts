@@ -31,6 +31,15 @@ async function encrypt(text: string): Promise<string> {
   return btoa(String.fromCharCode(...combined));
 }
 
+async function decrypt(b64: string): Promise<string> {
+  const key = await getKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
 async function verifyTelegramInitData(initData: string, botTokens: string[]) {
   try {
     const params = new URLSearchParams(initData);
@@ -143,10 +152,14 @@ Deno.serve(async (req) => {
         bot_source: "main",
       };
       if (tgUser) {
-        telegramPatch.username = await encryptOrNull(tgUser.username);
-        telegramPatch.first_name = await encryptOrNull(tgUser.first_name);
-        telegramPatch.last_name = await encryptOrNull(tgUser.last_name);
-        telegramPatch.language_code = await encryptOrNull(tgUser.language_code);
+        const username = await encryptOrNull(tgUser.username);
+        const firstName = await encryptOrNull(tgUser.first_name);
+        const lastName = await encryptOrNull(tgUser.last_name);
+        const languageCode = await encryptOrNull(tgUser.language_code);
+        if (username) telegramPatch.username = username;
+        if (firstName) telegramPatch.first_name = firstName;
+        if (lastName) telegramPatch.last_name = lastName;
+        if (languageCode) telegramPatch.language_code = languageCode;
       }
 
       const { error: tgError } = await supabase
