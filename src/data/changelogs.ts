@@ -30,6 +30,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.83.2",
+    date: "2026-06-01",
+    title: "Outil Admin Telegram Utilisateurs — vérification de joignabilité et liens de contact",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "✨ Bouton « Vérifier la joignabilité » (icône Radar) dans l'en-tête de la liste des utilisateurs Telegram",
+      "✨ Vérification en temps réel de quels utilisateurs sont réellement joignables par le Bot principal et le Bot secours après un changement de token",
+      "✨ Test par batch de 20 utilisateurs avec sendChatAction(typing) sur chaque bot — mise à jour automatique des flags used_main_bot et used_backup_bot en base",
+      "✨ Résultat affiché en toast : « Principal : X/Total • Secours : Y/Total »",
+
+      "━━━━━━━━━━ 🔗 LIENS & UX ━━━━━━━━━━",
+      "🔗 Le @username de chaque utilisateur est désormais un lien cliquable vers https://t.me/username avec target=\"_blank\" et rel=\"noopener noreferrer\"",
+      "🔗 Ouverture du profil Telegram de l'utilisateur dans un nouvel onglet pour un contact direct",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramUsers.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.83.1",
     date: "2026-06-01",
     title: "Paramètres de stockage local — gestion du cache et données utilisateur",
