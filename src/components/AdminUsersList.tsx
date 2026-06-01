@@ -193,12 +193,17 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
 
   // ---- Telegram Users ----
   const fetchTgUsers = async () => {
+    if (!token || user?.grade !== "Admin") { setLoadingTg(false); return; }
     setLoadingTg(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "list_telegram_users", session_token: token },
       });
-      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      if (error || !data?.success) {
+        // Silence les 403 transitoires (session pas encore prête)
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
       setTgUsers(data.users || []);
       setTotalTgUsers(data.totalCount ?? (data.users || []).length);
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingTg(false); }
@@ -234,7 +239,11 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     } catch { toast.error("Erreur de connexion"); } finally { setActionLoading(null); }
   };
 
-  useEffect(() => { fetchUsers(); fetchTgUsers(); }, []);
+  useEffect(() => {
+    if (!token || user?.grade !== "Admin") return;
+    fetchUsers();
+    fetchTgUsers();
+  }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) => u.username.toLowerCase().includes(searchSite.toLowerCase()));
   const filteredTg = tgUsers.filter((u) => {
