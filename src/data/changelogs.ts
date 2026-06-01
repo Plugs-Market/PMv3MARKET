@@ -30,6 +30,47 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.83.3",
+    date: "2026-06-01",
+    title: "Correctifs de sécurité — panel admin, tchat, webhooks et tokens Telegram",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔒 SÉCURITÉ — PANEL ADMIN ━━━━━━━━━━",
+      "🔒 Restriction de la table `admin_widget_orders` : SELECT limité au rôle `service_role` uniquement — la structure interne du panel admin n'est plus lisible publiquement",
+      "🔒 Outil d'export base de données réservé aux administrateurs authentifiés avec vérification du grade Admin",
+
+      "━━━━━━━━━━ 🔒 SÉCURITÉ — TCHAT & MÉDIAS ━━━━━━━━━━",
+      "🔒 Authentification requise sur l'endpoint `purge-old-chat-media` : seuls les admins peuvent purger les messages et médias (mode cron via service_role ou manuel via session token)",
+      "🔒 Ré-hébergement sécurisé des avatars Telegram : les images sont téléchargées côté serveur et stockées dans le bucket `chat-images` sous `tg-avatars/` — le token du bot n'est plus jamais exposé dans une URL client",
+      "🔒 Purge des anciennes URLs d'avatars contenant le token brut (`api.telegram.org/file/bot{TOKEN}/...`) dans la base de données",
+
+      "━━━━━━━━━━ 🔒 SÉCURITÉ — EXTENSIONS & WEBHOOKS ━━━━━━━━━━",
+      "🔒 Extensions PostgreSQL déplacées du schéma `public` vers des schémas dédiés (`extensions`, `cron`, `vault`) pour respecter les bonnes pratiques de sécurité",
+      "🔒 Validation des URLs webhook avant tout appel `fetch` : blocage des adresses IP privées (10.x, 172.16.x, 192.168.x, 127.x, 169.254.x) et restriction au protocole HTTPS",
+      "🔒 Blocage SSRF sur l'endpoint `get_links` du tchat : vérification des hôtes privés/loopback avant récupération des métadonnées OG",
+
+      "━━━━━━━━━━ 🔒 SÉCURITÉ — REVIEWS & API ━━━━━━━━━━",
+      "🔒 Retrait des `user_id` bruts de l'API publique `get_reviews` — seul le `username` est exposé pour éviter l'énumération d'utilisateurs",
+      "🔒 Validation des URLs webhook côté serveur dans `plugin-api` pour prévenir les attaques SSRF vers l'infrastructure interne",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260601222726_ddfadd73-1577-4768-8037-1b2c65114b17.sql",
+        "supabase/migrations/20260601224111_925323e4-405a-4d53-89e4-6c261dbcf5df.sql",
+        "supabase/migrations/20260601230021_19079634-66c7-4c4f-b589-c64b76afba76.sql",
+      ],
+      modified: [
+        "src/components/DraggableWidgetGrid.tsx",
+        "supabase/functions/admin-widget-order/index.ts",
+        "supabase/functions/purge-old-chat-media/index.ts",
+        "supabase/functions/group-chat/index.ts",
+        "supabase/functions/plugin-api/index.ts",
+        "supabase/functions/product-reviews/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.83.2",
     date: "2026-06-01",
     title: "Outil Admin Telegram Utilisateurs — vérification de joignabilité et liens de contact",
