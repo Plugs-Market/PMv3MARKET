@@ -335,7 +335,15 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
                                                   <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
                             onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
-                      </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs">
+                    <Globe size={12} className="text-primary shrink-0" />
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                    <span className="font-mono text-foreground truncate" title={u.last_ip_at ? new Date(u.last_ip_at).toLocaleString("fr-FR") : ""}>
+                      {u.last_ip || "—"}
+                    </span>
+                  </div>
                     )}
                   </div>
 
