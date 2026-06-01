@@ -48,17 +48,28 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json();
-    const { session_token, key, ordered_ids } = body || {};
+    const { action, session_token, key, ordered_ids } = body || {};
 
     if (!session_token) return json({ success: false, error: "Non authentifié" }, 401);
     if (typeof key !== "string" || !key) return json({ success: false, error: "Clé invalide" }, 400);
+
+    const user = await verifyAdmin(supabase, session_token);
+    if (!user) return json({ success: false, error: "Accès refusé" }, 403);
+
+    if (action === "get") {
+      const { data, error } = await supabase
+        .from("admin_widget_orders")
+        .select("ordered_ids")
+        .eq("key", key)
+        .maybeSingle();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, ordered_ids: data?.ordered_ids ?? [] });
+    }
+
     if (!Array.isArray(ordered_ids) || !ordered_ids.every((x) => typeof x === "string")) {
       return json({ success: false, error: "ordered_ids invalide" }, 400);
     }
     if (ordered_ids.length > 100) return json({ success: false, error: "Trop d'éléments" }, 400);
-
-    const user = await verifyAdmin(supabase, session_token);
-    if (!user) return json({ success: false, error: "Accès refusé" }, 403);
 
     const { error } = await supabase
       .from("admin_widget_orders")
