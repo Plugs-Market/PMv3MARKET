@@ -2097,6 +2097,99 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "refresh_user_reachability") {
+      // Re-vérifie pour chaque utilisateur si les bots (principal / secours)
+      // peuvent encore le contacter. Utile après un changement de token :
+      // les utilisateurs doivent relancer /start sur le nouveau bot pour
+      // être joignables, et leurs flags `used_main_bot` / `used_backup_bot`
+      // doivent refléter la réalité pour que `broadcast` cible les bons users.
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+
+      const mainTk = cfg?.bot_token_encrypted
+        ? await decrypt(cfg.bot_token_encrypted).catch(() => null)
+        : null;
+      const backupTk = (cfg?.backup_bot_enabled && cfg?.backup_bot_token_encrypted)
+        ? await decrypt(cfg.backup_bot_token_encrypted).catch(() => null)
+        : null;
+
+      if (!mainTk && !backupTk) {
+        return new Response(
+          JSON.stringify({ error: "Aucun bot configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: rows, error: listErr } = await supabase
+        .from("telegram_interactions")
+        .select("chat_id");
+      if (listErr) throw listErr;
+
+      const allUsers = (rows || [])
+        .map((r: any) => Number(r.chat_id))
+        .filter((n) => Number.isFinite(n));
+
+      const probe = async (tk: string, chatId: number): Promise<boolean> => {
+        try {
+          const r = await fetch(`https://api.telegram.org/bot${tk}/sendChatAction`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: chatId, action: "typing" }),
+          });
+          const d = await r.json().catch(() => ({}));
+          return !!(r.ok && d?.ok === true);
+        } catch {
+          return false;
+        }
+      };
+
+      let mainReachable = 0;
+      let backupReachable = 0;
+      let scanned = 0;
+
+      const CHUNK = 20;
+      for (let i = 0; i < allUsers.length; i += CHUNK) {
+        const slice = allUsers.slice(i, i + CHUNK);
+        const results = await Promise.all(slice.map(async (chatId) => {
+          const okMain = mainTk ? await probe(mainTk, chatId) : false;
+          const okBackup = backupTk ? await probe(backupTk, chatId) : false;
+          return { chatId, okMain, okBackup };
+        }));
+
+        await Promise.all(results.map(async (res) => {
+          const patch: any = {};
+          if (mainTk) patch.used_main_bot = res.okMain;
+          if (backupTk) patch.used_backup_bot = res.okBackup;
+          if (Object.keys(patch).length > 0) {
+            await supabase.from("telegram_interactions").update(patch).eq("chat_id", res.chatId);
+          }
+          if (res.okMain) mainReachable++;
+          if (res.okBackup) backupReachable++;
+          scanned++;
+        }));
+
+        await new Promise((r) => setTimeout(r, 80));
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          scanned,
+          total: allUsers.length,
+          main_reachable: mainReachable,
+          backup_reachable: backupReachable,
+          main_checked: !!mainTk,
+          backup_checked: !!backupTk,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
