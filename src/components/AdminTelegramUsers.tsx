@@ -194,9 +194,21 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
         </button>
         <Users className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs Telegram</h2>
-        <Button variant="ghost" size="icon" onClick={fetchUsers} className="ml-auto shrink-0">
-          <RefreshCw size={18} />
-        </Button>
+        <div className="ml-auto flex items-center gap-1 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleRefreshReachability}
+            disabled={refreshingReach || loading}
+            title="Vérifier qui peut réellement recevoir les bots (après changement de token)"
+          >
+            <Radar size={18} className={refreshingReach ? "animate-pulse text-primary" : ""} />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={fetchUsers} disabled={loading || refreshingReach}>
+            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+          </Button>
+        </div>
+
       </div>
 
       <div className="mb-4 relative">
