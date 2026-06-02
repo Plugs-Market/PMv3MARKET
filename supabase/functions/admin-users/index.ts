@@ -491,6 +491,51 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "ban_user") {
+      if (!target_user_id) {
+        return new Response(
+          JSON.stringify({ error: "Paramètres manquants" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (target_user_id === admin.id) {
+        return new Response(
+          JSON.stringify({ error: "Impossible de se bannir soi-même" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const { data: targetUser } = await supabase
+        .from("app_users")
+        .select("grade")
+        .eq("id", target_user_id)
+        .maybeSingle();
+      if (targetUser?.grade === "Admin") {
+        return new Response(
+          JSON.stringify({ error: "Impossible de bannir un administrateur" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({
+          is_banned: true,
+          banned_at: new Date().toISOString(),
+          ban_until: ban_until || null,
+          ban_reason: typeof ban_reason === "string" && ban_reason.trim() ? ban_reason.trim() : null,
+        })
+        .eq("id", target_user_id);
+      if (error) throw error;
+
+      // Déconnecte toutes les sessions actives de l'utilisateur banni
+      await supabase.from("session_tokens").delete().eq("user_id", target_user_id);
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "unban_user") {
       if (!target_user_id) {
         return new Response(

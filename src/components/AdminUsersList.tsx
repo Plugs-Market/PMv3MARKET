@@ -96,9 +96,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
   const [banningUser, setBanningUser] = useState<TelegramUser | null>(null);
+  const [banningSiteUser, setBanningSiteUser] = useState<AdminUser | null>(null);
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [siteActionLoading, setSiteActionLoading] = useState<string | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
@@ -216,6 +218,28 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       toast.success("Utilisateur supprimé");
       fetchUsers();
     } catch { toast.error("Erreur de connexion"); }
+  };
+
+  const handleBanSite = async () => {
+    if (!banningSiteUser) return;
+    setSiteActionLoading(banningSiteUser.id);
+    try {
+      const banUntil = banDuration === "permanent"
+        ? null
+        : new Date(Date.now() + parseInt(banDuration) * 3600 * 1000).toISOString();
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: {
+          action: "ban_user", session_token: token,
+          target_user_id: banningSiteUser.id,
+          ban_reason: banReason || null,
+          ban_until: banUntil,
+        },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success(`${banningSiteUser.username} banni — sessions révoquées`);
+      setBanningSiteUser(null); setBanReason(""); setBanDuration("24");
+      fetchUsers();
+    } catch { toast.error("Erreur de connexion"); } finally { setSiteActionLoading(null); }
   };
 
   // ---- Telegram Users ----
@@ -352,6 +376,37 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-sm text-primary font-medium">{filteredSite.length} utilisateur{filteredSite.length > 1 ? "s" : ""}{searchSite && ` trouvé${filteredSite.length > 1 ? "s" : ""}`}</p>
           </div>
 
+          {banningSiteUser && (
+            <Card className="mb-4 bg-card card-neon-border border-destructive/30">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-sm text-destructive flex items-center gap-2">
+                    <Ban size={16} /> Bannir {banningSiteUser.username}
+                  </p>
+                  <button onClick={() => setBanningSiteUser(null)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">L'utilisateur sera déconnecté de toutes ses sessions et ne pourra plus se connecter pendant la durée du ban.</p>
+                <div className="space-y-2">
+                  <Label className="text-xs">Raison du ban</Label>
+                  <Textarea placeholder="Spam, fraude, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">Durée</Label>
+                  <Select value={banDuration} onValueChange={setBanDuration}>
+                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button variant="destructive" size="sm" className="w-full" onClick={handleBanSite} disabled={siteActionLoading === banningSiteUser.id}>
+                  {siteActionLoading === banningSiteUser.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+
           {loadingSite ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
@@ -473,10 +528,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <UserCog size={14} /> Gérer les grades
                       </Button>
                       {u.id !== user?.id && (
-                        <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
-                          onClick={() => deleteUser(u.id, u.username)}>
-                          <Trash2 size={14} />
-                        </Button>
+                        <>
+                          <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
+                            onClick={() => { setBanningSiteUser(u); setBanReason(""); setBanDuration("24"); }}
+                            title="Bannir l'utilisateur">
+                            <Ban size={14} />
+                          </Button>
+                          <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
+                            onClick={() => deleteUser(u.id, u.username)}>
+                            <Trash2 size={14} />
+                          </Button>
+                        </>
                       )}
                     </div>
                   )}
