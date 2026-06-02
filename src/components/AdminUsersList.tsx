@@ -559,6 +559,18 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
+                        {(() => {
+                          const ua = parseUserAgent(u.last_user_agent);
+                          return (
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <Monitor size={11} className="text-muted-foreground shrink-0" />
+                              <span className="text-[10px] uppercase tracking-wider opacity-60">Matériel</span>
+                              <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
+                                {ua?.label || "—"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
