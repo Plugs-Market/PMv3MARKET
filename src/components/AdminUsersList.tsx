@@ -479,14 +479,14 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <Globe size={12} className="text-primary shrink-0" />
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                       {u.last_ip ? (
-                        <button
-                          type="button"
-                          onClick={() => setLookupIp(u.last_ip!)}
+                        <IpDisplayButton
+                          ip={u.last_ip}
+                          onLookup={setLookupIp}
                           className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                          title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
+                          title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
                         >
                           {u.last_ip}
-                        </button>
+                        </IpDisplayButton>
                       ) : (
                         <span className="font-mono text-muted-foreground">—</span>
                       )}
