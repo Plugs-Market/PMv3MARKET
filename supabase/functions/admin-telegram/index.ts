@@ -818,11 +818,14 @@ Deno.serve(async (req) => {
       try {
         const { data: cfg } = await supabase
           .from("telegram_config")
-          .select("bot_token_encrypted")
+          .select("bot_token_encrypted, backup_bot_token_encrypted")
           .eq("id", 1)
           .maybeSingle();
         if (cfg?.bot_token_encrypted) {
-          const tk = await decrypt(cfg.bot_token_encrypted);
+          const botTokens = [cfg.bot_token_encrypted, cfg.backup_bot_token_encrypted]
+            .filter(Boolean)
+            .map((enc: string) => decrypt(enc));
+          const tokens = await Promise.all(botTokens);
           const { data: rows } = await supabase
             .from("telegram_archived_messages")
             .select("id, telegram_message_id, encrypted_media_path")
@@ -858,12 +861,13 @@ Deno.serve(async (req) => {
             const MAX_RANGE = 1000;
             const start = Math.max(min, max - MAX_RANGE + 1);
             const range: number[] = [];
-            for (let i = start; i <= max; i++) range.push(i);
+            const lookAhead = Math.min(max + 100, max + MAX_RANGE);
+            for (let i = start; i <= lookAhead; i++) range.push(i);
 
             const CONCURRENCY = 8;
             for (let i = 0; i < range.length; i += CONCURRENCY) {
               const batch = range.slice(i, i + CONCURRENCY);
-              const results = await Promise.all(batch.map(async (mid) => {
+              const results = await Promise.all(batch.flatMap((mid) => tokens.map(async (tk) => {
                 try {
                   const res = await fetch(`https://api.telegram.org/bot${tk}/deleteMessage`, {
                     method: "POST",
@@ -873,7 +877,7 @@ Deno.serve(async (req) => {
                   const d = await res.json();
                   return d.ok === true;
                 } catch { return false; }
-              }));
+              })));
               deletedCount += results.filter(Boolean).length;
             }
 
