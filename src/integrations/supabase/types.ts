@@ -2467,6 +2467,48 @@ export type Database = {
           },
         ]
       }
+      user_session_history: {
+        Row: {
+          first_seen_at: string
+          id: string
+          ip_encrypted: string
+          ip_hash: string
+          last_seen_at: string
+          seen_count: number
+          subject_key: string
+          telegram_chat_id: number | null
+          ua_hash: string
+          user_agent_encrypted: string | null
+          user_id: string | null
+        }
+        Insert: {
+          first_seen_at?: string
+          id?: string
+          ip_encrypted: string
+          ip_hash: string
+          last_seen_at?: string
+          seen_count?: number
+          subject_key: string
+          telegram_chat_id?: number | null
+          ua_hash?: string
+          user_agent_encrypted?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          first_seen_at?: string
+          id?: string
+          ip_encrypted?: string
+          ip_hash?: string
+          last_seen_at?: string
+          seen_count?: number
+          subject_key?: string
+          telegram_chat_id?: number | null
+          ua_hash?: string
+          user_agent_encrypted?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

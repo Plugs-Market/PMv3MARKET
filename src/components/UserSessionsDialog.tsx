@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat } from "lucide-react";
+import { parseUserAgent } from "@/lib/userAgent";
+import { supabase } from "@/integrations/supabase/client";
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  targetUserId?: string | null;
+  targetChatId?: number | null;
+  title?: string;
+  onIpClick?: (ip: string) => void;
+}
+
+interface SessionRow {
+  id: string;
+  ip: string | null;
+  user_agent: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  seen_count: number;
+}
+
+export default function UserSessionsDialog({ open, onOpenChange, targetUserId, targetChatId, title, onIpClick }: Props) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!targetUserId && !targetChatId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setSessions([]);
+    (async () => {
+      try {
+        const sessionToken = localStorage.getItem("plugs_market_token");
+        const { data, error: fnErr } = await supabase.functions.invoke("admin-users", {
+          body: {
+            action: "list_sessions",
+            session_token: sessionToken,
+            target_user_id: targetUserId || undefined,
+            target_chat_id: targetChatId || undefined,
+          },
+        });
+        if (cancelled) return;
+        if (fnErr) throw fnErr;
+        if (!data?.success) throw new Error(data?.error || "Erreur");
+        setSessions(data.sessions || []);
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message || "Erreur de chargement");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open, targetUserId, targetChatId]);
+
+  const fmt = (d: string) => new Date(d).toLocaleString("fr-FR");
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <History size={18} className="text-primary" />
+            Toutes les sessions
+            {title && <span className="text-sm text-muted-foreground ml-1 truncate">— {title}</span>}
+          </DialogTitle>
+        </DialogHeader>
+
+        {loading && (
+          <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
+            <Loader2 size={18} className="animate-spin" /> Chargement…
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+            <AlertTriangle size={16} /> {error}
+          </div>
+        )}
+
+        {!loading && !error && sessions.length === 0 && (
+          <div className="py-8 text-center text-sm text-muted-foreground">
+            Aucune session enregistrée.
+          </div>
+        )}
+
+        {!loading && !error && sessions.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-[11px] text-muted-foreground">{sessions.length} session{sessions.length > 1 ? "s" : ""}</div>
+            {sessions.map((s) => {
+              const ua = parseUserAgent(s.user_agent);
+              return (
+                <div key={s.id} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Globe size={13} className="text-primary shrink-0" />
+                    {s.ip ? (
+                      <button
+                        type="button"
+                        onClick={() => s.ip && onIpClick?.(s.ip)}
+                        className="font-mono text-sm text-foreground hover:text-primary hover:underline transition-colors break-all text-left"
+                      >
+                        {s.ip}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-sm text-muted-foreground">—</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 pl-[20px]">
+                    <Monitor size={11} className="text-muted-foreground shrink-0" />
+                    <span className="text-xs text-foreground/80 truncate" title={s.user_agent || ""}>
+                      {ua?.label || s.user_agent || "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
+                    <span className="flex items-center gap-1"><Clock size={10} /> Dernière : {fmt(s.last_seen_at)}</span>
+                    <span className="flex items-center gap-1"><Repeat size={10} /> {s.seen_count}×</span>
+                  </div>
+                  <div className="pl-[20px] text-[10px] text-muted-foreground">
+                    Première : {fmt(s.first_seen_at)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

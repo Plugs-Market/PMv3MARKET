@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
+import UserSessionsDialog from "@/components/UserSessionsDialog";
 
 interface AdminUser {
   id: string;
@@ -100,6 +101,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
+  const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; title?: string } | null>(null);
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
@@ -376,6 +378,13 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         </div>
                       );
                     })()}
+                    <button
+                      type="button"
+                      onClick={() => setSessionsTarget({ userId: u.id, title: u.username })}
+                      className="mt-1 ml-[18px] inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                    >
+                      <Clock size={10} /> Voir toutes les sessions
+                    </button>
                   </div>
 
 
@@ -574,6 +583,13 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                             </div>
                           );
                         })()}
+                        <button
+                          type="button"
+                          onClick={() => setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) })}
+                          className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                        >
+                          <Clock size={10} /> Voir toutes les sessions
+                        </button>
                       </div>
                     </div>
 
@@ -597,6 +613,14 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
         </TabsContent>
       </Tabs>
       <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
+      <UserSessionsDialog
+        open={!!sessionsTarget}
+        onOpenChange={(v) => !v && setSessionsTarget(null)}
+        targetUserId={sessionsTarget?.userId ?? null}
+        targetChatId={sessionsTarget?.chatId ?? null}
+        title={sessionsTarget?.title}
+        onIpClick={(ip) => setLookupIp(ip)}
+      />
     </div>
   );
 };
