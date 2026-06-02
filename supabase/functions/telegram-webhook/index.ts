@@ -1103,6 +1103,7 @@ Deno.serve(async (req) => {
             bot_source: botSource,
             used_main_bot: botSource === "main",
             used_backup_bot: botSource === "backup",
+            last_message_id: message.message_id ?? null,
           });
       }
     } catch (e) {
