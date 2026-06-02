@@ -344,9 +344,18 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                   <div className="flex items-center gap-2 mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs">
                     <Globe size={12} className="text-primary shrink-0" />
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
-                    <span className="font-mono text-foreground truncate" title={u.last_ip_at ? new Date(u.last_ip_at).toLocaleString("fr-FR") : ""}>
-                      {u.last_ip || "—"}
-                    </span>
+                    {u.last_ip ? (
+                      <button
+                        type="button"
+                        onClick={() => setLookupIp(u.last_ip!)}
+                        className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                        title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
+                      >
+                        {u.last_ip}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-muted-foreground">—</span>
+                    )}
                   </div>
 
 
