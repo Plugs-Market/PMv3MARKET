@@ -9,6 +9,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   targetUserId?: string | null;
   targetChatId?: number | null;
+  targetSubjectKey?: string | null;
   title?: string;
   onIpClick?: (ip: string) => void;
 }
@@ -22,14 +23,14 @@ interface SessionRow {
   seen_count: number;
 }
 
-export default function UserSessionsDialog({ open, onOpenChange, targetUserId, targetChatId, title, onIpClick }: Props) {
+export default function UserSessionsDialog({ open, onOpenChange, targetUserId, targetChatId, targetSubjectKey, title, onIpClick }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
 
   useEffect(() => {
     if (!open) return;
-    if (!targetUserId && !targetChatId) return;
+    if (!targetUserId && !targetChatId && !targetSubjectKey) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -43,6 +44,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
             session_token: sessionToken,
             target_user_id: targetUserId || undefined,
             target_chat_id: targetChatId || undefined,
+            target_subject_key: targetSubjectKey || undefined,
           },
         });
         if (cancelled) return;
@@ -56,7 +58,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
       }
     })();
     return () => { cancelled = true; };
-  }, [open, targetUserId, targetChatId]);
+  }, [open, targetUserId, targetChatId, targetSubjectKey]);
 
   const fmt = (d: string) => new Date(d).toLocaleString("fr-FR");
 

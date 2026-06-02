@@ -8,6 +8,21 @@ import { loadTelegramScript } from "@/lib/telegram";
  * The IP is encrypted server-side (AES-GCM) before being stored.
  * Throttled to avoid spamming the edge function on rapid navigation.
  */
+const VISITOR_ID_KEY = "plugs_visitor_id";
+
+function getOrCreateVisitorId(): string {
+  try {
+    let id = localStorage.getItem(VISITOR_ID_KEY);
+    if (!id) {
+      id = (crypto as any)?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(VISITOR_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 const IpTracker = () => {
   const location = useLocation();
   const lastSentAtRef = useRef<number>(0);
@@ -15,9 +30,8 @@ const IpTracker = () => {
 
   useEffect(() => {
     let cancelled = false;
-    let retryTimer: number | undefined;
 
-    const track = async (attempt = 0) => {
+    const track = async () => {
       if (cancelled || inFlightRef.current) return;
       const now = Date.now();
       if (now - lastSentAtRef.current < 15_000) return;
@@ -31,11 +45,7 @@ const IpTracker = () => {
       const tgUser = tg?.initDataUnsafe?.user;
       const tgChatId: number | undefined = tgUser?.id;
       const initData: string | undefined = tg?.initData || undefined;
-
-      if (!token && !tgChatId && !initData) {
-        if (attempt < 8) retryTimer = window.setTimeout(() => track(attempt + 1), 600);
-        return;
-      }
+      const visitorId = getOrCreateVisitorId();
 
       inFlightRef.current = true;
       lastSentAtRef.current = now;
@@ -46,6 +56,7 @@ const IpTracker = () => {
             telegram_chat_id: tgChatId || undefined,
             telegram_init_data: initData || undefined,
             telegram_user: tgUser || undefined,
+            visitor_id: visitorId,
             path: `${location.pathname}${location.search}`,
           },
         })
@@ -58,7 +69,6 @@ const IpTracker = () => {
     track();
     return () => {
       cancelled = true;
-      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [location.pathname, location.search]);
 

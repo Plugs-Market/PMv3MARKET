@@ -111,6 +111,7 @@ Deno.serve(async (req) => {
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
     const bodyTgUser = body?.telegram_user && typeof body.telegram_user === "object" ? body.telegram_user : null;
+    const visitorId: string | undefined = typeof body?.visitor_id === "string" && body.visitor_id.trim().length > 0 && body.visitor_id.length <= 128 ? body.visitor_id.trim() : undefined;
     let tgUser: any = null;
 
     if (initData) {
@@ -222,6 +223,11 @@ Deno.serve(async (req) => {
       if (linkedUser?.id) {
         await recordSession({ subjectKey: `user:${linkedUser.id}`, userId: linkedUser.id as string });
       }
+    }
+
+    // Anonymous visitor (no site session, no Telegram identity)
+    if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0) && visitorId) {
+      await recordSession({ subjectKey: `visitor:${visitorId}` });
     }
 
     return new Response(
