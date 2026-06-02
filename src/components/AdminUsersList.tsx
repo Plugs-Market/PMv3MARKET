@@ -684,17 +684,29 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
                         {u.last_ip ? (
-                          <IpDisplayButton
-                            ip={u.last_ip}
-                            onLookup={setLookupIp}
-                            className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
-                            title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
-                          >
-                            {u.last_ip}
-                          </IpDisplayButton>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <IpDisplayButton
+                              ip={u.last_ip}
+                              onLookup={setLookupIp}
+                              className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
+                              title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
+                            >
+                              {u.last_ip}
+                            </IpDisplayButton>
+                            {tgIpCounts[u.last_ip] > 1 && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
+                                title={`${tgIpCounts[u.last_ip]} comptes partagent cette IP`}
+                              >
+                                <Users size={10} />
+                                {tgIpCounts[u.last_ip]}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
+
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
