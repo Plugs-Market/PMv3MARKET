@@ -832,16 +832,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
 
           <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
             <p className="text-sm text-primary font-medium">
-              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""} anonyme{filteredVisitors.length > 1 ? "s" : ""}
+              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""}
               {searchVisitors && ` trouvé${filteredVisitors.length > 1 ? "s" : ""}`}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Sessions de visiteurs qui ne sont ni inscrits sur le site, ni liés à un compte Telegram.</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Toutes les sessions IP : visiteurs anonymes, membres inscrits et utilisateurs Telegram.</p>
           </div>
 
           {loadingVisitors ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : filteredVisitors.length === 0 ? (
-            <p className="text-muted-foreground text-center py-12">Aucun visiteur anonyme</p>
+            <p className="text-muted-foreground text-center py-12">Aucun visiteur</p>
+
           ) : (
             <div className="space-y-3">
               {filteredVisitors.map((v) => {
