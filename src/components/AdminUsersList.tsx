@@ -325,6 +325,9 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
           <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
             <MessageSquare size={14} /> Telegram ({totalTgUsers})
           </TabsTrigger>
+          <TabsTrigger value="visitors" className="flex-1 text-xs gap-1.5">
+            <Eye size={14} /> Visiteurs ({totalVisitors})
+          </TabsTrigger>
         </TabsList>
 
         {/* ===== SITE USERS TAB ===== */}
