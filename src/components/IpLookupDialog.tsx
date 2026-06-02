@@ -38,7 +38,13 @@ export default function IpLookupDialog({ ip, open, onOpenChange }: Props) {
     setLoading(true);
     setError(null);
     setData(null);
-    fetch(`https://ipwho.is/${encodeURIComponent(ip)}`)
+    supabase.functions.invoke('ip-lookup', { method: 'GET' as any, body: undefined as any })
+      // fallback to direct URL since invoke doesn't support query params cleanly
+      .then(() => {})
+      .catch(() => {});
+    fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/ip-lookup?ip=${encodeURIComponent(ip)}`, {
+      headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
+    })
       .then((r) => r.json())
       .then((j: LookupData) => {
         if (cancelled) return;
