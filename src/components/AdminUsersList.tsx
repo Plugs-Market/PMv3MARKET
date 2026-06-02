@@ -220,6 +220,28 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); }
   };
 
+  const handleBanSite = async () => {
+    if (!banningSiteUser) return;
+    setSiteActionLoading(banningSiteUser.id);
+    try {
+      const banUntil = banDuration === "permanent"
+        ? null
+        : new Date(Date.now() + parseInt(banDuration) * 3600 * 1000).toISOString();
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: {
+          action: "ban_user", session_token: token,
+          target_user_id: banningSiteUser.id,
+          ban_reason: banReason || null,
+          ban_until: banUntil,
+        },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success(`${banningSiteUser.username} banni — sessions révoquées`);
+      setBanningSiteUser(null); setBanReason(""); setBanDuration("24");
+      fetchUsers();
+    } catch { toast.error("Erreur de connexion"); } finally { setSiteActionLoading(null); }
+  };
+
   // ---- Telegram Users ----
   const fetchTgUsers = async () => {
     if (!token || user?.grade !== "Admin") { setLoadingTg(false); return; }
