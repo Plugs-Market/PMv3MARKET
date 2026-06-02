@@ -434,7 +434,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
           <div className="flex items-center gap-2 mb-4">
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="text" placeholder="Rechercher par nom, username ou ID..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
+              <input type="text" placeholder="Rechercher par nom, ID ou IP..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
             <Button
