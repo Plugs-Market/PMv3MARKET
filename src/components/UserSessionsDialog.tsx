@@ -9,6 +9,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   targetUserId?: string | null;
   targetChatId?: number | null;
+  targetSubjectKey?: string | null;
   title?: string;
   onIpClick?: (ip: string) => void;
 }
