@@ -498,7 +498,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           >
                             {u.last_ip}
                           </IpDisplayButton>
-                          {siteIpCounts[u.last_ip] > 1 && (
+                          {siteIpCounts[u.last_ip] >= 1 && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
                               title={`${siteIpCounts[u.last_ip]} comptes partagent cette IP`}
@@ -693,7 +693,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             >
                               {u.last_ip}
                             </IpDisplayButton>
-                            {tgIpCounts[u.last_ip] > 1 && (
+                            {tgIpCounts[u.last_ip] >= 1 && (
                               <span
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
                                 title={`${tgIpCounts[u.last_ip]} comptes partagent cette IP`}
