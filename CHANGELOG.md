@@ -6,7 +6,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
-## [2.33.4] - 2026-06-01
+## [2.83.4] - 2026-06-02
 
 ### Améliorations sécurité & tracking utilisateur (Panel Admin)
 
@@ -22,6 +22,10 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Fallback initData** — Si `telegram_chat_id` n'est pas fourni par le client, le serveur parse `initData` pour extraire l'`user.id` via `URLSearchParams`.
 - **Sources de détection IP** — Le serveur lit les headers `X-Forwarded-For`, `CF-Connecting-IP` et `X-Real-IP` pour capturer la vraie IP derrière Cloudflare/Proxy.
 - **Synchronisation croisée** — L'IP d'un utilisateur Telegram est aussi mise à jour sur son compte `app_users` si `telegram_id` est lié.
+
+### Correctifs système IP
+
+- **Correction décryptage AES-256-GCM** — Correction d'une erreur de syntaxe (accolade manquante) dans la fonction `decryptAes` de l'edge function `admin-users` qui empêchait le décryptage des adresses IP côté serveur. Les IPs chiffrées s'affichaient désormais correctement en clair dans le panel admin.
 
 ### Tables impactées
 
