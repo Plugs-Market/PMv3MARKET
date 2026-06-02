@@ -81,6 +81,8 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
+const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
+
 const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: string; onLookup: (ip: string) => void; className?: string; title?: string; children: React.ReactNode }) => {
   const [longPressTriggered, setLongPressTriggered] = useState(false);
   const timerRef = useRef<number | null>(null);
