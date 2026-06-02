@@ -44,6 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
         localStorage.setItem("plugs_market_user", JSON.stringify(data.user));
       } else if (data && !data.success) {
+        if (data.banned) {
+          try {
+            const { toast } = await import("sonner");
+            toast.error(data.error || "Votre compte a été banni");
+          } catch {}
+        }
         setUser(null);
         localStorage.removeItem("plugs_market_user");
         localStorage.removeItem("plugs_market_token");
