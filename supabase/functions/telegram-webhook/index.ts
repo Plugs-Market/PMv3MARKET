@@ -105,6 +105,77 @@ async function tgFetch(tgBase: string, method: string, body: any): Promise<any> 
   }
 }
 
+async function rememberBotSentMessage(chatId: number, responseBody: string, label: string): Promise<void> {
+  try {
+    const data = JSON.parse(responseBody);
+    const messageId = Number(data?.result?.message_id || 0);
+    if (!data?.ok || !messageId) return;
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    const encryptedPayload = await encrypt(JSON.stringify({
+      bot_sent: true,
+      label,
+      sender_name: "Bot",
+    }));
+
+    await supabase.from("telegram_archived_messages").upsert({
+      chat_id: chatId,
+      telegram_message_id: messageId,
+      message_type: `bot_${label}`,
+      encrypted_payload: encryptedPayload,
+      encrypted_media_path: null,
+      original_date: new Date().toISOString(),
+    }, { onConflict: "chat_id,telegram_message_id" });
+
+    await supabase
+      .from("telegram_interactions")
+      .update({ last_message_id: messageId, last_seen_at: new Date().toISOString() })
+      .eq("chat_id", chatId);
+  } catch (e) {
+    console.error("rememberBotSentMessage failed:", e);
+  }
+}
+
+async function purgeTelegramPrivateMessages(tgBase: string, chatId: number, latestMessageId: number, exactMessageIds: number[] = []): Promise<number> {
+  const ids = new Set<number>();
+  for (const mid of exactMessageIds) {
+    if (Number.isFinite(mid) && mid > 0) ids.add(mid);
+  }
+
+  const max = Number(latestMessageId || 0);
+  if (max > 0) {
+    const MAX_RANGE = 1500;
+    const start = Math.max(1, max - MAX_RANGE + 1);
+    for (let mid = start; mid <= max; mid++) ids.add(mid);
+  }
+
+  let deleted = 0;
+  const range = [...ids].sort((a, b) => a - b);
+  const CONCURRENCY = 10;
+  for (let i = 0; i < range.length; i += CONCURRENCY) {
+    const batch = range.slice(i, i + CONCURRENCY);
+    const results = await Promise.all(batch.map(async (mid) => {
+      try {
+        const res = await fetch(`${tgBase}/deleteMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, message_id: mid }),
+        });
+        const data = await res.json().catch(() => null);
+        return data?.ok === true;
+      } catch {
+        return false;
+      }
+    }));
+    deleted += results.filter(Boolean).length;
+  }
+  return deleted;
+}
+
 async function loadReviewableProducts(supabase: any): Promise<Array<{ id: string; name: string }>> {
   const { data } = await supabase
     .from("products")
