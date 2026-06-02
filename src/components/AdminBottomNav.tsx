@@ -1,6 +1,6 @@
 import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, Package, Headset, Sparkles, LucideIcon } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers" | "aiassistant";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers" | "aiassistant" | "banned";
 
 
 
@@ -31,7 +31,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   changelogs: { label: "Changelogs", icon: ScrollText },
   stickers: { label: "Stickers", icon: Sticker },
   aiassistant: { label: "Assistant IA", icon: Sparkles },
-
+  banned: { label: "Bannis", icon: Ban },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {

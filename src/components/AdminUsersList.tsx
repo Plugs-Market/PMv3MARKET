@@ -315,6 +315,13 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
         )}
         <Users className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs</h2>
+        <button
+          type="button"
+          onClick={() => (window as any).__adminNavigate?.("banned")}
+          className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
+        >
+          Bannis
+        </button>
       </div>
 
       <Tabs defaultValue="site" className="w-full">
