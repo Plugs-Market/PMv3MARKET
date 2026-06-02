@@ -30,6 +30,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.83.6",
+    date: "2026-06-02",
+    title: "Page Utilisateurs Bannis — Site & Telegram",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS — PANEL UTILISATEURS BANNIS ━━━━━━━━━━",
+      "✨ Lien « BANNIS » en rouge à droite du titre de la page Utilisateurs — redirige vers la nouvelle page dédiée",
+      "✨ Nouvelle page « Utilisateurs Bannis » accessible depuis le panel admin (tab Bannis dans la navigation)",
+      "✨ Onglet « Site » : liste tous les utilisateurs inscrits bannis avec grade, solde, IP, matériel, raison du ban, date de ban et expiration",
+      "✨ Onglet « Telegram » : liste tous les utilisateurs Telegram bannis avec ID, nom, username, IP, matériel, raison du ban, date de ban et expiration",
+      "✨ Bouton « Débannir » sur chaque utilisateur banni (site et Telegram) avec confirmation",
+      "✨ Recherche par nom ou IP sur les deux onglets Bannis",
+      "✨ Edge Function `admin-users` : nouvelles actions `list_banned_users` et `unban_user`",
+      "✨ Edge Function `admin-telegram` : nouvelle action `list_banned_telegram_users`",
+    ],
+    files: {
+      created: ["src/components/AdminBannedUsers.tsx"],
+      modified: ["src/components/AdminUsersList.tsx", "src/components/AdminPanel.tsx", "src/components/AdminBottomNav.tsx", "supabase/functions/admin-users/index.ts", "supabase/functions/admin-telegram/index.ts", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.83.5",
     date: "2026-06-02",
     title: "Matériel utilisateur, historique des sessions & onglet Visiteurs anonymes",
