@@ -444,7 +444,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         <button
           type="button"
           onClick={() => setHideSensitive((v) => !v)}
-          className={`ml-auto p-1.5 rounded-md border transition-colors ${hideSensitive ? "bg-destructive/10 text-destructive border-destructive/30" : "bg-secondary/40 text-muted-foreground border-border hover:text-foreground"}`}
+          className={`p-1.5 rounded-md border transition-colors ${hideSensitive ? "bg-destructive/10 text-destructive border-destructive/30" : "bg-secondary/40 text-muted-foreground border-border hover:text-foreground"}`}
           title={hideSensitive ? "Afficher les infos sensibles" : "Masquer les infos sensibles (IP, ID, matériel, solde)"}
           aria-label="Basculer l'affichage des infos sensibles"
         >
@@ -453,7 +453,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         <button
           type="button"
           onClick={() => onNavigate?.("banned")}
-          className="text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
+          className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
           Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length + bannedVisitors.length})
         </button>
