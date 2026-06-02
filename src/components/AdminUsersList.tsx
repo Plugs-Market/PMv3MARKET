@@ -376,6 +376,37 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-sm text-primary font-medium">{filteredSite.length} utilisateur{filteredSite.length > 1 ? "s" : ""}{searchSite && ` trouvé${filteredSite.length > 1 ? "s" : ""}`}</p>
           </div>
 
+          {banningSiteUser && (
+            <Card className="mb-4 bg-card card-neon-border border-destructive/30">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-sm text-destructive flex items-center gap-2">
+                    <Ban size={16} /> Bannir {banningSiteUser.username}
+                  </p>
+                  <button onClick={() => setBanningSiteUser(null)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">L'utilisateur sera déconnecté de toutes ses sessions et ne pourra plus se connecter pendant la durée du ban.</p>
+                <div className="space-y-2">
+                  <Label className="text-xs">Raison du ban</Label>
+                  <Textarea placeholder="Spam, fraude, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">Durée</Label>
+                  <Select value={banDuration} onValueChange={setBanDuration}>
+                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button variant="destructive" size="sm" className="w-full" onClick={handleBanSite} disabled={siteActionLoading === banningSiteUser.id}>
+                  {siteActionLoading === banningSiteUser.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+
           {loadingSite ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
