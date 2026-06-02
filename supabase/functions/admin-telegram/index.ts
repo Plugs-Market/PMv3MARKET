@@ -748,6 +748,48 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "list_banned_telegram_users") {
+      const { count: totalCount } = await supabase
+        .from("telegram_interactions")
+        .select("*", { count: "exact", head: true })
+        .eq("is_banned", true);
+
+      const PAGE_SIZE = 1000;
+      let users: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from("telegram_interactions")
+          .select("*")
+          .eq("is_banned", true)
+          .order("banned_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        users = users.concat(page);
+        if (page.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+
+      const decryptedUsers = await Promise.all(
+        (users || []).map(async (u: any) => {
+          const out: any = { ...u };
+          try { if (u.username) out.username = await decrypt(u.username); } catch {}
+          try { if (u.first_name) out.first_name = await decrypt(u.first_name); } catch {}
+          try { if (u.last_name) out.last_name = await decrypt(u.last_name); } catch {}
+          try { if (u.language_code) out.language_code = await decrypt(u.language_code); } catch {}
+          try { if (u.last_ip) out.last_ip = await decrypt(u.last_ip); } catch {}
+          try { if (u.last_user_agent) out.last_user_agent = await decrypt(u.last_user_agent); } catch {}
+          return out;
+        })
+      );
+
+      return new Response(
+        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "ban_telegram_user") {
       const { chat_id, reason, duration_hours } = body;
       if (!chat_id) {
