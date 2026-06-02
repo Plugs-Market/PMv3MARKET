@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,56 @@ const maskNumber = (n: number) => {
   const s = String(n);
   if (s.length <= 2) return "••••";
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
+};
+
+const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: string; onLookup: (ip: string) => void; className?: string; title?: string; children: React.ReactNode }) => {
+  const [longPressTriggered, setLongPressTriggered] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const startPress = () => {
+    setLongPressTriggered(false);
+    timerRef.current = window.setTimeout(() => {
+      setLongPressTriggered(true);
+      navigator.clipboard.writeText(ip).then(() => {
+        toast.success("IP copiée dans le presse-papier");
+      }).catch(() => {
+        toast.error("Impossible de copier l'IP");
+      });
+    }, 600);
+  };
+
+  const endPress = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (longPressTriggered) {
+      e.preventDefault();
+      e.stopPropagation();
+      setLongPressTriggered(false);
+      return;
+    }
+    onLookup(ip);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onMouseDown={startPress}
+      onMouseUp={endPress}
+      onMouseLeave={endPress}
+      onTouchStart={startPress}
+      onTouchEnd={endPress}
+      className={className}
+      title={title || "Clic long pour copier — Clic pour infos"}
+    >
+      {children}
+    </button>
+  );
 };
 
 const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
@@ -429,14 +479,14 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <Globe size={12} className="text-primary shrink-0" />
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                       {u.last_ip ? (
-                        <button
-                          type="button"
-                          onClick={() => setLookupIp(u.last_ip!)}
+                        <IpDisplayButton
+                          ip={u.last_ip}
+                          onLookup={setLookupIp}
                           className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                          title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
+                          title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
                         >
                           {u.last_ip}
-                        </button>
+                        </IpDisplayButton>
                       ) : (
                         <span className="font-mono text-muted-foreground">—</span>
                       )}
@@ -612,14 +662,14 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
                         {u.last_ip ? (
-                          <button
-                            type="button"
-                            onClick={() => setLookupIp(u.last_ip!)}
+                          <IpDisplayButton
+                            ip={u.last_ip}
+                            onLookup={setLookupIp}
                             className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
-                            title={`Cliquer pour lookup${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
+                            title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
                           >
                             {u.last_ip}
-                          </button>
+                          </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
@@ -712,13 +762,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <Globe size={12} className="text-primary shrink-0" />
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                         {v.last_ip ? (
-                          <button
-                            type="button"
-                            onClick={() => setLookupIp(v.last_ip!)}
+                          <IpDisplayButton
+                            ip={v.last_ip}
+                            onLookup={setLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                           >
                             {v.last_ip}
-                          </button>
+                          </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">—</span>
                         )}
