@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { RefreshCw, Users, Search, ArrowLeft, Ban, ShieldCheck, Clock, Globe, Monitor, MessageSquare } from "lucide-react";
+import { RefreshCw, Users, Search, ArrowLeft, Ban, ShieldCheck, Clock, Globe, Monitor, MessageSquare, Eye, Repeat } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
