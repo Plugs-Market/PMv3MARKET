@@ -30,6 +30,44 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.83.4",
+    date: "2026-06-02",
+    title: "Tracking IP en temps réel + chiffrement AES & correctif décryptage",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔒 SÉCURITÉ — TRACKING IP ━━━━━━━━━━",
+      "🔒 Tracking IP en temps réel — nouveau composant `IpTracker` qui capture l'adresse IP (IPv4/IPv6) à chaque changement de page avec un throttle de 15 secondes",
+      "🔒 Chiffrement AES-256-GCM des adresses IP et des données personnelles (username, prénom, nom, langue) avant stockage en base — seul l'admin voit la valeur en clair",
+      "🔒 Affichage IP dans le panel admin — colonnes `last_ip` et `last_ip_at` sur la fiche de chaque utilisateur (onglets Site et Telegram)",
+
+      "━━━━━━━━━━ 🤖 TELEGRAM — MINI APP & BOTS ━━━━━━━━━━",
+      "🤖 Vérification HMAC-SHA256 des `initData` Telegram via la fonction `track-ip`",
+      "🤖 Upsert automatique dans `telegram_interactions` à l'ouverture de la Mini App (même sans message préalable au bot)",
+      "🤖 Chiffrement AES-GCM des données PII Telegram : username, first_name, last_name, language_code",
+      "🤖 Fallback initData côté serveur — parsing de `user.id` via URLSearchParams si `telegram_chat_id` absent du client",
+      "🤖 Détection multi-source IP : headers X-Forwarded-For, CF-Connecting-IP, X-Real-IP",
+      "🤖 Synchronisation croisée — l'IP Telegram est aussi mise à jour sur `app_users` si `telegram_id` est lié",
+
+      "━━━━━━━━━━ 🔧 CORRECTIFS ━━━━━━━━━━",
+      "🔧 Correction décryptage AES-256-GCM dans `admin-users` — fermeture manquante de la fonction `decryptAes` qui empêchait l'affichage des IPs en clair dans le panel admin",
+    ],
+    files: {
+      created: [
+        "src/components/IpTracker.tsx",
+        "supabase/functions/track-ip/index.ts",
+      ],
+      modified: [
+        "src/App.tsx",
+        "src/hooks/useAuth.tsx",
+        "src/components/AdminUsersList.tsx",
+        "supabase/functions/admin-users/index.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+  {
     version: "2.83.3",
     date: "2026-06-01",
     title: "Correctifs de sécurité — panel admin, tchat, webhooks et tokens Telegram",
