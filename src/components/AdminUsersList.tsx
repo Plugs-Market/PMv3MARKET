@@ -789,12 +789,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </div>
             <div className="space-y-2">
               <Label className="text-xs">Durée</Label>
-              <Select value={banDuration} onValueChange={setBanDuration}>
-                <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
-                </SelectContent>
-              </Select>
+              <select
+                value={banDuration}
+                onChange={(e) => setBanDuration(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+              >
+                {BAN_DURATIONS.map((d) => (<option key={d.value} value={d.value}>{d.label}</option>))}
+              </select>
             </div>
             <Button variant="destructive" size="sm" className="w-full" onClick={handleBanSite} disabled={siteActionLoading === banningSiteUser?.id}>
               {siteActionLoading === banningSiteUser?.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
@@ -821,12 +822,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </div>
             <div className="space-y-2">
               <Label className="text-xs">Durée</Label>
-              <Select value={banDuration} onValueChange={setBanDuration}>
-                <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
-                </SelectContent>
-              </Select>
+              <select
+                value={banDuration}
+                onChange={(e) => setBanDuration(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+              >
+                {BAN_DURATIONS.map((d) => (<option key={d.value} value={d.value}>{d.label}</option>))}
+              </select>
             </div>
             <Button variant="destructive" size="sm" className="w-full" onClick={handleBan} disabled={actionLoading === banningUser?.chat_id}>
               {actionLoading === banningUser?.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
