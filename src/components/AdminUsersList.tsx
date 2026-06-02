@@ -448,7 +448,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           ) : (
             <div className="space-y-3">
               {filteredSite.map((u) => (
-                <div key={u.id} className="p-4 rounded-xl bg-card card-neon-border">
+                <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate">{false ? maskText(u.username) : u.username}</p>
@@ -458,6 +458,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
+                      {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                       {((u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"]).map((g) => {
                         const m = gradeMeta(g);
                         return (
