@@ -53,6 +53,20 @@ export const changelogs: ChangelogEntry[] = [
       "👥 Bouton 'Bannir' conditionnel — visible uniquement pour les visiteurs anonymes (les membres et Telegram ont leur propre flux de bannissement)",
       "👥 Agrégation par `subject_key` avec champ `kind` ('anonymous' | 'user' | 'telegram') côté Edge Function",
 
+      "━━━━━━━━━━ ⛔ BANNISSEMENT — PROPAGATION AUTO PAR IP ━━━━━━━━━━",
+      "⛔ Bannir un visiteur anonyme propage automatiquement le bannissement aux comptes inscrits (`app_users`) et aux utilisateurs Telegram partageant les mêmes empreintes IP",
+      "⛔ Scan de `user_session_history` par `ip_hash` pour identifier tous les `user_id` et `telegram_chat_id` liés à la session du visiteur banni",
+      "⛔ Bannissement synchronisé des comptes Site : mise à jour `is_banned`, `banned_at`, `ban_until`, `ban_reason`, suppression des `session_tokens` — sauf pour les grades Admin",
+      "⛔ Bannissement synchronisé des utilisateurs Telegram : appel automatique à `admin-telegram` avec `action: 'ban_telegram_user'` et la raison liée au visiteur",
+      "⛔ Retour de la propagation dans la réponse de l'Edge Function (`propagation.users_banned`, `propagation.telegrams_banned`)",
+
+      "━━━━━━━━━━ 🔓 DÉBANNISSEMENT — PROPAGATION AUTO PAR IP ━━━━━━━━━━",
+      "🔓 Débannir un visiteur anonyme propage automatiquement le débannissement aux comptes inscrits et aux utilisateurs Telegram partageant les mêmes empreintes IP",
+      "🔓 Scan de `user_session_history` par `ip_hash` pour identifier tous les `user_id` et `telegram_chat_id` liés à la session du visiteur débanni",
+      "🔓 Débannissement synchronisé des comptes Site : réinitialisation `is_banned: false`, `banned_at: null`, `ban_until: null`, `ban_reason: null` — sauf pour les grades Admin",
+      "🔓 Débannissement synchronisé des utilisateurs Telegram : appel automatique à `admin-telegram` avec `action: 'unban_telegram_user'`",
+      "🔓 Retour de la propagation dans la réponse de l'Edge Function (`propagation.users_unbanned`, `propagation.telegrams_unbanned`)",
+
       "━━━━━━━━━━ 🔓 DÉBANNISSEMENT — RÉCUPÉRATION ACCÈS SITE ━━━━━━━━━━",
       "🔓 La page BannedPage vérifie périodiquement auprès du serveur si le bannissement est toujours actif",
       "🔓 Si le bannissement est levé (débannissement admin ou expiration), le cache local est purgé automatiquement et l'utilisateur est redirigé vers l'accueil",
