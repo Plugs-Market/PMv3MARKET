@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, Repeat } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -80,6 +80,8 @@ const maskNumber = (n: number) => {
   if (s.length <= 2) return "••••";
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
+
+const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
 
 const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: string; onLookup: (ip: string) => void; className?: string; title?: string; children: React.ReactNode }) => {
   const [longPressTriggered, setLongPressTriggered] = useState(false);
@@ -175,6 +177,21 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [totalVisitors, setTotalVisitors] = useState(0);
   const [loadingVisitors, setLoadingVisitors] = useState(true);
   const [searchVisitors, setSearchVisitors] = useState("");
+
+  // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
+  const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
+    try { return localStorage.getItem("admin_hide_sensitive") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("admin_hide_sensitive", hideSensitive ? "1" : "0"); } catch {}
+  }, [hideSensitive]);
+  const handleLookupIp = (ip: string) => {
+    if (hideSensitive) {
+      toast.info("Infos sensibles masquées — désactivez le masque pour ouvrir le lookup IP");
+      return;
+    }
+    setLookupIp(ip);
+  };
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
@@ -406,8 +423,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs</h2>
         <button
           type="button"
+          onClick={() => setHideSensitive((v) => !v)}
+          className={`ml-auto p-1.5 rounded-md border transition-colors ${hideSensitive ? "bg-destructive/10 text-destructive border-destructive/30" : "bg-secondary/40 text-muted-foreground border-border hover:text-foreground"}`}
+          title={hideSensitive ? "Afficher les infos sensibles" : "Masquer les infos sensibles (IP, ID, matériel, solde)"}
+          aria-label="Basculer l'affichage des infos sensibles"
+        >
+          {hideSensitive ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+        <button
+          type="button"
           onClick={() => onNavigate?.("banned")}
-          className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
+          className="text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
           Bannis
         </button>
@@ -451,10 +477,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{false ? maskText(u.username) : u.username}</p>
+                      <p className="font-semibold text-foreground truncate">{u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${false ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
+                        {u.telegram_id ? ` • TG: ${hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
@@ -482,7 +508,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 flex-1">
-                        <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
+                        <span className="text-sm font-medium text-foreground">{hideSensitive ? "•••• €" : `${Number(u.balance_eur).toFixed(2)} €`}</span>
                         <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
                           onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
                       </div>
@@ -497,11 +523,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <>
                           <IpDisplayButton
                             ip={u.last_ip}
-                            onLookup={setLookupIp}
+                            onLookup={handleLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                             title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
                           >
-                            {u.last_ip}
+                            {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                           </IpDisplayButton>
                           {siteIpCounts[u.last_ip] >= 1 && (
                             <span
@@ -524,8 +550,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <div className="flex items-center gap-2 pl-[18px]">
                           <Monitor size={11} className="text-muted-foreground shrink-0" />
                           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
-                          <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
-                            {ua?.label || "—"}
+                          <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (u.last_user_agent || "")}>
+                            {hideSensitive ? "••••" : (ua?.label || "—")}
                           </span>
                         </div>
                       );
@@ -649,10 +675,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     <div className="flex items-start justify-between mb-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground truncate flex items-center gap-2">
-                          {false ? (u.first_name ? maskText(u.first_name) : "") : (u.first_name || "")}{u.last_name ? ` ${false ? maskText(u.last_name) : u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${false ? maskNumber(u.chat_id) : u.chat_id}` : ""}
+                          {(u.first_name || "")}{u.last_name ? ` ${u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${hideSensitive ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                           {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                         </p>
-                        {u.username && <p className="text-xs text-primary font-mono">@{false ? maskText(u.username) : u.username}</p>}
+                        {u.username && <p className="text-xs text-primary font-mono">@{u.username}</p>}
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
                         <div className="flex items-center gap-1.5">
@@ -692,7 +718,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     )}
 
                     <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
-                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{false ? maskNumber(u.chat_id) : u.chat_id}</span></div>
+                      <div><span className="block text-[10px] uppercase tracking-wider opacity-60">ID</span><span className="font-mono">{hideSensitive ? maskNumber(u.chat_id) : u.chat_id}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Langue</span><span>{u.language_code || "—"}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Premier message</span><span>{formatDate(u.first_seen_at)}</span></div>
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
@@ -702,11 +728,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <div className="flex items-center gap-2 flex-wrap">
                             <IpDisplayButton
                               ip={u.last_ip}
-                              onLookup={setLookupIp}
+                              onLookup={handleLookupIp}
                               className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
                               title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
                             >
-                              {u.last_ip}
+                              {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                             </IpDisplayButton>
                             {tgIpCounts[u.last_ip] >= 1 && (
                               <span
@@ -728,8 +754,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <div className="flex items-center gap-1.5 mt-1">
                               <Monitor size={11} className="text-muted-foreground shrink-0" />
                               <span className="text-[10px] uppercase tracking-wider opacity-60">Matériel</span>
-                              <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
-                                {ua?.label || "—"}
+                              <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (u.last_user_agent || "")}>
+                                {hideSensitive ? "••••" : (ua?.label || "—")}
                               </span>
                             </div>
                           );
@@ -813,10 +839,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         {v.last_ip ? (
                           <IpDisplayButton
                             ip={v.last_ip}
-                            onLookup={setLookupIp}
+                            onLookup={handleLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                           >
-                            {v.last_ip}
+                            {hideSensitive ? maskIp(v.last_ip) : v.last_ip}
                           </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">—</span>
@@ -825,8 +851,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="flex items-center gap-2 pl-[18px]">
                         <Monitor size={11} className="text-muted-foreground shrink-0" />
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
-                        <span className="text-foreground/80 truncate" title={v.last_user_agent || ""}>
-                          {ua?.label || "—"}
+                        <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (v.last_user_agent || "")}>
+                          {hideSensitive ? "••••" : (ua?.label || "—")}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 pl-[18px] text-[10px] text-muted-foreground">
@@ -943,7 +969,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         targetChatId={sessionsTarget?.chatId ?? null}
         targetSubjectKey={sessionsTarget?.subjectKey ?? null}
         title={sessionsTarget?.title}
-        onIpClick={(ip) => setLookupIp(ip)}
+        onIpClick={handleLookupIp}
+        hideSensitive={hideSensitive}
       />
     </div>
   );
