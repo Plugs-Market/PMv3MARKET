@@ -256,6 +256,36 @@ export type Database = {
         }
         Relationships: []
       }
+      banned_visitors: {
+        Row: {
+          ban_until: string | null
+          banned_at: string
+          banned_by: string | null
+          last_ip_encrypted: string | null
+          last_user_agent_encrypted: string | null
+          reason: string | null
+          visitor_id: string
+        }
+        Insert: {
+          ban_until?: string | null
+          banned_at?: string
+          banned_by?: string | null
+          last_ip_encrypted?: string | null
+          last_user_agent_encrypted?: string | null
+          reason?: string | null
+          visitor_id: string
+        }
+        Update: {
+          ban_until?: string | null
+          banned_at?: string
+          banned_by?: string | null
+          last_ip_encrypted?: string | null
+          last_user_agent_encrypted?: string | null
+          reason?: string | null
+          visitor_id?: string
+        }
+        Relationships: []
+      }
       bitcoin_wallet: {
         Row: {
           address: string | null
