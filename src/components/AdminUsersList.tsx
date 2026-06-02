@@ -546,6 +546,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
           )}
         </TabsContent>
       </Tabs>
+      <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
     </div>
   );
 };
