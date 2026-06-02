@@ -172,11 +172,16 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     total_views: number;
     last_ip: string | null;
     last_user_agent: string | null;
+    is_banned?: boolean;
+    ban_reason?: string | null;
+    ban_until?: string | null;
+    banned_at?: string | null;
   }
   const [visitors, setVisitors] = useState<VisitorRow[]>([]);
   const [totalVisitors, setTotalVisitors] = useState(0);
   const [loadingVisitors, setLoadingVisitors] = useState(true);
   const [searchVisitors, setSearchVisitors] = useState("");
+  const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
