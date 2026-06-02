@@ -20,6 +20,7 @@ import FeaturesPage from "./pages/FeaturesPage.tsx";
 import GroupChatPage from "./pages/GroupChatPage.tsx";
 import ChatMembersPage from "./pages/ChatMembersPage.tsx";
 import InfosPage from "./pages/InfosPage.tsx";
+import BannedPage from "./pages/BannedPage.tsx";
 
 
 
