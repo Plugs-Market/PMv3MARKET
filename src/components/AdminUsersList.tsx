@@ -583,6 +583,13 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                             </div>
                           );
                         })()}
+                        <button
+                          type="button"
+                          onClick={() => setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) })}
+                          className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                        >
+                          <Clock size={10} /> Voir toutes les sessions
+                        </button>
                       </div>
                     </div>
 
