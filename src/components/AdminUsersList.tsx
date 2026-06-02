@@ -528,10 +528,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <UserCog size={14} /> Gérer les grades
                       </Button>
                       {u.id !== user?.id && (
-                        <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
-                          onClick={() => deleteUser(u.id, u.username)}>
-                          <Trash2 size={14} />
-                        </Button>
+                        <>
+                          <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
+                            onClick={() => { setBanningSiteUser(u); setBanReason(""); setBanDuration("24"); }}
+                            title="Bannir l'utilisateur">
+                            <Ban size={14} />
+                          </Button>
+                          <Button size="sm" variant="outline" className="text-xs gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/30"
+                            onClick={() => deleteUser(u.id, u.username)}>
+                            <Trash2 size={14} />
+                          </Button>
+                        </>
                       )}
                     </div>
                   )}
