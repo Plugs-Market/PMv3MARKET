@@ -172,11 +172,16 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     total_views: number;
     last_ip: string | null;
     last_user_agent: string | null;
+    is_banned?: boolean;
+    ban_reason?: string | null;
+    ban_until?: string | null;
+    banned_at?: string | null;
   }
   const [visitors, setVisitors] = useState<VisitorRow[]>([]);
   const [totalVisitors, setTotalVisitors] = useState(0);
   const [loadingVisitors, setLoadingVisitors] = useState(true);
   const [searchVisitors, setSearchVisitors] = useState("");
+  const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
@@ -378,11 +383,26 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingVisitors(false); }
   };
 
+  const fetchBannedVisitors = async () => {
+    if (!token || user?.grade !== "Admin") return;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_banned_visitors", session_token: token },
+      });
+      if (error || !data?.success) {
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
+      setBannedVisitors(data.visitors || []);
+    } catch { /* silence */ }
+  };
+
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchUsers();
     fetchTgUsers();
     fetchVisitors();
+    fetchBannedVisitors();
   }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) =>
@@ -435,7 +455,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           onClick={() => onNavigate?.("banned")}
           className="text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
-          Bannis
+          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length + bannedVisitors.length})
         </button>
       </div>
 
