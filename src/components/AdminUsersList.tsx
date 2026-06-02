@@ -534,6 +534,16 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     </button>
                   </div>
 
+                  {u.is_banned && (
+                    <div className="mb-3 p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-xs space-y-1">
+                      {u.ban_reason && <p className="text-foreground"><span className="text-muted-foreground">Raison : </span>{u.ban_reason}</p>}
+                      <p className="text-foreground flex items-center gap-1">
+                        <Clock size={10} className="text-muted-foreground" />
+                        <span className="text-muted-foreground">Jusqu'au : </span>
+                        {u.ban_until ? formatDate(u.ban_until) : "Permanent"}
+                      </p>
+                    </div>
+                  )}
 
                   {editingUser === u.id ? (
                     <div className="mt-3 pt-3 border-t border-border space-y-3">
