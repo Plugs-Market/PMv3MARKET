@@ -805,7 +805,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
 
       {/* Dialog de bannissement — utilisateur Telegram */}
       <Dialog open={!!banningUser} onOpenChange={(v) => !v && setBanningUser(null)}>
-        <DialogContent className="bg-card border-destructive/30 max-w-md">
+        <DialogContent
+          className="bg-card border-destructive/30 max-w-md"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle className="text-destructive flex items-center gap-2 text-base">
               <Ban size={18} /> Bannir {banningUser?.first_name || banningUser?.username || `Chat ${banningUser?.chat_id}`}
