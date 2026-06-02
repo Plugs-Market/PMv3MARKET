@@ -662,14 +662,14 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
                         {u.last_ip ? (
-                          <button
-                            type="button"
-                            onClick={() => setLookupIp(u.last_ip!)}
+                          <IpDisplayButton
+                            ip={u.last_ip}
+                            onLookup={setLookupIp}
                             className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
-                            title={`Cliquer pour lookup${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
+                            title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
                           >
                             {u.last_ip}
-                          </button>
+                          </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
@@ -762,13 +762,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <Globe size={12} className="text-primary shrink-0" />
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                         {v.last_ip ? (
-                          <button
-                            type="button"
-                            onClick={() => setLookupIp(v.last_ip!)}
+                          <IpDisplayButton
+                            ip={v.last_ip}
+                            onLookup={setLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                           >
                             {v.last_ip}
-                          </button>
+                          </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">—</span>
                         )}
