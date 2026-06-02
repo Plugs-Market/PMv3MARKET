@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
@@ -376,35 +377,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-sm text-primary font-medium">{filteredSite.length} utilisateur{filteredSite.length > 1 ? "s" : ""}{searchSite && ` trouvé${filteredSite.length > 1 ? "s" : ""}`}</p>
           </div>
 
-          {banningSiteUser && (
-            <Card className="mb-4 bg-card card-neon-border border-destructive/30">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-destructive flex items-center gap-2">
-                    <Ban size={16} /> Bannir {banningSiteUser.username}
-                  </p>
-                  <button onClick={() => setBanningSiteUser(null)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
-                </div>
-                <p className="text-[11px] text-muted-foreground">L'utilisateur sera déconnecté de toutes ses sessions et ne pourra plus se connecter pendant la durée du ban.</p>
-                <div className="space-y-2">
-                  <Label className="text-xs">Raison du ban</Label>
-                  <Textarea placeholder="Spam, fraude, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Durée</Label>
-                  <Select value={banDuration} onValueChange={setBanDuration}>
-                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button variant="destructive" size="sm" className="w-full" onClick={handleBanSite} disabled={siteActionLoading === banningSiteUser.id}>
-                  {siteActionLoading === banningSiteUser.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
-                </Button>
-              </CardContent>
-            </Card>
-          )}
 
 
           {loadingSite ? (
@@ -577,36 +549,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
               <span className="text-destructive">{filteredTg.filter((u) => u.is_banned).length} banni{filteredTg.filter((u) => u.is_banned).length > 1 ? "s" : ""}</span>
             </p>
           </div>
-
-          {/* Ban Modal */}
-          {banningUser && (
-            <Card className="mb-4 bg-card card-neon-border border-destructive/30">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-destructive flex items-center gap-2">
-                    <Ban size={16} /> Bannir {banningUser.first_name || banningUser.username || `Chat ${banningUser.chat_id}`}
-                  </p>
-                  <button onClick={() => setBanningUser(null)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Raison du ban</Label>
-                  <Textarea placeholder="Spam, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Durée</Label>
-                  <Select value={banDuration} onValueChange={setBanDuration}>
-                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button variant="destructive" size="sm" className="w-full" onClick={handleBan} disabled={actionLoading === banningUser.chat_id}>
-                  {actionLoading === banningUser.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
-                </Button>
-              </CardContent>
-            </Card>
-          )}
 
           {loadingTg ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -827,6 +769,66 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </TabsContent>
       </Tabs>
       <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
+
+      {/* Dialog de bannissement — utilisateur du site */}
+      <Dialog open={!!banningSiteUser} onOpenChange={(v) => !v && setBanningSiteUser(null)}>
+        <DialogContent className="bg-card border-destructive/30 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2 text-base">
+              <Ban size={18} /> Bannir {banningSiteUser?.username}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-[11px] text-muted-foreground">L'utilisateur sera déconnecté de toutes ses sessions et ne pourra plus se connecter pendant la durée du ban.</p>
+            <div className="space-y-2">
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea placeholder="Spam, fraude, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Durée</Label>
+              <Select value={banDuration} onValueChange={setBanDuration}>
+                <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button variant="destructive" size="sm" className="w-full" onClick={handleBanSite} disabled={siteActionLoading === banningSiteUser?.id}>
+              {siteActionLoading === banningSiteUser?.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de bannissement — utilisateur Telegram */}
+      <Dialog open={!!banningUser} onOpenChange={(v) => !v && setBanningUser(null)}>
+        <DialogContent className="bg-card border-destructive/30 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2 text-base">
+              <Ban size={18} /> Bannir {banningUser?.first_name || banningUser?.username || `Chat ${banningUser?.chat_id}`}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea placeholder="Spam, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Durée</Label>
+              <Select value={banDuration} onValueChange={setBanDuration}>
+                <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button variant="destructive" size="sm" className="w-full" onClick={handleBan} disabled={actionLoading === banningUser?.chat_id}>
+              {actionLoading === banningUser?.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <UserSessionsDialog
         open={!!sessionsTarget}
         onOpenChange={(v) => !v && setSessionsTarget(null)}
