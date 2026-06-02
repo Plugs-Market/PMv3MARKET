@@ -96,9 +96,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
   const [banningUser, setBanningUser] = useState<TelegramUser | null>(null);
+  const [banningSiteUser, setBanningSiteUser] = useState<AdminUser | null>(null);
   const [banReason, setBanReason] = useState("");
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [siteActionLoading, setSiteActionLoading] = useState<string | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
