@@ -55,6 +55,7 @@ const App = () => (
                 <Route path="/chat/members" element={<ChatMembersPage />} />
 
                 <Route path="/infos" element={<InfosPage />} />
+                <Route path="/banned" element={<BannedPage />} />
                 
                 <Route path="*" element={<NotFound />} />
               </Routes>
