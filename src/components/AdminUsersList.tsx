@@ -383,11 +383,26 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingVisitors(false); }
   };
 
+  const fetchBannedVisitors = async () => {
+    if (!token || user?.grade !== "Admin") return;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_banned_visitors", session_token: token },
+      });
+      if (error || !data?.success) {
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
+      setBannedVisitors(data.visitors || []);
+    } catch { /* silence */ }
+  };
+
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchUsers();
     fetchTgUsers();
     fetchVisitors();
+    fetchBannedVisitors();
   }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) =>
