@@ -455,7 +455,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           onClick={() => onNavigate?.("banned")}
           className="text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
-          Bannis
+          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length + bannedVisitors.length})
         </button>
       </div>
 
