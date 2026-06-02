@@ -101,7 +101,23 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
-  const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; title?: string } | null>(null);
+  const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
+
+  // Visiteurs anonymes
+  interface VisitorRow {
+    subject_key: string;
+    visitor_id: string;
+    last_seen_at: string;
+    first_seen_at: string;
+    total_sessions: number;
+    total_views: number;
+    last_ip: string | null;
+    last_user_agent: string | null;
+  }
+  const [visitors, setVisitors] = useState<VisitorRow[]>([]);
+  const [totalVisitors, setTotalVisitors] = useState(0);
+  const [loadingVisitors, setLoadingVisitors] = useState(true);
+  const [searchVisitors, setSearchVisitors] = useState("");
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
