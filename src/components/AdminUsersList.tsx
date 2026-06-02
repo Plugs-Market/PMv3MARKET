@@ -76,7 +76,7 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
-const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
+const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
 
   // Site users state
