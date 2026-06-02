@@ -416,6 +416,97 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             </div>
           )}
         </TabsContent>
+
+        {/* ===== BANNED VISITORS ===== */}
+        <TabsContent value="visitors">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input type="text" placeholder="Rechercher par ID ou IP..." value={searchVis} onChange={(e) => setSearchVis(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <Button variant="ghost" size="icon" onClick={fetchBannedVisitors} className="shrink-0"><RefreshCw size={18} /></Button>
+          </div>
+
+          <div className="mb-4 p-3 rounded-xl bg-destructive/10 border border-destructive/20">
+            <p className="text-sm text-destructive font-medium">{filteredVis.length} visiteur{filteredVis.length > 1 ? "s" : ""} banni{filteredVis.length > 1 ? "s" : ""}{searchVis && ` trouvé${filteredVis.length > 1 ? "s" : ""}`}</p>
+          </div>
+
+          {loadingVis ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : filteredVis.length === 0 ? (
+            <p className="text-muted-foreground text-center py-12">Aucun visiteur banni</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredVis.map((v) => {
+                const ua = parseUserAgent(v.last_user_agent);
+                return (
+                  <div key={v.visitor_id} className="p-4 rounded-xl bg-card card-neon-border border-destructive/30">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-xs text-foreground truncate" title={v.visitor_id}>
+                          {v.visitor_id.slice(0, 8)}…{v.visitor_id.slice(-4)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                          <Repeat size={10} /> {v.total_views}×
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-destructive/20 text-destructive border-destructive/40">
+                          Banni
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mb-2 p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-xs space-y-1">
+                      {v.ban_reason && <p className="text-foreground"><span className="text-muted-foreground">Raison : </span>{v.ban_reason}</p>}
+                      <p className="text-foreground flex items-center gap-1">
+                        <Clock size={10} className="text-muted-foreground" />
+                        <span className="text-muted-foreground">Banni le : </span>
+                        {formatDate(v.banned_at)}
+                      </p>
+                      <p className="text-foreground flex items-center gap-1">
+                        <ShieldCheck size={10} className="text-muted-foreground" />
+                        <span className="text-muted-foreground">Expire : </span>
+                        {v.ban_until ? formatDate(v.ban_until) : "Permanent"}
+                      </p>
+                    </div>
+
+                    <div className="mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Globe size={12} className="text-primary shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                        {v.last_ip ? (
+                          <button type="button" onClick={() => { setLookupIp(v.last_ip!); setLookupIpOpen(true); }}
+                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors">
+                            {v.last_ip}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-muted-foreground">—</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-[18px]">
+                        <Monitor size={11} className="text-muted-foreground shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                        <span className="text-foreground/80 truncate" title={v.last_user_agent || ""}>
+                          {ua?.label || "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+                      <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1 text-primary hover:bg-primary/10"
+                        onClick={() => handleUnbanVisitor(v.visitor_id)}>
+                        <ShieldCheck size={14} /> Débannir
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
 
       <IpLookupDialog ip={lookupIp} open={lookupIpOpen} onOpenChange={(v) => { setLookupIpOpen(v); if (!v) setLookupIp(null); }} />
