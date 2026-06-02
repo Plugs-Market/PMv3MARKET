@@ -613,6 +613,14 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
         </TabsContent>
       </Tabs>
       <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
+      <UserSessionsDialog
+        open={!!sessionsTarget}
+        onOpenChange={(v) => !v && setSessionsTarget(null)}
+        targetUserId={sessionsTarget?.userId ?? null}
+        targetChatId={sessionsTarget?.chatId ?? null}
+        title={sessionsTarget?.title}
+        onIpClick={(ip) => setLookupIp(ip)}
+      />
     </div>
   );
 };
