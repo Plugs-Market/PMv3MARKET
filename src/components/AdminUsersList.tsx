@@ -266,10 +266,27 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     } catch { toast.error("Erreur de connexion"); } finally { setActionLoading(null); }
   };
 
+  const fetchVisitors = async () => {
+    if (!token || user?.grade !== "Admin") { setLoadingVisitors(false); return; }
+    setLoadingVisitors(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_visitors", session_token: token },
+      });
+      if (error || !data?.success) {
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
+      setVisitors(data.visitors || []);
+      setTotalVisitors(data.totalCount ?? (data.visitors || []).length);
+    } catch { toast.error("Erreur de connexion"); } finally { setLoadingVisitors(false); }
+  };
+
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchUsers();
     fetchTgUsers();
+    fetchVisitors();
   }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) =>
