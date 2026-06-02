@@ -122,9 +122,44 @@ Deno.serve(async (req) => {
 
     const encryptedIp = await encrypt(ip);
     const encryptedUa = userAgent ? await encrypt(userAgent) : null;
+    const ipHash = await hashTokenSHA256(ip);
+    const uaHash = userAgent ? await hashTokenSHA256(userAgent) : "";
     const now = new Date().toISOString();
     let trackedSite = false;
     let trackedTg = false;
+
+    async function recordSession(opts: { subjectKey: string; userId?: string | null; chatId?: number | null }) {
+      try {
+        const { data: existing } = await supabase
+          .from("user_session_history")
+          .select("id, seen_count")
+          .eq("subject_key", opts.subjectKey)
+          .eq("ip_hash", ipHash)
+          .eq("ua_hash", uaHash)
+          .maybeSingle();
+        if (existing?.id) {
+          await supabase
+            .from("user_session_history")
+            .update({ last_seen_at: now, seen_count: (existing.seen_count || 1) + 1, ip_encrypted: encryptedIp, user_agent_encrypted: encryptedUa })
+            .eq("id", existing.id);
+        } else {
+          await supabase.from("user_session_history").insert({
+            subject_key: opts.subjectKey,
+            user_id: opts.userId ?? null,
+            telegram_chat_id: opts.chatId ?? null,
+            ip_hash: ipHash,
+            ua_hash: uaHash,
+            ip_encrypted: encryptedIp,
+            user_agent_encrypted: encryptedUa,
+            first_seen_at: now,
+            last_seen_at: now,
+            seen_count: 1,
+          });
+        }
+      } catch (e) {
+        console.error("record session history error:", e);
+      }
+    }
 
     // Site user via session token
     if (sessionToken) {
@@ -139,6 +174,7 @@ Deno.serve(async (req) => {
         const patch: Record<string, unknown> = { last_ip: encryptedIp, last_ip_at: now };
         if (encryptedUa) patch.last_user_agent = encryptedUa;
         await supabase.from("app_users").update(patch).eq("id", session.user_id);
+        await recordSession({ subjectKey: `user:${session.user_id}`, userId: session.user_id as string });
         trackedSite = true;
       }
     }
