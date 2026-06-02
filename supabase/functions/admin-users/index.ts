@@ -487,7 +487,65 @@ Deno.serve(async (req) => {
       }
       const { error } = await supabase.from("banned_visitors").delete().eq("visitor_id", target_visitor_id);
       if (error) throw error;
-      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      // Propagation : débannir aussi les comptes inscrits / utilisateurs Telegram
+      // qui partagent une même empreinte (ip_hash) que ce visiteur.
+      const propagation = { users_unbanned: 0, telegrams_unbanned: 0 };
+      try {
+        const { data: visitorHashes } = await supabase
+          .from("user_session_history")
+          .select("ip_hash")
+          .eq("subject_key", `visitor:${target_visitor_id}`);
+        const ipHashes = Array.from(new Set((visitorHashes || []).map((r: any) => r.ip_hash).filter(Boolean)));
+
+        if (ipHashes.length > 0) {
+          const { data: linked } = await supabase
+            .from("user_session_history")
+            .select("user_id, telegram_chat_id")
+            .in("ip_hash", ipHashes);
+
+          const userIds = Array.from(new Set((linked || []).map((r: any) => r.user_id).filter(Boolean)));
+          const chatIds = Array.from(new Set((linked || []).map((r: any) => r.telegram_chat_id).filter(Boolean)));
+
+          if (userIds.length > 0) {
+            const { data: upd } = await supabase
+              .from("app_users")
+              .update({ is_banned: false, banned_at: null, ban_until: null, ban_reason: null })
+              .in("id", userIds)
+              .select("id");
+            propagation.users_unbanned = (upd || []).length;
+          }
+
+          if (chatIds.length > 0) {
+            const authHeader = req.headers.get("authorization") || "";
+            const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/admin-telegram`;
+            for (const chatId of chatIds) {
+              try {
+                await fetch(url, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": authHeader,
+                    "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "",
+                  },
+                  body: JSON.stringify({
+                    action: "unban_telegram_user",
+                    chat_id: chatId,
+                    session_token: session_token,
+                  }),
+                });
+                propagation.telegrams_unbanned += 1;
+              } catch (e) {
+                console.error("unban_visitor → telegram propagation error:", e);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.error("unban_visitor propagation error:", e);
+      }
+
+      return new Response(JSON.stringify({ success: true, propagation }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Nouveau : assignation multi-grades
