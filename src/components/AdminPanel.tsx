@@ -21,6 +21,7 @@ import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminAIAssistant from "@/components/AdminAIAssistant";
+import AdminBannedUsers from "@/components/AdminBannedUsers";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
