@@ -523,11 +523,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <>
                           <IpDisplayButton
                             ip={u.last_ip}
-                            onLookup={setLookupIp}
+                            onLookup={handleLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                             title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
                           >
-                            {u.last_ip}
+                            {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                           </IpDisplayButton>
                           {siteIpCounts[u.last_ip] >= 1 && (
                             <span
