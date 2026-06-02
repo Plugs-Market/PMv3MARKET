@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Globe, MapPin, Building2, Clock, Loader2, AlertTriangle, Flag, Network, Shield } from "lucide-react";
 
