@@ -297,6 +297,11 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     const q = searchTg.toLowerCase();
     return (u.username || "").toLowerCase().includes(q) || (u.first_name || "").toLowerCase().includes(q) || (u.last_name || "").toLowerCase().includes(q) || String(u.chat_id).includes(q) || (u.last_ip || "").toLowerCase().includes(q);
   });
+  const filteredVisitors = visitors.filter((v) => {
+    const q = searchVisitors.toLowerCase();
+    if (!q) return true;
+    return (v.last_ip || "").toLowerCase().includes(q) || v.visitor_id.toLowerCase().includes(q);
+  });
 
   const formatDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
