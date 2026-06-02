@@ -403,6 +403,27 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "unban_user") {
+      if (!target_user_id) {
+        return new Response(
+          JSON.stringify({ error: "Paramètres manquants" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({ is_banned: false, banned_at: null, ban_until: null, ban_reason: null })
+        .eq("id", target_user_id);
+
+      if (error) throw error;
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
