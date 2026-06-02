@@ -12,6 +12,7 @@ interface Props {
   targetSubjectKey?: string | null;
   title?: string;
   onIpClick?: (ip: string) => void;
+  hideSensitive?: boolean;
 }
 
 interface SessionRow {
@@ -23,7 +24,9 @@ interface SessionRow {
   seen_count: number;
 }
 
-export default function UserSessionsDialog({ open, onOpenChange, targetUserId, targetChatId, targetSubjectKey, title, onIpClick }: Props) {
+const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
+
+export default function UserSessionsDialog({ open, onOpenChange, targetUserId, targetChatId, targetSubjectKey, title, onIpClick, hideSensitive }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
