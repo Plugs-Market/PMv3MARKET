@@ -902,11 +902,12 @@ Deno.serve(async (req) => {
                   inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
                 };
               }
-              await fetch(`${tgB}/sendMessage`, {
+              const successRes = await fetch(`${tgB}/sendMessage`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(successBody),
               });
+              await rememberBotSentMessage(cbChatId, await successRes.text(), "subscription_success");
             }
 
             // Send welcome (respect per-bot welcome toggle) - skip entirely if disabled
@@ -1668,7 +1669,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
               reply_markup: { inline_keyboard: keyboard },
             }),
           });
-      console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
+      const inviteTextResult = await inviteRes.text();
+      console.log("[subscription] sendMessage invite:", inviteRes.status, inviteTextResult);
+      await rememberBotSentMessage(chatId, inviteTextResult, "subscription_invite");
       return;
     }
     // user passes -> persist validations silently (no confirmation message)
@@ -1716,11 +1719,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
               inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
             };
           }
-          await fetch(`${tgBase}/sendMessage`, {
+          const redirectRes = await fetch(`${tgBase}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           });
+          await rememberBotSentMessage(chatId, await redirectRes.text(), "backup_redirect");
         }
       } catch (e) {
         console.error("backup redirect message error:", e);
