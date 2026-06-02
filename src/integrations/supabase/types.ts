@@ -2185,6 +2185,7 @@ export type Database = {
           language_code: string | null
           last_ip: string | null
           last_ip_at: string | null
+          last_message_id: number | null
           last_name: string | null
           last_seen_at: string
           last_user_agent: string | null
@@ -2208,6 +2209,7 @@ export type Database = {
           language_code?: string | null
           last_ip?: string | null
           last_ip_at?: string | null
+          last_message_id?: number | null
           last_name?: string | null
           last_seen_at?: string
           last_user_agent?: string | null
@@ -2231,6 +2233,7 @@ export type Database = {
           language_code?: string | null
           last_ip?: string | null
           last_ip_at?: string | null
+          last_message_id?: number | null
           last_name?: string | null
           last_seen_at?: string
           last_user_agent?: string | null
