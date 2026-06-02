@@ -1083,6 +1083,7 @@ Deno.serve(async (req) => {
           last_seen_at: new Date().toISOString(),
           message_count: existing.message_count + 1,
           bot_source: botSource,
+          last_message_id: message.message_id ?? null,
         };
         if (botSource === "backup") update.used_backup_bot = true;
         else update.used_main_bot = true;
