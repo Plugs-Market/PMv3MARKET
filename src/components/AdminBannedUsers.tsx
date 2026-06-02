@@ -141,10 +141,39 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     } catch { toast.error("Erreur de connexion"); }
   };
 
+  const fetchBannedVisitors = async () => {
+    if (!token || user?.grade !== "Admin") { setLoadingVis(false); return; }
+    setLoadingVis(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_banned_visitors", session_token: token },
+      });
+      if (error || !data?.success) {
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
+      setVisitors(data.visitors || []);
+      setTotalVisBanned(data.totalCount ?? (data.visitors || []).length);
+    } catch { toast.error("Erreur de connexion"); } finally { setLoadingVis(false); }
+  };
+
+  const handleUnbanVisitor = async (visitorId: string) => {
+    if (!confirm(`Débannir le visiteur "${visitorId.slice(0, 8)}…" ?`)) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "unban_visitor", session_token: token, target_visitor_id: visitorId },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Visiteur débanni");
+      fetchBannedVisitors();
+    } catch { toast.error("Erreur de connexion"); }
+  };
+
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchBannedSiteUsers();
     fetchBannedTgUsers();
+    fetchBannedVisitors();
   }, [token, user?.grade]);
 
   const filteredSite = siteUsers.filter((u) =>
