@@ -729,13 +729,33 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="flex items-center gap-3 pl-[18px] text-[10px] text-muted-foreground">
                         <span className="flex items-center gap-1"><Clock size={10} /> Vu : {formatDate(v.last_seen_at)}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: `Visiteur ${v.visitor_id.slice(0, 8)}` })}
-                        className="mt-1 ml-[18px] inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
-                      >
-                        <Clock size={10} /> Voir toutes les sessions
-                      </button>
+                      <div className="mt-2 ml-[18px] flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: `Visiteur ${v.visitor_id.slice(0, 8)}` })}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                        >
+                          <Clock size={10} /> Sessions
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const reason = prompt(`Bannir le visiteur ${v.visitor_id.slice(0, 8)}… ?\nRaison (optionnelle) :`, "");
+                            if (reason === null) return;
+                            try {
+                              const { data, error } = await supabase.functions.invoke("admin-users", {
+                                body: { action: "ban_visitor", session_token: token, target_visitor_id: v.visitor_id, ban_reason: reason || null },
+                              });
+                              if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+                              toast.success("Visiteur banni");
+                              fetchVisitors();
+                            } catch { toast.error("Erreur de connexion"); }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-destructive/10 hover:bg-destructive/20 text-destructive text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                        >
+                          <Ban size={10} /> Bannir
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
