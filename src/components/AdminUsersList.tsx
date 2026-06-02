@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import IpLookupDialog from "@/components/IpLookupDialog";
 
 interface AdminUser {
   id: string;
@@ -95,6 +96,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
+  const [lookupIp, setLookupIp] = useState<string | null>(null);
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
@@ -342,9 +344,18 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                   <div className="flex items-center gap-2 mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs">
                     <Globe size={12} className="text-primary shrink-0" />
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
-                    <span className="font-mono text-foreground truncate" title={u.last_ip_at ? new Date(u.last_ip_at).toLocaleString("fr-FR") : ""}>
-                      {u.last_ip || "—"}
-                    </span>
+                    {u.last_ip ? (
+                      <button
+                        type="button"
+                        onClick={() => setLookupIp(u.last_ip!)}
+                        className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                        title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
+                      >
+                        {u.last_ip}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-muted-foreground">—</span>
+                    )}
                   </div>
 
 
@@ -519,9 +530,18 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                       <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernier message</span><span>{formatDate(u.last_seen_at)}</span></div>
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
-                        <span className="font-mono text-foreground" title={u.last_ip ? `Capturée via la Mini App${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}` : "IP visible uniquement après ouverture de la Mini App"}>
-                          {u.last_ip || "— (en attente d'ouverture Mini App)"}
-                        </span>
+                        {u.last_ip ? (
+                          <button
+                            type="button"
+                            onClick={() => setLookupIp(u.last_ip!)}
+                            className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
+                            title={`Cliquer pour lookup${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
+                          >
+                            {u.last_ip}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
+                        )}
                       </div>
                     </div>
 
@@ -544,6 +564,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
           )}
         </TabsContent>
       </Tabs>
+      <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
     </div>
   );
 };
