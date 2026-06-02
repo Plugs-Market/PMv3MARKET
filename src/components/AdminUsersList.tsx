@@ -477,10 +477,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{false ? maskText(u.username) : u.username}</p>
+                      <p className="font-semibold text-foreground truncate">{u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${false ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
+                        {u.telegram_id ? ` • TG: ${hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
