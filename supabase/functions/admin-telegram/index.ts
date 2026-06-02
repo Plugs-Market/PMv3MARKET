@@ -813,8 +813,70 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
+      // Purge tous les messages bot↔user encore présents côté Telegram
+      let deletedCount = 0;
+      try {
+        const { data: cfg } = await supabase
+          .from("telegram_config")
+          .select("bot_token_encrypted")
+          .eq("id", 1)
+          .maybeSingle();
+        if (cfg?.bot_token_encrypted) {
+          const tk = await decrypt(cfg.bot_token_encrypted);
+          const { data: rows } = await supabase
+            .from("telegram_archived_messages")
+            .select("id, telegram_message_id, encrypted_media_path")
+            .eq("chat_id", chat_id)
+            .order("telegram_message_id", { ascending: true });
+
+          const ids: number[] = (rows || []).map((r: any) => Number(r.telegram_message_id));
+          if (ids.length > 0) {
+            // En chat privé, les message_id sont séquentiels et partagés
+            // bot/user → on tente la suppression sur toute la plage [min..max]
+            // pour purger aussi les messages envoyés par le bot.
+            const min = ids[0];
+            const max = ids[ids.length - 1];
+            const MAX_RANGE = 500;
+            const start = Math.max(min, max - MAX_RANGE + 1);
+            const range: number[] = [];
+            for (let i = start; i <= max; i++) range.push(i);
+
+            const CONCURRENCY = 8;
+            for (let i = 0; i < range.length; i += CONCURRENCY) {
+              const batch = range.slice(i, i + CONCURRENCY);
+              const results = await Promise.all(batch.map(async (mid) => {
+                try {
+                  const res = await fetch(`https://api.telegram.org/bot${tk}/deleteMessage`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ chat_id, message_id: mid }),
+                  });
+                  const d = await res.json();
+                  return d.ok === true;
+                } catch { return false; }
+              }));
+              deletedCount += results.filter(Boolean).length;
+            }
+
+            // Nettoyage des médias chiffrés + lignes archive pour ce chat
+            const mediaPaths = (rows || [])
+              .map((r: any) => r.encrypted_media_path)
+              .filter((p: string | null): p is string => !!p);
+            if (mediaPaths.length > 0) {
+              await supabase.storage.from("telegram-archives").remove(mediaPaths);
+            }
+            await supabase
+              .from("telegram_archived_messages")
+              .delete()
+              .eq("chat_id", chat_id);
+          }
+        }
+      } catch (e) {
+        console.error("ban_telegram_user purge error:", e);
+      }
+
       return new Response(
-        JSON.stringify({ success: true }),
+        JSON.stringify({ success: true, deleted_messages: deletedCount }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
