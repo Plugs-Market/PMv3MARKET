@@ -728,11 +728,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <div className="flex items-center gap-2 flex-wrap">
                             <IpDisplayButton
                               ip={u.last_ip}
-                              onLookup={setLookupIp}
+                              onLookup={handleLookupIp}
                               className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
                               title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
                             >
-                              {u.last_ip}
+                              {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                             </IpDisplayButton>
                             {tgIpCounts[u.last_ip] >= 1 && (
                               <span
