@@ -146,6 +146,35 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "list_sessions") {
+      if (!target_user_id && !target_chat_id) {
+        return new Response(
+          JSON.stringify({ error: "Paramètres manquants" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      let query = supabase
+        .from("user_session_history")
+        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id")
+        .order("last_seen_at", { ascending: false })
+        .limit(500);
+      if (target_user_id) query = query.eq("user_id", target_user_id);
+      else if (target_chat_id) query = query.eq("telegram_chat_id", Number(target_chat_id));
+      const { data: rows, error } = await query;
+      if (error) throw error;
+      const sessions = await Promise.all((rows || []).map(async (r: any) => {
+        let ip: string | null = null;
+        let ua: string | null = null;
+        try { if (r.ip_encrypted) ip = await decryptAes(r.ip_encrypted); } catch { ip = r.ip_encrypted; }
+        try { if (r.user_agent_encrypted) ua = await decryptAes(r.user_agent_encrypted); } catch { ua = r.user_agent_encrypted; }
+        return { id: r.id, ip, user_agent: ua, first_seen_at: r.first_seen_at, last_seen_at: r.last_seen_at, seen_count: r.seen_count };
+      }));
+      return new Response(
+        JSON.stringify({ success: true, sessions }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Nouveau : assignation multi-grades
     if (action === "update_grades") {
       if (!target_user_id || !Array.isArray(new_grades)) {
