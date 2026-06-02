@@ -652,6 +652,90 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
             </div>
           )}
         </TabsContent>
+
+        {/* ===== ANONYMOUS VISITORS TAB ===== */}
+        <TabsContent value="visitors">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input type="text" placeholder="Rechercher par IP ou ID visiteur..." value={searchVisitors} onChange={(e) => setSearchVisitors(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <Button variant="ghost" size="icon" onClick={fetchVisitors} disabled={loadingVisitors} className="shrink-0"><RefreshCw size={18} className={loadingVisitors ? "animate-spin" : ""} /></Button>
+          </div>
+
+          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
+            <p className="text-sm text-primary font-medium">
+              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""} anonyme{filteredVisitors.length > 1 ? "s" : ""}
+              {searchVisitors && ` trouvé${filteredVisitors.length > 1 ? "s" : ""}`}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">Sessions de visiteurs qui ne sont ni inscrits sur le site, ni liés à un compte Telegram.</p>
+          </div>
+
+          {loadingVisitors ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : filteredVisitors.length === 0 ? (
+            <p className="text-muted-foreground text-center py-12">Aucun visiteur anonyme</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredVisitors.map((v) => {
+                const ua = parseUserAgent(v.last_user_agent);
+                return (
+                  <div key={v.subject_key} className="p-4 rounded-xl bg-card card-neon-border space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-xs text-foreground truncate" title={v.visitor_id}>
+                          {v.visitor_id.slice(0, 8)}…{v.visitor_id.slice(-4)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                          <Repeat size={10} /> {v.total_views}×
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Globe size={12} className="text-primary shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                        {v.last_ip ? (
+                          <button
+                            type="button"
+                            onClick={() => setLookupIp(v.last_ip!)}
+                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                          >
+                            {v.last_ip}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-muted-foreground">—</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-[18px]">
+                        <Monitor size={11} className="text-muted-foreground shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                        <span className="text-foreground/80 truncate" title={v.last_user_agent || ""}>
+                          {ua?.label || "—"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 pl-[18px] text-[10px] text-muted-foreground">
+                        <span className="flex items-center gap-1"><Clock size={10} /> Vu : {formatDate(v.last_seen_at)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: `Visiteur ${v.visitor_id.slice(0, 8)}` })}
+                        className="mt-1 ml-[18px] inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                      >
+                        <Clock size={10} /> Voir toutes les sessions
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
       <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
       <UserSessionsDialog
@@ -659,6 +743,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
         onOpenChange={(v) => !v && setSessionsTarget(null)}
         targetUserId={sessionsTarget?.userId ?? null}
         targetChatId={sessionsTarget?.chatId ?? null}
+        targetSubjectKey={sessionsTarget?.subjectKey ?? null}
         title={sessionsTarget?.title}
         onIpClick={(ip) => setLookupIp(ip)}
       />
