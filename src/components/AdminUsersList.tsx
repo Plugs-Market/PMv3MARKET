@@ -96,6 +96,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
+  const [lookupIp, setLookupIp] = useState<string | null>(null);
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
