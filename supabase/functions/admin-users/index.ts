@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_sessions") {
-      if (!target_user_id && !target_chat_id) {
+      if (!target_user_id && !target_chat_id && !target_subject_key) {
         return new Response(
           JSON.stringify({ error: "Paramètres manquants" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -158,7 +158,8 @@ Deno.serve(async (req) => {
         .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id")
         .order("last_seen_at", { ascending: false })
         .limit(500);
-      if (target_user_id) query = query.eq("user_id", target_user_id);
+      if (target_subject_key) query = query.eq("subject_key", String(target_subject_key));
+      else if (target_user_id) query = query.eq("user_id", target_user_id);
       else if (target_chat_id) query = query.eq("telegram_chat_id", Number(target_chat_id));
       const { data: rows, error } = await query;
       if (error) throw error;
@@ -171,6 +172,75 @@ Deno.serve(async (req) => {
       }));
       return new Response(
         JSON.stringify({ success: true, sessions }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "list_visitors") {
+      // Anonymous visitors: subject_key LIKE 'visitor:%' and no linked user/telegram id
+      const PAGE_SIZE = 1000;
+      let rows: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from("user_session_history")
+          .select("id, subject_key, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id")
+          .like("subject_key", "visitor:%")
+          .is("user_id", null)
+          .is("telegram_chat_id", null)
+          .order("last_seen_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        rows = rows.concat(page);
+        if (page.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+
+      // Aggregate per subject_key (one entry per visitor)
+      const map = new Map<string, any>();
+      for (const r of rows) {
+        const existing = map.get(r.subject_key);
+        if (!existing) {
+          map.set(r.subject_key, {
+            subject_key: r.subject_key,
+            visitor_id: String(r.subject_key).replace(/^visitor:/, ""),
+            last_seen_at: r.last_seen_at,
+            first_seen_at: r.first_seen_at,
+            total_sessions: 1,
+            total_views: r.seen_count || 1,
+            last_ip_encrypted: r.ip_encrypted,
+            last_user_agent_encrypted: r.user_agent_encrypted,
+          });
+        } else {
+          existing.total_sessions += 1;
+          existing.total_views += r.seen_count || 1;
+          if (new Date(r.first_seen_at) < new Date(existing.first_seen_at)) existing.first_seen_at = r.first_seen_at;
+          // rows are ordered by last_seen_at DESC so the first one already has the most recent IP/UA
+        }
+      }
+
+      const visitors = await Promise.all(Array.from(map.values()).map(async (v) => {
+        let ip: string | null = null;
+        let ua: string | null = null;
+        try { if (v.last_ip_encrypted) ip = await decryptAes(v.last_ip_encrypted); } catch { ip = v.last_ip_encrypted; }
+        try { if (v.last_user_agent_encrypted) ua = await decryptAes(v.last_user_agent_encrypted); } catch { ua = v.last_user_agent_encrypted; }
+        return {
+          subject_key: v.subject_key,
+          visitor_id: v.visitor_id,
+          last_seen_at: v.last_seen_at,
+          first_seen_at: v.first_seen_at,
+          total_sessions: v.total_sessions,
+          total_views: v.total_views,
+          last_ip: ip,
+          last_user_agent: ua,
+        };
+      }));
+
+      visitors.sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
+
+      return new Response(
+        JSON.stringify({ success: true, visitors, totalCount: visitors.length }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
