@@ -772,7 +772,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
 
       {/* Dialog de bannissement — utilisateur du site */}
       <Dialog open={!!banningSiteUser} onOpenChange={(v) => !v && setBanningSiteUser(null)}>
-        <DialogContent className="bg-card border-destructive/30 max-w-md">
+        <DialogContent
+          className="bg-card border-destructive/30 max-w-md"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle className="text-destructive flex items-center gap-2 text-base">
               <Ban size={18} /> Bannir {banningSiteUser?.username}
