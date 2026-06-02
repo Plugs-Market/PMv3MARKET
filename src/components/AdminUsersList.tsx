@@ -22,6 +22,7 @@ interface AdminUser {
   balance_eur: number;
   last_ip: string | null;
   last_ip_at: string | null;
+  last_user_agent: string | null;
 }
 
 interface TelegramUser {
