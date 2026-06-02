@@ -839,10 +839,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         {v.last_ip ? (
                           <IpDisplayButton
                             ip={v.last_ip}
-                            onLookup={setLookupIp}
+                            onLookup={handleLookupIp}
                             className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
                           >
-                            {v.last_ip}
+                            {hideSensitive ? maskIp(v.last_ip) : v.last_ip}
                           </IpDisplayButton>
                         ) : (
                           <span className="font-mono text-muted-foreground">—</span>
@@ -851,8 +851,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="flex items-center gap-2 pl-[18px]">
                         <Monitor size={11} className="text-muted-foreground shrink-0" />
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
-                        <span className="text-foreground/80 truncate" title={v.last_user_agent || ""}>
-                          {ua?.label || "—"}
+                        <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (v.last_user_agent || "")}>
+                          {hideSensitive ? "••••" : (ua?.label || "—")}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 pl-[18px] text-[10px] text-muted-foreground">
