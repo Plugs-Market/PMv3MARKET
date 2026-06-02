@@ -378,7 +378,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return (v.last_ip || "").toLowerCase().includes(q) || v.visitor_id.toLowerCase().includes(q);
   });
 
+  const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
+    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, {});
+  const tgIpCounts = tgUsers.reduce<Record<string, number>>((acc, u) => {
+    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, {});
+
   const formatDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
