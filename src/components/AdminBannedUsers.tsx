@@ -188,6 +188,10 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
       String(u.chat_id).includes(q) ||
       (u.last_ip || "").toLowerCase().includes(q);
   });
+  const filteredVis = visitors.filter((v) => {
+    const q = searchVis.toLowerCase();
+    return v.visitor_id.toLowerCase().includes(q) || (v.last_ip || "").toLowerCase().includes(q);
+  });
 
   const formatDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -208,7 +212,10 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             <Users size={14} /> Site ({totalSiteBanned})
           </TabsTrigger>
           <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
-            <MessageSquare size={14} /> Telegram ({totalTgBanned})
+            <MessageSquare size={14} /> TG ({totalTgBanned})
+          </TabsTrigger>
+          <TabsTrigger value="visitors" className="flex-1 text-xs gap-1.5">
+            <Eye size={14} /> Visiteurs ({totalVisBanned})
           </TabsTrigger>
         </TabsList>
 
