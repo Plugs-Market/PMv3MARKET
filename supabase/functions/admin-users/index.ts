@@ -104,12 +104,26 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_users") {
-      const { data: users, error } = await supabase
+      const { count: totalCount } = await supabase
         .from("app_users")
-        .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent")
-        .order("created_at", { ascending: false });
+        .select("*", { count: "exact", head: true });
 
-      if (error) throw error;
+      // Pagination pour contourner la limite par défaut (1000 lignes) de PostgREST
+      const PAGE_SIZE = 1000;
+      let users: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from("app_users")
+          .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent")
+          .order("last_ip_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        users = users.concat(page);
+        if (page.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
 
       // Decrypt last_ip + last_user_agent (fallback for legacy plaintext values)
       const decryptedUsers = await Promise.all(
@@ -124,10 +138,6 @@ Deno.serve(async (req) => {
           return out;
         })
       );
-
-      const { count: totalCount } = await supabase
-        .from("app_users")
-        .select("*", { count: "exact", head: true });
 
       return new Response(
         JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
