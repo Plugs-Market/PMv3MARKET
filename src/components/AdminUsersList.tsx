@@ -421,8 +421,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const filteredVisitors = visitors.filter((v) => {
     const q = searchVisitors.toLowerCase();
     if (!q) return true;
-    return (v.last_ip || "").toLowerCase().includes(q) || v.visitor_id.toLowerCase().includes(q);
+    return (
+      (v.last_ip || "").toLowerCase().includes(q) ||
+      v.visitor_id.toLowerCase().includes(q) ||
+      (v.display_label || "").toLowerCase().includes(q)
+    );
   });
+
 
   const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
     if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
