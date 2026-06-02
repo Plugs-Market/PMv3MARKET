@@ -226,8 +226,11 @@ Deno.serve(async (req) => {
     }
 
     // Anonymous visitor (no site session, no Telegram identity)
-    if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0) && visitorId) {
-      await recordSession({ subjectKey: `visitor:${visitorId}` });
+    // Déterministe: même IP + même UA = même visitor_id (déduplication automatique)
+    if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
+      const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
+      const deterministicVisitorId = fingerprint.slice(0, 32);
+      await recordSession({ subjectKey: `visitor:${deterministicVisitorId}` });
     }
 
     return new Response(
