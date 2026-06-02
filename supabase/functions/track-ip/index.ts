@@ -210,11 +210,18 @@ Deno.serve(async (req) => {
       // Also update app_users if telegram_id is linked
       const appPatch: Record<string, unknown> = { last_ip: encryptedIp, last_ip_at: now };
       if (encryptedUa) appPatch.last_user_agent = encryptedUa;
-      const { error: appTgError } = await supabase
+      const { data: linkedUser, error: appTgError } = await supabase
         .from("app_users")
         .update(appPatch)
-        .eq("telegram_id", tgChatId);
+        .eq("telegram_id", tgChatId)
+        .select("id")
+        .maybeSingle();
       if (appTgError) console.error("track linked app user ip error:", appTgError);
+
+      await recordSession({ subjectKey: `tg:${tgChatId}`, chatId: tgChatId, userId: linkedUser?.id ?? null });
+      if (linkedUser?.id) {
+        await recordSession({ subjectKey: `user:${linkedUser.id}`, userId: linkedUser.id as string });
+      }
     }
 
     return new Response(
