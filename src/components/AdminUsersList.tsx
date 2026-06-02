@@ -754,8 +754,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <div className="flex items-center gap-1.5 mt-1">
                               <Monitor size={11} className="text-muted-foreground shrink-0" />
                               <span className="text-[10px] uppercase tracking-wider opacity-60">Matériel</span>
-                              <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
-                                {ua?.label || "—"}
+                              <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (u.last_user_agent || "")}>
+                                {hideSensitive ? "••••" : (ua?.label || "—")}
                               </span>
                             </div>
                           );
