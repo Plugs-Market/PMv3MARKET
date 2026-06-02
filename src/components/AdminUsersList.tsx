@@ -378,7 +378,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return (v.last_ip || "").toLowerCase().includes(q) || v.visitor_id.toLowerCase().includes(q);
   });
 
+  const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
+    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, {});
+  const tgIpCounts = tgUsers.reduce<Record<string, number>>((acc, u) => {
+    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, {});
+
   const formatDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -479,17 +489,29 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <Globe size={12} className="text-primary shrink-0" />
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                       {u.last_ip ? (
-                        <IpDisplayButton
-                          ip={u.last_ip}
-                          onLookup={setLookupIp}
-                          className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                          title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
-                        >
-                          {u.last_ip}
-                        </IpDisplayButton>
+                        <>
+                          <IpDisplayButton
+                            ip={u.last_ip}
+                            onLookup={setLookupIp}
+                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                            title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
+                          >
+                            {u.last_ip}
+                          </IpDisplayButton>
+                          {siteIpCounts[u.last_ip] > 1 && (
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
+                              title={`${siteIpCounts[u.last_ip]} comptes partagent cette IP`}
+                            >
+                              <Users size={10} />
+                              {siteIpCounts[u.last_ip]}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="font-mono text-muted-foreground">—</span>
                       )}
+
                     </div>
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
@@ -662,17 +684,29 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="col-span-2">
                         <span className="block text-[10px] uppercase tracking-wider opacity-60">IP</span>
                         {u.last_ip ? (
-                          <IpDisplayButton
-                            ip={u.last_ip}
-                            onLookup={setLookupIp}
-                            className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
-                            title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
-                          >
-                            {u.last_ip}
-                          </IpDisplayButton>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <IpDisplayButton
+                              ip={u.last_ip}
+                              onLookup={setLookupIp}
+                              className="font-mono text-foreground hover:text-primary hover:underline transition-colors"
+                              title={`Clic long pour copier — Clic pour infos${u.last_ip_at ? ` — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : ""}`}
+                            >
+                              {u.last_ip}
+                            </IpDisplayButton>
+                            {tgIpCounts[u.last_ip] > 1 && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
+                                title={`${tgIpCounts[u.last_ip]} comptes partagent cette IP`}
+                              >
+                                <Users size={10} />
+                                {tgIpCounts[u.last_ip]}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
+
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
