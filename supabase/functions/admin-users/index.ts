@@ -398,7 +398,87 @@ Deno.serve(async (req) => {
         last_user_agent_encrypted: last?.user_agent_encrypted ?? null,
       }, { onConflict: "visitor_id" });
       if (error) throw error;
-      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      // Propagation : bannir aussi les comptes inscrits / utilisateurs Telegram
+      // qui partagent une même empreinte (ip_hash) que ce visiteur.
+      const propagation = { users_banned: 0, telegrams_banned: 0 };
+      try {
+        const { data: visitorHashes } = await supabase
+          .from("user_session_history")
+          .select("ip_hash")
+          .eq("subject_key", `visitor:${target_visitor_id}`);
+        const ipHashes = Array.from(new Set((visitorHashes || []).map((r: any) => r.ip_hash).filter(Boolean)));
+
+        if (ipHashes.length > 0) {
+          const { data: linked } = await supabase
+            .from("user_session_history")
+            .select("user_id, telegram_chat_id")
+            .in("ip_hash", ipHashes);
+
+          const userIds = Array.from(new Set((linked || []).map((r: any) => r.user_id).filter(Boolean)));
+          const chatIds = Array.from(new Set((linked || []).map((r: any) => r.telegram_chat_id).filter(Boolean)));
+
+          if (userIds.length > 0) {
+            // Exclure les Admin
+            const { data: targets } = await supabase
+              .from("app_users")
+              .select("id, grade")
+              .in("id", userIds);
+            const safeIds = (targets || []).filter((u: any) => u.grade !== "Admin").map((u: any) => u.id);
+            if (safeIds.length > 0) {
+              await supabase
+                .from("app_users")
+                .update({
+                  is_banned: true,
+                  banned_at: new Date().toISOString(),
+                  ban_until: ban_until || null,
+                  ban_reason: typeof ban_reason === "string" && ban_reason.trim()
+                    ? `${ban_reason.trim()} (lié visiteur ${target_visitor_id.slice(0, 8)})`
+                    : `Banni via session visiteur ${target_visitor_id.slice(0, 8)}`,
+                })
+                .in("id", safeIds);
+              await supabase.from("session_tokens").delete().in("user_id", safeIds);
+              propagation.users_banned = safeIds.length;
+            }
+          }
+
+          if (chatIds.length > 0) {
+            // Délègue au handler admin-telegram pour bannir + purger + notifier
+            const authHeader = req.headers.get("authorization") || "";
+            const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/admin-telegram`;
+            for (const chatId of chatIds) {
+              try {
+                await fetch(url, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": authHeader,
+                    "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "",
+                  },
+                  body: JSON.stringify({
+                    action: "ban_telegram_user",
+                    chat_id: chatId,
+                    reason: typeof ban_reason === "string" && ban_reason.trim()
+                      ? `${ban_reason.trim()} (lié visiteur ${target_visitor_id.slice(0, 8)})`
+                      : `Banni via session visiteur ${target_visitor_id.slice(0, 8)}`,
+                    duration_hours: ban_until
+                      ? Math.max(1, Math.ceil((new Date(ban_until).getTime() - Date.now()) / 3600000))
+                      : null,
+                    session_token: session_token,
+                  }),
+                });
+                propagation.telegrams_banned += 1;
+              } catch (e) {
+                console.error("ban_visitor → telegram propagation error:", e);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.error("ban_visitor propagation error:", e);
+      }
+
+      return new Response(JSON.stringify({ success: true, propagation }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (action === "unban_visitor") {
