@@ -64,7 +64,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
 
-  const [lookupIp, setLookupIp] = useState<string | null>(null);
+  const [lookupIpOpen, setLookupIpOpen] = useState(false);
 
   const fetchBannedSiteUsers = async () => {
     if (!token || user?.grade !== "Admin") { setLoadingSite(false); return; }
