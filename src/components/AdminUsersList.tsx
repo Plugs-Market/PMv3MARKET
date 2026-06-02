@@ -508,7 +508,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 flex-1">
-                        <span className="text-sm font-medium text-foreground">{Number(u.balance_eur).toFixed(2)} €</span>
+                        <span className="text-sm font-medium text-foreground">{hideSensitive ? "•••• €" : `${Number(u.balance_eur).toFixed(2)} €`}</span>
                         <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
                           onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
                       </div>
