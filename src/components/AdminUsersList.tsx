@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
+import UserSessionsDialog from "@/components/UserSessionsDialog";
 
 interface AdminUser {
   id: string;
