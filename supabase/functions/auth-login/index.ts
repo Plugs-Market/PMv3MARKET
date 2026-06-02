@@ -240,7 +240,7 @@ Deno.serve(async (req) => {
 
       const { data: freshUser } = await supabase
         .from("app_users")
-        .select("id, username, grade, balance_eur, telegram_id, avatar_url")
+        .select("id, username, grade, balance_eur, telegram_id, avatar_url, is_banned, ban_reason, ban_until")
         .eq("id", session.user_id)
         .maybeSingle();
 
@@ -251,8 +251,30 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Si l'utilisateur est banni : auto-unban si expiré, sinon détruit la session et renvoie un message
+      if ((freshUser as any).is_banned) {
+        const banUntil = (freshUser as any).ban_until as string | null;
+        if (banUntil && new Date(banUntil).getTime() <= Date.now()) {
+          await supabase
+            .from("app_users")
+            .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
+            .eq("id", freshUser.id);
+        } else {
+          await supabase.from("session_tokens").delete().eq("user_id", freshUser.id);
+          const reason = (freshUser as any).ban_reason as string | null;
+          const msg = banUntil
+            ? `Compte banni jusqu'au ${new Date(banUntil).toLocaleString("fr-FR")}${reason ? ` — ${reason}` : ""}`
+            : `Compte banni définitivement${reason ? ` — ${reason}` : ""}`;
+          return new Response(
+            JSON.stringify({ success: false, error: msg, banned: true }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
+
+      const { is_banned: _ib, ban_reason: _br, ban_until: _bu, ...userOut } = freshUser as any;
       return new Response(
-        JSON.stringify({ success: true, user: freshUser }),
+        JSON.stringify({ success: true, user: userOut }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
