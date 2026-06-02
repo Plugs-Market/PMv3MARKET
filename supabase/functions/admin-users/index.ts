@@ -146,6 +146,48 @@ Deno.serve(async (req) => {
       );
     }
 
+    if (action === "list_banned_users") {
+      const { count: totalCount } = await supabase
+        .from("app_users")
+        .select("*", { count: "exact", head: true })
+        .eq("is_banned", true);
+
+      const PAGE_SIZE = 1000;
+      let users: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: page, error } = await supabase
+          .from("app_users")
+          .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent, banned_at, ban_until, ban_reason")
+          .eq("is_banned", true)
+          .order("banned_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!page || page.length === 0) break;
+        users = users.concat(page);
+        if (page.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+
+      const decryptedUsers = await Promise.all(
+        (users || []).map(async (u: any) => {
+          const out: any = { ...u };
+          if (u.last_ip) {
+            try { out.last_ip = await decryptAes(u.last_ip); } catch {}
+          }
+          if (u.last_user_agent) {
+            try { out.last_user_agent = await decryptAes(u.last_user_agent); } catch {}
+          }
+          return out;
+        })
+      );
+
+      return new Response(
+        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "list_sessions") {
       if (!target_user_id && !target_chat_id && !target_subject_key) {
         return new Response(
