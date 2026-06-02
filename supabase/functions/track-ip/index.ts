@@ -105,6 +105,8 @@ Deno.serve(async (req) => {
       );
     }
 
+    const userAgent = req.headers.get("user-agent") || "";
+
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
@@ -119,6 +121,7 @@ Deno.serve(async (req) => {
     const tgChatId = Number(tgUser?.id || body?.telegram_chat_id);
 
     const encryptedIp = await encrypt(ip);
+    const encryptedUa = userAgent ? await encrypt(userAgent) : null;
     const now = new Date().toISOString();
     let trackedSite = false;
     let trackedTg = false;
@@ -133,10 +136,9 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (session && new Date(session.expires_at) > new Date()) {
-        await supabase
-          .from("app_users")
-          .update({ last_ip: encryptedIp, last_ip_at: now })
-          .eq("id", session.user_id);
+        const patch: Record<string, unknown> = { last_ip: encryptedIp, last_ip_at: now };
+        if (encryptedUa) patch.last_user_agent = encryptedUa;
+        await supabase.from("app_users").update(patch).eq("id", session.user_id);
         trackedSite = true;
       }
     }
@@ -151,6 +153,7 @@ Deno.serve(async (req) => {
         used_main_bot: true,
         bot_source: "main",
       };
+      if (encryptedUa) telegramPatch.last_user_agent = encryptedUa;
       if (tgUser) {
         const username = await encryptOrNull(tgUser.username);
         const firstName = await encryptOrNull(tgUser.first_name);
@@ -169,9 +172,11 @@ Deno.serve(async (req) => {
       trackedTg = !tgError;
 
       // Also update app_users if telegram_id is linked
+      const appPatch: Record<string, unknown> = { last_ip: encryptedIp, last_ip_at: now };
+      if (encryptedUa) appPatch.last_user_agent = encryptedUa;
       const { error: appTgError } = await supabase
         .from("app_users")
-        .update({ last_ip: encryptedIp, last_ip_at: now })
+        .update(appPatch)
         .eq("telegram_id", tgChatId);
       if (appTgError) console.error("track linked app user ip error:", appTgError);
     }

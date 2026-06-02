@@ -737,6 +737,7 @@ Deno.serve(async (req) => {
           try { if (u.last_name) out.last_name = await decrypt(u.last_name); } catch {}
           try { if (u.language_code) out.language_code = await decrypt(u.language_code); } catch {}
           try { if (u.last_ip) out.last_ip = await decrypt(u.last_ip); } catch {}
+          try { if (u.last_user_agent) out.last_user_agent = await decrypt(u.last_user_agent); } catch {}
           return out;
         })
       );

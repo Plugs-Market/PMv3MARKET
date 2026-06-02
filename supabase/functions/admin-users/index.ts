@@ -106,20 +106,22 @@ Deno.serve(async (req) => {
     if (action === "list_users") {
       const { data: users, error } = await supabase
         .from("app_users")
-        .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at")
+        .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
 
-      // Decrypt last_ip (fallback for legacy plaintext values)
+      // Decrypt last_ip + last_user_agent (fallback for legacy plaintext values)
       const decryptedUsers = await Promise.all(
         (users || []).map(async (u: any) => {
-          if (!u.last_ip) return u;
-          try {
-            return { ...u, last_ip: await decryptAes(u.last_ip) };
-          } catch {
-            return u;
+          const out: any = { ...u };
+          if (u.last_ip) {
+            try { out.last_ip = await decryptAes(u.last_ip); } catch {}
           }
+          if (u.last_user_agent) {
+            try { out.last_user_agent = await decryptAes(u.last_user_agent); } catch {}
+          }
+          return out;
         })
       );
 

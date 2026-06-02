@@ -3,7 +3,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor } from "lucide-react";
+import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +22,7 @@ interface AdminUser {
   balance_eur: number;
   last_ip: string | null;
   last_ip_at: string | null;
+  last_user_agent: string | null;
 }
 
 interface TelegramUser {
@@ -42,6 +44,7 @@ interface TelegramUser {
   used_backup_bot?: boolean;
   last_ip?: string | null;
   last_ip_at?: string | null;
+  last_user_agent?: string | null;
 }
 
 const GRADES: { value: string; label: string; classes: string }[] = [
@@ -341,21 +344,35 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs">
-                    <Globe size={12} className="text-primary shrink-0" />
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
-                    {u.last_ip ? (
-                      <button
-                        type="button"
-                        onClick={() => setLookupIp(u.last_ip!)}
-                        className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                        title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
-                      >
-                        {u.last_ip}
-                      </button>
-                    ) : (
-                      <span className="font-mono text-muted-foreground">—</span>
-                    )}
+                  <div className="mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Globe size={12} className="text-primary shrink-0" />
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                      {u.last_ip ? (
+                        <button
+                          type="button"
+                          onClick={() => setLookupIp(u.last_ip!)}
+                          className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                          title={u.last_ip_at ? `Cliquer pour lookup — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : "Cliquer pour lookup"}
+                        >
+                          {u.last_ip}
+                        </button>
+                      ) : (
+                        <span className="font-mono text-muted-foreground">—</span>
+                      )}
+                    </div>
+                    {(() => {
+                      const ua = parseUserAgent(u.last_user_agent);
+                      return (
+                        <div className="flex items-center gap-2 pl-[18px]">
+                          <Monitor size={11} className="text-muted-foreground shrink-0" />
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                          <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
+                            {ua?.label || "—"}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
 
@@ -542,6 +559,18 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
+                        {(() => {
+                          const ua = parseUserAgent(u.last_user_agent);
+                          return (
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <Monitor size={11} className="text-muted-foreground shrink-0" />
+                              <span className="text-[10px] uppercase tracking-wider opacity-60">Matériel</span>
+                              <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
+                                {ua?.label || "—"}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
