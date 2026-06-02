@@ -893,6 +893,33 @@ Deno.serve(async (req) => {
               .delete()
               .eq("chat_id", chat_id);
           }
+
+          // Envoie un message de notification de bannissement après la purge
+          try {
+            const primaryToken = tokens[0];
+            if (primaryToken) {
+              let durationText = "Permanent";
+              if (banUntil) {
+                const untilDate = new Date(banUntil);
+                durationText = `Jusqu'au ${untilDate.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`;
+              }
+              const reasonText = reason && String(reason).trim().length > 0
+                ? String(reason)
+                : "Non spécifiée";
+              const text =
+                `🚫 <b>Vous avez été banni</b>\n\n` +
+                `<b>Raison :</b> ${reasonText}\n` +
+                `<b>Durée :</b> ${durationText}\n\n` +
+                `Vous n'avez plus accès au bot ni au site.`;
+              await fetch(`https://api.telegram.org/bot${primaryToken}/sendMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id, text, parse_mode: "HTML" }),
+              });
+            }
+          } catch (e) {
+            console.error("ban_telegram_user notify error:", e);
+          }
         }
       } catch (e) {
         console.error("ban_telegram_user purge error:", e);
