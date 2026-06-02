@@ -1152,18 +1152,19 @@ Deno.serve(async (req) => {
           last_name: encLastName,
           language_code: encLangCode,
           last_seen_at: new Date().toISOString(),
-          message_count: existing.message_count + 1,
+          message_count: Number(existing.message_count || 0) + 1,
           bot_source: botSource,
           last_message_id: message.message_id ?? null,
         };
         if (botSource === "backup") update.used_backup_bot = true;
         else update.used_main_bot = true;
-        await supabase
+        const { error: updErr } = await supabase
           .from("telegram_interactions")
           .update(update)
           .eq("chat_id", chatId);
+        if (updErr) console.error("Track interaction update error:", updErr);
       } else {
-        await supabase
+        const { error: insErr } = await supabase
           .from("telegram_interactions")
           .insert({
             chat_id: chatId,
@@ -1176,6 +1177,7 @@ Deno.serve(async (req) => {
             used_backup_bot: botSource === "backup",
             last_message_id: message.message_id ?? null,
           });
+        if (insErr) console.error("Track interaction insert error:", insErr);
       }
     } catch (e) {
       console.error("Track interaction error:", e);
