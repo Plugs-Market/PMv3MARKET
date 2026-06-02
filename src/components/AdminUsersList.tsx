@@ -25,6 +25,10 @@ interface AdminUser {
   last_ip: string | null;
   last_ip_at: string | null;
   last_user_agent: string | null;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  ban_until?: string | null;
+  banned_at?: string | null;
 }
 
 interface TelegramUser {
