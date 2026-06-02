@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, new_grade, new_grades, new_balance, session_token } = await req.json();
+    const { action, target_user_id, target_chat_id, new_grade, new_grades, new_balance, session_token } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
