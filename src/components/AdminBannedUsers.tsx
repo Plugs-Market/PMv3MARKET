@@ -322,7 +322,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
                       <Globe size={12} className="text-primary shrink-0" />
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                       {u.last_ip ? (
-                      <button type="button" onClick={() => { setLookupIpOpen(true); }}
+                      <button type="button" onClick={() => { setLookupIp(u.last_ip!); setLookupIpOpen(true); }}
                           className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors">
                           {u.last_ip}
                         </button>
