@@ -1197,6 +1197,25 @@ Deno.serve(async (req) => {
           .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
           .eq("chat_id", chatId);
       } else {
+        try {
+          const { data: archivedRows } = await supabase
+            .from("telegram_archived_messages")
+            .select("id, telegram_message_id, encrypted_media_path")
+            .eq("chat_id", chatId)
+            .order("telegram_message_id", { ascending: true });
+          const exactIds = (archivedRows || []).map((r: any) => Number(r.telegram_message_id)).filter((n: number) => n > 0);
+          const latest = Math.max(Number(message.message_id || 0), ...exactIds, 0);
+          const purged = await purgeTelegramPrivateMessages(tgBase, chatId, latest, exactIds);
+          const mediaPaths = (archivedRows || [])
+            .map((r: any) => r.encrypted_media_path)
+            .filter((p: string | null): p is string => !!p);
+          if (mediaPaths.length > 0) await supabase.storage.from("telegram-archives").remove(mediaPaths);
+          await supabase.from("telegram_archived_messages").delete().eq("chat_id", chatId);
+          console.log(`[ban] purged ${purged} Telegram message(s) for chat ${chatId}`);
+        } catch (e) {
+          console.error("[ban] private message purge failed:", e);
+        }
+
         // Still banned - send ban message
         let banMsg = "🚫 <b>Vous êtes banni de ce bot.</b>";
         if (interaction.ban_reason) {
@@ -1211,11 +1230,12 @@ Deno.serve(async (req) => {
         } else {
           banMsg += "\n<b>Durée :</b> Permanent";
         }
-        await fetch(`${tgBase}/sendMessage`, {
+        const banRes = await fetch(`${tgBase}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: chatId, text: banMsg, parse_mode: "HTML" }),
         });
+        await rememberBotSentMessage(chatId, await banRes.text(), "ban_notice");
         return new Response("OK", { status: 200 });
       }
     }
@@ -1748,7 +1768,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    console.log("sendPhoto welcome:", res.status, await res.text());
+    const resText = await res.text();
+    console.log("sendPhoto welcome:", res.status, resText);
+    await rememberBotSentMessage(chatId, resText, "welcome_photo");
   } else {
     const body: any = {
       chat_id: chatId,
@@ -1761,6 +1783,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    console.log("sendMessage welcome:", res.status, await res.text());
+    const resText = await res.text();
+    console.log("sendMessage welcome:", res.status, resText);
+    await rememberBotSentMessage(chatId, resText, "welcome_message");
   }
 }
