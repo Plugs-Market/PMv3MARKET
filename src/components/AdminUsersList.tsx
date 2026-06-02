@@ -254,7 +254,10 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     fetchTgUsers();
   }, [token, user?.grade]);
 
-  const filteredSite = users.filter((u) => u.username.toLowerCase().includes(searchSite.toLowerCase()));
+  const filteredSite = users.filter((u) =>
+    u.username.toLowerCase().includes(searchSite.toLowerCase()) ||
+    (u.last_ip || "").toLowerCase().includes(searchSite.toLowerCase())
+  );
   const filteredTg = tgUsers.filter((u) => {
     const q = searchTg.toLowerCase();
     return (u.username || "").toLowerCase().includes(q) || (u.first_name || "").toLowerCase().includes(q) || (u.last_name || "").toLowerCase().includes(q) || String(u.chat_id).includes(q);
@@ -289,7 +292,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
           <div className="flex items-center gap-2 mb-4">
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="text" placeholder="Rechercher..." value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
+              <input type="text" placeholder="Rechercher par nom ou IP..." value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
             <Button variant="ghost" size="icon" onClick={fetchUsers} className="shrink-0"><RefreshCw size={18} /></Button>
