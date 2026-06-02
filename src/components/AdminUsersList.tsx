@@ -165,7 +165,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   // Visiteurs anonymes
   interface VisitorRow {
     subject_key: string;
+    kind?: "anonymous" | "user" | "telegram";
     visitor_id: string;
+    user_id?: string | null;
+    telegram_chat_id?: number | null;
+    display_label?: string;
     last_seen_at: string;
     first_seen_at: string;
     total_sessions: number;
@@ -177,6 +181,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     ban_until?: string | null;
     banned_at?: string | null;
   }
+
   const [visitors, setVisitors] = useState<VisitorRow[]>([]);
   const [totalVisitors, setTotalVisitors] = useState(0);
   const [loadingVisitors, setLoadingVisitors] = useState(true);
