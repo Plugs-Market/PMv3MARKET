@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       while (true) {
         const { data: page, error } = await supabase
           .from("app_users")
-          .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent")
+          .select("id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent, is_banned, ban_reason, ban_until, banned_at")
           .order("last_ip_at", { ascending: false, nullsFirst: false })
           .order("created_at", { ascending: false })
           .range(from, from + PAGE_SIZE - 1);
