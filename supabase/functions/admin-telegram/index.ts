@@ -829,14 +829,33 @@ Deno.serve(async (req) => {
             .eq("chat_id", chat_id)
             .order("telegram_message_id", { ascending: true });
 
-          const ids: number[] = (rows || []).map((r: any) => Number(r.telegram_message_id));
-          if (ids.length > 0) {
+          // Determine the message_id range to scan.
+          // En chat privé les archives n'existent pas → on lit last_message_id
+          // depuis telegram_interactions et on scanne en arrière.
+          let min = 0;
+          let max = 0;
+          const archivedIds: number[] = (rows || []).map((r: any) => Number(r.telegram_message_id));
+          if (archivedIds.length > 0) {
+            min = archivedIds[0];
+            max = archivedIds[archivedIds.length - 1];
+          } else {
+            const { data: inter } = await supabase
+              .from("telegram_interactions")
+              .select("last_message_id")
+              .eq("chat_id", chat_id)
+              .maybeSingle();
+            const last = Number(inter?.last_message_id || 0);
+            if (last > 0) {
+              max = last;
+              min = 1;
+            }
+          }
+
+          if (max > 0) {
             // En chat privé, les message_id sont séquentiels et partagés
             // bot/user → on tente la suppression sur toute la plage [min..max]
             // pour purger aussi les messages envoyés par le bot.
-            const min = ids[0];
-            const max = ids[ids.length - 1];
-            const MAX_RANGE = 500;
+            const MAX_RANGE = 1000;
             const start = Math.max(min, max - MAX_RANGE + 1);
             const range: number[] = [];
             for (let i = start; i <= max; i++) range.push(i);
@@ -858,7 +877,7 @@ Deno.serve(async (req) => {
               deletedCount += results.filter(Boolean).length;
             }
 
-            // Nettoyage des médias chiffrés + lignes archive pour ce chat
+            // Nettoyage des médias chiffrés + lignes archive pour ce chat (si présents)
             const mediaPaths = (rows || [])
               .map((r: any) => r.encrypted_media_path)
               .filter((p: string | null): p is string => !!p);

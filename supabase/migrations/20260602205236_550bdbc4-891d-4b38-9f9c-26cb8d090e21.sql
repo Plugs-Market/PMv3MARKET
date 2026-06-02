@@ -1,0 +1,1 @@
+ALTER TABLE public.telegram_interactions ADD COLUMN IF NOT EXISTS last_message_id BIGINT;
