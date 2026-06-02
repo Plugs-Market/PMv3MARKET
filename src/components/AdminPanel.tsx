@@ -21,6 +21,7 @@ import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminAIAssistant from "@/components/AdminAIAssistant";
+import AdminBannedUsers from "@/components/AdminBannedUsers";
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -39,7 +40,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
@@ -57,6 +58,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "aiassistant" && <AdminAIAssistant onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
 
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
