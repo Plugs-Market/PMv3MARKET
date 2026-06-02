@@ -42,6 +42,19 @@ interface BannedTelegramUser {
   last_user_agent: string | null;
 }
 
+interface BannedVisitor {
+  subject_key: string;
+  visitor_id: string;
+  ban_reason: string | null;
+  ban_until: string | null;
+  banned_at: string;
+  last_ip: string | null;
+  last_user_agent: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  total_views: number;
+}
+
 const GRADES: { value: string; label: string; classes: string }[] = [
   { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
   { value: "Clients", label: "Clients", classes: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
@@ -63,6 +76,11 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const [totalTgBanned, setTotalTgBanned] = useState(0);
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
+
+  const [visitors, setVisitors] = useState<BannedVisitor[]>([]);
+  const [totalVisBanned, setTotalVisBanned] = useState(0);
+  const [loadingVis, setLoadingVis] = useState(true);
+  const [searchVis, setSearchVis] = useState("");
 
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [lookupIpOpen, setLookupIpOpen] = useState(false);
