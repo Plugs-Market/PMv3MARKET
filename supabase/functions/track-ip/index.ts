@@ -105,6 +105,8 @@ Deno.serve(async (req) => {
       );
     }
 
+    const userAgent = req.headers.get("user-agent") || "";
+
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
@@ -119,6 +121,7 @@ Deno.serve(async (req) => {
     const tgChatId = Number(tgUser?.id || body?.telegram_chat_id);
 
     const encryptedIp = await encrypt(ip);
+    const encryptedUa = userAgent ? await encrypt(userAgent) : null;
     const now = new Date().toISOString();
     let trackedSite = false;
     let trackedTg = false;
