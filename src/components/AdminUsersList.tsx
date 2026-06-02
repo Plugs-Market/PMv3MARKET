@@ -423,8 +423,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs</h2>
         <button
           type="button"
+          onClick={() => setHideSensitive((v) => !v)}
+          className={`ml-auto p-1.5 rounded-md border transition-colors ${hideSensitive ? "bg-destructive/10 text-destructive border-destructive/30" : "bg-secondary/40 text-muted-foreground border-border hover:text-foreground"}`}
+          title={hideSensitive ? "Afficher les infos sensibles" : "Masquer les infos sensibles (IP, ID, matériel, solde)"}
+          aria-label="Basculer l'affichage des infos sensibles"
+        >
+          {hideSensitive ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+        <button
+          type="button"
           onClick={() => onNavigate?.("banned")}
-          className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
+          className="text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
           Bannis
         </button>
