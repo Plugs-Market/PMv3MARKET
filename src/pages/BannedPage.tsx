@@ -45,6 +45,7 @@ function scopeLabel(scope?: string | null): string {
 }
 
 const BannedPage = () => {
+  const navigate = useNavigate();
   const [ban, setBan] = useState<StoredBan | null>(null);
 
   useEffect(() => {
@@ -52,7 +53,41 @@ const BannedPage = () => {
       const raw = localStorage.getItem(BAN_KEY);
       if (raw) setBan(JSON.parse(raw));
     } catch {}
-  }, []);
+
+    // Re-verify with server: if no longer banned, clear cache and redirect home
+    (async () => {
+      try {
+        await loadTelegramScript();
+        const token = localStorage.getItem("plugs_market_token");
+        const tg = (window as any)?.Telegram?.WebApp;
+        try { tg?.ready?.(); } catch {}
+        const tgUser = tg?.initDataUnsafe?.user;
+        const tgChatId: number | undefined = tgUser?.id;
+        const initData: string | undefined = tg?.initData || undefined;
+        let visitorId = "";
+        try { visitorId = localStorage.getItem(VISITOR_ID_KEY) || ""; } catch {}
+
+        const { data } = await supabase.functions.invoke("track-ip", {
+          body: {
+            session_token: token || undefined,
+            telegram_chat_id: tgChatId || undefined,
+            telegram_init_data: initData || undefined,
+            telegram_user: tgUser || undefined,
+            visitor_id: visitorId || undefined,
+            path: "/banned",
+          },
+        });
+        if (data && !data.banned) {
+          try { localStorage.removeItem(BAN_KEY); } catch {}
+          navigate("/", { replace: true });
+        } else if (data?.ban) {
+          try { localStorage.setItem(BAN_KEY, JSON.stringify(data.ban)); } catch {}
+          setBan(data.ban);
+        }
+      } catch {}
+    })();
+  }, [navigate]);
+
 
   return (
     <main className="min-h-screen flex items-center justify-center px-6 py-12 bg-background">
