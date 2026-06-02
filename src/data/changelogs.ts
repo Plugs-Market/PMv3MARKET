@@ -30,6 +30,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.83.7",
+    date: "2026-06-02",
+    title: "Bannissement des visiteurs anonymes",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS — VISITEURS BANNIS ━━━━━━━━━━",
+      "✨ Nouvel onglet « Visiteurs » dans la page Utilisateurs Bannis — liste les visiteurs anonymes bannis (ID visiteur, IP, matériel, raison, date, expiration)",
+      "✨ Bouton « Bannir » sur chaque visiteur anonyme dans l'onglet Visiteurs de la page Utilisateurs (avec raison optionnelle)",
+      "✨ Bouton « Débannir » sur chaque visiteur banni",
+      "✨ Nouvelle table `banned_visitors` (RLS RESTRICTIVE deny-all, accès service_role uniquement) — IP et user-agent chiffrés AES-256-GCM",
+      "✨ Edge Function `admin-users` : nouvelles actions `list_banned_visitors`, `ban_visitor`, `unban_visitor`",
+    ],
+    files: {
+      created: ["supabase/migrations/*_create_banned_visitors.sql"],
+      modified: ["src/components/AdminBannedUsers.tsx", "src/components/AdminUsersList.tsx", "supabase/functions/admin-users/index.ts", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.83.6",
     date: "2026-06-02",
     title: "Page Utilisateurs Bannis — Site & Telegram",
