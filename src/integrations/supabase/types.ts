@@ -121,6 +121,7 @@ export type Database = {
           is_verified: boolean
           last_ip: string | null
           last_ip_at: string | null
+          last_user_agent: string | null
           password_hash: string
           seed_hash: string
           telegram_id: number | null
@@ -141,6 +142,7 @@ export type Database = {
           is_verified?: boolean
           last_ip?: string | null
           last_ip_at?: string | null
+          last_user_agent?: string | null
           password_hash: string
           seed_hash: string
           telegram_id?: number | null
@@ -161,6 +163,7 @@ export type Database = {
           is_verified?: boolean
           last_ip?: string | null
           last_ip_at?: string | null
+          last_user_agent?: string | null
           password_hash?: string
           seed_hash?: string
           telegram_id?: number | null
@@ -2154,6 +2157,7 @@ export type Database = {
           last_ip_at: string | null
           last_name: string | null
           last_seen_at: string
+          last_user_agent: string | null
           message_count: number
           photo_fetched_at: string | null
           photo_url: string | null
@@ -2176,6 +2180,7 @@ export type Database = {
           last_ip_at?: string | null
           last_name?: string | null
           last_seen_at?: string
+          last_user_agent?: string | null
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
@@ -2198,6 +2203,7 @@ export type Database = {
           last_ip_at?: string | null
           last_name?: string | null
           last_seen_at?: string
+          last_user_agent?: string | null
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
