@@ -101,6 +101,7 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
+  const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; title?: string } | null>(null);
 
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
