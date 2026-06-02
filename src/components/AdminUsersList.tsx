@@ -489,17 +489,29 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <Globe size={12} className="text-primary shrink-0" />
                       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
                       {u.last_ip ? (
-                        <IpDisplayButton
-                          ip={u.last_ip}
-                          onLookup={setLookupIp}
-                          className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                          title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
-                        >
-                          {u.last_ip}
-                        </IpDisplayButton>
+                        <>
+                          <IpDisplayButton
+                            ip={u.last_ip}
+                            onLookup={setLookupIp}
+                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                            title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
+                          >
+                            {u.last_ip}
+                          </IpDisplayButton>
+                          {siteIpCounts[u.last_ip] > 1 && (
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
+                              title={`${siteIpCounts[u.last_ip]} comptes partagent cette IP`}
+                            >
+                              <Users size={10} />
+                              {siteIpCounts[u.last_ip]}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="font-mono text-muted-foreground">—</span>
                       )}
+
                     </div>
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
