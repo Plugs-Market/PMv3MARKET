@@ -77,6 +77,56 @@ const maskNumber = (n: number) => {
   return s[0] + "•".repeat(s.length - 2) + s[s.length - 1];
 };
 
+const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: string; onLookup: (ip: string) => void; className?: string; title?: string; children: React.ReactNode }) => {
+  const [longPressTriggered, setLongPressTriggered] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const startPress = () => {
+    setLongPressTriggered(false);
+    timerRef.current = window.setTimeout(() => {
+      setLongPressTriggered(true);
+      navigator.clipboard.writeText(ip).then(() => {
+        toast.success("IP copiée dans le presse-papier");
+      }).catch(() => {
+        toast.error("Impossible de copier l'IP");
+      });
+    }, 600);
+  };
+
+  const endPress = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (longPressTriggered) {
+      e.preventDefault();
+      e.stopPropagation();
+      setLongPressTriggered(false);
+      return;
+    }
+    onLookup(ip);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onMouseDown={startPress}
+      onMouseUp={endPress}
+      onMouseLeave={endPress}
+      onTouchStart={startPress}
+      onTouchEnd={endPress}
+      className={className}
+      title={title || "Clic long pour copier — Clic pour infos"}
+    >
+      {children}
+    </button>
+  );
+};
+
 const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
 
