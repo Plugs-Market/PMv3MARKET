@@ -30,6 +30,47 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.84.1",
+    date: "2026-06-02",
+    title: "Purge auto messages bot Telegram, message de bannissement & visiteurs étendus",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🤖 TELEGRAM — SUPPRESSION AUTO DES MESSAGES BOT ━━━━━━━━━━",
+      "🤖 La purge lors d'un bannissement supprime désormais aussi les messages envoyés PAR le bot (messages de bienvenue, invitations, avis de ban) — plus seulement ceux de l'utilisateur",
+      "🤖 Augmentation de la plage de scan à 1500 messages avec lookahead de +100 IDs pour capturer les messages envoyés par le bot après la dernière interaction de l'utilisateur",
+      "🤖 Utilisation systématique des deux tokens (principal et secours) lors de la suppression pour maximiser le nettoyage",
+      "🤖 Archivage automatique de tous les IDs de messages envoyés par le bot dans `telegram_archived_messages` avec mise à jour de `last_message_id` dans `telegram_interactions`",
+      "🤖 Purge immédiate déclenchée si un utilisateur déjà banni tente d'interagir avec le bot via le webhook",
+
+      "━━━━━━━━━━ 📨 TELEGRAM — MESSAGE DE BANNISSEMENT ━━━━━━━━━━",
+      "📨 Après la suppression des messages, le bot envoie automatiquement un message de bannissement à l'utilisateur avec la raison et la durée (permanente ou date d'expiration en heure de Paris)",
+      "📨 Envoi sécurisé avec try/catch — l'échec de l'envoi n'interrompt pas la logique de bannissement",
+
+      "━━━━━━━━━━ 👥 VISITEURS — LISTE ÉTENDUE ━━━━━━━━━━",
+      "👥 L'onglet Visiteurs affiche désormais aussi les membres inscrits et les utilisateurs Telegram (pas uniquement les anonymes)",
+      "👥 Badge 'Membre' (primary), 'Telegram' (#229ED9) ou 'Anonyme' (muted) sur chaque entrée pour distinguer l'origine",
+      "👥 Recherche élargie : filtre aussi par `display_label` (pseudo résolu depuis app_users ou telegram_interactions)",
+      "👥 Bouton 'Bannir' conditionnel — visible uniquement pour les visiteurs anonymes (les membres et Telegram ont leur propre flux de bannissement)",
+      "👥 Agrégation par `subject_key` avec champ `kind` ('anonymous' | 'user' | 'telegram') côté Edge Function",
+
+      "━━━━━━━━━━ 🔓 DÉBANNISSEMENT — RÉCUPÉRATION ACCÈS SITE ━━━━━━━━━━",
+      "🔓 La page BannedPage vérifie périodiquement auprès du serveur si le bannissement est toujours actif",
+      "🔓 Si le bannissement est levé (débannissement admin ou expiration), le cache local est purgé automatiquement et l'utilisateur est redirigé vers l'accueil",
+    ],
+    files: {
+      created: [
+        "src/pages/BannedPage.tsx",
+      ],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+        "supabase/functions/admin-users/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.84.0",
     date: "2026-06-02",
     title: "Refonte page Utilisateurs — Tracking IP, sessions, bannissements & masque infos sensibles",
