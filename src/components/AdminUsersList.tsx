@@ -578,36 +578,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </p>
           </div>
 
-          {/* Ban Modal */}
-          {banningUser && (
-            <Card className="mb-4 bg-card card-neon-border border-destructive/30">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-destructive flex items-center gap-2">
-                    <Ban size={16} /> Bannir {banningUser.first_name || banningUser.username || `Chat ${banningUser.chat_id}`}
-                  </p>
-                  <button onClick={() => setBanningUser(null)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Raison du ban</Label>
-                  <Textarea placeholder="Spam, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Durée</Label>
-                  <Select value={banDuration} onValueChange={setBanDuration}>
-                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {BAN_DURATIONS.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button variant="destructive" size="sm" className="w-full" onClick={handleBan} disabled={actionLoading === banningUser.chat_id}>
-                  {actionLoading === banningUser.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
           {loadingTg ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : filteredTg.length === 0 ? (
