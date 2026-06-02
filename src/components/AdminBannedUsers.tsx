@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { RefreshCw, Users, Search, ArrowLeft, Ban, ShieldCheck, Clock, Globe, Monitor, MessageSquare } from "lucide-react";
+import { RefreshCw, Users, Search, ArrowLeft, Ban, ShieldCheck, Clock, Globe, Monitor, MessageSquare, Eye, Repeat } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
@@ -42,6 +42,19 @@ interface BannedTelegramUser {
   last_user_agent: string | null;
 }
 
+interface BannedVisitor {
+  subject_key: string;
+  visitor_id: string;
+  ban_reason: string | null;
+  ban_until: string | null;
+  banned_at: string;
+  last_ip: string | null;
+  last_user_agent: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  total_views: number;
+}
+
 const GRADES: { value: string; label: string; classes: string }[] = [
   { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
   { value: "Clients", label: "Clients", classes: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
@@ -63,6 +76,11 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const [totalTgBanned, setTotalTgBanned] = useState(0);
   const [loadingTg, setLoadingTg] = useState(true);
   const [searchTg, setSearchTg] = useState("");
+
+  const [visitors, setVisitors] = useState<BannedVisitor[]>([]);
+  const [totalVisBanned, setTotalVisBanned] = useState(0);
+  const [loadingVis, setLoadingVis] = useState(true);
+  const [searchVis, setSearchVis] = useState("");
 
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [lookupIpOpen, setLookupIpOpen] = useState(false);
@@ -123,10 +141,39 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     } catch { toast.error("Erreur de connexion"); }
   };
 
+  const fetchBannedVisitors = async () => {
+    if (!token || user?.grade !== "Admin") { setLoadingVis(false); return; }
+    setLoadingVis(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "list_banned_visitors", session_token: token },
+      });
+      if (error || !data?.success) {
+        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
+        return;
+      }
+      setVisitors(data.visitors || []);
+      setTotalVisBanned(data.totalCount ?? (data.visitors || []).length);
+    } catch { toast.error("Erreur de connexion"); } finally { setLoadingVis(false); }
+  };
+
+  const handleUnbanVisitor = async (visitorId: string) => {
+    if (!confirm(`Débannir le visiteur "${visitorId.slice(0, 8)}…" ?`)) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action: "unban_visitor", session_token: token, target_visitor_id: visitorId },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Visiteur débanni");
+      fetchBannedVisitors();
+    } catch { toast.error("Erreur de connexion"); }
+  };
+
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchBannedSiteUsers();
     fetchBannedTgUsers();
+    fetchBannedVisitors();
   }, [token, user?.grade]);
 
   const filteredSite = siteUsers.filter((u) =>
@@ -140,6 +187,10 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
       (u.last_name || "").toLowerCase().includes(q) ||
       String(u.chat_id).includes(q) ||
       (u.last_ip || "").toLowerCase().includes(q);
+  });
+  const filteredVis = visitors.filter((v) => {
+    const q = searchVis.toLowerCase();
+    return v.visitor_id.toLowerCase().includes(q) || (v.last_ip || "").toLowerCase().includes(q);
   });
 
   const formatDate = (iso: string | null) =>
@@ -161,7 +212,10 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             <Users size={14} /> Site ({totalSiteBanned})
           </TabsTrigger>
           <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
-            <MessageSquare size={14} /> Telegram ({totalTgBanned})
+            <MessageSquare size={14} /> TG ({totalTgBanned})
+          </TabsTrigger>
+          <TabsTrigger value="visitors" className="flex-1 text-xs gap-1.5">
+            <Eye size={14} /> Visiteurs ({totalVisBanned})
           </TabsTrigger>
         </TabsList>
 
@@ -359,6 +413,97 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ===== BANNED VISITORS ===== */}
+        <TabsContent value="visitors">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input type="text" placeholder="Rechercher par ID ou IP..." value={searchVis} onChange={(e) => setSearchVis(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <Button variant="ghost" size="icon" onClick={fetchBannedVisitors} className="shrink-0"><RefreshCw size={18} /></Button>
+          </div>
+
+          <div className="mb-4 p-3 rounded-xl bg-destructive/10 border border-destructive/20">
+            <p className="text-sm text-destructive font-medium">{filteredVis.length} visiteur{filteredVis.length > 1 ? "s" : ""} banni{filteredVis.length > 1 ? "s" : ""}{searchVis && ` trouvé${filteredVis.length > 1 ? "s" : ""}`}</p>
+          </div>
+
+          {loadingVis ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : filteredVis.length === 0 ? (
+            <p className="text-muted-foreground text-center py-12">Aucun visiteur banni</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredVis.map((v) => {
+                const ua = parseUserAgent(v.last_user_agent);
+                return (
+                  <div key={v.visitor_id} className="p-4 rounded-xl bg-card card-neon-border border-destructive/30">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-xs text-foreground truncate" title={v.visitor_id}>
+                          {v.visitor_id.slice(0, 8)}…{v.visitor_id.slice(-4)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                          <Repeat size={10} /> {v.total_views}×
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-destructive/20 text-destructive border-destructive/40">
+                          Banni
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mb-2 p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-xs space-y-1">
+                      {v.ban_reason && <p className="text-foreground"><span className="text-muted-foreground">Raison : </span>{v.ban_reason}</p>}
+                      <p className="text-foreground flex items-center gap-1">
+                        <Clock size={10} className="text-muted-foreground" />
+                        <span className="text-muted-foreground">Banni le : </span>
+                        {formatDate(v.banned_at)}
+                      </p>
+                      <p className="text-foreground flex items-center gap-1">
+                        <ShieldCheck size={10} className="text-muted-foreground" />
+                        <span className="text-muted-foreground">Expire : </span>
+                        {v.ban_until ? formatDate(v.ban_until) : "Permanent"}
+                      </p>
+                    </div>
+
+                    <div className="mb-2 py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Globe size={12} className="text-primary shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                        {v.last_ip ? (
+                          <button type="button" onClick={() => { setLookupIp(v.last_ip!); setLookupIpOpen(true); }}
+                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors">
+                            {v.last_ip}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-muted-foreground">—</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-[18px]">
+                        <Monitor size={11} className="text-muted-foreground shrink-0" />
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                        <span className="text-foreground/80 truncate" title={v.last_user_agent || ""}>
+                          {ua?.label || "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+                      <Button size="sm" variant="outline" className="text-xs gap-1.5 flex-1 text-primary hover:bg-primary/10"
+                        onClick={() => handleUnbanVisitor(v.visitor_id)}>
+                        <ShieldCheck size={14} /> Débannir
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </TabsContent>

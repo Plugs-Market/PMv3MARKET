@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token } = await req.json();
+    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token, target_visitor_id, ban_reason, ban_until } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
@@ -285,6 +285,94 @@ Deno.serve(async (req) => {
         JSON.stringify({ success: true, visitors, totalCount: visitors.length }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    if (action === "list_banned_visitors") {
+      const { data: bans, error } = await supabase
+        .from("banned_visitors")
+        .select("visitor_id, reason, ban_until, banned_at, last_ip_encrypted, last_user_agent_encrypted")
+        .order("banned_at", { ascending: false });
+      if (error) throw error;
+
+      // Fetch most recent session per visitor for first/last seen + view count
+      const visitorIds = (bans || []).map((b: any) => `visitor:${b.visitor_id}`);
+      const sessionsMap = new Map<string, { first_seen_at: string; last_seen_at: string; total_views: number }>();
+      if (visitorIds.length > 0) {
+        const { data: sessions } = await supabase
+          .from("user_session_history")
+          .select("subject_key, first_seen_at, last_seen_at, seen_count")
+          .in("subject_key", visitorIds);
+        for (const s of sessions || []) {
+          const ex = sessionsMap.get(s.subject_key);
+          if (!ex) {
+            sessionsMap.set(s.subject_key, { first_seen_at: s.first_seen_at, last_seen_at: s.last_seen_at, total_views: s.seen_count || 1 });
+          } else {
+            ex.total_views += s.seen_count || 1;
+            if (new Date(s.first_seen_at) < new Date(ex.first_seen_at)) ex.first_seen_at = s.first_seen_at;
+            if (new Date(s.last_seen_at) > new Date(ex.last_seen_at)) ex.last_seen_at = s.last_seen_at;
+          }
+        }
+      }
+
+      const visitors = await Promise.all((bans || []).map(async (b: any) => {
+        let ip: string | null = null;
+        let ua: string | null = null;
+        try { if (b.last_ip_encrypted) ip = await decryptAes(b.last_ip_encrypted); } catch { ip = b.last_ip_encrypted; }
+        try { if (b.last_user_agent_encrypted) ua = await decryptAes(b.last_user_agent_encrypted); } catch { ua = b.last_user_agent_encrypted; }
+        const sess = sessionsMap.get(`visitor:${b.visitor_id}`);
+        return {
+          subject_key: `visitor:${b.visitor_id}`,
+          visitor_id: b.visitor_id,
+          ban_reason: b.reason,
+          ban_until: b.ban_until,
+          banned_at: b.banned_at,
+          last_ip: ip,
+          last_user_agent: ua,
+          first_seen_at: sess?.first_seen_at ?? b.banned_at,
+          last_seen_at: sess?.last_seen_at ?? b.banned_at,
+          total_views: sess?.total_views ?? 0,
+        };
+      }));
+
+      return new Response(
+        JSON.stringify({ success: true, visitors, totalCount: visitors.length }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "ban_visitor") {
+      if (!target_visitor_id || typeof target_visitor_id !== "string") {
+        return new Response(JSON.stringify({ error: "visitor_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      // Fetch latest encrypted IP/UA from sessions
+      const { data: last } = await supabase
+        .from("user_session_history")
+        .select("ip_encrypted, user_agent_encrypted")
+        .eq("subject_key", `visitor:${target_visitor_id}`)
+        .order("last_seen_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { error } = await supabase.from("banned_visitors").upsert({
+        visitor_id: target_visitor_id,
+        reason: typeof ban_reason === "string" ? ban_reason : null,
+        ban_until: ban_until || null,
+        banned_at: new Date().toISOString(),
+        banned_by: admin.id,
+        last_ip_encrypted: last?.ip_encrypted ?? null,
+        last_user_agent_encrypted: last?.user_agent_encrypted ?? null,
+      }, { onConflict: "visitor_id" });
+      if (error) throw error;
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "unban_visitor") {
+      if (!target_visitor_id || typeof target_visitor_id !== "string") {
+        return new Response(JSON.stringify({ error: "visitor_id manquant" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { error } = await supabase.from("banned_visitors").delete().eq("visitor_id", target_visitor_id);
+      if (error) throw error;
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Nouveau : assignation multi-grades
