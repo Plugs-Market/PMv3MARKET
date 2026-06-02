@@ -317,7 +317,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         <h2 className="font-display text-xl font-bold neon-text">Utilisateurs</h2>
         <button
           type="button"
-          onClick={() => (window as any).__adminNavigate?.("banned")}
+          onClick={() => onNavigate?.("banned")}
           className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
           Bannis
