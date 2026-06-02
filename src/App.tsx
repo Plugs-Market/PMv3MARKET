@@ -20,6 +20,7 @@ import FeaturesPage from "./pages/FeaturesPage.tsx";
 import GroupChatPage from "./pages/GroupChatPage.tsx";
 import ChatMembersPage from "./pages/ChatMembersPage.tsx";
 import InfosPage from "./pages/InfosPage.tsx";
+import BannedPage from "./pages/BannedPage.tsx";
 
 
 
@@ -54,6 +55,7 @@ const App = () => (
                 <Route path="/chat/members" element={<ChatMembersPage />} />
 
                 <Route path="/infos" element={<InfosPage />} />
+                <Route path="/banned" element={<BannedPage />} />
                 
                 <Route path="*" element={<NotFound />} />
               </Routes>

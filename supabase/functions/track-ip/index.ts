@@ -128,6 +128,12 @@ Deno.serve(async (req) => {
     const now = new Date().toISOString();
     let trackedSite = false;
     let trackedTg = false;
+    let banInfo: { scope: string; reason: string | null; until: string | null } | null = null;
+
+    function isActiveBan(banUntil: string | null | undefined): boolean {
+      if (!banUntil) return true; // permanent
+      return new Date(banUntil).getTime() > Date.now();
+    }
 
     async function recordSession(opts: { subjectKey: string; userId?: string | null; chatId?: number | null }) {
       try {
@@ -163,6 +169,7 @@ Deno.serve(async (req) => {
     }
 
     // Site user via session token
+    let resolvedUserId: string | null = null;
     if (sessionToken) {
       const tokenHash = await hashTokenSHA256(sessionToken);
       const { data: session } = await supabase
@@ -177,6 +184,16 @@ Deno.serve(async (req) => {
         await supabase.from("app_users").update(patch).eq("id", session.user_id);
         await recordSession({ subjectKey: `user:${session.user_id}`, userId: session.user_id as string });
         trackedSite = true;
+        resolvedUserId = session.user_id as string;
+
+        const { data: appUser } = await supabase
+          .from("app_users")
+          .select("is_banned, ban_reason, ban_until")
+          .eq("id", session.user_id)
+          .maybeSingle();
+        if (appUser?.is_banned && isActiveBan(appUser.ban_until)) {
+          banInfo = { scope: "user", reason: appUser.ban_reason ?? null, until: appUser.ban_until ?? null };
+        }
       }
     }
 
@@ -215,26 +232,53 @@ Deno.serve(async (req) => {
         .from("app_users")
         .update(appPatch)
         .eq("telegram_id", tgChatId)
-        .select("id")
+        .select("id, is_banned, ban_reason, ban_until")
         .maybeSingle();
       if (appTgError) console.error("track linked app user ip error:", appTgError);
 
       await recordSession({ subjectKey: `tg:${tgChatId}`, chatId: tgChatId, userId: linkedUser?.id ?? null });
       if (linkedUser?.id) {
         await recordSession({ subjectKey: `user:${linkedUser.id}`, userId: linkedUser.id as string });
+        if (!banInfo && linkedUser.is_banned && isActiveBan(linkedUser.ban_until)) {
+          banInfo = { scope: "user", reason: linkedUser.ban_reason ?? null, until: linkedUser.ban_until ?? null };
+        }
+      }
+
+      if (!banInfo) {
+        const { data: tgRow } = await supabase
+          .from("telegram_interactions")
+          .select("is_banned, ban_reason, ban_until")
+          .eq("chat_id", tgChatId)
+          .maybeSingle();
+        if (tgRow?.is_banned && isActiveBan(tgRow.ban_until)) {
+          banInfo = { scope: "telegram", reason: tgRow.ban_reason ?? null, until: tgRow.ban_until ?? null };
+        }
       }
     }
 
-    // Anonymous visitor (no site session, no Telegram identity)
-    // Déterministe: même IP + même UA = même visitor_id (déduplication automatique)
+    // Deterministic visitor fingerprint (ip+ua) — always compute for ban check
+    const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
+    const deterministicVisitorId = fingerprint.slice(0, 32);
+
+    // Anonymous visitor history
     if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
-      const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
-      const deterministicVisitorId = fingerprint.slice(0, 32);
       await recordSession({ subjectKey: `visitor:${deterministicVisitorId}` });
     }
 
+    // Visitor ban check (applies to everyone — IP+UA fingerprint ban)
+    if (!banInfo) {
+      const { data: vban } = await supabase
+        .from("banned_visitors")
+        .select("reason, ban_until")
+        .eq("visitor_id", deterministicVisitorId)
+        .maybeSingle();
+      if (vban && isActiveBan(vban.ban_until)) {
+        banInfo = { scope: "visitor", reason: vban.reason ?? null, until: vban.ban_until ?? null };
+      }
+    }
+
     return new Response(
-      JSON.stringify({ success: true, trackedSite, trackedTg }),
+      JSON.stringify({ success: true, trackedSite, trackedTg, banned: !!banInfo, ban: banInfo }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
@@ -245,3 +289,4 @@ Deno.serve(async (req) => {
     );
   }
 });
+

@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { loadTelegramScript } from "@/lib/telegram";
 
 /**
  * Tracks the user's IP on every navigation (real-time).
- * The IP is encrypted server-side (AES-GCM) before being stored.
- * Throttled to avoid spamming the edge function on rapid navigation.
+ * Also enforces ban: if the user/telegram/visitor is banned, redirect to /banned.
  */
 const VISITOR_ID_KEY = "plugs_visitor_id";
+const BAN_KEY = "plugs_market_ban";
 
 function getOrCreateVisitorId(): string {
   try {
@@ -25,8 +25,24 @@ function getOrCreateVisitorId(): string {
 
 const IpTracker = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const lastSentAtRef = useRef<number>(0);
   const inFlightRef = useRef<boolean>(false);
+
+  // Enforce existing ban immediately on mount/navigation (before edge response)
+  useEffect(() => {
+    if (location.pathname === "/banned") return;
+    try {
+      const raw = localStorage.getItem(BAN_KEY);
+      if (!raw) return;
+      const ban = JSON.parse(raw);
+      if (ban?.until && new Date(ban.until).getTime() <= Date.now()) {
+        localStorage.removeItem(BAN_KEY);
+        return;
+      }
+      navigate("/banned", { replace: true });
+    } catch {}
+  }, [location.pathname, navigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +76,19 @@ const IpTracker = () => {
             path: `${location.pathname}${location.search}`,
           },
         })
+        .then(({ data }) => {
+          if (cancelled) return;
+          if (data?.banned && data?.ban) {
+            try {
+              localStorage.setItem(BAN_KEY, JSON.stringify(data.ban));
+            } catch {}
+            if (location.pathname !== "/banned") {
+              navigate("/banned", { replace: true });
+            }
+          } else {
+            try { localStorage.removeItem(BAN_KEY); } catch {}
+          }
+        })
         .catch(() => {})
         .finally(() => {
           inFlightRef.current = false;
@@ -70,9 +99,10 @@ const IpTracker = () => {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, navigate]);
 
   return null;
 };
 
 export default IpTracker;
+
