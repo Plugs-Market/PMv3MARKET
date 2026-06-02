@@ -36,7 +36,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
     setSessions([]);
     (async () => {
       try {
-        const sessionToken = localStorage.getItem("plugs_session_token");
+        const sessionToken = localStorage.getItem("plugs_market_token");
         const { data, error: fnErr } = await supabase.functions.invoke("admin-users", {
           body: {
             action: "list_sessions",
