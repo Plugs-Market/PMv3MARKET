@@ -225,6 +225,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Anonymous visitor (no site session, no Telegram identity)
+    if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0) && visitorId) {
+      await recordSession({ subjectKey: `visitor:${visitorId}` });
+    }
+
     return new Response(
       JSON.stringify({ success: true, trackedSite, trackedTg }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
