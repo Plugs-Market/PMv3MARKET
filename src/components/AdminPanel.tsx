@@ -40,7 +40,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
