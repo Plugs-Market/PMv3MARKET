@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_visitors") {
-      // Anonymous visitors: subject_key LIKE 'visitor:%' and no linked user/telegram id
+      // Tous les visiteurs (anonymes + inscrits + telegram) — agrégés par subject_key
       const PAGE_SIZE = 1000;
       let rows: any[] = [];
       let from = 0;
@@ -227,9 +227,6 @@ Deno.serve(async (req) => {
         const { data: page, error } = await supabase
           .from("user_session_history")
           .select("id, subject_key, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id")
-          .like("subject_key", "visitor:%")
-          .is("user_id", null)
-          .is("telegram_chat_id", null)
           .order("last_seen_at", { ascending: false })
           .range(from, from + PAGE_SIZE - 1);
         if (error) throw error;
@@ -244,9 +241,14 @@ Deno.serve(async (req) => {
       for (const r of rows) {
         const existing = map.get(r.subject_key);
         if (!existing) {
+          const sk = String(r.subject_key);
+          const kind = sk.startsWith("user:") ? "user" : sk.startsWith("tg:") ? "telegram" : "anonymous";
           map.set(r.subject_key, {
             subject_key: r.subject_key,
-            visitor_id: String(r.subject_key).replace(/^visitor:/, ""),
+            kind,
+            visitor_id: sk.replace(/^(visitor:|user:|tg:)/, ""),
+            user_id: r.user_id ?? null,
+            telegram_chat_id: r.telegram_chat_id ?? null,
             last_seen_at: r.last_seen_at,
             first_seen_at: r.first_seen_at,
             total_sessions: 1,
@@ -258,18 +260,50 @@ Deno.serve(async (req) => {
           existing.total_sessions += 1;
           existing.total_views += r.seen_count || 1;
           if (new Date(r.first_seen_at) < new Date(existing.first_seen_at)) existing.first_seen_at = r.first_seen_at;
-          // rows are ordered by last_seen_at DESC so the first one already has the most recent IP/UA
+          if (!existing.user_id && r.user_id) existing.user_id = r.user_id;
+          if (!existing.telegram_chat_id && r.telegram_chat_id) existing.telegram_chat_id = r.telegram_chat_id;
         }
       }
 
-      const visitors = await Promise.all(Array.from(map.values()).map(async (v) => {
+      const entries = Array.from(map.values());
+
+      // Batch-load display labels
+      const userIds = Array.from(new Set(entries.filter((e) => e.kind === "user" && e.user_id).map((e) => e.user_id)));
+      const chatIds = Array.from(new Set(entries.filter((e) => e.kind === "telegram" && e.telegram_chat_id).map((e) => Number(e.telegram_chat_id))));
+      const userLabels = new Map<string, string>();
+      const tgLabels = new Map<number, string>();
+      if (userIds.length > 0) {
+        const { data: us } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        (us || []).forEach((u: any) => userLabels.set(u.id, u.username || ""));
+      }
+      if (chatIds.length > 0) {
+        const { data: tgs } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, username, first_name")
+          .in("chat_id", chatIds);
+        for (const t of tgs || []) {
+          let label = "";
+          try { if (t.username) label = await decryptAes(t.username); } catch {}
+          if (!label) { try { if (t.first_name) label = await decryptAes(t.first_name); } catch {} }
+          tgLabels.set(Number(t.chat_id), label);
+        }
+      }
+
+      const visitors = await Promise.all(entries.map(async (v) => {
         let ip: string | null = null;
         let ua: string | null = null;
         try { if (v.last_ip_encrypted) ip = await decryptAes(v.last_ip_encrypted); } catch { ip = v.last_ip_encrypted; }
         try { if (v.last_user_agent_encrypted) ua = await decryptAes(v.last_user_agent_encrypted); } catch { ua = v.last_user_agent_encrypted; }
+        let display_label = "";
+        if (v.kind === "user") display_label = userLabels.get(v.user_id) || "";
+        else if (v.kind === "telegram") display_label = tgLabels.get(Number(v.telegram_chat_id)) || "";
         return {
           subject_key: v.subject_key,
+          kind: v.kind,
           visitor_id: v.visitor_id,
+          user_id: v.user_id,
+          telegram_chat_id: v.telegram_chat_id,
+          display_label,
           last_seen_at: v.last_seen_at,
           first_seen_at: v.first_seen_at,
           total_sessions: v.total_sessions,
@@ -286,6 +320,7 @@ Deno.serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
 
     if (action === "list_banned_visitors") {
       const { data: bans, error } = await supabase

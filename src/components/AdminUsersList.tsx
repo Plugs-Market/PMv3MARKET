@@ -165,7 +165,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   // Visiteurs anonymes
   interface VisitorRow {
     subject_key: string;
+    kind?: "anonymous" | "user" | "telegram";
     visitor_id: string;
+    user_id?: string | null;
+    telegram_chat_id?: number | null;
+    display_label?: string;
     last_seen_at: string;
     first_seen_at: string;
     total_sessions: number;
@@ -177,6 +181,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     ban_until?: string | null;
     banned_at?: string | null;
   }
+
   const [visitors, setVisitors] = useState<VisitorRow[]>([]);
   const [totalVisitors, setTotalVisitors] = useState(0);
   const [loadingVisitors, setLoadingVisitors] = useState(true);
@@ -416,8 +421,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const filteredVisitors = visitors.filter((v) => {
     const q = searchVisitors.toLowerCase();
     if (!q) return true;
-    return (v.last_ip || "").toLowerCase().includes(q) || v.visitor_id.toLowerCase().includes(q);
+    return (
+      (v.last_ip || "").toLowerCase().includes(q) ||
+      v.visitor_id.toLowerCase().includes(q) ||
+      (v.display_label || "").toLowerCase().includes(q)
+    );
   });
+
 
   const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
     if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
@@ -822,16 +832,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
 
           <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
             <p className="text-sm text-primary font-medium">
-              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""} anonyme{filteredVisitors.length > 1 ? "s" : ""}
+              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""}
               {searchVisitors && ` trouvé${filteredVisitors.length > 1 ? "s" : ""}`}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Sessions de visiteurs qui ne sont ni inscrits sur le site, ni liés à un compte Telegram.</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Toutes les sessions IP : visiteurs anonymes, membres inscrits et utilisateurs Telegram.</p>
           </div>
 
           {loadingVisitors ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : filteredVisitors.length === 0 ? (
-            <p className="text-muted-foreground text-center py-12">Aucun visiteur anonyme</p>
+            <p className="text-muted-foreground text-center py-12">Aucun visiteur</p>
+
           ) : (
             <div className="space-y-3">
               {filteredVisitors.map((v) => {
@@ -840,8 +851,22 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   <div key={v.subject_key} className="p-4 rounded-xl bg-card card-neon-border space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-mono text-xs text-foreground truncate" title={v.visitor_id}>
-                          {v.visitor_id.slice(0, 8)}…{v.visitor_id.slice(-4)}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {v.kind === "user" && (
+                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[9px] font-bold uppercase tracking-wider">Membre</span>
+                          )}
+                          {v.kind === "telegram" && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#229ED9]/15 text-[#229ED9] text-[9px] font-bold uppercase tracking-wider">Telegram</span>
+                          )}
+                          {(!v.kind || v.kind === "anonymous") && (
+                            <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[9px] font-bold uppercase tracking-wider">Anonyme</span>
+                          )}
+                          {v.display_label && (
+                            <span className="text-xs text-foreground font-semibold truncate">{v.display_label}</span>
+                          )}
+                        </div>
+                        <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5" title={v.visitor_id}>
+                          {v.kind === "telegram" ? `chat ${v.visitor_id}` : `${v.visitor_id.slice(0, 8)}…${v.visitor_id.slice(-4)}`}
                         </p>
                         <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
                       </div>
@@ -851,6 +876,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </span>
                       </div>
                     </div>
+
 
                     <div className="py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
                       <div className="flex items-center gap-2">
@@ -881,29 +907,32 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="mt-2 ml-[18px] flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: `Visiteur ${v.visitor_id.slice(0, 8)}` })}
+                          onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: v.display_label || `Visiteur ${v.visitor_id.slice(0, 8)}` })}
                           className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
                         >
                           <Clock size={10} /> Sessions
                         </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const reason = prompt(`Bannir le visiteur ${v.visitor_id.slice(0, 8)}… ?\nRaison (optionnelle) :`, "");
-                            if (reason === null) return;
-                            try {
-                              const { data, error } = await supabase.functions.invoke("admin-users", {
-                                body: { action: "ban_visitor", session_token: token, target_visitor_id: v.visitor_id, ban_reason: reason || null },
-                              });
-                              if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-                              toast.success("Visiteur banni");
-                              fetchVisitors();
-                            } catch { toast.error("Erreur de connexion"); }
-                          }}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-destructive/10 hover:bg-destructive/20 text-destructive text-[10px] font-semibold uppercase tracking-wider transition-colors"
-                        >
-                          <Ban size={10} /> Bannir
-                        </button>
+                        {(!v.kind || v.kind === "anonymous") && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = prompt(`Bannir le visiteur ${v.visitor_id.slice(0, 8)}… ?\nRaison (optionnelle) :`, "");
+                              if (reason === null) return;
+                              try {
+                                const { data, error } = await supabase.functions.invoke("admin-users", {
+                                  body: { action: "ban_visitor", session_token: token, target_visitor_id: v.visitor_id, ban_reason: reason || null },
+                                });
+                                if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+                                toast.success("Visiteur banni");
+                                fetchVisitors();
+                              } catch { toast.error("Erreur de connexion"); }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-destructive/10 hover:bg-destructive/20 text-destructive text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                          >
+                            <Ban size={10} /> Bannir
+                          </button>
+                        )}
+
                       </div>
                     </div>
                   </div>
