@@ -109,7 +109,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                         onClick={() => s.ip && onIpClick?.(s.ip)}
                         className="font-mono text-sm text-foreground hover:text-primary hover:underline transition-colors break-all text-left"
                       >
-                        {s.ip}
+                        {hideSensitive ? maskIp(s.ip) : s.ip}
                       </button>
                     ) : (
                       <span className="font-mono text-sm text-muted-foreground">—</span>
@@ -117,8 +117,8 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                   </div>
                   <div className="flex items-center gap-2 pl-[20px]">
                     <Monitor size={11} className="text-muted-foreground shrink-0" />
-                    <span className="text-xs text-foreground/80 truncate" title={s.user_agent || ""}>
-                      {ua?.label || s.user_agent || "—"}
+                    <span className="text-xs text-foreground/80 truncate" title={hideSensitive ? "" : (s.user_agent || "")}>
+                      {hideSensitive ? "••••" : (ua?.label || s.user_agent || "—")}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
