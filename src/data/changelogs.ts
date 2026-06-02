@@ -33,7 +33,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.84.0",
     date: "2026-06-02",
     title: "Refonte page Utilisateurs — Tracking IP, sessions, bannissements & masque infos sensibles",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔒 SÉCURITÉ — TRACKING IP & CHIFFREMENT ━━━━━━━━━━",
       "🔒 Tracking IP en temps réel — nouveau composant `IpTracker` qui capture l'adresse IP (IPv4/IPv6) à chaque changement de page avec un throttle de 15 secondes (monté globalement dans `App.tsx`)",
@@ -42,7 +42,7 @@ export const changelogs: ChangelogEntry[] = [
       "🔒 Nouvelle table `user_session_history` — IPs et User-Agents stockés chiffrés AES-256-GCM (colonnes `ip_encrypted`, `user_agent_encrypted`) + hashs SHA-256 (`ip_hash`, `ua_hash`) pour dédupliquer les sessions sans exposer la valeur",
       "🔒 Nouvelle table `banned_visitors` — IP et user-agent chiffrés AES-256-GCM",
       "🔒 RLS RESTRICTIVE deny-all sur `user_session_history` et `banned_visitors` — accès uniquement via Edge Function `admin-users` avec vérification du grade Admin (service_role uniquement)",
-      "🔒 Décryptage côté serveur (Edge Function) — le client ne reçoit jamais que les valeurs déjà déchiffrées",
+      "🔒 Décryptage côté serveur (Edge Function) — le client ne reçoit que les valeurs déjà déchiffrées",
       "🔒 Tracking étendu aux visiteurs anonymes via un `visitor_id` UUID local stocké en localStorage — aucune donnée personnelle exposée, identifiant purement technique",
 
       "━━━━━━━━━━ 🤖 TELEGRAM — MINI APP & BOTS ━━━━━━━━━━",
@@ -81,11 +81,6 @@ export const changelogs: ChangelogEntry[] = [
       "🛠️ Edge Function `admin-users` : nouvelles actions `list_sessions`, `list_visitors`, `list_banned_users`, `list_banned_visitors`, `unban_user`, `ban_visitor`, `unban_visitor`",
       "🛠️ Edge Function `admin-telegram` : nouvelle action `list_banned_telegram_users`",
       "🛠️ Correction décryptage AES-256-GCM dans `admin-users` — fermeture manquante de la fonction `decryptAes` qui empêchait l'affichage des IPs en clair",
-
-      "━━━━━━━━━━ ⚠️ REMIX — CONFIG REQUISE ━━━━━━━━━━",
-      "⚠️ Secret `AES_ENCRYPTION_KEY` (32 octets base64) requis côté Edge Functions — sans ce secret, le tracking IP et le décryptage admin ne fonctionnent pas",
-      "⚠️ Appliquer les migrations SQL pour créer `user_session_history` et `banned_visitors` avec leurs RLS RESTRICTIVE et GRANTs (service_role uniquement)",
-      "⚠️ Vérifier que `IpTracker` est bien monté dans `App.tsx` au niveau racine pour activer le tracking global",
     ],
     files: {
       created: [
