@@ -851,8 +851,22 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   <div key={v.subject_key} className="p-4 rounded-xl bg-card card-neon-border space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-mono text-xs text-foreground truncate" title={v.visitor_id}>
-                          {v.visitor_id.slice(0, 8)}…{v.visitor_id.slice(-4)}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {v.kind === "user" && (
+                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[9px] font-bold uppercase tracking-wider">Membre</span>
+                          )}
+                          {v.kind === "telegram" && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#229ED9]/15 text-[#229ED9] text-[9px] font-bold uppercase tracking-wider">Telegram</span>
+                          )}
+                          {(!v.kind || v.kind === "anonymous") && (
+                            <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[9px] font-bold uppercase tracking-wider">Anonyme</span>
+                          )}
+                          {v.display_label && (
+                            <span className="text-xs text-foreground font-semibold truncate">{v.display_label}</span>
+                          )}
+                        </div>
+                        <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5" title={v.visitor_id}>
+                          {v.kind === "telegram" ? `chat ${v.visitor_id}` : `${v.visitor_id.slice(0, 8)}…${v.visitor_id.slice(-4)}`}
                         </p>
                         <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
                       </div>
@@ -862,6 +876,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </span>
                       </div>
                     </div>
+
 
                     <div className="py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
                       <div className="flex items-center gap-2">
