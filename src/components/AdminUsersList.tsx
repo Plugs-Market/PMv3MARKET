@@ -254,7 +254,10 @@ const AdminUsersList = ({ onBack }: { onBack?: () => void }) => {
     fetchTgUsers();
   }, [token, user?.grade]);
 
-  const filteredSite = users.filter((u) => u.username.toLowerCase().includes(searchSite.toLowerCase()));
+  const filteredSite = users.filter((u) =>
+    u.username.toLowerCase().includes(searchSite.toLowerCase()) ||
+    (u.last_ip || "").toLowerCase().includes(searchSite.toLowerCase())
+  );
   const filteredTg = tgUsers.filter((u) => {
     const q = searchTg.toLowerCase();
     return (u.username || "").toLowerCase().includes(q) || (u.first_name || "").toLowerCase().includes(q) || (u.last_name || "").toLowerCase().includes(q) || String(u.chat_id).includes(q);
