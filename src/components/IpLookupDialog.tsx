@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Globe, MapPin, Building2, Clock, Loader2, AlertTriangle, Flag, Network, Shield } from "lucide-react";
 
@@ -37,7 +38,9 @@ export default function IpLookupDialog({ ip, open, onOpenChange }: Props) {
     setLoading(true);
     setError(null);
     setData(null);
-    fetch(`https://ipwho.is/${encodeURIComponent(ip)}`)
+    fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/ip-lookup?ip=${encodeURIComponent(ip)}`, {
+      headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
+    })
       .then((r) => r.json())
       .then((j: LookupData) => {
         if (cancelled) return;
