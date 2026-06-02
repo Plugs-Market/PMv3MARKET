@@ -105,6 +105,77 @@ async function tgFetch(tgBase: string, method: string, body: any): Promise<any> 
   }
 }
 
+async function rememberBotSentMessage(chatId: number, responseBody: string, label: string): Promise<void> {
+  try {
+    const data = JSON.parse(responseBody);
+    const messageId = Number(data?.result?.message_id || 0);
+    if (!data?.ok || !messageId) return;
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    const encryptedPayload = await encrypt(JSON.stringify({
+      bot_sent: true,
+      label,
+      sender_name: "Bot",
+    }));
+
+    await supabase.from("telegram_archived_messages").upsert({
+      chat_id: chatId,
+      telegram_message_id: messageId,
+      message_type: `bot_${label}`,
+      encrypted_payload: encryptedPayload,
+      encrypted_media_path: null,
+      original_date: new Date().toISOString(),
+    }, { onConflict: "chat_id,telegram_message_id" });
+
+    await supabase
+      .from("telegram_interactions")
+      .update({ last_message_id: messageId, last_seen_at: new Date().toISOString() })
+      .eq("chat_id", chatId);
+  } catch (e) {
+    console.error("rememberBotSentMessage failed:", e);
+  }
+}
+
+async function purgeTelegramPrivateMessages(tgBase: string, chatId: number, latestMessageId: number, exactMessageIds: number[] = []): Promise<number> {
+  const ids = new Set<number>();
+  for (const mid of exactMessageIds) {
+    if (Number.isFinite(mid) && mid > 0) ids.add(mid);
+  }
+
+  const max = Number(latestMessageId || 0);
+  if (max > 0) {
+    const MAX_RANGE = 1500;
+    const start = Math.max(1, max - MAX_RANGE + 1);
+    for (let mid = start; mid <= max; mid++) ids.add(mid);
+  }
+
+  let deleted = 0;
+  const range = [...ids].sort((a, b) => a - b);
+  const CONCURRENCY = 10;
+  for (let i = 0; i < range.length; i += CONCURRENCY) {
+    const batch = range.slice(i, i + CONCURRENCY);
+    const results = await Promise.all(batch.map(async (mid) => {
+      try {
+        const res = await fetch(`${tgBase}/deleteMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, message_id: mid }),
+        });
+        const data = await res.json().catch(() => null);
+        return data?.ok === true;
+      } catch {
+        return false;
+      }
+    }));
+    deleted += results.filter(Boolean).length;
+  }
+  return deleted;
+}
+
 async function loadReviewableProducts(supabase: any): Promise<Array<{ id: string; name: string }>> {
   const { data } = await supabase
     .from("products")
@@ -831,11 +902,12 @@ Deno.serve(async (req) => {
                   inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
                 };
               }
-              await fetch(`${tgB}/sendMessage`, {
+              const successRes = await fetch(`${tgB}/sendMessage`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(successBody),
               });
+              await rememberBotSentMessage(cbChatId, await successRes.text(), "subscription_success");
             }
 
             // Send welcome (respect per-bot welcome toggle) - skip entirely if disabled
@@ -1081,18 +1153,19 @@ Deno.serve(async (req) => {
           last_name: encLastName,
           language_code: encLangCode,
           last_seen_at: new Date().toISOString(),
-          message_count: existing.message_count + 1,
+          message_count: Number(existing.message_count || 0) + 1,
           bot_source: botSource,
           last_message_id: message.message_id ?? null,
         };
         if (botSource === "backup") update.used_backup_bot = true;
         else update.used_main_bot = true;
-        await supabase
+        const { error: updErr } = await supabase
           .from("telegram_interactions")
           .update(update)
           .eq("chat_id", chatId);
+        if (updErr) console.error("Track interaction update error:", updErr);
       } else {
-        await supabase
+        const { error: insErr } = await supabase
           .from("telegram_interactions")
           .insert({
             chat_id: chatId,
@@ -1105,6 +1178,7 @@ Deno.serve(async (req) => {
             used_backup_bot: botSource === "backup",
             last_message_id: message.message_id ?? null,
           });
+        if (insErr) console.error("Track interaction insert error:", insErr);
       }
     } catch (e) {
       console.error("Track interaction error:", e);
@@ -1126,6 +1200,25 @@ Deno.serve(async (req) => {
           .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
           .eq("chat_id", chatId);
       } else {
+        try {
+          const { data: archivedRows } = await supabase
+            .from("telegram_archived_messages")
+            .select("id, telegram_message_id, encrypted_media_path")
+            .eq("chat_id", chatId)
+            .order("telegram_message_id", { ascending: true });
+          const exactIds = (archivedRows || []).map((r: any) => Number(r.telegram_message_id)).filter((n: number) => n > 0);
+          const latest = Math.max(Number(message.message_id || 0), ...exactIds, 0);
+          const purged = await purgeTelegramPrivateMessages(tgBase, chatId, latest, exactIds);
+          const mediaPaths = (archivedRows || [])
+            .map((r: any) => r.encrypted_media_path)
+            .filter((p: string | null): p is string => !!p);
+          if (mediaPaths.length > 0) await supabase.storage.from("telegram-archives").remove(mediaPaths);
+          await supabase.from("telegram_archived_messages").delete().eq("chat_id", chatId);
+          console.log(`[ban] purged ${purged} Telegram message(s) for chat ${chatId}`);
+        } catch (e) {
+          console.error("[ban] private message purge failed:", e);
+        }
+
         // Still banned - send ban message
         let banMsg = "🚫 <b>Vous êtes banni de ce bot.</b>";
         if (interaction.ban_reason) {
@@ -1140,11 +1233,12 @@ Deno.serve(async (req) => {
         } else {
           banMsg += "\n<b>Durée :</b> Permanent";
         }
-        await fetch(`${tgBase}/sendMessage`, {
+        const banRes = await fetch(`${tgBase}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: chatId, text: banMsg, parse_mode: "HTML" }),
         });
+        await rememberBotSentMessage(chatId, await banRes.text(), "ban_notice");
         return new Response("OK", { status: 200 });
       }
     }
@@ -1575,7 +1669,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
               reply_markup: { inline_keyboard: keyboard },
             }),
           });
-      console.log("[subscription] sendMessage invite:", inviteRes.status, await inviteRes.text());
+      const inviteTextResult = await inviteRes.text();
+      console.log("[subscription] sendMessage invite:", inviteRes.status, inviteTextResult);
+      await rememberBotSentMessage(chatId, inviteTextResult, "subscription_invite");
       return;
     }
     // user passes -> persist validations silently (no confirmation message)
@@ -1623,11 +1719,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
               inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
             };
           }
-          await fetch(`${tgBase}/sendMessage`, {
+          const redirectRes = await fetch(`${tgBase}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           });
+          await rememberBotSentMessage(chatId, await redirectRes.text(), "backup_redirect");
         }
       } catch (e) {
         console.error("backup redirect message error:", e);
@@ -1677,7 +1774,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    console.log("sendPhoto welcome:", res.status, await res.text());
+    const resText = await res.text();
+    console.log("sendPhoto welcome:", res.status, resText);
+    await rememberBotSentMessage(chatId, resText, "welcome_photo");
   } else {
     const body: any = {
       chat_id: chatId,
@@ -1690,6 +1789,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    console.log("sendMessage welcome:", res.status, await res.text());
+    const resText = await res.text();
+    console.log("sendMessage welcome:", res.status, resText);
+    await rememberBotSentMessage(chatId, resText, "welcome_message");
   }
 }
