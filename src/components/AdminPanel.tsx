@@ -58,6 +58,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "aiassistant" && <AdminAIAssistant onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
 
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
