@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Ban, Clock } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { loadTelegramScript } from "@/lib/telegram";
 
 const BAN_KEY = "plugs_market_ban";
+const VISITOR_ID_KEY = "plugs_visitor_id";
 
 type StoredBan = {
   scope?: string | null;
