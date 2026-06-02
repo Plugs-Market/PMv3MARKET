@@ -969,7 +969,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         targetChatId={sessionsTarget?.chatId ?? null}
         targetSubjectKey={sessionsTarget?.subjectKey ?? null}
         title={sessionsTarget?.title}
-        onIpClick={(ip) => setLookupIp(ip)}
+        onIpClick={handleLookupIp}
+        hideSensitive={hideSensitive}
       />
     </div>
   );
