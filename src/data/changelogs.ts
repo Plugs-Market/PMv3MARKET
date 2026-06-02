@@ -30,6 +30,48 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.84.0",
+    date: "2026-06-02",
+    title: "Matériel utilisateur, historique des sessions & onglet Visiteurs anonymes",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS — PANEL UTILISATEURS ━━━━━━━━━━",
+      "✨ Affichage du matériel utilisé (appareil · navigateur · OS) sous l'adresse IP de chaque utilisateur (onglets Site et Telegram) — parser User-Agent maison `parseUserAgent`",
+      "✨ Bouton « VOIR TOUTES LES SESSIONS » sur chaque utilisateur : popup listant toutes les IPs et matériels utilisés, dates de 1ʳᵉ/dernière connexion et compteur de visites par session",
+      "✨ Nouvel onglet « Visiteurs » dans le panel Utilisateurs — liste tous les visiteurs anonymes qui naviguent sur l'app sans être inscrits sur le site ni liés à un compte Telegram (ID visiteur persistant en localStorage)",
+      "✨ Tri par défaut des utilisateurs Site du plus récemment actif au plus ancien (basé sur `last_ip_at`) — alignement avec le comportement de l'onglet Telegram",
+      "✨ Recherche élargie : la barre des onglets Site, Telegram et Visiteurs filtre désormais aussi par adresse IP (en plus du nom / ID / username)",
+
+      "━━━━━━━━━━ 🔒 SÉCURITÉ & CHIFFREMENT ━━━━━━━━━━",
+      "🔒 Nouvelle table `user_session_history` — toutes les IPs et User-Agents sont stockés chiffrés AES-256-GCM (colonnes `ip_encrypted`, `user_agent_encrypted`)",
+      "🔒 Hashs SHA-256 (`ip_hash`, `ua_hash`) pour dédupliquer les sessions sans jamais exposer la valeur en clair",
+      "🔒 RLS RESTRICTIVE deny-all sur `user_session_history` — accès uniquement via Edge Function `admin-users` avec vérification du grade Admin",
+      "🔒 Décryptage côté serveur (Edge Function) — le client ne reçoit jamais que les valeurs déjà déchiffrées",
+      "🔒 Tracking étendu aux visiteurs anonymes via un `visitor_id` UUID local : aucune donnée personnelle exposée, identifiant purement technique",
+
+      "━━━━━━━━━━ 🛠️ AMÉLIORATIONS ━━━━━━━━━━",
+      "🛠️ Edge Function `track-ip` : enregistre désormais l'historique de session (upsert avec compteur `seen_count`) à chaque navigation pour les visiteurs anonymes, les comptes Site et les utilisateurs Telegram (et leurs comptes Site liés)",
+      "🛠️ Edge Function `admin-users` : nouvelles actions `list_sessions` (historique d'un utilisateur/visiteur) et `list_visitors` (agrégation par `subject_key` des visiteurs anonymes)",
+      "🛠️ Composant `UserSessionsDialog` : popup réutilisable pour Site / Telegram / Visiteurs anonymes, IP cliquable pour ouvrir l'outil de lookup géographique",
+    ],
+    files: {
+      created: [
+        "src/lib/userAgent.ts",
+        "src/components/UserSessionsDialog.tsx",
+        "supabase/migrations/20260602172426_5f06f0ea-9d0b-47e5-9df4-081cfcd5abf2.sql",
+        "supabase/migrations/20260602175530_ebdb96eb-4fb2-4953-ae44-8be978f6cf0a.sql",
+      ],
+      modified: [
+        "src/components/IpTracker.tsx",
+        "src/components/AdminUsersList.tsx",
+        "supabase/functions/track-ip/index.ts",
+        "supabase/functions/admin-users/index.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.83.4",
     date: "2026-06-02",
     title: "Tracking IP en temps réel + chiffrement AES & correctif décryptage",
