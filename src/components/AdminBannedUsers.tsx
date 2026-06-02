@@ -364,7 +364,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
         </TabsContent>
       </Tabs>
 
-      <IpLookupDialog ip={lookupIpOpen ? (filteredSite.find(u => u.last_ip)?.last_ip || filteredTg.find(u => u.last_ip)?.last_ip || "") : null} open={lookupIpOpen} onOpenChange={setLookupIpOpen} />
+      <IpLookupDialog ip={lookupIp} open={lookupIpOpen} onOpenChange={(v) => { setLookupIpOpen(v); if (!v) setLookupIp(null); }} />
     </div>
   );
 };
