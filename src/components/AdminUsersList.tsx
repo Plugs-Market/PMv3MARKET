@@ -178,6 +178,21 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingVisitors, setLoadingVisitors] = useState(true);
   const [searchVisitors, setSearchVisitors] = useState("");
 
+  // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
+  const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
+    try { return localStorage.getItem("admin_hide_sensitive") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("admin_hide_sensitive", hideSensitive ? "1" : "0"); } catch {}
+  }, [hideSensitive]);
+  const handleLookupIp = (ip: string) => {
+    if (hideSensitive) {
+      toast.info("Infos sensibles masquées — désactivez le masque pour ouvrir le lookup IP");
+      return;
+    }
+    setLookupIp(ip);
+  };
+
   const handleRefreshReachability = async () => {
     if (refreshingReach) return;
     const confirmed = window.confirm(
