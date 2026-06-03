@@ -22,6 +22,8 @@ import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminAIAssistant from "@/components/AdminAIAssistant";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
+import AdminMedia from "@/components/AdminMedia";
+
 
 
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
@@ -59,6 +61,8 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "aiassistant" && <AdminAIAssistant onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
+      {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
+
 
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />

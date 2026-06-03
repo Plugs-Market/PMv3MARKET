@@ -1,4 +1,4 @@
-import { Shield, MessageSquare } from "lucide-react";
+import { Shield, MessageSquare, FolderOpen } from "lucide-react";
 import { Users, Store, Globe, Wrench } from "lucide-react";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -42,6 +42,13 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
       description: "Gérer le tchat communautaire",
       icon: MessageSquare,
       onClick: () => onNavigate?.("chat"),
+    },
+    {
+      id: "medias",
+      label: "Médias",
+      description: "Photos & vidéos du cloud",
+      icon: FolderOpen,
+      onClick: () => onNavigate?.("medias"),
     },
   ];
 
