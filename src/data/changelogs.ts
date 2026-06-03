@@ -30,6 +30,39 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.85.1",
+    date: "2026-06-03",
+    title: "Tchat groupe — membres persistants, compteur en ligne & icônes thématiques",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 💬 TCHAT GROUPE — MEMBRES PERSISTANTS ━━━━━━━━━━",
+      "💬 La liste des membres du tchat conserve désormais chaque utilisateur ayant envoyé un message, même si ses messages ont été supprimés par la suite",
+      "💬 Filtrage côté Edge Function : un utilisateur est conservé dans la liste s'il a au moins un message (y compris supprimé) ou une présence active dans les sessions récentes",
+      "💬 Nouvelle table `chat_user_presence` et logique d'agrégation dans `group-chat` pour tracker l'activité des participants indépendamment des messages affichés",
+
+      "━━━━━━━━━━ 🟢 HEADER — COMPTEUR EN LIGNE (3H) ━━━━━━━━━━",
+      "🟢 Le header du tchat affiche désormais le nombre total de membres ainsi que le nombre d'utilisateurs en ligne sur les 3 dernières heures",
+      "🟢 Format d'affichage : '3 membres — 2 en ligne' avec comparaison entre la liste des membres du tchat et les sessions utilisateurs récentes (Edge Function `get_chat_stats`)",
+      "🟢 Le compteur 'en ligne' reflète les utilisateurs du tchat présents sur le site au cours des 3 dernières heures via `user_session_history`",
+
+      "━━━━━━━━━━ 🎨 HEADER — ICÔNES THÉMATIQUES ━━━━━━━━━━",
+      "🎨 Remplacement des emojis textuels (👥, 🟢) par des icônes Lucide thématiques dans les headers du tchat groupe et de la page membres",
+      "🎨 Icône `Users` pour le compteur de membres et icône `Circle` remplie pour l'indicateur en ligne — couleur primaire du thème (cyan/violet néon)",
+      "🎨 Uniformisation du style sur les deux pages : `GroupChatPage` et `ChatMembersPage`",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260603190632_be7f4b55-0aa3-46c2-866f-9a3b75fc5c99.sql",
+      ],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/pages/ChatMembersPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.85.0",
     date: "2026-06-03",
     title: "Fix tchat — messages persistants, CORS universel & état déconnecté",
