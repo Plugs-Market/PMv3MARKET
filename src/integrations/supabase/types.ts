@@ -445,6 +445,36 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_members: {
+        Row: {
+          app_user_id: string | null
+          encrypted_username: string
+          first_message_at: string
+          last_message_at: string
+          message_count: number
+          subject_key: string
+          telegram_chat_id: number | null
+        }
+        Insert: {
+          app_user_id?: string | null
+          encrypted_username: string
+          first_message_at?: string
+          last_message_at?: string
+          message_count?: number
+          subject_key: string
+          telegram_chat_id?: number | null
+        }
+        Update: {
+          app_user_id?: string | null
+          encrypted_username?: string
+          first_message_at?: string
+          last_message_at?: string
+          message_count?: number
+          subject_key?: string
+          telegram_chat_id?: number | null
+        }
+        Relationships: []
+      }
       coupon_uses: {
         Row: {
           coupon_id: string
