@@ -1103,6 +1103,7 @@ Deno.serve(async (req) => {
       }).select().single();
 
       if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
+      recordChatMember(supabase, author, encUsername);
       return json({
         success: true,
         message: {
