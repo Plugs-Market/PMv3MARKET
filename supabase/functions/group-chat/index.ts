@@ -346,6 +346,52 @@ function authorClientId(author: Author): string {
   return author.kind === "app" ? author.user.id : `tg:${author.tg.id}`;
 }
 
+/**
+ * Enregistre / met à jour un membre du tchat dans `chat_members`.
+ * Cette table conserve l'auteur même si tous ses messages sont supprimés.
+ * Appelé en fire-and-forget après chaque insertion réussie d'un message.
+ */
+function recordChatMember(
+  supabase: ReturnType<typeof createClient>,
+  author: Author,
+  encUsername: string,
+  increment = 1,
+): void {
+  try {
+    const subjectKey = author.kind === "app" ? `u:${author.user.id}` : `tg:${author.tg.id}`;
+    const appUserId = author.kind === "app" ? author.user.id : null;
+    const tgChatId = author.kind === "tg" ? author.tg.id : null;
+    const nowIso = new Date().toISOString();
+    (async () => {
+      const { data: existing } = await supabase
+        .from("chat_members")
+        .select("message_count")
+        .eq("subject_key", subjectKey)
+        .maybeSingle();
+      if (existing) {
+        await supabase
+          .from("chat_members")
+          .update({
+            encrypted_username: encUsername,
+            message_count: (existing.message_count || 0) + increment,
+            last_message_at: nowIso,
+          })
+          .eq("subject_key", subjectKey);
+      } else {
+        await supabase.from("chat_members").insert({
+          subject_key: subjectKey,
+          app_user_id: appUserId,
+          telegram_chat_id: tgChatId,
+          encrypted_username: encUsername,
+          message_count: increment,
+          first_message_at: nowIso,
+          last_message_at: nowIso,
+        });
+      }
+    })().catch(() => {});
+  } catch { /* ignore */ }
+}
+
 /* ── Rate limiting ── */
 async function checkRateLimit(supabase: ReturnType<typeof createClient>, key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
   const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
