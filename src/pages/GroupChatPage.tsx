@@ -1483,14 +1483,17 @@ const GroupChatPage = () => {
         </Button>
         <div className="flex-1 min-w-0">
           <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <Users size={10} className="text-primary" />
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
             {(() => {
               const total = chatStats.total || participants.length;
               const online = chatStats.online || 0;
               return (
-                <span className="truncate">
-                  👥 {total} membre{total > 1 ? "s" : ""} - 🟢 {online} online
+                <span className="truncate inline-flex items-center gap-1.5">
+                  <Users size={12} className="text-primary" />
+                  {total} membre{total > 1 ? "s" : ""}
+                  <span className="opacity-60">-</span>
+                  <Circle size={8} className="text-primary fill-primary" />
+                  {online} online
                 </span>
               );
             })()}
