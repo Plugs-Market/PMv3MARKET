@@ -583,6 +583,7 @@ Deno.serve(async (req) => {
         if (groupId) insertRow.media_group_id = groupId;
         const { data: msg, error } = await supabase.from("group_messages").insert(insertRow).select().single();
         if (error) return json({ success: false, error: "Erreur d'envoi" }, 500, cors);
+        recordChatMember(supabase, author, encUsername);
         sentMessages.push({
           id: msg.id, user_id: clientId, username: author.displayName,
           content: urlData.publicUrl, message_type: "image", created_at: msg.created_at,
