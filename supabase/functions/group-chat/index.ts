@@ -774,7 +774,7 @@ Deno.serve(async (req) => {
 
 
 
-    /* ── get_members: liste des membres ayant discuté ── */
+    /* ── get_members: liste persistante des membres ayant déjà discuté ── */
     if (action === "get_members") {
       const author = await getAuthor(supabase, body);
       if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
@@ -783,44 +783,15 @@ Deno.serve(async (req) => {
       checkRateLimit(supabase, authorRateKey(author, "chat_members"), 30, 1).catch(() => {});
 
       const { data: rows, error } = await supabase
-        .from("group_messages")
-        .select("user_id, telegram_chat_id, encrypted_username, created_at")
-        .order("created_at", { ascending: false })
+        .from("chat_members")
+        .select("subject_key, app_user_id, telegram_chat_id, encrypted_username, last_message_at, message_count")
+        .order("last_message_at", { ascending: false })
         .limit(5000);
       if (error) return json({ success: false, error: "Erreur de lecture" }, 500, cors);
 
-      type MemberAgg = {
-        key: string;
-        app_user_id: string | null;
-        telegram_chat_id: number | null;
-        encrypted_username: string;
-        last_seen_at: string;
-        message_count: number;
-      };
-      const map = new Map<string, MemberAgg>();
-      for (const m of rows || []) {
-        const appId: string | null = (m as any).user_id ?? null;
-        const tgId: number | null = (m as any).telegram_chat_id ?? null;
-        const key = appId ? `u:${appId}` : (tgId != null ? `tg:${tgId}` : null);
-        if (!key) continue;
-        const existing = map.get(key);
-        if (existing) {
-          existing.message_count += 1;
-        } else {
-          map.set(key, {
-            key,
-            app_user_id: appId,
-            telegram_chat_id: tgId,
-            encrypted_username: (m as any).encrypted_username,
-            last_seen_at: (m as any).created_at,
-            message_count: 1,
-          });
-        }
-      }
-
-      const members = Array.from(map.values());
-      const appUserIds = members.map((m) => m.app_user_id).filter((v): v is string => !!v);
-      const tgChatIds = members.map((m) => m.telegram_chat_id).filter((v): v is number => v != null);
+      const members = rows || [];
+      const appUserIds = members.map((m: any) => m.app_user_id).filter((v: any): v is string => !!v);
+      const tgChatIds = members.map((m: any) => m.telegram_chat_id).filter((v: any): v is number => v != null);
 
       const appAvatars = new Map<string, string | null>();
       if (appUserIds.length > 0) {
@@ -830,22 +801,87 @@ Deno.serve(async (req) => {
 
       const tgAvatars = await loadTgAvatars(supabase, tgChatIds);
 
-      const enriched = await Promise.all(members.map(async (m) => {
+      // Sessions actives au cours des 3 dernières heures
+      const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+      const onlineApp = new Set<string>();
+      const onlineTg = new Set<number>();
+      if (appUserIds.length > 0) {
+        const { data: us } = await supabase
+          .from("user_session_history")
+          .select("user_id")
+          .in("user_id", appUserIds)
+          .gte("last_seen_at", threeHoursAgo);
+        (us || []).forEach((r: any) => { if (r.user_id) onlineApp.add(r.user_id); });
+      }
+      if (tgChatIds.length > 0) {
+        const { data: ts } = await supabase
+          .from("user_session_history")
+          .select("telegram_chat_id")
+          .in("telegram_chat_id", tgChatIds)
+          .gte("last_seen_at", threeHoursAgo);
+        (ts || []).forEach((r: any) => { if (r.telegram_chat_id != null) onlineTg.add(r.telegram_chat_id); });
+      }
+
+      const enriched = await Promise.all(members.map(async (m: any) => {
         let avatar_url: string | null = null;
         if (m.app_user_id) avatar_url = appAvatars.get(m.app_user_id) || null;
         else if (m.telegram_chat_id != null) avatar_url = tgAvatars.get(m.telegram_chat_id) || null;
+        const is_online = m.app_user_id
+          ? onlineApp.has(m.app_user_id)
+          : (m.telegram_chat_id != null ? onlineTg.has(m.telegram_chat_id) : false);
         return {
-          id: m.key,
+          id: m.subject_key,
           username: await decrypt(m.encrypted_username),
           avatar_url,
-          last_seen_at: m.last_seen_at,
+          last_seen_at: m.last_message_at,
           message_count: m.message_count,
           source: m.telegram_chat_id != null ? "telegram" : "app",
+          is_online,
         };
       }));
 
-      enriched.sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
-      return json({ success: true, members: enriched }, 200, cors);
+      const online_count = enriched.filter((e) => e.is_online).length;
+      return json({ success: true, members: enriched, online_count, total_count: enriched.length }, 200, cors);
+    }
+
+    /* ── get_chat_stats: comptes légers (total + en ligne 3h) pour le header du tchat ── */
+    if (action === "get_chat_stats") {
+      const author = await getAuthor(supabase, body);
+      if (!author) return json({ success: false, error: "Non authentifié" }, 401, cors);
+
+      const { data: members } = await supabase
+        .from("chat_members")
+        .select("app_user_id, telegram_chat_id");
+      const list = members || [];
+      const appUserIds = list.map((m: any) => m.app_user_id).filter((v: any): v is string => !!v);
+      const tgChatIds = list.map((m: any) => m.telegram_chat_id).filter((v: any): v is number => v != null);
+
+      const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+      const onlineApp = new Set<string>();
+      const onlineTg = new Set<number>();
+      if (appUserIds.length > 0) {
+        const { data: us } = await supabase
+          .from("user_session_history")
+          .select("user_id")
+          .in("user_id", appUserIds)
+          .gte("last_seen_at", threeHoursAgo);
+        (us || []).forEach((r: any) => { if (r.user_id) onlineApp.add(r.user_id); });
+      }
+      if (tgChatIds.length > 0) {
+        const { data: ts } = await supabase
+          .from("user_session_history")
+          .select("telegram_chat_id")
+          .in("telegram_chat_id", tgChatIds)
+          .gte("last_seen_at", threeHoursAgo);
+        (ts || []).forEach((r: any) => { if (r.telegram_chat_id != null) onlineTg.add(r.telegram_chat_id); });
+      }
+
+      let online = 0;
+      for (const m of list) {
+        if ((m as any).app_user_id && onlineApp.has((m as any).app_user_id)) online++;
+        else if ((m as any).telegram_chat_id != null && onlineTg.has((m as any).telegram_chat_id)) online++;
+      }
+      return json({ success: true, total: list.length, online }, 200, cors);
     }
 
     /* ── get_media: liste des médias (photos) partagés dans le tchat ── */
