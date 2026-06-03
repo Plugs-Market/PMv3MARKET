@@ -65,17 +65,37 @@ const AdminMedia = ({ onBack }: Props) => {
     setLightbox({ list: filtered.map((i) => i.url), index });
   };
 
+  const handleDownload = async (item: MediaItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const res = await fetch(item.url, { mode: "cors" });
+      if (!res.ok) throw new Error("Téléchargement impossible");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      toast.success("Enregistré dans la pellicule");
+    } catch (err: any) {
+      toast.error(err.message || "Erreur de téléchargement");
+    }
+  };
+
   const handleDelete = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
     if (isDemoAdmin) return;
-    if (!confirm(`Supprimer ${item.name} ?`)) return;
+    if (!confirm(`Supprimer définitivement ${item.name} du cloud ?`)) return;
     try {
       const { data, error } = await supabase.functions.invoke("admin-media", {
         body: { action: "delete", session_token: token(), bucket: item.bucket, path: item.path },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
       setItems((prev) => prev.filter((i) => !(i.bucket === item.bucket && i.path === item.path)));
-      toast.success("Média supprimé");
+      toast.success("Média supprimé du cloud");
     } catch (e: any) {
       toast.error(e.message || "Erreur");
     }
