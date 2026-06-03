@@ -191,7 +191,7 @@ const AdminMedia = ({ onBack }: Props) => {
                     <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
                     <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
                   </div>
-                  <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                  <div className="absolute top-1.5 right-1.5 flex gap-1 transition">
                     <span
                       onClick={(e) => handleDownload(item, e)}
                       title="Enregistrer dans la pellicule"
