@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Users2, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";
+import { ArrowLeft, Users2, Users, Circle, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
@@ -372,19 +372,35 @@ const ChatMembersPage = () => {
         </Button>
         <div className="flex-1 min-w-0">
           <h1 className="font-display text-lg font-bold neon-text truncate">Statistique du groupe</h1>
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <BarChart3 size={10} className="text-primary" />
-            {tab === "members"
-              ? (membersLoading ? "Chargement…" : (() => {
-                  const onlineCount = members.filter((m) => m.is_online).length;
-                  return `👥 ${members.length} membre${members.length > 1 ? "s" : ""} - 🟢 ${onlineCount} online`;
-                })())
-              : tab === "media"
-              ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
-              : tab === "audio"
-              ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
-              : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)
-            }
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+            {tab === "members" ? (
+              membersLoading ? (
+                <>
+                  <BarChart3 size={10} className="text-primary" />
+                  Chargement…
+                </>
+              ) : (() => {
+                const onlineCount = members.filter((m) => m.is_online).length;
+                return (
+                  <span className="truncate inline-flex items-center gap-1.5">
+                    <Users size={12} className="text-primary" />
+                    {members.length} membre{members.length > 1 ? "s" : ""}
+                    <span className="opacity-60">-</span>
+                    <Circle size={8} className="text-primary fill-primary" />
+                    {onlineCount} online
+                  </span>
+                );
+              })()
+            ) : (
+              <>
+                <BarChart3 size={10} className="text-primary" />
+                {tab === "media"
+                  ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
+                  : tab === "audio"
+                  ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+                  : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)}
+              </>
+            )}
           </p>
         </div>
         {isAdmin && (
