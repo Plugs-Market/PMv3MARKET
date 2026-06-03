@@ -323,14 +323,68 @@ Deno.serve(async (req) => {
 
       const { data: pending } = await supabase
         .from("eth_invoices")
-        .select("id, amount_eur, eth_amount, eth_address, status, created_at, expires_at, txid, confirmations")
+        .select("id, amount_eur, eth_amount, eth_address, status, created_at, expires_at, txid, confirmations, pending_order_id")
         .eq("user_id", user.id)
         .in("status", ["pending", "detected"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (!pending || new Date(pending.expires_at) < new Date()) return jsonRes({ success: true, invoice: null });
+      if (!pending) return jsonRes({ success: true, invoice: null });
+
+      // Auto re-check on-chain so a tx confirmed while the dialog was closed gets credited.
+      try {
+        const addr = pending.eth_address;
+        const expectedWei = BigInt(Math.round(parseFloat(pending.eth_amount) * 1e18));
+        const tolerance = expectedWei * 2n / 100n;
+        const res = await fetch(`${ETH_API}/addresses/${addr}/transactions?filter=to%20%7C%20from`);
+        if (res.ok) {
+          const data = await res.json();
+          const txs = data.items || [];
+          for (const tx of txs) {
+            const toAddr = tx.to?.hash?.toLowerCase() || "";
+            if (toAddr !== addr.toLowerCase()) continue;
+            const valueWei = BigInt(tx.value || "0");
+            if (valueWei >= expectedWei - tolerance) {
+              const confirmations = tx.confirmations || 0;
+              if (confirmations >= 1 && tx.status === "ok") {
+                const ethEurRate = await getEthEurRate();
+                const actualEthReceived = Number(valueWei) / 1e18;
+                const eurReceived = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
+                if (pending.pending_order_id) {
+                  const expectedFullWei = BigInt(Math.round(parseFloat(pending.eth_amount) * 1e18));
+                  if (valueWei >= expectedFullWei) {
+                    await supabase.from("orders").update({ status: "payee" }).eq("id", pending.pending_order_id);
+                    await supabase.from("eth_invoices").update({
+                      status: "confirmed", txid: tx.hash, confirmations,
+                      confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
+                    }).eq("id", pending.id);
+                    notifyUser(supabase, user.id, "order_paid" as any, {
+                      amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
+                    });
+                  }
+                } else {
+                  const newBalance = Number(user.balance_eur) + eurReceived;
+                  await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
+                  await supabase.from("eth_invoices").update({
+                    status: "confirmed", txid: tx.hash, confirmations,
+                    confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
+                  }).eq("id", pending.id);
+                  notifyUser(supabase, user.id, "wallet_credited", {
+                    amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
+                  });
+                }
+                return jsonRes({ success: true, invoice: null });
+              } else {
+                await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id);
+              }
+              break;
+            }
+          }
+        }
+      } catch {}
+
+      if (new Date(pending.expires_at) < new Date()) return jsonRes({ success: true, invoice: null });
       return jsonRes({ success: true, invoice: pending });
     }
 

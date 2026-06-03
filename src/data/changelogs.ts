@@ -30,6 +30,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.85.2",
+    date: "2026-06-03",
+    title: "Wallets BTC / ETH / LTC — auto-rescan on-chain des factures pending",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 💰 FACTURATION CRYPTO — AUTO-RESCAN ON-CHAIN ━━━━━━━━━━",
+      "💰 BTC / ETH / LTC : ajout d'un check on-chain actif dans l'action `get_pending` pour récupérer les factures confirmées alors que le dialogue de paiement était fermé",
+      "💰 Re-vérification de la blockchain (blockstream.info pour BTC, litecoinspace.org pour LTC, blockscout pour ETH) à chaque appel `get_pending`",
+      "💰 Comparaison sats/wei reçus vs montant attendu avec tolérance 2%",
+      "💰 Si confirmé : passage à `confirmed`, crédit auto du solde (`app_users.balance_eur`) ou validation de la commande liée (`pending_order_id` → `orders.status = payee`)",
+      "💰 Notifications `wallet_credited` ou `order_paid` envoyées selon le contexte",
+      "💰 Si détecté mais pas encore confirmé : mise à jour `txid` + `confirmations` sans crédit",
+      "💰 Plus aucune facture ne reste bloquée en pending après confirmation réseau si l'utilisateur a fermé l'app",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.85.1",
     date: "2026-06-03",
     title: "Tchat groupe — membres persistants, compteur en ligne & icônes thématiques",
