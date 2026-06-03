@@ -67,27 +67,38 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const handleDownload = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const nav: any = navigator;
+
     try {
       const res = await fetch(item.url, { mode: "cors", cache: "no-store" });
-      if (!res.ok) throw new Error("Téléchargement impossible");
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const blob = await res.blob();
       const mime = blob.type || (item.type === "image" ? "image/jpeg" : "video/mp4");
       const file = new File([blob], item.name, { type: mime });
 
-      // iOS / Android: use Web Share so l'utilisateur peut "Enregistrer dans Photos / Pellicule"
-      const nav: any = navigator;
-      if (nav.canShare && nav.canShare({ files: [file] })) {
+      // 1) Web Share API avec fichier (iOS 15+/Android Chrome) → "Enregistrer dans Photos"
+      if (isMobile && nav.canShare?.({ files: [file] })) {
         try {
           await nav.share({ files: [file], title: item.name });
-          toast.success("Partagé — choisissez « Enregistrer l'image/vidéo »");
+          toast.success("Choisissez « Enregistrer l'image/vidéo » dans le menu");
           return;
         } catch (err: any) {
-          if (err?.name === "AbortError") return; // user cancelled
-          // fallback below
+          if (err?.name === "AbortError") return;
         }
       }
 
-      // Desktop fallback: téléchargement classique
+      // 2) Mobile sans Web Share (Telegram WebView, vieux Safari…)
+      if (isMobile) {
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, "_blank");
+        if (!win) window.location.href = item.url;
+        toast.info("Appui long sur le média → « Ajouter aux Photos »", { duration: 5000 });
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        return;
+      }
+
+      // 3) Desktop
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
@@ -99,11 +110,12 @@ const AdminMedia = ({ onBack }: Props) => {
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
       toast.success("Téléchargement lancé");
     } catch (err: any) {
-      // Dernier recours : ouvrir l'URL dans un nouvel onglet
+      console.error("[AdminMedia] download error:", err);
       window.open(item.url, "_blank", "noopener");
-      toast.error(err?.message || "Utilisez « Enregistrer » depuis l'aperçu");
+      toast.error("Appui long sur le média ouvert pour l'enregistrer");
     }
   };
+
 
   const handleDelete = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
