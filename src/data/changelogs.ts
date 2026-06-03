@@ -30,6 +30,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.85.3",
+    date: "2026-06-03",
+    title: "Wallets BTC / ETH / LTC — scan parallèle + cache 30s (rapidité ×10)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ⚡ WALLET ADMIN — SCAN ULTRA-RAPIDE ━━━━━━━━━━",
+      "⚡ Refonte des actions `get_balance` et `list_transactions` des trois wallets admin (BTC, LTC, ETH)",
+      "⚡ Scan des adresses dérivées en parallèle avec pool de workers (concurrency 10–12) au lieu d'un `for` séquentiel — temps divisé par ~10 sur les wallets actifs",
+      "⚡ Récupération du tip de la blockchain (hauteur de bloc) et des transactions en `Promise.all` simultané",
+      "⚡ Cache mémoire 30s par isolate (`_balanceCache`, `_txCache`) — les ouvertures répétées du panel sont instantanées (flag `cached: true` retourné)",
+      "⚡ Option `force_refresh: true` côté client pour bypass le cache à la demande",
+      "⚡ Mêmes optimisations appliquées au calcul du solde lors d'un retrait (scan des UTXOs/balances parallélisé)",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-wallet/index.ts",
+        "supabase/functions/admin-ltc-wallet/index.ts",
+        "supabase/functions/admin-eth-wallet/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.85.2",
     date: "2026-06-03",
     title: "Wallets BTC / ETH / LTC — auto-rescan on-chain des factures pending",
