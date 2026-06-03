@@ -197,6 +197,7 @@ const GroupChatPage = () => {
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [chatEnabled, setChatEnabled] = useState(true);
+  const [chatStats, setChatStats] = useState<{ total: number; online: number }>({ total: 0, online: 0 });
   const [userBanned, setUserBanned] = useState(false);
   const [siteIcon, setSiteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
