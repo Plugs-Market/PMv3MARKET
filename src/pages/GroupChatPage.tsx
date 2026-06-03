@@ -1301,18 +1301,30 @@ const GroupChatPage = () => {
     const currentReply = replyTo;
     setReplyTo(null);
 
-    const { data } = await supabase.functions.invoke("group-chat", {
-      body: { action: "send_message", ...authPayload(), content: text, reply_to_id: currentReply?.id || undefined },
-    });
+    try {
+      const { data, error } = await supabase.functions.invoke("group-chat", {
+        body: { action: "send_message", ...authPayload(), content: text, reply_to_id: currentReply?.id || undefined },
+      });
 
-    if (data?.success) {
-      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
-    } else {
-      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-      if (data?.error?.includes("banni")) setUserBanned(true);
-      if (data?.error?.includes("fermé")) setChatEnabled(false);
+      if (data?.success) {
+        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
+      } else {
+        const errorMessage = data?.error || error?.message || "";
+        if (errorMessage.includes("banni")) {
+          setUserBanned(true);
+          setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+        } else if (errorMessage.includes("fermé")) {
+          setChatEnabled(false);
+          setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+        } else {
+          setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...m, uploading: true } : m)));
+        }
+      }
+    } catch {
+      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...m, uploading: true } : m)));
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   };
 
 

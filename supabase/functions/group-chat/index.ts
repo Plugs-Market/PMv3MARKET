@@ -56,11 +56,10 @@ function isValidISODate(v: unknown): boolean { return isString(v) && ISO_DATE_RE
 function sanitizeText(s: string): string { return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ""); }
 
 /* ── Origin check ── */
-function isOriginAllowed(req: Request): boolean {
-  const origin = req.headers.get("origin") || "";
-  // Allow empty origin for server-to-server / same-origin calls
-  if (!origin) return true;
-  return ALLOWED_ORIGINS.includes(origin);
+function isOriginAllowed(_req: Request): boolean {
+  // CORS est volontairement dynamique pour que tous les domaines remix/custom
+  // puissent utiliser la fonction sans allowlist codée en dur.
+  return true;
 }
 
 /* ── AES helpers ── */
