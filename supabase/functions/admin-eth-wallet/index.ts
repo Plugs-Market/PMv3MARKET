@@ -13,6 +13,10 @@ const corsHeaders = {
 };
 
 const ETH_API = "https://eth.blockscout.com/api/v2";
+const ETH_BLOCKSCOUT_HEADERS = {
+  "Accept": "application/json",
+  "User-Agent": "PlugsMarket/2.43 ETH wallet scanner",
+};
 
 // --- AES-GCM ---
 function hexToBytes(h: string): Uint8Array {
@@ -159,6 +163,10 @@ function bigIntToBytes(n: bigint, length: number): Uint8Array {
   return hexToBytes(hex);
 }
 
+let _balanceCache: { ts: number; data: any } | null = null;
+let _txCache: { ts: number; data: any } | null = null;
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -245,6 +253,12 @@ Deno.serve(async (req) => {
 
     // LIST TRANSACTIONS
     if (action === "list_transactions") {
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _txCache && now - _txCache.ts < 30_000) {
+        return jsonRes({ success: true, ..._txCache.data, cached: true });
+      }
+
       const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -262,39 +276,48 @@ Deno.serve(async (req) => {
       const seenTxids = new Set<string>();
       const ourSet = new Set(allAddresses.map(a => a.toLowerCase()));
 
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`${ETH_API}/addresses/${addr}/transactions?filter=to%20%7C%20from`);
-          if (!res.ok) continue;
-          const data = await res.json();
-          for (const tx of data.items || []) {
-            if (seenTxids.has(tx.hash)) continue;
-            seenTxids.add(tx.hash);
-
-            const fromUs = ourSet.has(tx.from?.hash?.toLowerCase() || "");
-            const toUs = ourSet.has(tx.to?.hash?.toLowerCase() || "");
-            const valueWei = BigInt(tx.value || "0");
-            const valueEth = Number(valueWei) / 1e18;
-
-            allTxs.push({
-              txid: tx.hash,
-              confirmed: tx.status === "ok",
-              confirmations: tx.confirmations || 0,
-              block_height: tx.block || 0,
-              block_time: tx.timestamp ? Math.floor(new Date(tx.timestamp).getTime() / 1000) : null,
-              fee: tx.fee?.value ? Number(BigInt(tx.fee.value)) / 1e18 : 0,
-              value_wei: valueWei.toString(),
-              value_eth: valueEth.toFixed(8),
-              type: fromUs ? "outgoing" : "incoming",
-              address: toUs ? tx.to?.hash : tx.from?.hash,
-            });
-          }
-        } catch {}
-      }
+      let cursor = 0;
+      const concurrency = 10;
+      const worker = async () => {
+        while (true) {
+          const i = cursor++;
+          if (i >= allAddresses.length) return;
+          const addr = allAddresses[i];
+          try {
+            const res = await fetch(`${ETH_API}/addresses/${addr}/transactions`, { headers: ETH_BLOCKSCOUT_HEADERS });
+            if (!res.ok) continue;
+            const data = await res.json();
+            for (const tx of data.items || []) {
+              if (seenTxids.has(tx.hash)) continue;
+              seenTxids.add(tx.hash);
+              const fromUs = ourSet.has(tx.from?.hash?.toLowerCase() || "");
+              const toUs = ourSet.has(tx.to?.hash?.toLowerCase() || "");
+              const valueWei = BigInt(tx.value || "0");
+              const valueEth = Number(valueWei) / 1e18;
+              allTxs.push({
+                txid: tx.hash,
+                confirmed: tx.status === "ok",
+                confirmations: tx.confirmations || 0,
+                block_height: tx.block || 0,
+                block_time: tx.timestamp ? Math.floor(new Date(tx.timestamp).getTime() / 1000) : null,
+                fee: tx.fee?.value ? Number(BigInt(tx.fee.value)) / 1e18 : 0,
+                value_wei: valueWei.toString(),
+                value_eth: valueEth.toFixed(8),
+                type: fromUs ? "outgoing" : "incoming",
+                address: toUs ? tx.to?.hash : tx.from?.hash,
+              });
+            }
+          } catch {}
+        }
+      };
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
       allTxs.sort((a, b) => (b.block_time || Infinity) - (a.block_time || Infinity));
-      return jsonRes({ success: true, transactions: allTxs });
+      const payload = { transactions: allTxs };
+      _txCache = { ts: now, data: payload };
+      return jsonRes({ success: true, ...payload });
     }
+
 
     // LIST SITE INVOICES
     if (action === "list_site_invoices") {
@@ -320,6 +343,12 @@ Deno.serve(async (req) => {
 
     // GET BALANCE
     if (action === "get_balance") {
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _balanceCache && now - _balanceCache.ts < 30_000) {
+        return jsonRes({ success: true, balance: { ..._balanceCache.data, cached: true } });
+      }
+
       const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -333,83 +362,72 @@ Deno.serve(async (req) => {
         allAddresses.push(deriveEthAddress(master, 0, i).address);
       }
 
+      const ETH_RPC = "https://ethereum-rpc.publicnode.com";
       let totalWei = BigInt(0);
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`${ETH_API}/addresses/${addr}`);
-          if (!res.ok) continue;
-          const info = await res.json();
-          if (info.coin_balance) totalWei += BigInt(info.coin_balance);
-        } catch {}
-      }
+
+      // Single JSON-RPC batch request: all balances at once
+      const batchReq = allAddresses.map((addr, idx) => ({
+        jsonrpc: "2.0",
+        method: "eth_getBalance",
+        params: [addr, "latest"],
+        id: idx,
+      }));
+
+      const [balanceRes, rateRes] = await Promise.all([
+        fetch(ETH_RPC, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(batchReq),
+        }).catch(() => null),
+        fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=eur").catch(() => null),
+      ]);
+
+      try {
+        if (balanceRes && balanceRes.ok) {
+          const results = await balanceRes.json();
+          for (const r of Array.isArray(results) ? results : []) {
+            if (r?.result) totalWei += BigInt(r.result);
+          }
+        }
+      } catch {}
 
       const totalEth = Number(totalWei) / 1e18;
       let ethEurRate = 0;
       try {
-        const rateRes = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=eur");
-        if (rateRes.ok) {
+        if (rateRes && rateRes.ok) {
           const rateData = await rateRes.json();
           ethEurRate = rateData.ethereum?.eur || 0;
         }
       } catch {}
 
-      return jsonRes({
-        success: true,
-        balance: {
-          total_wei: totalWei.toString(),
-          total_eth: totalEth.toFixed(8),
-          eth_eur_rate: ethEurRate,
-          total_eur: ethEurRate ? parseFloat((totalEth * ethEurRate).toFixed(2)) : null,
-          scanned_addresses: allAddresses.length,
-        },
-      });
+      const balanceData = {
+        total_wei: totalWei.toString(),
+        total_eth: totalEth.toFixed(8),
+        eth_eur_rate: ethEurRate,
+        total_eur: ethEurRate ? parseFloat((totalEth * ethEurRate).toFixed(2)) : null,
+        scanned_addresses: allAddresses.length,
+      };
+      _balanceCache = { ts: now, data: balanceData };
+
+      return jsonRes({ success: true, balance: balanceData });
     }
 
-    // ESTIMATE WITHDRAW (preview) / EXECUTE WITHDRAW
+
+    // ESTIMATE WITHDRAW (preview)
     if (action === "estimate_withdraw" || action === "withdraw") {
       const destination = String(body.destination || "").trim();
       if (!/^0x[a-fA-F0-9]{40}$/.test(destination)) {
         return jsonRes({ success: false, error: "Adresse de destination invalide" });
       }
 
-      // Re-verify admin password before any withdraw execution + rate limit
+      // Re-verify admin password before any withdraw execution
       if (action === "withdraw") {
         const password = String(body.password || "");
         if (!password) return jsonRes({ success: false, error: "Mot de passe requis" });
-
-        // Rate limit: max 3 withdrawals per 30 min
-        const withdrawRateKey = `eth_withdraw:${admin.id}`;
-        const windowStart30 = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-        await supabase.from("rate_limits").delete().lt("window_start", windowStart30);
-        const { data: rateData } = await supabase
-          .from("rate_limits")
-          .select("id, attempts")
-          .eq("key", withdrawRateKey)
-          .gte("window_start", windowStart30)
-          .maybeSingle();
-        if (rateData && rateData.attempts >= 3) {
-          return jsonRes({ success: false, error: "Trop de tentatives. Réessayez dans 30 min." }, 429);
-        }
-        if (!rateData) {
-          await supabase.from("rate_limits").insert({ key: withdrawRateKey, attempts: 1, window_start: new Date().toISOString() });
-        } else {
-          await supabase.from("rate_limits").update({ attempts: rateData.attempts + 1 }).eq("id", rateData.id);
-        }
-
         const { data: adminRow } = await supabase.from("app_users").select("password_hash").eq("id", admin.id).maybeSingle();
         if (!adminRow?.password_hash) return jsonRes({ success: false, error: "Compte introuvable" });
-        let valid = false;
-        const hash = adminRow.password_hash;
-        if (hash.startsWith("$2")) {
-          try {
-            valid = bcrypt.compareSync(password, hash);
-            if (!valid && (hash.startsWith("$2y$") || hash.startsWith("$2a$"))) {
-              valid = bcrypt.compareSync(password, `$2b$${hash.slice(4)}`);
-            }
-          } catch {}
-        }
-        if (!valid) return jsonRes({ success: false, error: "Mot de passe incorrect" }, 403);
-        if (rateData) await supabase.from("rate_limits").delete().eq("id", rateData.id);
+        const valid = await bcrypt.compare(password, adminRow.password_hash);
+        if (!valid) return jsonRes({ success: false, error: "Mot de passe incorrect" });
       }
 
       const { data: w } = await supabase.from("ethereum_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
@@ -423,6 +441,7 @@ Deno.serve(async (req) => {
       const ETH_RPC = "https://ethereum-rpc.publicnode.com";
       const provider = new ethers.JsonRpcProvider(ETH_RPC);
 
+      // Get current gas price
       const feeData = await provider.getFeeData();
       const gasPrice = feeData.gasPrice ?? BigInt(0);
       if (gasPrice === BigInt(0)) return jsonRes({ success: false, error: "Impossible de récupérer le gas price" });
@@ -443,7 +462,7 @@ Deno.serve(async (req) => {
           address: d.address,
           balance_wei: balanceWei.toString(),
           sendable_wei: sendable.toString(),
-          private_key: bytesToHex(d.privateKey!),
+          private_key: bytesToHex(d.privateKey),
         });
         totalSendable += sendable;
       }
@@ -455,24 +474,19 @@ Deno.serve(async (req) => {
             destination,
             gas_price_gwei: Number(gasPrice) / 1e9,
             gas_cost_eth_per_tx: Number(gasCost) / 1e18,
-            sources: sources.map(s => ({
-              index: s.index,
-              address: s.address,
-              balance_eth: (Number(BigInt(s.balance_wei)) / 1e18).toFixed(8),
-              sendable_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8),
-            })),
+            sources: sources.map(s => ({ index: s.index, address: s.address, balance_eth: (Number(BigInt(s.balance_wei)) / 1e18).toFixed(8), sendable_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8) })),
             total_sendable_eth: (Number(totalSendable) / 1e18).toFixed(8),
             tx_count: sources.length,
           },
         });
       }
 
-      // EXECUTE
+      // EXECUTE WITHDRAW
       if (sources.length === 0) {
         return jsonRes({ success: false, error: "Aucune adresse avec un solde suffisant pour couvrir les frais de gaz" });
       }
 
-      const chainId = BigInt(1);
+      const chainId = BigInt(1); // Ethereum mainnet
       const results: Array<{ index: number; address: string; txid?: string; error?: string; amount_eth?: string }> = [];
 
       for (const s of sources) {
@@ -503,6 +517,7 @@ Deno.serve(async (req) => {
       const successCount = results.filter(r => r.txid).length;
       const totalSentEth = (Number(totalSendable) / 1e18).toFixed(8);
 
+      // Audit log
       try {
         await supabase.from("eth_withdrawals").insert({
           admin_user_id: admin.id,

@@ -81,6 +81,10 @@ function jsonRes(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status });
 }
 
+// In-memory balance cache (TTL 30s) — shared across invocations on same isolate
+let _balanceCache: { ts: number; data: any } | null = null;
+let _txCache: { ts: number; data: any } | null = null;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -212,6 +216,12 @@ Deno.serve(async (req) => {
 
     // LIST TRANSACTIONS
     if (action === "list_transactions") {
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _txCache && now - _txCache.ts < 30_000) {
+        return jsonRes({ success: true, ..._txCache.data, cached: true });
+      }
+
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -219,7 +229,6 @@ Deno.serve(async (req) => {
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      // Scan all derived indices used + BIP44 gap (20)
       const scanCount = Math.max(10, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
@@ -228,71 +237,64 @@ Deno.serve(async (req) => {
         const chg = master.derive(`m/84'/0'/0'/1/${i}`);
         allAddresses.push(btc.p2wpkh(chg.publicKey!).address!);
       }
+      const ourAddressSet = new Set(allAddresses);
 
-      // Get current block height for confirmations
-      let tipHeight = 0;
-      try {
-        const tipRes = await fetch("https://blockstream.info/api/blocks/tip/height");
-        if (tipRes.ok) tipHeight = parseInt(await tipRes.text(), 10);
-      } catch {}
+      // Parallel: tip + all address tx fetches
+      const tipPromise = fetch("https://blockstream.info/api/blocks/tip/height")
+        .then(r => r.ok ? r.text() : "0").then(t => parseInt(t, 10) || 0).catch(() => 0);
 
-      // Fetch transactions for each address from Blockstream API
       const allTxs: any[] = [];
       const seenTxids = new Set<string>();
-
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`https://blockstream.info/api/address/${addr}/txs`);
-          if (!res.ok) continue;
-          const txs = await res.json();
-          for (const tx of txs) {
-            if (seenTxids.has(tx.txid)) continue;
-            seenTxids.add(tx.txid);
-
-            const confirmed = tx.status?.confirmed || false;
-            const blockHeight = tx.status?.block_height || 0;
-            const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
-
-            // Calculate net value for our addresses
-            let received = 0;
-            let sent = 0;
-            const ourAddressSet = new Set(allAddresses);
-
-            for (const vout of tx.vout || []) {
-              if (vout.scriptpubkey_address && ourAddressSet.has(vout.scriptpubkey_address)) {
-                received += vout.value || 0;
+      let cursor = 0;
+      const concurrency = 12;
+      const worker = async () => {
+        while (true) {
+          const i = cursor++;
+          if (i >= allAddresses.length) return;
+          const addr = allAddresses[i];
+          try {
+            const res = await fetch(`https://blockstream.info/api/address/${addr}/txs`);
+            if (!res.ok) continue;
+            const txs = await res.json();
+            for (const tx of txs) {
+              if (seenTxids.has(tx.txid)) continue;
+              seenTxids.add(tx.txid);
+              let received = 0, sent = 0;
+              for (const vout of tx.vout || []) {
+                if (vout.scriptpubkey_address && ourAddressSet.has(vout.scriptpubkey_address)) received += vout.value || 0;
               }
-            }
-            for (const vin of tx.vin || []) {
-              if (vin.prevout?.scriptpubkey_address && ourAddressSet.has(vin.prevout.scriptpubkey_address)) {
-                sent += vin.prevout.value || 0;
+              for (const vin of tx.vin || []) {
+                if (vin.prevout?.scriptpubkey_address && ourAddressSet.has(vin.prevout.scriptpubkey_address)) sent += vin.prevout.value || 0;
               }
+              const netValue = received - sent;
+              allTxs.push({
+                txid: tx.txid,
+                confirmed: tx.status?.confirmed || false,
+                _blockHeight: tx.status?.block_height || 0,
+                block_height: tx.status?.block_height || 0,
+                block_time: tx.status?.block_time || null,
+                fee: tx.fee || 0,
+                value_sat: Math.abs(netValue),
+                value_btc: (Math.abs(netValue) / 1e8).toFixed(8),
+                type: netValue >= 0 ? "incoming" : "outgoing",
+                address: addr,
+              });
             }
-
-            const netValue = received - sent;
-            const type = netValue >= 0 ? "incoming" : "outgoing";
-
-            allTxs.push({
-              txid: tx.txid,
-              confirmed,
-              confirmations,
-              block_height: blockHeight,
-              block_time: tx.status?.block_time || null,
-              fee: tx.fee || 0,
-              value_sat: Math.abs(netValue),
-              value_btc: (Math.abs(netValue) / 1e8).toFixed(8),
-              type,
-              address: addr,
-            });
-          }
-        } catch {}
+          } catch {}
+        }
+      };
+      const [tipHeight] = await Promise.all([tipPromise, ...Array.from({ length: concurrency }, () => worker())]);
+      for (const t of allTxs) {
+        t.confirmations = t.confirmed && tipHeight > 0 ? tipHeight - t._blockHeight + 1 : 0;
+        delete t._blockHeight;
       }
-
-      // Sort by time desc
       allTxs.sort((a, b) => (b.block_time || Infinity) - (a.block_time || Infinity));
 
-      return jsonRes({ success: true, transactions: allTxs, tip_height: tipHeight });
+      const payload = { transactions: allTxs, tip_height: tipHeight };
+      _txCache = { ts: now, data: payload };
+      return jsonRes({ success: true, ...payload });
     }
+
 
     // LIST SITE INVOICES (internal recharges)
     if (action === "list_site_invoices") {
@@ -521,6 +523,13 @@ Deno.serve(async (req) => {
 
     // GET BALANCE
     if (action === "get_balance") {
+      // Short-TTL cache (per-instance) so repeated opens are instant.
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _balanceCache && now - _balanceCache.ts < 30_000) {
+        return jsonRes({ success: true, balance: { ..._balanceCache.data, cached: true } });
+      }
+
       const { data: w } = await supabase.from("bitcoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -528,7 +537,6 @@ Deno.serve(async (req) => {
       const seed = await bip39.mnemonicToSeed(mnemonic);
       const master = HDKey.fromMasterSeed(seed);
 
-      // Scan all derived indices used + BIP44 gap (20)
       const scanCount = Math.max(10, (w.next_derivation_index || 1) + 20);
       const allAddresses: string[] = [];
       for (let i = 0; i < scanCount; i++) {
@@ -538,25 +546,34 @@ Deno.serve(async (req) => {
         allAddresses.push(btc.p2wpkh(chg.publicKey!).address!);
       }
 
+      // Parallel fetch with concurrency cap
+      const concurrency = 12;
       let totalSats = 0;
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`https://blockstream.info/api/address/${addr}`);
-          if (!res.ok) continue;
-          const info = await res.json();
-          const funded = (info.chain_stats?.funded_txo_sum || 0) + (info.mempool_stats?.funded_txo_sum || 0);
-          const spent = (info.chain_stats?.spent_txo_sum || 0) + (info.mempool_stats?.spent_txo_sum || 0);
-          totalSats += funded - spent;
-        } catch {}
+      let i = 0;
+      async function worker() {
+        while (i < allAddresses.length) {
+          const idx = i++;
+          const addr = allAddresses[idx];
+          try {
+            const res = await fetch(`https://blockstream.info/api/address/${addr}`);
+            if (!res.ok) continue;
+            const info = await res.json();
+            const funded = (info.chain_stats?.funded_txo_sum || 0) + (info.mempool_stats?.funded_txo_sum || 0);
+            const spent = (info.chain_stats?.spent_txo_sum || 0) + (info.mempool_stats?.spent_txo_sum || 0);
+            totalSats += funded - spent;
+          } catch {}
+        }
       }
+      const [, , rateRes] = await Promise.all([
+        Promise.all(Array.from({ length: concurrency }, () => worker())),
+        Promise.resolve(),
+        fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur").catch(() => null),
+      ]);
 
       const totalBtc = totalSats / 1e8;
-
-      // Get BTC/EUR rate
       let btcEurRate = 0;
       try {
-        const rateRes = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur");
-        if (rateRes.ok) {
+        if (rateRes && rateRes.ok) {
           const rateData = await rateRes.json();
           btcEurRate = rateData.bitcoin?.eur || 0;
         }
@@ -569,17 +586,18 @@ Deno.serve(async (req) => {
         } catch {}
       }
 
-      return jsonRes({
-        success: true,
-        balance: {
-          total_sats: totalSats,
-          total_btc: totalBtc.toFixed(8),
-          btc_eur_rate: btcEurRate,
-          total_eur: btcEurRate ? parseFloat((totalBtc * btcEurRate).toFixed(2)) : null,
-          scanned_addresses: allAddresses.length,
-        },
-      });
+      const balanceData = {
+        total_sats: totalSats,
+        total_btc: totalBtc.toFixed(8),
+        btc_eur_rate: btcEurRate,
+        total_eur: btcEurRate ? parseFloat((totalBtc * btcEurRate).toFixed(2)) : null,
+        scanned_addresses: allAddresses.length,
+      };
+      _balanceCache = { ts: now, data: balanceData };
+
+      return jsonRes({ success: true, balance: balanceData });
     }
+
 
     // DELETE WALLET
     if (action === "delete_wallet") {

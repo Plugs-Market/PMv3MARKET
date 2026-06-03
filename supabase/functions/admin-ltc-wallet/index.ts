@@ -91,6 +91,9 @@ function jsonRes(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status });
 }
 
+let _balanceCache: { ts: number; data: any } | null = null;
+let _txCache: { ts: number; data: any } | null = null;
+
 // Litecoin BIP84 derivation: m/84'/2'/0'/change/index (coin type 2 = LTC)
 function deriveLtcAddress(master: ReturnType<typeof HDKey.fromMasterSeed>, change: number, index: number) {
   const path = `m/84'/2'/0'/${change}/${index}`;
@@ -189,6 +192,12 @@ Deno.serve(async (req) => {
 
     // LIST TRANSACTIONS
     if (action === "list_transactions") {
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _txCache && now - _txCache.ts < 30_000) {
+        return jsonRes({ success: true, ..._txCache.data, cached: true });
+      }
+
       const { data: w } = await supabase.from("litecoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -202,52 +211,59 @@ Deno.serve(async (req) => {
         allAddresses.push(deriveLtcAddress(master, 0, i).address);
         allAddresses.push(deriveLtcAddress(master, 1, i).address);
       }
+      const ourSet = new Set(allAddresses);
 
-      let tipHeight = 0;
-      try {
-        const tipRes = await fetch(`${LTC_API}/blocks/tip/height`);
-        if (tipRes.ok) tipHeight = parseInt(await tipRes.text(), 10);
-      } catch {}
+      const tipPromise = fetch(`${LTC_API}/blocks/tip/height`)
+        .then(r => r.ok ? r.text() : "0").then(t => parseInt(t, 10) || 0).catch(() => 0);
 
       const allTxs: any[] = [];
       const seenTxids = new Set<string>();
-
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`${LTC_API}/address/${addr}/txs`);
-          if (!res.ok) continue;
-          const txs = await res.json();
-          for (const tx of txs) {
-            if (seenTxids.has(tx.txid)) continue;
-            seenTxids.add(tx.txid);
-
-            const confirmed = tx.status?.confirmed || false;
-            const blockHeight = tx.status?.block_height || 0;
-            const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
-
-            let received = 0, sent = 0;
-            const ourSet = new Set(allAddresses);
-            for (const vout of tx.vout || []) {
-              if (vout.scriptpubkey_address && ourSet.has(vout.scriptpubkey_address)) received += vout.value || 0;
+      let cursor = 0;
+      const concurrency = 12;
+      const worker = async () => {
+        while (true) {
+          const i = cursor++;
+          if (i >= allAddresses.length) return;
+          const addr = allAddresses[i];
+          try {
+            const res = await fetch(`${LTC_API}/address/${addr}/txs`);
+            if (!res.ok) continue;
+            const txs = await res.json();
+            for (const tx of txs) {
+              if (seenTxids.has(tx.txid)) continue;
+              seenTxids.add(tx.txid);
+              let received = 0, sent = 0;
+              for (const vout of tx.vout || []) {
+                if (vout.scriptpubkey_address && ourSet.has(vout.scriptpubkey_address)) received += vout.value || 0;
+              }
+              for (const vin of tx.vin || []) {
+                if (vin.prevout?.scriptpubkey_address && ourSet.has(vin.prevout.scriptpubkey_address)) sent += vin.prevout.value || 0;
+              }
+              const netValue = received - sent;
+              allTxs.push({
+                txid: tx.txid, confirmed: tx.status?.confirmed || false,
+                _blockHeight: tx.status?.block_height || 0,
+                block_height: tx.status?.block_height || 0,
+                block_time: tx.status?.block_time || null, fee: tx.fee || 0,
+                value_sat: Math.abs(netValue), value_ltc: (Math.abs(netValue) / 1e8).toFixed(8),
+                type: netValue >= 0 ? "incoming" : "outgoing", address: addr,
+              });
             }
-            for (const vin of tx.vin || []) {
-              if (vin.prevout?.scriptpubkey_address && ourSet.has(vin.prevout.scriptpubkey_address)) sent += vin.prevout.value || 0;
-            }
-
-            const netValue = received - sent;
-            allTxs.push({
-              txid: tx.txid, confirmed, confirmations, block_height: blockHeight,
-              block_time: tx.status?.block_time || null, fee: tx.fee || 0,
-              value_sat: Math.abs(netValue), value_ltc: (Math.abs(netValue) / 1e8).toFixed(8),
-              type: netValue >= 0 ? "incoming" : "outgoing", address: addr,
-            });
-          }
-        } catch {}
+          } catch {}
+        }
+      };
+      const [tipHeight] = await Promise.all([tipPromise, ...Array.from({ length: concurrency }, () => worker())]);
+      for (const t of allTxs) {
+        t.confirmations = t.confirmed && tipHeight > 0 ? tipHeight - t._blockHeight + 1 : 0;
+        delete t._blockHeight;
       }
-
       allTxs.sort((a, b) => (b.block_time || Infinity) - (a.block_time || Infinity));
-      return jsonRes({ success: true, transactions: allTxs, tip_height: tipHeight });
+
+      const payload = { transactions: allTxs, tip_height: tipHeight };
+      _txCache = { ts: now, data: payload };
+      return jsonRes({ success: true, ...payload });
     }
+
 
     // LIST SITE INVOICES
     if (action === "list_site_invoices") {
@@ -395,6 +411,12 @@ Deno.serve(async (req) => {
 
     // GET BALANCE
     if (action === "get_balance") {
+      const force = !!body.force_refresh;
+      const now = Date.now();
+      if (!force && _balanceCache && now - _balanceCache.ts < 30_000) {
+        return jsonRes({ success: true, balance: { ..._balanceCache.data, cached: true } });
+      }
+
       const { data: w } = await supabase.from("litecoin_wallet").select("seed_encrypted, address, next_derivation_index").eq("id", 1).maybeSingle();
       if (!w?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet trouvé" });
 
@@ -409,39 +431,49 @@ Deno.serve(async (req) => {
         allAddresses.push(deriveLtcAddress(master, 1, i).address);
       }
 
+      const concurrency = 12;
       let totalSats = 0;
-      for (const addr of allAddresses) {
-        try {
-          const res = await fetch(`${LTC_API}/address/${addr}`);
-          if (!res.ok) continue;
-          const info = await res.json();
-          const funded = (info.chain_stats?.funded_txo_sum || 0) + (info.mempool_stats?.funded_txo_sum || 0);
-          const spent = (info.chain_stats?.spent_txo_sum || 0) + (info.mempool_stats?.spent_txo_sum || 0);
-          totalSats += funded - spent;
-        } catch {}
+      let i = 0;
+      async function worker() {
+        while (i < allAddresses.length) {
+          const idx = i++;
+          const addr = allAddresses[idx];
+          try {
+            const res = await fetch(`${LTC_API}/address/${addr}`);
+            if (!res.ok) continue;
+            const info = await res.json();
+            const funded = (info.chain_stats?.funded_txo_sum || 0) + (info.mempool_stats?.funded_txo_sum || 0);
+            const spent = (info.chain_stats?.spent_txo_sum || 0) + (info.mempool_stats?.spent_txo_sum || 0);
+            totalSats += funded - spent;
+          } catch {}
+        }
       }
+      const [, rateRes] = await Promise.all([
+        Promise.all(Array.from({ length: concurrency }, () => worker())),
+        fetch("https://api.coingecko.com/api/v3/simple/price?ids=litecoin&vs_currencies=eur").catch(() => null),
+      ]);
 
       const totalLtc = totalSats / 1e8;
       let ltcEurRate = 0;
       try {
-        const rateRes = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=litecoin&vs_currencies=eur");
-        if (rateRes.ok) {
+        if (rateRes && rateRes.ok) {
           const rateData = await rateRes.json();
           ltcEurRate = rateData.litecoin?.eur || 0;
         }
       } catch {}
 
-      return jsonRes({
-        success: true,
-        balance: {
-          total_sats: totalSats,
-          total_ltc: totalLtc.toFixed(8),
-          ltc_eur_rate: ltcEurRate,
-          total_eur: ltcEurRate ? parseFloat((totalLtc * ltcEurRate).toFixed(2)) : null,
-          scanned_addresses: allAddresses.length,
-        },
-      });
+      const balanceData = {
+        total_sats: totalSats,
+        total_ltc: totalLtc.toFixed(8),
+        ltc_eur_rate: ltcEurRate,
+        total_eur: ltcEurRate ? parseFloat((totalLtc * ltcEurRate).toFixed(2)) : null,
+        scanned_addresses: allAddresses.length,
+      };
+      _balanceCache = { ts: now, data: balanceData };
+
+      return jsonRes({ success: true, balance: balanceData });
     }
+
 
     // DELETE WALLET
     if (action === "delete_wallet") {
