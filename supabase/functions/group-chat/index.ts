@@ -1,17 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const ALLOWED_ORIGINS = [
-  "https://plugsmarketv2.lovable.app",
-  "https://v2.plugs-market.fr",
-  "https://id-preview--2ecb07db-826b-45a4-9373-69147cda69b7.lovable.app",
-  "https://2ecb07db-826b-45a4-9373-69147cda69b7.lovableproject.com",
-];
-
+// CORS dynamique : reflète l'origine de la requête pour supporter automatiquement
+// tous les domaines (preview Lovable, lovableproject.com, domaines custom, remix).
+// L'authentification est faite via session_token dans le body (pas de cookies),
+// donc il n'y a pas de risque CSRF lié à un Access-Control-Allow-Origin permissif.
 function getCorsHeaders(req: Request) {
-  const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const origin = req.headers.get("origin") || "*";
   return {
-    "Access-Control-Allow-Origin": allowedOrigin,
+    "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
