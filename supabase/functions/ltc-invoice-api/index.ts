@@ -289,14 +289,73 @@ Deno.serve(async (req) => {
 
       const { data: pending } = await supabase
         .from("ltc_invoices")
-        .select("id, amount_eur, ltc_amount, ltc_address, status, created_at, expires_at, txid, confirmations")
+        .select("id, amount_eur, ltc_amount, ltc_address, status, created_at, expires_at, txid, confirmations, pending_order_id")
         .eq("user_id", user.id)
         .in("status", ["pending", "detected"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (!pending || new Date(pending.expires_at) < new Date()) return jsonRes({ success: true, invoice: null });
+      if (!pending) return jsonRes({ success: true, invoice: null });
+
+      // Auto re-check on-chain so a tx confirmed while the dialog was closed gets credited.
+      try {
+        let tipHeight = 0;
+        try {
+          const tipRes = await fetch(`${LTC_API}/blocks/tip/height`);
+          if (tipRes.ok) tipHeight = parseInt(await tipRes.text(), 10);
+        } catch {}
+        const res = await fetch(`${LTC_API}/address/${pending.ltc_address}/txs`);
+        if (res.ok) {
+          const txs = await res.json();
+          const expectedSats = Math.round(parseFloat(pending.ltc_amount) * 1e8);
+          const tolerance = Math.max(expectedSats * 0.02, 1000);
+          for (const tx of txs) {
+            let receivedSats = 0;
+            for (const vout of tx.vout || []) {
+              if (vout.scriptpubkey_address === pending.ltc_address) receivedSats += vout.value || 0;
+            }
+            if (receivedSats >= expectedSats - tolerance) {
+              const confirmed = tx.status?.confirmed || false;
+              const blockHeight = tx.status?.block_height || 0;
+              const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
+              if (confirmations >= 1) {
+                const ltcEurRate = await getLtcEurRate();
+                const eurReceived = parseFloat(((receivedSats / 1e8) * ltcEurRate).toFixed(2));
+                if (pending.pending_order_id) {
+                  const expectedFullSats = Math.round(parseFloat(pending.ltc_amount) * 1e8);
+                  if (receivedSats >= expectedFullSats) {
+                    await supabase.from("orders").update({ status: "payee" }).eq("id", pending.pending_order_id);
+                    await supabase.from("ltc_invoices").update({
+                      status: "confirmed", txid: tx.txid, confirmations,
+                      confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
+                    }).eq("id", pending.id);
+                    notifyUser(supabase, user.id, "order_paid" as any, {
+                      amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
+                    });
+                  }
+                } else {
+                  const newBalance = Number(user.balance_eur) + eurReceived;
+                  await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
+                  await supabase.from("ltc_invoices").update({
+                    status: "confirmed", txid: tx.txid, confirmations,
+                    confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
+                  }).eq("id", pending.id);
+                  notifyUser(supabase, user.id, "wallet_credited", {
+                    amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
+                  });
+                }
+                return jsonRes({ success: true, invoice: null });
+              } else {
+                await supabase.from("ltc_invoices").update({ txid: tx.txid, confirmations }).eq("id", pending.id);
+              }
+              break;
+            }
+          }
+        }
+      } catch {}
+
+      if (new Date(pending.expires_at) < new Date()) return jsonRes({ success: true, invoice: null });
       return jsonRes({ success: true, invoice: pending });
     }
 
