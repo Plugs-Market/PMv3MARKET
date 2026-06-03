@@ -30,7 +30,7 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.84.2",
+    version: "2.85.0",
     date: "2026-06-03",
     title: "Fix tchat — messages persistants, CORS universel & état déconnecté",
     scope: "safe-remix",
