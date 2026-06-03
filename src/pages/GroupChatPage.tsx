@@ -629,6 +629,26 @@ const GroupChatPage = () => {
     load();
   }, [user?.id, tgUser?.id, authPayload, revealInitialMessages, scrollToBottom]);
 
+  // Stats du tchat (total membres + en ligne dernières 3h) pour le header
+  useEffect(() => {
+    let cancelled = false;
+    const fetchStats = async () => {
+      const auth = authPayload();
+      if (!auth.session_token && !auth.tg_init_data) return;
+      try {
+        const { data } = await supabase.functions.invoke("group-chat", {
+          body: { action: "get_chat_stats", ...auth },
+        });
+        if (!cancelled && data?.success) {
+          setChatStats({ total: data.total || 0, online: data.online || 0 });
+        }
+      } catch { /* ignore */ }
+    };
+    fetchStats();
+    const interval = setInterval(fetchStats, 60_000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [user?.id, tgUser?.id, authPayload]);
+
   useEffect(() => {
     if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
     scrollToBottom(false, 520, true);
