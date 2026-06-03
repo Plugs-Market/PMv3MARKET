@@ -17,6 +17,7 @@ interface Member {
   last_seen_at: string;
   message_count: number;
   source: "app" | "telegram";
+  is_online?: boolean;
 }
 
 interface MediaItem {
