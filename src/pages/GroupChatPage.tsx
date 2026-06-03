@@ -487,6 +487,14 @@ const GroupChatPage = () => {
     return false;
   }, [myNameNorm, myClientId]);
 
+  // Garantit que visibleMessageCount ne devient jamais inférieur au nombre de messages
+  // déjà présents en mémoire. Sans cela, l'ajout d'un message optimiste (envoi) faisait
+  // grandir `messages.length` sans toucher `visibleMessageCount`, et `slice(-N)` masquait
+  // alors les plus anciens messages — donnant l'impression qu'ils disparaissaient.
+  useEffect(() => {
+    setVisibleMessageCount((c) => (messages.length > c ? messages.length : c));
+  }, [messages.length]);
+
   const visibleMessages = useMemo(() => {
     if (visibleMessageCount >= messages.length) return messages;
     return messages.slice(-visibleMessageCount);
