@@ -1505,6 +1505,19 @@ const GroupChatPage = () => {
               <Loader2 className="animate-spin text-primary" size={32} />
               <p className="text-xs">Chargement du tchat...</p>
             </div>
+          ) : !canChat ? (
+            <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 text-center">
+              <div className="relative mb-6">
+                <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full" />
+                <div className="relative h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/30 flex items-center justify-center backdrop-blur-xl">
+                  <Shield size={40} className="text-primary" />
+                </div>
+              </div>
+              <h2 className="font-display text-2xl text-primary mb-2">Tchat chiffré</h2>
+              <p className="text-sm text-muted-foreground max-w-xs">
+                Connectez-vous pour rejoindre la conversation et voir les messages du groupe.
+              </p>
+            </div>
           ) : messages.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">
               <Shield size={48} className="mx-auto mb-4 text-primary/40" />
