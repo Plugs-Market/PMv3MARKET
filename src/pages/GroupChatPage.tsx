@@ -197,6 +197,7 @@ const GroupChatPage = () => {
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [chatEnabled, setChatEnabled] = useState(true);
+  const [chatStats, setChatStats] = useState<{ total: number; online: number }>({ total: 0, online: 0 });
   const [userBanned, setUserBanned] = useState(false);
   const [siteIcon, setSiteIcon] = useState<string | null>(() => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
@@ -627,6 +628,26 @@ const GroupChatPage = () => {
     };
     load();
   }, [user?.id, tgUser?.id, authPayload, revealInitialMessages, scrollToBottom]);
+
+  // Stats du tchat (total membres + en ligne dernières 3h) pour le header
+  useEffect(() => {
+    let cancelled = false;
+    const fetchStats = async () => {
+      const auth = authPayload();
+      if (!auth.session_token && !auth.tg_init_data) return;
+      try {
+        const { data } = await supabase.functions.invoke("group-chat", {
+          body: { action: "get_chat_stats", ...auth },
+        });
+        if (!cancelled && data?.success) {
+          setChatStats({ total: data.total || 0, online: data.online || 0 });
+        }
+      } catch { /* ignore */ }
+    };
+    fetchStats();
+    const interval = setInterval(fetchStats, 60_000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [user?.id, tgUser?.id, authPayload]);
 
   useEffect(() => {
     if (!forceInitialBottomRef.current || loading || messages.length === 0) return;
@@ -1464,7 +1485,17 @@ const GroupChatPage = () => {
           <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Users size={10} className="text-primary" />
-            {participants.length} utilisateur{participants.length > 1 ? "s" : ""}
+            {(() => {
+              const total = chatStats.total || participants.length;
+              return (
+                <>
+                  {total} utilisateur{total > 1 ? "s" : ""}
+                  {chatStats.online > 0 && (
+                    <span className="text-primary"> ({chatStats.online} en ligne)</span>
+                  )}
+                </>
+              );
+            })()}
           </p>
         </div>
         <button
