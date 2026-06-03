@@ -30,6 +30,37 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.84.2",
+    date: "2026-06-03",
+    title: "Fix tchat — messages persistants, CORS universel & état déconnecté",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 💬 TCHAT — MESSAGES PERSISTANTS ━━━━━━━━━━",
+      "💬 Correction du bug où les messages précédents disparaissaient lors de l'envoi d'un nouveau message",
+      "💬 Le compteur visibleMessageCount est désormais synchronisé avec messages.length via un useEffect pour éviter le rognage involontaire de l'historique",
+      "💬 Gestion robuste de l'envoi : try/catch/finally dans handleSend — le message optimiste est conservé en cas d'erreur réseau et marqué comme 'uploading'",
+      "💬 Filtrage du message optimiste uniquement en cas d'erreur explicite contenant 'banni' ou 'fermé', pas sur toute erreur réseau",
+
+      "━━━━━━━━━━ 🌐 CORS — DOMAINE UNIVERSEL ━━━━━━━━━━",
+      "🌐 Suppression de l'allowlist en dur sur l'Edge Function group-chat (plugsmarketv2.lovable.app, v2.plugs-market.fr, etc.)",
+      "🌐 Reflet dynamique du header Origin dans Access-Control-Allow-Origin — tous les domaines remix/custom sont automatiquement acceptés sans modification de code",
+      "🌐 L'authentification reste sécurisée via session_token dans le body (pas de cookies), donc le CORS ouvert n'impacte pas la sécurité",
+      "🌐 La fonction isOriginAllowed retourne désormais systématiquement true",
+
+      "━━━━━━━━━━ 🔒 TCHAT — ÉTAT DÉCONNECTÉ ━━━━━━━━━━",
+      "🔒 Nouveau design de l'état vide quand l'utilisateur n'est pas connecté — remplace le texte 'Soyez le premier à envoyer un message'",
+      "🔒 Carte centrée avec icône Shield dans un cercle gradient néon (cyan/violet), titre 'Tchat chiffré' et message 'Connectez-vous pour rejoindre la conversation...'",
+      "🔒 Design aligné avec le modèle du remix The Wizard Ice Hash",
+    ],
+    files: {
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.84.1",
     date: "2026-06-02",
     title: "Purge auto messages bot Telegram, message de bannissement & visiteurs étendus",
