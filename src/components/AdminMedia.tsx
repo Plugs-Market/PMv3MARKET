@@ -191,14 +191,24 @@ const AdminMedia = ({ onBack }: Props) => {
                     <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
                     <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
                   </div>
-                  {!isDemoAdmin && (
+                  <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
                     <span
-                      onClick={(e) => handleDelete(item, e)}
-                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-destructive/80 text-destructive-foreground opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                      onClick={(e) => handleDownload(item, e)}
+                      title="Enregistrer dans la pellicule"
+                      className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
                     >
-                      <Trash2 size={12} />
+                      <Download size={12} />
                     </span>
-                  )}
+                    {!isDemoAdmin && (
+                      <span
+                        onClick={(e) => handleDelete(item, e)}
+                        title="Supprimer définitivement du cloud"
+                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                      >
+                        <Trash2 size={12} />
+                      </span>
+                    )}
+                  </div>
                 </button>
               ))}
             </div>
