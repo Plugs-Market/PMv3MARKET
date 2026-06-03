@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Image as ImageIcon, Video as VideoIcon, Loader2, RefreshCw, Trash2, FolderOpen } from "lucide-react";
+import { ArrowLeft, Image as ImageIcon, Video as VideoIcon, Loader2, RefreshCw, Trash2, FolderOpen, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,17 +65,37 @@ const AdminMedia = ({ onBack }: Props) => {
     setLightbox({ list: filtered.map((i) => i.url), index });
   };
 
+  const handleDownload = async (item: MediaItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const res = await fetch(item.url, { mode: "cors" });
+      if (!res.ok) throw new Error("Téléchargement impossible");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      toast.success("Enregistré dans la pellicule");
+    } catch (err: any) {
+      toast.error(err.message || "Erreur de téléchargement");
+    }
+  };
+
   const handleDelete = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
     if (isDemoAdmin) return;
-    if (!confirm(`Supprimer ${item.name} ?`)) return;
+    if (!confirm(`Supprimer définitivement ${item.name} du cloud ?`)) return;
     try {
       const { data, error } = await supabase.functions.invoke("admin-media", {
         body: { action: "delete", session_token: token(), bucket: item.bucket, path: item.path },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
       setItems((prev) => prev.filter((i) => !(i.bucket === item.bucket && i.path === item.path)));
-      toast.success("Média supprimé");
+      toast.success("Média supprimé du cloud");
     } catch (e: any) {
       toast.error(e.message || "Erreur");
     }
@@ -171,14 +191,24 @@ const AdminMedia = ({ onBack }: Props) => {
                     <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
                     <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
                   </div>
-                  {!isDemoAdmin && (
+                  <div className="absolute top-1.5 right-1.5 flex gap-1 transition">
                     <span
-                      onClick={(e) => handleDelete(item, e)}
-                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-destructive/80 text-destructive-foreground opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                      onClick={(e) => handleDownload(item, e)}
+                      title="Enregistrer dans la pellicule"
+                      className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
                     >
-                      <Trash2 size={12} />
+                      <Download size={12} />
                     </span>
-                  )}
+                    {!isDemoAdmin && (
+                      <span
+                        onClick={(e) => handleDelete(item, e)}
+                        title="Supprimer définitivement du cloud"
+                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                      >
+                        <Trash2 size={12} />
+                      </span>
+                    )}
+                  </div>
                 </button>
               ))}
             </div>
