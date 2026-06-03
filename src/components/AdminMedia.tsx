@@ -68,20 +68,40 @@ const AdminMedia = ({ onBack }: Props) => {
   const handleDownload = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const res = await fetch(item.url, { mode: "cors" });
+      const res = await fetch(item.url, { mode: "cors", cache: "no-store" });
       if (!res.ok) throw new Error("Téléchargement impossible");
       const blob = await res.blob();
+      const mime = blob.type || (item.type === "image" ? "image/jpeg" : "video/mp4");
+      const file = new File([blob], item.name, { type: mime });
+
+      // iOS / Android: use Web Share so l'utilisateur peut "Enregistrer dans Photos / Pellicule"
+      const nav: any = navigator;
+      if (nav.canShare && nav.canShare({ files: [file] })) {
+        try {
+          await nav.share({ files: [file], title: item.name });
+          toast.success("Partagé — choisissez « Enregistrer l'image/vidéo »");
+          return;
+        } catch (err: any) {
+          if (err?.name === "AbortError") return; // user cancelled
+          // fallback below
+        }
+      }
+
+      // Desktop fallback: téléchargement classique
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
       a.download = item.name;
+      a.rel = "noopener";
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-      toast.success("Enregistré dans la pellicule");
+      toast.success("Téléchargement lancé");
     } catch (err: any) {
-      toast.error(err.message || "Erreur de téléchargement");
+      // Dernier recours : ouvrir l'URL dans un nouvel onglet
+      window.open(item.url, "_blank", "noopener");
+      toast.error(err?.message || "Utilisez « Enregistrer » depuis l'aperçu");
     }
   };
 
