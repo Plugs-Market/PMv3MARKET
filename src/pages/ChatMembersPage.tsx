@@ -375,7 +375,10 @@ const ChatMembersPage = () => {
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <BarChart3 size={10} className="text-primary" />
             {tab === "members"
-              ? (membersLoading ? "Chargement…" : `${members.length} membre${members.length > 1 ? "s" : ""} actif${members.length > 1 ? "s" : ""}`)
+              ? (membersLoading ? "Chargement…" : (() => {
+                  const onlineCount = members.filter((m) => m.is_online).length;
+                  return `${members.length} membre${members.length > 1 ? "s" : ""}${onlineCount > 0 ? ` (${onlineCount} en ligne)` : ""}`;
+                })())
               : tab === "media"
               ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
               : tab === "audio"
