@@ -377,7 +377,7 @@ const ChatMembersPage = () => {
             {tab === "members"
               ? (membersLoading ? "Chargement…" : (() => {
                   const onlineCount = members.filter((m) => m.is_online).length;
-                  return `${members.length} membre${members.length > 1 ? "s" : ""}${onlineCount > 0 ? ` (${onlineCount} en ligne)` : ""}`;
+                  return `👥 ${members.length} membre${members.length > 1 ? "s" : ""} - 🟢 ${onlineCount} online`;
                 })())
               : tab === "media"
               ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)

@@ -1487,13 +1487,11 @@ const GroupChatPage = () => {
             <Users size={10} className="text-primary" />
             {(() => {
               const total = chatStats.total || participants.length;
+              const online = chatStats.online || 0;
               return (
-                <>
-                  {total} utilisateur{total > 1 ? "s" : ""}
-                  {chatStats.online > 0 && (
-                    <span className="text-primary"> ({chatStats.online} en ligne)</span>
-                  )}
-                </>
+                <span className="truncate">
+                  👥 {total} membre{total > 1 ? "s" : ""} - 🟢 {online} online
+                </span>
               );
             })()}
           </p>
