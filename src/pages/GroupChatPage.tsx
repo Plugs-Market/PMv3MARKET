@@ -1485,7 +1485,17 @@ const GroupChatPage = () => {
           <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Users size={10} className="text-primary" />
-            {participants.length} utilisateur{participants.length > 1 ? "s" : ""}
+            {(() => {
+              const total = chatStats.total || participants.length;
+              return (
+                <>
+                  {total} utilisateur{total > 1 ? "s" : ""}
+                  {chatStats.online > 0 && (
+                    <span className="text-primary"> ({chatStats.online} en ligne)</span>
+                  )}
+                </>
+              );
+            })()}
           </p>
         </div>
         <button
