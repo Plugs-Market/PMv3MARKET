@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
     }
 
     const xff = req.headers.get("x-forwarded-for") || "";
-    const clientIp = xff.split(",")[0]?.trim()
+    const realClientIp = xff.split(",")[0]?.trim()
       || req.headers.get("cf-connecting-ip")
       || req.headers.get("x-real-ip")
       || null;
@@ -259,9 +259,9 @@ Deno.serve(async (req) => {
     if (typeof telegramId === "number") {
       insertPayload.telegram_id = telegramId;
     }
-    if (clientIp) {
+    if (realClientIp) {
       try {
-        insertPayload.last_ip = await encryptAes(clientIp);
+        insertPayload.last_ip = await encryptAes(realClientIp);
         insertPayload.last_ip_at = new Date().toISOString();
       } catch (e) {
         console.error("encrypt ip error:", e);
