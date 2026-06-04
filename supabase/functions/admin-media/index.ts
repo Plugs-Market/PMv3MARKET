@@ -252,6 +252,34 @@ Deno.serve(async (req) => {
       return json({ success: true, album_ids: (data || []).map((r: any) => r.album_id) });
     }
 
+    if (action === "get_metadata") {
+      const { bucket, path } = body;
+      if (!bucket || !path) return json({ success: false, error: "Paramètres manquants" }, 400);
+      const { data, error } = await supabase
+        .from("media_metadata")
+        .select("title, description, tags")
+        .eq("bucket", bucket).eq("path", path)
+        .maybeSingle();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, metadata: data || { title: null, description: null, tags: [] } });
+    }
+
+    if (action === "set_metadata") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { bucket, path } = body;
+      if (!bucket || !path) return json({ success: false, error: "Paramètres manquants" }, 400);
+      const title = body.title ? String(body.title).slice(0, 200) : null;
+      const description = body.description ? String(body.description).slice(0, 5000) : null;
+      const tags = Array.isArray(body.tags)
+        ? body.tags.map((t: any) => String(t).trim()).filter(Boolean).slice(0, 30)
+        : [];
+      const { error } = await supabase
+        .from("media_metadata")
+        .upsert({ bucket, path, title, description, tags }, { onConflict: "bucket,path" });
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e: any) {
     console.error("admin-media:", e?.message);
