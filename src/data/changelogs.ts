@@ -30,6 +30,44 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.86.0",
+    date: "2026-06-04",
+    title: "Médias Admin — Albums, métadonnées BBCode, téléchargement & édition",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🖼️ GESTIONNAIRE DE MÉDIAS — REFONTE COMPLÈTE ━━━━━━━━━━",
+      "🆕 Nouvel onglet **Albums** dans Admin > Médias : création, visualisation et suppression de dossiers virtuels regroupant photos/vidéos",
+      "🆕 Vue détaillée d'album avec couverture automatique (premier média) et compteur d'éléments",
+      "🆕 Bouton **FolderPlus** sur chaque média (photos/vidéos) : popup multi-sélection pour ajouter le média à un ou plusieurs albums simultanément",
+      "🆕 Bouton **Pencil** : popup d'édition des métadonnées d'un média (titre, tags séparés par virgules, description BBCode jusqu'à 5000 caractères)",
+      "🆕 Bouton **Download** : enregistrement direct du média dans la pellicule/téléchargements de l'appareil (fix: fetch blob + a.download au lieu d'open href)",
+      "🆕 Bouton **Trash2** : suppression définitive du média depuis le bucket Storage + nettoyage des liaisons albums",
+      "🎨 Icônes des actions agrandies (size 16, padding 2, ombre, hover transitions) — plus cliquables au doigt sur mobile",
+      "🎨 Boutons repositionnés avec `flex-wrap gap-1.5` pour ne plus se chevaucher sur les vignettes",
+      "🔧 Fix popup d'édition non rendue dans la vue album (extraction de `renderEditDialog()` partagé entre grid et album view)",
+      "━━━━━━━━━━ 🗄️ BACK-END — NOUVELLES TABLES & ACTIONS ━━━━━━━━━━",
+      "🗄️ Table `media_albums` (id, name, description, cover_bucket, cover_path, created_at, updated_at) + RLS admin-only",
+      "🗄️ Table `media_album_items` (album_id, bucket, path, added_at) — liaison N-N médias/albums, unique (album_id, bucket, path)",
+      "🗄️ Table `media_metadata` (bucket, path, title, description, tags[], timestamps) — unique (bucket, path), trigger `update_updated_at_column()`",
+      "⚙️ Edge function `admin-media` étendue avec 11 nouvelles actions : `list_albums`, `create_album`, `delete_album`, `rename_album`, `add_to_albums`, `set_media_albums`, `list_album_items`, `remove_from_album`, `get_media_albums`, `get_metadata`, `set_metadata`",
+      "⚙️ La suppression d'un média propage le nettoyage automatique dans `media_album_items`",
+      "🔒 Toutes les actions d'écriture refusent les comptes **Demo Admin** (lecture seule)",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260604172522_96dc962a-f1bb-428c-b9cc-c72fb34e1b0b.sql",
+        "supabase/migrations/20260604175103_b6a8e75e-035f-47d7-b0f7-54ecbc4e1529.sql",
+      ],
+      modified: [
+        "src/components/AdminMedia.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-media/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.85.3",
     date: "2026-06-03",
     title: "Wallets BTC / ETH / LTC — scan parallèle + cache 30s (rapidité ×10)",
