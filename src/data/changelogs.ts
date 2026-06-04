@@ -30,6 +30,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.86.1",
+    date: "2026-06-04",
+    title: "Fix — Création de compte (seed 16 mots)",
+    scope: "safe-remix",
+    changes: [
+      "🐛 Correction de la génération de seed 16 mots lors de l'inscription — suppression d'un doublon de variable `clientIp` dans la Edge Function auth-register",
+      "🔧 Renommage de la variable en `realClientIp` pour éviter le conflit de portée et permettre l'insertion correcte en base lors de la création de profil"
+    ],
+    files: {
+      modified: ["supabase/functions/auth-register/index.ts"]
+    }
+  },
+  {
     version: "2.86.0",
     date: "2026-06-04",
     title: "Médias Admin — Albums, métadonnées BBCode, téléchargement & édition",
