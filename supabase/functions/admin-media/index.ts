@@ -1,4 +1,4 @@
-// Liste tous les médias (images & vidéos) stockés dans les buckets Supabase.
+// Liste tous les médias (images & vidéos) stockés dans les buckets Supabase + gestion des albums.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -53,7 +53,6 @@ async function listRecursive(supabase: any, bucket: string, prefix = "", acc: Me
     if (!data || data.length === 0) break;
     for (const entry of data) {
       const fullPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-      // Folders have id === null
       if (entry.id === null) {
         await listRecursive(supabase, bucket, fullPath, acc);
       } else {
@@ -112,7 +111,145 @@ Deno.serve(async (req) => {
       if (!bucket || !path) return json({ success: false, error: "Paramètres manquants" }, 400);
       const { error } = await supabase.storage.from(bucket).remove([path]);
       if (error) return json({ success: false, error: error.message }, 500);
+      await supabase.from("media_album_items").delete().eq("bucket", bucket).eq("path", path);
       return json({ success: true });
+    }
+
+    // ===== Albums =====
+    if (action === "list_albums") {
+      const { data: albums, error } = await supabase
+        .from("media_albums")
+        .select("id, name, description, cover_bucket, cover_path, created_at, updated_at")
+        .order("created_at", { ascending: false });
+      if (error) return json({ success: false, error: error.message }, 500);
+      const { data: items } = await supabase
+        .from("media_album_items")
+        .select("album_id, bucket, path");
+      const counts: Record<string, number> = {};
+      const covers: Record<string, { bucket: string; path: string }> = {};
+      (items || []).forEach((it: any) => {
+        counts[it.album_id] = (counts[it.album_id] || 0) + 1;
+        if (!covers[it.album_id]) covers[it.album_id] = { bucket: it.bucket, path: it.path };
+      });
+      const enriched = (albums || []).map((a: any) => {
+        const cov = a.cover_path ? { bucket: a.cover_bucket, path: a.cover_path } : covers[a.id];
+        let cover_url: string | null = null;
+        if (cov) {
+          const { data: pub } = supabase.storage.from(cov.bucket).getPublicUrl(cov.path);
+          cover_url = pub.publicUrl;
+        }
+        return { ...a, count: counts[a.id] || 0, cover_url };
+      });
+      return json({ success: true, albums: enriched });
+    }
+
+    if (action === "create_album") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const name = String(body.name || "").trim();
+      if (!name) return json({ success: false, error: "Nom requis" }, 400);
+      const description = body.description ? String(body.description).slice(0, 500) : null;
+      const { data, error } = await supabase
+        .from("media_albums")
+        .insert({ name: name.slice(0, 120), description })
+        .select()
+        .single();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, album: data });
+    }
+
+    if (action === "delete_album") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { album_id } = body;
+      if (!album_id) return json({ success: false, error: "album_id requis" }, 400);
+      const { error } = await supabase.from("media_albums").delete().eq("id", album_id);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "rename_album") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { album_id, name } = body;
+      if (!album_id || !name) return json({ success: false, error: "Paramètres manquants" }, 400);
+      const { error } = await supabase.from("media_albums").update({ name: String(name).slice(0, 120) }).eq("id", album_id);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "add_to_albums") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { bucket, path, album_ids } = body;
+      if (!bucket || !path || !Array.isArray(album_ids)) {
+        return json({ success: false, error: "Paramètres manquants" }, 400);
+      }
+      if (album_ids.length === 0) return json({ success: true });
+      const rows = album_ids.map((id: string) => ({ album_id: id, bucket, path }));
+      const { error } = await supabase.from("media_album_items").upsert(rows, { onConflict: "album_id,bucket,path", ignoreDuplicates: true });
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "set_media_albums") {
+      // Remplace l'appartenance d'un média (bucket+path) aux albums fournis
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { bucket, path, album_ids } = body;
+      if (!bucket || !path || !Array.isArray(album_ids)) {
+        return json({ success: false, error: "Paramètres manquants" }, 400);
+      }
+      // delete all existing
+      await supabase.from("media_album_items").delete().eq("bucket", bucket).eq("path", path);
+      if (album_ids.length > 0) {
+        const rows = album_ids.map((id: string) => ({ album_id: id, bucket, path }));
+        const { error } = await supabase.from("media_album_items").insert(rows);
+        if (error) return json({ success: false, error: error.message }, 500);
+      }
+      return json({ success: true });
+    }
+
+    if (action === "list_album_items") {
+      const { album_id } = body;
+      if (!album_id) return json({ success: false, error: "album_id requis" }, 400);
+      const { data, error } = await supabase
+        .from("media_album_items")
+        .select("bucket, path, added_at")
+        .eq("album_id", album_id)
+        .order("added_at", { ascending: false });
+      if (error) return json({ success: false, error: error.message }, 500);
+      const items = (data || []).map((it: any) => {
+        const { data: pub } = supabase.storage.from(it.bucket).getPublicUrl(it.path);
+        const isImg = IMAGE_EXT.test(it.path);
+        return {
+          bucket: it.bucket,
+          path: it.path,
+          name: it.path.split("/").pop() || it.path,
+          url: pub.publicUrl,
+          type: isImg ? "image" : "video",
+          added_at: it.added_at,
+        };
+      });
+      return json({ success: true, items });
+    }
+
+    if (action === "remove_from_album") {
+      if (!auth.isAdmin) return json({ success: false, error: "Lecture seule" }, 403);
+      const { album_id, bucket, path } = body;
+      if (!album_id || !bucket || !path) return json({ success: false, error: "Paramètres manquants" }, 400);
+      const { error } = await supabase
+        .from("media_album_items")
+        .delete()
+        .eq("album_id", album_id).eq("bucket", bucket).eq("path", path);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "get_media_albums") {
+      const { bucket, path } = body;
+      if (!bucket || !path) return json({ success: false, error: "Paramètres manquants" }, 400);
+      const { data, error } = await supabase
+        .from("media_album_items")
+        .select("album_id")
+        .eq("bucket", bucket).eq("path", path);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, album_ids: (data || []).map((r: any) => r.album_id) });
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);
