@@ -355,15 +355,33 @@ const AdminMedia = ({ onBack }: Props) => {
                     </div>
                   </>
                 )}
-                {!isDemoAdmin && (
+                <div className="absolute top-1.5 right-1.5 flex gap-1">
                   <span
-                    onClick={(e) => removeFromAlbum(item, e)}
-                    title="Retirer de l'album"
-                    className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                    onClick={(e) => handleDownload(item, e)}
+                    title="Enregistrer dans la pellicule"
+                    className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
                   >
-                    <X size={12} />
+                    <Download size={12} />
                   </span>
-                )}
+                  {!isDemoAdmin && (
+                    <>
+                      <span
+                        onClick={(e) => openEditMeta(item, e)}
+                        title="Modifier les informations"
+                        className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                      >
+                        <Pencil size={12} />
+                      </span>
+                      <span
+                        onClick={(e) => removeFromAlbum(item, e)}
+                        title="Retirer de l'album"
+                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                      >
+                        <X size={12} />
+                      </span>
+                    </>
+                  )}
+                </div>
               </button>
             ))}
           </div>
