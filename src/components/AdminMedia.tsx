@@ -355,29 +355,29 @@ const AdminMedia = ({ onBack }: Props) => {
                     </div>
                   </>
                 )}
-                <div className="absolute top-1.5 right-1.5 flex gap-1">
+                <div className="absolute top-2 right-2 flex gap-1.5">
                   <span
                     onClick={(e) => handleDownload(item, e)}
                     title="Enregistrer dans la pellicule"
-                    className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
+                    className="p-2 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary shadow-md"
                   >
-                    <Download size={12} />
+                    <Download size={16} />
                   </span>
                   {!isDemoAdmin && (
                     <>
                       <span
                         onClick={(e) => openEditMeta(item, e)}
                         title="Modifier les informations"
-                        className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                        className="p-2 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80 shadow-md"
                       >
-                        <Pencil size={12} />
+                        <Pencil size={16} />
                       </span>
                       <span
                         onClick={(e) => removeFromAlbum(item, e)}
                         title="Retirer de l'album"
-                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                        className="p-2 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive shadow-md"
                       >
-                        <X size={12} />
+                        <X size={16} />
                       </span>
                     </>
                   )}
@@ -389,6 +389,7 @@ const AdminMedia = ({ onBack }: Props) => {
         {lightbox && (
           <ImageLightbox images={lightbox.list} initialIndex={lightbox.index} onClose={() => setLightbox(null)} />
         )}
+        {renderEditDialog()}
       </div>
     );
   }
@@ -560,7 +561,81 @@ const AdminMedia = ({ onBack }: Props) => {
         </DialogContent>
       </Dialog>
 
-      {/* Edit metadata dialog */}
+      {renderEditDialog()}
+    </div>
+  );
+
+  function renderMediaGrid() {
+    if (loading) {
+      return <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>;
+    }
+    if (filtered.length === 0) {
+      return <p className="text-center text-muted-foreground py-12">Aucun média</p>;
+    }
+    return (
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {filtered.map((item, idx) => (
+          <button
+            key={`${item.bucket}/${item.path}`}
+            onClick={() => openAt(idx)}
+            className="group relative aspect-square rounded-xl overflow-hidden border border-border bg-card/40 hover:border-primary/60 transition"
+          >
+            {item.type === "image" ? (
+              <img src={item.url} alt={item.name} loading="lazy" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            ) : (
+              <>
+                <video src={item.url} muted playsInline preload="metadata" className="w-full h-full object-cover bg-black" />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
+                  <VideoIcon className="text-white drop-shadow-lg" size={28} />
+                </div>
+              </>
+            )}
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 text-left">
+              <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
+              <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
+            </div>
+            <div className="absolute top-2 right-2 flex flex-wrap gap-1.5 justify-end max-w-[80%]">
+              <span
+                onClick={(e) => handleDownload(item, e)}
+                title="Enregistrer dans la pellicule"
+                className="p-2 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary shadow-md"
+              >
+                <Download size={16} />
+              </span>
+              {!isDemoAdmin && (
+                <>
+                  <span
+                    onClick={(e) => openAddToAlbum(item, e)}
+                    title="Ajouter à un album"
+                    className="p-2 rounded-full bg-accent text-accent-foreground cursor-pointer hover:bg-accent/80 shadow-md"
+                  >
+                    <FolderPlus size={16} />
+                  </span>
+                  <span
+                    onClick={(e) => openEditMeta(item, e)}
+                    title="Modifier les informations"
+                    className="p-2 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80 shadow-md"
+                  >
+                    <Pencil size={16} />
+                  </span>
+                  <span
+                    onClick={(e) => handleDelete(item, e)}
+                    title="Supprimer définitivement du cloud"
+                    className="p-2 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive shadow-md"
+                  >
+                    <Trash2 size={16} />
+                  </span>
+                </>
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function renderEditDialog() {
+    return (
       <Dialog open={!!editDialog} onOpenChange={(o) => !o && setEditDialog(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -606,75 +681,6 @@ const AdminMedia = ({ onBack }: Props) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-
-  function renderMediaGrid() {
-    if (loading) {
-      return <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>;
-    }
-    if (filtered.length === 0) {
-      return <p className="text-center text-muted-foreground py-12">Aucun média</p>;
-    }
-    return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {filtered.map((item, idx) => (
-          <button
-            key={`${item.bucket}/${item.path}`}
-            onClick={() => openAt(idx)}
-            className="group relative aspect-square rounded-xl overflow-hidden border border-border bg-card/40 hover:border-primary/60 transition"
-          >
-            {item.type === "image" ? (
-              <img src={item.url} alt={item.name} loading="lazy" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-            ) : (
-              <>
-                <video src={item.url} muted playsInline preload="metadata" className="w-full h-full object-cover bg-black" />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
-                  <VideoIcon className="text-white drop-shadow-lg" size={28} />
-                </div>
-              </>
-            )}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 text-left">
-              <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
-              <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
-            </div>
-            <div className="absolute top-1.5 right-1.5 flex gap-1 transition">
-              <span
-                onClick={(e) => handleDownload(item, e)}
-                title="Enregistrer dans la pellicule"
-                className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
-              >
-                <Download size={12} />
-              </span>
-              {!isDemoAdmin && (
-                <>
-                  <span
-                    onClick={(e) => openAddToAlbum(item, e)}
-                    title="Ajouter à un album"
-                    className="p-1.5 rounded-full bg-accent text-accent-foreground cursor-pointer hover:bg-accent/80"
-                  >
-                    <FolderPlus size={12} />
-                  </span>
-                  <span
-                    onClick={(e) => openEditMeta(item, e)}
-                    title="Modifier les informations"
-                    className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
-                  >
-                    <Pencil size={12} />
-                  </span>
-                  <span
-                    onClick={(e) => handleDelete(item, e)}
-                    title="Supprimer définitivement du cloud"
-                    className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
-                  >
-                    <Trash2 size={12} />
-                  </span>
-                </>
-              )}
-            </div>
-          </button>
-        ))}
-      </div>
     );
   }
 };
