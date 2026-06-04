@@ -355,29 +355,29 @@ const AdminMedia = ({ onBack }: Props) => {
                     </div>
                   </>
                 )}
-                <div className="absolute top-1.5 right-1.5 flex gap-1">
+                <div className="absolute top-2 right-2 flex gap-1.5">
                   <span
                     onClick={(e) => handleDownload(item, e)}
                     title="Enregistrer dans la pellicule"
-                    className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
+                    className="p-2 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary shadow-md"
                   >
-                    <Download size={12} />
+                    <Download size={16} />
                   </span>
                   {!isDemoAdmin && (
                     <>
                       <span
                         onClick={(e) => openEditMeta(item, e)}
                         title="Modifier les informations"
-                        className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                        className="p-2 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80 shadow-md"
                       >
-                        <Pencil size={12} />
+                        <Pencil size={16} />
                       </span>
                       <span
                         onClick={(e) => removeFromAlbum(item, e)}
                         title="Retirer de l'album"
-                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                        className="p-2 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive shadow-md"
                       >
-                        <X size={12} />
+                        <X size={16} />
                       </span>
                     </>
                   )}
