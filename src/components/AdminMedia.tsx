@@ -609,6 +609,13 @@ const AdminMedia = ({ onBack }: Props) => {
                     <FolderPlus size={12} />
                   </span>
                   <span
+                    onClick={(e) => openEditMeta(item, e)}
+                    title="Modifier les informations"
+                    className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                  >
+                    <Pencil size={12} />
+                  </span>
+                  <span
                     onClick={(e) => handleDelete(item, e)}
                     title="Supprimer définitivement du cloud"
                     className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
