@@ -984,6 +984,68 @@ export type Database = {
         }
         Relationships: []
       }
+      media_album_items: {
+        Row: {
+          added_at: string
+          album_id: string
+          bucket: string
+          id: string
+          path: string
+        }
+        Insert: {
+          added_at?: string
+          album_id: string
+          bucket: string
+          id?: string
+          path: string
+        }
+        Update: {
+          added_at?: string
+          album_id?: string
+          bucket?: string
+          id?: string
+          path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_album_items_album_id_fkey"
+            columns: ["album_id"]
+            isOneToOne: false
+            referencedRelation: "media_albums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_albums: {
+        Row: {
+          cover_bucket: string | null
+          cover_path: string | null
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          cover_bucket?: string | null
+          cover_path?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          cover_bucket?: string | null
+          cover_path?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string
