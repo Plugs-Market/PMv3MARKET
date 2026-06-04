@@ -206,6 +206,51 @@ const AdminMedia = ({ onBack }: Props) => {
     }
   };
 
+  const openEditMeta = async (item: MediaItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isDemoAdmin) return;
+    try {
+      const { data } = await supabase.functions.invoke("admin-media", {
+        body: { action: "get_metadata", session_token: token(), bucket: item.bucket, path: item.path },
+      });
+      const m = data?.metadata || {};
+      setEditDialog({
+        item,
+        title: m.title || "",
+        tags: Array.isArray(m.tags) ? m.tags.join(", ") : "",
+        description: m.description || "",
+      });
+    } catch {
+      setEditDialog({ item, title: "", tags: "", description: "" });
+    }
+  };
+
+  const saveEditMeta = async () => {
+    if (!editDialog) return;
+    setSavingEdit(true);
+    try {
+      const tags = editDialog.tags.split(",").map((t) => t.trim()).filter(Boolean);
+      const { data, error } = await supabase.functions.invoke("admin-media", {
+        body: {
+          action: "set_metadata",
+          session_token: token(),
+          bucket: editDialog.item.bucket,
+          path: editDialog.item.path,
+          title: editDialog.title || null,
+          description: editDialog.description || null,
+          tags,
+        },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+      toast.success("Informations enregistrées");
+      setEditDialog(null);
+    } catch (e: any) {
+      toast.error(e.message || "Erreur");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const createAlbum = async () => {
     const name = newAlbumName.trim();
     if (!name) return;
