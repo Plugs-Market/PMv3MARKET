@@ -633,6 +633,56 @@ const AdminMedia = ({ onBack }: Props) => {
       </div>
     );
   }
+
+  function renderEditDialog() {
+    return (
+      <Dialog open={!!editDialog} onOpenChange={(o) => !o && setEditDialog(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Informations du média</DialogTitle>
+          </DialogHeader>
+          {editDialog && (
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground truncate">{editDialog.item.name}</p>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Titre</label>
+                <Input
+                  value={editDialog.title}
+                  onChange={(e) => setEditDialog({ ...editDialog, title: e.target.value })}
+                  placeholder="Titre du média"
+                  maxLength={200}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Tags (séparés par des virgules)</label>
+                <Input
+                  value={editDialog.tags}
+                  onChange={(e) => setEditDialog({ ...editDialog, tags: e.target.value })}
+                  placeholder="ex: produit, nature, été"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Description (BBCode supporté)</label>
+                <Textarea
+                  value={editDialog.description}
+                  onChange={(e) => setEditDialog({ ...editDialog, description: e.target.value })}
+                  placeholder="[b]Gras[/b], [i]italique[/i], [url=https://...]lien[/url]..."
+                  rows={6}
+                  maxLength={5000}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditDialog(null)}>Annuler</Button>
+            <Button onClick={saveEditMeta} disabled={savingEdit}>
+              {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 };
 
 export default AdminMedia;
