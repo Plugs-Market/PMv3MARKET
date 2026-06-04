@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Image as ImageIcon, Video as VideoIcon, Loader2, RefreshCw, Trash2, FolderOpen, Download, FolderPlus, Plus, Album as AlbumIcon, Check, X } from "lucide-react";
+import { ArrowLeft, Image as ImageIcon, Video as VideoIcon, Loader2, RefreshCw, Trash2, FolderOpen, Download, FolderPlus, Plus, Album as AlbumIcon, Check, X, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -57,6 +57,10 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const [addDialog, setAddDialog] = useState<{ item: MediaItem; selected: Set<string> } | null>(null);
   const [savingAdd, setSavingAdd] = useState(false);
+
+  // Edit metadata dialog
+  const [editDialog, setEditDialog] = useState<{ item: MediaItem; title: string; tags: string; description: string } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Album view
   const [openedAlbum, setOpenedAlbum] = useState<AlbumItem | null>(null);
@@ -202,6 +206,51 @@ const AdminMedia = ({ onBack }: Props) => {
     }
   };
 
+  const openEditMeta = async (item: MediaItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isDemoAdmin) return;
+    try {
+      const { data } = await supabase.functions.invoke("admin-media", {
+        body: { action: "get_metadata", session_token: token(), bucket: item.bucket, path: item.path },
+      });
+      const m = data?.metadata || {};
+      setEditDialog({
+        item,
+        title: m.title || "",
+        tags: Array.isArray(m.tags) ? m.tags.join(", ") : "",
+        description: m.description || "",
+      });
+    } catch {
+      setEditDialog({ item, title: "", tags: "", description: "" });
+    }
+  };
+
+  const saveEditMeta = async () => {
+    if (!editDialog) return;
+    setSavingEdit(true);
+    try {
+      const tags = editDialog.tags.split(",").map((t) => t.trim()).filter(Boolean);
+      const { data, error } = await supabase.functions.invoke("admin-media", {
+        body: {
+          action: "set_metadata",
+          session_token: token(),
+          bucket: editDialog.item.bucket,
+          path: editDialog.item.path,
+          title: editDialog.title || null,
+          description: editDialog.description || null,
+          tags,
+        },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+      toast.success("Informations enregistrées");
+      setEditDialog(null);
+    } catch (e: any) {
+      toast.error(e.message || "Erreur");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const createAlbum = async () => {
     const name = newAlbumName.trim();
     if (!name) return;
@@ -306,15 +355,33 @@ const AdminMedia = ({ onBack }: Props) => {
                     </div>
                   </>
                 )}
-                {!isDemoAdmin && (
+                <div className="absolute top-1.5 right-1.5 flex gap-1">
                   <span
-                    onClick={(e) => removeFromAlbum(item, e)}
-                    title="Retirer de l'album"
-                    className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                    onClick={(e) => handleDownload(item, e)}
+                    title="Enregistrer dans la pellicule"
+                    className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
                   >
-                    <X size={12} />
+                    <Download size={12} />
                   </span>
-                )}
+                  {!isDemoAdmin && (
+                    <>
+                      <span
+                        onClick={(e) => openEditMeta(item, e)}
+                        title="Modifier les informations"
+                        className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                      >
+                        <Pencil size={12} />
+                      </span>
+                      <span
+                        onClick={(e) => removeFromAlbum(item, e)}
+                        title="Retirer de l'album"
+                        className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                      >
+                        <X size={12} />
+                      </span>
+                    </>
+                  )}
+                </div>
               </button>
             ))}
           </div>
@@ -492,6 +559,53 @@ const AdminMedia = ({ onBack }: Props) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit metadata dialog */}
+      <Dialog open={!!editDialog} onOpenChange={(o) => !o && setEditDialog(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Informations du média</DialogTitle>
+          </DialogHeader>
+          {editDialog && (
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground truncate">{editDialog.item.name}</p>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Titre</label>
+                <Input
+                  value={editDialog.title}
+                  onChange={(e) => setEditDialog({ ...editDialog, title: e.target.value })}
+                  placeholder="Titre du média"
+                  maxLength={200}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Tags (séparés par des virgules)</label>
+                <Input
+                  value={editDialog.tags}
+                  onChange={(e) => setEditDialog({ ...editDialog, tags: e.target.value })}
+                  placeholder="ex: produit, nature, été"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block">Description (BBCode supporté)</label>
+                <Textarea
+                  value={editDialog.description}
+                  onChange={(e) => setEditDialog({ ...editDialog, description: e.target.value })}
+                  placeholder="[b]Gras[/b], [i]italique[/i], [url=https://...]lien[/url]..."
+                  rows={6}
+                  maxLength={5000}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditDialog(null)}>Annuler</Button>
+            <Button onClick={saveEditMeta} disabled={savingEdit}>
+              {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 
@@ -540,6 +654,13 @@ const AdminMedia = ({ onBack }: Props) => {
                     className="p-1.5 rounded-full bg-accent text-accent-foreground cursor-pointer hover:bg-accent/80"
                   >
                     <FolderPlus size={12} />
+                  </span>
+                  <span
+                    onClick={(e) => openEditMeta(item, e)}
+                    title="Modifier les informations"
+                    className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                  >
+                    <Pencil size={12} />
                   </span>
                   <span
                     onClick={(e) => handleDelete(item, e)}
