@@ -389,6 +389,7 @@ const AdminMedia = ({ onBack }: Props) => {
         {lightbox && (
           <ImageLightbox images={lightbox.list} initialIndex={lightbox.index} onClose={() => setLightbox(null)} />
         )}
+        {renderEditDialog()}
       </div>
     );
   }
