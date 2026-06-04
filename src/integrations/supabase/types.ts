@@ -1046,6 +1046,36 @@ export type Database = {
         }
         Relationships: []
       }
+      media_metadata: {
+        Row: {
+          bucket: string
+          created_at: string
+          description: string | null
+          path: string
+          tags: string[]
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          bucket: string
+          created_at?: string
+          description?: string | null
+          path: string
+          tags?: string[]
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bucket?: string
+          created_at?: string
+          description?: string | null
+          path?: string
+          tags?: string[]
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string
