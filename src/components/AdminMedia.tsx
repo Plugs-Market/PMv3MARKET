@@ -58,6 +58,10 @@ const AdminMedia = ({ onBack }: Props) => {
   const [addDialog, setAddDialog] = useState<{ item: MediaItem; selected: Set<string> } | null>(null);
   const [savingAdd, setSavingAdd] = useState(false);
 
+  // Edit metadata dialog
+  const [editDialog, setEditDialog] = useState<{ item: MediaItem; title: string; tags: string; description: string } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
   // Album view
   const [openedAlbum, setOpenedAlbum] = useState<AlbumItem | null>(null);
   const [albumItems, setAlbumItems] = useState<MediaItem[]>([]);
