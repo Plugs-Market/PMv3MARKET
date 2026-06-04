@@ -594,36 +594,36 @@ const AdminMedia = ({ onBack }: Props) => {
               <p className="text-[10px] text-white/90 truncate">{item.bucket}</p>
               <p className="text-[10px] text-white/60">{formatSize(item.size)}</p>
             </div>
-            <div className="absolute top-1.5 right-1.5 flex gap-1 transition">
+            <div className="absolute top-2 right-2 flex flex-wrap gap-1.5 justify-end max-w-[80%]">
               <span
                 onClick={(e) => handleDownload(item, e)}
                 title="Enregistrer dans la pellicule"
-                className="p-1.5 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary"
+                className="p-2 rounded-full bg-primary/80 text-primary-foreground cursor-pointer hover:bg-primary shadow-md"
               >
-                <Download size={12} />
+                <Download size={16} />
               </span>
               {!isDemoAdmin && (
                 <>
                   <span
                     onClick={(e) => openAddToAlbum(item, e)}
                     title="Ajouter à un album"
-                    className="p-1.5 rounded-full bg-accent text-accent-foreground cursor-pointer hover:bg-accent/80"
+                    className="p-2 rounded-full bg-accent text-accent-foreground cursor-pointer hover:bg-accent/80 shadow-md"
                   >
-                    <FolderPlus size={12} />
+                    <FolderPlus size={16} />
                   </span>
                   <span
                     onClick={(e) => openEditMeta(item, e)}
                     title="Modifier les informations"
-                    className="p-1.5 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80"
+                    className="p-2 rounded-full bg-secondary text-secondary-foreground cursor-pointer hover:bg-secondary/80 shadow-md"
                   >
-                    <Pencil size={12} />
+                    <Pencil size={16} />
                   </span>
                   <span
                     onClick={(e) => handleDelete(item, e)}
                     title="Supprimer définitivement du cloud"
-                    className="p-1.5 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive"
+                    className="p-2 rounded-full bg-destructive/80 text-destructive-foreground cursor-pointer hover:bg-destructive shadow-md"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={16} />
                   </span>
                 </>
               )}
