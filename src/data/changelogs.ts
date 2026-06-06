@@ -184,6 +184,10 @@ export const changelogs: ChangelogEntry[] = [
       "⚙️ Edge function `admin-media` étendue avec 11 nouvelles actions : `list_albums`, `create_album`, `delete_album`, `rename_album`, `add_to_albums`, `set_media_albums`, `list_album_items`, `remove_from_album`, `get_media_albums`, `get_metadata`, `set_metadata`",
       "⚙️ La suppression d'un média propage le nettoyage automatique dans `media_album_items`",
       "🔒 Toutes les actions d'écriture refusent les comptes **Demo Admin** (lecture seule)",
+      "━━━━━━━━━━ 🧭 NAVIGATION ADMIN ━━━━━━━━━━",
+      "🆕 Nouveau widget **« Médias »** (icône `FolderOpen`) ajouté à la grille `AdminDashboard.tsx` → ouvre `AdminMedia` via `onNavigate('medias')`",
+      "🔧 Route `medias` câblée dans `AdminPanel.tsx` (`activeTab === 'medias' && <AdminMedia ... />`) et type `AdminTab` étendu dans `AdminBottomNav.tsx`",
+      "🐛 FIX REMIX : si le widget Médias est absent du dashboard après portage, vérifier (1) entrée `{ id: 'medias', label: 'Médias', icon: FolderOpen, onClick: () => onNavigate?.('medias') }` dans `AdminDashboard.tsx`, (2) handler `activeTab === 'medias'` dans `AdminPanel.tsx`, (3) `'medias'` dans le type `AdminTab`.",
     ],
     files: {
       created: [
@@ -192,11 +196,15 @@ export const changelogs: ChangelogEntry[] = [
       ],
       modified: [
         "src/components/AdminMedia.tsx",
+        "src/components/AdminDashboard.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminBottomNav.tsx",
         "src/integrations/supabase/types.ts",
         "supabase/functions/admin-media/index.ts",
         "src/data/changelogs.ts",
       ],
     },
+
   },
 
   {
