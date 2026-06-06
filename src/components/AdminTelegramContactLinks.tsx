@@ -160,6 +160,23 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         )}
       </div>
 
+      {!editing && (
+        <div className="mb-4 p-3 rounded-xl bg-card border border-border flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground">Bouton « Créer le ticket de vérification »</p>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Affiche le bouton de ticket interne MEET-UP dans le panier. Lorsqu'il est désactivé, les utilisateurs ne peuvent plus créer ce ticket pour les commandes MEET-UP ; les tickets pour les commandes postales (et autres) restent disponibles.
+            </p>
+          </div>
+          <Switch
+            checked={ticketEnabled}
+            disabled={savingTicket || loading}
+            onCheckedChange={toggleTicketEnabled}
+          />
+        </div>
+      )}
+
+
       {editing ? (
         <div className="space-y-4 p-4 rounded-xl bg-card border border-border">
           <div>
