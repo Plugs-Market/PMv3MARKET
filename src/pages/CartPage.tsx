@@ -61,141 +61,137 @@ const CartPage = () => {
   const hasMeetupProducts = items.some((item) => effectiveType(item) === "MEET-UP");
   const isMeetupOnly = hasMeetupProducts && !hasPostalProducts;
 
-  // Telegram contact link matching MEET-UP cart categories
-  const [telegramLink, setTelegramLink] = useState<{ label: string; telegram_url: string } | null>(null);
+  // Contact links matching MEET-UP cart categories (multi-platform)
+  type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
+  const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   useEffect(() => {
-    if (!isMeetupOnly) { setTelegramLink(null); return; }
+    if (!isMeetupOnly) { setContactLinks([]); return; }
     const meetupCatIds = Array.from(new Set(
       items
         .filter((it) => effectiveType(it) === "MEET-UP")
         .flatMap((it) => it.category_ids || [])
     ));
-    if (meetupCatIds.length === 0) { setTelegramLink(null); return; }
+    if (meetupCatIds.length === 0) { setContactLinks([]); return; }
     (async () => {
       const { data } = await supabase
         .from("telegram_contact_links")
-        .select("label, telegram_url, category_ids")
+        .select("id, label, telegram_url, category_ids, platform, sort_order")
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
-      const match = (data || []).find((l: any) =>
+      const matches = (data || []).filter((l: any) =>
         Array.isArray(l.category_ids) && l.category_ids.some((cid: string) => meetupCatIds.includes(cid))
-      );
-      setTelegramLink(match ? { label: match.label, telegram_url: match.telegram_url } : null);
+      ).map((l: any) => ({
+        id: l.id,
+        label: l.label,
+        telegram_url: l.telegram_url,
+        platform: (l.platform as string) || "telegram",
+      }));
+      setContactLinks(matches);
     })();
   }, [isMeetupOnly, items]);
 
-  const handleTelegramOrder = async () => {
-    if (!telegramLink) {
-      toast.error("Aucun contact Telegram configuré pour cette catégorie");
-      return;
+  const platformMeta = (p: string) => {
+    switch (p) {
+      case "potato": return { label: "Potato" };
+      case "signal": return { label: "Signal" };
+      case "session": return { label: "Session" };
+      case "whatsapp": return { label: "WhatsApp" };
+      default: return { label: "Telegram" };
     }
+  };
 
-    const rawUrl = telegramLink.telegram_url.trim();
-    const isInvite = /t\.me\/(\+|joinchat\/)/i.test(rawUrl);
-    const usernameMatch = !isInvite
-      ? rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=)([A-Za-z0-9_]{4,32})/i)
-        ?? rawUrl.match(/^@?([A-Za-z0-9_]{4,32})$/)
-      : null;
-    const username = usernameMatch ? usernameMatch[1] : null;
-    const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
+  const handleContactOrder = async (link: ContactLink) => {
+    const platform = link.platform || "telegram";
+    const rawUrl = link.telegram_url.trim();
 
-    const catNames = categories.reduce<Record<string, string>>((acc, category) => {
-      acc[category.id] = category.name;
+    const catNames = categories.reduce<Record<string, string>>((acc, c) => {
+      acc[c.id] = c.name;
       return acc;
     }, {});
-
     const totalSum = items.reduce((s, it) => s + it.price * it.quantity, 0);
-
-    // Format : "CATÉGORIE — NOM PRODUIT\nVARIANTE × QTY - TOTAL €"
     const itemBlocks = items.map((it) => {
       const catName = (it.category_ids || []).map((cid) => catNames[cid]).filter(Boolean)[0] || "";
       const header = catName ? `${catName} — ${it.product_name}` : it.product_name;
       const variant = it.variant_label ? `${it.variant_label} × ${it.quantity}` : `× ${it.quantity}`;
       return `${header}\n${variant} - ${(it.price * it.quantity).toFixed(2)} €`;
     });
-
     const message =
       `🛍️ MEET-UP COMMANDE 🛍️\n\n` +
       `${itemBlocks.join("\n\n")}\n\n` +
       `Total : ${totalSum.toFixed(2)}€`;
 
-    const openTelegram = (primaryUrl: string, fallbackUrl?: string) => {
-      let leftBrowser = false;
+    const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
 
+    const openUrl = (primaryUrl: string, fallbackUrl?: string) => {
+      let leftBrowser = false;
       const cleanup = () => {
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         window.removeEventListener("pagehide", markLeftBrowser);
         window.removeEventListener("blur", handleBlur);
       };
-
       const markLeftBrowser = () => {
         leftBrowser = true;
         cleanup();
-
         if (pendingWindow) {
-          try {
-            if (!pendingWindow.closed && pendingWindow.location.href === "about:blank") {
-              pendingWindow.close();
-            }
-          } catch {
-            // Ignore cross-context access errors when the Telegram app takes over.
-          }
+          try { if (!pendingWindow.closed && pendingWindow.location.href === "about:blank") pendingWindow.close(); } catch {}
         }
       };
-
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === "hidden") {
-          markLeftBrowser();
-        }
-      };
-
-      const handleBlur = () => {
-        window.setTimeout(() => {
-          if (document.visibilityState === "hidden") {
-            markLeftBrowser();
-          }
-        }, 0);
-      };
-
+      const handleVisibilityChange = () => { if (document.visibilityState === "hidden") markLeftBrowser(); };
+      const handleBlur = () => { window.setTimeout(() => { if (document.visibilityState === "hidden") markLeftBrowser(); }, 0); };
       document.addEventListener("visibilitychange", handleVisibilityChange);
       window.addEventListener("pagehide", markLeftBrowser, { once: true });
       window.addEventListener("blur", handleBlur);
-
-      if (pendingWindow) {
-        pendingWindow.location.replace(primaryUrl);
-      } else {
-        window.location.href = primaryUrl;
-      }
-
+      if (pendingWindow) pendingWindow.location.replace(primaryUrl);
+      else window.location.href = primaryUrl;
       if (fallbackUrl && fallbackUrl !== primaryUrl) {
         window.setTimeout(() => {
           if (!leftBrowser && document.visibilityState === "visible") {
-            if (pendingWindow) {
-              pendingWindow.location.replace(fallbackUrl);
-            } else {
-              window.location.href = fallbackUrl;
-            }
+            if (pendingWindow) pendingWindow.location.replace(fallbackUrl);
+            else window.location.href = fallbackUrl;
           }
-
           cleanup();
         }, 1200);
         return;
       }
-
       window.setTimeout(cleanup, 1200);
     };
 
-    if (username) {
-      const encoded = encodeURIComponent(message);
-      const nativeUrl = `tg://resolve?domain=${username}&text=${encoded}`;
-      const webFallback = `https://t.me/${username}?text=${encoded}`;
-      toast.success("Redirection vers Telegram…");
-      openTelegram(nativeUrl, webFallback);
-    } else {
-      try { await navigator.clipboard.writeText(message); } catch {}
-      toast.success("Message copié — collez-le dans Telegram puis envoyez");
-      openTelegram(rawUrl);
+    if (platform === "telegram") {
+      const isInvite = /t\.me\/(\+|joinchat\/)/i.test(rawUrl);
+      const usernameMatch = !isInvite
+        ? rawUrl.match(/(?:t\.me\/|telegram\.me\/|tg:\/\/resolve\?domain=)([A-Za-z0-9_]{4,32})/i)
+          ?? rawUrl.match(/^@?([A-Za-z0-9_]{4,32})$/)
+        : null;
+      const username = usernameMatch ? usernameMatch[1] : null;
+      if (username) {
+        const encoded = encodeURIComponent(message);
+        toast.success("Redirection vers Telegram…");
+        openUrl(`tg://resolve?domain=${username}&text=${encoded}`, `https://t.me/${username}?text=${encoded}`);
+      } else {
+        try { await navigator.clipboard.writeText(message); } catch {}
+        toast.success("Message copié — collez-le dans Telegram puis envoyez");
+        openUrl(rawUrl);
+      }
+      return;
     }
+
+    if (platform === "whatsapp") {
+      const encoded = encodeURIComponent(message);
+      const sep = rawUrl.includes("?") ? "&" : "?";
+      toast.success("Redirection vers WhatsApp…");
+      openUrl(`${rawUrl}${sep}text=${encoded}`);
+      return;
+    }
+
+    // signal / potato / session : pas de pré-remplissage standard → copie + ouverture
+    try { await navigator.clipboard.writeText(message); } catch {}
+    const pLabel = platformMeta(platform).label;
+    if (platform === "session") {
+      toast.success(`ID Session copié dans le message — collez sur ${pLabel}`);
+    } else {
+      toast.success(`Message copié — collez-le dans ${pLabel} puis envoyez`);
+    }
+    openUrl(rawUrl);
   };
 
 
