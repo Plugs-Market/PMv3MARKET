@@ -2205,6 +2205,21 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ===== Réglage global: bouton "Créer le ticket de vérification" MEET-UP =====
+    if (action === "get_meetup_ticket_setting") {
+      const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
+      return new Response(JSON.stringify({ success: true, enabled: data?.meetup_ticket_enabled !== false }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "set_meetup_ticket_setting") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const enabled = Boolean(body.enabled);
+      const { error } = await supabase.from("site_settings").update({ meetup_ticket_enabled: enabled, updated_at: new Date().toISOString() }).eq("id", 1);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // ===== Liens de contact Telegram (assignés aux catégories boutique) =====
     if (action === "list_contact_links") {
       const { data, error } = await supabase
