@@ -30,24 +30,6 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.87.0",
-    date: "2026-06-06",
-    title: "Déplacement — Liens de contact vers Boutique",
-    scope: "safe-remix",
-    changes: [
-      "🔄 L'outil 'Liens de contact' est désormais accessible depuis Admin > Boutique au lieu d'Admin > Outils > Bot Telegram",
-      "🔄 Le widget et la section 'contacts' ont été retirés de l'outil Telegram et intégrés dans la grille de la Gestion Boutique",
-      "🔄 Cela prépare la généralisation future des liens de contact à d'autres applications que Telegram (panier, messageries, etc.)"
-    ],
-    files: {
-      modified: [
-        "src/components/AdminShop.tsx",
-        "src/components/AdminTelegram.tsx",
-        "src/data/changelogs.ts",
-      ]
-    }
-  },
-  {
     version: "2.87.1",
     date: "2026-06-06",
     title: "Panier meetup — contacts assignés, ticket interne & copie auto cross-app",
@@ -73,6 +55,24 @@ export const changelogs: ChangelogEntry[] = [
     files: {
       modified: [
         "src/pages/CartPage.tsx",
+        "src/data/changelogs.ts",
+      ]
+    }
+  },
+  {
+    version: "2.87.0",
+    date: "2026-06-06",
+    title: "Déplacement — Liens de contact vers Boutique",
+    scope: "safe-remix",
+    changes: [
+      "🔄 L'outil 'Liens de contact' est désormais accessible depuis Admin > Boutique au lieu d'Admin > Outils > Bot Telegram",
+      "🔄 Le widget et la section 'contacts' ont été retirés de l'outil Telegram et intégrés dans la grille de la Gestion Boutique",
+      "🔄 Cela prépare la généralisation future des liens de contact à d'autres applications que Telegram (panier, messageries, etc.)"
+    ],
+    files: {
+      modified: [
+        "src/components/AdminShop.tsx",
+        "src/components/AdminTelegram.tsx",
         "src/data/changelogs.ts",
       ]
     }
