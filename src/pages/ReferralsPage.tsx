@@ -35,7 +35,7 @@ const TIERS: { min: number; label: string }[] = [
   { min: 0, label: "Palier 0" },
 ];
 
-const TIER_STEPS: { min: number; label: string; icon: React.ElementType }[] = [
+const TIER_STEPS: { min: number; label: string; icon: import("react").ElementType }[] = [
   { min: 0, label: "0", icon: CircleDot },
   { min: 1, label: "1", icon: Zap },
   { min: 5, label: "2", icon: Flame },
