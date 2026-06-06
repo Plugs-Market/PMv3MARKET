@@ -55,6 +55,13 @@ function getTier(count: number) {
   return { label: current.label, next };
 }
 
+type LeaderboardEntry = {
+  user_id: string;
+  username: string;
+  avatar_url: string | null;
+  count: number;
+};
+
 const ReferralsPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -63,6 +70,7 @@ const ReferralsPage = () => {
   const [referralCount, setReferralCount] = useState(0);
   const [botMissing, setBotMissing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
   useEffect(() => {
     scrollToPageTop();
@@ -76,15 +84,24 @@ const ReferralsPage = () => {
         return;
       }
       try {
-        const { data, error } = await supabase.functions.invoke("user-referral", {
-          body: { action: "get", session_token: token },
-        });
-        if (error) throw error;
+        const [getRes, lbRes] = await Promise.all([
+          supabase.functions.invoke("user-referral", {
+            body: { action: "get", session_token: token },
+          }),
+          supabase.functions.invoke("user-referral", {
+            body: { action: "leaderboard", session_token: token },
+          }),
+        ]);
+        if (getRes.error) throw getRes.error;
+        const data = getRes.data;
         if (data?.success) {
           setReferralCode(data.referral_code || null);
           setReferralLink(data.referral_link || null);
           setReferralCount(data.referral_count || 0);
           setBotMissing(!data.bot_username);
+        }
+        if (lbRes.data?.success) {
+          setLeaderboard(lbRes.data.leaderboard || []);
         }
       } catch (e) {
         console.error("[referrals] load failed:", e);
