@@ -127,6 +127,8 @@ Deno.serve(async (req) => {
         .order("referred_at", { ascending: false });
 
       return json({ success: true, referrals: refs ?? [] });
+    }
+
 
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e) {
