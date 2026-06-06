@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2, Bell, Link2 } from "lucide-react";
+import { ArrowLeft, Bot, Settings, MessageSquare, Users, Megaphone, Users2, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminTelegramConfig from "@/components/AdminTelegramConfig";
@@ -8,7 +8,6 @@ import AdminTelegramUsers from "@/components/AdminTelegramUsers";
 import AdminTelegramAnnounce from "@/components/AdminTelegramAnnounce";
 import AdminTelegramGroups from "@/components/AdminTelegramGroups";
 import AdminTelegramNotifications from "@/components/AdminTelegramNotifications";
-import AdminTelegramContactLinks from "@/components/AdminTelegramContactLinks";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface AdminTelegramProps {
@@ -30,7 +29,6 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
     { id: "announce", label: "Annonces", description: "Envoyer des messages groupés", icon: Megaphone, onClick: () => goToSection("announce") },
     { id: "welcome", label: "Message d'accueil", description: "Personnaliser le message de bienvenue", icon: MessageSquare, onClick: () => goToSection("welcome") },
     { id: "notifications", label: "Notifications Bot", description: "Notifs admin envoyées par le bot", icon: Bell, onClick: () => goToSection("notifications") },
-    { id: "contacts", label: "Liens de contact", description: "Liens Telegram par catégorie boutique", icon: Link2, onClick: () => goToSection("contacts") },
   ];
 
   // Filter widgets based on read-only
@@ -54,9 +52,6 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   }
   if (activeSection === "notifications") {
     return <AdminTelegramNotifications onBack={goHome} />;
-  }
-  if (activeSection === "contacts") {
-    return <AdminTelegramContactLinks onBack={goHome} />;
   }
   if (activeSection === "welcome") {
     return (
