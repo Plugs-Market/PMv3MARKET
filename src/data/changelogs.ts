@@ -115,6 +115,7 @@ export const changelogs: ChangelogEntry[] = [
       "✅ Les tickets pour les commandes ENVOIE POSTAL et autres types restent toujours accessibles",
       "🗄️ Ajout colonne `meetup_ticket_enabled` (boolean, défaut true) sur `site_settings`",
       "🔧 Fix 403 sur la récupération du setting — transmission du `session_token` dans l'appel admin-telegram",
+      "🐛 FIX REMIX : erreur au toggle OFF du bouton « Créer le ticket de vérification ». À vérifier lors du portage : (1) migration `meetup_ticket_enabled` appliquée sur `site_settings`, (2) actions `get_meetup_ticket_enabled` + `update_meetup_ticket_enabled` présentes dans `supabase/functions/admin-telegram/index.ts` (sinon 400 « Action inconnue »), (3) le toggle dans `AdminTelegramContactLinks.tsx` envoie bien `session_token` + `enabled` (boolean), (4) `cart-api` lit la colonne pour bloquer la création serveur.",
     ],
     files: {
       created: [
@@ -183,6 +184,10 @@ export const changelogs: ChangelogEntry[] = [
       "⚙️ Edge function `admin-media` étendue avec 11 nouvelles actions : `list_albums`, `create_album`, `delete_album`, `rename_album`, `add_to_albums`, `set_media_albums`, `list_album_items`, `remove_from_album`, `get_media_albums`, `get_metadata`, `set_metadata`",
       "⚙️ La suppression d'un média propage le nettoyage automatique dans `media_album_items`",
       "🔒 Toutes les actions d'écriture refusent les comptes **Demo Admin** (lecture seule)",
+      "━━━━━━━━━━ 🧭 NAVIGATION ADMIN ━━━━━━━━━━",
+      "🆕 Nouveau widget **« Médias »** (icône `FolderOpen`) ajouté à la grille `AdminDashboard.tsx` → ouvre `AdminMedia` via `onNavigate('medias')`",
+      "🔧 Route `medias` câblée dans `AdminPanel.tsx` (`activeTab === 'medias' && <AdminMedia ... />`) et type `AdminTab` étendu dans `AdminBottomNav.tsx`",
+      "🐛 FIX REMIX : si le widget Médias est absent du dashboard après portage, vérifier (1) entrée `{ id: 'medias', label: 'Médias', icon: FolderOpen, onClick: () => onNavigate?.('medias') }` dans `AdminDashboard.tsx`, (2) handler `activeTab === 'medias'` dans `AdminPanel.tsx`, (3) `'medias'` dans le type `AdminTab`.",
     ],
     files: {
       created: [
@@ -191,11 +196,15 @@ export const changelogs: ChangelogEntry[] = [
       ],
       modified: [
         "src/components/AdminMedia.tsx",
+        "src/components/AdminDashboard.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminBottomNav.tsx",
         "src/integrations/supabase/types.ts",
         "supabase/functions/admin-media/index.ts",
         "src/data/changelogs.ts",
       ],
     },
+
   },
 
   {
