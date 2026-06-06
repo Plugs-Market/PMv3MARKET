@@ -54,7 +54,7 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.87.1",
     date: "2026-06-06",
-    title: "Panier meetup — contacts assignés, ticket interne & copie auto cross-app",
+    title: "Panier meetup — contacts assignés, ticket interne, copie auto cross-app & toggle admin",
     scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🛒 PANIER MEETUP — CONTACTS ASSIGNÉS ━━━━━━━━━━",
@@ -73,13 +73,26 @@ export const changelogs: ChangelogEntry[] = [
       "🔧 Pour Signal, Session et Potato : copie automatique du texte du panier dans le presse-papiers avant ouverture de l'application",
       "🔧 Fallback visuel avec toast indiquant si le message a été copié ou s'il faut le coller manuellement",
       "🔧 Délai de 150 ms avant redirection pour garantir l'enregistrement du presse-papiers",
+
+      "━━━━━━━━━━ 🛠️ ADMIN > BOUTIQUE > LIENS DE CONTACT ━━━━━━━━━━",
+      "🆕 Nouvelle toggle « Bouton Créer le ticket de vérification » pour activer/désactiver l'ouverture de tickets internes MEET-UP depuis le panier",
+      "🛒 Lorsqu'elle est désactivée : le bouton disparaît du panier MEET-UP et la création est bloquée côté serveur (cart-api)",
+      "✅ Les tickets pour les commandes ENVOIE POSTAL et autres types restent toujours accessibles",
+      "🗄️ Ajout colonne `meetup_ticket_enabled` (boolean, défaut true) sur `site_settings`",
+      "🔧 Fix 403 sur la récupération du setting — transmission du `session_token` dans l'appel admin-telegram",
     ],
     files: {
+      created: [
+        "supabase/migrations/20260606142430_eca0b262-40b6-4c4c-96a4-eb8c48e471bf.sql",
+      ],
       modified: [
+        "src/components/AdminTelegramContactLinks.tsx",
         "src/pages/CartPage.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/cart-api/index.ts",
         "src/data/changelogs.ts",
-      ]
-    }
+      ],
+    },
   },
   {
     version: "2.87.0",
