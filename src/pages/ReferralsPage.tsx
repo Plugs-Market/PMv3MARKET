@@ -35,6 +35,19 @@ const TIERS: { min: number; label: string }[] = [
   { min: 0, label: "Palier 0" },
 ];
 
+const TIER_STEPS: { min: number; label: string; icon: React.ElementType }[] = [
+  { min: 0, label: "0", icon: CircleDot },
+  { min: 1, label: "1", icon: Zap },
+  { min: 5, label: "2", icon: Flame },
+  { min: 10, label: "3", icon: Sparkles },
+  { min: 25, label: "4", icon: Star },
+  { min: 50, label: "5", icon: Rocket },
+  { min: 100, label: "6", icon: Diamond },
+  { min: 250, label: "7", icon: Crown },
+  { min: 500, label: "8", icon: Trophy },
+  { min: 1000, label: "VIP", icon: PartyPopper },
+];
+
 function getTier(count: number) {
   const current = TIERS.find((t) => count >= t.min)!;
   const idx = TIERS.indexOf(current);
