@@ -1,0 +1,1 @@
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS meetup_ticket_enabled boolean NOT NULL DEFAULT true;
