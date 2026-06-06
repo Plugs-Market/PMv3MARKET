@@ -1782,6 +1782,7 @@ export type Database = {
           chat_reopen_at: string | null
           default_view_mode: string
           id: number
+          meetup_ticket_enabled: boolean
           pwa_icon_url: string | null
           site_slogan: string
           site_title: string
@@ -1794,6 +1795,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_view_mode?: string
           id?: number
+          meetup_ticket_enabled?: boolean
           pwa_icon_url?: string | null
           site_slogan?: string
           site_title?: string
@@ -1806,6 +1808,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_view_mode?: string
           id?: number
+          meetup_ticket_enabled?: boolean
           pwa_icon_url?: string | null
           site_slogan?: string
           site_title?: string
