@@ -229,19 +229,38 @@ Deno.serve(async (req) => {
     if (action === "my_referrals") {
       const { data: refs } = await supabase
         .from("telegram_interactions")
-        .select("chat_id, username, first_name, last_name, photo_url, referred_at")
+        .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, referred_at")
         .eq("referred_by_user_id", session.user_id)
         .order("referred_at", { ascending: false });
 
-      const decrypted = await Promise.all(
-        (refs ?? []).map(async (r: Record<string, unknown>) => ({
-          chat_id: r.chat_id,
-          username: await tryDecrypt(r.username as string | null),
-          first_name: await tryDecrypt(r.first_name as string | null),
-          last_name: await tryDecrypt(r.last_name as string | null),
+      const list = (refs ?? []) as Array<{
+        chat_id: number;
+        username: string | null;
+        first_name: string | null;
+        last_name: string | null;
+        photo_url: string | null;
+        photo_fetched_at: string | null;
+        referred_at: string | null;
+      }>;
+
+      const avatars = await ensureTgAvatars(
+        supabase,
+        list.map((r) => ({
+          chat_id: Number(r.chat_id),
           photo_url: r.photo_url,
+          photo_fetched_at: r.photo_fetched_at,
+        })),
+      );
+
+      const decrypted = await Promise.all(
+        list.map(async (r) => ({
+          chat_id: r.chat_id,
+          username: await tryDecrypt(r.username),
+          first_name: await tryDecrypt(r.first_name),
+          last_name: await tryDecrypt(r.last_name),
+          photo_url: avatars.get(Number(r.chat_id)) ?? r.photo_url,
           referred_at: r.referred_at,
-        }))
+        })),
       );
 
       return json({ success: true, referrals: decrypted });
