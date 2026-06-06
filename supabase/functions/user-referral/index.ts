@@ -68,11 +68,17 @@ Deno.serve(async (req) => {
         ? `https://t.me/${botUsername}?start=${referralCode}`
         : null;
 
+      const { count: referralCount } = await supabase
+        .from("telegram_interactions")
+        .select("chat_id", { count: "exact", head: true })
+        .eq("referred_by_user_id", session.user_id);
+
       return json({
         success: true,
         referral_code: referralCode,
         bot_username: botUsername,
         referral_link: referralLink,
+        referral_count: referralCount ?? 0,
       });
     }
 

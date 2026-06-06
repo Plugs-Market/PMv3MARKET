@@ -1,16 +1,37 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Copy, Check, Link2 } from "lucide-react";
+import { ArrowLeft, Copy, Check, Link2, Users, Trophy } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { scrollToPageTop } from "@/lib/scroll";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+const TIERS: { min: number; label: string }[] = [
+  { min: 1000, label: "VIP" },
+  { min: 500, label: "Palier 8" },
+  { min: 250, label: "Palier 7" },
+  { min: 100, label: "Palier 6" },
+  { min: 50, label: "Palier 5" },
+  { min: 25, label: "Palier 4" },
+  { min: 10, label: "Palier 3" },
+  { min: 5, label: "Palier 2" },
+  { min: 1, label: "Palier 1" },
+  { min: 0, label: "Palier 0" },
+];
+
+function getTier(count: number) {
+  const current = TIERS.find((t) => count >= t.min)!;
+  const idx = TIERS.indexOf(current);
+  const next = idx > 0 ? TIERS[idx - 1] : null;
+  return { label: current.label, next };
+}
+
 const ReferralsPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [referralLink, setReferralLink] = useState<string | null>(null);
   const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [referralCount, setReferralCount] = useState(0);
   const [botMissing, setBotMissing] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -33,6 +54,7 @@ const ReferralsPage = () => {
         if (data?.success) {
           setReferralCode(data.referral_code || null);
           setReferralLink(data.referral_link || null);
+          setReferralCount(data.referral_count || 0);
           setBotMissing(!data.bot_username);
         }
       } catch (e) {
@@ -58,6 +80,9 @@ const ReferralsPage = () => {
     }
   };
 
+  const tier = getTier(referralCount);
+  const isVip = tier.label === "VIP";
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -75,6 +100,25 @@ const ReferralsPage = () => {
         </div>
       ) : referralLink ? (
         <>
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1">
+              <Users size={20} className="text-primary mb-1" />
+              <span className="text-2xl font-bold text-foreground">{referralCount}</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Parrainés
+              </span>
+            </div>
+            <div className={`rounded-2xl border ${isVip ? "border-yellow-400/50" : "border-primary/30"} bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1`}>
+              <Trophy size={20} className={isVip ? "text-yellow-400 mb-1" : "text-primary mb-1"} />
+              <span className={`text-2xl font-bold ${isVip ? "text-yellow-400" : "text-foreground"}`}>
+                {tier.label}
+              </span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                {tier.next ? `${tier.next.min - referralCount} avant ${tier.next.label}` : "Niveau max"}
+              </span>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
             <div className="flex items-center gap-2 mb-3">
               <Link2 size={16} className="text-primary" />
