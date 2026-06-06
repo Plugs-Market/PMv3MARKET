@@ -148,6 +148,76 @@ const ReferralsPage = () => {
             </div>
           </div>
 
+          {/* Progress bar des paliers */}
+          <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 mb-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
+            <div className="flex items-center gap-2 mb-4">
+              <Sparkles size={16} className="text-primary" />
+              <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                Progression des paliers
+              </span>
+            </div>
+
+            <div className="relative">
+              {/* Barre de fond */}
+              <div className="h-2 bg-background/50 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-500"
+                  style={{
+                    width: `${(() => {
+                      const steps = TIER_STEPS;
+                      const currentIdx = steps.findIndex((s, i) => {
+                        const next = steps[i + 1];
+                        return referralCount >= s.min && (!next || referralCount < next.min);
+                      });
+                      if (currentIdx === -1) return "100%";
+                      if (currentIdx === steps.length - 1) return "100%";
+                      const currentStep = steps[currentIdx];
+                      const nextStep = steps[currentIdx + 1];
+                      const range = nextStep.min - currentStep.min;
+                      const progress = referralCount - currentStep.min;
+                      const pct = ((currentIdx + progress / range) / (steps.length - 1)) * 100;
+                      return `${Math.min(100, Math.max(0, pct))}%`;
+                    })()}`,
+                  }}
+                />
+              </div>
+
+              {/* Marqueurs de paliers */}
+              <div className="flex justify-between mt-3">
+                {TIER_STEPS.map((step, i) => {
+                  const Icon = step.icon;
+                  const isReached = referralCount >= step.min;
+                  const isVipStep = step.label === "VIP";
+                  return (
+                    <div key={step.min} className="flex flex-col items-center gap-1 min-w-0 flex-1">
+                      <Icon
+                        size={16}
+                        className={`shrink-0 ${
+                          isReached
+                            ? isVipStep
+                              ? "text-yellow-400"
+                              : "text-primary"
+                            : "text-muted-foreground/40"
+                        }`}
+                      />
+                      <span
+                        className={`text-[9px] font-bold uppercase tracking-wider ${
+                          isReached
+                            ? isVipStep
+                              ? "text-yellow-400"
+                              : "text-primary"
+                            : "text-muted-foreground/40"
+                        }`}
+                      >
+                        {step.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
             <div className="flex items-center gap-2 mb-3">
               <Link2 size={16} className="text-primary" />
