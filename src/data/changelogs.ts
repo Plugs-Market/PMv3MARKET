@@ -30,6 +30,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.87.1",
+    date: "2026-06-06",
+    title: "Panier meetup — contacts assignés, ticket interne & copie auto cross-app",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛒 PANIER MEETUP — CONTACTS ASSIGNÉS ━━━━━━━━━━",
+      "🆕 Affichage des boutons de contact assignés sur la page de validation du panier (catégories de type meetup)",
+      "🆕 2 boutons par ligne avec le titre du contact configuré dans Admin > Boutique > Liens de contact",
+      "🆕 Chaque bouton redirige vers l'URL ou l'application du contact (Telegram, Signal, Session, Potato, WhatsApp, etc.)",
+
+      "━━━━━━━━━━ 🎫 TICKET SUPPORT INTERNE ━━━━━━━━━━",
+      "🆕 Bouton 'Créer un ticket de vérification' toujours affiché sous les contacts assignés",
+      "🆕 Le système de ticket est entièrement interne à l'application — l'utilisateur ne quitte jamais l'app",
+      "🆕 Toutes les données du ticket sont sécurisées par chiffrement AES-256-GCM",
+      "🆕 Fonctionne comme fallback quand aucun mode de contact n'est ajouté ou en complément des contacts",
+
+      "━━━━━━━━━━ 📋 COPIE AUTO CROSS-APP ━━━━━━━━━━",
+      "🔧 Pour Telegram : le texte du panier est pré-rempli automatiquement via les schémas d'URL tg:// et t.me/",
+      "🔧 Pour Signal, Session et Potato : copie automatique du texte du panier dans le presse-papiers avant ouverture de l'application",
+      "🔧 Fallback visuel avec toast indiquant si le message a été copié ou s'il faut le coller manuellement",
+      "🔧 Délai de 150 ms avant redirection pour garantir l'enregistrement du presse-papiers",
+    ],
+    files: {
+      modified: [
+        "src/pages/CartPage.tsx",
+        "src/data/changelogs.ts",
+      ]
+    }
+  },
+  {
     version: "2.87.0",
     date: "2026-06-06",
     title: "Déplacement — Liens de contact vers Boutique",
