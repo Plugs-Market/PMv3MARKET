@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Users, Copy, Check, Link2 } from "lucide-react";
+import { ArrowLeft, Copy, Check, Link2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { scrollToPageTop } from "@/lib/scroll";
