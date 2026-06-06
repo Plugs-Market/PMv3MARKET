@@ -30,7 +30,7 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
-    version: "2.86.2",
+    version: "2.87.0",
     date: "2026-06-06",
     title: "Déplacement — Liens de contact vers Boutique",
     scope: "safe-remix",
