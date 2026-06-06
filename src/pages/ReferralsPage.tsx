@@ -449,6 +449,83 @@ const ReferralsPage = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Popup tableau des paliers */}
+      <Dialog open={tierDialogOpen} onOpenChange={setTierDialogOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy size={18} className="text-primary" />
+              Tableau des paliers
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="mt-2 space-y-2">
+            {TIER_STEPS.map((step, i) => {
+              const Icon = step.icon;
+              const isReached = referralCount >= step.min;
+              const isVipStep = step.label === "VIP";
+              const isCurrent =
+                isReached &&
+                (i === TIER_STEPS.length - 1 || referralCount < TIER_STEPS[i + 1].min);
+              return (
+                <div
+                  key={step.min}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 border ${
+                    isCurrent
+                      ? "bg-primary/10 border-primary/40"
+                      : "bg-background/40 border-primary/10"
+                  }`}
+                >
+                  <Icon
+                    size={18}
+                    className={`shrink-0 ${
+                      isReached
+                        ? isVipStep
+                          ? "text-yellow-400"
+                          : "text-primary"
+                        : "text-muted-foreground/40"
+                    }`}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div
+                      className={`text-sm font-semibold ${
+                        isReached
+                          ? isVipStep
+                            ? "text-yellow-400"
+                            : "text-foreground"
+                          : "text-muted-foreground/60"
+                      }`}
+                    >
+                      {step.label === "VIP" ? "VIP" : `Palier ${step.label}`}
+                      {isCurrent && (
+                        <span className="ml-2 text-[10px] uppercase tracking-wider text-primary font-bold">
+                          Actuel
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Users size={14} className={isReached ? "text-primary" : "text-muted-foreground/40"} />
+                    <span
+                      className={`text-sm font-bold ${
+                        isReached ? "text-foreground" : "text-muted-foreground/60"
+                      }`}
+                    >
+                      {step.min}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 text-center text-xs text-muted-foreground">
+            Vous avez <span className="text-foreground font-bold">{referralCount}</span> parrain
+            {referralCount > 1 ? "s" : ""}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
