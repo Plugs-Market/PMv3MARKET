@@ -184,14 +184,41 @@ const CartPage = () => {
     }
 
     // signal / potato / session : pas de pré-remplissage standard → copie + ouverture
-    try { await navigator.clipboard.writeText(message); } catch {}
+    const copyToClipboard = async (text: string) => {
+      // 1) API moderne
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      // 2) Fallback synchrone execCommand (préserve le geste utilisateur)
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-1000px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch {}
+      return false;
+    };
+
+    const copied = await copyToClipboard(message);
     const pLabel = platformMeta(platform).label;
     if (platform === "session") {
-      toast.success(`ID Session copié dans le message — collez sur ${pLabel}`);
+      toast.success(copied ? `ID Session copié — collez sur ${pLabel}` : `Copiez ce message puis collez-le sur ${pLabel}`);
     } else {
-      toast.success(`Message copié — collez-le dans ${pLabel} puis envoyez`);
+      toast.success(copied ? `Message copié — collez-le dans ${pLabel} puis envoyez` : `Copiez le message puis collez-le dans ${pLabel}`);
     }
-    openUrl(rawUrl);
+    // Laisse au navigateur le temps d'enregistrer le presse-papier avant de quitter
+    window.setTimeout(() => openUrl(rawUrl), 150);
   };
 
 
