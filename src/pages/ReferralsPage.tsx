@@ -195,7 +195,11 @@ const ReferralsPage = () => {
                 Parrainés
               </span>
             </button>
-            <div className={`rounded-2xl border ${isVip ? "border-yellow-400/50" : "border-primary/30"} bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1`}>
+            <button
+              type="button"
+              onClick={() => setTierDialogOpen(true)}
+              className={`rounded-2xl border ${isVip ? "border-yellow-400/50" : "border-primary/30"} bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1 text-left transition hover:border-primary/60 hover:bg-card/80 active:scale-[0.98]`}
+            >
               <Trophy size={20} className={isVip ? "text-yellow-400 mb-1" : "text-primary mb-1"} />
               <span className={`text-2xl font-bold ${isVip ? "text-yellow-400" : "text-foreground"}`}>
                 {tier.label}
@@ -203,7 +207,7 @@ const ReferralsPage = () => {
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 {tier.next ? `${tier.next.min - referralCount} avant ${tier.next.label}` : "Niveau max"}
               </span>
-            </div>
+            </button>
           </div>
 
           {/* Progress bar des paliers */}
