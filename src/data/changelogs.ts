@@ -115,6 +115,7 @@ export const changelogs: ChangelogEntry[] = [
       "✅ Les tickets pour les commandes ENVOIE POSTAL et autres types restent toujours accessibles",
       "🗄️ Ajout colonne `meetup_ticket_enabled` (boolean, défaut true) sur `site_settings`",
       "🔧 Fix 403 sur la récupération du setting — transmission du `session_token` dans l'appel admin-telegram",
+      "🐛 FIX REMIX : erreur au toggle OFF du bouton « Créer le ticket de vérification ». À vérifier lors du portage : (1) migration `meetup_ticket_enabled` appliquée sur `site_settings`, (2) actions `get_meetup_ticket_enabled` + `update_meetup_ticket_enabled` présentes dans `supabase/functions/admin-telegram/index.ts` (sinon 400 « Action inconnue »), (3) le toggle dans `AdminTelegramContactLinks.tsx` envoie bien `session_token` + `enabled` (boolean), (4) `cart-api` lit la colonne pour bloquer la création serveur.",
     ],
     files: {
       created: [
