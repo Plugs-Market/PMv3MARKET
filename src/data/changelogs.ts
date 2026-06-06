@@ -30,6 +30,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.87.2",
+    date: "2026-06-06",
+    title: "Admin — toggle activation du ticket de vérification MEET-UP",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛠️ ADMIN > BOUTIQUE > LIENS DE CONTACT ━━━━━━━━━━",
+      "🆕 Nouvelle toggle « Bouton Créer le ticket de vérification » pour activer/désactiver l'ouverture de tickets internes MEET-UP depuis le panier",
+      "🛒 Lorsqu'elle est désactivée : le bouton disparaît du panier MEET-UP et la création est bloquée côté serveur (cart-api)",
+      "✅ Les tickets pour les commandes ENVOIE POSTAL et autres types restent toujours accessibles",
+      "🗄️ Ajout colonne `meetup_ticket_enabled` (boolean, défaut true) sur `site_settings`",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramContactLinks.tsx",
+        "src/pages/CartPage.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/cart-api/index.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.87.1",
     date: "2026-06-06",
     title: "Panier meetup — contacts assignés, ticket interne & copie auto cross-app",
