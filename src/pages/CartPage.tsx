@@ -687,24 +687,29 @@ const CartPage = () => {
                 <div className="flex items-start gap-2">
                   <Send size={16} className="text-primary shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-primary">Commande MEET-UP via Telegram</p>
+                    <p className="text-sm font-semibold text-primary">Commande MEET-UP</p>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                      {telegramLink
-                        ? <>Vous allez être redirigé vers <span className="font-semibold text-foreground">{telegramLink.label}</span>. Le récapitulatif de commande sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer.</>
-                        : "Aucun contact Telegram n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous."}
+                      {contactLinks.length > 0
+                        ? <>Choisissez un moyen de contact ci-dessous. Le récapitulatif sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer.</>
+                        : "Aucun moyen de contact n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous."}
                     </p>
                   </div>
                 </div>
               </div>
-              {telegramLink ? (
-                <Button
-                  className="w-full gap-2 mt-2"
-                  size="lg"
-                  onClick={handleTelegramOrder}
-                >
-                  <Send size={18} />
-                  COMMANDER VIA TELEGRAM
-                </Button>
+              {contactLinks.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  {contactLinks.map((link) => (
+                    <Button
+                      key={link.id || link.label}
+                      className="w-full gap-2"
+                      size="lg"
+                      onClick={() => handleContactOrder(link)}
+                    >
+                      <Send size={16} />
+                      <span className="truncate">{link.label}</span>
+                    </Button>
+                  ))}
+                </div>
               ) : (
                 <Button
                   className="w-full gap-2 mt-2"
