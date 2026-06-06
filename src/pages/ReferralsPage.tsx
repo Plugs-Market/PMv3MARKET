@@ -135,6 +135,36 @@ const ReferralsPage = () => {
   const tier = getTier(referralCount);
   const isVip = tier.label === "VIP";
 
+  const [myReferralsOpen, setMyReferralsOpen] = useState(false);
+  const [myReferrals, setMyReferrals] = useState<Array<{
+    chat_id: number;
+    username: string | null;
+    first_name: string | null;
+    last_name: string | null;
+    photo_url: string | null;
+    referred_at: string | null;
+  }>>([]);
+  const [myReferralsLoading, setMyReferralsLoading] = useState(false);
+
+  const openMyReferrals = async () => {
+    setMyReferralsOpen(true);
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    setMyReferralsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("user-referral", {
+        body: { action: "my_referrals", session_token: token },
+      });
+      if (error) throw error;
+      if (data?.success) setMyReferrals(data.referrals || []);
+    } catch (e) {
+      console.error("[my_referrals]", e);
+      toast.error("Impossible de charger vos parrainés");
+    } finally {
+      setMyReferralsLoading(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
