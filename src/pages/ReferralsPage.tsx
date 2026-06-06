@@ -18,6 +18,12 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { scrollToPageTop } from "@/lib/scroll";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -129,6 +135,36 @@ const ReferralsPage = () => {
   const tier = getTier(referralCount);
   const isVip = tier.label === "VIP";
 
+  const [myReferralsOpen, setMyReferralsOpen] = useState(false);
+  const [myReferrals, setMyReferrals] = useState<Array<{
+    chat_id: number;
+    username: string | null;
+    first_name: string | null;
+    last_name: string | null;
+    photo_url: string | null;
+    referred_at: string | null;
+  }>>([]);
+  const [myReferralsLoading, setMyReferralsLoading] = useState(false);
+
+  const openMyReferrals = async () => {
+    setMyReferralsOpen(true);
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    setMyReferralsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("user-referral", {
+        body: { action: "my_referrals", session_token: token },
+      });
+      if (error) throw error;
+      if (data?.success) setMyReferrals(data.referrals || []);
+    } catch (e) {
+      console.error("[my_referrals]", e);
+      toast.error("Impossible de charger vos parrainés");
+    } finally {
+      setMyReferralsLoading(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -147,13 +183,17 @@ const ReferralsPage = () => {
       ) : referralLink ? (
         <>
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1">
+            <button
+              type="button"
+              onClick={openMyReferrals}
+              className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1 text-left transition hover:border-primary/60 hover:bg-card/80 active:scale-[0.98]"
+            >
               <Users size={20} className="text-primary mb-1" />
               <span className="text-2xl font-bold text-foreground">{referralCount}</span>
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Parrainés
               </span>
-            </div>
+            </button>
             <div className={`rounded-2xl border ${isVip ? "border-yellow-400/50" : "border-primary/30"} bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1`}>
               <Trophy size={20} className={isVip ? "text-yellow-400 mb-1" : "text-primary mb-1"} />
               <span className={`text-2xl font-bold ${isVip ? "text-yellow-400" : "text-foreground"}`}>
@@ -343,6 +383,67 @@ const ReferralsPage = () => {
           Connectez-vous pour obtenir votre lien de parrainage.
         </div>
       )}
+
+      <Dialog open={myReferralsOpen} onOpenChange={setMyReferralsOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users size={18} className="text-primary" />
+              Mes parrainés ({myReferrals.length})
+            </DialogTitle>
+          </DialogHeader>
+
+          {myReferralsLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Chargement…</div>
+          ) : myReferrals.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Aucun utilisateur Telegram parrainé pour le moment.
+            </div>
+          ) : (
+            <div className="space-y-2 mt-2">
+              {myReferrals.map((r) => {
+                const display =
+                  r.username
+                    ? `@${r.username}`
+                    : [r.first_name, r.last_name].filter(Boolean).join(" ") || `ID ${r.chat_id}`;
+                const initials = (r.first_name?.[0] || r.username?.[0] || "?").toUpperCase();
+                return (
+                  <div
+                    key={r.chat_id}
+                    className="flex items-center gap-3 rounded-xl bg-background/40 border border-primary/10 px-3 py-2.5"
+                  >
+                    {r.photo_url ? (
+                      <img
+                        src={r.photo_url}
+                        alt={display}
+                        className="w-10 h-10 rounded-full object-cover border border-primary/30 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-secondary/30 border border-primary/30 flex items-center justify-center text-xs font-bold text-foreground shrink-0">
+                        {initials}
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-foreground truncate">
+                        {display}
+                      </div>
+                      {r.referred_at && (
+                        <div className="text-[10px] text-muted-foreground">
+                          {new Date(r.referred_at).toLocaleDateString("fr-FR", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

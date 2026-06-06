@@ -119,6 +119,15 @@ Deno.serve(async (req) => {
       return json({ success: true, leaderboard });
     }
 
+    if (action === "my_referrals") {
+      const { data: refs } = await supabase
+        .from("telegram_interactions")
+        .select("chat_id, username, first_name, last_name, photo_url, referred_at")
+        .eq("referred_by_user_id", session.user_id)
+        .order("referred_at", { ascending: false });
+
+      return json({ success: true, referrals: refs ?? [] });
+
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e) {
     console.error("user-referral error:", e);
