@@ -31,6 +31,62 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.88.0",
+    date: "2026-06-06",
+    title: "Système de parrainage — page dédiée, leaderboard, popups parrainés & paliers",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎁 PAGE PARRAINAGE (FRONTEND) ━━━━━━━━━━",
+      "🆕 Nouvelle page `/referrals` accessible depuis Profil > bouton « Parrainages »",
+      "🆕 Card lien de parrainage avec bouton de copie (description retirée pour épure)",
+      "🆕 Card stats : nombre de parrains (cliquable → popup liste parrainés) + palier actuel (cliquable → popup tableau des paliers)",
+      "🆕 Popup « Mes parrainés » : avatar Telegram, pseudo, prénom/nom, date d'inscription",
+      "🆕 Popup « Tableau des paliers » : liste TIER_STEPS (VIP→Palier 1→...→VIP 1000+), badge « Actuel » sur palier atteint",
+      "🆕 Leaderboard top 10 parrains avec avatar, pseudo, nombre de filleuls, palier",
+
+      "━━━━━━━━━━ 🧭 NAVIGATION PROFIL ━━━━━━━━━━",
+      "🆕 Bouton « Parrainages » ajouté dans `ProfileSection.tsx` (icône Users) → navigate(/referrals)",
+
+      "━━━━━━━━━━ ⚙️ EDGE FUNCTION user-referral ━━━━━━━━━━",
+      "🆕 Nouvelle edge function `user-referral` avec actions : `get`, `leaderboard`, `my_referrals`",
+      "🔐 Auth via session_token (SHA-256 hash → session_tokens)",
+      "🔓 Déchiffrement AES-GCM (`AES_ENCRYPTION_KEY`) pour username/first_name/last_name Telegram",
+      "🖼️ `ensureTgAvatars` : récupère photos profil Telegram (getUserProfilePhotos + getFile), upload dans bucket `chat-images/tg-avatars/`, cache 24h via `photo_url` + `photo_fetched_at`",
+      "🚫 Filtre URLs `api.telegram.org/file/bot` (fuite token) — toujours re-fetch et re-stocker",
+
+      "━━━━━━━━━━ 🤖 BOT TELEGRAM ━━━━━━━━━━",
+      "🔧 `telegram-webhook` : capture du `referral_code` via `/start <code>` et stockage dans `telegram_interactions.referred_by_user_id`",
+      "🔗 Lien de parrainage généré : `https://t.me/<bot_username>?start=<referral_code>`",
+
+      "━━━━━━━━━━ 🗄️ BASE DE DONNÉES ━━━━━━━━━━",
+      "🗄️ Colonne `app_users.referral_code` (text, unique) + trigger `set_referral_code_default` (génération auto `ref` + 8 chars md5)",
+      "🗄️ Colonnes `telegram_interactions.referred_by_user_id` (uuid → app_users.id), `referred_at` (timestamptz)",
+      "🗄️ Colonnes `telegram_interactions.photo_url` (text), `photo_fetched_at` (timestamptz) pour cache avatars",
+
+      "━━━━━━━━━━ 📋 FICHIERS TOUCHÉS ━━━━━━━━━━",
+      "🆕 src/pages/ReferralsPage.tsx — page complète",
+      "🆕 supabase/functions/user-referral/index.ts — edge function",
+      "🔧 src/components/ProfileSection.tsx — bouton Parrainages",
+      "🔧 src/App.tsx — route /referrals",
+      "🔧 supabase/config.toml — déclaration edge function",
+      "🔧 supabase/functions/telegram-webhook/index.ts — capture referral_code",
+    ],
+    files: {
+      created: [
+        "src/pages/ReferralsPage.tsx",
+        "supabase/functions/user-referral/index.ts",
+      ],
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/App.tsx",
+        "supabase/config.toml",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.87.1",
     date: "2026-06-06",
     title: "Panier meetup — contacts assignés, ticket interne, copie auto cross-app & toggle admin",
