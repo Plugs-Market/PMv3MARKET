@@ -383,6 +383,67 @@ const ReferralsPage = () => {
           Connectez-vous pour obtenir votre lien de parrainage.
         </div>
       )}
+
+      <Dialog open={myReferralsOpen} onOpenChange={setMyReferralsOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users size={18} className="text-primary" />
+              Mes parrainés ({myReferrals.length})
+            </DialogTitle>
+          </DialogHeader>
+
+          {myReferralsLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Chargement…</div>
+          ) : myReferrals.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Aucun utilisateur Telegram parrainé pour le moment.
+            </div>
+          ) : (
+            <div className="space-y-2 mt-2">
+              {myReferrals.map((r) => {
+                const display =
+                  r.username
+                    ? `@${r.username}`
+                    : [r.first_name, r.last_name].filter(Boolean).join(" ") || `ID ${r.chat_id}`;
+                const initials = (r.first_name?.[0] || r.username?.[0] || "?").toUpperCase();
+                return (
+                  <div
+                    key={r.chat_id}
+                    className="flex items-center gap-3 rounded-xl bg-background/40 border border-primary/10 px-3 py-2.5"
+                  >
+                    {r.photo_url ? (
+                      <img
+                        src={r.photo_url}
+                        alt={display}
+                        className="w-10 h-10 rounded-full object-cover border border-primary/30 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-secondary/30 border border-primary/30 flex items-center justify-center text-xs font-bold text-foreground shrink-0">
+                        {initials}
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-foreground truncate">
+                        {display}
+                      </div>
+                      {r.referred_at && (
+                        <div className="text-[10px] text-muted-foreground">
+                          {new Date(r.referred_at).toLocaleDateString("fr-FR", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
