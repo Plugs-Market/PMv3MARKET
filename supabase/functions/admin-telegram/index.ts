@@ -2223,17 +2223,20 @@ Deno.serve(async (req) => {
       const category_ids: string[] = Array.isArray(body.category_ids) ? body.category_ids.filter((x: any) => typeof x === "string") : [];
       const sort_order = Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0;
       const is_active = body.is_active === undefined ? true : Boolean(body.is_active);
+      const ALLOWED_PLATFORMS = ["telegram", "potato", "signal", "session", "whatsapp"];
+      const platform_raw = (body.platform || "telegram").toString().trim().toLowerCase();
+      const platform = ALLOWED_PLATFORMS.includes(platform_raw) ? platform_raw : "telegram";
       if (!label || !telegram_url) {
         return new Response(JSON.stringify({ error: "Libellé et URL requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       // Auto-prepend https:// if missing (accepte t.me/xxx, @xxx, etc.)
       if (telegram_url.startsWith("@")) {
-        telegram_url = "https://t.me/" + telegram_url.slice(1);
+        telegram_url = (platform === "telegram" ? "https://t.me/" : "https://") + telegram_url.slice(1);
       } else if (!/^https?:\/\//i.test(telegram_url)) {
         telegram_url = "https://" + telegram_url.replace(/^\/+/, "");
       }
       try {
-        const payload = { label, telegram_url, category_ids, sort_order, is_active };
+        const payload = { label, telegram_url, category_ids, sort_order, is_active, platform };
         if (id) {
           const { error } = await supabase.from("telegram_contact_links").update(payload).eq("id", id);
           if (error) {
