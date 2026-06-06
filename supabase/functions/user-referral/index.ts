@@ -146,7 +146,18 @@ Deno.serve(async (req) => {
         .eq("referred_by_user_id", session.user_id)
         .order("referred_at", { ascending: false });
 
-      return json({ success: true, referrals: refs ?? [] });
+      const decrypted = await Promise.all(
+        (refs ?? []).map(async (r: Record<string, unknown>) => ({
+          chat_id: r.chat_id,
+          username: await tryDecrypt(r.username as string | null),
+          first_name: await tryDecrypt(r.first_name as string | null),
+          last_name: await tryDecrypt(r.last_name as string | null),
+          photo_url: r.photo_url,
+          referred_at: r.referred_at,
+        }))
+      );
+
+      return json({ success: true, referrals: decrypted });
     }
 
 
