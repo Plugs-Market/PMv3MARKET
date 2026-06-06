@@ -1,5 +1,21 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Copy, Check, Link2, Users, Trophy } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Check,
+  Link2,
+  Users,
+  Trophy,
+  CircleDot,
+  Zap,
+  Flame,
+  Sparkles,
+  Star,
+  Rocket,
+  Diamond,
+  Crown,
+  PartyPopper,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { scrollToPageTop } from "@/lib/scroll";
