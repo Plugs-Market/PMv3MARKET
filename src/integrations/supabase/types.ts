@@ -2228,6 +2228,7 @@ export type Database = {
           id: string
           is_active: boolean
           label: string
+          platform: string
           sort_order: number
           telegram_url: string
           updated_at: string
@@ -2238,6 +2239,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           label: string
+          platform?: string
           sort_order?: number
           telegram_url: string
           updated_at?: string
@@ -2248,6 +2250,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           label?: string
+          platform?: string
           sort_order?: number
           telegram_url?: string
           updated_at?: string
