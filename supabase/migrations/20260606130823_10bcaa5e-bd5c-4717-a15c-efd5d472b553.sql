@@ -1,0 +1,1 @@
+ALTER TABLE public.telegram_contact_links ADD COLUMN IF NOT EXISTS platform text NOT NULL DEFAULT 'telegram';

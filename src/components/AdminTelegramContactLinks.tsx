@@ -5,13 +5,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+type Platform = "telegram" | "potato" | "signal" | "session" | "whatsapp";
+
+const PLATFORMS: { value: Platform; label: string; placeholder: string }[] = [
+  { value: "telegram", label: "Telegram", placeholder: "https://t.me/votre_pseudo" },
+  { value: "potato", label: "Potato", placeholder: "https://chat.potato.im/votre_pseudo" },
+  { value: "signal", label: "Signal", placeholder: "https://signal.me/#p/+33XXXXXXXXX" },
+  { value: "session", label: "Session", placeholder: "ID Session (05...)" },
+  { value: "whatsapp", label: "WhatsApp", placeholder: "https://wa.me/33XXXXXXXXX" },
+];
 
 interface ContactLink {
   id?: string;
   label: string;
   telegram_url: string;
+  platform: Platform;
   category_ids: string[];
   sort_order: number;
   is_active: boolean;
@@ -25,6 +37,7 @@ interface Category {
 const empty = (): ContactLink => ({
   label: "",
   telegram_url: "",
+  platform: "telegram",
   category_ids: [],
   sort_order: 0,
   is_active: true,
@@ -48,7 +61,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         body: { action: "get_public_shop_data" },
       }),
     ]);
-    setLinks(data?.links || []);
+    setLinks((data?.links || []).map((l: any) => ({ ...l, platform: (l.platform as Platform) || "telegram" })));
     const cats = (shop?.categories || []).map((c: any) => ({ id: c.id, name: c.name }));
     setCategories(cats);
     setLoading(false);
@@ -102,6 +115,13 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     });
   };
 
+  const platformLabel = (p?: Platform) =>
+    PLATFORMS.find((x) => x.value === (p || "telegram"))?.label || "Telegram";
+
+  const currentPlatform = editing
+    ? PLATFORMS.find((p) => p.value === editing.platform) || PLATFORMS[0]
+    : PLATFORMS[0];
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -120,6 +140,22 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
       {editing ? (
         <div className="space-y-4 p-4 rounded-xl bg-card border border-border">
           <div>
+            <Label className="text-xs">Plateforme</Label>
+            <Select
+              value={editing.platform}
+              onValueChange={(v) => setEditing({ ...editing, platform: v as Platform })}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PLATFORMS.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label className="text-xs">Libellé</Label>
             <Input
               value={editing.label}
@@ -129,18 +165,18 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
             />
           </div>
           <div>
-            <Label className="text-xs">URL Telegram</Label>
+            <Label className="text-xs">URL / Identifiant {currentPlatform.label}</Label>
             <Input
               value={editing.telegram_url}
               onChange={(e) => setEditing({ ...editing, telegram_url: e.target.value })}
-              placeholder="https://t.me/votre_pseudo"
+              placeholder={currentPlatform.placeholder}
               className="mt-1"
             />
           </div>
           <div>
             <Label className="text-xs">Catégories assignées</Label>
             <p className="text-[11px] text-muted-foreground mb-2">
-              Le bouton « Commander via Telegram » du panier ouvrira ce lien lorsque les produits MEET-UP correspondent à au moins une de ces catégories.
+              Le bouton « Commander » du panier ouvrira ce lien lorsque les produits MEET-UP correspondent à au moins une de ces catégories.
             </p>
             <div className="space-y-1.5 max-h-64 overflow-y-auto rounded-lg border border-border p-2">
               {categories.length === 0 ? (
@@ -186,7 +222,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-muted-foreground" /></div>
       ) : links.length === 0 ? (
         <p className="text-center text-muted-foreground text-sm py-10">
-          Aucun lien — créez-en un pour permettre le « Commander via Telegram » sur les paniers MEET-UP.
+          Aucun lien — créez-en un pour permettre la commande sur les paniers MEET-UP.
         </p>
       ) : (
         <div className="space-y-2">
@@ -194,8 +230,9 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
             <div key={link.id} className="p-3 rounded-xl bg-card border border-border">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-foreground truncate">{link.label}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">{platformLabel(link.platform)}</span>
                     {!link.is_active && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Inactif</span>}
                   </div>
                   <a href={link.telegram_url} target="_blank" rel="noreferrer" className="text-xs text-primary truncate block">{link.telegram_url}</a>
