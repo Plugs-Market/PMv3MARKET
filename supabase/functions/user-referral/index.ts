@@ -41,6 +41,93 @@ function json(body: unknown, status = 200) {
   });
 }
 
+async function ensureTgAvatars(
+  supabase: ReturnType<typeof createClient>,
+  rows: Array<{ chat_id: number; photo_url: string | null; photo_fetched_at: string | null }>,
+): Promise<Map<number, string | null>> {
+  const out = new Map<number, string | null>();
+  const STALE_MS = 24 * 60 * 60 * 1000;
+  const isLeaky = (u: string | null) => !!u && /api\.telegram\.org\/file\/bot/i.test(u);
+  const toFetch: number[] = [];
+  for (const r of rows) {
+    const safe = isLeaky(r.photo_url) ? null : r.photo_url;
+    out.set(Number(r.chat_id), safe);
+    const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
+    if (stale || isLeaky(r.photo_url) || !r.photo_url) toFetch.push(Number(r.chat_id));
+  }
+  if (toFetch.length === 0) return out;
+
+  const { data: cfg } = await supabase
+    .from("telegram_config")
+    .select("bot_token_encrypted")
+    .eq("id", 1)
+    .maybeSingle();
+  if (!cfg?.bot_token_encrypted) return out;
+  let botToken: string;
+  try {
+    botToken = (await tryDecrypt(cfg.bot_token_encrypted as string)) as string;
+  } catch {
+    return out;
+  }
+  if (!botToken) return out;
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  await Promise.all(
+    Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3500);
+        const pRes = await fetch(
+          `https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`,
+          { signal: ctrl.signal },
+        );
+        const pData = await pRes.json();
+        clearTimeout(t);
+        let photoUrl: string | null = null;
+        const sizes = pData?.result?.photos?.[0];
+        if (Array.isArray(sizes) && sizes.length > 0) {
+          const best = sizes[Math.min(1, sizes.length - 1)];
+          const fileId = best?.file_id;
+          if (fileId) {
+            const fRes = await fetch(
+              `https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`,
+            );
+            const fData = await fRes.json();
+            const filePath = fData?.result?.file_path;
+            if (filePath) {
+              const imgRes = await fetch(
+                `https://api.telegram.org/file/bot${botToken}/${filePath}`,
+              );
+              if (imgRes.ok) {
+                const bytes = new Uint8Array(await imgRes.arrayBuffer());
+                const extRaw = (filePath.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+                const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
+                const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+                const objectPath = `tg-avatars/${chatId}.${ext}`;
+                const up = await supabase.storage.from("chat-images").upload(objectPath, bytes, {
+                  contentType,
+                  upsert: true,
+                  cacheControl: "86400",
+                });
+                if (!up.error) {
+                  photoUrl = `${supabaseUrl}/storage/v1/object/public/chat-images/${objectPath}?v=${Date.now()}`;
+                }
+              }
+            }
+          }
+        }
+        out.set(chatId, photoUrl);
+        await supabase.from("telegram_interactions").upsert(
+          { chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString() },
+          { onConflict: "chat_id" },
+        );
+      } catch { /* ignore */ }
+    }),
+  );
+
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -142,19 +229,38 @@ Deno.serve(async (req) => {
     if (action === "my_referrals") {
       const { data: refs } = await supabase
         .from("telegram_interactions")
-        .select("chat_id, username, first_name, last_name, photo_url, referred_at")
+        .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, referred_at")
         .eq("referred_by_user_id", session.user_id)
         .order("referred_at", { ascending: false });
 
-      const decrypted = await Promise.all(
-        (refs ?? []).map(async (r: Record<string, unknown>) => ({
-          chat_id: r.chat_id,
-          username: await tryDecrypt(r.username as string | null),
-          first_name: await tryDecrypt(r.first_name as string | null),
-          last_name: await tryDecrypt(r.last_name as string | null),
+      const list = (refs ?? []) as Array<{
+        chat_id: number;
+        username: string | null;
+        first_name: string | null;
+        last_name: string | null;
+        photo_url: string | null;
+        photo_fetched_at: string | null;
+        referred_at: string | null;
+      }>;
+
+      const avatars = await ensureTgAvatars(
+        supabase,
+        list.map((r) => ({
+          chat_id: Number(r.chat_id),
           photo_url: r.photo_url,
+          photo_fetched_at: r.photo_fetched_at,
+        })),
+      );
+
+      const decrypted = await Promise.all(
+        list.map(async (r) => ({
+          chat_id: r.chat_id,
+          username: await tryDecrypt(r.username),
+          first_name: await tryDecrypt(r.first_name),
+          last_name: await tryDecrypt(r.last_name),
+          photo_url: avatars.get(Number(r.chat_id)) ?? r.photo_url,
           referred_at: r.referred_at,
-        }))
+        })),
       );
 
       return json({ success: true, referrals: decrypted });
