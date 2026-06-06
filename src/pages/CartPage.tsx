@@ -724,8 +724,12 @@ const CartPage = () => {
                     <p className="text-sm font-semibold text-primary">Commande MEET-UP</p>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                       {contactLinks.length > 0
-                        ? <>Choisissez un moyen de contact ci-dessous. Le récapitulatif sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer. Vous pouvez également créer un ticket de vérification : le système est entièrement interne à l'application, sans jamais la quitter, et toutes les données sont sécurisées par chiffrement.</>
-                        : "Aucun moyen de contact n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous : le système est entièrement interne à l'application, sans jamais la quitter, et toutes les données sont sécurisées par chiffrement."}
+                        ? (meetupTicketEnabled
+                            ? <>Choisissez un moyen de contact ci-dessous. Le récapitulatif sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer. Vous pouvez également créer un ticket de vérification : le système est entièrement interne à l'application, sans jamais la quitter, et toutes les données sont sécurisées par chiffrement.</>
+                            : <>Choisissez un moyen de contact ci-dessous. Le récapitulatif sera copié dans votre presse-papiers — il ne vous restera qu'à le coller et l'envoyer.</>)
+                        : (meetupTicketEnabled
+                            ? "Aucun moyen de contact n'est encore assigné aux catégories de votre panier. Utilisez plutôt le ticket de vérification ci-dessous : le système est entièrement interne à l'application, sans jamais la quitter, et toutes les données sont sécurisées par chiffrement."
+                            : "Aucun moyen de contact n'est encore assigné aux catégories de votre panier. Revenez plus tard pour finaliser votre commande MEET-UP.")}
                     </p>
                   </div>
                 </div>
@@ -745,16 +749,18 @@ const CartPage = () => {
                   ))}
                 </div>
               )}
-              <Button
-                className="w-full gap-2 mt-2"
-                size="lg"
-                variant="outline"
-                disabled={checkingOut}
-                onClick={handleMeetupCheckout}
-              >
-                {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
-                {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
-              </Button>
+              {meetupTicketEnabled && (
+                <Button
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                  variant="outline"
+                  disabled={checkingOut}
+                  onClick={handleMeetupCheckout}
+                >
+                  {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+                  {checkingOut ? "Création du ticket..." : "Créer le ticket de vérification"}
+                </Button>
+              )}
             </>
           ) : (
             <>
