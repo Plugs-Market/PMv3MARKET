@@ -854,6 +854,14 @@ Deno.serve(async (req) => {
 
     // MEETUP CHECKOUT - Create an order with no payment for MEET-UP items, opens a CNI verification ticket
     if (action === "meetup_checkout") {
+      // Vérifie que le bouton est activé globalement
+      const { data: settings } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
+      if (settings?.meetup_ticket_enabled === false) {
+        return new Response(JSON.stringify({ success: false, error: "La création de ticket de vérification MEET-UP est désactivée" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
         .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
