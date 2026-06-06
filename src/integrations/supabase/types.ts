@@ -123,6 +123,7 @@ export type Database = {
           last_ip_at: string | null
           last_user_agent: string | null
           password_hash: string
+          referral_code: string
           seed_hash: string
           telegram_id: number | null
           updated_at: string
@@ -144,6 +145,7 @@ export type Database = {
           last_ip_at?: string | null
           last_user_agent?: string | null
           password_hash: string
+          referral_code: string
           seed_hash: string
           telegram_id?: number | null
           updated_at?: string
@@ -165,6 +167,7 @@ export type Database = {
           last_ip_at?: string | null
           last_user_agent?: string | null
           password_hash?: string
+          referral_code?: string
           seed_hash?: string
           telegram_id?: number | null
           updated_at?: string
@@ -2320,6 +2323,8 @@ export type Database = {
           message_count: number
           photo_fetched_at: string | null
           photo_url: string | null
+          referred_at: string | null
+          referred_by_user_id: string | null
           used_backup_bot: boolean
           used_main_bot: boolean
           username: string | null
@@ -2344,6 +2349,8 @@ export type Database = {
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
+          referred_at?: string | null
+          referred_by_user_id?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
@@ -2368,11 +2375,21 @@ export type Database = {
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
+          referred_at?: string | null
+          referred_by_user_id?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_interactions_referred_by_user_id_fkey"
+            columns: ["referred_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_review_sessions: {
         Row: {

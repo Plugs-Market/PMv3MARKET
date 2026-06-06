@@ -1313,8 +1313,41 @@ Deno.serve(async (req) => {
     // Handle /start command
     if (text.startsWith("/start")) {
 
+      // --- Referral linking (/start ref_xxxxxxxx) ---
+      // Le profil Telegram ne peut être parrainé qu'une seule fois.
+      try {
+        const startParam = text.trim().split(/\s+/)[1] || "";
+        if (startParam && /^ref[a-z0-9]{4,32}$/i.test(startParam)) {
+          const { data: sponsor } = await supabase
+            .from("app_users")
+            .select("id, telegram_id")
+            .eq("referral_code", startParam.toLowerCase())
+            .maybeSingle();
+          if (sponsor && Number(sponsor.telegram_id || 0) !== chatId) {
+            const { data: interRow } = await supabase
+              .from("telegram_interactions")
+              .select("referred_by_user_id")
+              .eq("chat_id", chatId)
+              .maybeSingle();
+            if (!interRow?.referred_by_user_id) {
+              await supabase
+                .from("telegram_interactions")
+                .update({
+                  referred_by_user_id: sponsor.id,
+                  referred_at: new Date().toISOString(),
+                })
+                .eq("chat_id", chatId)
+                .is("referred_by_user_id", null);
+            }
+          }
+        }
+      } catch (e) {
+        console.error("[referral] linking failed:", e);
+      }
+
       // Note: even if welcome+captcha are disabled for this bot, the subscription gate
       // is still evaluated below via sendWelcomeMessage (with skipWelcomeContent=true).
+
 
       if (captchaEnabled) {
         // Delete any existing captcha for this chat
