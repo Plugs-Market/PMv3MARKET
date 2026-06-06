@@ -20,7 +20,7 @@ import FeaturesPage from "./pages/FeaturesPage.tsx";
 import GroupChatPage from "./pages/GroupChatPage.tsx";
 import ChatMembersPage from "./pages/ChatMembersPage.tsx";
 import InfosPage from "./pages/InfosPage.tsx";
-import BannedPage from "./pages/BannedPage.tsx";
+import ReferralsPage from "./pages/ReferralsPage.tsx";
 
 
 
@@ -57,7 +57,7 @@ const App = () => (
                 <Route path="/infos" element={<InfosPage />} />
                 <Route path="/banned" element={<BannedPage />} />
                 
-                <Route path="*" element={<NotFound />} />
+                <Route path="/referrals" element={<ReferralsPage />} />
               </Routes>
             </BrowserRouter>
           </TooltipProvider>
