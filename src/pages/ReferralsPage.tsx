@@ -183,13 +183,17 @@ const ReferralsPage = () => {
       ) : referralLink ? (
         <>
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1">
+            <button
+              type="button"
+              onClick={openMyReferrals}
+              className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1 text-left transition hover:border-primary/60 hover:bg-card/80 active:scale-[0.98]"
+            >
               <Users size={20} className="text-primary mb-1" />
               <span className="text-2xl font-bold text-foreground">{referralCount}</span>
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Parrainés
               </span>
-            </div>
+            </button>
             <div className={`rounded-2xl border ${isVip ? "border-yellow-400/50" : "border-primary/30"} bg-card/60 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-1`}>
               <Trophy size={20} className={isVip ? "text-yellow-400 mb-1" : "text-primary mb-1"} />
               <span className={`text-2xl font-bold ${isVip ? "text-yellow-400" : "text-foreground"}`}>
