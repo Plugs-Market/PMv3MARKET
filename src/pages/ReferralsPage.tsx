@@ -55,6 +55,13 @@ function getTier(count: number) {
   return { label: current.label, next };
 }
 
+type LeaderboardEntry = {
+  user_id: string;
+  username: string;
+  avatar_url: string | null;
+  count: number;
+};
+
 const ReferralsPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -63,6 +70,7 @@ const ReferralsPage = () => {
   const [referralCount, setReferralCount] = useState(0);
   const [botMissing, setBotMissing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
   useEffect(() => {
     scrollToPageTop();
@@ -76,15 +84,24 @@ const ReferralsPage = () => {
         return;
       }
       try {
-        const { data, error } = await supabase.functions.invoke("user-referral", {
-          body: { action: "get", session_token: token },
-        });
-        if (error) throw error;
+        const [getRes, lbRes] = await Promise.all([
+          supabase.functions.invoke("user-referral", {
+            body: { action: "get", session_token: token },
+          }),
+          supabase.functions.invoke("user-referral", {
+            body: { action: "leaderboard", session_token: token },
+          }),
+        ]);
+        if (getRes.error) throw getRes.error;
+        const data = getRes.data;
         if (data?.success) {
           setReferralCode(data.referral_code || null);
           setReferralLink(data.referral_link || null);
           setReferralCount(data.referral_count || 0);
           setBotMissing(!data.bot_username);
+        }
+        if (lbRes.data?.success) {
+          setLeaderboard(lbRes.data.leaderboard || []);
         }
       } catch (e) {
         console.error("[referrals] load failed:", e);
@@ -253,9 +270,73 @@ const ReferralsPage = () => {
             )}
           </div>
 
-          <p className="text-muted-foreground text-center text-sm mt-6 max-w-xs mx-auto">
-            Partagez votre lien d'invitation. Chaque personne qui démarre le bot avec ce lien sera liée à votre compte.
-          </p>
+          {/* Leaderboard */}
+          {leaderboard.length > 0 && (
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 mt-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
+              <div className="flex items-center gap-2 mb-4">
+                <Trophy size={16} className="text-primary" />
+                <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                  Top parrains
+                </span>
+              </div>
+              <div className="space-y-2">
+                {leaderboard.map((entry, i) => {
+                  const t = getTier(entry.count);
+                  const isVipRow = t.label === "VIP";
+                  const rankColors = [
+                    "text-yellow-400",
+                    "text-zinc-300",
+                    "text-amber-600",
+                  ];
+                  const rankClass = rankColors[i] || "text-muted-foreground";
+                  const initials = entry.username.slice(0, 2).toUpperCase();
+                  return (
+                    <div
+                      key={entry.user_id}
+                      className="flex items-center gap-3 rounded-xl bg-background/40 border border-primary/10 px-3 py-2.5"
+                    >
+                      <span className={`w-6 text-center font-bold text-sm ${rankClass}`}>
+                        {i + 1}
+                      </span>
+                      <div className="relative w-10 h-10 shrink-0">
+                        {entry.avatar_url ? (
+                          <img
+                            src={entry.avatar_url}
+                            alt={entry.username}
+                            className="w-10 h-10 rounded-full object-cover border border-primary/30"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-secondary/30 border border-primary/30 flex items-center justify-center text-xs font-bold text-foreground">
+                            {initials}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {entry.username}
+                        </div>
+                        <div
+                          className={`text-[10px] uppercase tracking-wider font-bold ${
+                            isVipRow ? "text-yellow-400" : "text-primary"
+                          }`}
+                        >
+                          {t.label}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end shrink-0">
+                        <span className="text-lg font-bold text-foreground leading-none">
+                          {entry.count}
+                        </span>
+                        <span className="text-[9px] uppercase tracking-wider text-muted-foreground mt-0.5">
+                          parrains
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <div className="rounded-xl border border-border bg-card/40 p-4 text-sm text-center text-muted-foreground">
