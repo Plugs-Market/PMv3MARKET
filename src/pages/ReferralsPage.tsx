@@ -77,6 +77,7 @@ const ReferralsPage = () => {
   const [botMissing, setBotMissing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [tierDialogOpen, setTierDialogOpen] = useState(false);
 
   useEffect(() => {
     scrollToPageTop();
