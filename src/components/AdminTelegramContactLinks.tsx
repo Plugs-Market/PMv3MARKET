@@ -49,22 +49,45 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<ContactLink | null>(null);
   const [saving, setSaving] = useState(false);
+  const [ticketEnabled, setTicketEnabled] = useState(true);
+  const [savingTicket, setSavingTicket] = useState(false);
 
   const load = async () => {
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const [{ data }, { data: shop }] = await Promise.all([
+    const [{ data }, { data: shop }, { data: setting }] = await Promise.all([
       supabase.functions.invoke("admin-telegram", {
         body: { action: "list_contact_links", session_token: token },
       }),
       supabase.functions.invoke("admin-shop", {
         body: { action: "get_public_shop_data" },
       }),
+      supabase.functions.invoke("admin-telegram", {
+        body: { action: "get_meetup_ticket_setting" },
+      }),
     ]);
     setLinks((data?.links || []).map((l: any) => ({ ...l, platform: (l.platform as Platform) || "telegram" })));
     const cats = (shop?.categories || []).map((c: any) => ({ id: c.id, name: c.name }));
     setCategories(cats);
+    setTicketEnabled(setting?.enabled !== false);
     setLoading(false);
+  };
+
+  const toggleTicketEnabled = async (v: boolean) => {
+    setSavingTicket(true);
+    const prev = ticketEnabled;
+    setTicketEnabled(v);
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      body: { action: "set_meetup_ticket_setting", session_token: token, enabled: v },
+    });
+    setSavingTicket(false);
+    if (error || !data?.success) {
+      setTicketEnabled(prev);
+      toast.error(data?.error || "Erreur");
+    } else {
+      toast.success(v ? "Bouton ticket activé" : "Bouton ticket désactivé");
+    }
   };
 
   useEffect(() => { load(); }, []);
