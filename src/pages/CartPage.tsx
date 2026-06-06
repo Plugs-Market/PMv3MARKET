@@ -64,6 +64,13 @@ const CartPage = () => {
   // Contact links matching MEET-UP cart categories (multi-platform)
   type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
+  const [meetupTicketEnabled, setMeetupTicketEnabled] = useState(true);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
+      setMeetupTicketEnabled(data?.meetup_ticket_enabled !== false);
+    })();
+  }, []);
   useEffect(() => {
     if (!isMeetupOnly) { setContactLinks([]); return; }
     const meetupCatIds = Array.from(new Set(
