@@ -63,7 +63,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         body: { action: "get_public_shop_data" },
       }),
       supabase.functions.invoke("admin-telegram", {
-        body: { action: "get_meetup_ticket_setting" },
+        body: { action: "get_meetup_ticket_setting", session_token: token },
       }),
     ]);
     setLinks((data?.links || []).map((l: any) => ({ ...l, platform: (l.platform as Platform) || "telegram" })));
