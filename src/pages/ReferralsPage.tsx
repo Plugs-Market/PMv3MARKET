@@ -1,20 +1,27 @@
+import { useEffect } from "react";
 import { ArrowLeft, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { scrollToPageTop } from "@/lib/scroll";
 
 const ReferralsPage = () => {
   const navigate = useNavigate();
 
+  useEffect(() => {
+    scrollToPageTop();
+  }, []);
+
+  const handleBack = () => {
+    navigate("/?tab=contact");
+  };
+
   return (
-    <div className="min-h-screen px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-8">
-        <button
-          onClick={() => navigate(-1)}
-          className="h-10 w-10 rounded-full flex items-center justify-center bg-card card-neon-border text-primary hover:neon-glow transition-shadow"
-          aria-label="Retour"
-        >
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={handleBack} className="shrink-0">
           <ArrowLeft size={20} />
-        </button>
-        <h1 className="font-display text-2xl font-bold neon-text">Parrainages</h1>
+        </Button>
+        <h2 className="font-display text-2xl font-bold neon-text">Parrainages</h2>
       </div>
 
       <div className="flex flex-col items-center justify-center gap-6 py-20">
