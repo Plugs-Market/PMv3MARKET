@@ -352,8 +352,9 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             <div>
               <Label>Serveur</Label>
               <Select value={newLink.guild_id} onValueChange={(v) => setNewLink({ ...newLink, guild_id: v, role_id: "none" })}>
-                <SelectTrigger><SelectValue placeholder="Choisir un serveur" /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger><SelectValue placeholder={guilds.length ? "Choisir un serveur" : "Aucun serveur détecté"} /></SelectTrigger>
+                <SelectContent className="z-[100] bg-popover">
+                  {guilds.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">Aucun serveur. Vérifiez la config du bot.</div>}
                   {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -362,7 +363,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <Label>Rôle à assigner (optionnel)</Label>
               <Select value={newLink.role_id} onValueChange={(v) => setNewLink({ ...newLink, role_id: v })} disabled={!newLink.guild_id}>
                 <SelectTrigger><SelectValue placeholder="Aucun rôle" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-[100] bg-popover">
                   <SelectItem value="none">Aucun rôle</SelectItem>
                   {rolesForCreate.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
                 </SelectContent>
@@ -395,7 +396,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <Label>Serveur cible</Label>
               <Select value={rejoinGuild} onValueChange={setRejoinGuild}>
                 <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-[100] bg-popover">
                   {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -404,7 +405,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <Label>Rôle</Label>
               <Select value={rejoinRole} onValueChange={setRejoinRole} disabled={!rejoinGuild}>
                 <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-[100] bg-popover">
                   <SelectItem value="none">Aucun rôle</SelectItem>
                   {rejoinRoles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
                 </SelectContent>
