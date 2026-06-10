@@ -346,9 +346,12 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <button onClick={() => copy(publicUrl(l.token))} className="w-full text-left font-mono text-xs text-primary truncate hover:underline inline-flex items-center gap-1">
                   <Copy size={12} /> {publicUrl(l.token)}
                 </button>
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
                     <ExternalLink size={14} /> Tester
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => openPublish(l)}>
+                    <Send size={14} /> Publier
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => toggleLink(l)}>
                     <Power size={14} /> {l.is_active ? "Désactiver" : "Activer"}
