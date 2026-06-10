@@ -53,10 +53,12 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
           <img
             src={product.image_url}
             alt={product.name}
+            width={400}
+            height={400}
             loading={index < 4 ? "eager" : "lazy"}
             decoding="async"
             // @ts-ignore - fetchpriority is valid HTML attribute
-            fetchpriority={index < 2 ? "high" : "low"}
+            fetchpriority={index < 4 ? "high" : "low"}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
           />
         ) : (
