@@ -111,7 +111,6 @@ const HeroBanner = () => {
           src={currentVideo}
           autoPlay
           muted
-          defaultMuted
           playsInline
           preload="auto"
           loop={videos.length === 1}

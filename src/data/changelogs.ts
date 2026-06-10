@@ -31,6 +31,20 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.92.1",
+    date: "2026-06-10",
+    title: "Fix header media noir dans la WebView",
+    scope: "safe-remix",
+    changes: [
+      "HeroBanner : la photo de banniere reste toujours en background, meme quand une video existe, pour eviter l'ecran noir si la WebView bloque ou tarde a demarrer la video.",
+      "Video header : preload auto, relance play() controlee au changement de source, opacite visible seulement apres loaded/canplay/playing, fallback image si erreur media.",
+    ],
+    files: {
+      modified: ["src/components/HeroBanner.tsx", "src/data/changelogs.ts"],
+    },
+  },
+
+  {
     version: "2.92.0",
     date: "2026-06-10",
     title: "Fix video header invisible apres refresh (cache)",
