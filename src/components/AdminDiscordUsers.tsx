@@ -361,14 +361,22 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground space-y-0.5">
-                  <div>Usages : {l.uses_count}{l.max_uses != null ? ` / ${l.max_uses}` : " (illimité)"}</div>
+                  <div>
+                    Usages : {l.uses_count}{l.max_uses != null ? ` / ${l.max_uses}` : " (illimité)"}
+                    {" • "}
+                    <span className="text-foreground">{l.unique_users_count ?? 0}</span> utilisateur{(l.unique_users_count ?? 0) > 1 ? "s" : ""}
+                  </div>
+                  <div className="flex gap-3">
+                    <span className="text-green-400">✓ {l.success_count ?? 0} succès</span>
+                    <span className="text-red-400">✗ {l.fail_count ?? 0} échec{(l.fail_count ?? 0) > 1 ? "s" : ""}</span>
+                  </div>
                   {l.expires_at && <div>Expire : {formatDate(l.expires_at)}</div>}
                   {l.last_used_at && <div>Dernier usage : {formatDate(l.last_used_at)}</div>}
                 </div>
                 <button onClick={() => copy(publicUrl(l.token))} className="w-full text-left font-mono text-xs text-primary truncate hover:underline inline-flex items-center gap-1">
                   <Copy size={12} /> {publicUrl(l.token)}
                 </button>
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1 items-center">
                   <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
                     <ExternalLink size={14} /> Tester
                   </Button>
@@ -378,7 +386,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   <Button size="sm" variant="outline" onClick={() => toggleLink(l)}>
                     <Power size={14} /> {l.is_active ? "Désactiver" : "Activer"}
                   </Button>
-                  <Button size="sm" variant="destructive" onClick={() => deleteLink(l.id)} className="ml-auto">
+                  <Button size="sm" variant="ghost" onClick={() => deleteLink(l.id)} className="ml-auto h-8 w-8 p-0 text-destructive hover:bg-destructive/10" title="Supprimer">
                     <Trash2 size={14} />
                   </Button>
                 </div>
