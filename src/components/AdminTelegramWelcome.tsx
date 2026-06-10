@@ -179,7 +179,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : b.type === "review" ? "review" : "link",
+        type: b.type === "miniapp" ? "miniapp" : "link",
         row: typeof b.row === "number" ? b.row : i,
       })),
       captcha_enabled: welcome.captcha_enabled || false,
