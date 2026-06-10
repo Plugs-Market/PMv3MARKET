@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +36,8 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
   const [view, setView] = useState<"home" | "members">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   const load = async () => {
@@ -48,7 +51,19 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
+  const loadStats = async () => {
+    setStatsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "get_guild_verified_stats", session_token: sessionToken, guild_id: guildId },
+      });
+      if (error || data?.error) return;
+      setStats({ total: data.total ?? 0, present: data.present ?? 0, left: data.left ?? 0 });
+    } finally { setStatsLoading(false); }
+  };
+
+  useEffect(() => { load(); loadStats(); /* eslint-disable-next-line */ }, [guildId]);
+
 
   if (view === "members") {
     return (
@@ -75,9 +90,10 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
         <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
           {guild?.name || guildName}
         </h2>
-        <Button variant="ghost" size="icon" onClick={load} disabled={loading}>
+        <Button variant="ghost" size="icon" onClick={() => { load(); loadStats(); }} disabled={loading}>
           <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
         </Button>
+
       </div>
 
       <Card className="bg-card card-neon-border mb-4">
@@ -99,6 +115,37 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
           </div>
         </CardContent>
       </Card>
+
+      <Card className="bg-card card-neon-border mb-4">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-semibold">Utilisateurs vérifiés</p>
+            <span className="text-xs text-muted-foreground">
+              {statsLoading ? "Vérification..." : stats ? `${stats.total} au total` : "—"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-3">
+              <div className="flex items-center gap-2 text-emerald-400 text-xs">
+                <UserCheck size={14} /> Encore présents
+              </div>
+              <p className="text-2xl font-bold text-emerald-400 mt-1">
+                {statsLoading && !stats ? "…" : stats?.present ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-3">
+              <div className="flex items-center gap-2 text-red-400 text-xs">
+                <UserMinus size={14} /> Partis
+              </div>
+              <p className="text-2xl font-bold text-red-400 mt-1">
+                {statsLoading && !stats ? "…" : stats?.left ?? 0}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+
 
       <div className="space-y-3">
         <button
