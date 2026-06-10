@@ -34,7 +34,7 @@ type Link = {
   success_count?: number; fail_count?: number; unique_users_count?: number;
 };
 type Channel = { id: string; name: string; parent_id: string | null };
-type VerifiedGuild = { guild_id: string; guild_name: string | null; present: boolean };
+type VerifiedGuild = { guild_id: string; guild_name: string | null; present: boolean | null };
 type VerifiedUser = {
   id: string; discord_id: string; discord_username: string | null;
   discord_global_name: string | null; avatar: string | null;
@@ -153,6 +153,30 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     }
     /* eslint-disable-next-line */
   }, [tab]);
+
+  useEffect(() => {
+    if (tab !== "users" || users.length === 0) return;
+    const pairs = users.flatMap((u) => (u.verified_guilds || [])
+      .filter((g) => g.present === null)
+      .map((g) => ({ user_id: u.id, discord_id: u.discord_id, guild_id: g.guild_id })));
+    if (pairs.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "check_verified_presence", session_token: sessionToken, pairs },
+      });
+      if (cancelled || !data?.presence) return;
+      const status = new Map<string, boolean>(data.presence.map((p: any) => [`${p.user_id}:${p.guild_id}`, !!p.present]));
+      setUsers((prev) => prev.map((u) => ({
+        ...u,
+        verified_guilds: (u.verified_guilds || []).map((g) => {
+          const key = `${u.id}:${g.guild_id}`;
+          return status.has(key) ? { ...g, present: status.get(key)! } : g;
+        }),
+      })));
+    })();
+    return () => { cancelled = true; };
+  }, [tab, users, sessionToken]);
 
   const loadRolesFor = async (guildId: string, setter: (r: Role[]) => void) => {
     if (!guildId) { setter([]); return; }
@@ -442,11 +466,13 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                         <span
                           key={`v-${g.guild_id}`}
                           className={
-                            g.present
+                            g.present === null
+                              ? "text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border"
+                              : g.present
                               ? "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                               : "text-[10px] px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30"
                           }
-                          title={g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
+                          title={g.present === null ? "Vérification en cours" : g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
                         >
                           {g.guild_name || g.guild_id}
                         </span>
