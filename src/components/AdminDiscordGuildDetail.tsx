@@ -36,6 +36,8 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
   const [view, setView] = useState<"home" | "members">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   const load = async () => {
@@ -49,7 +51,19 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
+  const loadStats = async () => {
+    setStatsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "get_guild_verified_stats", session_token: sessionToken, guild_id: guildId },
+      });
+      if (error || data?.error) return;
+      setStats({ total: data.total ?? 0, present: data.present ?? 0, left: data.left ?? 0 });
+    } finally { setStatsLoading(false); }
+  };
+
+  useEffect(() => { load(); loadStats(); /* eslint-disable-next-line */ }, [guildId]);
+
 
   if (view === "members") {
     return (
