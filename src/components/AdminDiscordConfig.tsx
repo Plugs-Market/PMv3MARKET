@@ -197,6 +197,37 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
         </CardContent>
       </Card>
 
+      {/* OAuth2 */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">OAuth2 (vérification utilisateurs)</CardTitle>
+          <CardDescription>Permet de créer des liens de vérification qui ajoutent automatiquement les utilisateurs à un serveur.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {oauthRedirectUri && (
+            <div className="text-xs">
+              <Label className="text-xs">Redirect URI (à ajouter dans Discord Developer Portal → OAuth2)</Label>
+              <button
+                onClick={() => { navigator.clipboard.writeText(oauthRedirectUri); toast.success("Copié"); }}
+                className="block w-full font-mono break-all text-left text-primary hover:underline mt-1"
+              >{oauthRedirectUri}</button>
+            </div>
+          )}
+          <div>
+            <Label htmlFor="oauth-client-id">Client ID</Label>
+            <Input id="oauth-client-id" value={oauthClientId} onChange={(e) => setOauthClientId(e.target.value)} placeholder="Application ID Discord" className="font-mono text-xs" />
+          </div>
+          <div>
+            <Label htmlFor="oauth-client-secret">Client Secret</Label>
+            <Input id="oauth-client-secret" type="password" value={oauthClientSecret} onChange={(e) => setOauthClientSecret(e.target.value)} placeholder="Client secret OAuth2" className="font-mono text-xs" />
+          </div>
+          <Button onClick={handleSaveOAuth} disabled={oauthLoading || !oauthClientId.trim()} className="w-full">
+            {oauthLoading ? <RefreshCw size={16} className="animate-spin" /> : <LinkIcon size={16} />}
+            Enregistrer OAuth2
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Guide */}
       <Card className="bg-card card-neon-border">
         <CardHeader className="pb-3">
