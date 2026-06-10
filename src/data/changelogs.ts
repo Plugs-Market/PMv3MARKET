@@ -31,6 +31,19 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.92.0",
+    date: "2026-06-10",
+    title: "Fix video header invisible apres refresh (cache)",
+    scope: "safe-remix",
+    changes: [
+      "CachedVideo : on ne swap plus la src d'un <video> deja monte du reseau vers blob. Le hot-swap interrompait la lecture et l'autoplay ne redemarrait pas (politique navigateur), ce qui rendait la video du header noire/figee apres un refresh.",
+      "Au mount on choisit une fois pour toutes : blob si deja en memoire (peek synchrone), sinon URL d'origine pour tout le cycle de vie. Le warm IndexedDB continue en arriere-plan pour la PROCHAINE visite.",
+    ],
+    files: {
+      modified: ["src/components/CachedVideo.tsx", "src/data/changelogs.ts"],
+    },
+  },
+  {
     version: "2.91.9",
     date: "2026-06-10",
     title: "Suppression de l'outil Plugins & API du panel admin",

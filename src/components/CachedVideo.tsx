@@ -1,40 +1,30 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
-import { peekCachedUrl, resolveCachedUrl, warmCache } from "@/lib/mediaCache";
+import { peekCachedUrl, warmCache } from "@/lib/mediaCache";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
 /**
  * Drop-in <video> replacement that serves blob URLs from IndexedDB cache
- * when available, falling back to the original src during warm-up.
+ * when available SYNCHRONOUSLY at mount, otherwise plays the original URL
+ * and warms the cache in the background for the next visit.
  *
- * On first visit the original URL plays while the blob is fetched in the
- * background; on subsequent visits the blob URL is used instantly, avoiding
- * any re-download and eliminating the network flash.
+ * IMPORTANT: we never swap the src of a mounted <video> from network -> blob.
+ * Hot-swapping interrupts playback and breaks autoplay (browser policy
+ * requires a user gesture to resume), which made the header video appear
+ * frozen/black after a cache refresh.
  */
 const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) => {
-  const [effectiveSrc, setEffectiveSrc] = useState(() => peekCachedUrl(src) || src);
+  // Decide once, at mount, which URL to use. If the blob is already in the
+  // in-memory object-URL map (peek = sync), use it; otherwise stick to the
+  // original URL for this whole mount.
+  const [effectiveSrc] = useState(() => peekCachedUrl(src) || src);
 
   useEffect(() => {
     if (!src) return;
-
-    // 1. Try synchronously first (instant if already warmed)
-    const cached = peekCachedUrl(src);
-    // Always ensure the original src is shown immediately as fallback,
-    // then upgrade to the cached blob URL once available.
-    setEffectiveSrc(cached || src);
-
-    if (cached) return;
-
-    // 2. Warm in background and swap to blob URL once ready
-    let cancelled = false;
-    resolveCachedUrl(src).then((url) => {
-      if (!cancelled && url) setEffectiveSrc(url);
-    });
-
-    // 3. Also trigger the legacy warm path for backward compat
+    // Populate IndexedDB + object-URL map in background so the NEXT mount
+    // can serve the blob instantly via peekCachedUrl(). Never swaps the
+    // current element's src.
     void warmCache(src);
-
-    return () => { cancelled = true; };
   }, [src]);
 
   return <video ref={ref} src={effectiveSrc} {...rest} />;
