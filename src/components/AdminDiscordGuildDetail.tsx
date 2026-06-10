@@ -116,6 +116,37 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
         </CardContent>
       </Card>
 
+      <Card className="bg-card card-neon-border mb-4">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-semibold">Utilisateurs vérifiés</p>
+            <span className="text-xs text-muted-foreground">
+              {statsLoading ? "Vérification..." : stats ? `${stats.total} au total` : "—"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-3">
+              <div className="flex items-center gap-2 text-emerald-400 text-xs">
+                <UserCheck size={14} /> Encore présents
+              </div>
+              <p className="text-2xl font-bold text-emerald-400 mt-1">
+                {statsLoading && !stats ? "…" : stats?.present ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-3">
+              <div className="flex items-center gap-2 text-red-400 text-xs">
+                <UserMinus size={14} /> Partis
+              </div>
+              <p className="text-2xl font-bold text-red-400 mt-1">
+                {statsLoading && !stats ? "…" : stats?.left ?? 0}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+
+
       <div className="space-y-3">
         <button
           onClick={() => { setView("members"); scrollToPageTop(); }}
