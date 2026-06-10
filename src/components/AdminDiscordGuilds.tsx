@@ -82,17 +82,6 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
 
       <div className="space-y-3">
         {guilds.map((g) => (
-          <Card key={g.id} className="bg-card card-neon-border">
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                {g.icon ? (
-                  <img src={g.icon} alt={g.name} className="w-12 h-12 rounded-full shrink-0" />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
-                    <Server size={20} className="text-primary" />
-                  </div>
-      <div className="space-y-3">
-        {guilds.map((g) => (
           <Card
             key={g.id}
             className="bg-card card-neon-border cursor-pointer hover:border-primary transition"
