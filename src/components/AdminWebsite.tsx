@@ -68,7 +68,9 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       const cached = raw ? JSON.parse(raw) : {};
       localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, ...patch }));
       window.dispatchEvent(new Event("site-settings-cache-updated"));
-    } catch {}
+    } catch {
+      void 0;
+    }
   };
 
   const fetchSettings = async () => {
@@ -114,7 +116,9 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         body: { action: "get_icon_presets" },
       });
       if (!error && data?.success) setIconPresets(data.presets || []);
-    } catch {}
+    } catch {
+      void 0;
+    }
   };
 
   useEffect(() => {
@@ -421,7 +425,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleUpload(file); e.target.value = ""; }} />
 
               {!bannerUrl ? (
-                <button type="button" disabled={false || uploading} onClick={() => fileInputRef.current?.click()}
+                <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}
                   className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
                   {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
                     <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
@@ -648,7 +652,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
               onChange={(e) => { const file = e.target.files?.[0]; if (file) handlePwaIconUpload(file); e.target.value = ""; }} />
 
             {!pwaIconUrl ? (
-              <button type="button" disabled={false || uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
+              <button type="button" disabled={uploadingPwaIcon} onClick={() => pwaIconInputRef.current?.click()}
                 className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
                 {uploadingPwaIcon ? <Loader2 size={24} className="animate-spin text-primary" /> : (
                   <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une icône</span><span className="text-[10px]">JPG, PNG, WebP · Carré 512×512 · Max 2 Mo</span></>
