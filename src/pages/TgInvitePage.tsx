@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
 declare global {
@@ -72,11 +73,22 @@ async function requestInvites(body: { initData: string; buttonIndex: number }): 
 }
 
 const TgInvitePage = () => {
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [platform, setPlatform] = useState<string>("");
 
   useEffect(() => {
+    // Block direct access: if no Telegram initData is present, user did not click the bot button
+    const hasInitData = !!(
+      window.Telegram?.WebApp?.initData ||
+      getTelegramInitDataFallback()
+    );
+    if (!hasInitData) {
+      navigate("/", { replace: true });
+      return;
+    }
+
     let cancelled = false;
     (async () => {
       try {
