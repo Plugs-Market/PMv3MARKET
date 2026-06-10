@@ -1,4 +1,1 @@
 project_id = "fjnlealojdadgtldlzyy"
-
-[functions.discord-verify]
-verify_jwt = false
