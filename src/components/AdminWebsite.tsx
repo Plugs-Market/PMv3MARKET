@@ -201,6 +201,18 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      // Mise a jour immediate du cache localStorage pour eviter le flash au prochain refresh
+      try {
+        const raw = localStorage.getItem("site_settings_cache");
+        const cached = raw ? JSON.parse(raw) : {};
+        localStorage.setItem("site_settings_cache", JSON.stringify({
+          ...cached,
+          site_title: siteTitle,
+          site_slogan: siteSlogan,
+          banner_url: bannerUrl || null,
+          default_view_mode: defaultViewMode,
+        }));
+      } catch {}
       toast.success("Paramètres enregistrés");
     } catch { toast.error("Erreur réseau"); }
     finally { setSaving(false); }

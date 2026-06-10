@@ -39,10 +39,15 @@ const HeroBanner = () => {
           banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
           pwa_icon_url: data.settings.pwa_icon_url || null,
         };
-        setTitle(s.site_title);
-        setSlogan(s.site_slogan);
-        setBannerUrl(s.banner_url);
-        setVideos(s.banner_videos || []);
+        // Priorite cache local : on ne met a jour le state que si la valeur a reellement change
+        // (evite tout flash visuel quand le cache est deja a jour)
+        setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
+        setSlogan((prev) => (prev === s.site_slogan ? prev : s.site_slogan));
+        setBannerUrl((prev) => (prev === s.banner_url ? prev : s.banner_url));
+        setVideos((prev) => {
+          const next = s.banner_videos || [];
+          return prev.join("|") === next.join("|") ? prev : next;
+        });
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
       }
     });

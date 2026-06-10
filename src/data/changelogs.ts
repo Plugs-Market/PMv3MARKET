@@ -31,6 +31,26 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.5",
+    date: "2026-06-10",
+    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header",
+    scope: "safe-remix",
+    changes: [
+      "Le choix d'affichage des produits (grille ou liste) sur la page d'accueil applique desormais la meme strategie cache-first : valeur locale prioritaire, BDD en fallback, plus de flash au refresh.",
+      "Le titre et le slogan du header (HeroBanner) suivent la meme logique : la valeur en cache est affichee instantanement, et le state n'est mis a jour que si la valeur serveur differe vraiment.",
+      "Lors d'une modification depuis le panel admin (Site web), le cache localStorage est mis a jour immediatement apres sauvegarde — les changements sont visibles au prochain refresh sans flash transitoire.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/components/HeroBanner.tsx",
+        "src/pages/Index.tsx",
+      ],
+    },
+  },
+
+
+  {
     version: "2.91.4",
     date: "2026-06-10",
     title: "Cache local des menus admin (localStorage)",
