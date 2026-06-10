@@ -44,6 +44,17 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
     catch { return "—"; }
   };
 
+  if (selected) {
+    return (
+      <AdminDiscordGuildDetail
+        guildId={selected.id}
+        guildName={selected.name}
+        guildIcon={selected.icon}
+        onBack={() => { setSelected(null); scrollToPageTop(); }}
+      />
+    );
+  }
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
