@@ -224,7 +224,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     setLoadingAll(true);
     try {
       let c: string | null = cursor;
-      let more = hasMore;
+      let more: boolean = hasMore;
       // Hard cap to avoid runaway loops
       for (let i = 0; i < 200 && more && c; i++) {
         if (inflightRef.current) { await new Promise((r) => setTimeout(r, 50)); continue; }
