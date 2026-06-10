@@ -62,6 +62,15 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
+  const updateSiteSettingsCache = (patch: Record<string, unknown>) => {
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      const cached = raw ? JSON.parse(raw) : {};
+      localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, ...patch }));
+      window.dispatchEvent(new Event("site-settings-cache-updated"));
+    } catch {}
+  };
+
   const fetchSettings = async () => {
     setLoading(true);
     try {
@@ -133,7 +142,11 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
       );
       const data = await res.json();
-      if (data.success && data.banner_url) { setBannerUrl(data.banner_url); toast.success("Bannière uploadée !"); }
+      if (data.success && data.banner_url) {
+        setBannerUrl(data.banner_url);
+        updateSiteSettingsCache({ banner_url: data.banner_url, updated_at: data.updated_at || new Date().toISOString() });
+        toast.success("Bannière uploadée !");
+      }
       else toast.error(data.error || "Erreur d'upload");
     } catch { toast.error("Erreur réseau"); }
     finally { setUploading(false); }
@@ -146,7 +159,11 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       const { data, error } = await supabase.functions.invoke("admin-website", {
         body: { action: "remove_banner", session_token: sessionToken },
       });
-      if (!error && data?.success) { setBannerUrl(""); toast.success("Bannière supprimée"); }
+      if (!error && data?.success) {
+        setBannerUrl("");
+        updateSiteSettingsCache({ banner_url: null, updated_at: data.updated_at || new Date().toISOString() });
+        toast.success("Bannière supprimée");
+      }
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur réseau"); }
     finally { setUploading(false); }
@@ -172,7 +189,9 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       );
       const data = await res.json();
       if (data.success) {
-        setBannerVideos(data.banner_videos || []);
+        const nextVideos = data.banner_videos || [];
+        setBannerVideos(nextVideos);
+        updateSiteSettingsCache({ banner_videos: nextVideos, updated_at: data.updated_at || new Date().toISOString() });
         toast.success("Vidéo ajoutée !");
       } else toast.error(data.error || "Erreur d'upload");
     } catch { toast.error("Erreur réseau"); }
@@ -187,7 +206,9 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         body: { action: "remove_banner_video", session_token: sessionToken, video_url: url },
       });
       if (!error && data?.success) {
-        setBannerVideos(data.banner_videos || []);
+        const nextVideos = data.banner_videos || [];
+        setBannerVideos(nextVideos);
+        updateSiteSettingsCache({ banner_videos: nextVideos, updated_at: data.updated_at || new Date().toISOString() });
         toast.success("Vidéo supprimée");
       } else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur réseau"); }
@@ -202,17 +223,13 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       // Mise a jour immediate du cache localStorage pour eviter le flash au prochain refresh
-      try {
-        const raw = localStorage.getItem("site_settings_cache");
-        const cached = raw ? JSON.parse(raw) : {};
-        localStorage.setItem("site_settings_cache", JSON.stringify({
-          ...cached,
-          site_title: siteTitle,
-          site_slogan: siteSlogan,
-          banner_url: bannerUrl || null,
-          default_view_mode: defaultViewMode,
-        }));
-      } catch {}
+      updateSiteSettingsCache({
+        site_title: siteTitle,
+        site_slogan: siteSlogan,
+        banner_url: bannerUrl || null,
+        default_view_mode: defaultViewMode,
+        updated_at: data.updated_at || new Date().toISOString(),
+      });
       toast.success("Paramètres enregistrés");
     } catch { toast.error("Erreur réseau"); }
     finally { setSaving(false); }
