@@ -484,6 +484,74 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "list_channels") {
+      const { guild_id } = payload;
+      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      const config = await loadConfig(supabase);
+      if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
+      const r = await discordBot(`/guilds/${guild_id}/channels`, config.botToken);
+      if (!r.ok) return json({ error: r.body?.message || `HTTP ${r.status}` }, 400);
+      const channels = (r.body as any[])
+        .filter((c) => c.type === 0 || c.type === 5)
+        .map((c) => ({ id: c.id, name: c.name, parent_id: c.parent_id, position: c.position }))
+        .sort((a, b) => a.position - b.position);
+      return json({ channels });
+    }
+
+    if (action === "save_embed") {
+      const { id, embed_config } = payload;
+      if (!id) return json({ error: "id requis" }, 400);
+      const { error } = await supabase.from("discord_verification_links")
+        .update({ embed_config: embed_config || {} }).eq("id", id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ success: true });
+    }
+
+    if (action === "post_embed") {
+      const { id, channel_id, content } = payload;
+      if (!id || !channel_id) return json({ error: "Paramètres manquants" }, 400);
+      const config = await loadConfig(supabase);
+      if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
+      const { data: link } = await supabase
+        .from("discord_verification_links")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (!link) return json({ error: "Lien introuvable" }, 404);
+      const ec = (link.embed_config as any) || {};
+      const publicUrl = `https://v2.plugs-market.fr/discord-verify/${link.token}`;
+      const colorHex: string = ec.color || "#5865F2";
+      const colorInt = parseInt(colorHex.replace("#", ""), 16) || 0x5865F2;
+      const embed: any = {
+        title: ec.title || "✅ Vérification Membre",
+        description: ec.description || `Cliquez sur le bouton ci-dessous pour lier votre compte Discord à **${link.guild_name || "ce serveur"}**${link.role_name ? ` et obtenir le rôle **${link.role_name}**` : ""}.`,
+        color: colorInt,
+      };
+      if (ec.thumbnail_url) embed.thumbnail = { url: ec.thumbnail_url };
+      if (ec.image_url) embed.image = { url: ec.image_url };
+      if (ec.footer_text) embed.footer = { text: ec.footer_text };
+      if (ec.author_name) embed.author = { name: ec.author_name, icon_url: ec.author_icon_url || undefined };
+      if (Array.isArray(ec.fields)) embed.fields = ec.fields.filter((f: any) => f?.name && f?.value);
+
+      const components = [{
+        type: 1,
+        components: [{
+          type: 2,
+          style: 5,
+          label: ec.button_label || "Se vérifier",
+          url: publicUrl,
+          emoji: ec.button_emoji ? { name: ec.button_emoji } : undefined,
+        }],
+      }];
+
+      const res = await discordBot(`/channels/${channel_id}/messages`, config.botToken, {
+        method: "POST",
+        body: JSON.stringify({ content: content || undefined, embeds: [embed], components }),
+      });
+      if (!res.ok) return json({ error: res.body?.message || `HTTP ${res.status}` }, 400);
+      return json({ success: true, message_id: (res.body as any)?.id });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
