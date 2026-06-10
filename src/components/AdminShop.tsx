@@ -244,7 +244,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
       </Dialog>
 
       <div className="space-y-2" ref={catDrag.listRef}>
-        {categories.map((cat, catIdx) => (
+        {catDrag.orderedItems.map((cat, catIdx) => (
           <div
             key={cat.id}
             data-drag-item
