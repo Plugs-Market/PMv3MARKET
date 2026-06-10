@@ -31,6 +31,26 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.6",
+    date: "2026-06-10",
+    title: "Cache media local — video et banniere du header",
+    scope: "safe-remix",
+    changes: [
+      "Le composant CachedVideo utilise desormais le cache IndexedDB de maniere active : au premier montage il tente immediatement de servir la blob URL du cache ; si absent, l'URL originale joue en attendant le telechargement en arriere-plan, puis bascule automatiquement sur le blob.",
+      "Ajout du hook useCachedMediaUrl pour resoudre une URL media en blob URL cachee de maniere reactive.",
+      "La banniere d'arriere-plan (image) du header beneficie du meme mecanisme : blob URL prioritaire pour eviter tout re-telechargement reseau au refresh.",
+      "Le poster de la video utilise egalement la version blob-cashee pour une ouverture fluide sans flash reseau.",
+    ],
+    files: {
+      modified: [
+        "src/components/CachedVideo.tsx",
+        "src/components/HeroBanner.tsx",
+      ],
+      created: ["src/hooks/useCachedMediaUrl.ts"],
+    },
+  },
+
+  {
     version: "2.91.5",
     date: "2026-06-10",
     title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header",

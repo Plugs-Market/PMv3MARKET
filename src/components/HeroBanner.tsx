@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import CachedVideo from "@/components/CachedVideo";
+import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -28,6 +29,7 @@ const HeroBanner = () => {
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [videoIdx, setVideoIdx] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+
 
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
@@ -70,10 +72,12 @@ const HeroBanner = () => {
     }
   };
 
+  const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
+
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
-      style={!hasVideo && bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      style={!hasVideo && cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {hasVideo && currentVideo && (
         <CachedVideo
@@ -87,7 +91,7 @@ const HeroBanner = () => {
           loop={videos.length === 1}
           onEnded={handleVideoEnded}
           className="absolute inset-0 w-full h-full object-cover"
-          poster={bannerUrl || undefined}
+          poster={cachedBannerUrl || undefined}
         />
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}

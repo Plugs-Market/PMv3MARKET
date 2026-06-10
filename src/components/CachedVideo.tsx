@@ -1,23 +1,40 @@
-import { VideoHTMLAttributes, forwardRef, useEffect } from "react";
-import { warmCache } from "@/lib/mediaCache";
+import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
+import { peekCachedUrl, resolveCachedUrl, warmCache } from "@/lib/mediaCache";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
 /**
- * Drop-in <video> replacement that warms IndexedDB cache without swapping src.
+ * Drop-in <video> replacement that serves blob URLs from IndexedDB cache
+ * when available, falling back to the original src during warm-up.
  *
- * IMPORTANT: To avoid breaking the native <video> lifecycle (which throws
- * "Lecture impossible" if the src is swapped after the user pressed play),
- * iOS/TG Web Apps can reject replaying cached blob: URLs after navigation.
- * To preserve the existing player behavior, videos keep the original URL as
- * their playable source while the IndexedDB cache is warmed in background.
+ * On first visit the original URL plays while the blob is fetched in the
+ * background; on subsequent visits the blob URL is used instantly, avoiding
+ * any re-download and eliminating the network flash.
  */
 const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) => {
+  const [effectiveSrc, setEffectiveSrc] = useState(() => peekCachedUrl(src) || src);
+
   useEffect(() => {
+    // 1. Try synchronously first (instant if already warmed)
+    const cached = peekCachedUrl(src);
+    if (cached) {
+      setEffectiveSrc(cached);
+      return;
+    }
+
+    // 2. Warm in background and swap to blob URL once ready
+    let cancelled = false;
+    resolveCachedUrl(src).then((url) => {
+      if (!cancelled) setEffectiveSrc(url);
+    });
+
+    // 3. Also trigger the legacy warm path for backward compat
     void warmCache(src);
+
+    return () => { cancelled = true; };
   }, [src]);
 
-  return <video ref={ref} src={src} {...rest} />;
+  return <video ref={ref} src={effectiveSrc} {...rest} />;
 });
 CachedVideo.displayName = "CachedVideo";
 
