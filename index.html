@@ -4,6 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="robots" content="noarchive, noimageindex" />
+
+    <!-- Perf: ouvre la connexion vers le storage (medias bannieres + produits) le plus tot possible -->
+    <link rel="preconnect" href="https://fjnlealojdadgtldlzyy.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://fjnlealojdadgtldlzyy.supabase.co" />
+
+    <!-- Perf: precharge la banniere LCP (image + video) des le HTML, avant meme le bundle JS -->
+    <script>
+      (function(){
+        try {
+          var raw = localStorage.getItem('site_settings_cache');
+          if (!raw) return;
+          var s = JSON.parse(raw);
+          var v = s && s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
+          var head = document.head;
+          if (s && s.banner_url) {
+            var l = document.createElement('link');
+            l.rel = 'preload'; l.as = 'image'; l.href = s.banner_url + v;
+            l.setAttribute('fetchpriority', 'high');
+            head.appendChild(l);
+          }
+          if (s && Array.isArray(s.banner_videos) && s.banner_videos[0]) {
+            var lv = document.createElement('link');
+            lv.rel = 'preload'; lv.as = 'video'; lv.href = s.banner_videos[0] + v;
+            lv.setAttribute('fetchpriority', 'high');
+            head.appendChild(lv);
+          }
+        } catch(e){}
+      })();
+    </script>
     <!-- TODO: Set the document title to the name of your application -->
     <title>PLUGS MARKET v2</title>
     <meta name="description" content="WEB APPLICATION">
