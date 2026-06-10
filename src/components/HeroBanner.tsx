@@ -17,7 +17,7 @@ const getCached = (): SiteSettings => {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null, banner_videos: [] };
+  return { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
 };
 
 const getVideoType = (url: string): string => {
