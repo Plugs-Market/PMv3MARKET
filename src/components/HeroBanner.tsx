@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
-import { warmCache } from "@/lib/mediaCache";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -21,6 +20,12 @@ const getCached = (): SiteSettings => {
   return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null, banner_videos: [] };
 };
 
+const getVideoType = (url: string): string => {
+  const clean = url.split("?")[0].toLowerCase();
+  if (clean.endsWith(".webm")) return "video/webm";
+  return "video/mp4";
+};
+
 const HeroBanner = () => {
   const cached = getCached();
   const [title, setTitle] = useState(cached.site_title);
@@ -28,6 +33,9 @@ const HeroBanner = () => {
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [videoIdx, setVideoIdx] = useState(0);
+  const [playableVideoSrc, setPlayableVideoSrc] = useState<string | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
 
@@ -60,13 +68,56 @@ const HeroBanner = () => {
     setVideoIdx(0);
   }, [videos.join("|")]);
 
-  // Warm IndexedDB cache in background for next visits (never swaps the live src).
-  useEffect(() => {
-    videos.forEach((u) => { void warmCache(u); });
-  }, [videos.join("|")]);
-
   const hasVideo = videos.length > 0;
   const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
+
+  useEffect(() => {
+    setVideoReady(false);
+    setVideoFailed(false);
+    setPlayableVideoSrc(null);
+
+    if (!currentVideo) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    fetch(currentVideo, { mode: "cors", credentials: "omit" })
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error("Video load failed"))))
+      .then((buffer) => {
+        if (cancelled) return;
+        const blob = new Blob([buffer], { type: getVideoType(currentVideo) });
+        objectUrl = URL.createObjectURL(blob);
+        setPlayableVideoSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setVideoFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [currentVideo]);
+
+  useEffect(() => {
+    if (!playableVideoSrc) return;
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.load();
+
+    const play = window.setTimeout(() => {
+      video.play().catch(() => {
+        setVideoReady(false);
+      });
+    }, 0);
+
+    return () => window.clearTimeout(play);
+  }, [playableVideoSrc]);
 
   const handleVideoEnded = () => {
     if (videos.length > 1) {
@@ -78,26 +129,32 @@ const HeroBanner = () => {
   };
 
   const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
+  const showVideo = Boolean(playableVideoSrc && !videoFailed);
 
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
-      style={!hasVideo && cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      style={cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
-      {hasVideo && currentVideo && (
+      {showVideo && (
         <video
           ref={videoRef}
-          key={currentVideo}
-          src={currentVideo}
+          key={playableVideoSrc}
           autoPlay
           muted
           playsInline
-          preload="metadata"
+          preload="auto"
           loop={videos.length === 1}
+          onLoadedData={() => setVideoReady(true)}
+          onCanPlay={() => setVideoReady(true)}
+          onPlaying={() => setVideoReady(true)}
+          onError={() => setVideoFailed(true)}
           onEnded={handleVideoEnded}
-          className="absolute inset-0 w-full h-full object-cover"
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
           poster={cachedBannerUrl || undefined}
-        />
+        >
+          {playableVideoSrc && <source src={playableVideoSrc} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />}
+        </video>
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
