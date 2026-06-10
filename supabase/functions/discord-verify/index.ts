@@ -499,8 +499,21 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json().catch(() => ({}));
     const { action, session_token } = payload;
+
+    // Internal self re-invocation for background pull-in runner
+    const internalKey = req.headers.get("X-Pull-Internal");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (action === "pull_continue_runner" && internalKey && serviceKey && internalKey === serviceKey) {
+      const jobId = String(payload.job_id || "");
+      if (!jobId) return json({ error: "job_id requis" }, 400);
+      // @ts-ignore — Deno Edge Runtime
+      (globalThis as any).EdgeRuntime?.waitUntil(runPullJobBackground(supabase, jobId));
+      return json({ continued: true });
+    }
+
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Non autorisé" }, 401);
+
 
     if (action === "list_links") {
       const { data } = await supabase
