@@ -61,22 +61,30 @@ const HeroBanner = () => {
   }, []);
 
   useEffect(() => {
-    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
-      if (data?.success && data.settings) {
+    // Direct PostgREST (anon read autorise) au lieu de l'edge function
+    // pour eviter le cold start ~1-2s de admin-website sur 1ere visite.
+    supabase
+      .from("site_settings")
+      .select("site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
         const s: SiteSettings = {
-          site_title: data.settings.site_title ?? "",
-          site_slogan: data.settings.site_slogan ?? "",
-          banner_url: data.settings.banner_url || null,
-          banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
-          pwa_icon_url: data.settings.pwa_icon_url || null,
-          updated_at: data.settings.updated_at || null,
+          site_title: (data as any).site_title ?? "",
+          site_slogan: (data as any).site_slogan ?? "",
+          banner_url: (data as any).banner_url || null,
+          banner_videos: Array.isArray((data as any).banner_videos) ? (data as any).banner_videos : [],
+          pwa_icon_url: (data as any).pwa_icon_url || null,
+          updated_at: (data as any).updated_at || null,
         };
-        // Priorite cache local : on ne met a jour le state que si la valeur a reellement change
-        // (evite tout flash visuel quand le cache est deja a jour)
         applySettings(s);
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch { void 0; }
-      }
-    });
+        try {
+          // Preserve default_view_mode et autres champs deja en cache
+          const prev = getCached();
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
+        } catch { void 0; }
+      });
   }, [applySettings]);
 
   useEffect(() => {
