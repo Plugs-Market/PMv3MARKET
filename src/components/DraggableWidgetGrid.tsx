@@ -72,13 +72,22 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
-  // Sync when items change (new widgets added/removed)
+  // Sync when items change (new widgets added/removed). We compare by content
+  // to avoid creating a new array reference on every render — which would
+  // trigger a re-render loop and visually "reset" the order.
   useEffect(() => {
     const itemIds = items.map((i) => i.id);
     setOrderedIds((prev) => {
       const filtered = prev.filter((id) => itemIds.includes(id));
       const newIds = itemIds.filter((id) => !filtered.includes(id));
-      return [...filtered, ...newIds];
+      const merged = [...filtered, ...newIds];
+      if (
+        merged.length === prev.length &&
+        merged.every((id, i) => id === prev[i])
+      ) {
+        return prev;
+      }
+      return merged;
     });
   }, [items]);
 
