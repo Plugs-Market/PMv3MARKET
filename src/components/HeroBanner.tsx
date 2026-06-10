@@ -133,7 +133,7 @@ const HeroBanner = () => {
 
   return (
     <div
-      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
+      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden min-h-[140px] sm:min-h-[160px] md:min-h-[180px]"
       style={cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {showVideo && (
