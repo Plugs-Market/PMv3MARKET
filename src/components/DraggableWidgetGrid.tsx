@@ -229,7 +229,7 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
             <div
               draggable
               onDragStart={() => handleDragStart(idx)}
-              onTouchStart={() => handleTouchStart(idx)}
+              onTouchStart={(e) => handleTouchStart(e, idx)}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
               className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground"
