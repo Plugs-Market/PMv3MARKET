@@ -283,15 +283,59 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
         />
       </div>
 
-      <p className="text-sm text-muted-foreground mb-3">
-        {loading
-          ? "Chargement..."
-          : q.trim()
-            ? (searching
-                ? "Recherche…"
-                : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
-            : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`}
-      </p>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+          <SelectTrigger className="h-9 text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <ArrowDownWideNarrow size={12} className="text-primary shrink-0" />
+              <SelectValue />
+            </div>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="joined_desc">Plus récents</SelectItem>
+            <SelectItem value="joined_asc">Plus anciens</SelectItem>
+            <SelectItem value="name_asc">Nom (A→Z)</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="h-9 text-xs">
+            <SelectValue placeholder="Tous les rôles" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les rôles</SelectItem>
+            {availableRoles.map((r) => (
+              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-sm text-muted-foreground flex-1 min-w-0 truncate">
+          {loading
+            ? "Chargement..."
+            : q.trim()
+              ? (searching
+                  ? "Recherche…"
+                  : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
+              : (roleFilter !== "all"
+                  ? `${filtered.length} avec ce rôle · ${members.length}/${displayedTotal.toLocaleString("fr-FR")} chargés`
+                  : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`)}
+        </p>
+        {hasMore && members.length < displayedTotal && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs shrink-0"
+            onClick={loadAll}
+            disabled={loadingAll}
+          >
+            {loadingAll ? <Loader2 size={12} className="animate-spin mr-1" /> : null}
+            Tout charger
+          </Button>
+        )}
+      </div>
 
       {!loading && members.length === 0 && (
         <Card className="bg-card card-neon-border">
