@@ -427,30 +427,22 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   </div>
                 </div>
                 {u.verified_guilds && u.verified_guilds.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Vérifié sur</div>
-                      <div className="flex flex-wrap gap-1">
-                        {u.verified_guilds.map((g) => (
-                          <span key={`v-${g.guild_id}`} className="text-[10px] px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
-                            {g.guild_name || g.guild_id}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Toujours présent sur</div>
-                      <div className="flex flex-wrap gap-1">
-                        {u.verified_guilds.filter((g) => g.present).length === 0 ? (
-                          <span className="text-[10px] text-muted-foreground italic">Aucun serveur</span>
-                        ) : (
-                          u.verified_guilds.filter((g) => g.present).map((g) => (
-                            <span key={`p-${g.guild_id}`} className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              {g.guild_name || g.guild_id}
-                            </span>
-                          ))
-                        )}
-                      </div>
+                  <div className="mt-3">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Vérifié sur</div>
+                    <div className="flex flex-wrap gap-1">
+                      {u.verified_guilds.map((g) => (
+                        <span
+                          key={`v-${g.guild_id}`}
+                          className={
+                            g.present
+                              ? "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                              : "text-[10px] px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30"
+                          }
+                          title={g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
+                        >
+                          {g.guild_name || g.guild_id}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 )}
