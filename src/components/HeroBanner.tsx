@@ -60,6 +60,11 @@ const HeroBanner = () => {
     setVideoIdx(0);
   }, [videos.join("|")]);
 
+  // Warm IndexedDB cache in background for next visits (never swaps the live src).
+  useEffect(() => {
+    videos.forEach((u) => { void warmCache(u); });
+  }, [videos.join("|")]);
+
   const hasVideo = videos.length > 0;
   const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
 
