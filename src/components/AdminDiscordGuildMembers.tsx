@@ -21,6 +21,7 @@ interface Member {
   avatar: string | null;
   is_bot: boolean;
   joined_at: string | null;
+  roles?: string[];
 }
 
 const PAGE_SIZE = 100;
@@ -39,6 +40,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inflightRef = useRef(false);
   const searchSeqRef = useRef(0);
+  const [rolesMap, setRolesMap] = useState<Map<string, { name: string; color: number; position: number }>>(new Map());
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
@@ -106,6 +108,19 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     setCursor(null);
     setHasMore(true);
     reload();
+    // Load guild roles once per guild
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("admin-discord", {
+          body: { action: "list_roles", session_token: sessionToken, guild_id: guildId },
+        });
+        const map = new Map<string, { name: string; color: number; position: number }>();
+        for (const r of (data?.roles || [])) {
+          map.set(r.id, { name: r.name, color: r.color, position: r.position });
+        }
+        setRolesMap(map);
+      } catch { /* noop */ }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guildId]);
 
@@ -245,7 +260,39 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
                   {m.username && m.username !== name && (
                     <p className="text-xs text-muted-foreground truncate">@{m.username}</p>
                   )}
-                  <p className="text-[11px] text-muted-foreground">Rejoint le {formatDate(m.joined_at)}</p>
+                  {(() => {
+                    const memberRoles = (m.roles || [])
+                      .filter((rid) => rid !== guildId && rolesMap.has(rid))
+                      .map((rid) => ({ id: rid, ...rolesMap.get(rid)! }))
+                      .sort((a, b) => b.position - a.position);
+                    if (memberRoles.length === 0) return null;
+                    return (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {memberRoles.map((r) => {
+                          const hex = r.color ? `#${r.color.toString(16).padStart(6, "0")}` : null;
+                          return (
+                            <span
+                              key={r.id}
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border max-w-[140px]"
+                              style={hex ? {
+                                borderColor: `${hex}66`,
+                                backgroundColor: `${hex}1f`,
+                                color: hex,
+                              } : { borderColor: "hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}
+                              title={r.name}
+                            >
+                              <span
+                                className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: hex || "hsl(var(--muted-foreground))" }}
+                              />
+                              <span className="truncate">{r.name}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                  <p className="text-[11px] text-muted-foreground mt-1">Rejoint le {formatDate(m.joined_at)}</p>
                 </div>
                 <button
                   onClick={() => { navigator.clipboard.writeText(m.id); toast.success("ID copié"); }}

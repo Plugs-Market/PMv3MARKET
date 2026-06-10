@@ -389,6 +389,38 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "list_roles") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!guild_id) {
+        return new Response(JSON.stringify({ error: "guild_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const r = await discordFetch(`/guilds/${guild_id}/roles`, token);
+      if (!r.ok) {
+        return new Response(JSON.stringify({ error: "Erreur Discord: " + (r.body?.message || r.status) }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const raw: any[] = Array.isArray(r.body) ? r.body : [];
+      const roles = raw.map((rl: any) => ({
+        id: rl.id,
+        name: rl.name,
+        color: typeof rl.color === "number" ? rl.color : 0,
+        position: typeof rl.position === "number" ? rl.position : 0,
+        managed: rl.managed === true,
+      }));
+      return new Response(JSON.stringify({ roles }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+
     if (action === "search_members") {
       const token = await loadToken();
       if (!token) {
