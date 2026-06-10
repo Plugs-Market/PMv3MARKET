@@ -182,8 +182,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : "link",
+        type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
         row: typeof b.row === "number" ? b.row : i,
+        invite_chat_ids: Array.isArray(b.invite_chat_ids)
+          ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
+          : [],
       })),
       captcha_enabled: welcome.captcha_enabled || false,
       captcha_message: welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
