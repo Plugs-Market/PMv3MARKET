@@ -31,6 +31,33 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.0",
+    date: "2026-06-10",
+    title: "Invitations Telegram via Mini App dédiée (5 min, usage unique)",
+    scope: "requires-config",
+    changes: [
+      "🎟️ Le bouton « Invitations » du message d'accueil ouvre désormais une page Web App Telegram dédiée (/tg-invite) au lieu d'envoyer un message du bot.",
+      "Les liens d'invitation sont créés à la demande, valides 5 minutes, usage unique, et personnels à l'utilisateur qui clique.",
+      "Sur iOS/Desktop, l'invitation s'ouvre automatiquement dans Telegram via openTelegramLink.",
+      "Sur Android (auto-ouverture peu fiable), un bouton manuel « Rejoindre » est affiché pour garantir la redirection.",
+      "Nouvelle edge function `telegram-create-invite` qui valide l'initData Telegram (HMAC-SHA256) avant de créer chaque lien.",
+      "Suppression du callback `invite_create:` côté webhook (remplacé par web_app).",
+    ],
+    files: {
+      created: [
+        "supabase/functions/telegram-create-invite/index.ts",
+        "src/pages/TgInvitePage.tsx",
+      ],
+      modified: [
+        "src/App.tsx",
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.90.0",
     date: "2026-06-10",
     title: "Message de bienvenue — nouveau type de bouton « Invitations »",

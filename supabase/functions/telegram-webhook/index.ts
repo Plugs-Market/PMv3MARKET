@@ -1023,72 +1023,8 @@ Deno.serve(async (req) => {
         } else if (data === "review_noop") {
           await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
         } else if (data.startsWith("invite_create:")) {
-          const btnIdx = parseInt(data.split(":")[1] || "-1", 10);
-          const { data: w } = await supabaseCb
-            .from("telegram_welcome")
-            .select("buttons")
-            .eq("id", 1)
-            .maybeSingle();
-          const allBtns = Array.isArray(w?.buttons) ? (w!.buttons as any[]) : [];
-          const target = allBtns[btnIdx];
-          if (!target || target.type !== "invite" || !Array.isArray(target.invite_chat_ids) || target.invite_chat_ids.length === 0) {
-            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Bouton d'invitation introuvable.", show_alert: true });
-            return new Response("OK", { status: 200 });
-          }
-          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "🎟️ Génération de vos invitations..." });
-
-          const expireDate = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
-          const creatorName = [cbFrom.first_name, cbFrom.last_name].filter(Boolean).join(" ").slice(0, 32) || (cbFrom.username ? `@${cbFrom.username}` : `user_${cbFrom.id}`);
-
-          const results = await Promise.all(
-            (target.invite_chat_ids as any[]).map(async (rawId: any) => {
-              const chatId = Number(rawId);
-              if (!Number.isFinite(chatId)) return { chatId: rawId, ok: false, error: "id invalide" };
-              try {
-                const [chatRes, linkRes] = await Promise.all([
-                  tgFetch(tgB, "getChat", { chat_id: chatId }),
-                  tgFetch(tgB, "createChatInviteLink", {
-                    chat_id: chatId,
-                    name: `Inv ${creatorName} #${cbFrom.id}`.slice(0, 32),
-                    expire_date: expireDate,
-                    member_limit: 1,
-                    creates_join_request: false,
-                  }),
-                ]);
-                const title = chatRes?.result?.title || `#${chatId}`;
-                if (!linkRes?.ok) {
-                  const desc = linkRes?.description || "erreur inconnue";
-                  return { chatId, title, ok: false, error: desc };
-                }
-                return { chatId, title, ok: true, url: linkRes.result.invite_link as string };
-              } catch (e: any) {
-                return { chatId, ok: false, error: String(e?.message || e) };
-              }
-            })
-          );
-
-          const successLines = results
-            .filter((r) => r.ok)
-            .map((r: any) => `🎟️ <b>${r.title}</b>\n<a href="${r.url}">${r.url}</a>`);
-          const failLines = results
-            .filter((r) => !r.ok)
-            .map((r: any) => `⚠️ <b>${r.title || `#${r.chatId}`}</b> — ${r.error}`);
-
-          const header = `✅ <b>Invitations personnelles générées</b>\n<i>Usage unique · valide 24h · réservé à vous</i>\n`;
-          const bodyText = [header, ...successLines, ...(failLines.length ? ["\n<b>Échecs :</b>", ...failLines] : [])].join("\n\n");
-
-          const sendRes = await fetch(`${tgB}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: cbFrom.id,
-              text: bodyText,
-              parse_mode: "HTML",
-              disable_web_page_preview: true,
-            }),
-          });
-          const sendText = await sendRes.text();
-          await rememberBotSentMessage(cbFrom.id, sendText, "invite_links");
+          // Obsolète : remplacé par le bouton web_app /tg-invite. On répond simplement.
+          await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Bouton mis à jour, ré-ouvre le message d'accueil." });
         } else {
           await fetch(`${tgB}/answerCallbackQuery`, {
             method: "POST",
