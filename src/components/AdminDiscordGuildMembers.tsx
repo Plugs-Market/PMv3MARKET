@@ -33,9 +33,12 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState<number | null>(totalMembers ?? null);
   const [q, setQ] = useState("");
+  const [searchResults, setSearchResults] = useState<Member[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inflightRef = useRef(false);
+  const searchSeqRef = useRef(0);
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
