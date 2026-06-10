@@ -107,6 +107,19 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     setCursor(null);
     setHasMore(true);
     reload();
+    // Load guild roles once per guild
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("admin-discord", {
+          body: { action: "list_roles", session_token: sessionToken, guild_id: guildId },
+        });
+        const map = new Map<string, { name: string; color: number; position: number }>();
+        for (const r of (data?.roles || [])) {
+          map.set(r.id, { name: r.name, color: r.color, position: r.position });
+        }
+        setRolesMap(map);
+      } catch { /* noop */ }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guildId]);
 
