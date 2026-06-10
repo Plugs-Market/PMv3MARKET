@@ -134,9 +134,12 @@ const TgInvitePage = () => {
 
         const link = okList[0].url!;
         if (tg?.openTelegramLink) {
-          try { tg.openTelegramLink(link); return; } catch { /* fallback */ }
+          try { tg.openTelegramLink(link); } catch { /* fallback */ }
+          try { tg?.close?.(); } catch {}
+          return;
         }
         window.location.replace(link);
+        try { tg?.close?.(); } catch {}
       } catch {
         if (!cancelled) setError("La préparation de l'invitation a expiré. Ferme puis rouvre le bouton Telegram.");
       }
