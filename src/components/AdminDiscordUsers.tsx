@@ -79,6 +79,15 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [historyUser, setHistoryUser] = useState<VerifiedUser | null>(null);
   const [historyUses, setHistoryUses] = useState<Use[]>([]);
 
+  // Publish embed dialog
+  const [publishLink, setPublishLink] = useState<Link | null>(null);
+  const [publishGuild, setPublishGuild] = useState("");
+  const [publishChannel, setPublishChannel] = useState("");
+  const [publishChannels, setPublishChannels] = useState<Channel[]>([]);
+  const [publishEmbed, setPublishEmbed] = useState<EmbedConfig>({});
+  const [publishSending, setPublishSending] = useState(false);
+  const [publishSaving, setPublishSaving] = useState(false);
+
   const guildName = (id: string) => guilds.find((g) => g.id === id)?.name || id;
 
   const loadGuilds = async () => {
