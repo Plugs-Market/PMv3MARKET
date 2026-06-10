@@ -21,6 +21,7 @@ type EmbedConfig = {
   footer_text?: string; author_name?: string; author_icon_url?: string;
   button_label?: string; button_emoji?: string;
   content?: string;
+  log_channel_id?: string;
 };
 type Link = {
   id: string; token: string; label: string | null;
