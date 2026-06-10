@@ -31,6 +31,21 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.9",
+    date: "2026-06-10",
+    title: "Suppression de l'outil Plugins & API du panel admin",
+    scope: "safe-remix",
+    changes: [
+      "Retrait de l'outil Plugins & API du panel admin : widget supprime de la grille Outils, onglet plugins retire des tabs, composant AdminPlugins supprime.",
+      "Nettoyage des imports Puzzle et references inutilisees dans AdminTools, AdminPanel et AdminBottomNav.",
+    ],
+    files: {
+      deleted: ["src/components/AdminPlugins.tsx"],
+      modified: ["src/components/AdminTools.tsx", "src/components/AdminPanel.tsx", "src/components/AdminBottomNav.tsx", "src/data/changelogs.ts"],
+    },
+  },
+
+  {
     version: "2.91.8",
     date: "2026-06-10",
     title: "Suppression de l'Assistant IA du panel admin",
