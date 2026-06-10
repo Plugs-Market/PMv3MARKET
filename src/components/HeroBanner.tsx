@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 
 const CACHE_KEY = "site_settings_cache";
+const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
 
 interface SiteSettings {
   site_title: string;
@@ -24,8 +25,10 @@ const getCached = (): SiteSettings => {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch {}
-  return { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
+  } catch {
+    return EMPTY_SETTINGS;
+  }
+  return EMPTY_SETTINGS;
 };
 
 const getVideoType = (url: string): string => {
@@ -46,7 +49,7 @@ const HeroBanner = () => {
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const applySettings = (s: SiteSettings) => {
+  const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
     setSlogan((prev) => (prev === s.site_slogan ? prev : s.site_slogan));
     setBannerUrl((prev) => (prev === s.banner_url ? prev : s.banner_url));
@@ -55,7 +58,7 @@ const HeroBanner = () => {
       const next = s.banner_videos || [];
       return prev.join("|") === next.join("|") ? prev : next;
     });
-  };
+  }, []);
 
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
@@ -71,21 +74,22 @@ const HeroBanner = () => {
         // Priorite cache local : on ne met a jour le state que si la valeur a reellement change
         // (evite tout flash visuel quand le cache est deja a jour)
         applySettings(s);
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch { void 0; }
       }
     });
-  }, []);
+  }, [applySettings]);
 
   useEffect(() => {
     const refreshFromLocalCache = () => applySettings(getCached());
     window.addEventListener("site-settings-cache-updated", refreshFromLocalCache);
     return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
-  }, []);
+  }, [applySettings]);
 
   // Reset index when videos change
+  const videosKey = videos.join("|");
   useEffect(() => {
     setVideoIdx(0);
-  }, [videos.join("|")]);
+  }, [videosKey]);
 
   const hasVideo = videos.length > 0;
   const currentVideoRaw = hasVideo ? videos[videoIdx % videos.length] : null;
