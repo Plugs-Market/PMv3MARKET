@@ -31,6 +31,20 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.3",
+    date: "2026-06-10",
+    title: "Securite invitation — acces restreint au clic sur le bouton bot",
+    scope: "safe-remix",
+    changes: [
+      "La page /tg-invite refuse l'acces si l'utilisateur arrive sans avoir clique sur le bouton d'invitation du message de bienvenue.",
+      "Redirection automatique vers la page d'accueil en cas d'acces direct (non autorise).",
+    ],
+    files: {
+      modified: ["src/pages/TgInvitePage.tsx"],
+    },
+  },
+
+  {
     version: "2.91.2",
     date: "2026-06-10",
     title: "Fix flash des widgets admin au refresh — priorite localStorage",
