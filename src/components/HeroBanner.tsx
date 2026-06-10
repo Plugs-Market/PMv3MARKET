@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
-import { warmCache } from "@/lib/mediaCache";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -28,6 +27,8 @@ const HeroBanner = () => {
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [videoIdx, setVideoIdx] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
 
@@ -60,13 +61,31 @@ const HeroBanner = () => {
     setVideoIdx(0);
   }, [videos.join("|")]);
 
-  // Warm IndexedDB cache in background for next visits (never swaps the live src).
-  useEffect(() => {
-    videos.forEach((u) => { void warmCache(u); });
-  }, [videos.join("|")]);
-
   const hasVideo = videos.length > 0;
   const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
+
+  useEffect(() => {
+    setVideoReady(false);
+    setVideoFailed(false);
+
+    if (!currentVideo) return;
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.load();
+
+    const play = window.setTimeout(() => {
+      video.play().catch(() => {
+        setVideoReady(false);
+      });
+    }, 0);
+
+    return () => window.clearTimeout(play);
+  }, [currentVideo]);
 
   const handleVideoEnded = () => {
     if (videos.length > 1) {
@@ -78,24 +97,30 @@ const HeroBanner = () => {
   };
 
   const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
+  const showVideo = hasVideo && currentVideo && !videoFailed;
 
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden"
-      style={!hasVideo && cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      style={cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
-      {hasVideo && currentVideo && (
+      {showVideo && (
         <video
           ref={videoRef}
           key={currentVideo}
           src={currentVideo}
           autoPlay
           muted
+          defaultMuted
           playsInline
-          preload="metadata"
+          preload="auto"
           loop={videos.length === 1}
+          onLoadedData={() => setVideoReady(true)}
+          onCanPlay={() => setVideoReady(true)}
+          onPlaying={() => setVideoReady(true)}
+          onError={() => setVideoFailed(true)}
           onEnded={handleVideoEnded}
-          className="absolute inset-0 w-full h-full object-cover"
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
           poster={cachedBannerUrl || undefined}
         />
       )}
