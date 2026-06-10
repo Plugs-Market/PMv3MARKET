@@ -31,12 +31,27 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   const touchCurrentItem = useRef<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  // Charger l'ordre depuis la BDD via edge function admin (persiste à travers les remix)
+  // Charger l'ordre depuis la BDD via edge function admin uniquement si le localStorage est vide
+  // (fallback cross-device). Le localStorage prend la priorite pour eviter le flash au refresh.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
       if (!token) return;
+
+      // Si le localStorage contient deja un ordre valide, on garde celui-ci
+      // pour eviter le saut visuel au refresh.
+      try {
+        const local = localStorage.getItem(storageKey);
+        if (local) {
+          const parsed = JSON.parse(local);
+          const itemIds = items.map((i) => i.id);
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((id: string) => itemIds.includes(id))) {
+            return; // Priorite au localStorage
+          }
+        }
+      } catch {}
+
       const { data } = await supabase.functions.invoke("admin-widget-order", {
         body: { action: "get", session_token: token, key: storageKey },
       });
