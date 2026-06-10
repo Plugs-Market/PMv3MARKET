@@ -450,15 +450,29 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const nextRow = prev.buttons.length === 0 ? 0 : Math.max(...prev.buttons.map((b) => b.row)) + 1;
       return {
         ...prev,
-        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow }],
+        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow, invite_chat_ids: [] }],
       };
     });
   };
 
-  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number) => {
+  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number | number[]) => {
     setConfig((prev) => ({
       ...prev,
       buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)),
+    }));
+  };
+
+  const toggleInviteChat = (index: number, chatId: number) => {
+    setConfig((prev) => ({
+      ...prev,
+      buttons: prev.buttons.map((b, i) => {
+        if (i !== index) return b;
+        const current = Array.isArray(b.invite_chat_ids) ? b.invite_chat_ids : [];
+        const next = current.includes(chatId)
+          ? current.filter((x) => x !== chatId)
+          : [...current, chatId];
+        return { ...b, invite_chat_ids: next };
+      }),
     }));
   };
 
