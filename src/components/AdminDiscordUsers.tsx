@@ -87,6 +87,26 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [publishEmbed, setPublishEmbed] = useState<EmbedConfig>({});
   const [publishSending, setPublishSending] = useState(false);
   const [publishSaving, setPublishSaving] = useState(false);
+  const [uploadingField, setUploadingField] = useState<"thumbnail_url" | "image_url" | null>(null);
+
+  const uploadImage = async (field: "thumbnail_url" | "image_url", file: File) => {
+    if (file.size > 8 * 1024 * 1024) { toast.error("Image > 8 Mo"); return; }
+    setUploadingField(field);
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as string);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "upload_image", session_token: sessionToken, data_url: dataUrl, filename: file.name },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Échec upload"); return; }
+      setPublishEmbed((prev) => ({ ...prev, [field]: data.url }));
+      toast.success("Image uploadée");
+    } finally { setUploadingField(null); }
+  };
 
   const guildName = (id: string) => guilds.find((g) => g.id === id)?.name || id;
 
