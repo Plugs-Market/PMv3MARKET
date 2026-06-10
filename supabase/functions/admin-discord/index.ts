@@ -321,7 +321,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (action === "list_members") {
+    if (action === "list_members" || action === "list_members_page") {
       const token = await loadToken();
       if (!token) {
         return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
@@ -333,11 +333,15 @@ Deno.serve(async (req) => {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      const paginated = action === "list_members_page";
+      const pageLimit = paginated ? Math.min(Math.max(Number((arguments as any)?.[0]?.limit) || 0, 0), 1000) : 0;
       // Requires GUILD_MEMBERS privileged intent enabled on the bot
       const all: any[] = [];
       let cursor: string | null = afterCursor || null;
-      for (let i = 0; i < 25; i++) {
-        const qs = new URLSearchParams({ limit: "1000" });
+      const maxLoops = paginated ? 1 : 25;
+      const fetchLimit = paginated ? String(pageLimit || 100) : "1000";
+      for (let i = 0; i < maxLoops; i++) {
+        const qs = new URLSearchParams({ limit: fetchLimit });
         if (cursor) qs.set("after", cursor);
         const r = await discordFetch(`/guilds/${guild_id}/members?${qs.toString()}`, token);
         if (!r.ok) {
@@ -351,7 +355,7 @@ Deno.serve(async (req) => {
         }
         const batch: any[] = Array.isArray(r.body) ? r.body : [];
         all.push(...batch);
-        if (batch.length < 1000) break;
+        if (batch.length < Number(fetchLimit)) { cursor = null; break; }
         cursor = batch[batch.length - 1]?.user?.id || null;
         if (!cursor) break;
       }
