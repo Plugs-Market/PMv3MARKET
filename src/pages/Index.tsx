@@ -78,23 +78,30 @@ const Index = () => {
     const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
     if (userExplicit) return;
 
-    // Direct PostgREST (anon read) au lieu de l'edge function (cold start)
+    const apply = (data: any) => {
+      const mode = data?.default_view_mode;
+      if (mode === "grid" || mode === "list") {
+        try {
+          const raw = localStorage.getItem("site_settings_cache");
+          const cached = raw ? JSON.parse(raw) : {};
+          localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
+        } catch {}
+        setViewMode((prev) => (prev === mode ? prev : mode));
+      }
+    };
+
+    // Reuse the in-flight request fired from index.html
+    const inflight = (window as any).__siteSettingsPromise__;
+    if (inflight && typeof inflight.then === "function") {
+      inflight.then(apply).catch(() => {});
+      return;
+    }
     supabase
       .from("site_settings")
       .select("default_view_mode")
       .eq("id", 1)
       .maybeSingle()
-      .then(({ data }) => {
-        const mode = (data as any)?.default_view_mode;
-        if (mode === "grid" || mode === "list") {
-          try {
-            const raw = localStorage.getItem("site_settings_cache");
-            const cached = raw ? JSON.parse(raw) : {};
-            localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
-          } catch {}
-          setViewMode((prev) => (prev === mode ? prev : mode));
-        }
-      });
+      .then(({ data }) => apply(data));
   }, []);
 
   // Sync preferred menu when user changes (login/logout) — only si rien n'est déjà sauvegardé

@@ -61,30 +61,35 @@ const HeroBanner = () => {
   }, []);
 
   useEffect(() => {
-    // Direct PostgREST (anon read autorise) au lieu de l'edge function
-    // pour eviter le cold start ~1-2s de admin-website sur 1ere visite.
+    const handle = (data: any) => {
+      if (!data) return;
+      const s: SiteSettings = {
+        site_title: data.site_title ?? "",
+        site_slogan: data.site_slogan ?? "",
+        banner_url: data.banner_url || null,
+        banner_videos: Array.isArray(data.banner_videos) ? data.banner_videos : [],
+        pwa_icon_url: data.pwa_icon_url || null,
+        updated_at: data.updated_at || null,
+      };
+      applySettings(s);
+      try {
+        const prev = getCached();
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
+      } catch { void 0; }
+    };
+    // Reuse the in-flight request fired from index.html (no double round-trip)
+    const inflight = (window as any).__siteSettingsPromise__;
+    if (inflight && typeof inflight.then === "function") {
+      inflight.then(handle).catch(() => void 0);
+      return;
+    }
+    // Fallback if HTML script didn't run
     supabase
       .from("site_settings")
       .select("site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at")
       .eq("id", 1)
       .maybeSingle()
-      .then(({ data }) => {
-        if (!data) return;
-        const s: SiteSettings = {
-          site_title: (data as any).site_title ?? "",
-          site_slogan: (data as any).site_slogan ?? "",
-          banner_url: (data as any).banner_url || null,
-          banner_videos: Array.isArray((data as any).banner_videos) ? (data as any).banner_videos : [],
-          pwa_icon_url: (data as any).pwa_icon_url || null,
-          updated_at: (data as any).updated_at || null,
-        };
-        applySettings(s);
-        try {
-          // Preserve default_view_mode et autres champs deja en cache
-          const prev = getCached();
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
-        } catch { void 0; }
-      });
+      .then(({ data }) => handle(data));
   }, [applySettings]);
 
   useEffect(() => {

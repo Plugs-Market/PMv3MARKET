@@ -12,24 +12,45 @@
     <!-- Perf: precharge la banniere LCP (image + video) des le HTML, avant meme le bundle JS -->
     <script>
       (function(){
+        var SUPA = 'https://fjnlealojdadgtldlzyy.supabase.co';
+        var ANON = '***REMOVED-OLD-ANON-KEY***';
+        var head = document.head;
+        function preload(url, as){
+          if (!url) return;
+          var l = document.createElement('link');
+          l.rel = 'preload'; l.as = as; l.href = url;
+          l.setAttribute('fetchpriority', 'high');
+          if (as === 'video') l.setAttribute('type', /\.webm($|\?)/i.test(url) ? 'video/webm' : 'video/mp4');
+          head.appendChild(l);
+        }
+        function preloadFromSettings(s){
+          if (!s) return;
+          var v = s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
+          if (s.banner_url) preload(s.banner_url + v, 'image');
+          if (Array.isArray(s.banner_videos) && s.banner_videos[0]) preload(s.banner_videos[0] + v, 'video');
+        }
+        // 1) Preload INSTANTLY from local cache (returning visitors)
         try {
           var raw = localStorage.getItem('site_settings_cache');
-          if (!raw) return;
-          var s = JSON.parse(raw);
-          var v = s && s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
-          var head = document.head;
-          if (s && s.banner_url) {
-            var l = document.createElement('link');
-            l.rel = 'preload'; l.as = 'image'; l.href = s.banner_url + v;
-            l.setAttribute('fetchpriority', 'high');
-            head.appendChild(l);
-          }
-          if (s && Array.isArray(s.banner_videos) && s.banner_videos[0]) {
-            var lv = document.createElement('link');
-            lv.rel = 'preload'; lv.as = 'video'; lv.href = s.banner_videos[0] + v;
-            lv.setAttribute('fetchpriority', 'high');
-            head.appendChild(lv);
-          }
+          if (raw) preloadFromSettings(JSON.parse(raw));
+        } catch(e){}
+        // 2) In PARALLEL with bundle download, fetch fresh settings (1st visit gain ~300-500ms)
+        try {
+          var p = fetch(SUPA + '/rest/v1/site_settings?id=eq.1&select=site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at,default_view_mode', {
+            headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, Accept: 'application/vnd.pgrst.object+json' },
+            credentials: 'omit'
+          }).then(function(r){ return r.ok ? r.json() : null; }).then(function(s){
+            if (!s) return null;
+            try {
+              var prevRaw = localStorage.getItem('site_settings_cache');
+              var prev = prevRaw ? JSON.parse(prevRaw) : {};
+              localStorage.setItem('site_settings_cache', JSON.stringify(Object.assign({}, prev, s)));
+            } catch(e){}
+            preloadFromSettings(s);
+            try { window.dispatchEvent(new Event('site-settings-cache-updated')); } catch(e){}
+            return s;
+          }).catch(function(){ return null; });
+          window.__siteSettingsPromise__ = p;
         } catch(e){}
       })();
     </script>
