@@ -15,17 +15,20 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) 
   const [effectiveSrc, setEffectiveSrc] = useState(() => peekCachedUrl(src) || src);
 
   useEffect(() => {
+    if (!src) return;
+
     // 1. Try synchronously first (instant if already warmed)
     const cached = peekCachedUrl(src);
-    if (cached) {
-      setEffectiveSrc(cached);
-      return;
-    }
+    // Always ensure the original src is shown immediately as fallback,
+    // then upgrade to the cached blob URL once available.
+    setEffectiveSrc(cached || src);
+
+    if (cached) return;
 
     // 2. Warm in background and swap to blob URL once ready
     let cancelled = false;
     resolveCachedUrl(src).then((url) => {
-      if (!cancelled) setEffectiveSrc(url);
+      if (!cancelled && url) setEffectiveSrc(url);
     });
 
     // 3. Also trigger the legacy warm path for backward compat
