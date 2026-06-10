@@ -334,12 +334,14 @@ Deno.serve(async (req) => {
         });
       }
       const paginated = action === "list_members_page";
-      const pageLimit = paginated ? Math.min(Math.max(Number((arguments as any)?.[0]?.limit) || 0, 0), 1000) : 0;
+      const pageLimit = paginated ? Math.min(Math.max(Number(pageLimitArg) || 100, 1), 1000) : 0;
       // Requires GUILD_MEMBERS privileged intent enabled on the bot
       const all: any[] = [];
       let cursor: string | null = afterCursor || null;
       const maxLoops = paginated ? 1 : 25;
-      const fetchLimit = paginated ? String(pageLimit || 100) : "1000";
+      const fetchLimit = paginated ? String(pageLimit) : "1000";
+      let lastBatchSize = 0;
+      let lastCursor: string | null = null;
       for (let i = 0; i < maxLoops; i++) {
         const qs = new URLSearchParams({ limit: fetchLimit });
         if (cursor) qs.set("after", cursor);
@@ -355,8 +357,10 @@ Deno.serve(async (req) => {
         }
         const batch: any[] = Array.isArray(r.body) ? r.body : [];
         all.push(...batch);
+        lastBatchSize = batch.length;
+        lastCursor = batch.length ? (batch[batch.length - 1]?.user?.id || null) : null;
         if (batch.length < Number(fetchLimit)) { cursor = null; break; }
-        cursor = batch[batch.length - 1]?.user?.id || null;
+        cursor = lastCursor;
         if (!cursor) break;
       }
       const members = all.map((m: any) => ({
@@ -371,8 +375,16 @@ Deno.serve(async (req) => {
         joined_at: m.joined_at || null,
         roles: Array.isArray(m.roles) ? m.roles : [],
       }));
-      members.sort((a, b) => (a.global_name || a.username || "").localeCompare(b.global_name || b.username || ""));
-      return new Response(JSON.stringify({ members, count: members.length }), {
+      if (!paginated) {
+        members.sort((a, b) => (a.global_name || a.username || "").localeCompare(b.global_name || b.username || ""));
+      }
+      const hasMore = paginated ? (lastBatchSize >= Number(fetchLimit) && !!lastCursor) : false;
+      return new Response(JSON.stringify({
+        members,
+        count: members.length,
+        next_cursor: paginated ? lastCursor : null,
+        has_more: hasMore,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
