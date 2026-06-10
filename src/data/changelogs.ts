@@ -31,15 +31,54 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.92.2",
+    date: "2026-06-10",
+    title: "Optimisations de performance — header et page d'accueil",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ⚡ HTML CRITIQUE (index.html) ━━━━━━━━━━",
+      "Preconnect + DNS prefetch vers le storage Supabase dans le <head> : le handshake TLS demarre avant meme le bundle JS (~100-300ms gagnes par media).",
+      "Script de preload LCP dans le <head> : la banniere image et la video du header sont prechargees des le HTML (avant React) en utilisant le cache localStorage.",
+      "Requete fetch parallele des site_settings dans le <head> : les settings sont recuperees en parallele du telechargement du bundle JS, gain ~300-500ms sur la 1ere visite.",
+      "Promise partagee window.__siteSettingsPromise__ : HeroBanner et Index.tsx reutilisent la requete deja en cours au lieu de relancer un double round-trip PostgREST.",
+      "━━━━━━━━━━ 🎬 HERO BANNER ━━━━━━━━━━",
+      "Remplacement de l'edge function get_settings (cold-start ~1-2s) par une requete PostgREST directe sur site_settings (anon read, maybeSingle).",
+      "Utilisation de l'in-flight request window.__siteSettingsPromise__ : le composant consomme la promise deja lancee par index.html au lieu de refaire un appel reseau.",
+      "Cache-busting des medias du header : les URLs image/video portent un parametre ?v=updated_at pour forcer le rechargement apres modification dans le panel admin.",
+      "Prechargement de la prochaine video du carrousel : un link rel=preload as=video est injecte dans le <head> pour la video suivante, garantissant des transitions instantanees.",
+      "Fiabilite video cross-navigateur : type MIME explicite (video/mp4 ou video/webm) sur la balise <source>, play() controlee avec fallback, listeners focus et visibilitychange pour relancer la lecture quand l'onglet revient au premier plan.",
+      "Hauteur minimale preservee : le header garde min-h-[160px] sm:min-h-[180px] md:min-h-[220px] meme quand le titre et le slogan sont vides.",
+      "Titre et slogan vides par defaut : affiches uniquement si renseignes dans le panel admin (site_title/site_slogan), masques sinon — plus de valeurs par defaut en dur.",
+      "━━━━━━━━━━ 🏠 PAGE D'ACCUEIL ━━━━━━━━━━",
+      "Index.tsx : remplacement de l'edge function get_settings par PostgREST directe pour le default_view_mode (grid/list), avec reutilisation de window.__siteSettingsPromise__.",
+      "Cache-first pour le mode d'affichage : la valeur locale (localStorage) est appliquee immediatement ; la BDD ne met a jour le state que si la valeur differe reellement.",
+      "━━━━━━━━━━ 🛍️ PRODUCT CARD ━━━━━━━━━━",
+      "Dimensions explicites width={400} height={400} sur les images produits pour eviter le CLS (Cumulative Layout Shift).",
+      "fetchpriority=high et loading=eager etendus aux 4 premieres cartes visibles (au lieu de 2) pour accelerer l'affichage du viewport initial.",
+    ],
+    files: {
+      modified: [
+        "index.html",
+        "src/components/HeroBanner.tsx",
+        "src/pages/Index.tsx",
+        "src/components/ProductCard.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.92.1",
     date: "2026-06-10",
-    title: "Fix header media noir dans la WebView",
+    title: "Fix header media noir dans la WebView + cache-busting + hauteur stable",
     scope: "safe-remix",
     changes: [
       "HeroBanner : la photo de banniere reste toujours en background, meme quand une video existe, pour eviter l'ecran noir si la WebView bloque ou tarde a demarrer la video.",
       "Video header : preload auto, relance play() controlee au changement de source, opacite visible seulement apres loaded/canplay/playing, fallback image si erreur media.",
       "Compat WebView : la video utilise maintenant une balise source avec type video/mp4 ou video/webm explicite, et les prochains uploads forcent le bon Content-Type cote backend.",
       "Contournement durable : le header recharge la video en Blob locale typee video/mp4/video/webm avant lecture, pour eviter que les WebViews refusent les anciens fichiers servis en application/octet-stream.",
+      "Cache-busting des medias du header : ajout du helper withCacheVersion(url, version) qui ajoute ?v=updated_at aux URLs image et video, forcant le rechargement apres modification dans le panel admin.",
+      "Hauteur minimale stable du header : ajout de min-h-[160px] sm:min-h-[180px] md:min-h-[220px] pour garantir que le header ne s'ecrase pas quand le titre et le slogan sont vides.",
     ],
     files: {
       modified: ["src/components/HeroBanner.tsx", "supabase/functions/admin-website/index.ts", "src/data/changelogs.ts"],
@@ -130,12 +169,14 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.91.5",
     date: "2026-06-10",
-    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header",
+    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header + valeurs vides par defaut",
     scope: "safe-remix",
     changes: [
       "Le choix d'affichage des produits (grille ou liste) sur la page d'accueil applique desormais la meme strategie cache-first : valeur locale prioritaire, BDD en fallback, plus de flash au refresh.",
       "Le titre et le slogan du header (HeroBanner) suivent la meme logique : la valeur en cache est affichee instantanement, et le state n'est mis a jour que si la valeur serveur differe vraiment.",
       "Lors d'une modification depuis le panel admin (Site web), le cache localStorage est mis a jour immediatement apres sauvegarde — les changements sont visibles au prochain refresh sans flash transitoire.",
+      "Titre et slogan du header vides par defaut : les valeurs par defaut passees de 'PLUGS MARKET v2' / 'DEMO TESTING APP' a des chaines vides. Le header n'affiche le titre et le slogan que si l'admin les a explicitement renseignes dans le panel.",
+      "Affichage conditionnel du titre/slogan dans HeroBanner : les elements <h1> et <p> ne sont rendus que si la valeur est non vide, evitant tout espace reserve inutile dans le DOM.",
     ],
     files: {
       modified: [

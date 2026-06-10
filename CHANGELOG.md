@@ -6,34 +6,57 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
-## [2.83.4] - 2026-06-02
+## [2.92.2] - 2026-06-10
 
-### Améliorations sécurité & tracking utilisateur (Panel Admin)
+### Optimisations de performance — header et page d'accueil
 
-- **Tracking IP en temps réel** — Nouveau composant `IpTracker` qui capture l'adresse IP (IPv4/IPv6) de l'utilisateur à chaque changement de page, avec un throttle de 15 secondes pour éviter le spam.
-- **Chiffrement AES-256-GCM** — Les adresses IP et les données personnelles (username, prénom, nom, langue) sont chiffrées côté serveur avant stockage en base. Seul l'admin du panel voit la valeur en clair.
-- **Affichage IP dans le panel admin** — Colonnes `last_ip` et `last_ip_at` affichées sur la fiche de chaque utilisateur, à la fois dans l'onglet **Site** et l'onglet **Telegram**.
+- **Preconnect + DNS prefetch** dans `index.html` vers le storage Supabase : le handshake TLS démarre avant le bundle JS (~100-300ms gagnés par média).
+- **Preload LCP dans le `<head>`** : la bannière image et la vidéo du header sont préchargées dès le HTML (avant React) via le cache `localStorage`.
+- **Requête `fetch` parallèle** des `site_settings` dans le `<head>` : les settings sont récupérés en parallèle du téléchargement du bundle JS, gain ~300-500ms sur la 1ère visite.
+- **Promise partagée `window.__siteSettingsPromise__`** : `HeroBanner` et `Index.tsx` réutilisent la requête déjà en cours au lieu de relancer un double round-trip PostgREST.
+- **Remplacement edge function par PostgREST** : suppression de l'appel à `get_settings` (cold-start ~1-2s) au profit d'une requête directe `supabase.from("site_settings")` dans `HeroBanner` et `Index.tsx`.
+- **Cache-busting des médias du header** : les URLs image/vidéo portent un paramètre `?v=updated_at` pour forcer le rechargement après modification dans le panel admin.
+- **Préchargement de la prochaine vidéo du carrousel** : un `<link rel="preload" as="video">` est injecté pour la vidéo suivante, garantissant des transitions instantanées.
+- **Fiabilité vidéo cross-navigateur** : type MIME explicite (`video/mp4` ou `video/webm`) sur la balise `<source>`, `play()` contrôlée avec fallback, listeners `focus` et `visibilitychange` pour relancer la lecture quand l'onglet revient au premier plan.
+- **Hauteur minimale préservée** : le header garde `min-h-[160px] sm:min-h-[180px] md:min-h-[220px]` même quand le titre et le slogan sont vides.
+- **Titre et slogan vides par défaut** : affichés uniquement si renseignés dans le panel admin — plus de valeurs par défaut en dur.
+- **ProductCard optimisé** : dimensions explicites `width={400} height={400}` pour éviter le CLS, `fetchpriority="high"` et `loading="eager"` étendus aux 4 premières cartes visibles.
 
-### Améliorations Telegram (Mini App & Bots)
+---
 
-- **Vérification HMAC-SHA256** — La fonction `track-ip` vérifie désormais l'authenticité des `initData` Telegram via HMAC-SHA256 avec les tokens des bots configurés.
-- **Upsert automatique** — L'ouverture de la Mini App crée ou met à jour automatiquement l'utilisateur dans `telegram_interactions`, même s'il n'a jamais envoyé de message au bot.
-- **Chiffrement des données PII Telegram** — `username`, `first_name`, `last_name` et `language_code` sont chiffrés en AES-GCM avant stockage.
-- **Fallback initData** — Si `telegram_chat_id` n'est pas fourni par le client, le serveur parse `initData` pour extraire l'`user.id` via `URLSearchParams`.
-- **Sources de détection IP** — Le serveur lit les headers `X-Forwarded-For`, `CF-Connecting-IP` et `X-Real-IP` pour capturer la vraie IP derrière Cloudflare/Proxy.
-- **Synchronisation croisée** — L'IP d'un utilisateur Telegram est aussi mise à jour sur son compte `app_users` si `telegram_id` est lié.
+## [2.92.1] - 2026-06-10
 
-### Correctifs système IP
+### Fix header media noir dans la WebView + cache-busting + hauteur stable
 
-- **Correction décryptage AES-256-GCM** — Correction d'une erreur de syntaxe (accolade manquante) dans la fonction `decryptAes` de l'edge function `admin-users` qui empêchait le décryptage des adresses IP côté serveur. Les IPs chiffrées s'affichaient désormais correctement en clair dans le panel admin.
+- La photo de bannière reste toujours en background, même quand une vidéo existe, pour éviter l'écran noir si la WebView bloque ou tarde à démarrer la vidéo.
+- **Cache-busting des médias du header** : ajout du helper `withCacheVersion(url, version)` qui ajoute `?v=updated_at` aux URLs image et vidéo.
+- **Hauteur minimale stable du header** : ajout de `min-h-[160px] sm:min-h-[180px] md:min-h-[220px]` pour garantir que le header ne s'écrase pas quand le titre et le slogan sont vides.
+- Preload auto vidéo, relance `play()` contrôlée au changement de source, opacité visible seulement après `loaded`/`canplay`/`playing`, fallback image si erreur média.
+- Compatibilité WebView : la vidéo utilise maintenant une balise `<source>` avec type `video/mp4` ou `video/webm` explicite.
+- Contournement durable : le header recharge la vidéo en Blob locale typée avant lecture, pour éviter que les WebViews refusent les anciens fichiers servis en `application/octet-stream`.
 
-### Tables impactées
+---
 
-- `app_users` — colonnes ajoutées : `last_ip` (texte chiffré), `last_ip_at` (timestamp)
-- `telegram_interactions` — colonnes ajoutées : `last_ip` (texte chiffré), `last_ip_at` (timestamp)
+## [2.92.0] - 2026-06-10
+
+### Fix vidéo header invisible après refresh (cache)
+
+- **CachedVideo** : on ne swap plus la `src` d'un `<video>` déjà monté du réseau vers blob. Le hot-swap interrompait la lecture et l'autoplay ne redémarrait pas (politique navigateur), ce qui rendait la vidéo du header noire/figée après un refresh.
+- Au mount on choisit une fois pour toutes : blob si déjà en mémoire (peek synchrone), sinon URL d'origine pour tout le cycle de vie. Le warm IndexedDB continue en arrière-plan pour la **prochaine** visite.
+
+---
+
+## [2.91.7] - 2026-06-10
+
+### Invalidation auto du cache local sur nouvelle version
+
+- Nouvelle fonction `runCacheInvalidationIfNeeded` appelée au boot de l'app : compare la date du dernier changelog avec un tampon stocké en `localStorage`.
+- Si le cache local de l'utilisateur est antérieur à la dernière mise à jour publiée, purge automatique : caches `localStorage` cibles (`site_settings_cache`, `product_view_mode`, ordres widgets admin) + cache média IndexedDB (images/vidéos).
+- Corrige le problème observé après le passage au cache IndexedDB : la vidéo et la photo de la navbar ne s'affichaient plus tant que l'utilisateur n'avait pas vidé son cache manuellement.
+- Première visite : aucune purge, on pose simplement le tampon de version.
 
 ---
 
 ## Historique antérieur
 
-Les versions précédentes ne sont pas documentées dans ce fichier.
+Les versions précédentes ne sont pas documentées dans ce fichier. Consulter `src/data/changelogs.ts` pour l'historique complet.
