@@ -80,7 +80,7 @@ const HeroBanner = () => {
       style={!hasVideo && cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {hasVideo && currentVideo && (
-        <CachedVideo
+        <video
           ref={videoRef}
           key={currentVideo}
           src={currentVideo}
