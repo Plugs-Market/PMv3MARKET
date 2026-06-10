@@ -44,6 +44,9 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const inflightRef = useRef(false);
   const searchSeqRef = useRef(0);
   const [rolesMap, setRolesMap] = useState<Map<string, { name: string; color: number; position: number }>>(new Map());
+  const [sortBy, setSortBy] = useState<SortKey>("joined_desc");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [loadingAll, setLoadingAll] = useState(false);
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
