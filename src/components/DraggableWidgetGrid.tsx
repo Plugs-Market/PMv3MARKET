@@ -29,6 +29,9 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const touchCurrentItem = useRef<number | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchActivated = useRef(false);
+  const touchStartPos = useRef<{ x: number; y: number } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Charger l'ordre depuis la BDD via edge function admin uniquement si le localStorage est vide
@@ -72,13 +75,22 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
-  // Sync when items change (new widgets added/removed)
+  // Sync when items change (new widgets added/removed). We compare by content
+  // to avoid creating a new array reference on every render — which would
+  // trigger a re-render loop and visually "reset" the order.
   useEffect(() => {
     const itemIds = items.map((i) => i.id);
     setOrderedIds((prev) => {
       const filtered = prev.filter((id) => itemIds.includes(id));
       const newIds = itemIds.filter((id) => !filtered.includes(id));
-      return [...filtered, ...newIds];
+      const merged = [...filtered, ...newIds];
+      if (
+        merged.length === prev.length &&
+        merged.every((id, i) => id === prev[i])
+      ) {
+        return prev;
+      }
+      return merged;
     });
   }, [items]);
 
@@ -132,14 +144,39 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     setOverIndex(null);
   };
 
-  // --- Touch handlers (mobile) ---
-  const handleTouchStart = (index: number) => {
-    touchCurrentItem.current = index;
-    setDragIndex(index);
+  // --- Touch handlers (mobile) — long-press to start, cancels on scroll ---
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
   };
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchCurrentItem.current === null || !gridRef.current) return;
+
+  const handleTouchStart = (e: React.TouchEvent, index: number) => {
     const touch = e.touches[0];
+    touchActivated.current = false;
+    touchStartPos.current = { x: touch.clientX, y: touch.clientY };
+    clearLongPress();
+    longPressTimer.current = setTimeout(() => {
+      touchActivated.current = true;
+      touchCurrentItem.current = index;
+      setDragIndex(index);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touchActivated.current && touchStartPos.current) {
+      const dx = Math.abs(touch.clientX - touchStartPos.current.x);
+      const dy = Math.abs(touch.clientY - touchStartPos.current.y);
+      if (dx > 10 || dy > 10) {
+        clearLongPress();
+        return;
+      }
+    }
+    if (!touchActivated.current || touchCurrentItem.current === null || !gridRef.current) return;
+    e.preventDefault();
     const els = gridRef.current.querySelectorAll("[data-widget-idx]");
     for (let i = 0; i < els.length; i++) {
       const rect = els[i].getBoundingClientRect();
@@ -149,15 +186,20 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
       }
     }
   };
+
   const handleTouchEnd = () => {
+    clearLongPress();
     if (
+      touchActivated.current &&
       touchCurrentItem.current !== null &&
       overIndex !== null &&
       touchCurrentItem.current !== overIndex
     ) {
       reorder(touchCurrentItem.current, overIndex);
     }
+    touchActivated.current = false;
     touchCurrentItem.current = null;
+    touchStartPos.current = null;
     setDragIndex(null);
     setOverIndex(null);
   };
@@ -187,7 +229,7 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
             <div
               draggable
               onDragStart={() => handleDragStart(idx)}
-              onTouchStart={() => handleTouchStart(idx)}
+              onTouchStart={(e) => handleTouchStart(e, idx)}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
               className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground"

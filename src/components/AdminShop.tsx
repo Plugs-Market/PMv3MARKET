@@ -154,9 +154,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
     setShippingDialogCat({ id: cat.id, name: cat.name, selected: [...(cat.shipping_method_ids || [])] });
   };
 
-  const catItems = categories.map((c) => ({ id: c.id, name: c.name, subcategories: c.subcategories }));
-  const catDrag = useDragReorder(catItems, (reordered) => {
-    onReorderCats(reordered.map((c) => c.id));
+  const catDrag = useDragReorder(categories, async (reordered) => {
+    await onReorderCats(reordered.map((c) => c.id));
   });
 
   return (
@@ -245,7 +244,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
       </Dialog>
 
       <div className="space-y-2" ref={catDrag.listRef}>
-        {categories.map((cat, catIdx) => (
+        {catDrag.orderedItems.map((cat, catIdx) => (
           <div
             key={cat.id}
             data-drag-item
@@ -397,9 +396,8 @@ export const SubcategoriesDragList = ({
   setShowAddSubModal: (v: string | null) => void;
   onAddSub: (catId: string, name: string) => void;
 }) => {
-  const subItems = subcategories.map((s) => ({ id: s.id, name: s.name }));
-  const subDrag = useDragReorder(subItems, (reordered) => {
-    onReorderSubs(reordered.map((s) => s.id));
+  const subDrag = useDragReorder(subcategories, async (reordered) => {
+    await onReorderSubs(reordered.map((s) => s.id));
   });
 
   return (
@@ -409,7 +407,7 @@ export const SubcategoriesDragList = ({
           <Plus size={12} /> Ajouter sous-catégorie
         </Button>
       <div className="space-y-1.5" ref={subDrag.listRef}>
-        {subcategories.map((sub, i) => (
+        {subDrag.orderedItems.map((sub, i) => (
           <div key={sub.id} data-drag-item draggable={!false}
             onDragStart={() => subDrag.onDragStart(i)}
             onDragOver={(e) => subDrag.onDragOver(e, i)}

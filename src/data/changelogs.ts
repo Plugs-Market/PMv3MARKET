@@ -31,6 +31,40 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.92.3",
+    date: "2026-06-10",
+    title: "Fix réordonnancement menus admin — sauvegarde locale & BDD fiable",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🧩 useDragReorder (hook commun) ━━━━━━━━━━",
+      "Ajout d'un ordre optimiste interne (optimisticIds) : apres un drop, la nouvelle position est appliquee immediatement a l'affichage sans attendre le refetch reseau — fini le 'snap-back' visuel du menu vers son ancienne position.",
+      "Nouveau champ retourne orderedItems : reflete l'ordre courant (optimiste ou prop). Les consommateurs doivent iterer orderedItems au lieu de la prop brute.",
+      "Auto-clear de l'ordre optimiste : se vide automatiquement quand l'ordre du prop (refetch BDD) correspond a l'ordre optimiste, OU quand le set d'items change (ajout/suppression).",
+      "Rollback sur echec : si le callback onReorder leve une exception, l'ordre optimiste est annule pour refleter l'etat reel de la BDD.",
+      "Reorder base sur la liste affichee : le calcul fromIndex/toIndex utilise desormais l'ordre optimiste courant, garantissant que ce que l'utilisateur voit correspond a ce qui est sauvegarde.",
+      "━━━━━━━━━━ 🛒 AdminShop — menus & sous-catégories ━━━━━━━━━━",
+      "CategoriesSection : iteration sur catDrag.orderedItems au lieu de la prop categories. La categorie reste a sa nouvelle position des le drop, meme pendant le refetch.",
+      "Hook nourri avec l'objet categorie complet (categories au lieu d'un sous-ensemble {id,name,subcategories}) pour preserver shipping_method_ids et tout champ futur.",
+      "SubcategoriesDragList : meme correction sur subDrag.orderedItems pour les sous-catégories.",
+      "AdminProducts : les callbacks onReorderCats / onReorderSubs verifient maintenant le retour de callAdmin — toast.success uniquement si la BDD a confirme, throw sinon pour declencher le rollback optimiste du hook.",
+      "━━━━━━━━━━ 📊 DraggableWidgetGrid (dashboard admin) ━━━━━━━━━━",
+      "Sync items stable : setOrderedIds ne renvoie plus une nouvelle reference array quand le contenu est identique — fini les re-renders en boucle qui pouvaient reinitialiser visuellement la grille.",
+      "Touch handlers avec long-press (400ms) : le drag tactile demarre seulement apres un appui long, avec annulation si le doigt bouge de plus de 10px avant activation — fini les reorders accidentels pendant le scroll mobile.",
+      "Vibration tactile (navigator.vibrate 30ms) au moment ou le drag s'active, pour confirmer a l'utilisateur que le mode reorder est engage.",
+      "Cache localStorage prioritaire conserve : le widget reaffiche instantanement l'ordre local au mount, puis hydrate depuis admin-widget-order uniquement si le cache local est vide ou invalide (cross-device).",
+    ],
+    files: {
+      modified: [
+        "src/hooks/useDragReorder.ts",
+        "src/components/AdminShop.tsx",
+        "src/components/AdminProducts.tsx",
+        "src/components/DraggableWidgetGrid.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.92.2",
     date: "2026-06-10",
     title: "Optimisations de performance — header et page d'accueil",
