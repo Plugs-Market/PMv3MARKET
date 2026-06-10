@@ -225,16 +225,6 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         <h2 className="font-display text-xl font-bold neon-text flex-1">Utilisateurs Discord</h2>
       </div>
 
-      {redirectUri && (
-        <Card className="mb-4 bg-card card-neon-border">
-          <CardContent className="p-3 text-xs">
-            <div className="text-muted-foreground mb-1">Redirect URI à enregistrer dans le portail Discord :</div>
-            <button onClick={() => copy(redirectUri)} className="font-mono break-all text-left text-primary hover:underline inline-flex items-start gap-1">
-              {redirectUri} <Copy size={12} className="shrink-0 mt-0.5" />
-            </button>
-          </CardContent>
-        </Card>
-      )}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList className="w-full grid grid-cols-2 mb-4">
