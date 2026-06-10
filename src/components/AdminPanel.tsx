@@ -14,7 +14,6 @@ import AdminTools from "@/components/AdminTools";
 import AdminWallet from "@/components/AdminWallet";
 import AdminLtcWallet from "@/components/AdminLtcWallet";
 import AdminEthWallet from "@/components/AdminEthWallet";
-import AdminPlugins from "@/components/AdminPlugins";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
@@ -54,7 +53,6 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("shop")} />}
-      {activeTab === "plugins" && <AdminPlugins onBack={() => navigateAdmin("tools")} />}
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}

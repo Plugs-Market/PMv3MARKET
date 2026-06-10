@@ -1,6 +1,6 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias";
 
 
 
@@ -25,7 +25,6 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   wallet: { label: "Wallet BTC", icon: Wallet },
   ltcwallet: { label: "Wallet LTC", icon: Wallet },
   ethwallet: { label: "Wallet ETH", icon: Wallet },
-  plugins: { label: "Plugins", icon: Puzzle },
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
   changelogs: { label: "Changelogs", icon: ScrollText },
