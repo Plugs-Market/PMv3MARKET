@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Users, RefreshCw, Copy, Search, Loader2 } from "lucide-react";
+import { ArrowLeft, Users, RefreshCw, Copy, Search, Loader2, ArrowDownWideNarrow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+type SortKey = "joined_desc" | "joined_asc" | "name_asc";
 
 interface Props {
   guildId: string;
