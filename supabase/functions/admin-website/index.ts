@@ -90,7 +90,8 @@ Deno.serve(async (req) => {
         const publicUrl = urlData.publicUrl;
 
         // 2) Mettre à jour la DB AVANT de supprimer (en cas d'échec on garde l'ancien)
-        await supabase.from("site_settings").update({ banner_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
+        const updatedAt = new Date().toISOString();
+        await supabase.from("site_settings").update({ banner_url: publicUrl, updated_at: updatedAt }).eq("id", 1);
 
         // 3) Maintenant seulement, nettoyer les ANCIENS banners (UNIQUEMENT les `banner_*`, jamais les autres fichiers du bucket comme pwa_icon_*)
         const { data: oldFiles } = await supabase.storage.from("site-banners").list();
@@ -101,7 +102,7 @@ Deno.serve(async (req) => {
           if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
         }
 
-        return json({ success: true, banner_url: publicUrl });
+        return json({ success: true, banner_url: publicUrl, updated_at: updatedAt });
       }
 
       if (action === "upload_pwa_icon") {
@@ -158,9 +159,10 @@ Deno.serve(async (req) => {
         const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
         const currentVideos: string[] = (current as any)?.banner_videos || [];
         const next = [...currentVideos, publicUrl];
-        await supabase.from("site_settings").update({ banner_videos: next, updated_at: new Date().toISOString() }).eq("id", 1);
+        const updatedAt = new Date().toISOString();
+        await supabase.from("site_settings").update({ banner_videos: next, updated_at: updatedAt }).eq("id", 1);
 
-        return json({ success: true, video_url: publicUrl, banner_videos: next });
+        return json({ success: true, video_url: publicUrl, banner_videos: next, updated_at: updatedAt });
       }
 
       if (action === "upload_social_icon") {
@@ -233,7 +235,8 @@ Deno.serve(async (req) => {
         "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to"
       ];
       const hslRe = /^\d{1,3}\s+\d{1,3}%\s+\d{1,3}%$/;
-      const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+      const updatedAt = new Date().toISOString();
+      const updates: Record<string, any> = { updated_at: updatedAt };
       for (const k of allowed) {
         if (theme[k] !== undefined) {
           const v = String(theme[k]).trim();
@@ -243,7 +246,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await supabase.from("theme_settings").upsert({ id: 1, ...updates }, { onConflict: "id" });
       if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true });
+      return json({ success: true, updated_at: updatedAt });
     }
 
     if (action === "update_settings") {
@@ -277,8 +280,9 @@ Deno.serve(async (req) => {
         const toRemove = files.filter((f: any) => f.name.startsWith("banner_")).map((f: any) => f.name);
         if (toRemove.length > 0) await supabase.storage.from("site-banners").remove(toRemove);
       }
-      await supabase.from("site_settings").update({ banner_url: null, updated_at: new Date().toISOString() }).eq("id", 1);
-      return json({ success: true });
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_url: null, updated_at: updatedAt }).eq("id", 1);
+      return json({ success: true, updated_at: updatedAt });
     }
 
     if (action === "remove_banner_video") {
@@ -288,7 +292,8 @@ Deno.serve(async (req) => {
       const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
       const currentVideos: string[] = (current as any)?.banner_videos || [];
       const next = currentVideos.filter((u) => u !== video_url);
-      await supabase.from("site_settings").update({ banner_videos: next, updated_at: new Date().toISOString() }).eq("id", 1);
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_videos: next, updated_at: updatedAt }).eq("id", 1);
 
       try {
         const marker = "/site-banner-videos/";
@@ -299,7 +304,7 @@ Deno.serve(async (req) => {
         }
       } catch {}
 
-      return json({ success: true, banner_videos: next });
+      return json({ success: true, banner_videos: next, updated_at: updatedAt });
     }
 
     if (action === "save_social_links") {
