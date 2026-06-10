@@ -624,6 +624,39 @@ export type Database = {
           },
         ]
       }
+      discord_config: {
+        Row: {
+          application_id: string | null
+          bot_avatar: string | null
+          bot_name: string | null
+          bot_token_encrypted: string | null
+          bot_username: string | null
+          id: number
+          is_connected: boolean
+          updated_at: string
+        }
+        Insert: {
+          application_id?: string | null
+          bot_avatar?: string | null
+          bot_name?: string | null
+          bot_token_encrypted?: string | null
+          bot_username?: string | null
+          id: number
+          is_connected?: boolean
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string | null
+          bot_avatar?: string | null
+          bot_name?: string | null
+          bot_token_encrypted?: string | null
+          bot_username?: string | null
+          id?: number
+          is_connected?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       eth_invoices: {
         Row: {
           amount_eur: number

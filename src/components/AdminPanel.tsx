@@ -21,6 +21,7 @@ import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
 import AdminMedia from "@/components/AdminMedia";
+import AdminDiscord from "@/components/AdminDiscord";
 
 
 
@@ -46,6 +47,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "stats" && <AdminStats onBack={() => navigateAdmin("tools")} />}

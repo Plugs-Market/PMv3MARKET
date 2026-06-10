@@ -1,0 +1,206 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, Settings, Link as LinkIcon, Unlink, RefreshCw, CheckCircle, XCircle, Send, BookOpen, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface AdminDiscordConfigProps { onBack: () => void; }
+
+const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
+  const [botToken, setBotToken] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
+  const [botInfo, setBotInfo] = useState<{ username: string; name: string; avatar: string | null; application_id: string | null } | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const sessionToken = localStorage.getItem("plugs_market_token");
+
+  useEffect(() => { loadConfig(); /* eslint-disable-next-line */ }, []);
+
+  const loadConfig = async () => {
+    const { data } = await supabase.functions.invoke("admin-discord", {
+      body: { action: "get_config", session_token: sessionToken },
+    });
+    if (data?.config) {
+      const c = data.config;
+      if (c.bot_username) {
+        setBotInfo({
+          username: c.bot_username,
+          name: c.bot_name || c.bot_username,
+          avatar: c.bot_avatar || null,
+          application_id: c.application_id || null,
+        });
+      }
+      setIsConnected(!!c.is_connected);
+      if (c.bot_token_masked) setBotToken(c.bot_token_masked);
+    }
+  };
+
+  const handleSaveToken = async () => {
+    if (!botToken.trim() || botToken.includes("•")) {
+      toast.error("Entrez un token valide");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success(`Bot ${data.bot_info?.username} connecté !`);
+      setBotToken("•".repeat(20) + botToken.slice(-4));
+      await loadConfig();
+    } catch { toast.error("Erreur de connexion"); }
+    finally { setLoading(false); }
+  };
+
+  const handleDisconnect = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "disconnect", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      setBotInfo(null); setIsConnected(false); setBotToken("");
+      toast.success("Bot déconnecté");
+    } finally { setLoading(false); }
+  };
+
+  const handleTestBot = async () => {
+    setTestLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "test_bot", session_token: sessionToken },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Le bot ne répond pas"); return; }
+      toast.success("Le bot répond correctement !");
+    } finally { setTestLoading(false); }
+  };
+
+  const inviteUrl = botInfo?.application_id
+    ? `https://discord.com/oauth2/authorize?client_id=${botInfo.application_id}&scope=bot&permissions=8`
+    : null;
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Settings className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Configuration Discord</h2>
+      </div>
+
+      {/* Statut */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            {isConnected ? <CheckCircle size={18} className="text-green-400" /> : <XCircle size={18} className="text-muted-foreground" />}
+            Statut de connexion
+          </CardTitle>
+          <CardDescription>
+            {isConnected && botInfo ? (
+              <span className="flex items-center gap-2">
+                {botInfo.avatar && <img src={botInfo.avatar} alt="" className="w-5 h-5 rounded-full" />}
+                Connecté à <b>{botInfo.name}</b>
+              </span>
+            ) : "Aucun bot connecté"}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {/* Token */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Token du Bot</CardTitle>
+          <CardDescription>
+            Obtenez votre token depuis le{" "}
+            <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              Discord Developer Portal
+            </a>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="discord-token">Token</Label>
+            <Input
+              id="discord-token"
+              type="password"
+              placeholder="MTE...XXX.YYY.ZZZ"
+              value={botToken}
+              onChange={(e) => setBotToken(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={handleSaveToken} disabled={loading || !botToken.trim()} className="flex-1">
+              {loading ? <RefreshCw size={16} className="animate-spin" /> : <LinkIcon size={16} />}
+              {isConnected ? "Mettre à jour" : "Connecter"}
+            </Button>
+            {isConnected && (
+              <Button variant="destructive" onClick={handleDisconnect} disabled={loading}>
+                <Unlink size={16} /> Déconnecter
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Actions */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Actions</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button variant="outline" onClick={handleTestBot} disabled={testLoading || !isConnected} className="w-full justify-start">
+            {testLoading ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
+            Tester la connexion
+          </Button>
+          {inviteUrl && (
+            <a href={inviteUrl} target="_blank" rel="noopener noreferrer" className="block">
+              <Button variant="outline" className="w-full justify-start">
+                <ExternalLink size={16} />
+                Lien d'invitation du bot
+              </Button>
+            </a>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Guide */}
+      <Card className="bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <BookOpen size={16} /> Guide : créer & ajouter le bot
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+            <li>
+              Allez sur le{" "}
+              <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                Discord Developer Portal
+              </a>{" "}
+              et cliquez sur <b>New Application</b>.
+            </li>
+            <li>Donnez un nom à votre application puis ouvrez l'onglet <b>Bot</b> dans le menu latéral.</li>
+            <li>Cliquez sur <b>Reset Token</b> puis <b>Copy</b> pour récupérer le token du bot.</li>
+            <li>
+              Activez les <b>Privileged Gateway Intents</b> dont vous avez besoin (Server Members, Message Content, Presence).
+            </li>
+            <li>Collez le token ci-dessus et cliquez sur <b>Connecter</b>.</li>
+            <li>
+              Pour ajouter le bot à un serveur : ouvrez le menu <b>OAuth2 → URL Generator</b>, cochez le scope <code className="text-primary">bot</code>{" "}
+              (et éventuellement <code className="text-primary">applications.commands</code>), choisissez les permissions souhaitées puis ouvrez l'URL générée.
+            </li>
+            <li>Une fois le bot connecté, le bouton <b>Lien d'invitation du bot</b> apparaîtra ci-dessus (permissions Admin par défaut).</li>
+          </ol>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default AdminDiscordConfig;
