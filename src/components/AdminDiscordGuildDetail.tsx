@@ -90,9 +90,10 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
         <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
           {guild?.name || guildName}
         </h2>
-        <Button variant="ghost" size="icon" onClick={load} disabled={loading}>
+        <Button variant="ghost" size="icon" onClick={() => { load(); loadStats(); }} disabled={loading}>
           <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
         </Button>
+
       </div>
 
       <Card className="bg-card card-neon-border mb-4">
