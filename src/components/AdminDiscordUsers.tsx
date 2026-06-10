@@ -396,7 +396,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <Label>Serveur cible</Label>
               <Select value={rejoinGuild} onValueChange={setRejoinGuild}>
                 <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-[100] bg-popover">
                   {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -405,7 +405,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <Label>Rôle</Label>
               <Select value={rejoinRole} onValueChange={setRejoinRole} disabled={!rejoinGuild}>
                 <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-[100] bg-popover">
                   <SelectItem value="none">Aucun rôle</SelectItem>
                   {rejoinRoles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
                 </SelectContent>
