@@ -78,9 +78,14 @@ const Index = () => {
     const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
     if (userExplicit) return;
 
-    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
-      if (data?.success && data.settings) {
-        const mode = data.settings.default_view_mode;
+    // Direct PostgREST (anon read) au lieu de l'edge function (cold start)
+    supabase
+      .from("site_settings")
+      .select("default_view_mode")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        const mode = (data as any)?.default_view_mode;
         if (mode === "grid" || mode === "list") {
           try {
             const raw = localStorage.getItem("site_settings_cache");
@@ -89,8 +94,7 @@ const Index = () => {
           } catch {}
           setViewMode((prev) => (prev === mode ? prev : mode));
         }
-      }
-    });
+      });
   }, []);
 
   // Sync preferred menu when user changes (login/logout) — only si rien n'est déjà sauvegardé
