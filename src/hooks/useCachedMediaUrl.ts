@@ -17,19 +17,20 @@ export function useCachedMediaUrl(url: string | null | undefined): string | unde
 
   useEffect(() => {
     if (!url) {
-      setEffective(url ?? undefined);
+      setEffective(undefined);
       return;
     }
 
     const cached = peekCachedUrl(url);
-    if (cached) {
-      setEffective(cached);
-      return;
-    }
+    // Always fall back to the original URL synchronously so the media renders
+    // immediately even on first visit; we'll upgrade to the blob URL once ready.
+    setEffective(cached || url);
+
+    if (cached) return;
 
     let cancelled = false;
     resolveCachedUrl(url).then((resolved) => {
-      if (!cancelled) setEffective(resolved);
+      if (!cancelled && resolved) setEffective(resolved);
     });
 
     return () => { cancelled = true; };
