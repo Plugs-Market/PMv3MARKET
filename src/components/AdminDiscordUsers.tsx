@@ -560,6 +560,18 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             </div>
 
             <div>
+              <Label>Salon de logs (optionnel)</Label>
+              <Select value={publishEmbed.log_channel_id || "none"} onValueChange={(v) => setPublishEmbed({ ...publishEmbed, log_channel_id: v === "none" ? "" : v })} disabled={!publishGuild}>
+                <SelectTrigger><SelectValue placeholder={publishChannels.length ? "Aucun (désactivé)" : "Choisissez d'abord un serveur"} /></SelectTrigger>
+                <SelectContent className="z-[1400] bg-popover">
+                  <SelectItem value="none">Aucun (désactivé)</SelectItem>
+                  {publishChannels.map((c) => <SelectItem key={c.id} value={c.id}>#{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground mt-1">Si défini, un embed de succès/échec sera envoyé ici à chaque vérification.</p>
+            </div>
+
+            <div>
               <Label>Message hors embed (optionnel)</Label>
               <Input value={publishEmbed.content || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, content: e.target.value })} placeholder="Ex: @everyone" />
             </div>
