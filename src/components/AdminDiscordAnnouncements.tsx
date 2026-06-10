@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Megaphone, Plus, Send, Save, Trash2, Copy, Play, Pause,
-  ChevronDown, ChevronUp, History, X, Loader2, Image as ImageIcon, Link2
+  ChevronDown, ChevronUp, History, X, Loader2, Link2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
