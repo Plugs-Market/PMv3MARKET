@@ -31,6 +31,21 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.4",
+    date: "2026-06-10",
+    title: "Cache local des menus admin (localStorage)",
+    scope: "safe-remix",
+    changes: [
+      "L'ordre des widgets/menus reordonnables dans le panel admin est desormais sauvegarde en localStorage en priorite.",
+      "Au refresh, l'ordre affiche est immediat (plus de flash/saut visuel) avant tout appel BDD.",
+      "La BDD reste le fallback cross-device ; le localStorage est la source de verite locale.",
+    ],
+    files: {
+      modified: ["src/components/DraggableWidgetGrid.tsx"],
+    },
+  },
+
+  {
     version: "2.91.3",
     date: "2026-06-10",
     title: "Securite invitation — acces restreint au clic sur le bouton bot",
