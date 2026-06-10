@@ -31,6 +31,24 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.7",
+    date: "2026-06-10",
+    title: "Invalidation auto du cache local sur nouvelle version",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle fonction runCacheInvalidationIfNeeded appelee au boot de l'app : compare la date du dernier changelog avec un tampon stocke en localStorage.",
+      "Si le cache local de l'utilisateur est anterieur a la derniere mise a jour publiee, purge automatique : caches localStorage cibles (site_settings_cache, product_view_mode, ordres widgets admin) + cache media IndexedDB (images/videos).",
+      "Corrige le probleme observe apres le passage au cache IndexedDB : la video et la photo de la navbar ne s'affichaient plus tant que l'utilisateur n'avait pas vide son cache manuellement.",
+      "Premiere visite : aucun purge, on pose simplement le tampon de version.",
+    ],
+    files: {
+      created: ["src/lib/cacheInvalidation.ts"],
+      modified: ["src/main.tsx", "src/data/changelogs.ts"],
+    },
+  },
+
+
+  {
     version: "2.91.6",
     date: "2026-06-10",
     title: "Cache media local — video et banniere du header",
