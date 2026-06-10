@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
+import { scrollToPageTop } from "@/lib/scroll";
+
+interface Props {
+  guildId: string;
+  guildName: string;
+  guildIcon: string | null;
+  onBack: () => void;
+}
+
+interface GuildDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  banner: string | null;
+  approximate_member_count: number | null;
+  approximate_presence_count: number | null;
+  owner_id: string | null;
+  owner_username: string | null;
+  preferred_locale: string | null;
+  premium_tier: number | null;
+  premium_subscription_count: number | null;
+  channels_count: number | null;
+  roles_count: number | null;
+}
+
+const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
+  const [view, setView] = useState<"home" | "members">("home");
+  const [guild, setGuild] = useState<GuildDetail | null>(null);
+  const [loading, setLoading] = useState(false);
+  const sessionToken = localStorage.getItem("plugs_market_token");
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "get_guild", session_token: sessionToken, guild_id: guildId },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur de chargement"); return; }
+      setGuild(data.guild || null);
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
+
+  if (view === "members") {
+    return (
+      <AdminDiscordGuildMembers
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        {(guild?.icon || guildIcon) ? (
+          <img src={guild?.icon || guildIcon!} alt="" className="w-8 h-8 rounded-full" />
+        ) : (
+          <Server className="text-primary" size={24} />
+        )}
+        <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
+          {guild?.name || guildName}
+        </h2>
+        <Button variant="ghost" size="icon" onClick={load} disabled={loading}>
+          <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+        </Button>
+      </div>
+
+      <Card className="bg-card card-neon-border mb-4">
+        <CardContent className="p-4 space-y-2 text-sm">
+          <button
+            onClick={() => { navigator.clipboard.writeText(guildId); toast.success("ID copié"); }}
+            className="text-xs text-muted-foreground font-mono inline-flex items-center gap-1 hover:text-primary"
+          >
+            ID : {guildId} <Copy size={10} />
+          </button>
+          {guild?.description && <p className="text-muted-foreground">{guild.description}</p>}
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            <Info icon={<Users size={14} />} label="Membres" value={guild?.approximate_member_count?.toLocaleString("fr-FR") ?? "—"} />
+            <Info icon={<Users size={14} />} label="En ligne" value={guild?.approximate_presence_count?.toLocaleString("fr-FR") ?? "—"} />
+            <Info icon={<Crown size={14} />} label="Owner" value={guild?.owner_username || guild?.owner_id || "—"} />
+            <Info icon={<Hash size={14} />} label="Salons" value={guild?.channels_count?.toString() ?? "—"} />
+            <Info icon={<Shield size={14} />} label="Rôles" value={guild?.roles_count?.toString() ?? "—"} />
+            <Info icon={<Shield size={14} />} label="Boost" value={`Tier ${guild?.premium_tier ?? 0} (${guild?.premium_subscription_count ?? 0})`} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-3">
+        <button
+          onClick={() => { setView("members"); scrollToPageTop(); }}
+          className="w-full text-left"
+        >
+          <Card className="bg-card card-neon-border hover:border-primary transition">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <Users className="text-primary" size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold">Liste des utilisateurs</p>
+                <p className="text-xs text-muted-foreground">
+                  Voir tous les membres présents sur ce serveur
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const Info = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
+  <div className="flex items-center gap-2 text-muted-foreground">
+    <span className="text-primary">{icon}</span>
+    <span className="truncate"><span className="opacity-70">{label} :</span> <span className="text-foreground">{value}</span></span>
+  </div>
+);
+
+export default AdminDiscordGuildDetail;
