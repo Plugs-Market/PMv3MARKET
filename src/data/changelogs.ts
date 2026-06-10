@@ -31,6 +31,22 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.88.1",
+    date: "2026-06-10",
+    title: "Message de bienvenue — suppression du type de bouton « Avis »",
+    scope: "safe-remix",
+    changes: [
+      "🗑️ Retrait de l'option « Avis » dans le sélecteur de type de bouton (config Message de bienvenue Telegram).",
+      "Seuls les types « Lien » et « Mini App » restent disponibles.",
+      "Les boutons existants de type « review » en base sont automatiquement convertis en « link » au chargement.",
+    ],
+    files: {
+      modified: ["src/components/AdminTelegramWelcome.tsx", "src/data/changelogs.ts"],
+    },
+  },
+
+
+  {
     version: "2.88.0",
     date: "2026-06-06",
     title: "Système de parrainage — page dédiée, leaderboard, popups parrainés & paliers",
