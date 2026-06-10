@@ -593,16 +593,30 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Thumbnail URL</Label>
-                <Input value={publishEmbed.thumbnail_url || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, thumbnail_url: e.target.value })} placeholder="https://..." />
+            {(["thumbnail_url", "image_url"] as const).map((field) => (
+              <div key={field}>
+                <Label>{field === "thumbnail_url" ? "Miniature (thumbnail)" : "Grande image"}</Label>
+                <div className="flex flex-col gap-2">
+                  {publishEmbed[field] && (
+                    <div className="relative inline-block">
+                      <img src={publishEmbed[field]} alt="" className={`rounded border border-border ${field === "thumbnail_url" ? "w-20 h-20 object-cover" : "max-h-32"}`} />
+                      <button onClick={() => setPublishEmbed({ ...publishEmbed, [field]: "" })} className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full w-5 h-5 flex items-center justify-center text-xs">×</button>
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <label className="flex-1">
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(field, f); e.target.value = ""; }} />
+                      <span className="inline-flex items-center justify-center gap-1 w-full text-xs px-3 py-2 border border-border rounded cursor-pointer hover:bg-accent">
+                        {uploadingField === field ? <RefreshCw size={12} className="animate-spin" /> : <Plus size={12} />}
+                        {publishEmbed[field] ? "Remplacer" : "Choisir une image"}
+                      </span>
+                    </label>
+                  </div>
+                  <Input className="text-xs" value={publishEmbed[field] || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, [field]: e.target.value })} placeholder="ou collez une URL https://..." />
+                </div>
               </div>
-              <div>
-                <Label>Image URL</Label>
-                <Input value={publishEmbed.image_url || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, image_url: e.target.value })} placeholder="https://..." />
-              </div>
-            </div>
+            ))}
+
 
             <div className="grid grid-cols-2 gap-3">
               <div>
