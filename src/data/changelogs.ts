@@ -31,7 +31,7 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
-    version: "2.88.1",
+    version: "2.89.0",
     date: "2026-06-10",
     title: "Message de bienvenue — suppression du type de bouton « Avis »",
     scope: "safe-remix",
