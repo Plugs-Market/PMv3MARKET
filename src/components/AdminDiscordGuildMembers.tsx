@@ -210,7 +210,9 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
         {loading
           ? "Chargement..."
           : q.trim()
-            ? `${filtered.length} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`
+            ? (searching
+                ? "Recherche…"
+                : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
             : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`}
       </p>
 
