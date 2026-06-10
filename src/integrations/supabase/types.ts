@@ -667,6 +667,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          embed_config: Json
           expires_at: string | null
           guild_id: string
           guild_name: string | null
@@ -683,6 +684,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          embed_config?: Json
           expires_at?: string | null
           guild_id: string
           guild_name?: string | null
@@ -699,6 +701,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          embed_config?: Json
           expires_at?: string | null
           guild_id?: string
           guild_name?: string | null
