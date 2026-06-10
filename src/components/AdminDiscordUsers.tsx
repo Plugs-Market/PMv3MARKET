@@ -31,6 +31,7 @@ type Link = {
   expires_at: string | null; is_active: boolean;
   created_at: string; last_used_at: string | null;
   embed_config?: EmbedConfig | null;
+  success_count?: number; fail_count?: number; unique_users_count?: number;
 };
 type Channel = { id: string; name: string; parent_id: string | null };
 type VerifiedUser = {
