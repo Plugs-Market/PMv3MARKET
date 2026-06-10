@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
