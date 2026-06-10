@@ -672,6 +672,319 @@ Deno.serve(async (req) => {
       return json({ url: pub.publicUrl });
     }
 
+    // =====================================================================
+    // PULL-IN : ré-injection en masse d'utilisateurs vérifiés vers un guild
+    // =====================================================================
+
+    if (action === "pull_preview") {
+      const { guild_id } = payload;
+      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      const config = await loadConfig(supabase);
+      if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
+
+      const { data: users } = await supabase
+        .from("discord_verified_users")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, token_expires_at, refresh_token_encrypted")
+        .order("last_verified_at", { ascending: false });
+      const list = users || [];
+
+      const presenceCache = new Map<string, Promise<boolean>>();
+      const checkPresence = (did: string): Promise<boolean> => {
+        const c = presenceCache.get(did);
+        if (c) return c;
+        const p = (async () => {
+          try {
+            const r = await Promise.race([
+              discordBot(`/guilds/${guild_id}/members/${did}`, config.botToken!),
+              new Promise<any>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500)),
+            ]);
+            return !!r.ok;
+          } catch { return false; }
+        })();
+        presenceCache.set(did, p);
+        return p;
+      };
+      const enriched = await Promise.all(list.map(async (u: any) => ({
+        id: u.id,
+        discord_id: u.discord_id,
+        discord_username: u.discord_username,
+        discord_global_name: u.discord_global_name,
+        avatar: u.avatar,
+        has_refresh: !!u.refresh_token_encrypted,
+        present: await checkPresence(u.discord_id),
+      })));
+      return json({
+        users: enriched,
+        total: enriched.length,
+        present: enriched.filter((u) => u.present).length,
+        absent: enriched.filter((u) => !u.present).length,
+      });
+    }
+
+    if (action === "pull_create_job") {
+      const { guild_id, guild_name, role_id, role_name, mode, selected_user_ids, delay_ms } = payload;
+      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      const finalMode = ["all", "missing", "selection"].includes(mode) ? mode : "missing";
+      const delayMs = Math.max(2000, Math.min(60000, Number(delay_ms) || 4000));
+
+      const config = await loadConfig(supabase);
+      if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
+
+      let query = supabase
+        .from("discord_verified_users")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, refresh_token_encrypted");
+      if (finalMode === "selection") {
+        const ids = Array.isArray(selected_user_ids) ? selected_user_ids : [];
+        if (!ids.length) return json({ error: "Aucun utilisateur sélectionné" }, 400);
+        query = query.in("id", ids);
+      }
+      const { data: users } = await query;
+      let list = (users || []).filter((u: any) => !!u.discord_id);
+      if (!list.length) return json({ error: "Aucun utilisateur vérifié trouvé" }, 400);
+
+      if (finalMode === "missing") {
+        const presenceCache = new Map<string, Promise<boolean>>();
+        const isPresent = (did: string) => {
+          const c = presenceCache.get(did);
+          if (c) return c;
+          const p = (async () => {
+            try {
+              const r = await Promise.race([
+                discordBot(`/guilds/${guild_id}/members/${did}`, config.botToken!),
+                new Promise<any>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500)),
+              ]);
+              return !!r.ok;
+            } catch { return false; }
+          })();
+          presenceCache.set(did, p);
+          return p;
+        };
+        const flags = await Promise.all(list.map((u: any) => isPresent(u.discord_id)));
+        list = list.filter((_, i) => !flags[i]);
+      }
+      if (!list.length) return json({ error: "Aucun utilisateur à ré-injecter (tous déjà présents)" }, 400);
+
+      const { data: job, error: jobErr } = await supabase.from("discord_pull_jobs").insert({
+        guild_id, guild_name: guild_name || null,
+        role_id: role_id || null, role_name: role_name || null,
+        mode: finalMode, status: "running", delay_ms: delayMs,
+        total: list.length, created_by: admin.id,
+        started_at: new Date().toISOString(),
+        last_progress_at: new Date().toISOString(),
+      }).select("*").single();
+      if (jobErr || !job) return json({ error: jobErr?.message || "Erreur création job" }, 400);
+
+      const items = list.map((u: any, idx: number) => ({
+        job_id: job.id,
+        verified_user_id: u.id,
+        discord_id: u.discord_id,
+        discord_username: u.discord_username,
+        discord_global_name: u.discord_global_name,
+        avatar: u.avatar,
+        position: idx,
+      }));
+      for (let i = 0; i < items.length; i += 500) {
+        await supabase.from("discord_pull_job_items").insert(items.slice(i, i + 500));
+      }
+      return json({ job });
+    }
+
+    if (action === "pull_run_next") {
+      const { job_id } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      const { data: job } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+      if (!job) return json({ error: "Job introuvable" }, 404);
+      if (job.status !== "running") return json({ job, item: null, done: true });
+
+      const config = await loadConfig(supabase);
+      if (!config?.botToken || !config?.clientId || !config?.clientSecret) {
+        await supabase.from("discord_pull_jobs").update({
+          status: "failed", error: "Configuration Discord incomplète",
+          finished_at: new Date().toISOString(),
+        }).eq("id", job_id);
+        return json({ error: "Configuration Discord incomplète" }, 400);
+      }
+
+      const { data: nextItem } = await supabase
+        .from("discord_pull_job_items")
+        .select("*")
+        .eq("job_id", job_id)
+        .eq("status", "pending")
+        .order("position", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (!nextItem) {
+        await supabase.from("discord_pull_jobs").update({
+          status: "done", finished_at: new Date().toISOString(),
+        }).eq("id", job_id);
+        const { data: refreshed } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+        return json({ job: refreshed, item: null, done: true });
+      }
+
+      const { data: vu } = await supabase
+        .from("discord_verified_users")
+        .select("*")
+        .eq("id", nextItem.verified_user_id)
+        .maybeSingle();
+
+      let itemStatus: "success" | "already_in" | "failed" | "skipped" = "failed";
+      let errorMessage: string | null = null;
+
+      if (!vu) {
+        itemStatus = "skipped";
+        errorMessage = "Utilisateur vérifié introuvable";
+      } else {
+        let accessToken: string | null = null;
+        if (vu.access_token_encrypted && vu.token_expires_at && new Date(vu.token_expires_at as string) > new Date(Date.now() + 60_000)) {
+          accessToken = await decrypt(vu.access_token_encrypted as string).catch(() => null);
+        }
+        if (!accessToken && vu.refresh_token_encrypted) {
+          const rt = await decrypt(vu.refresh_token_encrypted as string).catch(() => null);
+          if (rt) {
+            const form = new URLSearchParams({
+              client_id: config.clientId,
+              client_secret: config.clientSecret,
+              grant_type: "refresh_token",
+              refresh_token: rt,
+            });
+            const r = await fetch("https://discord.com/api/oauth2/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: form.toString(),
+            });
+            if (r.ok) {
+              const t = await r.json();
+              accessToken = t.access_token;
+              await supabase.from("discord_verified_users").update({
+                access_token_encrypted: await encrypt(t.access_token),
+                refresh_token_encrypted: t.refresh_token ? await encrypt(t.refresh_token) : vu.refresh_token_encrypted,
+                token_expires_at: t.expires_in ? new Date(Date.now() + t.expires_in * 1000).toISOString() : null,
+              }).eq("id", vu.id);
+            } else {
+              const body = await r.text();
+              errorMessage = `Refresh token invalide (${r.status}): ${body.slice(0, 120)}`;
+            }
+          }
+        }
+
+        if (!accessToken) {
+          itemStatus = "failed";
+          errorMessage = errorMessage || "Token OAuth indisponible (vérification expirée)";
+        } else {
+          const roleIds = job.role_id ? [job.role_id as string] : [];
+          const addRes = await addMemberToGuild(config.botToken, job.guild_id as string, vu.discord_id as string, accessToken, roleIds);
+          if (addRes.status === 201) {
+            itemStatus = "success";
+          } else if (addRes.status === 204) {
+            itemStatus = "already_in";
+            if (job.role_id) {
+              const rr = await tryAssignRole(config.botToken, job.guild_id as string, vu.discord_id as string, job.role_id as string);
+              if (!rr.ok && rr.status !== 204) errorMessage = `Rôle: ${rr.body?.message || rr.status}`;
+            }
+          } else {
+            itemStatus = "failed";
+            errorMessage = addRes.body?.message || `HTTP ${addRes.status}`;
+            if (addRes.status === 429) {
+              await supabase.from("discord_pull_jobs").update({
+                status: "paused",
+                error: `Rate-limit Discord (429) — pause automatique. Augmentez le délai.`,
+                last_progress_at: new Date().toISOString(),
+              }).eq("id", job_id);
+            }
+          }
+        }
+      }
+
+      await supabase.from("discord_pull_job_items").update({
+        status: itemStatus,
+        error_message: errorMessage,
+        processed_at: new Date().toISOString(),
+      }).eq("id", nextItem.id);
+
+      const patch: Record<string, any> = {
+        processed: (job.processed as number) + 1,
+        last_progress_at: new Date().toISOString(),
+      };
+      if (itemStatus === "success") patch.success_count = (job.success_count as number) + 1;
+      else if (itemStatus === "already_in") patch.already_in_count = (job.already_in_count as number) + 1;
+      else if (itemStatus === "failed") patch.fail_count = (job.fail_count as number) + 1;
+      else if (itemStatus === "skipped") patch.skipped_count = (job.skipped_count as number) + 1;
+
+      if (patch.processed >= (job.total as number)) {
+        patch.status = "done";
+        patch.finished_at = new Date().toISOString();
+      }
+      await supabase.from("discord_pull_jobs").update(patch).eq("id", job_id);
+
+      const { data: refreshed } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+      return json({
+        job: refreshed,
+        item: { ...nextItem, status: itemStatus, error_message: errorMessage },
+        done: refreshed?.status !== "running",
+      });
+    }
+
+    if (action === "pull_get_job") {
+      const { job_id, limit } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      const { data: job } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+      if (!job) return json({ error: "Job introuvable" }, 404);
+      const pageLimit = Math.min(Math.max(Number(limit) || 500, 10), 2000);
+      const { data: items } = await supabase
+        .from("discord_pull_job_items")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, status, error_message, processed_at, position")
+        .eq("job_id", job_id)
+        .order("position", { ascending: true })
+        .limit(pageLimit);
+      return json({ job, items: items || [] });
+    }
+
+    if (action === "pull_list_jobs") {
+      const { guild_id } = payload;
+      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      const { data: jobs } = await supabase
+        .from("discord_pull_jobs")
+        .select("*")
+        .eq("guild_id", guild_id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      return json({ jobs: jobs || [] });
+    }
+
+    if (action === "pull_cancel_job") {
+      const { job_id } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      await supabase.from("discord_pull_jobs").update({
+        status: "cancelled",
+        finished_at: new Date().toISOString(),
+      }).eq("id", job_id);
+      await supabase.from("discord_pull_job_items").update({
+        status: "skipped",
+        error_message: "Job annulé",
+        processed_at: new Date().toISOString(),
+      }).eq("job_id", job_id).eq("status", "pending");
+      return json({ success: true });
+    }
+
+    if (action === "pull_resume_job") {
+      const { job_id } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      await supabase.from("discord_pull_jobs").update({
+        status: "running",
+        error: null,
+        last_progress_at: new Date().toISOString(),
+      }).eq("id", job_id);
+      return json({ success: true });
+    }
+
+    if (action === "pull_delete_job") {
+      const { job_id } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      await supabase.from("discord_pull_jobs").delete().eq("id", job_id);
+      return json({ success: true });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
