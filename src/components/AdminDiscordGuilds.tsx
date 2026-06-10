@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, RefreshCw, Users, Calendar, Crown, Copy } from "lucide-react";
+import { ArrowLeft, Server, RefreshCw, Users, Calendar, Crown, Copy, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminDiscordGuildDetail from "@/components/AdminDiscordGuildDetail";
+import { scrollToPageTop } from "@/lib/scroll";
 
 interface AdminDiscordGuildsProps { onBack: () => void; }
 
@@ -20,6 +22,7 @@ interface Guild {
 const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<Guild | null>(null);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   const load = async () => {
