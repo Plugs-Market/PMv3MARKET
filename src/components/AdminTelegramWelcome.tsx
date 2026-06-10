@@ -13,7 +13,7 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp" | "review";
+  type: "link" | "miniapp";
   row: number;
 }
 
@@ -179,7 +179,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : b.type === "review" ? "review" : "link",
+        type: b.type === "miniapp" ? "miniapp" : "link",
         row: typeof b.row === "number" ? b.row : i,
       })),
       captcha_enabled: welcome.captcha_enabled || false,
@@ -247,7 +247,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const handleSave = async () => {
     setSaving(true);
     try {
-      const filteredButtons = config.buttons.filter((b) => b.text.trim() && (b.type === "review" || b.url.trim()));
+      const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
 
       if (imageFile || subImageFile) {
         const formData = new FormData();
@@ -661,22 +661,15 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
-                        <SelectItem value="review"><span className="flex items-center gap-1"><Star size={12} /> Avis</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  {btn.type === "review" ? (
-                    <p className="text-[10px] text-muted-foreground italic px-1">
-                      Ce bouton lance la conversation de dépôt d'avis directement dans le bot (choix produit → note → commentaire). Aucune URL nécessaire.
-                    </p>
-                  ) : (
-                    <Input
-                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                      value={btn.url}
-                      onChange={(e) => updateButton(index, "url", e.target.value)}
-                      className="text-xs"
-                    />
-                  )}
+                  <Input
+                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                    value={btn.url}
+                    onChange={(e) => updateButton(index, "url", e.target.value)}
+                    className="text-xs"
+                  />
                 </div>
               );
             })}
@@ -720,7 +713,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
                           <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "review" ? <Star size={12} /> : <ExternalLink size={12} />}
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
                         ))}
