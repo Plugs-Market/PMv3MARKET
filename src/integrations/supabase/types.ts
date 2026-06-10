@@ -663,6 +663,140 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_pull_job_items: {
+        Row: {
+          avatar: string | null
+          discord_global_name: string | null
+          discord_id: string
+          discord_username: string | null
+          error_message: string | null
+          id: string
+          job_id: string
+          position: number
+          processed_at: string | null
+          status: string
+          verified_user_id: string | null
+        }
+        Insert: {
+          avatar?: string | null
+          discord_global_name?: string | null
+          discord_id: string
+          discord_username?: string | null
+          error_message?: string | null
+          id?: string
+          job_id: string
+          position?: number
+          processed_at?: string | null
+          status?: string
+          verified_user_id?: string | null
+        }
+        Update: {
+          avatar?: string | null
+          discord_global_name?: string | null
+          discord_id?: string
+          discord_username?: string | null
+          error_message?: string | null
+          id?: string
+          job_id?: string
+          position?: number
+          processed_at?: string | null
+          status?: string
+          verified_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_pull_job_items_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "discord_pull_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "discord_pull_job_items_verified_user_id_fkey"
+            columns: ["verified_user_id"]
+            isOneToOne: false
+            referencedRelation: "discord_verified_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_pull_jobs: {
+        Row: {
+          already_in_count: number
+          created_at: string
+          created_by: string | null
+          delay_ms: number
+          error: string | null
+          fail_count: number
+          finished_at: string | null
+          guild_id: string
+          guild_name: string | null
+          id: string
+          last_progress_at: string | null
+          mode: string
+          processed: number
+          role_id: string | null
+          role_name: string | null
+          skipped_count: number
+          started_at: string | null
+          status: string
+          success_count: number
+          total: number
+        }
+        Insert: {
+          already_in_count?: number
+          created_at?: string
+          created_by?: string | null
+          delay_ms?: number
+          error?: string | null
+          fail_count?: number
+          finished_at?: string | null
+          guild_id: string
+          guild_name?: string | null
+          id?: string
+          last_progress_at?: string | null
+          mode?: string
+          processed?: number
+          role_id?: string | null
+          role_name?: string | null
+          skipped_count?: number
+          started_at?: string | null
+          status?: string
+          success_count?: number
+          total?: number
+        }
+        Update: {
+          already_in_count?: number
+          created_at?: string
+          created_by?: string | null
+          delay_ms?: number
+          error?: string | null
+          fail_count?: number
+          finished_at?: string | null
+          guild_id?: string
+          guild_name?: string | null
+          id?: string
+          last_progress_at?: string | null
+          mode?: string
+          processed?: number
+          role_id?: string | null
+          role_name?: string | null
+          skipped_count?: number
+          started_at?: string | null
+          status?: string
+          success_count?: number
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_pull_jobs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       discord_verification_links: {
         Row: {
           created_at: string
