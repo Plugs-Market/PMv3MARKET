@@ -138,6 +138,63 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   useEffect(() => { loadRolesFor(newLink.guild_id, setRolesForCreate); }, [newLink.guild_id, sessionToken]);
   useEffect(() => { loadRolesFor(rejoinGuild, setRejoinRoles); }, [rejoinGuild, sessionToken]);
 
+  useEffect(() => {
+    (async () => {
+      if (!publishGuild) { setPublishChannels([]); return; }
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_channels", session_token: sessionToken, guild_id: publishGuild },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setPublishChannels(data?.channels || []);
+    })();
+  }, [publishGuild, sessionToken]);
+
+  const openPublish = (l: Link) => {
+    setPublishLink(l);
+    setPublishGuild(l.guild_id);
+    setPublishChannel("");
+    setPublishEmbed({
+      title: "✅ Vérification Membre",
+      description: `Cliquez sur le bouton ci-dessous pour lier votre compte Discord à **${l.guild_name || "ce serveur"}**${l.role_name ? ` et obtenir le rôle **${l.role_name}**` : ""}.`,
+      color: "#5865F2",
+      button_label: "Se vérifier",
+      ...(l.embed_config || {}),
+    });
+  };
+
+  const saveEmbed = async () => {
+    if (!publishLink) return;
+    setPublishSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Personnalisation sauvegardée");
+      loadLinks();
+    } finally { setPublishSaving(false); }
+  };
+
+  const sendEmbed = async () => {
+    if (!publishLink || !publishChannel) { toast.error("Choisissez un salon"); return; }
+    setPublishSending(true);
+    try {
+      await supabase.functions.invoke("discord-verify", {
+        body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
+      });
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "post_embed", session_token: sessionToken,
+          id: publishLink.id, channel_id: publishChannel,
+          content: publishEmbed.content || null,
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Échec"); return; }
+      toast.success("Embed publié sur Discord");
+      setPublishLink(null);
+    } finally { setPublishSending(false); }
+  };
+
   const handleCreate = async () => {
     if (!newLink.guild_id) { toast.error("Choisissez un serveur"); return; }
     const role = rolesForCreate.find((r) => r.id === newLink.role_id);
