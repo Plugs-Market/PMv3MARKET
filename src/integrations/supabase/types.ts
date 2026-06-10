@@ -624,6 +624,104 @@ export type Database = {
           },
         ]
       }
+      discord_announcement_runs: {
+        Row: {
+          announcement_id: string | null
+          channel_id: string | null
+          error: string | null
+          guild_id: string | null
+          id: string
+          message_id: string | null
+          sent_at: string
+          status: string
+        }
+        Insert: {
+          announcement_id?: string | null
+          channel_id?: string | null
+          error?: string | null
+          guild_id?: string | null
+          id?: string
+          message_id?: string | null
+          sent_at?: string
+          status: string
+        }
+        Update: {
+          announcement_id?: string | null
+          channel_id?: string | null
+          error?: string | null
+          guild_id?: string | null
+          id?: string
+          message_id?: string | null
+          sent_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_announcement_runs_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "discord_announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_announcements: {
+        Row: {
+          channel_id: string | null
+          components: Json
+          content: string | null
+          created_at: string
+          embeds: Json
+          guild_id: string | null
+          id: string
+          last_error: string | null
+          last_message_id: string | null
+          last_sent_at: string | null
+          name: string
+          schedule_enabled: boolean
+          schedule_interval_minutes: number
+          schedule_next_run_at: string | null
+          schedule_paused: boolean
+          updated_at: string
+        }
+        Insert: {
+          channel_id?: string | null
+          components?: Json
+          content?: string | null
+          created_at?: string
+          embeds?: Json
+          guild_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_message_id?: string | null
+          last_sent_at?: string | null
+          name?: string
+          schedule_enabled?: boolean
+          schedule_interval_minutes?: number
+          schedule_next_run_at?: string | null
+          schedule_paused?: boolean
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string | null
+          components?: Json
+          content?: string | null
+          created_at?: string
+          embeds?: Json
+          guild_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_message_id?: string | null
+          last_sent_at?: string | null
+          name?: string
+          schedule_enabled?: boolean
+          schedule_interval_minutes?: number
+          schedule_next_run_at?: string | null
+          schedule_paused?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       discord_config: {
         Row: {
           application_id: string | null
