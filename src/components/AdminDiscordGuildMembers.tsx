@@ -39,6 +39,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inflightRef = useRef(false);
   const searchSeqRef = useRef(0);
+  const [rolesMap, setRolesMap] = useState<Map<string, { name: string; color: number; position: number }>>(new Map());
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
