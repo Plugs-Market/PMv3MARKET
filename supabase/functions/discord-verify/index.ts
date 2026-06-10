@@ -978,8 +978,12 @@ Deno.serve(async (req) => {
       for (let i = 0; i < items.length; i += 500) {
         await supabase.from("discord_pull_job_items").insert(items.slice(i, i + 500));
       }
+      // Démarre le runner serveur en tâche de fond
+      // @ts-ignore — Deno Edge Runtime
+      (globalThis as any).EdgeRuntime?.waitUntil(runPullJobBackground(supabase, job.id));
       return json({ job });
     }
+
 
     if (action === "pull_run_next") {
       const { job_id } = payload;
@@ -1167,8 +1171,25 @@ Deno.serve(async (req) => {
         error: null,
         last_progress_at: new Date().toISOString(),
       }).eq("id", job_id);
+      // @ts-ignore — Deno Edge Runtime
+      (globalThis as any).EdgeRuntime?.waitUntil(runPullJobBackground(supabase, job_id));
       return json({ success: true });
     }
+
+    if (action === "pull_start_runner") {
+      const { job_id } = payload;
+      if (!job_id) return json({ error: "job_id requis" }, 400);
+      const { data: job } = await supabase.from("discord_pull_jobs").select("status, last_progress_at").eq("id", job_id).maybeSingle();
+      if (!job) return json({ error: "Job introuvable" }, 404);
+      if (job.status !== "running") return json({ already_done: true });
+      // Si un runner est déjà actif (battement < 15s), no-op
+      const last = job.last_progress_at ? new Date(job.last_progress_at as string).getTime() : 0;
+      if (Date.now() - last < 15000) return json({ already_running: true });
+      // @ts-ignore — Deno Edge Runtime
+      (globalThis as any).EdgeRuntime?.waitUntil(runPullJobBackground(supabase, job_id));
+      return json({ started: true });
+    }
+
 
     if (action === "pull_delete_job") {
       const { job_id } = payload;
