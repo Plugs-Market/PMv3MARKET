@@ -15,6 +15,13 @@ interface Props { onBack: () => void; }
 
 type Guild = { id: string; name: string; icon: string | null };
 type Role = { id: string; name: string; color: number; position: number; managed: boolean };
+type EmbedConfig = {
+  title?: string; description?: string; color?: string;
+  thumbnail_url?: string; image_url?: string;
+  footer_text?: string; author_name?: string; author_icon_url?: string;
+  button_label?: string; button_emoji?: string;
+  content?: string;
+};
 type Link = {
   id: string; token: string; label: string | null;
   guild_id: string; guild_name: string | null;
@@ -22,7 +29,9 @@ type Link = {
   max_uses: number | null; uses_count: number;
   expires_at: string | null; is_active: boolean;
   created_at: string; last_used_at: string | null;
+  embed_config?: EmbedConfig | null;
 };
+type Channel = { id: string; name: string; parent_id: string | null };
 type VerifiedUser = {
   id: string; discord_id: string; discord_username: string | null;
   discord_global_name: string | null; avatar: string | null;
