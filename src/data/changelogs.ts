@@ -31,6 +31,19 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.1",
+    date: "2026-06-10",
+    title: "Fermeture automatique de la Mini App après invitation",
+    scope: "safe-remix",
+    changes: [
+      "La Mini App se ferme automatiquement (tg.close) après que l'utilisateur a ouvert le lien d'invitation, que ce soit via le bouton manuel ou l'ouverture auto iOS/Desktop.",
+    ],
+    files: {
+      modified: ["src/pages/TgInvitePage.tsx"],
+    },
+  },
+
+  {
     version: "2.91.0",
     date: "2026-06-10",
     title: "Invitations Telegram via Mini App dédiée (5 min, usage unique)",
