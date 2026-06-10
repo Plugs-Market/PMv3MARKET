@@ -147,9 +147,14 @@ const TgInvitePage = () => {
   const openInvite = (link: string) => {
     const tg = window.Telegram?.WebApp;
     try {
-      if (tg?.openTelegramLink) { tg.openTelegramLink(link); return; }
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(link);
+        try { tg?.close?.(); } catch {}
+        return;
+      }
     } catch {}
     window.location.href = link;
+    try { window.Telegram?.WebApp?.close?.(); } catch {}
   };
 
   const okInvites = invites?.filter((i) => i.ok && i.url) ?? [];
