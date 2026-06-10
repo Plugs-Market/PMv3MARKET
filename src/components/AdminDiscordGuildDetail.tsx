@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
+import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
@@ -33,7 +34,7 @@ interface GuildDetail {
 }
 
 const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
-  const [view, setView] = useState<"home" | "members">("home");
+  const [view, setView] = useState<"home" | "members" | "pullin">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
@@ -75,6 +76,17 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
       />
     );
   }
+
+  if (view === "pullin") {
+    return (
+      <AdminDiscordPullIn
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -161,6 +173,25 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
                 <p className="font-semibold">Liste des utilisateurs</p>
                 <p className="text-xs text-muted-foreground">
                   Voir tous les membres présents sur ce serveur
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
+
+        <button
+          onClick={() => { setView("pullin"); scrollToPageTop(); }}
+          className="w-full text-left"
+        >
+          <Card className="bg-card card-neon-border hover:border-primary transition">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
+                <UserPlus className="text-accent" size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold">Pull In utilisateurs</p>
+                <p className="text-xs text-muted-foreground">
+                  Réinjecter en masse les utilisateurs vérifiés sur ce serveur
                 </p>
               </div>
             </CardContent>
