@@ -1,0 +1,279 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const DISCORD_API = "https://discord.com/api/v10";
+
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!session || new Date(session.expires_at as string) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encrypt(text: string): Promise<string> {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(text);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  const combined = new Uint8Array(iv.length + ct.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(ct), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decrypt(payload: string): Promise<string> {
+  const key = await getKey();
+  const bin = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+  const iv = bin.slice(0, 12);
+  const ct = bin.slice(12);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+async function discordFetch(path: string, token: string, init?: RequestInit) {
+  const res = await fetch(`${DISCORD_API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bot ${token}`,
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let body: any = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const { action, session_token, bot_token } = await req.json();
+
+    const user = await validateAdmin(supabase, session_token || null);
+    if (!user) {
+      return new Response(JSON.stringify({ error: "Non autorisé" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "get_config") {
+      const { data: cfg } = await supabase
+        .from("discord_config")
+        .select("application_id, bot_username, bot_name, bot_avatar, is_connected, bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      const config = cfg ? {
+        application_id: cfg.application_id,
+        bot_username: cfg.bot_username,
+        bot_name: cfg.bot_name,
+        bot_avatar: cfg.bot_avatar,
+        is_connected: cfg.is_connected,
+        bot_token_masked: cfg.bot_token_encrypted ? "••••••••••••••••••••" : "",
+      } : null;
+      return new Response(JSON.stringify({ config }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "save_token") {
+      const token = String(bot_token || "").trim();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Token requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const me = await discordFetch("/users/@me", token);
+      if (!me.ok) {
+        return new Response(JSON.stringify({ error: "Token Discord invalide" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const encrypted = await encrypt(token);
+      const botInfo = me.body;
+      await supabase.from("discord_config").upsert({
+        id: 1,
+        bot_token_encrypted: encrypted,
+        application_id: botInfo?.id ?? null,
+        bot_username: botInfo?.username ?? null,
+        bot_name: botInfo?.global_name ?? botInfo?.username ?? null,
+        bot_avatar: botInfo?.avatar
+          ? `https://cdn.discordapp.com/avatars/${botInfo.id}/${botInfo.avatar}.png`
+          : null,
+        is_connected: true,
+        updated_at: new Date().toISOString(),
+      });
+      return new Response(JSON.stringify({
+        bot_info: {
+          id: botInfo?.id,
+          username: botInfo?.username,
+          global_name: botInfo?.global_name,
+        },
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "disconnect") {
+      await supabase.from("discord_config").update({
+        bot_token_encrypted: null,
+        is_connected: false,
+        bot_username: null,
+        bot_name: null,
+        bot_avatar: null,
+        application_id: null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", 1);
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Helper for actions needing the token
+    const loadToken = async (): Promise<string | null> => {
+      const { data } = await supabase
+        .from("discord_config")
+        .select("bot_token_encrypted")
+        .eq("id", 1).maybeSingle();
+      if (!data?.bot_token_encrypted) return null;
+      try { return await decrypt(data.bot_token_encrypted); } catch { return null; }
+    };
+
+    if (action === "test_bot") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const r = await discordFetch("/users/@me", token);
+      if (!r.ok) {
+        return new Response(JSON.stringify({ error: "Le bot ne répond pas" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true, bot_info: r.body }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "list_guilds") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Pagination /users/@me/guilds
+      const guilds: any[] = [];
+      let after: string | null = null;
+      for (let i = 0; i < 20; i++) {
+        const qs = new URLSearchParams({ limit: "200", with_counts: "true" });
+        if (after) qs.set("after", after);
+        const r = await discordFetch(`/users/@me/guilds?${qs.toString()}`, token);
+        if (!r.ok) {
+          return new Response(JSON.stringify({ error: "Erreur Discord: " + (r.body?.message || r.status) }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const batch: any[] = Array.isArray(r.body) ? r.body : [];
+        guilds.push(...batch);
+        if (batch.length < 200) break;
+        after = batch[batch.length - 1].id;
+      }
+
+      // Enrichir avec owner info + joined_at via /guilds/{id}/members/@me (joined_at)
+      // (parallèle, max 8 simultanés pour éviter rate-limit)
+      const enriched: any[] = [];
+      const queue = [...guilds];
+      const workers = Array.from({ length: Math.min(8, queue.length) }, async () => {
+        while (queue.length) {
+          const g = queue.shift();
+          if (!g) break;
+          const out: any = {
+            id: g.id,
+            name: g.name,
+            icon: g.icon
+              ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png`
+              : null,
+            approximate_member_count: g.approximate_member_count ?? null,
+            approximate_presence_count: g.approximate_presence_count ?? null,
+            owner_is_bot: g.owner === true,
+            permissions: g.permissions ?? null,
+            joined_at: null,
+            owner_id: null,
+            owner_username: null,
+          };
+          // joined_at via member self
+          const m = await discordFetch(`/users/@me/guilds/${g.id}/member`, token);
+          if (m.ok && m.body?.joined_at) out.joined_at = m.body.joined_at;
+          // owner via /guilds/{id}
+          const gd = await discordFetch(`/guilds/${g.id}?with_counts=true`, token);
+          if (gd.ok) {
+            out.owner_id = gd.body?.owner_id ?? null;
+            if (out.approximate_member_count == null) {
+              out.approximate_member_count = gd.body?.approximate_member_count ?? null;
+            }
+            if (out.owner_id) {
+              const ow = await discordFetch(`/users/${out.owner_id}`, token);
+              if (ow.ok) {
+                out.owner_username = ow.body?.global_name || ow.body?.username || null;
+              }
+            }
+          }
+          enriched.push(out);
+        }
+      });
+      await Promise.all(workers);
+
+      // Sort by name
+      enriched.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      return new Response(JSON.stringify({ guilds: enriched }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ error: "Action inconnue" }), {
+      status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
