@@ -55,6 +55,7 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
       <AdminDiscordGuildMembers
         guildId={guildId}
         guildName={guild?.name || guildName}
+        totalMembers={guild?.approximate_member_count ?? null}
         onBack={() => { setView("home"); scrollToPageTop(); }}
       />
     );

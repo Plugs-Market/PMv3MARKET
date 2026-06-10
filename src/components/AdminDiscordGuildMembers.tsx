@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, RefreshCw, Copy, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Users, RefreshCw, Copy, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-interface Props { guildId: string; guildName: string; onBack: () => void; }
+interface Props {
+  guildId: string;
+  guildName: string;
+  totalMembers?: number | null;
+  onBack: () => void;
+}
 
 interface Member {
   id: string;
@@ -18,24 +23,100 @@ interface Member {
   joined_at: string | null;
 }
 
-const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
+const PAGE_SIZE = 100;
+
+const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: Props) => {
   const [members, setMembers] = useState<Member[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [total, setTotal] = useState<number | null>(totalMembers ?? null);
   const [q, setQ] = useState("");
   const sessionToken = localStorage.getItem("plugs_market_token");
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const inflightRef = useRef(false);
 
-  const load = async () => {
+  const fetchPage = useCallback(async (after: string | null) => {
+    const { data, error } = await supabase.functions.invoke("admin-discord", {
+      body: {
+        action: "list_members_page",
+        session_token: sessionToken,
+        guild_id: guildId,
+        after,
+        limit: PAGE_SIZE,
+      },
+    });
+    if (error || data?.error) throw new Error(data?.error || "Erreur de chargement");
+    return data as { members: Member[]; next_cursor: string | null; has_more: boolean };
+  }, [guildId, sessionToken]);
+
+  const refreshTotal = useCallback(async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "get_guild", session_token: sessionToken, guild_id: guildId },
+      });
+      if (data?.guild?.approximate_member_count != null) setTotal(data.guild.approximate_member_count);
+    } catch { /* noop */ }
+  }, [guildId, sessionToken]);
+
+  const reload = useCallback(async () => {
+    if (inflightRef.current) return;
+    inflightRef.current = true;
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
-        body: { action: "list_members", session_token: sessionToken, guild_id: guildId },
-      });
-      if (error || data?.error) { toast.error(data?.error || "Erreur de chargement"); return; }
-      setMembers(data.members || []);
-    } finally { setLoading(false); }
-  };
+      const res = await fetchPage(null);
+      setMembers(res.members);
+      setCursor(res.next_cursor);
+      setHasMore(res.has_more);
+      if (total == null) refreshTotal();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+      inflightRef.current = false;
+    }
+  }, [fetchPage, refreshTotal, total]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
+  const loadMore = useCallback(async () => {
+    if (inflightRef.current || !hasMore || !cursor) return;
+    inflightRef.current = true;
+    setLoadingMore(true);
+    try {
+      const res = await fetchPage(cursor);
+      setMembers((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        return [...prev, ...res.members.filter((m) => !seen.has(m.id))];
+      });
+      setCursor(res.next_cursor);
+      setHasMore(res.has_more);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoadingMore(false);
+      inflightRef.current = false;
+    }
+  }, [cursor, fetchPage, hasMore]);
+
+  useEffect(() => {
+    setMembers([]);
+    setCursor(null);
+    setHasMore(true);
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
+
+  // Infinite scroll
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) loadMore(); },
+      { rootMargin: "400px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -54,6 +135,8 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
     catch { return "—"; }
   };
 
+  const displayedTotal = total ?? members.length;
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-4">
@@ -62,7 +145,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
         </Button>
         <Users className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">Membres</h2>
-        <Button variant="ghost" size="icon" onClick={load} disabled={loading}>
+        <Button variant="ghost" size="icon" onClick={reload} disabled={loading}>
           <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
@@ -80,7 +163,11 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
       </div>
 
       <p className="text-sm text-muted-foreground mb-3">
-        {loading ? "Chargement..." : `${filtered.length} membre${filtered.length > 1 ? "s" : ""}`}
+        {loading
+          ? "Chargement..."
+          : q.trim()
+            ? `${filtered.length} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`
+            : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`}
       </p>
 
       {!loading && members.length === 0 && (
@@ -98,7 +185,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
             <Card key={m.id} className="bg-card card-neon-border">
               <CardContent className="p-3 flex items-center gap-3">
                 {m.avatar ? (
-                  <img src={m.avatar} alt="" className="w-10 h-10 rounded-full shrink-0" />
+                  <img src={m.avatar} alt="" loading="lazy" className="w-10 h-10 rounded-full shrink-0" />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-primary/20 shrink-0" />
                 )}
@@ -126,6 +213,23 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, onBack }: Props) => {
           );
         })}
       </div>
+
+      {/* Infinite scroll sentinel — only meaningful when not searching */}
+      {!q.trim() && hasMore && !loading && (
+        <div ref={sentinelRef} className="py-6 flex justify-center">
+          {loadingMore ? (
+            <Loader2 size={18} className="animate-spin text-primary" />
+          ) : (
+            <span className="text-xs text-muted-foreground">Faites défiler pour charger plus…</span>
+          )}
+        </div>
+      )}
+
+      {!hasMore && members.length > 0 && !q.trim() && (
+        <p className="text-center text-xs text-muted-foreground py-6">
+          Tous les membres ont été chargés
+        </p>
+      )}
     </div>
   );
 };

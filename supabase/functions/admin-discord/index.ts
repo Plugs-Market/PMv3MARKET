@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, session_token, bot_token, guild_id, after: afterCursor } = await req.json();
+    const { action, session_token, bot_token, guild_id, after: afterCursor, limit: pageLimitArg } = await req.json();
 
     const user = await validateAdmin(supabase, session_token || null);
     if (!user) {
@@ -321,7 +321,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (action === "list_members") {
+    if (action === "list_members" || action === "list_members_page") {
       const token = await loadToken();
       if (!token) {
         return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
@@ -333,11 +333,17 @@ Deno.serve(async (req) => {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      const paginated = action === "list_members_page";
+      const pageLimit = paginated ? Math.min(Math.max(Number(pageLimitArg) || 100, 1), 1000) : 0;
       // Requires GUILD_MEMBERS privileged intent enabled on the bot
       const all: any[] = [];
       let cursor: string | null = afterCursor || null;
-      for (let i = 0; i < 25; i++) {
-        const qs = new URLSearchParams({ limit: "1000" });
+      const maxLoops = paginated ? 1 : 25;
+      const fetchLimit = paginated ? String(pageLimit) : "1000";
+      let lastBatchSize = 0;
+      let lastCursor: string | null = null;
+      for (let i = 0; i < maxLoops; i++) {
+        const qs = new URLSearchParams({ limit: fetchLimit });
         if (cursor) qs.set("after", cursor);
         const r = await discordFetch(`/guilds/${guild_id}/members?${qs.toString()}`, token);
         if (!r.ok) {
@@ -351,8 +357,10 @@ Deno.serve(async (req) => {
         }
         const batch: any[] = Array.isArray(r.body) ? r.body : [];
         all.push(...batch);
-        if (batch.length < 1000) break;
-        cursor = batch[batch.length - 1]?.user?.id || null;
+        lastBatchSize = batch.length;
+        lastCursor = batch.length ? (batch[batch.length - 1]?.user?.id || null) : null;
+        if (batch.length < Number(fetchLimit)) { cursor = null; break; }
+        cursor = lastCursor;
         if (!cursor) break;
       }
       const members = all.map((m: any) => ({
@@ -367,8 +375,16 @@ Deno.serve(async (req) => {
         joined_at: m.joined_at || null,
         roles: Array.isArray(m.roles) ? m.roles : [],
       }));
-      members.sort((a, b) => (a.global_name || a.username || "").localeCompare(b.global_name || b.username || ""));
-      return new Response(JSON.stringify({ members, count: members.length }), {
+      if (!paginated) {
+        members.sort((a, b) => (a.global_name || a.username || "").localeCompare(b.global_name || b.username || ""));
+      }
+      const hasMore = paginated ? (lastBatchSize >= Number(fetchLimit) && !!lastCursor) : false;
+      return new Response(JSON.stringify({
+        members,
+        count: members.length,
+        next_cursor: paginated ? lastCursor : null,
+        has_more: hasMore,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
