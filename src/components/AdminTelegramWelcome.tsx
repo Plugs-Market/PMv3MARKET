@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3, Star } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,14 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp";
+  type: "link" | "miniapp" | "invite";
   row: number;
+  /** Pour le type "invite": liste des chat_id (canal/groupe) pour lesquels une invitation éphémère unique sera générée. */
+  invite_chat_ids?: number[];
 }
 
 interface SubscriptionTarget {
@@ -179,8 +182,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : "link",
+        type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
         row: typeof b.row === "number" ? b.row : i,
+        invite_chat_ids: Array.isArray(b.invite_chat_ids)
+          ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
+          : [],
       })),
       captcha_enabled: welcome.captcha_enabled || false,
       captcha_message: welcome.captcha_message || "Veuillez entrer le code affiché dans l'image : {captcha}",
@@ -247,7 +253,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const handleSave = async () => {
     setSaving(true);
     try {
-      const filteredButtons = config.buttons.filter((b) => b.text.trim() && b.url.trim());
+      const filteredButtons = config.buttons.filter((b) => {
+        if (!b.text.trim()) return false;
+        if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        return !!b.url.trim();
+      });
 
       if (imageFile || subImageFile) {
         const formData = new FormData();
@@ -444,15 +454,29 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const nextRow = prev.buttons.length === 0 ? 0 : Math.max(...prev.buttons.map((b) => b.row)) + 1;
       return {
         ...prev,
-        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow }],
+        buttons: [...prev.buttons, { text: "", url: "", type: "link", row: nextRow, invite_chat_ids: [] }],
       };
     });
   };
 
-  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number) => {
+  const updateButton = (index: number, field: keyof WelcomeButton, value: string | number | number[]) => {
     setConfig((prev) => ({
       ...prev,
       buttons: prev.buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)),
+    }));
+  };
+
+  const toggleInviteChat = (index: number, chatId: number) => {
+    setConfig((prev) => ({
+      ...prev,
+      buttons: prev.buttons.map((b, i) => {
+        if (i !== index) return b;
+        const current = Array.isArray(b.invite_chat_ids) ? b.invite_chat_ids : [];
+        const next = current.includes(chatId)
+          ? current.filter((x) => x !== chatId)
+          : [...current, chatId];
+        return { ...b, invite_chat_ids: next };
+      }),
     }));
   };
 
@@ -657,19 +681,64 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="grid grid-cols-[1fr_auto] gap-2">
                     <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
                     <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                      <SelectTrigger className="w-[130px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-[140px] text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                        <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <Input
-                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                    value={btn.url}
-                    onChange={(e) => updateButton(index, "url", e.target.value)}
-                    className="text-xs"
-                  />
+                  {btn.type === "invite" ? (
+                    <div className="space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] text-muted-foreground leading-snug">
+                          🎟️ À chaque clic, le bot crée une <b>invitation éphémère et unique</b> (usage unique, 24h) pour chaque canal/groupe sélectionné. Le bot doit être <b>administrateur</b> avec le droit d'inviter.
+                        </p>
+                        {loadingGroups && <RefreshCw size={12} className="animate-spin shrink-0 text-muted-foreground" />}
+                      </div>
+                      {adminGroups.length === 0 ? (
+                        <p className="text-[11px] text-muted-foreground italic">
+                          Aucun canal/groupe admin détecté. Ajoutez le bot principal en tant qu'administrateur d'un canal ou groupe.
+                        </p>
+                      ) : (
+                        <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+                          {adminGroups.map((g) => {
+                            const selected = (btn.invite_chat_ids || []).includes(g.chat_id);
+                            return (
+                              <label
+                                key={g.chat_id}
+                                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background/60 cursor-pointer"
+                              >
+                                <Checkbox
+                                  checked={selected}
+                                  onCheckedChange={() => toggleInviteChat(index, g.chat_id)}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-xs font-medium truncate">{g.title || `#${g.chat_id}`}</div>
+                                  <div className="text-[10px] text-muted-foreground truncate">
+                                    {g.chat_type}{g.username ? ` · @${g.username}` : ""} · {g.chat_id}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {(btn.invite_chat_ids?.length || 0) > 0 && (
+                        <p className="text-[10px] text-primary">
+                          {btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <Input
+                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                      value={btn.url}
+                      onChange={(e) => updateButton(index, "url", e.target.value)}
+                      className="text-xs"
+                    />
+                  )}
                 </div>
               );
             })}
@@ -713,7 +782,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
                           <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                            {btn.type === "miniapp" ? <AppWindow size={12} /> : <ExternalLink size={12} />}
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
                         ))}
