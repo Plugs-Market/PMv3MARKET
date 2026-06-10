@@ -31,6 +31,21 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.8",
+    date: "2026-06-10",
+    title: "Suppression de l'Assistant IA du panel admin",
+    scope: "safe-remix",
+    changes: [
+      "Retrait de l'outil Assistant IA du panel admin : widget supprime de la grille Outils, onglet aiassistant retire des tabs, composant AdminAIAssistant supprime.",
+      "Nettoyage des imports Sparkles et references inutilisees dans AdminTools, AdminPanel et AdminBottomNav.",
+    ],
+    files: {
+      deleted: ["src/components/AdminAIAssistant.tsx"],
+      modified: ["src/components/AdminTools.tsx", "src/components/AdminPanel.tsx", "src/components/AdminBottomNav.tsx", "src/data/changelogs.ts"],
+    },
+  },
+
+  {
     version: "2.91.7",
     date: "2026-06-10",
     title: "Invalidation auto du cache local sur nouvelle version",
