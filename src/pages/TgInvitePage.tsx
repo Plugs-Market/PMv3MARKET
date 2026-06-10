@@ -134,9 +134,12 @@ const TgInvitePage = () => {
 
         const link = okList[0].url!;
         if (tg?.openTelegramLink) {
-          try { tg.openTelegramLink(link); return; } catch { /* fallback */ }
+          try { tg.openTelegramLink(link); } catch { /* fallback */ }
+          try { tg?.close?.(); } catch {}
+          return;
         }
         window.location.replace(link);
+        try { tg?.close?.(); } catch {}
       } catch {
         if (!cancelled) setError("La préparation de l'invitation a expiré. Ferme puis rouvre le bouton Telegram.");
       }
@@ -147,9 +150,14 @@ const TgInvitePage = () => {
   const openInvite = (link: string) => {
     const tg = window.Telegram?.WebApp;
     try {
-      if (tg?.openTelegramLink) { tg.openTelegramLink(link); return; }
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(link);
+        try { tg?.close?.(); } catch {}
+        return;
+      }
     } catch {}
     window.location.href = link;
+    try { window.Telegram?.WebApp?.close?.(); } catch {}
   };
 
   const okInvites = invites?.filter((i) => i.ok && i.url) ?? [];
