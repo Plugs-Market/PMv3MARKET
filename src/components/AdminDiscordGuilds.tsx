@@ -91,11 +91,26 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
                   <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                     <Server size={20} className="text-primary" />
                   </div>
+      <div className="space-y-3">
+        {guilds.map((g) => (
+          <Card
+            key={g.id}
+            className="bg-card card-neon-border cursor-pointer hover:border-primary transition"
+            onClick={() => { setSelected(g); scrollToPageTop(); }}
+          >
+            <CardContent className="p-4">
+              <div className="flex items-start gap-3">
+                {g.icon ? (
+                  <img src={g.icon} alt={g.name} className="w-12 h-12 rounded-full shrink-0" />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                    <Server size={20} className="text-primary" />
+                  </div>
                 )}
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold truncate">{g.name}</h3>
                   <button
-                    onClick={() => { navigator.clipboard.writeText(g.id); toast.success("ID copié"); }}
+                    onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(g.id); toast.success("ID copié"); }}
                     className="text-xs text-muted-foreground font-mono inline-flex items-center gap-1 hover:text-primary"
                   >
                     {g.id} <Copy size={10} />
@@ -115,6 +130,7 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
                     </div>
                   </div>
                 </div>
+                <ChevronRight size={18} className="text-muted-foreground shrink-0 mt-1" />
               </div>
             </CardContent>
           </Card>
