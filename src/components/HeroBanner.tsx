@@ -104,6 +104,20 @@ const HeroBanner = () => {
   const currentVideo = withCacheVersion(currentVideoRaw, mediaVersion);
   const versionedBannerUrl = withCacheVersion(bannerUrl, mediaVersion);
 
+  // Precharge la prochaine video pour transitions instantanees
+  useEffect(() => {
+    if (videos.length < 2) return;
+    const nextRaw = videos[(videoIdx + 1) % videos.length];
+    const next = withCacheVersion(nextRaw, mediaVersion);
+    if (!next) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "video";
+    link.href = next;
+    document.head.appendChild(link);
+    return () => { try { document.head.removeChild(link); } catch { void 0; } };
+  }, [videoIdx, videos, mediaVersion]);
+
   useEffect(() => {
     setVideoReady(false);
     setVideoFailed(false);
