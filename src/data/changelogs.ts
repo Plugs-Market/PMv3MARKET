@@ -31,6 +31,20 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.91.2",
+    date: "2026-06-10",
+    title: "Fix flash des widgets admin au refresh — priorite localStorage",
+    scope: "safe-remix",
+    changes: [
+      "Le localStorage prend désormais la priorite sur la BDD pour l'ordre des widgets draggable (Dashboard & Outils admin).",
+      "Plus de saut visuel au refresh : l'ordre sauvegarde localement est applique instantanement, la BDD ne sert que de fallback (nouvel appareil / cache vide).",
+    ],
+    files: {
+      modified: ["src/components/DraggableWidgetGrid.tsx"],
+    },
+  },
+
+  {
     version: "2.91.1",
     date: "2026-06-10",
     title: "Fermeture automatique de la Mini App après invitation",
