@@ -47,7 +47,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.91.0",
     date: "2026-06-10",
     title: "Invitations Telegram via Mini App dédiée (5 min, usage unique)",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "🎟️ Le bouton « Invitations » du message d'accueil ouvre désormais une page Web App Telegram dédiée (/tg-invite) au lieu d'envoyer un message du bot.",
       "Les liens d'invitation sont créés à la demande, valides 5 minutes, usage unique, et personnels à l'utilisateur qui clique.",
