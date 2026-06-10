@@ -21,6 +21,7 @@ interface Member {
   avatar: string | null;
   is_bot: boolean;
   joined_at: string | null;
+  roles?: string[];
 }
 
 const PAGE_SIZE = 100;
