@@ -33,9 +33,12 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState<number | null>(totalMembers ?? null);
   const [q, setQ] = useState("");
+  const [searchResults, setSearchResults] = useState<Member[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inflightRef = useRef(false);
+  const searchSeqRef = useRef(0);
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
@@ -118,16 +121,57 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     return () => io.disconnect();
   }, [loadMore]);
 
+  // Debounced server-side search (covers members not yet loaded by the scroll)
+  useEffect(() => {
+    const s = q.trim();
+    if (!s) {
+      setSearchResults(null);
+      setSearching(false);
+      return;
+    }
+    const seq = ++searchSeqRef.current;
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("admin-discord", {
+          body: {
+            action: "search_members",
+            session_token: sessionToken,
+            guild_id: guildId,
+            query: s,
+          },
+        });
+        if (seq !== searchSeqRef.current) return;
+        if (error || data?.error) {
+          toast.error(data?.error || "Erreur de recherche");
+          setSearchResults([]);
+          return;
+        }
+        setSearchResults((data?.members as Member[]) || []);
+      } finally {
+        if (seq === searchSeqRef.current) setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, guildId, sessionToken]);
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return members;
-    return members.filter((m) =>
+    // Merge already-loaded matches with server search results, dedup by id
+    const local = members.filter((m) =>
       (m.global_name || "").toLowerCase().includes(s) ||
       (m.username || "").toLowerCase().includes(s) ||
       (m.nick || "").toLowerCase().includes(s) ||
       m.id.includes(s)
     );
-  }, [members, q]);
+    const map = new Map<string, Member>();
+    for (const m of local) map.set(m.id, m);
+    for (const m of (searchResults || [])) if (!map.has(m.id)) map.set(m.id, m);
+    return Array.from(map.values()).sort((a, b) =>
+      (a.global_name || a.username || "").localeCompare(b.global_name || b.username || "")
+    );
+  }, [members, q, searchResults]);
 
   const formatDate = (iso: string | null) => {
     if (!iso) return "—";
@@ -166,7 +210,9 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
         {loading
           ? "Chargement..."
           : q.trim()
-            ? `${filtered.length} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`
+            ? (searching
+                ? "Recherche…"
+                : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
             : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`}
       </p>
 
