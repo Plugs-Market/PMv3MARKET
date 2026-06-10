@@ -242,9 +242,11 @@ Deno.serve(async (req) => {
             owner_id: null,
             owner_username: null,
           };
-          // joined_at via member self
-          const m = await discordFetch(`/users/@me/guilds/${g.id}/member`, token);
-          if (m.ok && m.body?.joined_at) out.joined_at = m.body.joined_at;
+          // joined_at via bot member (bot tokens cannot use /users/@me/guilds/{id}/member)
+          if (botId) {
+            const m = await discordFetch(`/guilds/${g.id}/members/${botId}`, token);
+            if (m.ok && m.body?.joined_at) out.joined_at = m.body.joined_at;
+          }
           // owner via /guilds/{id}
           const gd = await discordFetch(`/guilds/${g.id}?with_counts=true`, token);
           if (gd.ok) {
