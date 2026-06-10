@@ -276,6 +276,35 @@ Deno.serve(async (req) => {
       ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
     });
 
+    // Send log embed if a log channel is configured
+    const ecLog = (link.embed_config as any) || {};
+    const logChannelId = ecLog.log_channel_id;
+    if (logChannelId) {
+      const nowIso = new Date().toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+      const logEmbed: any = {
+        title: success ? "✅ Nouvelle vérification membre" : "❌ Échec de vérification",
+        color: success ? 0x57F287 : 0xED4245,
+        fields: [
+          { name: "👤 Utilisateur Discord", value: `<@${me.id}> (${me.username})`, inline: false },
+          { name: "🆔 Discord ID", value: `\`${me.id}\``, inline: false },
+          { name: "📅 Date", value: nowIso, inline: false },
+        ],
+        thumbnail: { url: avatar },
+        footer: { text: `${link.guild_name || "Verification"} • ${link.label || "Lien"}` },
+        timestamp: new Date().toISOString(),
+      };
+      if (!success && errorMessage) {
+        logEmbed.fields.push({ name: "⚠️ Erreur", value: errorMessage.slice(0, 1000), inline: false });
+      }
+      if (link.role_name) {
+        logEmbed.fields.push({ name: "🎭 Rôle", value: link.role_name, inline: true });
+      }
+      await discordBot(`/channels/${logChannelId}/messages`, config.botToken, {
+        method: "POST",
+        body: JSON.stringify({ embeds: [logEmbed] }),
+      }).catch(() => {});
+    }
+
     if (success) {
       await supabase.from("discord_verification_links").update({
         uses_count: (link.uses_count as number) + 1,
