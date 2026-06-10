@@ -677,19 +677,64 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <div className="grid grid-cols-[1fr_auto] gap-2">
                     <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateButton(index, "text", e.target.value)} className="text-xs" />
                     <Select value={btn.type} onValueChange={(val) => updateButton(index, "type", val)}>
-                      <SelectTrigger className="w-[130px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-[140px] text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                        <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <Input
-                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                    value={btn.url}
-                    onChange={(e) => updateButton(index, "url", e.target.value)}
-                    className="text-xs"
-                  />
+                  {btn.type === "invite" ? (
+                    <div className="space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] text-muted-foreground leading-snug">
+                          🎟️ À chaque clic, le bot crée une <b>invitation éphémère et unique</b> (usage unique, 24h) pour chaque canal/groupe sélectionné. Le bot doit être <b>administrateur</b> avec le droit d'inviter.
+                        </p>
+                        {loadingGroups && <RefreshCw size={12} className="animate-spin shrink-0 text-muted-foreground" />}
+                      </div>
+                      {adminGroups.length === 0 ? (
+                        <p className="text-[11px] text-muted-foreground italic">
+                          Aucun canal/groupe admin détecté. Ajoutez le bot principal en tant qu'administrateur d'un canal ou groupe.
+                        </p>
+                      ) : (
+                        <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+                          {adminGroups.map((g) => {
+                            const selected = (btn.invite_chat_ids || []).includes(g.chat_id);
+                            return (
+                              <label
+                                key={g.chat_id}
+                                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background/60 cursor-pointer"
+                              >
+                                <Checkbox
+                                  checked={selected}
+                                  onCheckedChange={() => toggleInviteChat(index, g.chat_id)}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-xs font-medium truncate">{g.title || `#${g.chat_id}`}</div>
+                                  <div className="text-[10px] text-muted-foreground truncate">
+                                    {g.chat_type}{g.username ? ` · @${g.username}` : ""} · {g.chat_id}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {(btn.invite_chat_ids?.length || 0) > 0 && (
+                        <p className="text-[10px] text-primary">
+                          {btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <Input
+                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                      value={btn.url}
+                      onChange={(e) => updateButton(index, "url", e.target.value)}
+                      className="text-xs"
+                    />
+                  )}
                 </div>
               );
             })}
