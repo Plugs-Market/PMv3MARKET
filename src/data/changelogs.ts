@@ -64,6 +64,7 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
 
+  {
     version: "2.92.2",
     date: "2026-06-10",
     title: "Optimisations de performance — header et page d'accueil",
