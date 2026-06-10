@@ -661,22 +661,15 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <SelectContent>
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
-                        <SelectItem value="review"><span className="flex items-center gap-1"><Star size={12} /> Avis</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  {btn.type === "review" ? (
-                    <p className="text-[10px] text-muted-foreground italic px-1">
-                      Ce bouton lance la conversation de dépôt d'avis directement dans le bot (choix produit → note → commentaire). Aucune URL nécessaire.
-                    </p>
-                  ) : (
-                    <Input
-                      placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
-                      value={btn.url}
-                      onChange={(e) => updateButton(index, "url", e.target.value)}
-                      className="text-xs"
-                    />
-                  )}
+                  <Input
+                    placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
+                    value={btn.url}
+                    onChange={(e) => updateButton(index, "url", e.target.value)}
+                    className="text-xs"
+                  />
                 </div>
               );
             })}
