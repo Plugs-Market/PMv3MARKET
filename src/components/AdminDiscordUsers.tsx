@@ -356,9 +356,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                       {guildName(l.guild_id)}{l.role_name ? ` • Rôle: ${l.role_name}` : " • Sans rôle"}
                     </div>
                   </div>
-                  <span className={`text-xs px-2 py-0.5 rounded ${l.is_active ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
-                    {l.is_active ? "Actif" : "Inactif"}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className={`text-xs px-2 py-0.5 rounded ${l.is_active ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
+                      {l.is_active ? "Actif" : "Inactif"}
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => deleteLink(l.id)} className="h-6 w-6 p-0 text-destructive hover:bg-destructive/10" title="Supprimer">
+                      <Trash2 size={12} />
+                    </Button>
+                  </div>
                 </div>
                 <div className="text-xs text-muted-foreground space-y-0.5">
                   <div>
@@ -385,9 +390,6 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => toggleLink(l)}>
                     <Power size={14} /> {l.is_active ? "Désactiver" : "Activer"}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => deleteLink(l.id)} className="ml-auto h-8 w-8 p-0 text-destructive hover:bg-destructive/10" title="Supprimer">
-                    <Trash2 size={14} />
                   </Button>
                 </div>
               </CardContent>
