@@ -154,9 +154,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
     setShippingDialogCat({ id: cat.id, name: cat.name, selected: [...(cat.shipping_method_ids || [])] });
   };
 
-  const catItems = categories.map((c) => ({ id: c.id, name: c.name, subcategories: c.subcategories }));
-  const catDrag = useDragReorder(catItems, (reordered) => {
-    onReorderCats(reordered.map((c) => c.id));
+  const catDrag = useDragReorder(categories, async (reordered) => {
+    await onReorderCats(reordered.map((c) => c.id));
   });
 
   return (
