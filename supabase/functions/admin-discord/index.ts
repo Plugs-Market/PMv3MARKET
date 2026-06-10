@@ -82,7 +82,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, session_token, bot_token, guild_id, after: afterCursor, limit: pageLimitArg, query: searchQuery } = await req.json();
+    const body = await req.json();
+    const { action, session_token, bot_token, guild_id, after: afterCursor, limit: pageLimitArg, query: searchQuery } = body;
 
     const user = await validateAdmin(supabase, session_token || null);
     if (!user) {
@@ -539,6 +540,139 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ total, present, left: total - present }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // ============ ANNONCES ============
+    if (action === "announcement_list_channels") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const r = await discordFetch(`/guilds/${gid}/channels`, token);
+      if (!r.ok) return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      // type 0 = text, 5 = announcement, 15 = forum
+      const channels = (r.body || []).filter((c: any) => [0, 5, 15].includes(c.type))
+        .map((c: any) => ({ id: c.id, name: c.name, type: c.type, parent_id: c.parent_id, position: c.position }));
+      return new Response(JSON.stringify({ channels }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_list") {
+      const { data } = await supabase
+        .from("discord_announcements")
+        .select("*")
+        .order("updated_at", { ascending: false });
+      return new Response(JSON.stringify({ announcements: data || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_get") {
+      const id = String(body.id || "");
+      const { data } = await supabase.from("discord_announcements").select("*").eq("id", id).maybeSingle();
+      return new Response(JSON.stringify({ announcement: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_save") {
+      const a = body.announcement || {};
+      const payload: any = {
+        name: String(a.name || "Nouvelle annonce").slice(0, 200),
+        guild_id: a.guild_id || null,
+        channel_id: a.channel_id || null,
+        content: String(a.content || "").slice(0, 4000),
+        embeds: Array.isArray(a.embeds) ? a.embeds.slice(0, 10) : [],
+        components: Array.isArray(a.components) ? a.components.slice(0, 5) : [],
+        schedule_enabled: !!a.schedule_enabled,
+        schedule_paused: !!a.schedule_paused,
+        schedule_interval_minutes: Math.max(1, Math.min(60 * 24 * 30, Number(a.schedule_interval_minutes) || 60)),
+      };
+      if (payload.schedule_enabled && !payload.schedule_paused) {
+        payload.schedule_next_run_at = new Date(Date.now() + payload.schedule_interval_minutes * 60_000).toISOString();
+      } else {
+        payload.schedule_next_run_at = null;
+      }
+      if (a.id) {
+        const { data, error } = await supabase.from("discord_announcements").update(payload).eq("id", a.id).select().maybeSingle();
+        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ announcement: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      } else {
+        const { data, error } = await supabase.from("discord_announcements").insert(payload).select().maybeSingle();
+        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ announcement: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
+    if (action === "announcement_delete") {
+      const id = String(body.id || "");
+      await supabase.from("discord_announcements").delete().eq("id", id);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_duplicate") {
+      const id = String(body.id || "");
+      const { data: src } = await supabase.from("discord_announcements").select("*").eq("id", id).maybeSingle();
+      if (!src) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { id: _id, created_at: _c, updated_at: _u, last_sent_at: _ls, last_message_id: _lm, last_error: _le, schedule_next_run_at: _sn, ...rest } = src as any;
+      const { data } = await supabase.from("discord_announcements").insert({ ...rest, name: `${src.name} (copie)`, schedule_enabled: false, schedule_paused: false }).select().maybeSingle();
+      return new Response(JSON.stringify({ announcement: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_schedule_toggle") {
+      const id = String(body.id || "");
+      const paused = !!body.paused;
+      const { data: ann } = await supabase.from("discord_announcements").select("*").eq("id", id).maybeSingle();
+      if (!ann) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const patch: any = { schedule_paused: paused };
+      if (!paused && ann.schedule_enabled) {
+        patch.schedule_next_run_at = new Date(Date.now() + (ann.schedule_interval_minutes || 60) * 60_000).toISOString();
+      }
+      const { data } = await supabase.from("discord_announcements").update(patch).eq("id", id).select().maybeSingle();
+      return new Response(JSON.stringify({ announcement: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_send_now") {
+      const id = String(body.id || "");
+      const { data: ann } = await supabase.from("discord_announcements").select("*").eq("id", id).maybeSingle();
+      if (!ann) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!ann.channel_id) return new Response(JSON.stringify({ error: "Salon requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const payload: any = {};
+      if (ann.content) payload.content = ann.content;
+      if (Array.isArray(ann.embeds) && ann.embeds.length) payload.embeds = ann.embeds;
+      if (Array.isArray(ann.components) && ann.components.length) payload.components = ann.components;
+      if (!payload.content && !payload.embeds && !payload.components) {
+        return new Response(JSON.stringify({ error: "Message vide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const r = await discordFetch(`/channels/${ann.channel_id}/messages`, token, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      if (!r.ok) {
+        await supabase.from("discord_announcements").update({ last_error: typeof r.body === "string" ? r.body : JSON.stringify(r.body) }).eq("id", id);
+        await supabase.from("discord_announcement_runs").insert({ announcement_id: id, guild_id: ann.guild_id, channel_id: ann.channel_id, status: "failed", error: typeof r.body === "string" ? r.body : JSON.stringify(r.body) });
+        return new Response(JSON.stringify({ error: "Échec envoi Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      await supabase.from("discord_announcements").update({
+        last_sent_at: new Date().toISOString(),
+        last_message_id: r.body?.id || null,
+        last_error: null,
+      }).eq("id", id);
+      await supabase.from("discord_announcement_runs").insert({ announcement_id: id, guild_id: ann.guild_id, channel_id: ann.channel_id, message_id: r.body?.id || null, status: "sent" });
+
+      return new Response(JSON.stringify({ success: true, message_id: r.body?.id }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "announcement_runs") {
+      const id = String(body.id || "");
+      const { data } = await supabase
+        .from("discord_announcement_runs")
+        .select("*")
+        .eq("announcement_id", id)
+        .order("sent_at", { ascending: false })
+        .limit(50);
+      return new Response(JSON.stringify({ runs: data || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
