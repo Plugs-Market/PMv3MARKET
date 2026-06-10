@@ -216,7 +216,11 @@ Deno.serve(async (req) => {
         after = batch[batch.length - 1].id;
       }
 
-      // Enrichir avec owner info + joined_at via /guilds/{id}/members/@me (joined_at)
+      // Récupérer l'ID du bot pour query /guilds/{id}/members/{bot_id}
+      const meRes = await discordFetch("/users/@me", token);
+      const botId = meRes.ok ? meRes.body?.id : null;
+
+      // Enrichir avec owner info + joined_at
       // (parallèle, max 8 simultanés pour éviter rate-limit)
       const enriched: any[] = [];
       const queue = [...guilds];
