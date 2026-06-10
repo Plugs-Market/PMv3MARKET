@@ -72,7 +72,8 @@ const Index = () => {
     }
   }, []);
 
-  // Sync default view mode from admin settings if user hasn't explicitly chosen
+  // Sync default view mode from admin settings if user hasn't explicitly chosen.
+  // Priorite cache local : on ne setState que si la valeur differe vraiment (evite le flash).
   useEffect(() => {
     const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
     if (userExplicit) return;
@@ -81,12 +82,12 @@ const Index = () => {
       if (data?.success && data.settings) {
         const mode = data.settings.default_view_mode;
         if (mode === "grid" || mode === "list") {
-          setViewMode(mode);
           try {
             const raw = localStorage.getItem("site_settings_cache");
             const cached = raw ? JSON.parse(raw) : {};
             localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
           } catch {}
+          setViewMode((prev) => (prev === mode ? prev : mode));
         }
       }
     });
