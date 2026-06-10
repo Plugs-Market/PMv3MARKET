@@ -22,7 +22,7 @@ import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
 import AdminMedia from "@/components/AdminMedia";
-import AdminMedia from "@/components/AdminMedia";
+
 
 
 
