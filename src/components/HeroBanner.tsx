@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import CachedVideo from "@/components/CachedVideo";
+import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 
 const CACHE_KEY = "site_settings_cache";
 
