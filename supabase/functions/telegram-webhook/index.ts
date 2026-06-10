@@ -1768,19 +1768,31 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
 
   const text = replaceTemplateTags(welcome?.message_text || "Bienvenue ! 👋", from);
   const imageUrl = welcome?.image_url || null;
-  const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string; row?: number }>) || [];
+  const buttons = (welcome?.buttons as Array<{ text: string; url: string; type: string; row?: number; invite_chat_ids?: number[] }>) || [];
 
   let reply_markup: any = undefined;
   if (buttons.length > 0) {
-    const valid = buttons.filter((b) => b.text && (b.type === "review" || b.url));
+    const valid: Array<{ b: typeof buttons[number]; originalIndex: number }> = [];
+    buttons.forEach((b, i) => {
+      if (!b?.text) return;
+      if (b.type === "review") { valid.push({ b, originalIndex: i }); return; }
+      if (b.type === "invite") {
+        if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
+          valid.push({ b, originalIndex: i });
+        }
+        return;
+      }
+      if (b.url) valid.push({ b, originalIndex: i });
+    });
     if (valid.length > 0) {
-      // Group by row (backward-compat: missing row => unique row per button)
       const rowsMap = new Map<number, any[]>();
-      valid.forEach((b, i) => {
+      valid.forEach(({ b, originalIndex }, i) => {
         const r = typeof b.row === "number" ? b.row : i;
         let cell: any;
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
+        } else if (b.type === "invite") {
+          cell = { text: b.text, callback_data: `invite_create:${originalIndex}` };
         } else if (b.type === "miniapp") {
           cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
         } else {
