@@ -489,7 +489,60 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "get_guild_verified_stats") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!guild_id) {
+        return new Response(JSON.stringify({ error: "guild_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Distinct verified users that had a successful verification on this guild
+      const { data: uses } = await supabase
+        .from("discord_verification_uses")
+        .select("verified_user_id")
+        .eq("guild_id", guild_id)
+        .eq("success", true);
+
+      const verifiedUserIds = Array.from(new Set((uses || []).map((u: any) => u.verified_user_id).filter(Boolean)));
+      if (verifiedUserIds.length === 0) {
+        return new Response(JSON.stringify({ total: 0, present: 0, left: 0 }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: users } = await supabase
+        .from("discord_verified_users")
+        .select("id, discord_id")
+        .in("id", verifiedUserIds);
+
+      const discordIds = Array.from(new Set((users || []).map((u: any) => u.discord_id).filter(Boolean)));
+      const total = discordIds.length;
+
+      let present = 0;
+      const queue = [...discordIds];
+      const workers = Array.from({ length: Math.min(8, queue.length) }, async () => {
+        while (queue.length) {
+          const did = queue.shift();
+          if (!did) break;
+          const r = await discordFetch(`/guilds/${guild_id}/members/${did}`, token);
+          if (r.ok && r.body?.user?.id) present++;
+        }
+      });
+      await Promise.all(workers);
+
+      return new Response(JSON.stringify({ total, present, left: total - present }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
+
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
