@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, RefreshCw, Users, Calendar, Crown, Copy } from "lucide-react";
+import { ArrowLeft, Server, RefreshCw, Users, Calendar, Crown, Copy, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminDiscordGuildDetail from "@/components/AdminDiscordGuildDetail";
+import { scrollToPageTop } from "@/lib/scroll";
 
 interface AdminDiscordGuildsProps { onBack: () => void; }
 
@@ -20,6 +22,7 @@ interface Guild {
 const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<Guild | null>(null);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   const load = async () => {
@@ -40,6 +43,17 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
     try { return new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }); }
     catch { return "—"; }
   };
+
+  if (selected) {
+    return (
+      <AdminDiscordGuildDetail
+        guildId={selected.id}
+        guildName={selected.name}
+        guildIcon={selected.icon}
+        onBack={() => { setSelected(null); scrollToPageTop(); }}
+      />
+    );
+  }
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -68,7 +82,11 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
 
       <div className="space-y-3">
         {guilds.map((g) => (
-          <Card key={g.id} className="bg-card card-neon-border">
+          <Card
+            key={g.id}
+            className="bg-card card-neon-border cursor-pointer hover:border-primary transition"
+            onClick={() => { setSelected(g); scrollToPageTop(); }}
+          >
             <CardContent className="p-4">
               <div className="flex items-start gap-3">
                 {g.icon ? (
@@ -81,7 +99,7 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold truncate">{g.name}</h3>
                   <button
-                    onClick={() => { navigator.clipboard.writeText(g.id); toast.success("ID copié"); }}
+                    onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(g.id); toast.success("ID copié"); }}
                     className="text-xs text-muted-foreground font-mono inline-flex items-center gap-1 hover:text-primary"
                   >
                     {g.id} <Copy size={10} />
@@ -101,6 +119,7 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
                     </div>
                   </div>
                 </div>
+                <ChevronRight size={18} className="text-muted-foreground shrink-0 mt-1" />
               </div>
             </CardContent>
           </Card>
