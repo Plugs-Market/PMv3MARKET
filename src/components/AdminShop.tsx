@@ -396,9 +396,8 @@ export const SubcategoriesDragList = ({
   setShowAddSubModal: (v: string | null) => void;
   onAddSub: (catId: string, name: string) => void;
 }) => {
-  const subItems = subcategories.map((s) => ({ id: s.id, name: s.name }));
-  const subDrag = useDragReorder(subItems, (reordered) => {
-    onReorderSubs(reordered.map((s) => s.id));
+  const subDrag = useDragReorder(subcategories, async (reordered) => {
+    await onReorderSubs(reordered.map((s) => s.id));
   });
 
   return (
@@ -408,7 +407,7 @@ export const SubcategoriesDragList = ({
           <Plus size={12} /> Ajouter sous-catégorie
         </Button>
       <div className="space-y-1.5" ref={subDrag.listRef}>
-        {subcategories.map((sub, i) => (
+        {subDrag.orderedItems.map((sub, i) => (
           <div key={sub.id} data-drag-item draggable={!false}
             onDragStart={() => subDrag.onDragStart(i)}
             onDragOver={(e) => subDrag.onDragOver(e, i)}
