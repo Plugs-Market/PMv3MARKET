@@ -274,6 +274,105 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "get_guild") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!guild_id) {
+        return new Response(JSON.stringify({ error: "guild_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const gd = await discordFetch(`/guilds/${guild_id}?with_counts=true`, token);
+      if (!gd.ok) {
+        return new Response(JSON.stringify({ error: "Erreur Discord: " + (gd.body?.message || gd.status) }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const g = gd.body;
+      let owner_username: string | null = null;
+      if (g?.owner_id) {
+        const ow = await discordFetch(`/users/${g.owner_id}`, token);
+        if (ow.ok) owner_username = ow.body?.global_name || ow.body?.username || null;
+      }
+      const channels = await discordFetch(`/guilds/${guild_id}/channels`, token);
+      const guild = {
+        id: g.id,
+        name: g.name,
+        description: g.description ?? null,
+        icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png` : null,
+        banner: g.banner ? `https://cdn.discordapp.com/banners/${g.id}/${g.banner}.png?size=1024` : null,
+        approximate_member_count: g.approximate_member_count ?? null,
+        approximate_presence_count: g.approximate_presence_count ?? null,
+        owner_id: g.owner_id ?? null,
+        owner_username,
+        preferred_locale: g.preferred_locale ?? null,
+        verification_level: g.verification_level ?? null,
+        premium_tier: g.premium_tier ?? null,
+        premium_subscription_count: g.premium_subscription_count ?? null,
+        channels_count: Array.isArray(channels.body) ? channels.body.length : null,
+        roles_count: Array.isArray(g.roles) ? g.roles.length : null,
+      };
+      return new Response(JSON.stringify({ guild }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "list_members") {
+      const token = await loadToken();
+      if (!token) {
+        return new Response(JSON.stringify({ error: "Aucun bot connecté" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!guild_id) {
+        return new Response(JSON.stringify({ error: "guild_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Requires GUILD_MEMBERS privileged intent enabled on the bot
+      const all: any[] = [];
+      let cursor: string | null = afterCursor || null;
+      for (let i = 0; i < 25; i++) {
+        const qs = new URLSearchParams({ limit: "1000" });
+        if (cursor) qs.set("after", cursor);
+        const r = await discordFetch(`/guilds/${guild_id}/members?${qs.toString()}`, token);
+        if (!r.ok) {
+          const msg = r.body?.message || `HTTP ${r.status}`;
+          const hint = r.status === 403
+            ? " — Activez l'intent privilégié 'SERVER MEMBERS INTENT' dans le Discord Developer Portal."
+            : "";
+          return new Response(JSON.stringify({ error: "Erreur Discord: " + msg + hint }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const batch: any[] = Array.isArray(r.body) ? r.body : [];
+        all.push(...batch);
+        if (batch.length < 1000) break;
+        cursor = batch[batch.length - 1]?.user?.id || null;
+        if (!cursor) break;
+      }
+      const members = all.map((m: any) => ({
+        id: m.user?.id,
+        username: m.user?.username || null,
+        global_name: m.user?.global_name || null,
+        nick: m.nick || null,
+        avatar: m.user?.avatar
+          ? `https://cdn.discordapp.com/avatars/${m.user.id}/${m.user.avatar}.png`
+          : (m.user?.id ? `https://cdn.discordapp.com/embed/avatars/${(BigInt(m.user.id) >> 22n) % 6n}.png` : null),
+        is_bot: m.user?.bot === true,
+        joined_at: m.joined_at || null,
+        roles: Array.isArray(m.roles) ? m.roles : [],
+      }));
+      members.sort((a, b) => (a.global_name || a.username || "").localeCompare(b.global_name || b.username || ""));
+      return new Response(JSON.stringify({ members, count: members.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
