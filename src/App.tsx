@@ -22,6 +22,7 @@ import ChatMembersPage from "./pages/ChatMembersPage.tsx";
 import InfosPage from "./pages/InfosPage.tsx";
 import BannedPage from "./pages/BannedPage.tsx";
 import ReferralsPage from "./pages/ReferralsPage.tsx";
+import TgInvitePage from "./pages/TgInvitePage.tsx";
 
 
 
@@ -59,6 +60,7 @@ const App = () => (
                 <Route path="/banned" element={<BannedPage />} />
                 
                 <Route path="/referrals" element={<ReferralsPage />} />
+                <Route path="/tg-invite" element={<TgInvitePage />} />
               </Routes>
             </BrowserRouter>
           </TooltipProvider>
