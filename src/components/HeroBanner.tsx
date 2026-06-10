@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import CachedVideo from "@/components/CachedVideo";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
+import { warmCache } from "@/lib/mediaCache";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -60,6 +60,11 @@ const HeroBanner = () => {
     setVideoIdx(0);
   }, [videos.join("|")]);
 
+  // Warm IndexedDB cache in background for next visits (never swaps the live src).
+  useEffect(() => {
+    videos.forEach((u) => { void warmCache(u); });
+  }, [videos.join("|")]);
+
   const hasVideo = videos.length > 0;
   const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
 
@@ -80,7 +85,7 @@ const HeroBanner = () => {
       style={!hasVideo && cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {hasVideo && currentVideo && (
-        <CachedVideo
+        <video
           ref={videoRef}
           key={currentVideo}
           src={currentVideo}
