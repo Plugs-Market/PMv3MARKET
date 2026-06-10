@@ -33,6 +33,7 @@ const HeroBanner = () => {
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [videoIdx, setVideoIdx] = useState(0);
+  const [playableVideoSrc, setPlayableVideoSrc] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -73,8 +74,33 @@ const HeroBanner = () => {
   useEffect(() => {
     setVideoReady(false);
     setVideoFailed(false);
+    setPlayableVideoSrc(null);
 
     if (!currentVideo) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    fetch(currentVideo, { mode: "cors", credentials: "omit" })
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error("Video load failed"))))
+      .then((buffer) => {
+        if (cancelled) return;
+        const blob = new Blob([buffer], { type: getVideoType(currentVideo) });
+        objectUrl = URL.createObjectURL(blob);
+        setPlayableVideoSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setVideoFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [currentVideo]);
+
+  useEffect(() => {
+    if (!playableVideoSrc) return;
 
     const video = videoRef.current;
     if (!video) return;
@@ -91,7 +117,7 @@ const HeroBanner = () => {
     }, 0);
 
     return () => window.clearTimeout(play);
-  }, [currentVideo]);
+  }, [playableVideoSrc]);
 
   const handleVideoEnded = () => {
     if (videos.length > 1) {
@@ -103,7 +129,7 @@ const HeroBanner = () => {
   };
 
   const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
-  const showVideo = hasVideo && currentVideo && !videoFailed;
+  const showVideo = Boolean(playableVideoSrc && !videoFailed);
 
   return (
     <div
@@ -113,7 +139,7 @@ const HeroBanner = () => {
       {showVideo && (
         <video
           ref={videoRef}
-          key={currentVideo}
+          key={playableVideoSrc}
           autoPlay
           muted
           playsInline
@@ -127,7 +153,7 @@ const HeroBanner = () => {
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
           poster={cachedBannerUrl || undefined}
         >
-          <source src={currentVideo} type={getVideoType(currentVideo)} />
+          {playableVideoSrc && <source src={playableVideoSrc} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />}
         </video>
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
