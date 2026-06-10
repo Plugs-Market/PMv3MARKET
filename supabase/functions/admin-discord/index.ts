@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, session_token, bot_token } = await req.json();
+    const { action, session_token, bot_token, guild_id, after: afterCursor } = await req.json();
 
     const user = await validateAdmin(supabase, session_token || null);
     if (!user) {
