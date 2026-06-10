@@ -6,6 +6,21 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.92.3] - 2026-06-10
+
+### Fix réordonnancement menus admin — sauvegarde locale & BDD fiable
+
+- **`useDragReorder` — ordre optimiste interne** : après un drop, la nouvelle position est appliquée immédiatement à l'affichage sans attendre le refetch réseau. Fini le « snap-back » visuel du menu vers son ancienne position pendant l'aller-retour BDD.
+- **Nouveau champ `orderedItems`** retourné par le hook : reflète l'ordre courant (optimiste ou prop). Les consommateurs (AdminShop catégories & sous-catégories) itèrent désormais `drag.orderedItems` au lieu de la prop brute.
+- **Auto-clear de l'ordre optimiste** : se vide quand l'ordre prop (refetch BDD) correspond à l'ordre optimiste, OU quand le set d'items change (ajout/suppression).
+- **Rollback sur échec** : si `onReorder` lève, l'ordre optimiste est annulé pour refléter l'état réel de la BDD.
+- **`AdminProducts` — feedback fiable** : les callbacks `onReorderCats` / `onReorderSubs` vérifient le retour de `callAdmin`. `toast.success` uniquement si la BDD a confirmé, `throw` sinon pour déclencher le rollback optimiste.
+- **`AdminShop` — objet complet passé au hook** : `useDragReorder(categories, …)` au lieu d'un sous-ensemble `{id,name,subcategories}` — préserve `shipping_method_ids` et tout champ futur.
+- **`DraggableWidgetGrid` — sync items stable** : `setOrderedIds` ne renvoie plus une nouvelle référence array quand le contenu est identique, supprimant les re-renders en boucle qui pouvaient réinitialiser visuellement la grille du dashboard.
+- **`DraggableWidgetGrid` — long-press tactile (400ms)** : le drag mobile démarre seulement après un appui long, avec annulation si le doigt bouge de plus de 10px avant activation. Fini les reorders accidentels pendant le scroll, et vibration (30ms) pour confirmer l'activation.
+
+---
+
 ## [2.92.2] - 2026-06-10
 
 ### Optimisations de performance — header et page d'accueil
