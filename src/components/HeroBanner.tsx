@@ -43,8 +43,8 @@ const HeroBanner = () => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
         const s: SiteSettings = {
-          site_title: data.settings.site_title || "PLUGS MARKET v2",
-          site_slogan: data.settings.site_slogan || "DEMO TESTING APP",
+          site_title: data.settings.site_title ?? "",
+          site_slogan: data.settings.site_slogan ?? "",
           banner_url: data.settings.banner_url || null,
           banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
           pwa_icon_url: data.settings.pwa_icon_url || null,
