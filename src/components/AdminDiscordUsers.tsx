@@ -34,11 +34,13 @@ type Link = {
   success_count?: number; fail_count?: number; unique_users_count?: number;
 };
 type Channel = { id: string; name: string; parent_id: string | null };
+type VerifiedGuild = { guild_id: string; guild_name: string | null; present: boolean };
 type VerifiedUser = {
   id: string; discord_id: string; discord_username: string | null;
   discord_global_name: string | null; avatar: string | null;
   email: string | null; first_verified_at: string; last_verified_at: string;
   token_expires_at: string | null; has_refresh: boolean; joins_count: number;
+  verified_guilds?: VerifiedGuild[];
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
@@ -424,6 +426,34 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     <div className="text-[10px] text-muted-foreground">Vérifié : {formatDate(u.last_verified_at)}</div>
                   </div>
                 </div>
+                {u.verified_guilds && u.verified_guilds.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Vérifié sur</div>
+                      <div className="flex flex-wrap gap-1">
+                        {u.verified_guilds.map((g) => (
+                          <span key={`v-${g.guild_id}`} className="text-[10px] px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
+                            {g.guild_name || g.guild_id}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Toujours présent sur</div>
+                      <div className="flex flex-wrap gap-1">
+                        {u.verified_guilds.filter((g) => g.present).length === 0 ? (
+                          <span className="text-[10px] text-muted-foreground italic">Aucun serveur</span>
+                        ) : (
+                          u.verified_guilds.filter((g) => g.present).map((g) => (
+                            <span key={`p-${g.guild_id}`} className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                              {g.guild_name || g.guild_id}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div className="flex gap-2 mt-3">
                   <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
                     <UserCheck size={14} /> Réinjecter

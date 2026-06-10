@@ -402,19 +402,49 @@ Deno.serve(async (req) => {
         .order("last_verified_at", { ascending: false });
       const ids = (users || []).map((u) => u.id);
       const uses: Record<string, number> = {};
+      // Map: verified_user_id -> Map<guild_id, guild_name>
+      const userGuilds: Record<string, Map<string, string | null>> = {};
       if (ids.length) {
         const { data: u } = await supabase
           .from("discord_verification_uses")
-          .select("verified_user_id")
+          .select("verified_user_id, guild_id, guild_name, success")
           .in("verified_user_id", ids)
           .eq("success", true);
-        for (const row of u || []) uses[row.verified_user_id as string] = (uses[row.verified_user_id as string] || 0) + 1;
+        for (const row of u || []) {
+          const vid = row.verified_user_id as string;
+          uses[vid] = (uses[vid] || 0) + 1;
+          if (!userGuilds[vid]) userGuilds[vid] = new Map();
+          if (row.guild_id) userGuilds[vid].set(row.guild_id as string, (row.guild_name as string | null) ?? null);
+        }
       }
-      const enriched = (users || []).map((u) => ({
-        ...u,
-        refresh_token_encrypted: undefined,
-        has_refresh: !!u.refresh_token_encrypted,
-        joins_count: uses[u.id as string] || 0,
+      // Check current presence via bot
+      const config = await loadConfig(supabase);
+      const presenceCache: Record<string, boolean> = {};
+      const checkPresence = async (guildId: string, discordId: string): Promise<boolean> => {
+        const key = `${guildId}:${discordId}`;
+        if (key in presenceCache) return presenceCache[key];
+        if (!config?.botToken) return false;
+        const r = await discordBot(`/guilds/${guildId}/members/${discordId}`, config.botToken);
+        const present = r.ok;
+        presenceCache[key] = present;
+        return present;
+      };
+      const enriched = await Promise.all((users || []).map(async (u) => {
+        const guildsMap = userGuilds[u.id as string] || new Map();
+        const verified_guilds = await Promise.all(
+          Array.from(guildsMap.entries()).map(async ([gid, gname]) => ({
+            guild_id: gid,
+            guild_name: gname,
+            present: await checkPresence(gid, u.discord_id as string),
+          }))
+        );
+        return {
+          ...u,
+          refresh_token_encrypted: undefined,
+          has_refresh: !!u.refresh_token_encrypted,
+          joins_count: uses[u.id as string] || 0,
+          verified_guilds,
+        };
       }));
       return json({ users: enriched });
     }
