@@ -17,7 +17,7 @@ const getCached = (): SiteSettings => {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null, banner_videos: [] };
+  return { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
 };
 
 const getVideoType = (url: string): string => {
@@ -43,8 +43,8 @@ const HeroBanner = () => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
         const s: SiteSettings = {
-          site_title: data.settings.site_title || "PLUGS MARKET v2",
-          site_slogan: data.settings.site_slogan || "DEMO TESTING APP",
+          site_title: data.settings.site_title ?? "",
+          site_slogan: data.settings.site_slogan ?? "",
           banner_url: data.settings.banner_url || null,
           banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
           pwa_icon_url: data.settings.pwa_icon_url || null,
@@ -159,21 +159,25 @@ const HeroBanner = () => {
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && !bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />}
-      <h1
-        className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-wider neon-text relative z-10"
-        style={{
-          filter: "drop-shadow(0 0 12px hsl(265 90% 55% / 0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.6))",
-          WebkitTextStroke: "0.5px hsl(265 90% 70% / 0.3)",
-        }}
-      >
-        {title}
-      </h1>
-      <p
-        className="text-muted-foreground text-[10px] sm:text-xs tracking-widest uppercase relative z-10"
-        style={{ textShadow: "0 1px 8px rgba(0,0,0,0.7)" }}
-      >
-        {slogan}
-      </p>
+      {title && (
+        <h1
+          className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-wider neon-text relative z-10"
+          style={{
+            filter: "drop-shadow(0 0 12px hsl(265 90% 55% / 0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.6))",
+            WebkitTextStroke: "0.5px hsl(265 90% 70% / 0.3)",
+          }}
+        >
+          {title}
+        </h1>
+      )}
+      {slogan && (
+        <p
+          className="text-muted-foreground text-[10px] sm:text-xs tracking-widest uppercase relative z-10"
+          style={{ textShadow: "0 1px 8px rgba(0,0,0,0.7)" }}
+        >
+          {slogan}
+        </p>
+      )}
     </div>
   );
 };
