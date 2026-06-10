@@ -30,6 +30,10 @@ const HeroBanner = () => {
   const [videoIdx, setVideoIdx] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
+  const currentVideo = videos.length > 0 ? videos[videoIdx % videos.length] : null;
+  const cachedVideoSrc = useCachedMediaUrl(currentVideo);
+
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
