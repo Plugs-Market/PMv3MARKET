@@ -143,11 +143,12 @@ Deno.serve(async (req) => {
 
         const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
         const fileName = `banner_video_${Date.now()}.${ext}`;
+        const videoContentType = ext === "webm" ? "video/webm" : "video/mp4";
 
         const arrayBuffer = await file.arrayBuffer();
         const { error: uploadError } = await supabase.storage
           .from("site-banner-videos")
-          .upload(fileName, arrayBuffer, { contentType: file.type, upsert: true });
+          .upload(fileName, arrayBuffer, { contentType: videoContentType, upsert: true });
 
         if (uploadError) return json({ success: false, error: uploadError.message }, 500);
 

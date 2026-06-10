@@ -38,9 +38,10 @@ export const changelogs: ChangelogEntry[] = [
     changes: [
       "HeroBanner : la photo de banniere reste toujours en background, meme quand une video existe, pour eviter l'ecran noir si la WebView bloque ou tarde a demarrer la video.",
       "Video header : preload auto, relance play() controlee au changement de source, opacite visible seulement apres loaded/canplay/playing, fallback image si erreur media.",
+      "Compat WebView : la video utilise maintenant une balise source avec type video/mp4 ou video/webm explicite, et les prochains uploads forcent le bon Content-Type cote backend.",
     ],
     files: {
-      modified: ["src/components/HeroBanner.tsx", "src/data/changelogs.ts"],
+      modified: ["src/components/HeroBanner.tsx", "supabase/functions/admin-website/index.ts", "src/data/changelogs.ts"],
     },
   },
 

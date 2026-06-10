@@ -20,6 +20,12 @@ const getCached = (): SiteSettings => {
   return { site_title: "PLUGS MARKET v2", site_slogan: "DEMO TESTING APP", banner_url: null, banner_videos: [] };
 };
 
+const getVideoType = (url: string): string => {
+  const clean = url.split("?")[0].toLowerCase();
+  if (clean.endsWith(".webm")) return "video/webm";
+  return "video/mp4";
+};
+
 const HeroBanner = () => {
   const cached = getCached();
   const [title, setTitle] = useState(cached.site_title);
@@ -108,7 +114,6 @@ const HeroBanner = () => {
         <video
           ref={videoRef}
           key={currentVideo}
-          src={currentVideo}
           autoPlay
           muted
           playsInline
@@ -121,7 +126,9 @@ const HeroBanner = () => {
           onEnded={handleVideoEnded}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
           poster={cachedBannerUrl || undefined}
-        />
+        >
+          <source src={currentVideo} type={getVideoType(currentVideo)} />
+        </video>
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
