@@ -1,6 +1,10 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import { runCacheInvalidationIfNeeded } from "./lib/cacheInvalidation";
+
+// Purge automatique du cache local si une nouvelle version a ete publiee.
+runCacheInvalidationIfNeeded();
 
 // Content protection: disable right-click, drag, keyboard shortcuts
 document.addEventListener("contextmenu", (e) => e.preventDefault());
