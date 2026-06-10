@@ -281,11 +281,8 @@ Deno.serve(async (req) => {
         uses_count: (link.uses_count as number) + 1,
         last_used_at: new Date().toISOString(),
       }).eq("id", link.id);
-      return htmlPage(
-        "Vérification réussie",
-        `Bienvenue <b>${me.global_name || me.username}</b> !<br>Tu as rejoint <b>${link.guild_name || "le serveur"}</b>${link.role_name ? ` avec le rôle <b>${link.role_name}</b>` : ""}.<br><br>Tu peux fermer cette page.`,
-        true,
-      );
+      const guildUrl = `https://discord.com/channels/${link.guild_id}`;
+      return Response.redirect(guildUrl, 302);
     }
     return htmlPage("Échec partiel", `Profil enregistré mais erreur Discord : ${errorMessage || "inconnue"}`, false);
   }
