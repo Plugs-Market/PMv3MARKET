@@ -169,12 +169,14 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.91.5",
     date: "2026-06-10",
-    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header",
+    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header + valeurs vides par defaut",
     scope: "safe-remix",
     changes: [
       "Le choix d'affichage des produits (grille ou liste) sur la page d'accueil applique desormais la meme strategie cache-first : valeur locale prioritaire, BDD en fallback, plus de flash au refresh.",
       "Le titre et le slogan du header (HeroBanner) suivent la meme logique : la valeur en cache est affichee instantanement, et le state n'est mis a jour que si la valeur serveur differe vraiment.",
       "Lors d'une modification depuis le panel admin (Site web), le cache localStorage est mis a jour immediatement apres sauvegarde — les changements sont visibles au prochain refresh sans flash transitoire.",
+      "Titre et slogan du header vides par defaut : les valeurs par defaut passees de 'PLUGS MARKET v2' / 'DEMO TESTING APP' a des chaines vides. Le header n'affiche le titre et le slogan que si l'admin les a explicitement renseignes dans le panel.",
+      "Affichage conditionnel du titre/slogan dans HeroBanner : les elements <h1> et <p> ne sont rendus que si la valeur est non vide, evitant tout espace reserve inutile dans le DOM.",
     ],
     files: {
       modified: [
