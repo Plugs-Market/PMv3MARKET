@@ -111,7 +111,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     // eslint-disable-next-line
   }, [view]);
 
-  // ---- Run loop ----
+  // ---- Polling (server-side runner; we only watch progress) ----
   const loadJob = async (jobId: string) => {
     const data = await invoke({ action: "pull_get_job", job_id: jobId });
     setJob(data.job);
@@ -119,26 +119,34 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     return data.job as Job;
   };
 
-  const runLoop = async (jobId: string, delayMs: number) => {
+  const ensureRunner = async (jobId: string) => {
+    try { await invoke({ action: "pull_start_runner", job_id: jobId }); } catch { /* ignore */ }
+  };
+
+  const startPolling = (jobId: string) => {
     if (runningRef.current) return;
     runningRef.current = true;
     stopRef.current = false;
-    try {
+    (async () => {
+      let staleTicks = 0;
+      let lastProcessed = -1;
       while (!stopRef.current) {
-        const data = await invoke({ action: "pull_run_next", job_id: jobId });
-        const j: Job = data.job;
-        setJob(j);
-        // Refresh items list
-        await loadJob(jobId).catch(() => {});
-        if (data.done || j.status !== "running") break;
-        // Respect rate-limit delay between calls
-        await new Promise((r) => setTimeout(r, delayMs));
+        try {
+          const j = await loadJob(jobId);
+          if (j.status !== "running") break;
+          // Si pas de progression depuis 20s, relance le runner (au cas où il serait mort)
+          if (j.processed === lastProcessed) {
+            staleTicks++;
+            if (staleTicks >= 4) { await ensureRunner(jobId); staleTicks = 0; }
+          } else {
+            staleTicks = 0;
+            lastProcessed = j.processed;
+          }
+        } catch { /* ignore transient */ }
+        await new Promise((r) => setTimeout(r, 5000));
       }
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
       runningRef.current = false;
-    }
+    })();
   };
 
   const openJob = async (jobId: string, autoStart = false) => {
@@ -146,8 +154,10 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     setView("job");
     try {
       const j = await loadJob(jobId);
-      if (autoStart && j.status === "running") {
-        runLoop(jobId, j.delay_ms);
+      if (j.status === "running") {
+        if (autoStart) await ensureRunner(jobId);
+        else await ensureRunner(jobId); // toujours s'assurer qu'un runner est vivant
+        startPolling(jobId);
       }
     } catch (e: any) { toast.error(e.message); }
   };
@@ -194,9 +204,10 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     try {
       await invoke({ action: "pull_resume_job", job_id: job.id });
       const j = await loadJob(job.id);
-      runLoop(j.id, j.delay_ms);
+      if (j.status === "running") startPolling(j.id);
     } catch (e: any) { toast.error(e.message); }
   };
+
 
   const handleDeleteJob = async (jobId: string) => {
     if (!confirm("Supprimer définitivement ce job ?")) return;
