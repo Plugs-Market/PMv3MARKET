@@ -20,8 +20,8 @@ import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
-import AdminAIAssistant from "@/components/AdminAIAssistant";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
+import AdminMedia from "@/components/AdminMedia";
 import AdminMedia from "@/components/AdminMedia";
 
 
@@ -59,7 +59,6 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "aiassistant" && <AdminAIAssistant onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
 

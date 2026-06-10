@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, BarChart3, Puzzle, Database, ScrollText, Sparkles } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Puzzle, Database, ScrollText } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -9,7 +9,6 @@ interface AdminToolsProps {
 
 const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
   const widgets: WidgetItem[] = [
-    { id: "aiassistant", label: "Assistant IA", description: "Discuter avec l'IA pour t'aider", icon: Sparkles, onClick: () => onNavigate?.("aiassistant") },
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "plugins", label: "Plugins & API", description: "Webhooks, clés API & intégrations", icon: Puzzle, onClick: () => onNavigate?.("plugins") },

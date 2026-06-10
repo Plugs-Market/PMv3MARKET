@@ -1,6 +1,6 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, Package, Headset, Sparkles, LucideIcon, Ban, FolderOpen } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Puzzle, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers" | "aiassistant" | "banned" | "medias";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "plugins" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias";
 
 
 
@@ -30,7 +30,6 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   chat: { label: "Tchat", icon: MessageCircle },
   changelogs: { label: "Changelogs", icon: ScrollText },
   stickers: { label: "Stickers", icon: Sticker },
-  aiassistant: { label: "Assistant IA", icon: Sparkles },
   banned: { label: "Bannis", icon: Ban },
   medias: { label: "Médias", icon: FolderOpen },
 };
