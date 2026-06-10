@@ -400,36 +400,41 @@ Deno.serve(async (req) => {
         .from("discord_verified_users")
         .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted")
         .order("last_verified_at", { ascending: false });
-      const ids = (users || []).map((u) => u.id);
+      if (!users || users.length === 0) return json({ users: [] });
+      const ids = users.map((u) => u.id);
       const uses: Record<string, number> = {};
-      // Map: verified_user_id -> Map<guild_id, guild_name>
       const userGuilds: Record<string, Map<string, string | null>> = {};
-      if (ids.length) {
-        const { data: u } = await supabase
-          .from("discord_verification_uses")
-          .select("verified_user_id, guild_id, guild_name, success")
-          .in("verified_user_id", ids)
-          .eq("success", true);
-        for (const row of u || []) {
-          const vid = row.verified_user_id as string;
-          uses[vid] = (uses[vid] || 0) + 1;
-          if (!userGuilds[vid]) userGuilds[vid] = new Map();
-          if (row.guild_id) userGuilds[vid].set(row.guild_id as string, (row.guild_name as string | null) ?? null);
-        }
+      const { data: u } = await supabase
+        .from("discord_verification_uses")
+        .select("verified_user_id, guild_id, guild_name, success")
+        .in("verified_user_id", ids)
+        .eq("success", true);
+      for (const row of u || []) {
+        const vid = row.verified_user_id as string;
+        uses[vid] = (uses[vid] || 0) + 1;
+        if (!userGuilds[vid]) userGuilds[vid] = new Map();
+        if (row.guild_id) userGuilds[vid].set(row.guild_id as string, (row.guild_name as string | null) ?? null);
       }
-      // Check current presence via bot
       const config = await loadConfig(supabase);
-      const presenceCache: Record<string, boolean> = {};
-      const checkPresence = async (guildId: string, discordId: string): Promise<boolean> => {
+      const presenceCache = new Map<string, Promise<boolean>>();
+      const checkPresence = (guildId: string, discordId: string): Promise<boolean> => {
         const key = `${guildId}:${discordId}`;
-        if (key in presenceCache) return presenceCache[key];
-        if (!config?.botToken) return false;
-        const r = await discordBot(`/guilds/${guildId}/members/${discordId}`, config.botToken);
-        const present = r.ok;
-        presenceCache[key] = present;
-        return present;
+        const cached = presenceCache.get(key);
+        if (cached) return cached;
+        if (!config?.botToken) return Promise.resolve(false);
+        const p = (async () => {
+          try {
+            const r = await Promise.race([
+              discordBot(`/guilds/${guildId}/members/${discordId}`, config.botToken),
+              new Promise<Response>((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000)),
+            ]);
+            return r.ok;
+          } catch { return false; }
+        })();
+        presenceCache.set(key, p);
+        return p;
       };
-      const enriched = await Promise.all((users || []).map(async (u) => {
+      const enriched = await Promise.all(users.map(async (u) => {
         const guildsMap = userGuilds[u.id as string] || new Map();
         const verified_guilds = await Promise.all(
           Array.from(guildsMap.entries()).map(async ([gid, gname]) => ({
@@ -448,6 +453,7 @@ Deno.serve(async (req) => {
       }));
       return json({ users: enriched });
     }
+
 
     if (action === "list_user_uses") {
       const { verified_user_id } = payload;

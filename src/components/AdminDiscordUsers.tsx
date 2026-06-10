@@ -144,7 +144,15 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     } finally { setLoadingUsers(false); }
   };
 
-  useEffect(() => { loadGuilds(); loadLinks(); loadUsers(); /* eslint-disable-next-line */ }, []);
+  const [usersLoadedOnce, setUsersLoadedOnce] = useState(false);
+  useEffect(() => { loadGuilds(); loadLinks(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    if (tab === "users" && !usersLoadedOnce) {
+      setUsersLoadedOnce(true);
+      loadUsers();
+    }
+    /* eslint-disable-next-line */
+  }, [tab]);
 
   const loadRolesFor = async (guildId: string, setter: (r: Role[]) => void) => {
     if (!guildId) { setter([]); return; }
