@@ -15,9 +15,37 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; name: string; avatar: string | null; application_id: string | null } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [oauthClientId, setOauthClientId] = useState("");
+  const [oauthClientSecret, setOauthClientSecret] = useState("");
+  const [oauthRedirectUri, setOauthRedirectUri] = useState("");
+  const [oauthLoading, setOauthLoading] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
-  useEffect(() => { loadConfig(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { loadConfig(); loadOAuth(); /* eslint-disable-next-line */ }, []);
+
+  const loadOAuth = async () => {
+    const { data } = await supabase.functions.invoke("discord-verify", {
+      body: { action: "get_oauth", session_token: sessionToken },
+    });
+    if (data) {
+      setOauthClientId(data.client_id || "");
+      setOauthClientSecret(data.client_secret_masked || "");
+      setOauthRedirectUri(data.redirect_uri || "");
+    }
+  };
+
+  const handleSaveOAuth = async () => {
+    if (!oauthClientId.trim()) { toast.error("Client ID requis"); return; }
+    setOauthLoading(true);
+    try {
+      const body: any = { action: "save_oauth", session_token: sessionToken, client_id: oauthClientId.trim() };
+      if (oauthClientSecret && !oauthClientSecret.includes("•")) body.client_secret = oauthClientSecret.trim();
+      const { data, error } = await supabase.functions.invoke("discord-verify", { body });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("OAuth2 enregistré");
+      loadOAuth();
+    } finally { setOauthLoading(false); }
+  };
 
   const loadConfig = async () => {
     const { data } = await supabase.functions.invoke("admin-discord", {
