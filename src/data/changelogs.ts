@@ -31,6 +31,28 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.90.0",
+    date: "2026-06-10",
+    title: "Message de bienvenue — nouveau type de bouton « Invitations »",
+    scope: "safe-remix",
+    changes: [
+      "🎟️ Nouveau type de bouton « Invitations » dans la config du message d'accueil Telegram.",
+      "À chaque clic, le bot génère une invitation Telegram éphémère (24h) à usage unique pour l'utilisateur.",
+      "Côté admin : sélection multi-canaux/groupes (parmi ceux où le bot est administrateur) via cases à cocher.",
+      "Côté utilisateur : les liens d'invitation personnels sont envoyés en message privé par le bot.",
+      "Requiert que le bot soit administrateur du canal/groupe avec le droit d'inviter des utilisateurs.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.89.0",
     date: "2026-06-10",
     title: "Message de bienvenue — suppression du type de bouton « Avis »",
