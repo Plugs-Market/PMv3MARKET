@@ -34,11 +34,13 @@ type Link = {
   success_count?: number; fail_count?: number; unique_users_count?: number;
 };
 type Channel = { id: string; name: string; parent_id: string | null };
+type VerifiedGuild = { guild_id: string; guild_name: string | null; present: boolean };
 type VerifiedUser = {
   id: string; discord_id: string; discord_username: string | null;
   discord_global_name: string | null; avatar: string | null;
   email: string | null; first_verified_at: string; last_verified_at: string;
   token_expires_at: string | null; has_refresh: boolean; joins_count: number;
+  verified_guilds?: VerifiedGuild[];
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
