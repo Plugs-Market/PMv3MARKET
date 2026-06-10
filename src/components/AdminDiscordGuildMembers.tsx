@@ -178,21 +178,77 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return members;
-    // Merge already-loaded matches with server search results, dedup by id
-    const local = members.filter((m) =>
-      (m.global_name || "").toLowerCase().includes(s) ||
-      (m.username || "").toLowerCase().includes(s) ||
-      (m.nick || "").toLowerCase().includes(s) ||
-      m.id.includes(s)
-    );
-    const map = new Map<string, Member>();
-    for (const m of local) map.set(m.id, m);
-    for (const m of (searchResults || [])) if (!map.has(m.id)) map.set(m.id, m);
-    return Array.from(map.values()).sort((a, b) =>
-      (a.global_name || a.username || "").localeCompare(b.global_name || b.username || "")
-    );
-  }, [members, q, searchResults]);
+    let base: Member[];
+    if (!s) {
+      base = members;
+    } else {
+      const local = members.filter((m) =>
+        (m.global_name || "").toLowerCase().includes(s) ||
+        (m.username || "").toLowerCase().includes(s) ||
+        (m.nick || "").toLowerCase().includes(s) ||
+        m.id.includes(s)
+      );
+      const map = new Map<string, Member>();
+      for (const m of local) map.set(m.id, m);
+      for (const m of (searchResults || [])) if (!map.has(m.id)) map.set(m.id, m);
+      base = Array.from(map.values());
+    }
+
+    if (roleFilter !== "all") {
+      base = base.filter((m) => (m.roles || []).includes(roleFilter));
+    }
+
+    const sorted = [...base];
+    const tsOrZero = (iso: string | null) => (iso ? new Date(iso).getTime() || 0 : 0);
+    if (sortBy === "joined_desc") {
+      sorted.sort((a, b) => tsOrZero(b.joined_at) - tsOrZero(a.joined_at));
+    } else if (sortBy === "joined_asc") {
+      sorted.sort((a, b) => tsOrZero(a.joined_at) - tsOrZero(b.joined_at));
+    } else {
+      sorted.sort((a, b) =>
+        (a.global_name || a.username || "").localeCompare(b.global_name || b.username || "")
+      );
+    }
+    return sorted;
+  }, [members, q, searchResults, roleFilter, sortBy]);
+
+  const availableRoles = useMemo(() => {
+    return Array.from(rolesMap.entries())
+      .filter(([id]) => id !== guildId)
+      .map(([id, r]) => ({ id, ...r }))
+      .sort((a, b) => b.position - a.position);
+  }, [rolesMap, guildId]);
+
+  const loadAll = useCallback(async () => {
+    if (loadingAll || !hasMore || !cursor) return;
+    setLoadingAll(true);
+    try {
+      let c: string | null = cursor;
+      let more = hasMore;
+      // Hard cap to avoid runaway loops
+      for (let i = 0; i < 200 && more && c; i++) {
+        if (inflightRef.current) { await new Promise((r) => setTimeout(r, 50)); continue; }
+        inflightRef.current = true;
+        try {
+          const res = await fetchPage(c);
+          setMembers((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            return [...prev, ...res.members.filter((m) => !seen.has(m.id))];
+          });
+          c = res.next_cursor;
+          more = res.has_more;
+          setCursor(c);
+          setHasMore(more);
+        } finally {
+          inflightRef.current = false;
+        }
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoadingAll(false);
+    }
+  }, [cursor, fetchPage, hasMore, loadingAll]);
 
   const formatDate = (iso: string | null) => {
     if (!iso) return "—";
