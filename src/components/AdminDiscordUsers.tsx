@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History } from "lucide-react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -14,6 +15,13 @@ interface Props { onBack: () => void; }
 
 type Guild = { id: string; name: string; icon: string | null };
 type Role = { id: string; name: string; color: number; position: number; managed: boolean };
+type EmbedConfig = {
+  title?: string; description?: string; color?: string;
+  thumbnail_url?: string; image_url?: string;
+  footer_text?: string; author_name?: string; author_icon_url?: string;
+  button_label?: string; button_emoji?: string;
+  content?: string;
+};
 type Link = {
   id: string; token: string; label: string | null;
   guild_id: string; guild_name: string | null;
@@ -21,7 +29,9 @@ type Link = {
   max_uses: number | null; uses_count: number;
   expires_at: string | null; is_active: boolean;
   created_at: string; last_used_at: string | null;
+  embed_config?: EmbedConfig | null;
 };
+type Channel = { id: string; name: string; parent_id: string | null };
 type VerifiedUser = {
   id: string; discord_id: string; discord_username: string | null;
   discord_global_name: string | null; avatar: string | null;
@@ -68,6 +78,15 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   // History
   const [historyUser, setHistoryUser] = useState<VerifiedUser | null>(null);
   const [historyUses, setHistoryUses] = useState<Use[]>([]);
+
+  // Publish embed dialog
+  const [publishLink, setPublishLink] = useState<Link | null>(null);
+  const [publishGuild, setPublishGuild] = useState("");
+  const [publishChannel, setPublishChannel] = useState("");
+  const [publishChannels, setPublishChannels] = useState<Channel[]>([]);
+  const [publishEmbed, setPublishEmbed] = useState<EmbedConfig>({});
+  const [publishSending, setPublishSending] = useState(false);
+  const [publishSaving, setPublishSaving] = useState(false);
 
   const guildName = (id: string) => guilds.find((g) => g.id === id)?.name || id;
 
@@ -118,6 +137,63 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   useEffect(() => { loadRolesFor(newLink.guild_id, setRolesForCreate); }, [newLink.guild_id, sessionToken]);
   useEffect(() => { loadRolesFor(rejoinGuild, setRejoinRoles); }, [rejoinGuild, sessionToken]);
+
+  useEffect(() => {
+    (async () => {
+      if (!publishGuild) { setPublishChannels([]); return; }
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_channels", session_token: sessionToken, guild_id: publishGuild },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setPublishChannels(data?.channels || []);
+    })();
+  }, [publishGuild, sessionToken]);
+
+  const openPublish = (l: Link) => {
+    setPublishLink(l);
+    setPublishGuild(l.guild_id);
+    setPublishChannel("");
+    setPublishEmbed({
+      title: "✅ Vérification Membre",
+      description: `Cliquez sur le bouton ci-dessous pour lier votre compte Discord à **${l.guild_name || "ce serveur"}**${l.role_name ? ` et obtenir le rôle **${l.role_name}**` : ""}.`,
+      color: "#5865F2",
+      button_label: "Se vérifier",
+      ...(l.embed_config || {}),
+    });
+  };
+
+  const saveEmbed = async () => {
+    if (!publishLink) return;
+    setPublishSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Personnalisation sauvegardée");
+      loadLinks();
+    } finally { setPublishSaving(false); }
+  };
+
+  const sendEmbed = async () => {
+    if (!publishLink || !publishChannel) { toast.error("Choisissez un salon"); return; }
+    setPublishSending(true);
+    try {
+      await supabase.functions.invoke("discord-verify", {
+        body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
+      });
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "post_embed", session_token: sessionToken,
+          id: publishLink.id, channel_id: publishChannel,
+          content: publishEmbed.content || null,
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Échec"); return; }
+      toast.success("Embed publié sur Discord");
+      setPublishLink(null);
+    } finally { setPublishSending(false); }
+  };
 
   const handleCreate = async () => {
     if (!newLink.guild_id) { toast.error("Choisissez un serveur"); return; }
@@ -270,9 +346,12 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <button onClick={() => copy(publicUrl(l.token))} className="w-full text-left font-mono text-xs text-primary truncate hover:underline inline-flex items-center gap-1">
                   <Copy size={12} /> {publicUrl(l.token)}
                 </button>
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
                     <ExternalLink size={14} /> Tester
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => openPublish(l)}>
+                    <Send size={14} /> Publier
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => toggleLink(l)}>
                     <Power size={14} /> {l.is_active ? "Désactiver" : "Activer"}
@@ -428,6 +507,120 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               </div>
             ))}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Publish embed dialog */}
+      <Dialog open={!!publishLink} onOpenChange={(o) => !o && setPublishLink(null)}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Publier l'embed sur Discord</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Serveur</Label>
+                <Select value={publishGuild} onValueChange={(v) => { setPublishGuild(v); setPublishChannel(""); }}>
+                  <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
+                  <SelectContent className="z-[1400] bg-popover">
+                    {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Salon</Label>
+                <Select value={publishChannel} onValueChange={setPublishChannel} disabled={!publishGuild}>
+                  <SelectTrigger><SelectValue placeholder={publishChannels.length ? "Choisir" : "Aucun salon"} /></SelectTrigger>
+                  <SelectContent className="z-[1400] bg-popover">
+                    {publishChannels.map((c) => <SelectItem key={c.id} value={c.id}>#{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label>Message hors embed (optionnel)</Label>
+              <Input value={publishEmbed.content || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, content: e.target.value })} placeholder="Ex: @everyone" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Titre</Label>
+                <Input value={publishEmbed.title || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, title: e.target.value })} />
+              </div>
+              <div>
+                <Label>Couleur</Label>
+                <div className="flex gap-2">
+                  <input type="color" value={publishEmbed.color || "#5865F2"} onChange={(e) => setPublishEmbed({ ...publishEmbed, color: e.target.value })} className="h-10 w-12 rounded border border-border bg-background" />
+                  <Input value={publishEmbed.color || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, color: e.target.value })} placeholder="#5865F2" />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <Label>Description (markdown Discord)</Label>
+              <Textarea rows={5} value={publishEmbed.description || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, description: e.target.value })} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Auteur</Label>
+                <Input value={publishEmbed.author_name || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, author_name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Footer</Label>
+                <Input value={publishEmbed.footer_text || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, footer_text: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Thumbnail URL</Label>
+                <Input value={publishEmbed.thumbnail_url || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, thumbnail_url: e.target.value })} placeholder="https://..." />
+              </div>
+              <div>
+                <Label>Image URL</Label>
+                <Input value={publishEmbed.image_url || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, image_url: e.target.value })} placeholder="https://..." />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Texte du bouton</Label>
+                <Input value={publishEmbed.button_label || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, button_label: e.target.value })} placeholder="Se vérifier" />
+              </div>
+              <div>
+                <Label>Emoji bouton (optionnel)</Label>
+                <Input value={publishEmbed.button_emoji || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, button_emoji: e.target.value })} placeholder="🔗" />
+              </div>
+            </div>
+
+            {/* Preview */}
+            <div>
+              <Label className="text-xs text-muted-foreground">Aperçu</Label>
+              <div className="rounded-md bg-[#2b2d31] p-3 text-sm text-white border-l-4" style={{ borderColor: publishEmbed.color || "#5865F2" }}>
+                {publishEmbed.author_name && <div className="text-xs text-gray-300 mb-1">{publishEmbed.author_name}</div>}
+                {publishEmbed.title && <div className="font-semibold mb-1">{publishEmbed.title}</div>}
+                {publishEmbed.description && <div className="text-sm text-gray-200 whitespace-pre-wrap mb-2">{publishEmbed.description}</div>}
+                {publishEmbed.image_url && <img src={publishEmbed.image_url} alt="" className="rounded max-w-full mb-2" />}
+                {publishEmbed.footer_text && <div className="text-xs text-gray-400 mt-2">{publishEmbed.footer_text}</div>}
+                <div className="mt-2">
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#4e5058] text-white text-sm">
+                    {publishEmbed.button_emoji} {publishEmbed.button_label || "Se vérifier"} <ExternalLink size={12} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setPublishLink(null)}>Fermer</Button>
+            <Button variant="outline" onClick={saveEmbed} disabled={publishSaving}>
+              {publishSaving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />} Sauvegarder
+            </Button>
+            <Button onClick={sendEmbed} disabled={!publishChannel || publishSending}>
+              {publishSending ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />} Envoyer
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
