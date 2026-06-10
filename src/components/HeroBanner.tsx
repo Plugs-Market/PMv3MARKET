@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 
 const CACHE_KEY = "site_settings_cache";
+const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
 
 interface SiteSettings {
   site_title: string;
@@ -10,14 +11,24 @@ interface SiteSettings {
   banner_url: string | null;
   banner_videos?: string[] | null;
   pwa_icon_url?: string | null;
+  updated_at?: string | null;
 }
+
+const withCacheVersion = (url: string | null | undefined, version: string): string | null => {
+  if (!url) return null;
+  if (!version) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}v=${encodeURIComponent(version)}`;
+};
 
 const getCached = (): SiteSettings => {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch {}
-  return { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
+  } catch {
+    return EMPTY_SETTINGS;
+  }
+  return EMPTY_SETTINGS;
 };
 
 const getVideoType = (url: string): string => {
@@ -32,12 +43,22 @@ const HeroBanner = () => {
   const [slogan, setSlogan] = useState(cached.site_slogan);
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
+  const [mediaVersion, setMediaVersion] = useState(cached.updated_at || "");
   const [videoIdx, setVideoIdx] = useState(0);
-  const [playableVideoSrc, setPlayableVideoSrc] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  const applySettings = useCallback((s: SiteSettings) => {
+    setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
+    setSlogan((prev) => (prev === s.site_slogan ? prev : s.site_slogan));
+    setBannerUrl((prev) => (prev === s.banner_url ? prev : s.banner_url));
+    setMediaVersion((prev) => (prev === (s.updated_at || "") ? prev : s.updated_at || ""));
+    setVideos((prev) => {
+      const next = s.banner_videos || [];
+      return prev.join("|") === next.join("|") ? prev : next;
+    });
+  }, []);
 
   useEffect(() => {
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
@@ -48,59 +69,37 @@ const HeroBanner = () => {
           banner_url: data.settings.banner_url || null,
           banner_videos: Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : [],
           pwa_icon_url: data.settings.pwa_icon_url || null,
+          updated_at: data.settings.updated_at || null,
         };
         // Priorite cache local : on ne met a jour le state que si la valeur a reellement change
         // (evite tout flash visuel quand le cache est deja a jour)
-        setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
-        setSlogan((prev) => (prev === s.site_slogan ? prev : s.site_slogan));
-        setBannerUrl((prev) => (prev === s.banner_url ? prev : s.banner_url));
-        setVideos((prev) => {
-          const next = s.banner_videos || [];
-          return prev.join("|") === next.join("|") ? prev : next;
-        });
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
+        applySettings(s);
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch { void 0; }
       }
     });
-  }, []);
+  }, [applySettings]);
+
+  useEffect(() => {
+    const refreshFromLocalCache = () => applySettings(getCached());
+    window.addEventListener("site-settings-cache-updated", refreshFromLocalCache);
+    return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
+  }, [applySettings]);
 
   // Reset index when videos change
+  const videosKey = videos.join("|");
   useEffect(() => {
     setVideoIdx(0);
-  }, [videos.join("|")]);
+  }, [videosKey]);
 
   const hasVideo = videos.length > 0;
-  const currentVideo = hasVideo ? videos[videoIdx % videos.length] : null;
+  const currentVideoRaw = hasVideo ? videos[videoIdx % videos.length] : null;
+  const currentVideo = withCacheVersion(currentVideoRaw, mediaVersion);
+  const versionedBannerUrl = withCacheVersion(bannerUrl, mediaVersion);
 
   useEffect(() => {
     setVideoReady(false);
     setVideoFailed(false);
-    setPlayableVideoSrc(null);
-
     if (!currentVideo) return;
-
-    let cancelled = false;
-    let objectUrl: string | null = null;
-
-    fetch(currentVideo, { mode: "cors", credentials: "omit" })
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error("Video load failed"))))
-      .then((buffer) => {
-        if (cancelled) return;
-        const blob = new Blob([buffer], { type: getVideoType(currentVideo) });
-        objectUrl = URL.createObjectURL(blob);
-        setPlayableVideoSrc(objectUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setVideoFailed(true);
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [currentVideo]);
-
-  useEffect(() => {
-    if (!playableVideoSrc) return;
 
     const video = videoRef.current;
     if (!video) return;
@@ -110,14 +109,24 @@ const HeroBanner = () => {
     video.playsInline = true;
     video.load();
 
-    const play = window.setTimeout(() => {
-      video.play().catch(() => {
-        setVideoReady(false);
-      });
-    }, 0);
+    const tryPlay = () => {
+      video.play().catch(() => setVideoReady(false));
+    };
 
-    return () => window.clearTimeout(play);
-  }, [playableVideoSrc]);
+    const onVisibilityChange = () => {
+      if (!document.hidden) tryPlay();
+    };
+
+    const play = window.setTimeout(tryPlay, 50);
+    window.addEventListener("focus", tryPlay);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      window.clearTimeout(play);
+      window.removeEventListener("focus", tryPlay);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [currentVideo]);
 
   const handleVideoEnded = () => {
     if (videos.length > 1) {
@@ -128,18 +137,18 @@ const HeroBanner = () => {
     }
   };
 
-  const cachedBannerUrl = useCachedMediaUrl(bannerUrl);
-  const showVideo = Boolean(playableVideoSrc && !videoFailed);
+  const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl);
+  const showVideo = Boolean(currentVideo && !videoFailed);
 
   return (
     <div
-      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden min-h-[140px] sm:min-h-[160px] md:min-h-[180px]"
+      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
       style={cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {showVideo && (
         <video
           ref={videoRef}
-          key={playableVideoSrc}
+          key={currentVideo}
           autoPlay
           muted
           playsInline
@@ -153,7 +162,7 @@ const HeroBanner = () => {
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
           poster={cachedBannerUrl || undefined}
         >
-          {playableVideoSrc && <source src={playableVideoSrc} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />}
+          <source src={currentVideo} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />
         </video>
       )}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
