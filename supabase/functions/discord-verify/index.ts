@@ -328,7 +328,28 @@ Deno.serve(async (req) => {
         .from("discord_verification_links")
         .select("*")
         .order("created_at", { ascending: false });
-      return json({ links: data || [], redirect_uri: `${FUNCTION_BASE}?action=callback` });
+      const links = data || [];
+      const ids = links.map((l: any) => l.id);
+      const stats: Record<string, { success: number; fail: number; users: Set<string> }> = {};
+      if (ids.length) {
+        const { data: uses } = await supabase
+          .from("discord_verification_uses")
+          .select("link_id, success, verified_user_id")
+          .in("link_id", ids);
+        for (const u of uses || []) {
+          const k = u.link_id as string;
+          if (!stats[k]) stats[k] = { success: 0, fail: 0, users: new Set() };
+          if (u.success) stats[k].success += 1; else stats[k].fail += 1;
+          if (u.verified_user_id) stats[k].users.add(u.verified_user_id as string);
+        }
+      }
+      const enriched = links.map((l: any) => ({
+        ...l,
+        success_count: stats[l.id]?.success || 0,
+        fail_count: stats[l.id]?.fail || 0,
+        unique_users_count: stats[l.id]?.users.size || 0,
+      }));
+      return json({ links: enriched, redirect_uri: `${FUNCTION_BASE}?action=callback` });
     }
 
     if (action === "create_link") {
