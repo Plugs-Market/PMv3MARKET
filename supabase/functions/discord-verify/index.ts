@@ -552,6 +552,31 @@ Deno.serve(async (req) => {
       return json({ success: true, message_id: (res.body as any)?.id });
     }
 
+    if (action === "upload_image") {
+      const { data_url, filename } = payload;
+      if (!data_url || typeof data_url !== "string" || !data_url.startsWith("data:")) {
+        return json({ error: "data_url invalide" }, 400);
+      }
+      const match = data_url.match(/^data:([^;]+);base64,(.+)$/);
+      if (!match) return json({ error: "Format data URL invalide" }, 400);
+      const mime = match[1];
+      const b64 = match[2];
+      if (!/^image\/(png|jpe?g|gif|webp)$/i.test(mime)) {
+        return json({ error: "Type d'image non supporté" }, 400);
+      }
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      if (bin.byteLength > 8 * 1024 * 1024) return json({ error: "Image > 8 Mo" }, 400);
+      const ext = mime.split("/")[1].replace("jpeg", "jpg");
+      const safe = (filename || "img").replace(/[^a-z0-9._-]+/gi, "_").slice(0, 40);
+      const path = `discord-embeds/${admin.id}/${Date.now()}_${safe}.${ext}`;
+      const { error: upErr } = await supabase.storage.from("site-banners").upload(path, bin, {
+        contentType: mime, upsert: false,
+      });
+      if (upErr) return json({ error: upErr.message }, 400);
+      const { data: pub } = supabase.storage.from("site-banners").getPublicUrl(path);
+      return json({ url: pub.publicUrl });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
