@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Users, RefreshCw, Copy, Search, Loader2 } from "lucide-react";
+import { ArrowLeft, Users, RefreshCw, Copy, Search, Loader2, ArrowDownWideNarrow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+type SortKey = "joined_desc" | "joined_asc" | "name_asc";
 
 interface Props {
   guildId: string;
@@ -41,6 +44,9 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const inflightRef = useRef(false);
   const searchSeqRef = useRef(0);
   const [rolesMap, setRolesMap] = useState<Map<string, { name: string; color: number; position: number }>>(new Map());
+  const [sortBy, setSortBy] = useState<SortKey>("joined_desc");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [loadingAll, setLoadingAll] = useState(false);
 
   const fetchPage = useCallback(async (after: string | null) => {
     const { data, error } = await supabase.functions.invoke("admin-discord", {
@@ -172,21 +178,77 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return members;
-    // Merge already-loaded matches with server search results, dedup by id
-    const local = members.filter((m) =>
-      (m.global_name || "").toLowerCase().includes(s) ||
-      (m.username || "").toLowerCase().includes(s) ||
-      (m.nick || "").toLowerCase().includes(s) ||
-      m.id.includes(s)
-    );
-    const map = new Map<string, Member>();
-    for (const m of local) map.set(m.id, m);
-    for (const m of (searchResults || [])) if (!map.has(m.id)) map.set(m.id, m);
-    return Array.from(map.values()).sort((a, b) =>
-      (a.global_name || a.username || "").localeCompare(b.global_name || b.username || "")
-    );
-  }, [members, q, searchResults]);
+    let base: Member[];
+    if (!s) {
+      base = members;
+    } else {
+      const local = members.filter((m) =>
+        (m.global_name || "").toLowerCase().includes(s) ||
+        (m.username || "").toLowerCase().includes(s) ||
+        (m.nick || "").toLowerCase().includes(s) ||
+        m.id.includes(s)
+      );
+      const map = new Map<string, Member>();
+      for (const m of local) map.set(m.id, m);
+      for (const m of (searchResults || [])) if (!map.has(m.id)) map.set(m.id, m);
+      base = Array.from(map.values());
+    }
+
+    if (roleFilter !== "all") {
+      base = base.filter((m) => (m.roles || []).includes(roleFilter));
+    }
+
+    const sorted = [...base];
+    const tsOrZero = (iso: string | null) => (iso ? new Date(iso).getTime() || 0 : 0);
+    if (sortBy === "joined_desc") {
+      sorted.sort((a, b) => tsOrZero(b.joined_at) - tsOrZero(a.joined_at));
+    } else if (sortBy === "joined_asc") {
+      sorted.sort((a, b) => tsOrZero(a.joined_at) - tsOrZero(b.joined_at));
+    } else {
+      sorted.sort((a, b) =>
+        (a.global_name || a.username || "").localeCompare(b.global_name || b.username || "")
+      );
+    }
+    return sorted;
+  }, [members, q, searchResults, roleFilter, sortBy]);
+
+  const availableRoles = useMemo(() => {
+    return Array.from(rolesMap.entries())
+      .filter(([id]) => id !== guildId)
+      .map(([id, r]) => ({ id, ...r }))
+      .sort((a, b) => b.position - a.position);
+  }, [rolesMap, guildId]);
+
+  const loadAll = useCallback(async () => {
+    if (loadingAll || !hasMore || !cursor) return;
+    setLoadingAll(true);
+    try {
+      let c: string | null = cursor;
+      let more: boolean = hasMore;
+      // Hard cap to avoid runaway loops
+      for (let i = 0; i < 200 && more && c; i++) {
+        if (inflightRef.current) { await new Promise((r) => setTimeout(r, 50)); continue; }
+        inflightRef.current = true;
+        try {
+          const res = await fetchPage(c);
+          setMembers((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            return [...prev, ...res.members.filter((m) => !seen.has(m.id))];
+          });
+          c = res.next_cursor;
+          more = res.has_more;
+          setCursor(c);
+          setHasMore(more);
+        } finally {
+          inflightRef.current = false;
+        }
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoadingAll(false);
+    }
+  }, [cursor, fetchPage, hasMore, loadingAll]);
 
   const formatDate = (iso: string | null) => {
     if (!iso) return "—";
@@ -221,15 +283,59 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
         />
       </div>
 
-      <p className="text-sm text-muted-foreground mb-3">
-        {loading
-          ? "Chargement..."
-          : q.trim()
-            ? (searching
-                ? "Recherche…"
-                : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
-            : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`}
-      </p>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+          <SelectTrigger className="h-9 text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <ArrowDownWideNarrow size={12} className="text-primary shrink-0" />
+              <SelectValue />
+            </div>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="joined_desc">Plus récents</SelectItem>
+            <SelectItem value="joined_asc">Plus anciens</SelectItem>
+            <SelectItem value="name_asc">Nom (A→Z)</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="h-9 text-xs">
+            <SelectValue placeholder="Tous les rôles" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les rôles</SelectItem>
+            {availableRoles.map((r) => (
+              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-sm text-muted-foreground flex-1 min-w-0 truncate">
+          {loading
+            ? "Chargement..."
+            : q.trim()
+              ? (searching
+                  ? "Recherche…"
+                  : `${filtered.length} résultat${filtered.length > 1 ? "s" : ""} sur ${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}`)
+              : (roleFilter !== "all"
+                  ? `${filtered.length} avec ce rôle · ${members.length}/${displayedTotal.toLocaleString("fr-FR")} chargés`
+                  : `${displayedTotal.toLocaleString("fr-FR")} membre${displayedTotal > 1 ? "s" : ""}${members.length < displayedTotal ? ` · ${members.length} chargés` : ""}`)}
+        </p>
+        {hasMore && members.length < displayedTotal && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs shrink-0"
+            onClick={loadAll}
+            disabled={loadingAll}
+          >
+            {loadingAll ? <Loader2 size={12} className="animate-spin mr-1" /> : null}
+            Tout charger
+          </Button>
+        )}
+      </div>
 
       {!loading && members.length === 0 && (
         <Card className="bg-card card-neon-border">
