@@ -1,0 +1,446 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface Props { onBack: () => void; }
+
+type Guild = { id: string; name: string; icon: string | null };
+type Role = { id: string; name: string; color: number; position: number; managed: boolean };
+type Link = {
+  id: string; token: string; label: string | null;
+  guild_id: string; guild_name: string | null;
+  role_id: string | null; role_name: string | null;
+  max_uses: number | null; uses_count: number;
+  expires_at: string | null; is_active: boolean;
+  created_at: string; last_used_at: string | null;
+};
+type VerifiedUser = {
+  id: string; discord_id: string; discord_username: string | null;
+  discord_global_name: string | null; avatar: string | null;
+  email: string | null; first_verified_at: string; last_verified_at: string;
+  token_expires_at: string | null; has_refresh: boolean; joins_count: number;
+};
+type Use = {
+  id: string; guild_id: string; guild_name: string | null;
+  role_id: string | null; role_name: string | null;
+  success: boolean; error_message: string | null; joined_at: string;
+};
+
+const formatDate = (iso: string | null) => {
+  if (!iso) return "—";
+  try { return new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch { return "—"; }
+};
+
+const AdminDiscordUsers = ({ onBack }: Props) => {
+  const sessionToken = localStorage.getItem("plugs_market_token");
+  const [tab, setTab] = useState<"links" | "users">("links");
+  const [guilds, setGuilds] = useState<Guild[]>([]);
+  const [redirectUri, setRedirectUri] = useState<string>("");
+
+  // Links
+  const [links, setLinks] = useState<Link[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+  const [rolesForCreate, setRolesForCreate] = useState<Role[]>([]);
+
+  // Verified users
+  const [users, setUsers] = useState<VerifiedUser[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [search, setSearch] = useState("");
+
+  // Rejoin dialog
+  const [rejoinUser, setRejoinUser] = useState<VerifiedUser | null>(null);
+  const [rejoinGuild, setRejoinGuild] = useState("");
+  const [rejoinRole, setRejoinRole] = useState("none");
+  const [rejoinRoles, setRejoinRoles] = useState<Role[]>([]);
+  const [rejoinLoading, setRejoinLoading] = useState(false);
+
+  // History
+  const [historyUser, setHistoryUser] = useState<VerifiedUser | null>(null);
+  const [historyUses, setHistoryUses] = useState<Use[]>([]);
+
+  const guildName = (id: string) => guilds.find((g) => g.id === id)?.name || id;
+
+  const loadGuilds = async () => {
+    const { data } = await supabase.functions.invoke("admin-discord", {
+      body: { action: "list_guilds", session_token: sessionToken },
+    });
+    if (data?.guilds) setGuilds(data.guilds.map((g: any) => ({ id: g.id, name: g.name, icon: g.icon })));
+  };
+
+  const loadLinks = async () => {
+    setLoadingLinks(true);
+    try {
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_links", session_token: sessionToken },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setLinks(data?.links || []);
+      if (data?.redirect_uri) setRedirectUri(data.redirect_uri);
+    } finally { setLoadingLinks(false); }
+  };
+
+  const loadUsers = async () => {
+    setLoadingUsers(true);
+    try {
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_verified", session_token: sessionToken },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setUsers(data?.users || []);
+    } finally { setLoadingUsers(false); }
+  };
+
+  useEffect(() => { loadGuilds(); loadLinks(); loadUsers(); /* eslint-disable-next-line */ }, []);
+
+  const loadRolesFor = async (guildId: string, setter: (r: Role[]) => void) => {
+    if (!guildId) { setter([]); return; }
+    const { data } = await supabase.functions.invoke("admin-discord", {
+      body: { action: "list_roles", session_token: sessionToken, guild_id: guildId },
+    });
+    if (data?.roles) {
+      const filtered = (data.roles as Role[])
+        .filter((r) => r.id !== guildId && !r.managed)
+        .sort((a, b) => b.position - a.position);
+      setter(filtered);
+    }
+  };
+
+  useEffect(() => { loadRolesFor(newLink.guild_id, setRolesForCreate); }, [newLink.guild_id, sessionToken]);
+  useEffect(() => { loadRolesFor(rejoinGuild, setRejoinRoles); }, [rejoinGuild, sessionToken]);
+
+  const handleCreate = async () => {
+    if (!newLink.guild_id) { toast.error("Choisissez un serveur"); return; }
+    const role = rolesForCreate.find((r) => r.id === newLink.role_id);
+    const guild = guilds.find((g) => g.id === newLink.guild_id);
+    const { data, error } = await supabase.functions.invoke("discord-verify", {
+      body: {
+        action: "create_link",
+        session_token: sessionToken,
+        label: newLink.label.trim() || null,
+        guild_id: newLink.guild_id,
+        guild_name: guild?.name || null,
+        role_id: newLink.role_id !== "none" ? newLink.role_id : null,
+        role_name: role?.name || null,
+        max_uses: newLink.max_uses ? Number(newLink.max_uses) : null,
+        expires_at: newLink.expires_at ? new Date(newLink.expires_at).toISOString() : null,
+      },
+    });
+    if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+    toast.success("Lien créé");
+    setCreating(false);
+    setNewLink({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+    loadLinks();
+  };
+
+  const toggleLink = async (link: Link) => {
+    await supabase.functions.invoke("discord-verify", {
+      body: { action: "update_link", session_token: sessionToken, id: link.id, is_active: !link.is_active },
+    });
+    loadLinks();
+  };
+
+  const deleteLink = async (id: string) => {
+    if (!confirm("Supprimer ce lien ?")) return;
+    await supabase.functions.invoke("discord-verify", {
+      body: { action: "delete_link", session_token: sessionToken, id },
+    });
+    loadLinks();
+  };
+
+  const publicUrl = (token: string) => `${window.location.origin}/discord-verify/${token}`;
+
+  const copy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast.success("Copié");
+  };
+
+  const handleRejoin = async () => {
+    if (!rejoinUser || !rejoinGuild) return;
+    setRejoinLoading(true);
+    try {
+      const role = rejoinRoles.find((r) => r.id === rejoinRole);
+      const guild = guilds.find((g) => g.id === rejoinGuild);
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "rejoin", session_token: sessionToken,
+          verified_user_id: rejoinUser.id,
+          guild_id: rejoinGuild,
+          guild_name: guild?.name || null,
+          role_id: rejoinRole !== "none" ? rejoinRole : null,
+          role_name: role?.name || null,
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Échec"); return; }
+      toast.success(`${rejoinUser.discord_global_name || rejoinUser.discord_username} ajouté à ${guild?.name}`);
+      setRejoinUser(null);
+      setRejoinGuild(""); setRejoinRole("none");
+    } finally { setRejoinLoading(false); }
+  };
+
+  const openHistory = async (u: VerifiedUser) => {
+    setHistoryUser(u);
+    setHistoryUses([]);
+    const { data } = await supabase.functions.invoke("discord-verify", {
+      body: { action: "list_user_uses", session_token: sessionToken, verified_user_id: u.id },
+    });
+    setHistoryUses(data?.uses || []);
+  };
+
+  const deleteUser = async (u: VerifiedUser) => {
+    if (!confirm(`Supprimer ${u.discord_global_name || u.discord_username} de la base ?`)) return;
+    await supabase.functions.invoke("discord-verify", {
+      body: { action: "delete_verified", session_token: sessionToken, id: u.id },
+    });
+    loadUsers();
+  };
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      (u.discord_username || "").toLowerCase().includes(q) ||
+      (u.discord_global_name || "").toLowerCase().includes(q) ||
+      u.discord_id.includes(q),
+    );
+  }, [users, search]);
+
+  return (
+    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Users className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text flex-1">Utilisateurs Discord</h2>
+      </div>
+
+      {redirectUri && (
+        <Card className="mb-4 bg-card card-neon-border">
+          <CardContent className="p-3 text-xs">
+            <div className="text-muted-foreground mb-1">Redirect URI à enregistrer dans le portail Discord :</div>
+            <button onClick={() => copy(redirectUri)} className="font-mono break-all text-left text-primary hover:underline inline-flex items-start gap-1">
+              {redirectUri} <Copy size={12} className="shrink-0 mt-0.5" />
+            </button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+        <TabsList className="w-full grid grid-cols-2 mb-4">
+          <TabsTrigger value="links"><LinkIcon size={14} className="mr-1" /> Liens</TabsTrigger>
+          <TabsTrigger value="users"><UserCheck size={14} className="mr-1" /> Vérifiés ({users.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="links" className="space-y-3">
+          <div className="flex gap-2">
+            <Button onClick={() => setCreating(true)} className="flex-1"><Plus size={16} /> Nouveau lien</Button>
+            <Button variant="ghost" size="icon" onClick={loadLinks} disabled={loadingLinks}>
+              <RefreshCw size={18} className={loadingLinks ? "animate-spin" : ""} />
+            </Button>
+          </div>
+
+          {links.length === 0 && !loadingLinks && (
+            <Card className="bg-card card-neon-border">
+              <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                Aucun lien créé. Créez-en un pour commencer.
+              </CardContent>
+            </Card>
+          )}
+
+          {links.map((l) => (
+            <Card key={l.id} className="bg-card card-neon-border">
+              <CardContent className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold truncate">{l.label || guildName(l.guild_id)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {guildName(l.guild_id)}{l.role_name ? ` • Rôle: ${l.role_name}` : " • Sans rôle"}
+                    </div>
+                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded ${l.is_active ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
+                    {l.is_active ? "Actif" : "Inactif"}
+                  </span>
+                </div>
+                <div className="text-xs text-muted-foreground space-y-0.5">
+                  <div>Usages : {l.uses_count}{l.max_uses != null ? ` / ${l.max_uses}` : " (illimité)"}</div>
+                  {l.expires_at && <div>Expire : {formatDate(l.expires_at)}</div>}
+                  {l.last_used_at && <div>Dernier usage : {formatDate(l.last_used_at)}</div>}
+                </div>
+                <button onClick={() => copy(publicUrl(l.token))} className="w-full text-left font-mono text-xs text-primary truncate hover:underline inline-flex items-center gap-1">
+                  <Copy size={12} /> {publicUrl(l.token)}
+                </button>
+                <div className="flex gap-2 pt-1">
+                  <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
+                    <ExternalLink size={14} /> Tester
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => toggleLink(l)}>
+                    <Power size={14} /> {l.is_active ? "Désactiver" : "Activer"}
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => deleteLink(l.id)} className="ml-auto">
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        <TabsContent value="users" className="space-y-3">
+          <div className="flex gap-2">
+            <Input placeholder="Rechercher pseudo ou Discord ID" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Button variant="ghost" size="icon" onClick={loadUsers} disabled={loadingUsers}>
+              <RefreshCw size={18} className={loadingUsers ? "animate-spin" : ""} />
+            </Button>
+          </div>
+
+          {filteredUsers.length === 0 && !loadingUsers && (
+            <Card className="bg-card card-neon-border">
+              <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                Aucun utilisateur vérifié pour l'instant.
+              </CardContent>
+            </Card>
+          )}
+
+          {filteredUsers.map((u) => (
+            <Card key={u.id} className="bg-card card-neon-border">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-3">
+                  {u.avatar ? <img src={u.avatar} alt="" className="w-10 h-10 rounded-full" /> : <div className="w-10 h-10 rounded-full bg-muted" />}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold truncate">{u.discord_global_name || u.discord_username}</div>
+                    <div className="text-xs text-muted-foreground truncate">@{u.discord_username} • {u.joins_count} serveur(s)</div>
+                    <div className="text-[10px] text-muted-foreground">Vérifié : {formatDate(u.last_verified_at)}</div>
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-3">
+                  <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
+                    <UserCheck size={14} /> Réinjecter
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => openHistory(u)}>
+                    <History size={14} /> Historique
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => deleteUser(u)} className="ml-auto">
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+      </Tabs>
+
+      {/* Create link dialog */}
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Nouveau lien de vérification</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Label (optionnel)</Label>
+              <Input value={newLink.label} onChange={(e) => setNewLink({ ...newLink, label: e.target.value })} placeholder="Ex: Campagne décembre" />
+            </div>
+            <div>
+              <Label>Serveur</Label>
+              <Select value={newLink.guild_id} onValueChange={(v) => setNewLink({ ...newLink, guild_id: v, role_id: "none" })}>
+                <SelectTrigger><SelectValue placeholder="Choisir un serveur" /></SelectTrigger>
+                <SelectContent>
+                  {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Rôle à assigner (optionnel)</Label>
+              <Select value={newLink.role_id} onValueChange={(v) => setNewLink({ ...newLink, role_id: v })} disabled={!newLink.guild_id}>
+                <SelectTrigger><SelectValue placeholder="Aucun rôle" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Aucun rôle</SelectItem>
+                  {rolesForCreate.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Max usages</Label>
+                <Input type="number" min="1" value={newLink.max_uses} onChange={(e) => setNewLink({ ...newLink, max_uses: e.target.value })} placeholder="∞" />
+              </div>
+              <div>
+                <Label>Expire le</Label>
+                <Input type="datetime-local" value={newLink.expires_at} onChange={(e) => setNewLink({ ...newLink, expires_at: e.target.value })} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setCreating(false)}>Annuler</Button>
+            <Button onClick={handleCreate}>Créer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rejoin dialog */}
+      <Dialog open={!!rejoinUser} onOpenChange={(o) => !o && setRejoinUser(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Réinjecter {rejoinUser?.discord_global_name || rejoinUser?.discord_username}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Serveur cible</Label>
+              <Select value={rejoinGuild} onValueChange={setRejoinGuild}>
+                <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
+                <SelectContent>
+                  {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Rôle</Label>
+              <Select value={rejoinRole} onValueChange={setRejoinRole} disabled={!rejoinGuild}>
+                <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Aucun rôle</SelectItem>
+                  {rejoinRoles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRejoinUser(null)}>Annuler</Button>
+            <Button onClick={handleRejoin} disabled={!rejoinGuild || rejoinLoading}>
+              {rejoinLoading ? <RefreshCw size={14} className="animate-spin" /> : "Réinjecter"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* History dialog */}
+      <Dialog open={!!historyUser} onOpenChange={(o) => !o && setHistoryUser(null)}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Historique de {historyUser?.discord_global_name || historyUser?.discord_username}</DialogTitle></DialogHeader>
+          <div className="space-y-2">
+            {historyUses.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">Aucun historique</p>}
+            {historyUses.map((u) => (
+              <div key={u.id} className="border border-border rounded p-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">{u.guild_name || u.guild_id}</span>
+                  <span className={u.success ? "text-green-400" : "text-red-400"}>{u.success ? "OK" : "Échec"}</span>
+                </div>
+                <div className="text-muted-foreground">{u.role_name ? `Rôle: ${u.role_name}` : "Sans rôle"} • {formatDate(u.joined_at)}</div>
+                {u.error_message && <div className="text-red-400 mt-1">{u.error_message}</div>}
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default AdminDiscordUsers;

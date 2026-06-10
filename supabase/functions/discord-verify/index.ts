@@ -1,0 +1,494 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const DISCORD_API = "https://discord.com/api/v10";
+const FUNCTION_BASE = `${Deno.env.get("SUPABASE_URL")}/functions/v1/discord-verify`;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+async function sha256Hex(value: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encrypt(text: string): Promise<string> {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
+  const combined = new Uint8Array(iv.length + ct.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(ct), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decrypt(payload: string): Promise<string> {
+  const key = await getKey();
+  const bin = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+  const iv = bin.slice(0, 12);
+  const ct = bin.slice(12);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!session || new Date(session.expires_at as string) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+async function discordBot(path: string, botToken: string, init?: RequestInit) {
+  const res = await fetch(`${DISCORD_API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let body: any = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+async function loadConfig(supabase: ReturnType<typeof createClient>) {
+  const { data } = await supabase
+    .from("discord_config")
+    .select("bot_token_encrypted, oauth_client_id, oauth_client_secret_encrypted, application_id")
+    .eq("id", 1)
+    .maybeSingle();
+  if (!data) return null;
+  const botToken = data.bot_token_encrypted ? await decrypt(data.bot_token_encrypted).catch(() => null) : null;
+  const clientSecret = data.oauth_client_secret_encrypted ? await decrypt(data.oauth_client_secret_encrypted).catch(() => null) : null;
+  return {
+    botToken,
+    clientId: data.oauth_client_id || data.application_id || null,
+    clientSecret,
+  };
+}
+
+function htmlPage(title: string, body: string, ok = true) {
+  const color = ok ? "#10b981" : "#ef4444";
+  return new Response(
+    `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0a0a0f;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+<div style="max-width:480px;width:100%;background:rgba(20,20,30,.8);border:1px solid ${color};border-radius:16px;padding:32px;text-align:center;box-shadow:0 0 40px ${color}40;">
+<div style="font-size:48px;margin-bottom:16px;">${ok ? "✓" : "✗"}</div>
+<h1 style="margin:0 0 12px;font-size:22px;color:${color};">${title}</h1>
+<div style="color:#94a3b8;font-size:14px;line-height:1.5;">${body}</div>
+</div></body></html>`,
+    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+
+async function tryAssignRole(botToken: string, guildId: string, userId: string, roleId: string) {
+  return await discordBot(`/guilds/${guildId}/members/${userId}/roles/${roleId}`, botToken, { method: "PUT" });
+}
+
+async function addMemberToGuild(botToken: string, guildId: string, userId: string, accessToken: string, roleIds: string[] = []) {
+  return await discordBot(`/guilds/${guildId}/members/${userId}`, botToken, {
+    method: "PUT",
+    body: JSON.stringify({ access_token: accessToken, roles: roleIds }),
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+
+  const url = new URL(req.url);
+  const qsAction = url.searchParams.get("action");
+
+  // --- PUBLIC GET endpoints (start & callback) ---
+  if (req.method === "GET" && (qsAction === "start" || qsAction === "callback")) {
+    const config = await loadConfig(supabase);
+    if (!config?.clientId || !config?.clientSecret || !config?.botToken) {
+      return htmlPage("Configuration manquante", "Le bot Discord ou l'OAuth2 n'est pas configuré.", false);
+    }
+
+    const redirectUri = `${FUNCTION_BASE}?action=callback`;
+
+    if (qsAction === "start") {
+      const linkToken = url.searchParams.get("token") || "";
+      const { data: link } = await supabase
+        .from("discord_verification_links")
+        .select("*")
+        .eq("token", linkToken)
+        .maybeSingle();
+      if (!link || !link.is_active) return htmlPage("Lien invalide", "Ce lien de vérification n'existe pas ou est désactivé.", false);
+      if (link.expires_at && new Date(link.expires_at) < new Date()) return htmlPage("Lien expiré", "Ce lien a expiré.", false);
+      if (link.max_uses != null && link.uses_count >= link.max_uses) return htmlPage("Lien épuisé", "Ce lien a atteint son nombre maximum d'utilisations.", false);
+
+      const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
+      oauthUrl.searchParams.set("client_id", config.clientId);
+      oauthUrl.searchParams.set("redirect_uri", redirectUri);
+      oauthUrl.searchParams.set("response_type", "code");
+      oauthUrl.searchParams.set("scope", "identify guilds.join");
+      oauthUrl.searchParams.set("state", linkToken);
+      oauthUrl.searchParams.set("prompt", "consent");
+      return Response.redirect(oauthUrl.toString(), 302);
+    }
+
+    // callback
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    if (!code || !state) return htmlPage("Requête invalide", "Paramètres manquants.", false);
+
+    const { data: link } = await supabase
+      .from("discord_verification_links")
+      .select("*")
+      .eq("token", state)
+      .maybeSingle();
+    if (!link || !link.is_active) return htmlPage("Lien invalide", "Lien expiré ou désactivé.", false);
+
+    // Exchange code → tokens
+    const form = new URLSearchParams({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+    });
+    const tokRes = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    if (!tokRes.ok) {
+      const t = await tokRes.text();
+      return htmlPage("Erreur OAuth", "Échange du code échoué : " + t, false);
+    }
+    const tok = await tokRes.json();
+    const accessToken = tok.access_token as string;
+    const refreshToken = tok.refresh_token as string;
+    const expiresIn = Number(tok.expires_in || 0);
+
+    // Get user info
+    const meRes = await fetch(`${DISCORD_API}/users/@me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!meRes.ok) return htmlPage("Erreur Discord", "Impossible de récupérer le profil.", false);
+    const me = await meRes.json();
+
+    const avatar = me.avatar
+      ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png`
+      : `https://cdn.discordapp.com/embed/avatars/${(BigInt(me.id) >> 22n) % 6n}.png`;
+
+    // Upsert verified user
+    const enc = {
+      access_token_encrypted: await encrypt(accessToken),
+      refresh_token_encrypted: refreshToken ? await encrypt(refreshToken) : null,
+      token_expires_at: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
+    };
+    const { data: existing } = await supabase
+      .from("discord_verified_users")
+      .select("id, first_verified_at")
+      .eq("discord_id", me.id)
+      .maybeSingle();
+
+    let verifiedId: string;
+    if (existing) {
+      await supabase.from("discord_verified_users").update({
+        discord_username: me.username,
+        discord_global_name: me.global_name || null,
+        avatar,
+        email: me.email || null,
+        ...enc,
+        scopes: "identify guilds.join",
+        last_verified_at: new Date().toISOString(),
+      }).eq("id", existing.id);
+      verifiedId = existing.id as string;
+    } else {
+      const { data: ins } = await supabase.from("discord_verified_users").insert({
+        discord_id: me.id,
+        discord_username: me.username,
+        discord_global_name: me.global_name || null,
+        avatar,
+        email: me.email || null,
+        ...enc,
+        scopes: "identify guilds.join",
+      }).select("id").single();
+      verifiedId = ins!.id as string;
+    }
+
+    // Join guild + assign role
+    const roleIds = link.role_id ? [link.role_id as string] : [];
+    const addRes = await addMemberToGuild(config.botToken, link.guild_id as string, me.id, accessToken, roleIds);
+    let success = addRes.ok || addRes.status === 204 || addRes.status === 201;
+    let errorMessage: string | null = null;
+
+    if (addRes.status === 204) {
+      // Already in guild → just assign role
+      if (link.role_id) {
+        const rr = await tryAssignRole(config.botToken, link.guild_id as string, me.id, link.role_id as string);
+        if (!rr.ok && rr.status !== 204) { success = false; errorMessage = `Role: ${rr.body?.message || rr.status}`; }
+        else success = true;
+      } else success = true;
+    } else if (!addRes.ok) {
+      success = false;
+      errorMessage = addRes.body?.message || `HTTP ${addRes.status}`;
+    } else if (link.role_id) {
+      // 201 = added, role already in payload, but ensure
+      const rr = await tryAssignRole(config.botToken, link.guild_id as string, me.id, link.role_id as string);
+      if (!rr.ok && rr.status !== 204) errorMessage = `Role partiel: ${rr.body?.message || rr.status}`;
+    }
+
+    await supabase.from("discord_verification_uses").insert({
+      verified_user_id: verifiedId,
+      link_id: link.id,
+      guild_id: link.guild_id,
+      guild_name: link.guild_name,
+      role_id: link.role_id,
+      role_name: link.role_name,
+      success,
+      error_message: errorMessage,
+      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+    });
+
+    if (success) {
+      await supabase.from("discord_verification_links").update({
+        uses_count: (link.uses_count as number) + 1,
+        last_used_at: new Date().toISOString(),
+      }).eq("id", link.id);
+      return htmlPage(
+        "Vérification réussie",
+        `Bienvenue <b>${me.global_name || me.username}</b> !<br>Tu as rejoint <b>${link.guild_name || "le serveur"}</b>${link.role_name ? ` avec le rôle <b>${link.role_name}</b>` : ""}.<br><br>Tu peux fermer cette page.`,
+        true,
+      );
+    }
+    return htmlPage("Échec partiel", `Profil enregistré mais erreur Discord : ${errorMessage || "inconnue"}`, false);
+  }
+
+  // --- ADMIN POST actions ---
+  try {
+    const payload = await req.json().catch(() => ({}));
+    const { action, session_token } = payload;
+    const admin = await validateAdmin(supabase, session_token || null);
+    if (!admin) return json({ error: "Non autorisé" }, 401);
+
+    if (action === "list_links") {
+      const { data } = await supabase
+        .from("discord_verification_links")
+        .select("*")
+        .order("created_at", { ascending: false });
+      return json({ links: data || [], redirect_uri: `${FUNCTION_BASE}?action=callback` });
+    }
+
+    if (action === "create_link") {
+      const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at } = payload;
+      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      // Generate URL-safe token
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const { data, error } = await supabase.from("discord_verification_links").insert({
+        token,
+        label: label || null,
+        guild_id,
+        guild_name: guild_name || null,
+        role_id: role_id || null,
+        role_name: role_name || null,
+        max_uses: max_uses ?? null,
+        expires_at: expires_at || null,
+        created_by: admin.id,
+      }).select("*").single();
+      if (error) return json({ error: error.message }, 400);
+      return json({ link: data });
+    }
+
+    if (action === "update_link") {
+      const { id, is_active, label, max_uses, expires_at, role_id, role_name } = payload;
+      if (!id) return json({ error: "id requis" }, 400);
+      const patch: Record<string, unknown> = {};
+      if (is_active !== undefined) patch.is_active = is_active;
+      if (label !== undefined) patch.label = label;
+      if (max_uses !== undefined) patch.max_uses = max_uses;
+      if (expires_at !== undefined) patch.expires_at = expires_at;
+      if (role_id !== undefined) patch.role_id = role_id;
+      if (role_name !== undefined) patch.role_name = role_name;
+      const { error } = await supabase.from("discord_verification_links").update(patch).eq("id", id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ success: true });
+    }
+
+    if (action === "delete_link") {
+      const { id } = payload;
+      if (!id) return json({ error: "id requis" }, 400);
+      await supabase.from("discord_verification_links").delete().eq("id", id);
+      return json({ success: true });
+    }
+
+    if (action === "list_verified") {
+      const { data: users } = await supabase
+        .from("discord_verified_users")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted")
+        .order("last_verified_at", { ascending: false });
+      const ids = (users || []).map((u) => u.id);
+      const uses: Record<string, number> = {};
+      if (ids.length) {
+        const { data: u } = await supabase
+          .from("discord_verification_uses")
+          .select("verified_user_id")
+          .in("verified_user_id", ids)
+          .eq("success", true);
+        for (const row of u || []) uses[row.verified_user_id as string] = (uses[row.verified_user_id as string] || 0) + 1;
+      }
+      const enriched = (users || []).map((u) => ({
+        ...u,
+        refresh_token_encrypted: undefined,
+        has_refresh: !!u.refresh_token_encrypted,
+        joins_count: uses[u.id as string] || 0,
+      }));
+      return json({ users: enriched });
+    }
+
+    if (action === "list_user_uses") {
+      const { verified_user_id } = payload;
+      if (!verified_user_id) return json({ error: "verified_user_id requis" }, 400);
+      const { data } = await supabase
+        .from("discord_verification_uses")
+        .select("*")
+        .eq("verified_user_id", verified_user_id)
+        .order("joined_at", { ascending: false });
+      return json({ uses: data || [] });
+    }
+
+    if (action === "delete_verified") {
+      const { id } = payload;
+      if (!id) return json({ error: "id requis" }, 400);
+      await supabase.from("discord_verified_users").delete().eq("id", id);
+      return json({ success: true });
+    }
+
+    if (action === "rejoin") {
+      const { verified_user_id, guild_id, guild_name, role_id, role_name } = payload;
+      if (!verified_user_id || !guild_id) return json({ error: "Paramètres manquants" }, 400);
+      const config = await loadConfig(supabase);
+      if (!config?.botToken || !config?.clientId || !config?.clientSecret) return json({ error: "Configuration Discord incomplète" }, 400);
+      const { data: vu } = await supabase
+        .from("discord_verified_users")
+        .select("*")
+        .eq("id", verified_user_id)
+        .maybeSingle();
+      if (!vu) return json({ error: "Utilisateur introuvable" }, 404);
+
+      // Refresh access token if expired
+      let accessToken: string | null = null;
+      if (vu.access_token_encrypted && vu.token_expires_at && new Date(vu.token_expires_at as string) > new Date(Date.now() + 60_000)) {
+        accessToken = await decrypt(vu.access_token_encrypted as string).catch(() => null);
+      }
+      if (!accessToken && vu.refresh_token_encrypted) {
+        const rt = await decrypt(vu.refresh_token_encrypted as string).catch(() => null);
+        if (rt) {
+          const form = new URLSearchParams({
+            client_id: config.clientId,
+            client_secret: config.clientSecret,
+            grant_type: "refresh_token",
+            refresh_token: rt,
+          });
+          const r = await fetch("https://discord.com/api/oauth2/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: form.toString(),
+          });
+          if (r.ok) {
+            const t = await r.json();
+            accessToken = t.access_token;
+            await supabase.from("discord_verified_users").update({
+              access_token_encrypted: await encrypt(t.access_token),
+              refresh_token_encrypted: t.refresh_token ? await encrypt(t.refresh_token) : vu.refresh_token_encrypted,
+              token_expires_at: t.expires_in ? new Date(Date.now() + t.expires_in * 1000).toISOString() : null,
+            }).eq("id", verified_user_id);
+          }
+        }
+      }
+      if (!accessToken) return json({ error: "Token OAuth expiré, l'utilisateur doit refaire la vérification" }, 400);
+
+      const roleIds = role_id ? [role_id] : [];
+      const addRes = await addMemberToGuild(config.botToken, guild_id, vu.discord_id as string, accessToken, roleIds);
+      let success = addRes.ok;
+      let errorMessage: string | null = null;
+      if (addRes.status === 204 && role_id) {
+        const rr = await tryAssignRole(config.botToken, guild_id, vu.discord_id as string, role_id);
+        if (!rr.ok && rr.status !== 204) { success = false; errorMessage = rr.body?.message || `HTTP ${rr.status}`; } else success = true;
+      } else if (addRes.status === 204) {
+        success = true;
+      } else if (!addRes.ok) {
+        errorMessage = addRes.body?.message || `HTTP ${addRes.status}`;
+      } else if (role_id) {
+        await tryAssignRole(config.botToken, guild_id, vu.discord_id as string, role_id);
+      }
+
+      await supabase.from("discord_verification_uses").insert({
+        verified_user_id,
+        link_id: null,
+        guild_id,
+        guild_name: guild_name || null,
+        role_id: role_id || null,
+        role_name: role_name || null,
+        success,
+        error_message: errorMessage,
+      });
+      if (!success) return json({ error: errorMessage || "Échec d'ajout" }, 400);
+      return json({ success: true });
+    }
+
+    if (action === "save_oauth") {
+      const { client_id, client_secret } = payload;
+      if (!client_id) return json({ error: "Client ID requis" }, 400);
+      const patch: Record<string, unknown> = { oauth_client_id: String(client_id).trim(), updated_at: new Date().toISOString() };
+      if (client_secret && !String(client_secret).includes("•")) {
+        patch.oauth_client_secret_encrypted = await encrypt(String(client_secret).trim());
+      }
+      await supabase.from("discord_config").upsert({ id: 1, ...patch });
+      return json({ success: true });
+    }
+
+    if (action === "get_oauth") {
+      const { data } = await supabase
+        .from("discord_config")
+        .select("oauth_client_id, oauth_client_secret_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      return json({
+        client_id: data?.oauth_client_id || "",
+        client_secret_masked: data?.oauth_client_secret_encrypted ? "••••••••••••••••" : "",
+        redirect_uri: `${FUNCTION_BASE}?action=callback`,
+      });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
+  }
+});

@@ -1,24 +1,27 @@
 import { useState } from "react";
-import { ArrowLeft, MessageSquare, Settings, Server } from "lucide-react";
+import { ArrowLeft, MessageSquare, Settings, Server, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import AdminDiscordConfig from "@/components/AdminDiscordConfig";
 import AdminDiscordGuilds from "@/components/AdminDiscordGuilds";
+import AdminDiscordUsers from "@/components/AdminDiscordUsers";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface AdminDiscordProps { onBack: () => void; }
 
 const AdminDiscord = ({ onBack }: AdminDiscordProps) => {
-  const [section, setSection] = useState<"home" | "config" | "guilds">("home");
+  const [section, setSection] = useState<"home" | "config" | "guilds" | "users">("home");
   const go = (s: typeof section) => { setSection(s); scrollToPageTop(); };
 
   const widgets: WidgetItem[] = [
     { id: "config", label: "Configuration", description: "Token & tutoriel d'installation", icon: Settings, onClick: () => go("config") },
     { id: "guilds", label: "Serveurs", description: "Liste des serveurs où le bot est présent", icon: Server, onClick: () => go("guilds") },
+    { id: "users", label: "Utilisateurs", description: "Liens de vérification & backup membres", icon: Users, onClick: () => go("users") },
   ];
 
   if (section === "config") return <AdminDiscordConfig onBack={() => go("home")} />;
   if (section === "guilds") return <AdminDiscordGuilds onBack={() => go("home")} />;
+  if (section === "users") return <AdminDiscordUsers onBack={() => go("home")} />;
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">

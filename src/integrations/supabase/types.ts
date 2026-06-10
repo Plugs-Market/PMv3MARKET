@@ -633,6 +633,8 @@ export type Database = {
           bot_username: string | null
           id: number
           is_connected: boolean
+          oauth_client_id: string | null
+          oauth_client_secret_encrypted: string | null
           updated_at: string
         }
         Insert: {
@@ -643,6 +645,8 @@ export type Database = {
           bot_username?: string | null
           id: number
           is_connected?: boolean
+          oauth_client_id?: string | null
+          oauth_client_secret_encrypted?: string | null
           updated_at?: string
         }
         Update: {
@@ -653,7 +657,165 @@ export type Database = {
           bot_username?: string | null
           id?: number
           is_connected?: boolean
+          oauth_client_id?: string | null
+          oauth_client_secret_encrypted?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_verification_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          guild_id: string
+          guild_name: string | null
+          id: string
+          is_active: boolean
+          label: string | null
+          last_used_at: string | null
+          max_uses: number | null
+          role_id: string | null
+          role_name: string | null
+          token: string
+          uses_count: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          guild_id: string
+          guild_name?: string | null
+          id?: string
+          is_active?: boolean
+          label?: string | null
+          last_used_at?: string | null
+          max_uses?: number | null
+          role_id?: string | null
+          role_name?: string | null
+          token: string
+          uses_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          guild_id?: string
+          guild_name?: string | null
+          id?: string
+          is_active?: boolean
+          label?: string | null
+          last_used_at?: string | null
+          max_uses?: number | null
+          role_id?: string | null
+          role_name?: string | null
+          token?: string
+          uses_count?: number
+        }
+        Relationships: []
+      }
+      discord_verification_uses: {
+        Row: {
+          error_message: string | null
+          guild_id: string
+          guild_name: string | null
+          id: string
+          ip: string | null
+          joined_at: string
+          link_id: string | null
+          role_id: string | null
+          role_name: string | null
+          success: boolean
+          verified_user_id: string | null
+        }
+        Insert: {
+          error_message?: string | null
+          guild_id: string
+          guild_name?: string | null
+          id?: string
+          ip?: string | null
+          joined_at?: string
+          link_id?: string | null
+          role_id?: string | null
+          role_name?: string | null
+          success?: boolean
+          verified_user_id?: string | null
+        }
+        Update: {
+          error_message?: string | null
+          guild_id?: string
+          guild_name?: string | null
+          id?: string
+          ip?: string | null
+          joined_at?: string
+          link_id?: string | null
+          role_id?: string | null
+          role_name?: string | null
+          success?: boolean
+          verified_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_verification_uses_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "discord_verification_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "discord_verification_uses_verified_user_id_fkey"
+            columns: ["verified_user_id"]
+            isOneToOne: false
+            referencedRelation: "discord_verified_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_verified_users: {
+        Row: {
+          access_token_encrypted: string | null
+          app_user_id: string | null
+          avatar: string | null
+          discord_global_name: string | null
+          discord_id: string
+          discord_username: string | null
+          email: string | null
+          first_verified_at: string
+          id: string
+          last_verified_at: string
+          refresh_token_encrypted: string | null
+          scopes: string | null
+          token_expires_at: string | null
+        }
+        Insert: {
+          access_token_encrypted?: string | null
+          app_user_id?: string | null
+          avatar?: string | null
+          discord_global_name?: string | null
+          discord_id: string
+          discord_username?: string | null
+          email?: string | null
+          first_verified_at?: string
+          id?: string
+          last_verified_at?: string
+          refresh_token_encrypted?: string | null
+          scopes?: string | null
+          token_expires_at?: string | null
+        }
+        Update: {
+          access_token_encrypted?: string | null
+          app_user_id?: string | null
+          avatar?: string | null
+          discord_global_name?: string | null
+          discord_id?: string
+          discord_username?: string | null
+          email?: string | null
+          first_verified_at?: string
+          id?: string
+          last_verified_at?: string
+          refresh_token_encrypted?: string | null
+          scopes?: string | null
+          token_expires_at?: string | null
         }
         Relationships: []
       }

@@ -15,9 +15,37 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; name: string; avatar: string | null; application_id: string | null } | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [oauthClientId, setOauthClientId] = useState("");
+  const [oauthClientSecret, setOauthClientSecret] = useState("");
+  const [oauthRedirectUri, setOauthRedirectUri] = useState("");
+  const [oauthLoading, setOauthLoading] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
-  useEffect(() => { loadConfig(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { loadConfig(); loadOAuth(); /* eslint-disable-next-line */ }, []);
+
+  const loadOAuth = async () => {
+    const { data } = await supabase.functions.invoke("discord-verify", {
+      body: { action: "get_oauth", session_token: sessionToken },
+    });
+    if (data) {
+      setOauthClientId(data.client_id || "");
+      setOauthClientSecret(data.client_secret_masked || "");
+      setOauthRedirectUri(data.redirect_uri || "");
+    }
+  };
+
+  const handleSaveOAuth = async () => {
+    if (!oauthClientId.trim()) { toast.error("Client ID requis"); return; }
+    setOauthLoading(true);
+    try {
+      const body: any = { action: "save_oauth", session_token: sessionToken, client_id: oauthClientId.trim() };
+      if (oauthClientSecret && !oauthClientSecret.includes("•")) body.client_secret = oauthClientSecret.trim();
+      const { data, error } = await supabase.functions.invoke("discord-verify", { body });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("OAuth2 enregistré");
+      loadOAuth();
+    } finally { setOauthLoading(false); }
+  };
 
   const loadConfig = async () => {
     const { data } = await supabase.functions.invoke("admin-discord", {
@@ -166,6 +194,37 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
               </Button>
             </a>
           )}
+        </CardContent>
+      </Card>
+
+      {/* OAuth2 */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">OAuth2 (vérification utilisateurs)</CardTitle>
+          <CardDescription>Permet de créer des liens de vérification qui ajoutent automatiquement les utilisateurs à un serveur.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {oauthRedirectUri && (
+            <div className="text-xs">
+              <Label className="text-xs">Redirect URI (à ajouter dans Discord Developer Portal → OAuth2)</Label>
+              <button
+                onClick={() => { navigator.clipboard.writeText(oauthRedirectUri); toast.success("Copié"); }}
+                className="block w-full font-mono break-all text-left text-primary hover:underline mt-1"
+              >{oauthRedirectUri}</button>
+            </div>
+          )}
+          <div>
+            <Label htmlFor="oauth-client-id">Client ID</Label>
+            <Input id="oauth-client-id" value={oauthClientId} onChange={(e) => setOauthClientId(e.target.value)} placeholder="Application ID Discord" className="font-mono text-xs" />
+          </div>
+          <div>
+            <Label htmlFor="oauth-client-secret">Client Secret</Label>
+            <Input id="oauth-client-secret" type="password" value={oauthClientSecret} onChange={(e) => setOauthClientSecret(e.target.value)} placeholder="Client secret OAuth2" className="font-mono text-xs" />
+          </div>
+          <Button onClick={handleSaveOAuth} disabled={oauthLoading || !oauthClientId.trim()} className="w-full">
+            {oauthLoading ? <RefreshCw size={16} className="animate-spin" /> : <LinkIcon size={16} />}
+            Enregistrer OAuth2
+          </Button>
         </CardContent>
       </Card>
 
