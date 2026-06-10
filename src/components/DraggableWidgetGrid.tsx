@@ -144,14 +144,39 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
     setOverIndex(null);
   };
 
-  // --- Touch handlers (mobile) ---
-  const handleTouchStart = (index: number) => {
-    touchCurrentItem.current = index;
-    setDragIndex(index);
+  // --- Touch handlers (mobile) — long-press to start, cancels on scroll ---
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
   };
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchCurrentItem.current === null || !gridRef.current) return;
+
+  const handleTouchStart = (e: React.TouchEvent, index: number) => {
     const touch = e.touches[0];
+    touchActivated.current = false;
+    touchStartPos.current = { x: touch.clientX, y: touch.clientY };
+    clearLongPress();
+    longPressTimer.current = setTimeout(() => {
+      touchActivated.current = true;
+      touchCurrentItem.current = index;
+      setDragIndex(index);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touchActivated.current && touchStartPos.current) {
+      const dx = Math.abs(touch.clientX - touchStartPos.current.x);
+      const dy = Math.abs(touch.clientY - touchStartPos.current.y);
+      if (dx > 10 || dy > 10) {
+        clearLongPress();
+        return;
+      }
+    }
+    if (!touchActivated.current || touchCurrentItem.current === null || !gridRef.current) return;
+    e.preventDefault();
     const els = gridRef.current.querySelectorAll("[data-widget-idx]");
     for (let i = 0; i < els.length; i++) {
       const rect = els[i].getBoundingClientRect();
@@ -161,15 +186,20 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
       }
     }
   };
+
   const handleTouchEnd = () => {
+    clearLongPress();
     if (
+      touchActivated.current &&
       touchCurrentItem.current !== null &&
       overIndex !== null &&
       touchCurrentItem.current !== overIndex
     ) {
       reorder(touchCurrentItem.current, overIndex);
     }
+    touchActivated.current = false;
     touchCurrentItem.current = null;
+    touchStartPos.current = null;
     setDragIndex(null);
     setOverIndex(null);
   };
