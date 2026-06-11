@@ -294,8 +294,6 @@ const HeroBanner = () => {
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
             onCanPlayThrough={() => handleBufferReady(bufIdx)}
-            onCanPlay={() => handleBufferReady(bufIdx)}
-            onLoadedData={() => handleBufferReady(bufIdx)}
             onError={() => { if (isVisible) setVideoFailed(true); }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible && bufferReady[bufIdx] ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
