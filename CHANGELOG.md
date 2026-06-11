@@ -8,6 +8,17 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.94.2] - 2026-06-11
+
+### Sync Remix — mode débutant par copie directe
+
+- **Workflow GitHub simplifié** : remplacement du cherry-pick/plage par une copie directe du code source vers le remix.
+- **Plus simple à lancer** : le champ `ref` accepte `main` ou un tag comme `v2.94.2`; si une plage est saisie, le workflow prend automatiquement la version finale.
+- **PR fiable** : une Pull Request est créée dès que Git détecte de vraies différences après exclusion des fichiers protégés du remix.
+- **Logs clairs** : affichage des fichiers modifiés détectés et message explicite si le remix est déjà identique à la source.
+
+---
+
 ## [2.94.1] - 2026-06-11
 
 ### Sync Remix — branche valide même si la plage contient un espace
