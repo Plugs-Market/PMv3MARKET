@@ -57,6 +57,8 @@ const HeroBanner = () => {
   const [bufferReady, setBufferReady] = useState([false, false]);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
+  const autoplayRetryTimersRef = useRef<number[]>([]);
+  const autoplayFrameRef = useRef<number | null>(null);
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -169,6 +171,46 @@ const HeroBanner = () => {
     const videoIdx = bufferVideos[bufIdx];
     if (videoIdx < 0 || !videos[videoIdx]) return null;
     return proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion)) ?? null;
+  };
+
+  const prepareVideoElement = (el: HTMLVideoElement | null) => {
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.setAttribute("muted", "");
+    el.setAttribute("autoplay", "");
+    el.setAttribute("playsinline", "");
+    el.setAttribute("webkit-playsinline", "");
+  };
+
+  const requestBufferPlay = (bufIdx: number) => {
+    const el = bufferRefs.current[bufIdx];
+    if (!el || !getBufferUrl(bufIdx)) return;
+    prepareVideoElement(el);
+    if (el.readyState === 0) {
+      try { el.load(); } catch { void 0; }
+    }
+    el.play().catch(() => {});
+  };
+
+  const clearAutoplayRetries = () => {
+    if (autoplayFrameRef.current !== null) {
+      cancelAnimationFrame(autoplayFrameRef.current);
+      autoplayFrameRef.current = null;
+    }
+    autoplayRetryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    autoplayRetryTimersRef.current = [];
+  };
+
+  const scheduleVisibleBufferPlay = () => {
+    clearAutoplayRetries();
+    requestBufferPlay(visibleBuffer);
+    autoplayFrameRef.current = requestAnimationFrame(() => requestBufferPlay(visibleBuffer));
+    autoplayRetryTimersRef.current = [120, 350, 900, 1600].map((delay) => (
+      window.setTimeout(() => requestBufferPlay(visibleBuffer), delay)
+    ));
   };
 
   const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
