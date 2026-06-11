@@ -87,6 +87,10 @@ const HeroBanner = () => {
         .maybeSingle()
         .then(({ data }) => handle(data));
     };
+    // Toujours rafraîchir depuis le cache local en premier (cas d'un retour BFCache
+    // / d'une réouverture d'iframe Discord où l'effet rejoue mais l'état pourrait
+    // avoir été perdu).
+    applySettings(getCached());
     // Reuse the in-flight request fired from index.html (no double round-trip)
     const inflight = (window as any).__siteSettingsPromise__;
     if (inflight && typeof inflight.then === "function") {
@@ -100,7 +104,36 @@ const HeroBanner = () => {
     } else {
       fetchFromClient();
     }
-    return () => { cancelled = true; };
+
+    // BFCache / iframe re-show : Discord suspend puis restaure la page sans
+    // re-exécuter les scripts. On force un refetch + reset des flags vidéo
+    // pour relancer l'autoplay (sinon la vidéo reste en opacity-0).
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        applySettings(getCached());
+        fetchFromClient();
+        setVideoReady(false);
+        setVideoFailed(false);
+        const v = videoRef.current;
+        if (v) { try { v.load(); v.play().catch(() => {}); } catch { void 0; } }
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        // Ne refait pas un round-trip systématique, mais réveille la vidéo.
+        const v = videoRef.current;
+        if (v && v.paused) {
+          try { v.play().catch(() => {}); } catch { void 0; }
+        }
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [applySettings]);
 
   useEffect(() => {
