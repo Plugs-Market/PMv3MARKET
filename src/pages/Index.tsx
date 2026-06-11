@@ -90,18 +90,25 @@ const Index = () => {
       }
     };
 
+    const fetchFromClient = () =>
+      supabase
+        .from("site_settings")
+        .select("default_view_mode")
+        .eq("id", 1)
+        .maybeSingle()
+        .then(({ data }) => apply(data));
     // Reuse the in-flight request fired from index.html
     const inflight = (window as any).__siteSettingsPromise__;
     if (inflight && typeof inflight.then === "function") {
-      inflight.then(apply).catch(() => {});
+      inflight
+        .then((data: any) => {
+          if (data) apply(data);
+          else fetchFromClient();
+        })
+        .catch(() => { fetchFromClient(); });
       return;
     }
-    supabase
-      .from("site_settings")
-      .select("default_view_mode")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data }) => apply(data));
+    fetchFromClient();
   }, []);
 
   // Sync preferred menu when user changes (login/logout) — only si rien n'est déjà sauvegardé
