@@ -852,7 +852,13 @@ Deno.serve(async (req) => {
             : (w?.main_subscription_enabled ?? true);
 
           const targets = buildSubscriptionTargets(w);
-          const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
+          const subBtnsRaw = Array.isArray((w as any)?.subscription_buttons) ? (w as any).subscription_buttons : [];
+          const botFromBtns = subBtnsRaw
+            .filter((b: any) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+            .map((b: any, i: number) => ({ kind: b.bot_kind, button_label: b.text, row: b.row ?? i, sort_order: i }));
+          const botTargetsRaw = botFromBtns.length > 0
+            ? botFromBtns
+            : (Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : []);
 
           if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
