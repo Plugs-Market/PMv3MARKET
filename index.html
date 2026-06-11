@@ -44,8 +44,8 @@
         function preloadFromSettings(s){
           if (!s) return;
           var v = s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
-          if (s.banner_url) preload(s.banner_url + v, 'image');
-          if (Array.isArray(s.banner_videos) && s.banner_videos[0]) preload(s.banner_videos[0] + v, 'video');
+          if (s.banner_url) preload(rewriteMedia(s.banner_url + v), 'image');
+          if (Array.isArray(s.banner_videos) && s.banner_videos[0]) preload(rewriteMedia(s.banner_videos[0] + v), 'video');
         }
         // 1) Preload INSTANTLY from local cache (returning visitors)
         try {
