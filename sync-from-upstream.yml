@@ -64,6 +64,7 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Config Git
         run: |
@@ -94,9 +95,10 @@ jobs:
             exit 1
           fi
 
-          AUTH_REPO=$(echo "$UPSTREAM_REPO" | sed "s#https://#https://x-access-token:${UPSTREAM_TOKEN}@#")
-          git remote add upstream "$AUTH_REPO" || git remote set-url upstream "$AUTH_REPO"
-          git fetch upstream "$UPSTREAM_BRANCH" --tags --force
+          git remote add upstream "$UPSTREAM_REPO" || git remote set-url upstream "$UPSTREAM_REPO"
+          BASIC_AUTH=$(printf "x-access-token:%s" "$UPSTREAM_TOKEN" | base64 -w 0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC_AUTH" \
+            fetch upstream "$UPSTREAM_BRANCH" --tags --force
 
       - name: Créer branche de sync
         id: branch
@@ -144,7 +146,11 @@ jobs:
           fi
 
       - name: Push branche
-        run: git push origin "${{ steps.branch.outputs.branch }}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "${{ steps.branch.outputs.branch }}"
 
       - name: Créer Pull Request
         env:
