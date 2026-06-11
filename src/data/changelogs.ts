@@ -31,6 +31,28 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.94.3",
+    date: "2026-06-11",
+    title: "Header — transitions vidéo fluides par double buffer",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎬 HERO BANNER ━━━━━━━━━━",
+      "Nouveau système de double buffer (crossfade) pour éliminer les flashs noirs/blancs lors du changement ou de la boucle des vidéos du header.",
+      "Deux éléments <video> superposés : la vidéo visible et une vidéo cachée qui précharge la suivante.",
+      "Transition CSS opacity de 700ms entre les deux couches quand la vidéo suivante est prête.",
+      "Conservation du loop natif pour les configurations à une seule vidéo (pas de changement de comportement).",
+      "Preload auto sur la vidéo cachée pour des transitions instantanées sans temps de chargement visible.",
+    ],
+    files: {
+      modified: [
+        "src/components/HeroBanner.tsx",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
+  {
     version: "2.94.2",
     date: "2026-06-11",
     title: "Sync Remix — mode débutant par copie directe",
