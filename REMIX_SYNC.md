@@ -39,20 +39,24 @@ Côté remix, en local :
 ```bash
 git fetch upstream --tags
 
-# Option A — appliquer une version unique
+# Option A — version unique (toujours safe)
 git cherry-pick v2.92.1
 
-# Option B — appliquer une plage de versions consolidées
-git cherry-pick v2.88.0^..v2.92.1
-
-# En cas de conflit sur fichiers PROTÉGÉS (voir liste plus bas) :
-git checkout --ours -- src/data/products.ts src/index.css public/ src/assets/
-git add -A && git cherry-pick --continue
-
-git push
+# Option B — plage de versions (fonctionne seulement si les tags
+# pointent vers des commits DISTINCTS, c.-à-d. pour les versions
+# taguées APRÈS la mise en place de ce système)
+git cherry-pick v2.93.0^..v2.94.0
 ```
 
-Push GitHub → Lovable Cloud du remix sync automatiquement :
+> **Pour l'historique existant (v2.88.0 → v2.92.1)** : les 7 premiers tags pointent vers le même commit consolidé. Utilise plutôt la **méthode chat IA** (cf. §2) ou compare manuellement avec `git diff upstream/main -- src/` pour synchroniser un remix qui n'a pas encore ces versions.
+
+En cas de conflit sur fichiers PROTÉGÉS :
+```bash
+git checkout --ours -- src/data/products.ts src/index.css public/ src/assets/
+git add -A && git cherry-pick --continue
+```
+
+Push GitHub → Lovable Cloud du remix sync automatiquement.
 - ✅ Frontend `src/**`
 - ✅ Edge functions `supabase/functions/**` (redéploiement auto)
 - ✅ Migrations SQL `supabase/migrations/**` (rejouées auto dans l'ordre)
