@@ -107,9 +107,26 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC_AUTH" \\
             fetch upstream "$UPSTREAM_BRANCH" --tags --force
 
+      - name: Nettoyer l'entrée ref
+        id: normalize
+        run: |
+          RAW_REF="\${{ github.event.inputs.ref }}"
+          REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
+
+          if [ -z "$REF" ]; then
+            echo "❌ Le champ ref est vide. Exemple attendu : v2.88.0^..v2.94.0"
+            exit 1
+          fi
+
+          if [ "$REF" != "$RAW_REF" ]; then
+            echo "ℹ️ Ref nettoyée : '$RAW_REF' → '$REF'"
+          fi
+
+          echo "ref=$REF" >> $GITHUB_OUTPUT
+
       - name: Vérifier que le tag/plage existe
         run: |
-          REF="\${{ github.event.inputs.ref }}"
+          REF="\${{ steps.normalize.outputs.ref }}"
           echo "🔎 Vérification du tag/plage : $REF"
 
           if [[ "$REF" == *".."* ]]; then
@@ -128,17 +145,17 @@ jobs:
         id: branch
         run: |
           BASE_SHA=$(git rev-parse HEAD)
-          BRANCH="sync/upstream-\${{ github.event.inputs.ref }}-$(date +%Y%m%d-%H%M%S)"
-          BRANCH=$(echo "$BRANCH" | tr '^.' '--')
+          SAFE_REF=$(printf "%s" "\${{ steps.normalize.outputs.ref }}" | sed -E 's#[^A-Za-z0-9_-]+#-#g; s#-+#-#g; s#^-|-$##g')
+          BRANCH="sync/upstream-\${SAFE_REF}-$(date +%Y%m%d-%H%M%S)"
           git checkout -b "$BRANCH"
           echo "base_sha=$BASE_SHA" >> $GITHUB_OUTPUT
           echo "branch=$BRANCH" >> $GITHUB_OUTPUT
 
-      - name: Cherry-pick \${{ github.event.inputs.ref }}
+      - name: Cherry-pick ref normalisée
         id: pick
         run: |
           set -e
-          REF="\${{ github.event.inputs.ref }}"
+          REF="\${{ steps.normalize.outputs.ref }}"
           echo "Cherry-pick de : $REF"
           if ! git cherry-pick -x --strategy=recursive -X theirs "$REF"; then
             if [ -d ".git/sequencer" ] || [ -f ".git/CHERRY_PICK_HEAD" ]; then
@@ -153,7 +170,7 @@ jobs:
       - name: Restaurer fichiers PROTÉGÉS (version du remix)
         if: always()
         run: |
-          REF="\${{ github.event.inputs.ref }}"
+          REF="\${{ steps.normalize.outputs.ref }}"
 
           # Restaure les fichiers branding/contenu du remix
           while IFS= read -r path; do
