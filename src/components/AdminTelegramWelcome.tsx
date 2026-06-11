@@ -14,10 +14,12 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp" | "invite";
+  type: "link" | "miniapp" | "invite" | "bot";
   row: number;
   /** Pour le type "invite": liste des chat_id (canal/groupe) pour lesquels une invitation éphémère unique sera générée. */
   invite_chat_ids?: number[];
+  /** Pour le type "bot": quel bot démarrer (principal ou de secours). */
+  bot_kind?: "main" | "backup";
 }
 
 interface SubscriptionTarget {
