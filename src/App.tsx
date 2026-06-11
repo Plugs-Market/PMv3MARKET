@@ -29,9 +29,12 @@ import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
 
 const queryClient = new QueryClient();
 
+import { useDiscordActivity } from "@/hooks/useDiscordActivity";
+
 const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
   useSiteMeta();
   useThemeSettings();
+  useDiscordActivity();
   return <>{children}</>;
 };
 
