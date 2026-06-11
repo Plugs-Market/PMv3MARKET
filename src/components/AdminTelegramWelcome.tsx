@@ -106,6 +106,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     subscription_targets: [],
     subscription_require_all: true,
     subscription_bot_targets: [],
+    subscription_buttons: [],
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
