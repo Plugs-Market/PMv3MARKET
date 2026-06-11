@@ -390,7 +390,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
             subscription_require_all: true,
-            subscription_bot_targets: config.subscription_bot_targets,
+            subscription_bot_targets: finalBotTargets,
             subscription_buttons: filteredSubscriptionButtons,
           },
         });
