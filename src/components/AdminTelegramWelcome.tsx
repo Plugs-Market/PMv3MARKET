@@ -316,6 +316,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
         formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
+        formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
