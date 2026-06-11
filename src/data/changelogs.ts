@@ -51,6 +51,42 @@ export const changelogs: ChangelogEntry[] = [
 
 
   {
+    version: "2.93.0",
+    date: "2026-06-11",
+    title: "Sync GitHub cross-remix — workflow upstream automatisé",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔄 Sync Remix (nouveau) ━━━━━━━━━━",
+      "Nouveau workflow GitHub Actions sync-from-upstream.yml : chaque remix peut cherry-picker un tag du repo source (Plugs Market v2) et ouvrir automatiquement une Pull Request.",
+      "Fichiers PROTÉGÉS (branding, contenu, secrets) restaurés automatiquement après le cherry-pick : src/data/products.ts, src/index.css, tailwind.config.ts, index.html, public/, src/assets/, supabase/config.toml, src/integrations/supabase/client.ts, types.ts, .env.",
+      "Détection intelligente des commits vides : si le tag ne touche que des fichiers protégés, le job se termine en succès avec 'rien à synchroniser' (au lieu d'échouer sur 'No commits between').",
+      "Authentification via header HTTP basic (extraheader) au lieu de token-in-URL — évite l'écrasement du token par actions/checkout et supporte les tokens longs.",
+      "Vérification préalable de l'accès au repo source via API GitHub (HTTP 200) avec message d'erreur explicite (SSO, scope, droits).",
+      "━━━━━━━━━━ 🎛️ Panel admin ━━━━━━━━━━",
+      "Nouvelle section 'Sync Remix' (AdminSyncTemplate) dans Tools → affiche le workflow complet avec bouton 'Copier le code' pour le coller dans .github/workflows/ du remix.",
+      "Instructions pas-à-pas : activer Actions permissions, ajouter le secret UPSTREAM_TOKEN (classic, scope repo), créer le fichier, lancer 'Run workflow'.",
+      "━━ 🚀 DÉPLOIEMENT REQUIS (côté remix uniquement) ━━",
+      "1. Copier .github/workflows/sync-from-upstream.yml dans le repo remix depuis Admin → Tools → Sync Remix.",
+      "2. Settings GitHub du remix → Actions → General → cocher 'Read and write permissions' + 'Allow GitHub Actions to create and approve pull requests'.",
+      "3. Ajouter le secret UPSTREAM_TOKEN dans Settings → Secrets and variables → Actions (token GitHub classic avec scope repo, accès au repo SOURCE privé).",
+      "4. Tester via Actions → 'Sync from Plugs Market v2' → Run workflow avec un tag (ex: v2.93.0).",
+    ],
+    files: {
+      created: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/README.md",
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "REMIX_SYNC.md",
+      ],
+      modified: [
+        "src/components/AdminTools.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.92.1",
     date: "2026-06-10",
     title: "Réordonnancement menus admin — sauvegarde locale & BDD fiable",
