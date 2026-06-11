@@ -656,7 +656,7 @@ Deno.serve(async (req) => {
         updateData.subscription_buttons = arr
           .filter((b: any) => b && typeof b.text === "string" && b.text.trim().length > 0)
           .map((b: any, i: number) => {
-            const type = b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link";
+            const type = b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : b.type === "bot" ? "bot" : "link";
             const out: any = {
               text: String(b.text),
               type,
@@ -667,6 +667,9 @@ Deno.serve(async (req) => {
               out.invite_chat_ids = Array.isArray(b.invite_chat_ids)
                 ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
                 : [];
+            }
+            if (type === "bot") {
+              out.bot_kind = b.bot_kind === "backup" ? "backup" : "main";
             }
             return out;
           });
