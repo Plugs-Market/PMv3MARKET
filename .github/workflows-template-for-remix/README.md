@@ -23,10 +23,11 @@ Sur `github.com/<toi>/<remix>` :
 1. Cliquer **Add file → Create new file**
 2. Nom du fichier : `.github/workflows/sync-from-upstream.yml`
 3. Coller le contenu de [`sync-from-upstream.yml`](./sync-from-upstream.yml)
-4. **⚠️ Modifier la ligne `UPSTREAM_REPO`** avec l'URL exacte de ton repo source Plugs Market v2 :
+4. ✅ L'URL source est **déjà configurée** dans le template :
    ```yaml
-   UPSTREAM_REPO: "https://github.com/<TON_USER>/<TON_REPO_SOURCE>.git"
+   UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2.git"
    ```
+   Si ce remix pointe vers un autre source, modifier cette ligne.
 5. Si tu as des fichiers protégés supplémentaires propres à ce remix, les ajouter dans `PROTECTED_PATHS`.
 6. **Commit directly to the main branch**.
 
