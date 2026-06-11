@@ -1,0 +1,187 @@
+name: 🔄 Update remix depuis Plugs Market v2
+
+# ⚠️ CE FICHIER EST UN TEMPLATE
+# À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
+# Ne sert à RIEN dans le projet source lui-même.
+#
+# ✅ Mode débutant : ce workflow ne fait plus de cherry-pick compliqué.
+# Il copie simplement le code du repo SOURCE vers le repo REMIX,
+# en gardant les fichiers protégés du remix.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Version source à copier : main ou tag ex v2.94.2"
+        required: true
+        default: "main"
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2.git"
+  UPSTREAM_BRANCH: "main"
+
+jobs:
+  update-remix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout remix
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+
+      - name: Config Git
+        run: |
+          git config user.name "lovable-sync-bot"
+          git config user.email "lovable-sync-bot@users.noreply.github.com"
+
+      - name: Vérifier le token GitHub
+        env:
+          UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          if [ -z "$UPSTREAM_TOKEN" ]; then
+            echo "❌ Secret UPSTREAM_TOKEN vide ou absent dans le repo REMIX."
+            echo "➡️ Va dans le repo REMIX : Settings → Secrets and variables → Actions → Repository secrets."
+            exit 1
+          fi
+
+          REPO_PATH=$(echo "$UPSTREAM_REPO" | sed -E 's#https://github.com/##; s#\.git$##')
+          HTTP_STATUS=$(curl -sS -o /tmp/upstream.json -w "%{http_code}" \
+            -H "Authorization: Bearer $UPSTREAM_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO_PATH")
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "❌ Le token ne peut pas lire le repo SOURCE $REPO_PATH (HTTP $HTTP_STATUS)."
+            echo "➡️ Le token doit être un classic token avec scope repo et accès au repo source + remix."
+            cat /tmp/upstream.json
+            exit 1
+          fi
+
+          echo "✅ Token OK : accès au repo source confirmé."
+
+      - name: Préparer la version source à copier
+        id: source_ref
+        run: |
+          RAW_REF="${{ github.event.inputs.ref }}"
+          REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
+
+          if [ -z "$REF" ]; then
+            REF="main"
+          fi
+
+          if [[ "$REF" == *".."* ]]; then
+            END="${REF##*..}"
+            echo "ℹ️ Une plage a été saisie ($REF). Mode débutant : je copie seulement la version finale $END."
+            REF="$END"
+          fi
+
+          SAFE_REF=$(printf "%s" "$REF" | sed -E 's#[^A-Za-z0-9_-]+#-#g; s#-+#-#g; s#^-|-$##g')
+          BRANCH="sync/update-from-source-${SAFE_REF}-$(date +%Y%m%d-%H%M%S)"
+
+          echo "ref=$REF" >> $GITHUB_OUTPUT
+          echo "branch=$BRANCH" >> $GITHUB_OUTPUT
+          echo "✅ Version source demandée : $REF"
+
+      - name: Télécharger le repo source
+        env:
+          UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          BASIC_AUTH=$(printf "x-access-token:%s" "$UPSTREAM_TOKEN" | base64 -w 0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC_AUTH" \
+            clone --no-checkout "$UPSTREAM_REPO" /tmp/plugsmarket-source
+
+          cd /tmp/plugsmarket-source
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC_AUTH" \
+            fetch origin --tags --force
+
+          REF="${{ steps.source_ref.outputs.ref }}"
+          if [ "$REF" = "main" ]; then
+            git checkout "origin/$UPSTREAM_BRANCH"
+          else
+            git checkout "$REF"
+          fi
+
+          echo "✅ Source prête : $(git rev-parse --short HEAD)"
+
+      - name: Créer la branche de mise à jour
+        run: |
+          git checkout -b "${{ steps.source_ref.outputs.branch }}"
+
+      - name: Copier le code source en gardant les fichiers du remix
+        run: |
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/workflows/sync-from-upstream.yml' \
+            --exclude='src/data/products.ts' \
+            --exclude='src/index.css' \
+            --exclude='tailwind.config.ts' \
+            --exclude='index.html' \
+            --exclude='public/' \
+            --exclude='src/assets/' \
+            --exclude='supabase/config.toml' \
+            --exclude='src/integrations/supabase/client.ts' \
+            --exclude='src/integrations/supabase/types.ts' \
+            --exclude='.env' \
+            /tmp/plugsmarket-source/ ./
+
+          git add -A
+          echo "━━━━━━━━━━ Fichiers modifiés détectés ━━━━━━━━━━"
+          git status --short || true
+
+      - name: Vérifier si une PR est nécessaire
+        id: diff
+        run: |
+          if git diff --cached --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "ℹ️ Aucune différence à copier. Le remix est déjà identique à cette version source, sauf fichiers protégés."
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+            echo "✅ Différences trouvées : une Pull Request va être créée."
+          fi
+
+      - name: Commit update
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          git commit -m "sync: update remix from Plugs Market v2 ${{ steps.source_ref.outputs.ref }}"
+
+      - name: Push branche
+        if: steps.diff.outputs.has_changes == 'true'
+        env:
+          UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          git remote set-url origin "https://x-access-token:${UPSTREAM_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "${{ steps.source_ref.outputs.branch }}"
+
+      - name: Créer Pull Request
+        if: steps.diff.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          cat > /tmp/pr-body.md <<'EOF'
+          Mise à jour automatique du remix depuis Plugs Market v2.
+
+          Version source copiée : `${{ steps.source_ref.outputs.ref }}`
+
+          ### Ce que fait ce workflow
+          - Copie le code source dans le remix.
+          - Garde les fichiers protégés du remix : branding, produits, assets, client backend, .env.
+          - Crée cette Pull Request seulement si Git voit de vrais changements.
+
+          ### Après merge
+          - Attends la synchronisation Lovable/GitHub.
+          - Vérifie le preview du remix.
+          EOF
+
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "🔄 Update remix depuis Plugs Market v2 ${{ steps.source_ref.outputs.ref }}" \
+            --body-file /tmp/pr-body.md \
+            --base "$UPSTREAM_BRANCH" \
+            --head "${{ steps.source_ref.outputs.branch }}"
