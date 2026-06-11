@@ -55,6 +55,7 @@ interface WelcomeConfig {
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
   subscription_bot_targets: SubscriptionBotTarget[];
+  subscription_buttons: WelcomeButton[];
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
@@ -105,6 +106,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     subscription_targets: [],
     subscription_require_all: true,
     subscription_bot_targets: [],
+    subscription_buttons: [],
   });
   const [adminGroups, setAdminGroups] = useState<AdminGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
@@ -223,6 +225,17 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
           }))
         : [],
+      subscription_buttons: Array.isArray((welcome as any).subscription_buttons)
+        ? ((welcome as any).subscription_buttons as any[]).map((b: any, i: number) => ({
+            text: b.text || "",
+            url: b.url || "",
+            type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
+            row: typeof b.row === "number" ? b.row : i,
+            invite_chat_ids: Array.isArray(b.invite_chat_ids)
+              ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
+              : [],
+          }))
+        : [],
     });
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
@@ -254,6 +267,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     setSaving(true);
     try {
       const filteredButtons = config.buttons.filter((b) => {
+        if (!b.text.trim()) return false;
+        if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        return !!b.url.trim();
+      });
+      const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
         if (!b.text.trim()) return false;
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
         return !!b.url.trim();
@@ -298,6 +316,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
         formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
+        formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
         const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
@@ -351,6 +370,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             subscription_targets: config.subscription_targets,
             subscription_require_all: true,
             subscription_bot_targets: config.subscription_bot_targets,
+            subscription_buttons: filteredSubscriptionButtons,
           },
         });
         if (error || data?.error) {
@@ -495,6 +515,50 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       [updated[index], updated[target]] = [updated[target], updated[index]];
       return { ...prev, buttons: updated };
     });
+  };
+
+  // --- Subscription buttons helpers (same shape as welcome buttons) ---
+  const addSubButton = () => {
+    if (config.subscription_buttons.length >= 6) { toast.error("Maximum 6 boutons"); return; }
+    setConfig((prev) => {
+      const nextRow = prev.subscription_buttons.length === 0 ? 0 : Math.max(...prev.subscription_buttons.map((b) => b.row)) + 1;
+      return { ...prev, subscription_buttons: [...prev.subscription_buttons, { text: "", url: "", type: "link", row: nextRow, invite_chat_ids: [] }] };
+    });
+  };
+  const updateSubButton = (index: number, field: keyof WelcomeButton, value: string | number | number[]) => {
+    setConfig((prev) => ({ ...prev, subscription_buttons: prev.subscription_buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)) }));
+  };
+  const toggleSubInviteChat = (index: number, chatId: number) => {
+    setConfig((prev) => ({
+      ...prev,
+      subscription_buttons: prev.subscription_buttons.map((b, i) => {
+        if (i !== index) return b;
+        const current = Array.isArray(b.invite_chat_ids) ? b.invite_chat_ids : [];
+        const next = current.includes(chatId) ? current.filter((x) => x !== chatId) : [...current, chatId];
+        return { ...b, invite_chat_ids: next };
+      }),
+    }));
+  };
+  const removeSubButton = (index: number) => {
+    setConfig((prev) => ({ ...prev, subscription_buttons: prev.subscription_buttons.filter((_, i) => i !== index) }));
+  };
+  const moveSubButton = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= config.subscription_buttons.length) return;
+    setConfig((prev) => {
+      const updated = [...prev.subscription_buttons];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, subscription_buttons: updated };
+    });
+  };
+  const getSubRowOptions = (currentIndex: number): number[] => {
+    const rows = new Set<number>();
+    config.subscription_buttons.forEach((b, i) => { if (i !== currentIndex) rows.add(b.row); });
+    const current = config.subscription_buttons[currentIndex]?.row ?? 0;
+    rows.add(current);
+    const maxRow = Math.max(...Array.from(rows), -1);
+    rows.add(maxRow + 1);
+    return Array.from(rows).sort((a, b) => a - b);
   };
 
   const getRowOptions = (currentIndex: number): number[] => {
@@ -1237,6 +1301,84 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     </Select>
                   </div>
                 )}
+              </div>
+
+              {/* Boutons personnalisés du message de vérification (même système que l'accueil) */}
+              <div className="space-y-3 p-3 rounded-lg border border-border/60 bg-background/40">
+                <Label className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                  <Ticket size={12} /> Boutons du message de vérification
+                </Label>
+                <p className="text-[11px] text-muted-foreground">
+                  Si configuré, ces boutons remplacent l'affichage automatique des canaux/bots. Le bouton "Vérifier" est ajouté à la fin automatiquement.
+                </p>
+                {config.subscription_buttons.map((btn, index) => {
+                  const rowOptions = getSubRowOptions(index);
+                  return (
+                    <div key={index} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs text-muted-foreground font-medium shrink-0">#{index + 1}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Rows3 size={12} className="text-muted-foreground" />
+                          <Select value={String(btn.row)} onValueChange={(v) => updateSubButton(index, "row", Number(v))}>
+                            <SelectTrigger className="h-8 w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {rowOptions.map((r) => (<SelectItem key={r} value={String(r)} className="text-xs">Ligne {r + 1}</SelectItem>))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, -1)} disabled={index === 0} className="h-8 w-8 p-0"><ArrowUp size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, 1)} disabled={index === config.subscription_buttons.length - 1} className="h-8 w-8 p-0"><ArrowDown size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => removeSubButton(index)} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"><Trash2 size={14} /></Button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-[1fr_auto] gap-2">
+                        <Input placeholder="Texte du bouton" value={btn.text} onChange={(e) => updateSubButton(index, "text", e.target.value)} className="text-xs" />
+                        <Select value={btn.type} onValueChange={(val) => updateSubButton(index, "type", val)}>
+                          <SelectTrigger className="w-[140px] text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
+                            <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
+                            <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {btn.type === "invite" ? (
+                        <div className="space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                          <p className="text-[10px] text-muted-foreground leading-snug">
+                            🎟️ À chaque clic, le bot crée une <b>invitation éphémère et unique</b> (5 min) pour chaque canal/groupe sélectionné. Ouverture en mini-app Telegram.
+                          </p>
+                          {adminGroups.length === 0 ? (
+                            <p className="text-[11px] text-muted-foreground italic">Aucun canal/groupe admin détecté.</p>
+                          ) : (
+                            <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+                              {adminGroups.map((g) => {
+                                const selected = (btn.invite_chat_ids || []).includes(g.chat_id);
+                                return (
+                                  <label key={g.chat_id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background/60 cursor-pointer">
+                                    <Checkbox checked={selected} onCheckedChange={() => toggleSubInviteChat(index, g.chat_id)} />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="text-xs font-medium truncate">{g.title || `#${g.chat_id}`}</div>
+                                      <div className="text-[10px] text-muted-foreground truncate">{g.chat_type}{g.username ? ` · @${g.username}` : ""} · {g.chat_id}</div>
+                                    </div>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {(btn.invite_chat_ids?.length || 0) > 0 && (
+                            <p className="text-[10px] text-primary">{btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <Input placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"} value={btn.url} onChange={(e) => updateSubButton(index, "url", e.target.value)} className="text-xs" />
+                      )}
+                    </div>
+                  );
+                })}
+                <Button variant="outline" size="sm" onClick={addSubButton} className="w-full" disabled={config.subscription_buttons.length >= 6}>
+                  <Plus size={14} /> Ajouter un bouton
+                </Button>
               </div>
 
               {/* Invitation message */}

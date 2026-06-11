@@ -2921,6 +2921,7 @@ export type Database = {
           main_subscription_enabled: boolean
           message_text: string
           subscription_bot_targets: Json
+          subscription_buttons: Json
           subscription_chat_id: number | null
           subscription_chat_title: string | null
           subscription_enabled: boolean
@@ -2946,6 +2947,7 @@ export type Database = {
           main_subscription_enabled?: boolean
           message_text?: string
           subscription_bot_targets?: Json
+          subscription_buttons?: Json
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
           subscription_enabled?: boolean
@@ -2971,6 +2973,7 @@ export type Database = {
           main_subscription_enabled?: boolean
           message_text?: string
           subscription_bot_targets?: Json
+          subscription_buttons?: Json
           subscription_chat_id?: number | null
           subscription_chat_title?: string | null
           subscription_enabled?: boolean

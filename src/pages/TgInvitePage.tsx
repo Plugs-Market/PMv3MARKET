@@ -58,7 +58,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 type Invite = { chatId: number; title: string; ok: boolean; url?: string; error?: string };
 
-async function requestInvites(body: { initData: string; buttonIndex: number }): Promise<{ data: any; error: Error | null }> {
+async function requestInvites(body: { initData: string; buttonIndex: number; source: "welcome" | "subscription" }): Promise<{ data: any; error: Error | null }> {
   const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-create-invite`, {
     method: "POST",
     headers: {
@@ -108,14 +108,15 @@ const TgInvitePage = () => {
         }
 
         const qp = new URLSearchParams(window.location.search);
-        const buttonIndex = Number(qp.get("b") || "-1");
+        const buttonIndex = Number(qp.get("b") ?? qp.get("s") ?? "-1");
+        const source: "welcome" | "subscription" = qp.get("s") !== null ? "subscription" : "welcome";
         if (!Number.isFinite(buttonIndex) || buttonIndex < 0) {
           setError("Bouton d'invitation invalide.");
           return;
         }
 
         const { data, error: invokeError } = await withTimeout(
-          requestInvites({ initData, buttonIndex }),
+          requestInvites({ initData, buttonIndex, source }),
           INVITE_TIMEOUT_MS,
         );
         if (cancelled) return;

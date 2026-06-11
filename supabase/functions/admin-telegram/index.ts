@@ -179,6 +179,7 @@ Deno.serve(async (req) => {
         subscription_targets: formData.get("subscription_targets") as string | null,
         subscription_require_all: formData.get("subscription_require_all") as string | null,
         subscription_bot_targets: formData.get("subscription_bot_targets") as string | null,
+        subscription_buttons: formData.get("subscription_buttons") as string | null,
       };
     } else {
       body = await req.json();
@@ -643,6 +644,32 @@ Deno.serve(async (req) => {
             row: typeof t.row === "number" ? t.row : i,
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
           }));
+      }
+      if (body.subscription_buttons !== undefined) {
+        let arr: any[] = [];
+        try {
+          arr = typeof body.subscription_buttons === "string"
+            ? JSON.parse(body.subscription_buttons)
+            : body.subscription_buttons;
+        } catch { arr = []; }
+        if (!Array.isArray(arr)) arr = [];
+        updateData.subscription_buttons = arr
+          .filter((b: any) => b && typeof b.text === "string" && b.text.trim().length > 0)
+          .map((b: any, i: number) => {
+            const type = b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link";
+            const out: any = {
+              text: String(b.text),
+              type,
+              url: typeof b.url === "string" ? b.url : "",
+              row: typeof b.row === "number" ? b.row : i,
+            };
+            if (type === "invite") {
+              out.invite_chat_ids = Array.isArray(b.invite_chat_ids)
+                ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
+                : [];
+            }
+            return out;
+          });
       }
 
       const { error } = await supabase

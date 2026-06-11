@@ -58,6 +58,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const initData = (body?.initData as string) || "";
     const btnIdx = Number.isFinite(Number(body?.buttonIndex)) ? Number(body.buttonIndex) : -1;
+    const source = (body?.source === "subscription") ? "subscription" : "welcome";
 
     if (btnIdx < 0) {
       return new Response(JSON.stringify({ error: "buttonIndex invalide" }), {
@@ -94,11 +95,13 @@ Deno.serve(async (req) => {
 
     const { data: welcome } = await supabase
       .from("telegram_welcome")
-      .select("buttons")
+      .select("buttons, subscription_buttons")
       .eq("id", 1)
       .maybeSingle();
-    const allBtns = Array.isArray(welcome?.buttons) ? (welcome!.buttons as any[]) : [];
-    const target = allBtns[btnIdx];
+    const sourceList = source === "subscription"
+      ? (Array.isArray((welcome as any)?.subscription_buttons) ? (welcome as any).subscription_buttons as any[] : [])
+      : (Array.isArray(welcome?.buttons) ? (welcome!.buttons as any[]) : []);
+    const target = sourceList[btnIdx];
     if (!target || target.type !== "invite" || !Array.isArray(target.invite_chat_ids) || target.invite_chat_ids.length === 0) {
       return new Response(JSON.stringify({ error: "Bouton d'invitation introuvable" }), {
         status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
