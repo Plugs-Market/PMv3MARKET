@@ -383,7 +383,14 @@ async function checkChannelMemberships(tgBases: string[], targets: SubscriptionT
     targets.map(async (t) => {
       let lastStatus: string | null = null;
       let lastOk = false;
-      for (const tgBase of tgBases) {
+      // Track every base response so we can require ALL bots to confirm membership.
+      // If any bot (admin in the chat) reports the user as not-member, we treat the
+      // user as not-member — this prevents stale/cached "member" responses from a
+      // non-admin bot from bypassing the verification gate.
+      let anyAdminReportedNotMember = false;
+      let anyAdminReportedMember = false;
+      for (let i = 0; i < tgBases.length; i++) {
+        const tgBase = tgBases[i];
         try {
           const r = await fetch(`${tgBase}/getChatMember`, {
             method: "POST",
@@ -392,10 +399,15 @@ async function checkChannelMemberships(tgBases: string[], targets: SubscriptionT
           });
           const md = await r.json();
           const status = md?.result?.status;
+          console.log("[subscription] getChatMember", { chat_id: t.chat_id, user_id: userId, baseIndex: i, ok: md.ok, status, description: md?.description });
           if (md.ok) {
             lastStatus = status || null;
             lastOk = true;
-            if (isTelegramMember(md.result)) return { target: t, isMember: true, status, ok: true };
+            if (isTelegramMember(md.result)) {
+              anyAdminReportedMember = true;
+            } else {
+              anyAdminReportedNotMember = true;
+            }
           } else {
             console.warn("[subscription] getChatMember failed", t.chat_id, md);
           }
@@ -403,7 +415,10 @@ async function checkChannelMemberships(tgBases: string[], targets: SubscriptionT
           console.error("[subscription] getChatMember error:", t.chat_id, e);
         }
       }
-      return { target: t, isMember: false, status: lastStatus, ok: lastOk };
+      // Strict: if ANY bot that can read the chat reports not-member, deny.
+      const isMember = anyAdminReportedMember && !anyAdminReportedNotMember;
+      console.log("[subscription] verdict", { chat_id: t.chat_id, isMember, anyAdminReportedMember, anyAdminReportedNotMember, lastStatus });
+      return { target: t, isMember, status: lastStatus, ok: lastOk };
     })
   );
 }
