@@ -106,26 +106,35 @@ const HeroBanner = () => {
       fetchFromClient();
     }
 
-    // BFCache / iframe re-show : Discord suspend puis restaure la page sans
-    // re-exécuter les scripts. On force un refetch + reset des flags vidéo
-    // pour relancer l'autoplay (sinon la vidéo reste en opacity-0).
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) {
-        applySettings(getCached());
-        fetchFromClient();
-        setVideoReady(false);
-        setVideoFailed(false);
-        const v = videoRef.current;
-        if (v) { try { v.load(); v.play().catch(() => {}); } catch { void 0; } }
+    // BFCache / iframe re-show : Discord ET Lovable mobile preview suspendent
+    // puis restaurent l'iframe. Certains contextes (Discord) émettent pageshow
+    // avec persisted=true, d'autres (Lovable mobile) émettent juste un
+    // visibilitychange sans persisted. On force le rechargement dans les deux
+    // cas pour garantir l'affichage du header / vidéo.
+    const forceRefresh = () => {
+      applySettings(getCached());
+      fetchFromClient();
+      setVideoReady(false);
+      setVideoFailed(false);
+      const v = videoRef.current;
+      if (v) {
+        try { v.load(); v.play().catch(() => {}); } catch { void 0; }
       }
     };
+    const onPageShow = (e: PageTransitionEvent) => {
+      // Always refresh on pageshow (works for both BFCache and normal restores)
+      if (e.persisted) forceRefresh();
+    };
+    let wasHidden = false;
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        // Ne refait pas un round-trip systématique, mais réveille la vidéo.
-        const v = videoRef.current;
-        if (v && v.paused) {
-          try { v.play().catch(() => {}); } catch { void 0; }
-        }
+      if (document.visibilityState === "hidden") {
+        wasHidden = true;
+        return;
+      }
+      if (document.visibilityState === "visible" && wasHidden) {
+        wasHidden = false;
+        // L'iframe vient d'être réaffichée → on relance comme un BFCache restore.
+        forceRefresh();
       }
     };
     window.addEventListener("pageshow", onPageShow);
