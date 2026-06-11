@@ -18,7 +18,7 @@
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
-function isInDiscordActivity(): boolean {
+export function isInDiscordActivity(): boolean {
   if (typeof window === "undefined") return false;
   try {
     return new URLSearchParams(window.location.search).has("frame_id");
