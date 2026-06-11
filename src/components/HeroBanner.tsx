@@ -284,8 +284,8 @@ const HeroBanner = () => {
             muted
             playsInline
             preload="auto"
-            loop={videos.length === 1}
-            onEnded={() => handleBufferEnded(bufIdx)}
+            loop={false}
+            onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
             onError={() => { if (isVisible) setVideoFailed(true); }}
