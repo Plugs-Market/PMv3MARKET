@@ -12,8 +12,14 @@
     <!-- Perf: precharge la banniere LCP (image + video) des le HTML, avant meme le bundle JS -->
     <script>
       (function(){
-        var SUPA = 'https://fjnlealojdadgtldlzyy.supabase.co';
-        var ANON = '***REMOVED-OLD-ANON-KEY***';
+        // Inside a Discord Activity iframe (?frame_id=...), all direct calls
+        // to <ref>.supabase.co are blocked by Discord's CSP. We must route
+        // every request through the same-origin URL mapping /.proxy/supabase/*.
+        var IS_DISCORD = false;
+        try { IS_DISCORD = new URLSearchParams(location.search).has('frame_id'); } catch(e){}
+        var SUPA = IS_DISCORD
+          ? (location.origin + '/.proxy/supabase')
+          : 'https://fjnlealojdadgtldlzyy.supabase.co';
         var head = document.head;
         function preload(url, as){
           if (!url) return;
