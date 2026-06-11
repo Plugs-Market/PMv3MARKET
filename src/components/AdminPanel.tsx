@@ -21,7 +21,7 @@ import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
 import AdminMedia from "@/components/AdminMedia";
-import AdminDiscord from "@/components/AdminDiscord";
+import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 
 
 
@@ -61,6 +61,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
 
 
 
