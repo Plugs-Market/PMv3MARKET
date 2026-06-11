@@ -4,7 +4,10 @@ import { proxifyUrl } from "@/lib/discordProxy";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
-const CROSSFADE_DURATION = 700;
+const CROSSFADE_DURATION = 1200;
+// Start crossfading this many seconds before the current clip ends so the
+// transition completes smoothly without ever showing the abrupt loop cut.
+const CROSSFADE_LEAD_TIME = 1.3;
 
 interface SiteSettings {
   site_title: string;
