@@ -302,6 +302,22 @@ const HeroBanner = () => {
 
   const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
+  useEffect(() => {
+    if (!hasVideo) return;
+    setBufferReady((prev) => {
+      const next = [...prev];
+      let changed = false;
+      bufferRefs.current.forEach((el, idx) => {
+        prepareVideoElement(el);
+        if (el && getBufferUrl(idx) && el.readyState >= 2 && !next[idx]) {
+          next[idx] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [hasVideo, videosKey, mediaVersion, bufferVideos]);
+
   // Safety net: whenever the visible buffer becomes ready (or visible buffer
   // changes), make sure it's actually playing. Some browsers ignore the
   // play() called inside onCanPlay on first mount.
@@ -310,6 +326,28 @@ const HeroBanner = () => {
     scheduleVisibleBufferPlay();
     return clearAutoplayRetries;
   }, [visibleBuffer, bufferReady, showVideo, videosKey, mediaVersion]);
+
+  useEffect(() => {
+    if (!showVideo) return;
+    const unlockPlayback = () => requestBufferPlay(visibleBuffer);
+    const onVisibilityReady = () => {
+      if (document.visibilityState === "visible") unlockPlayback();
+    };
+    document.addEventListener("visibilitychange", onVisibilityReady);
+    window.addEventListener("focus", unlockPlayback);
+    window.addEventListener("pageshow", unlockPlayback);
+    document.addEventListener("pointerdown", unlockPlayback, { capture: true, passive: true });
+    document.addEventListener("touchstart", unlockPlayback, { capture: true, passive: true });
+    document.addEventListener("click", unlockPlayback, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityReady);
+      window.removeEventListener("focus", unlockPlayback);
+      window.removeEventListener("pageshow", unlockPlayback);
+      document.removeEventListener("pointerdown", unlockPlayback, true);
+      document.removeEventListener("touchstart", unlockPlayback, true);
+      document.removeEventListener("click", unlockPlayback, true);
+    };
+  }, [visibleBuffer, showVideo, videosKey, mediaVersion]);
 
   return (
     <div
@@ -338,7 +376,10 @@ const HeroBanner = () => {
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
             onCanPlayThrough={() => handleBufferReady(bufIdx)}
-            onError={() => { if (isVisible) setVideoFailed(true); }}
+            onError={() => {
+              if (!isVisible) return;
+              window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+            }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible && bufferReady[bufIdx] ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
             poster={bannerDisplayUrl}
