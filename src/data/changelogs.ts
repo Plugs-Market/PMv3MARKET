@@ -31,6 +31,27 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.92.4",
+    date: "2026-06-11",
+    title: "Fix affichage du header et de la page d'accueil dans les webviews iframe",
+    scope: "safe-remix",
+    changes: [
+      "Route /index ajoutee dans App.tsx pour que les webviews et iframes (Lovable preview, etc.) qui chargent /index affichent correctement la page d'accueil au lieu d'une page vide.",
+      "Fallback client Supabase dans HeroBanner : si le fetch inline de index.html echoue ou retourne null (bloque par la politique de securite de l'iframe), le composant relance automatiquement une requete via le client Supabase pour recuperer les settings du header (image, video, titre, slogan).",
+      "Meme fallback dans Index.tsx : le mode d'affichage des produits et les settings du site sont recuperes via le client Supabase si la promise inline est vide, garantissant que la page d'accueil s'affiche toujours meme dans un contexte restreint.",
+    ],
+    files: {
+      modified: [
+        "src/App.tsx",
+        "src/components/HeroBanner.tsx",
+        "src/pages/Index.tsx",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
+  {
     version: "2.92.3",
     date: "2026-06-10",
     title: "Fix réordonnancement menus admin — sauvegarde locale & BDD fiable",

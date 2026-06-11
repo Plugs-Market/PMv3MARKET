@@ -6,6 +6,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.92.4] - 2026-06-11
+
+### Fix affichage du header et de la page d'accueil dans les webviews iframe
+
+- **Route `/index` dans App.tsx** : les webviews et iframes (Lovable preview, etc.) qui chargent `/index` affichent désormais correctement la page d'accueil au lieu d'une page vide.
+- **Fallback client Supabase dans HeroBanner** : si le fetch inline de `index.html` échoue ou retourne `null` (bloqué par la politique de sécurité de l'iframe), le composant relance automatiquement une requête via le client Supabase pour récupérer les settings du header (image, vidéo, titre, slogan).
+- **Même fallback dans Index.tsx** : le mode d'affichage des produits et les settings du site sont récupérés via le client Supabase si la promise inline est vide, garantissant que la page d'accueil s'affiche toujours même dans un contexte restreint.
+
+---
+
 ## [2.92.3] - 2026-06-10
 
 ### Fix réordonnancement menus admin — sauvegarde locale & BDD fiable
