@@ -155,7 +155,20 @@ jobs:
             fi
           fi
 
+      - name: Vérifier qu'il y a des commits à synchroniser
+        id: check
+        run: |
+          git fetch origin "$UPSTREAM_BRANCH" --depth=1 || true
+          AHEAD=$(git rev-list --count "origin/$UPSTREAM_BRANCH..HEAD" 2>/dev/null || echo "0")
+          echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
+          if [ "$AHEAD" = "0" ]; then
+            echo "ℹ️ Aucun nouveau commit par rapport à $UPSTREAM_BRANCH — rien à synchroniser (probablement uniquement des fichiers protégés)."
+          else
+            echo "✅ $AHEAD nouveau(x) commit(s) à synchroniser."
+          fi
+
       - name: Push branche
+        if: steps.check.outputs.ahead != '0'
         env:
           UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
         run: |
@@ -167,6 +180,7 @@ jobs:
           git push origin "${{ steps.branch.outputs.branch }}"
 
       - name: Créer Pull Request
+        if: steps.check.outputs.ahead != '0'
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
         run: |
