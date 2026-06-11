@@ -174,6 +174,33 @@ const HeroBanner = () => {
   const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
   const bannerDisplayUrl = versionedBannerUrl ?? undefined;
 
+  // Ref guard so we trigger the crossfade swap only once per cycle
+  const swapArmedRef = useRef(false);
+  // Pending swap target buffer (set when hidden isn't ready yet)
+  const pendingSwapRef = useRef<number | null>(null);
+
+  const performSwap = useCallback((hiddenBuf: number) => {
+    const hiddenEl = bufferRefs.current[hiddenBuf];
+    if (!hiddenEl) return;
+    try { hiddenEl.currentTime = 0; } catch { void 0; }
+    hiddenEl.play().catch(() => {});
+
+    const oldVisible = 1 - hiddenBuf;
+    setVisibleBuffer(hiddenBuf);
+    pendingSwapRef.current = null;
+
+    // After the crossfade completes, pause and rewind the now-hidden buffer
+    // so it's ready to be reused for the NEXT crossfade.
+    window.setTimeout(() => {
+      const oldVideo = bufferRefs.current[oldVisible];
+      if (oldVideo) {
+        oldVideo.pause();
+        try { oldVideo.currentTime = 0; } catch { void 0; }
+      }
+      swapArmedRef.current = false;
+    }, CROSSFADE_DURATION);
+  }, []);
+
   const handleBufferReady = (bufIdx: number) => {
     setBufferReady((prev) => {
       if (prev[bufIdx]) return prev;
@@ -181,15 +208,16 @@ const HeroBanner = () => {
       next[bufIdx] = true;
       return next;
     });
-    // Only autoplay the visible buffer here; the hidden one starts right
-    // before the crossfade so it's already playing when it becomes visible.
+    const el = bufferRefs.current[bufIdx];
+    // Autoplay the visible buffer
     if (bufIdx === visibleBuffer) {
-      bufferRefs.current[bufIdx]?.play().catch(() => {});
+      el?.play().catch(() => {});
+    }
+    // If a swap is pending and waiting on THIS buffer, run it now
+    if (pendingSwapRef.current === bufIdx) {
+      performSwap(bufIdx);
     }
   };
-
-  // Ref guard so we trigger the crossfade swap only once per cycle
-  const swapArmedRef = useRef(false);
 
   const handleTimeUpdate = (bufIdx: number) => {
     if (bufIdx !== visibleBuffer || swapArmedRef.current) return;
@@ -205,22 +233,16 @@ const HeroBanner = () => {
     const currentVideoIdx = bufferVideos[bufIdx];
     const nextVideoIdx = videos.length > 1
       ? (currentVideoIdx + 1) % videos.length
-      : currentVideoIdx; // same clip — restart it on the hidden buffer
+      : currentVideoIdx;
 
     swapArmedRef.current = true;
 
-    const startCrossfade = () => {
-      try { hiddenEl.currentTime = 0; } catch { void 0; }
-      hiddenEl.play().catch(() => {});
-      setVisibleBuffer(hiddenBuf);
-    };
-
-    // If hidden buffer already holds the right clip and is ready, swap now.
-    if (bufferVideos[hiddenBuf] === nextVideoIdx && bufferReady[hiddenBuf]) {
-      startCrossfade();
+    if (bufferVideos[hiddenBuf] === nextVideoIdx) {
+      // Same clip already loaded in hidden buffer → just swap
+      performSwap(hiddenBuf);
     } else {
-      // Otherwise point hidden buffer to the right clip; the readiness effect
-      // below will perform the crossfade as soon as it can play.
+      // Need to load the new clip in the hidden buffer; wait for ready
+      pendingSwapRef.current = hiddenBuf;
       setBufferVideos((prev) => {
         const next = [...prev] as [number, number];
         next[hiddenBuf] = nextVideoIdx;
@@ -234,36 +256,6 @@ const HeroBanner = () => {
       });
     }
   };
-
-  // Swap to hidden buffer when armed and ready — crossfade via CSS opacity
-  useEffect(() => {
-    if (!swapArmedRef.current) return;
-    const hiddenBuf = 1 - visibleBuffer;
-    if (bufferReady[hiddenBuf] && bufferVideos[hiddenBuf] >= 0) {
-      const hiddenEl = bufferRefs.current[hiddenBuf];
-      if (hiddenEl) {
-        try { hiddenEl.currentTime = 0; } catch { void 0; }
-        hiddenEl.play().catch(() => {});
-      }
-      const oldVisible = visibleBuffer;
-      setVisibleBuffer(hiddenBuf);
-
-      const timer = setTimeout(() => {
-        const oldVideo = bufferRefs.current[oldVisible];
-        if (oldVideo) {
-          oldVideo.pause();
-          try { oldVideo.currentTime = 0; } catch { void 0; }
-        }
-        setBufferReady((prev) => {
-          const next = [...prev];
-          next[oldVisible] = false;
-          return next;
-        });
-        swapArmedRef.current = false;
-      }, CROSSFADE_DURATION);
-      return () => clearTimeout(timer);
-    }
-  }, [bufferReady, visibleBuffer, bufferVideos]);
 
   const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
