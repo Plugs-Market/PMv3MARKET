@@ -8,6 +8,17 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.94.3] - 2026-06-11
+
+### Header — transitions vidéo fluides par double buffer
+
+- **Double buffer crossfade** : deux éléments `<video>` superposés dans le header avec transition CSS `opacity` de 700ms. Élimine les flashs lors du changement ou de la boucle des vidéos.
+- **Vidéo cachée préchargée** : la vidéo suivante se charge en arrière-plan dans une couche invisible, puis la visibilité est inversée instantanément quand elle est prête.
+- **Loop natif conservé** : les configurations à une seule vidéo utilisent toujours `loop={true}` sans surcharge de double buffer.
+- **Preload auto** : la vidéo cachée utilise `preload="auto"` pour des transitions sans temps de chargement visible.
+
+---
+
 ## [2.94.2] - 2026-06-11
 
 ### Sync Remix — mode débutant par copie directe
