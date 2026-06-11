@@ -39,6 +39,7 @@ export const changelogs: ChangelogEntry[] = [
       "Route /index ajoutee dans App.tsx pour que les webviews et iframes (Lovable preview, etc.) qui chargent /index affichent correctement la page d'accueil au lieu d'une page vide.",
       "Fallback client Supabase dans HeroBanner : si le fetch inline de index.html echoue ou retourne null (bloque par la politique de securite de l'iframe), le composant relance automatiquement une requete via le client Supabase pour recuperer les settings du header (image, video, titre, slogan).",
       "Meme fallback dans Index.tsx : le mode d'affichage des produits et les settings du site sont recuperes via le client Supabase si la promise inline est vide, garantissant que la page d'accueil s'affiche toujours meme dans un contexte restreint.",
+      "Gestion BFCache et visibilite dans HeroBanner : correction du header invisible lors des lancements successifs dans les webviews iframe (Discord Activity, etc.). Ajout des listeners pageshow (restauration depuis BFCache) et visibilitychange (relance de la video au retour visible) pour garantir un affichage fiable a chaque ouverture.",
     ],
     files: {
       modified: [
