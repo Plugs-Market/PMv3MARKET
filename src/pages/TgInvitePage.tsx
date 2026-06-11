@@ -108,14 +108,15 @@ const TgInvitePage = () => {
         }
 
         const qp = new URLSearchParams(window.location.search);
-        const buttonIndex = Number(qp.get("b") || "-1");
+        const buttonIndex = Number(qp.get("b") ?? qp.get("s") ?? "-1");
+        const source: "welcome" | "subscription" = qp.get("s") !== null ? "subscription" : "welcome";
         if (!Number.isFinite(buttonIndex) || buttonIndex < 0) {
           setError("Bouton d'invitation invalide.");
           return;
         }
 
         const { data, error: invokeError } = await withTimeout(
-          requestInvites({ initData, buttonIndex }),
+          requestInvites({ initData, buttonIndex, source }),
           INVITE_TIMEOUT_MS,
         );
         if (cancelled) return;
