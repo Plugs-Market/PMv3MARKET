@@ -271,6 +271,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
         return !!b.url.trim();
       });
+      const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
+        if (!b.text.trim()) return false;
+        if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        return !!b.url.trim();
+      });
 
       if (imageFile || subImageFile) {
         const formData = new FormData();
