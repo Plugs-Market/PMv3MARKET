@@ -287,9 +287,13 @@ const HeroBanner = () => {
             src={url}
             muted
             playsInline
+            autoPlay
             preload="auto"
             loop={false}
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
+            onCanPlay={() => handleBufferReady(bufIdx)}
+            onLoadedData={() => handleBufferReady(bufIdx)}
+            onCanPlayThrough={() => handleBufferReady(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
             onError={() => { if (isVisible) setVideoFailed(true); }}
