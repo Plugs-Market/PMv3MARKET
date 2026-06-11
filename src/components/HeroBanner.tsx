@@ -57,6 +57,8 @@ const HeroBanner = () => {
   const [bufferReady, setBufferReady] = useState([false, false]);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
+  const autoplayRetryTimersRef = useRef<number[]>([]);
+  const autoplayFrameRef = useRef<number | null>(null);
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -114,7 +116,10 @@ const HeroBanner = () => {
       setBufferReady([false, false]);
       setVideoFailed(false);
       bufferRefs.current.forEach((v) => {
-        if (v) { try { v.load(); v.play().catch(() => {}); } catch { void 0; } }
+        if (v) {
+          prepareVideoElement(v);
+          try { v.load(); v.play().catch(() => {}); } catch { void 0; }
+        }
       });
     };
     const onPageShow = (e: PageTransitionEvent) => {
@@ -171,6 +176,46 @@ const HeroBanner = () => {
     return proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion)) ?? null;
   };
 
+  const prepareVideoElement = (el: HTMLVideoElement | null) => {
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.setAttribute("muted", "");
+    el.setAttribute("autoplay", "");
+    el.setAttribute("playsinline", "");
+    el.setAttribute("webkit-playsinline", "");
+  };
+
+  const requestBufferPlay = (bufIdx: number) => {
+    const el = bufferRefs.current[bufIdx];
+    if (!el || !getBufferUrl(bufIdx)) return;
+    prepareVideoElement(el);
+    if (el.readyState === 0) {
+      try { el.load(); } catch { void 0; }
+    }
+    el.play().catch(() => {});
+  };
+
+  const clearAutoplayRetries = () => {
+    if (autoplayFrameRef.current !== null) {
+      cancelAnimationFrame(autoplayFrameRef.current);
+      autoplayFrameRef.current = null;
+    }
+    autoplayRetryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    autoplayRetryTimersRef.current = [];
+  };
+
+  const scheduleVisibleBufferPlay = () => {
+    clearAutoplayRetries();
+    requestBufferPlay(visibleBuffer);
+    autoplayFrameRef.current = requestAnimationFrame(() => requestBufferPlay(visibleBuffer));
+    autoplayRetryTimersRef.current = [120, 350, 900, 1600].map((delay) => (
+      window.setTimeout(() => requestBufferPlay(visibleBuffer), delay)
+    ));
+  };
+
   const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
   const bannerDisplayUrl = versionedBannerUrl ?? undefined;
 
@@ -183,6 +228,7 @@ const HeroBanner = () => {
     const hiddenEl = bufferRefs.current[hiddenBuf];
     if (!hiddenEl) return;
     try { hiddenEl.currentTime = 0; } catch { void 0; }
+    prepareVideoElement(hiddenEl);
     hiddenEl.play().catch(() => {});
 
     const oldVisible = 1 - hiddenBuf;
@@ -211,7 +257,7 @@ const HeroBanner = () => {
     const el = bufferRefs.current[bufIdx];
     // Autoplay the visible buffer
     if (bufIdx === visibleBuffer) {
-      el?.play().catch(() => {});
+      requestBufferPlay(bufIdx);
     }
     // If a swap is pending and waiting on THIS buffer, run it now
     if (pendingSwapRef.current === bufIdx) {
@@ -259,17 +305,52 @@ const HeroBanner = () => {
 
   const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
+  useEffect(() => {
+    if (!hasVideo) return;
+    setBufferReady((prev) => {
+      const next = [...prev];
+      let changed = false;
+      bufferRefs.current.forEach((el, idx) => {
+        prepareVideoElement(el);
+        if (el && getBufferUrl(idx) && el.readyState >= 2 && !next[idx]) {
+          next[idx] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [hasVideo, videosKey, mediaVersion, bufferVideos]);
+
   // Safety net: whenever the visible buffer becomes ready (or visible buffer
   // changes), make sure it's actually playing. Some browsers ignore the
   // play() called inside onCanPlay on first mount.
   useEffect(() => {
     if (!showVideo) return;
-    const el = bufferRefs.current[visibleBuffer];
-    if (!el) return;
-    if (el.paused) {
-      el.play().catch(() => {});
-    }
-  }, [visibleBuffer, bufferReady, showVideo]);
+    scheduleVisibleBufferPlay();
+    return clearAutoplayRetries;
+  }, [visibleBuffer, bufferReady, showVideo, videosKey, mediaVersion]);
+
+  useEffect(() => {
+    if (!showVideo) return;
+    const unlockPlayback = () => requestBufferPlay(visibleBuffer);
+    const onVisibilityReady = () => {
+      if (document.visibilityState === "visible") unlockPlayback();
+    };
+    document.addEventListener("visibilitychange", onVisibilityReady);
+    window.addEventListener("focus", unlockPlayback);
+    window.addEventListener("pageshow", unlockPlayback);
+    document.addEventListener("pointerdown", unlockPlayback, { capture: true, passive: true });
+    document.addEventListener("touchstart", unlockPlayback, { capture: true, passive: true });
+    document.addEventListener("click", unlockPlayback, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityReady);
+      window.removeEventListener("focus", unlockPlayback);
+      window.removeEventListener("pageshow", unlockPlayback);
+      document.removeEventListener("pointerdown", unlockPlayback, true);
+      document.removeEventListener("touchstart", unlockPlayback, true);
+      document.removeEventListener("click", unlockPlayback, true);
+    };
+  }, [visibleBuffer, showVideo, videosKey, mediaVersion]);
 
   return (
     <div
@@ -283,7 +364,11 @@ const HeroBanner = () => {
         return (
           <video
             key={`hero-vid-${bufIdx}`}
-            ref={(el) => { bufferRefs.current[bufIdx] = el; }}
+            ref={(el) => {
+              bufferRefs.current[bufIdx] = el;
+              prepareVideoElement(el);
+              if (el && bufIdx === visibleBuffer) requestBufferPlay(bufIdx);
+            }}
             src={url}
             muted
             playsInline
@@ -294,8 +379,11 @@ const HeroBanner = () => {
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
             onCanPlayThrough={() => handleBufferReady(bufIdx)}
-            onError={() => { if (isVisible) setVideoFailed(true); }}
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible && bufferReady[bufIdx] ? "opacity-100" : "opacity-0"}`}
+            onError={() => {
+              if (!isVisible) return;
+              window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+            }}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
             poster={bannerDisplayUrl}
           />
