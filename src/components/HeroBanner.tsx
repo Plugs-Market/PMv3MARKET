@@ -225,6 +225,7 @@ const HeroBanner = () => {
     const hiddenEl = bufferRefs.current[hiddenBuf];
     if (!hiddenEl) return;
     try { hiddenEl.currentTime = 0; } catch { void 0; }
+    prepareVideoElement(hiddenEl);
     hiddenEl.play().catch(() => {});
 
     const oldVisible = 1 - hiddenBuf;
@@ -253,7 +254,7 @@ const HeroBanner = () => {
     const el = bufferRefs.current[bufIdx];
     // Autoplay the visible buffer
     if (bufIdx === visibleBuffer) {
-      el?.play().catch(() => {});
+      requestBufferPlay(bufIdx);
     }
     // If a swap is pending and waiting on THIS buffer, run it now
     if (pendingSwapRef.current === bufIdx) {
@@ -306,12 +307,9 @@ const HeroBanner = () => {
   // play() called inside onCanPlay on first mount.
   useEffect(() => {
     if (!showVideo) return;
-    const el = bufferRefs.current[visibleBuffer];
-    if (!el) return;
-    if (el.paused) {
-      el.play().catch(() => {});
-    }
-  }, [visibleBuffer, bufferReady, showVideo]);
+    scheduleVisibleBufferPlay();
+    return clearAutoplayRetries;
+  }, [visibleBuffer, bufferReady, showVideo, videosKey, mediaVersion]);
 
   return (
     <div
@@ -325,7 +323,11 @@ const HeroBanner = () => {
         return (
           <video
             key={`hero-vid-${bufIdx}`}
-            ref={(el) => { bufferRefs.current[bufIdx] = el; }}
+            ref={(el) => {
+              bufferRefs.current[bufIdx] = el;
+              prepareVideoElement(el);
+              if (el && bufIdx === visibleBuffer) requestBufferPlay(bufIdx);
+            }}
             src={url}
             muted
             playsInline
