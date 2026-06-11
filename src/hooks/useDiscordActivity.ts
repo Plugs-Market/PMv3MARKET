@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { supabase } from "@/integrations/supabase/client";
+import { isInDiscordActivity } from "@/lib/discordProxy";
 
 // Discord injects ?frame_id=... (and other params) when an Activity is
-// launched inside the Discord client iframe. We detect that signal to know
-// when to boot the Embedded App SDK. Outside Discord, this hook does nothing.
+// launched inside the Discord client iframe. The shared detector also avoids
+// false positives in Lovable mobile/preview webviews.
 
 let bootStarted = false;
 let sdkInstance: DiscordSDK | null = null;
-
-export const isInDiscordActivity = () => {
-  if (typeof window === "undefined") return false;
-  const p = new URLSearchParams(window.location.search);
-  return p.has("frame_id");
-};
 
 export function useDiscordActivity() {
   const [ready, setReady] = useState(false);
