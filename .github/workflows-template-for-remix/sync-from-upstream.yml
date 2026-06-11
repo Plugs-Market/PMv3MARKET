@@ -33,8 +33,8 @@ on:
           - keep-theirs    # prend la version du source (à éviter sauf cas spécial)
 
 env:
-  # 👉 ADAPTE CETTE URL au repo source Plugs Market v2
-  UPSTREAM_REPO: "https://github.com/CHANGE_ME/plugs-market-v2.git"
+  # ✅ URL du repo source Plugs Market v2
+  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2.git"
   UPSTREAM_BRANCH: "main"
 
   # Fichiers PROTÉGÉS du remix (branding, contenu propre)
