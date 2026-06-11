@@ -274,7 +274,9 @@ export const changelogs: ChangelogEntry[] = [
   },
 
 
+  {
     version: "2.87.1",
+
     date: "2026-06-06",
     title: "Panier meetup — contacts assignés, ticket interne, copie auto cross-app & toggle admin",
     scope: "safe-remix",
