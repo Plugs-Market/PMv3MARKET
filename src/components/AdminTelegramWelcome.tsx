@@ -277,7 +277,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
         if (!b.text.trim()) return false;
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        if (b.type === "bot") return b.bot_kind === "main" || b.bot_kind === "backup";
         return !!b.url.trim();
+      });
+      // Derive subscription_bot_targets from "bot" type subscription buttons so
+      // the membership gate still knows which bots the user must start.
+      const derivedBotTargets = filteredSubscriptionButtons
+        .filter((b) => b.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+        .map((b, i) => ({
+          kind: b.bot_kind as "main" | "backup",
+          button_label: b.text,
+          row: typeof b.row === "number" ? b.row : i,
+          sort_order: i,
+        }));
+      // De-duplicate by kind (only one main + one backup are meaningful).
+      const seenKinds = new Set<string>();
+      const finalBotTargets = derivedBotTargets.filter((t) => {
+        if (seenKinds.has(t.kind)) return false;
+        seenKinds.add(t.kind);
+        return true;
       });
 
       if (imageFile || subImageFile) {
