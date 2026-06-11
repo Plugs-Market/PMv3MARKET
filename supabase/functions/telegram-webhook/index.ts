@@ -1696,17 +1696,27 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // (same builder as welcome buttons: link / miniapp / invite). The
       // membership check (subscription_targets / bot_targets) still drives the
       // gate above — the buttons are purely visual.
-      const subscriptionButtons = Array.isArray((welcome as any)?.subscription_buttons)
-        ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[] }>)
-        : [];
+      const subscriptionButtons = subscriptionButtonsRaw;
 
       let keyboard: any[][];
       if (subscriptionButtons.length > 0) {
+        // Map bot_kind -> resolved URL using already-fetched botTargets
+        const botUrlByKind = new Map<string, string>();
+        botTargets.forEach((bt) => {
+          if (bt.url) botUrlByKind.set(bt.kind, bt.url);
+        });
+
         const valid: Array<{ b: typeof subscriptionButtons[number]; originalIndex: number }> = [];
         subscriptionButtons.forEach((b, i) => {
           if (!b?.text) return;
           if (b.type === "invite") {
             if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
+              valid.push({ b, originalIndex: i });
+            }
+            return;
+          }
+          if (b.type === "bot") {
+            if (b.bot_kind && botUrlByKind.has(b.bot_kind)) {
               valid.push({ b, originalIndex: i });
             }
             return;
@@ -1721,6 +1731,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
             cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?s=${originalIndex}` } };
           } else if (b.type === "miniapp") {
             cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
+          } else if (b.type === "bot") {
+            cell = { text: b.text, url: botUrlByKind.get(b.bot_kind!)! };
           } else {
             cell = { text: b.text, url: replaceUrlSlugs(b.url || "") };
           }
