@@ -76,8 +76,16 @@ jobs:
           git config user.email "lovable-sync-bot@users.noreply.github.com"
 
       - name: Ajouter upstream et fetcher les tags
+        env:
+          UPSTREAM_TOKEN: \${{ secrets.UPSTREAM_TOKEN }}
         run: |
-          git remote add upstream "$UPSTREAM_REPO" || git remote set-url upstream "$UPSTREAM_REPO"
+          # Si UPSTREAM_TOKEN est défini (repo source privé), on l'injecte dans l'URL
+          if [ -n "$UPSTREAM_TOKEN" ]; then
+            AUTH_REPO=$(echo "$UPSTREAM_REPO" | sed "s#https://#https://x-access-token:\${UPSTREAM_TOKEN}@#")
+          else
+            AUTH_REPO="$UPSTREAM_REPO"
+          fi
+          git remote add upstream "$AUTH_REPO" || git remote set-url upstream "$AUTH_REPO"
           git fetch upstream "$UPSTREAM_BRANCH" --tags --force
 
       - name: Créer branche de sync
