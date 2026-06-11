@@ -1683,19 +1683,57 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
       });
 
-      // Group by row, sort rows numerically, sort buttons inside row by sort_order
-      const grouped = new Map<number, Btn[]>();
-      allBtns.forEach((b) => {
-        const arr = grouped.get(b.row) || [];
-        arr.push(b);
-        grouped.set(b.row, arr);
-      });
-      const sortedRows = [...grouped.keys()].sort((a, b) => a - b);
-      const keyboard: any[][] = sortedRows.map((r) =>
-        grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
-      );
+      // If admin configured custom subscription_buttons, use that layout instead
+      // (same builder as welcome buttons: link / miniapp / invite). The
+      // membership check (subscription_targets / bot_targets) still drives the
+      // gate above — the buttons are purely visual.
+      const subscriptionButtons = Array.isArray((welcome as any)?.subscription_buttons)
+        ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[] }>)
+        : [];
+
+      let keyboard: any[][];
+      if (subscriptionButtons.length > 0) {
+        const valid: Array<{ b: typeof subscriptionButtons[number]; originalIndex: number }> = [];
+        subscriptionButtons.forEach((b, i) => {
+          if (!b?.text) return;
+          if (b.type === "invite") {
+            if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
+              valid.push({ b, originalIndex: i });
+            }
+            return;
+          }
+          if (b.url) valid.push({ b, originalIndex: i });
+        });
+        const rowsMap = new Map<number, any[]>();
+        valid.forEach(({ b, originalIndex }, i) => {
+          const r = typeof b.row === "number" ? b.row : i;
+          let cell: any;
+          if (b.type === "invite") {
+            cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?s=${originalIndex}` } };
+          } else if (b.type === "miniapp") {
+            cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
+          } else {
+            cell = { text: b.text, url: replaceUrlSlugs(b.url || "") };
+          }
+          if (!rowsMap.has(r)) rowsMap.set(r, []);
+          rowsMap.get(r)!.push(cell);
+        });
+        keyboard = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
+      } else {
+        // Legacy auto-generated keyboard from subscription_targets + bot_targets
+        const grouped = new Map<number, Btn[]>();
+        allBtns.forEach((b) => {
+          const arr = grouped.get(b.row) || [];
+          arr.push(b);
+          grouped.set(b.row, arr);
+        });
+        const sortedRows = [...grouped.keys()].sort((a, b) => a - b);
+        keyboard = sortedRows.map((r) =>
+          grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
+        );
+      }
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
-      console.log("[subscription] keyboard rows:", keyboard.length, "channels:", withLinks.length, "bots:", botsToShow.length, "missingBots:", missingBots.length);
+      console.log("[subscription] keyboard rows:", keyboard.length, "subscriptionButtons:", subscriptionButtons.length, "channels:", withLinks.length, "bots:", botsToShow.length, "missingBots:", missingBots.length);
 
       const subImageUrl = (welcome as any)?.subscription_image_url || null;
       const inviteRes = subImageUrl
