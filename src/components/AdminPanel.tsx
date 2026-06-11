@@ -21,6 +21,7 @@ import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
 import AdminMedia from "@/components/AdminMedia";
+import AdminDiscord from "@/components/AdminDiscord";
 import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 
 
