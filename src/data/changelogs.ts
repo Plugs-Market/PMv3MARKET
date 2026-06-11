@@ -31,6 +31,33 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.94.2",
+    date: "2026-06-11",
+    title: "Sync Remix — mode débutant par copie directe",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
+      "Remplacement du système cherry-pick/plage par un mode débutant plus simple : le workflow copie la version source demandée dans le remix puis crée une Pull Request seulement si Git détecte de vraies différences.",
+      "Le champ ref accepte maintenant main ou un tag comme v2.94.2. Si une plage est saisie par erreur, le workflow prend automatiquement la version finale.",
+      "Les fichiers protégés du remix restent exclus : produits, thème, assets, index.html, config backend, client backend et .env.",
+      "Ajout de logs lisibles : fichiers modifiés détectés, token OK, source prête, PR nécessaire ou remix déjà identique.",
+      "━━ 🚀 DÉPLOIEMENT REQUIS (côté remix) ━━",
+      "1. Copier à nouveau le workflow depuis Admin → Tools → Sync Remix vers .github/workflows/sync-from-upstream.yml dans le repo remix.",
+      "2. Commit le fichier workflow mis à jour sur main.",
+      "3. Relancer Actions → 'Update remix depuis Plugs Market v2' → Run workflow avec ref = main ou v2.94.2.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
+  {
     version: "2.94.1",
     date: "2026-06-11",
     title: "Sync Remix — branche valide même si la plage contient un espace",
