@@ -1294,26 +1294,15 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   </p>
                   <div className="space-y-1 pt-1">
                     {(() => {
-                      const hasCustom = config.subscription_buttons.filter((b) => b.text.trim()).length > 0;
-                      const previewButtons = hasCustom
-                        ? config.subscription_buttons
-                            .filter((b) => b.text.trim())
-                            .map((b, i) => ({
-                              key: `sb-${i}`,
-                              row: b.row ?? i,
-                              sort: i,
-                              label: b.text,
-                              icon: b.type as string,
-                            }))
-                        : [
-                            ...config.subscription_targets.map((t, i) => ({
-                              key: `pc-${i}`,
-                              row: t.row ?? i,
-                              sort: t.sort_order ?? i,
-                              label: t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre"),
-                              icon: "link",
-                            })),
-                          ];
+                      const previewButtons = config.subscription_buttons
+                        .filter((b) => b.text.trim())
+                        .map((b, i) => ({
+                          key: `sb-${i}`,
+                          row: b.row ?? i,
+                          sort: i,
+                          label: b.text,
+                          icon: b.type as string,
+                        }));
                       const rows = new Map<number, typeof previewButtons>();
                       previewButtons.forEach((btn) => rows.set(btn.row, [...(rows.get(btn.row) || []), btn]));
                       return Array.from(rows.keys()).sort((a, b) => a - b).map((row) => (
@@ -1327,7 +1316,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                         </div>
                       ));
                     })()}
-                    {config.subscription_targets.length === 0 && config.subscription_buttons.filter((b) => b.text.trim()).length === 0 && (
+                    {config.subscription_buttons.filter((b) => b.text.trim()).length === 0 && (
                       <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
                         Aucun canal/bot configuré
                       </div>
