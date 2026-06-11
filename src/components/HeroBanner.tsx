@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
+import { proxifyUrl } from "@/lib/discordProxy";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
