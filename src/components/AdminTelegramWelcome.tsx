@@ -1230,12 +1230,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               {/* Boutons personnalisés du message de vérification (même système que l'accueil) */}
-              <div className="space-y-3 p-3 rounded-lg border border-border/60 bg-background/40">
-                <Label className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                  <Ticket size={12} /> Boutons du message de vérification
+              <div className="space-y-3">
+                <Label className="flex items-center gap-2">
+                  <Ticket size={14} /> Boutons du message de vérification
                 </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Si configuré, ces boutons remplacent l'affichage automatique des canaux/bots. Le bouton "Vérifier" est ajouté à la fin automatiquement.
+                <p className="text-[10px] text-muted-foreground -mt-1 leading-snug">
+                  Si configuré, ces boutons remplacent l'affichage automatique des canaux/bots. Le bouton "Vérifier" est ajouté à la fin automatiquement. Mettez plusieurs boutons sur la <b>même ligne</b> pour les afficher côte à côte.
                 </p>
                 {config.subscription_buttons.map((btn, index) => {
                   const rowOptions = getSubRowOptions(index);
@@ -1253,9 +1253,9 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                           </Select>
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0 ml-auto">
-                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, -1)} disabled={index === 0} className="h-8 w-8 p-0"><ArrowUp size={14} /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, 1)} disabled={index === config.subscription_buttons.length - 1} className="h-8 w-8 p-0"><ArrowDown size={14} /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => removeSubButton(index)} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"><Trash2 size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, -1)} disabled={index === 0} className="h-8 w-8 p-0" title="Monter"><ArrowUp size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, 1)} disabled={index === config.subscription_buttons.length - 1} className="h-8 w-8 p-0" title="Descendre"><ArrowDown size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => removeSubButton(index)} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0" title="Supprimer"><Trash2 size={14} /></Button>
                         </div>
                       </div>
                       <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1266,6 +1266,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                             <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
                             <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
+                            <SelectItem value="bot"><span className="flex items-center gap-1">🤖 Bot</span></SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1296,6 +1297,21 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             <p className="text-[10px] text-primary">{btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}</p>
                           )}
                         </div>
+                      ) : btn.type === "bot" ? (
+                        <div className="space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                          <p className="text-[10px] text-muted-foreground leading-snug">
+                            🤖 Le bouton ouvre directement le bot sélectionné. L'utilisateur devra l'avoir <b>démarré</b> pour valider la vérification.
+                          </p>
+                          <Select value={btn.bot_kind || ""} onValueChange={(v) => updateSubButton(index, "bot_kind" as any, v)}>
+                            <SelectTrigger className="text-xs h-8"><SelectValue placeholder="Choisir un bot..." /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="main">🤖 Bot principal</SelectItem>
+                              <SelectItem value="backup" disabled={!hasBackupToken}>
+                                🛟 Bot de secours{!hasBackupToken ? " (non configuré)" : ""}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                       ) : (
                         <Input placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"} value={btn.url} onChange={(e) => updateSubButton(index, "url", e.target.value)} className="text-xs" />
                       )}
@@ -1306,6 +1322,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <Plus size={14} /> Ajouter un bouton
                 </Button>
               </div>
+
 
               {/* Invitation message */}
               <div className="space-y-2">
