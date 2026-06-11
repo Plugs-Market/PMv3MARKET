@@ -1,3 +1,7 @@
+import { installDiscordProxyShim } from "./lib/discordProxy";
+// CRITICAL: must run before any import that uses fetch/WebSocket to Supabase.
+installDiscordProxyShim();
+
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
