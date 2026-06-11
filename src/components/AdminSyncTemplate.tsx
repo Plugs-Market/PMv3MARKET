@@ -11,9 +11,8 @@ const WORKFLOW_YAML = `name: 🔄 Sync from Plugs Market v2 (upstream)
 #
 # 📦 Prérequis côté remix :
 #   1. Le remix doit être connecté à GitHub (Lovable → Plus → GitHub → Connect)
-#   2. Aller dans Settings → Actions → General du repo remix :
-#        - Workflow permissions : "Read and write permissions" ✅
-#        - "Allow GitHub Actions to create and approve pull requests" ✅
+#   2. Ajouter un secret UPSTREAM_TOKEN dans le repo remix : token GitHub classic avec scope "repo"
+#      Le token doit avoir accès au repo SOURCE privé ET au repo REMIX.
 #   3. Adapter la variable UPSTREAM_REPO ci-dessous au repo source
 #
 # 🚀 Utilisation :
@@ -152,15 +151,24 @@ jobs:
 
       - name: Push branche
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_TOKEN: \${{ secrets.UPSTREAM_TOKEN }}
         run: |
-          git remote set-url origin "https://x-access-token:\${GITHUB_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
+          if [ -z "$UPSTREAM_TOKEN" ]; then
+            echo "❌ Secret UPSTREAM_TOKEN introuvable ou vide."
+            exit 1
+          fi
+          git remote set-url origin "https://x-access-token:\${UPSTREAM_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
           git push origin "\${{ steps.branch.outputs.branch }}"
 
       - name: Créer Pull Request
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: \${{ secrets.UPSTREAM_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "❌ Secret UPSTREAM_TOKEN introuvable ou vide."
+            exit 1
+          fi
+
           cat > /tmp/pr-body.md <<'EOF'
           Sync automatique depuis Plugs Market v2 — \${{ github.event.inputs.ref }}.
 
