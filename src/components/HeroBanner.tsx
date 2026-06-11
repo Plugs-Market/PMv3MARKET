@@ -259,6 +259,18 @@ const HeroBanner = () => {
 
   const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
+  // Safety net: whenever the visible buffer becomes ready (or visible buffer
+  // changes), make sure it's actually playing. Some browsers ignore the
+  // play() called inside onCanPlay on first mount.
+  useEffect(() => {
+    if (!showVideo) return;
+    const el = bufferRefs.current[visibleBuffer];
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+    }
+  }, [visibleBuffer, bufferReady, showVideo]);
+
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
