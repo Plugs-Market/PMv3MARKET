@@ -8,6 +8,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.94.1] - 2026-06-11
+
+### Sync Remix — branche valide même si la plage contient un espace
+
+- **Workflow GitHub** : correction de l'erreur `is not a valid branch name` quand la plage est saisie avec un espace, par exemple `v2.88.0^.. v2.94.0`.
+- **Ref normalisée** : ajout d'une étape qui retire automatiquement les espaces avant la vérification, le cherry-pick, la création de branche et le titre de Pull Request.
+- **Nom de branche** : génération sécurisée avec uniquement des caractères valides Git.
+
+---
+
 ## [2.94.0] - 2026-06-11
 
 ### Sync Remix — diagnostic tag introuvable et PR absente
