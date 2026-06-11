@@ -346,6 +346,30 @@ async function getTelegramBases(supabase: any, currentBase: string): Promise<str
 }
 
 function buildSubscriptionTargets(welcome: any): SubscriptionTarget[] {
+  const buttonTargets = Array.isArray(welcome?.subscription_buttons)
+    ? welcome.subscription_buttons.flatMap((b: any, buttonIndex: number) => {
+        if (b?.type !== "invite" || !Array.isArray(b.invite_chat_ids)) return [];
+        return b.invite_chat_ids.map((rawId: any, chatIndex: number) => ({
+          chat_id: Number(rawId),
+          title: typeof b.text === "string" ? b.text : undefined,
+          username: null,
+          invite_url: "",
+          button_label: typeof b.text === "string" ? b.text : "",
+          row: typeof b.row === "number" ? b.row : buttonIndex,
+          sort_order: buttonIndex * 100 + chatIndex,
+        }));
+      })
+    : [];
+  const seen = new Set<number>();
+  const fromButtons = buttonTargets
+    .filter((t: SubscriptionTarget) => Number.isFinite(t.chat_id))
+    .filter((t: SubscriptionTarget) => {
+      if (seen.has(t.chat_id)) return false;
+      seen.add(t.chat_id);
+      return true;
+    });
+  if (fromButtons.length > 0) return fromButtons;
+
   const multiTargets = Array.isArray(welcome?.subscription_targets) ? welcome.subscription_targets : [];
   const targets: SubscriptionTarget[] = multiTargets
     .filter((t: any) => t?.chat_id)
