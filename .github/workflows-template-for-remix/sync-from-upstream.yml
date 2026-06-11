@@ -118,7 +118,7 @@ jobs:
         run: |
           rsync -a \
             --exclude='.git/' \
-            --exclude='.github/workflows/sync-from-upstream.yml' \
+            --exclude='.github/' \
             --exclude='src/data/products.ts' \
             --exclude='src/index.css' \
             --exclude='tailwind.config.ts' \
