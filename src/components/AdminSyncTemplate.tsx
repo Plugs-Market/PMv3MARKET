@@ -107,25 +107,48 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC_AUTH" \\
             fetch upstream "$UPSTREAM_BRANCH" --tags --force
 
+      - name: Vérifier que le tag/plage existe
+        run: |
+          REF="\${{ github.event.inputs.ref }}"
+          echo "🔎 Vérification du tag/plage : $REF"
+
+          if [[ "$REF" == *".."* ]]; then
+            START="\${REF%%..*}"
+            END="\${REF##*..}"
+            START="\${START%^}"
+            git rev-parse --verify "$START^{commit}" >/dev/null || { echo "❌ Tag de départ introuvable côté source : $START"; exit 1; }
+            git rev-parse --verify "$END^{commit}" >/dev/null || { echo "❌ Tag de fin introuvable côté source : $END"; exit 1; }
+          else
+            git rev-parse --verify "$REF^{commit}" >/dev/null || { echo "❌ Tag introuvable côté source : $REF"; exit 1; }
+          fi
+
+          echo "✅ Tag/plage valide."
+
       - name: Créer branche de sync
         id: branch
         run: |
+          BASE_SHA=$(git rev-parse HEAD)
           BRANCH="sync/upstream-\${{ github.event.inputs.ref }}-$(date +%Y%m%d-%H%M%S)"
           BRANCH=$(echo "$BRANCH" | tr '^.' '--')
           git checkout -b "$BRANCH"
+          echo "base_sha=$BASE_SHA" >> $GITHUB_OUTPUT
           echo "branch=$BRANCH" >> $GITHUB_OUTPUT
 
       - name: Cherry-pick \${{ github.event.inputs.ref }}
         id: pick
-        continue-on-error: true
         run: |
           set -e
           REF="\${{ github.event.inputs.ref }}"
           echo "Cherry-pick de : $REF"
-          git cherry-pick -x --strategy=recursive -X theirs "$REF" || {
-            echo "⚠️ Conflit détecté — restauration des fichiers protégés."
-            echo "had_conflict=true" >> $GITHUB_OUTPUT
-          }
+          if ! git cherry-pick -x --strategy=recursive -X theirs "$REF"; then
+            if [ -d ".git/sequencer" ] || [ -f ".git/CHERRY_PICK_HEAD" ]; then
+              echo "⚠️ Conflit ou cherry-pick vide détecté — restauration des fichiers protégés."
+              echo "had_conflict=true" >> $GITHUB_OUTPUT
+            else
+              echo "❌ Cherry-pick impossible : vérifie que le tag/plage existe et contient des commits applicables."
+              exit 1
+            fi
+          fi
 
       - name: Restaurer fichiers PROTÉGÉS (version du remix)
         if: always()
