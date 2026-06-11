@@ -52,6 +52,7 @@ const App = () => (
               <IpTracker />
               <Routes>
                 <Route path="/" element={<Index />} />
+                <Route path="/index" element={<Index />} />
                 <Route path="/product/:id" element={<ProductPage />} />
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/terms" element={<TermsPage />} />
