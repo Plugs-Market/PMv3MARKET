@@ -1,0 +1,1 @@
+ALTER TABLE public.telegram_welcome ADD COLUMN IF NOT EXISTS subscription_buttons jsonb NOT NULL DEFAULT '[]'::jsonb;
