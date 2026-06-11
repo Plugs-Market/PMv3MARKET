@@ -38,7 +38,17 @@ export const changelogs: ChangelogEntry[] = [
   //   - ex-2.91.6 hot-swap blob → retiré par ex-2.92.0 (cf. 2.92.0 consolidé)
   //   - ex-2.91.5 titre/slogan vides → absorbé par 2.91.0 (cache) et 2.92.0 (header)
   //   - ex-2.92.1 cache-busting/hauteur stable → absorbé par 2.92.0
+  //
+  // ⚠️  CHAQUE ENTREE LISTE TOUS SES DEPLOIEMENTS dans un bloc
+  //     `━━ 🚀 DÉPLOIEMENT REQUIS ━━` à appliquer sur le remix cible :
+  //       • Edge functions à (re)déployer (nouvelles + modifiées)
+  //       • Migrations SQL à exécuter (colonnes, triggers, policies, GRANT)
+  //       • Entrées supabase/config.toml à ajouter
+  //       • Secrets à provisionner
+  //       • Buckets storage à créer / sous-chemins utilisés
+  //     Ne JAMAIS sauter ce bloc lors d'une sync — sinon l'app casse en prod.
   // ────────────────────────────────────────────────────────────────
+
 
   {
     version: "2.92.1",
@@ -96,8 +106,9 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🛍️ PRODUCT CARD ━━━━━━━━━━",
       "Dimensions explicites width={400} height={400} pour eviter le CLS.",
       "fetchpriority=high et loading=eager etendus aux 4 premieres cartes visibles.",
-      "━━━━━━━━━━ ⚙️ BACKEND ━━━━━━━━━━",
-      "admin-website : Content-Type force a l'upload des medias header.",
+      "━━━━━━━━━━ 🚀 DÉPLOIEMENT REQUIS ━━━━━━━━━━",
+      "Edge function à redéployer : admin-website (force Content-Type video/mp4|webm a l'upload des medias header).",
+      "Aucune migration SQL, aucun nouveau secret, aucun nouveau bucket.",
     ],
     files: {
       modified: [
@@ -196,6 +207,12 @@ export const changelogs: ChangelogEntry[] = [
       "Securite : /tg-invite refuse l'acces si l'utilisateur arrive sans avoir clique sur le bouton d'invitation — redirection vers l'accueil sinon.",
       "Cote admin : selection multi-canaux/groupes (parmi ceux ou le bot est administrateur) via cases a cocher. Requiert que le bot soit admin avec droit d'inviter.",
       "Suppression du callback invite_create: cote webhook (remplace par web_app).",
+      "━━━━━━━━━━ 🚀 DÉPLOIEMENT REQUIS ━━━━━━━━━━",
+      "Edge function NOUVELLE a deployer : telegram-create-invite (validation HMAC-SHA256 de l'initData, creation de chat invite link 5min / member_limit=1).",
+      "Edge function à redéployer : telegram-webhook (capture referral_code via /start, gestion bouton web_app au lieu du callback invite_create).",
+      "supabase/config.toml : ajouter [functions.telegram-create-invite] avec verify_jwt = false.",
+      "Secret requis cote bot : TELEGRAM_BOT_TOKEN (deja present si bot deja configure).",
+      "Aucune migration SQL, aucun nouveau bucket.",
     ],
     files: {
       created: [
