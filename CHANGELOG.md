@@ -8,6 +8,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.94.0] - 2026-06-11
+
+### Sync Remix — diagnostic tag introuvable et PR absente
+
+- **Workflow GitHub** : ajout d'une étape de vérification du tag/plage avant cherry-pick. Si `v2.94.0` ou une plage n'existe pas côté source, l'Action échoue clairement avec `Tag introuvable` au lieu de terminer en succès sans Pull Request.
+- **Cherry-pick** : les erreurs Git non liées à un conflit réel ne sont plus masquées ; un tag absent ou une plage invalide stoppe le workflow en rouge avec un message lisible.
+- **Admin Sync Remix** : le template copiable depuis le panel admin contient maintenant ce diagnostic.
+
+---
+
 ## [2.92.1] - 2026-06-10
 
 ### Réordonnancement menus admin — sauvegarde locale & BDD fiable

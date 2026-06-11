@@ -51,6 +51,32 @@ export const changelogs: ChangelogEntry[] = [
 
 
   {
+    version: "2.94.0",
+    date: "2026-06-11",
+    title: "Sync Remix — diagnostic tag introuvable et PR absente",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
+      "Correction du workflow sync-from-upstream : si le tag ou la plage n'existe pas côté source, l'Action échoue maintenant clairement avec 'Tag introuvable' au lieu de finir en succès sans créer de Pull Request.",
+      "Ajout d'une étape 'Vérifier que le tag/plage existe' avant le cherry-pick pour diagnostiquer immédiatement les erreurs de saisie comme v2.94.0 avant création du tag.",
+      "Le cherry-pick ne masque plus les erreurs Git non liées à un conflit réel : un tag absent ou une plage invalide stoppe le workflow en rouge avec un message lisible.",
+      "━━ 🚀 DÉPLOIEMENT REQUIS (côté remix) ━━",
+      "1. Copier à nouveau le workflow depuis Admin → Tools → Sync Remix vers .github/workflows/sync-from-upstream.yml dans le repo remix.",
+      "2. Commit le fichier workflow mis à jour sur main.",
+      "3. Relancer Actions → 'Sync from Plugs Market v2' → Run workflow avec un tag existant côté source.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
+  {
     version: "2.93.0",
     date: "2026-06-11",
     title: "Sync GitHub cross-remix — workflow upstream automatisé",
