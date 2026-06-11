@@ -3,9 +3,72 @@
 Ce projet (**Plugs Market v2**) sert de **source** pour plusieurs remix dans le workspace.
 Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **quoi** copier ou ignorer.
 
+> Deux méthodes existent. **Privilégier la méthode GitHub** (fidèle à 100 %).
+> La méthode chat n'est qu'un fallback quand GitHub n'est pas connecté.
+
 ---
 
-## 📋 Méthode rapide (à coller dans le chat du remix cible)
+## 🥇 MÉTHODE 1 — Sync GitHub (RECOMMANDÉE, 100 % fidèle)
+
+Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'IA paraphrase ou oublie un fichier.
+
+### Setup (une seule fois)
+
+1. **Côté source (ce projet Plugs Market v2)** :
+   - Plus (+) → **GitHub → Connect project** → autoriser l'app Lovable → créer le repo (ex. `plugs-market-v2`).
+   - À chaque nouvelle version consolidée, créer un tag :
+     ```bash
+     git tag -a v2.92.1 -m "Drag reorder fiable"
+     git push --tags
+     ```
+
+2. **Côté chaque remix** :
+   - Plus (+) → **GitHub → Connect project** → créer son propre repo (ex. `mon-remix-shop`).
+   - En local, ajouter le repo source comme `upstream` :
+     ```bash
+     git clone https://github.com/<toi>/mon-remix-shop.git
+     cd mon-remix-shop
+     git remote add upstream https://github.com/<toi>/plugs-market-v2.git
+     git fetch upstream --tags
+     ```
+
+### Sync d'une nouvelle version (workflow récurrent)
+
+Côté remix, en local :
+
+```bash
+git fetch upstream --tags
+
+# Option A — appliquer une version unique
+git cherry-pick v2.92.1
+
+# Option B — appliquer une plage de versions consolidées
+git cherry-pick v2.88.0^..v2.92.1
+
+# En cas de conflit sur fichiers PROTÉGÉS (voir liste plus bas) :
+git checkout --ours -- src/data/products.ts src/index.css public/ src/assets/
+git add -A && git cherry-pick --continue
+
+git push
+```
+
+Push GitHub → Lovable Cloud du remix sync automatiquement :
+- ✅ Frontend `src/**`
+- ✅ Edge functions `supabase/functions/**` (redéploiement auto)
+- ✅ Migrations SQL `supabase/migrations/**` (rejouées auto dans l'ordre)
+- ✅ `supabase/config.toml` (déclarations de fonctions, `verify_jwt`)
+
+### Ce que GitHub NE sync PAS (à faire manuellement après push)
+
+Pour chaque entrée consolidée, ouvrir le bloc `🚀 DÉPLOIEMENT REQUIS` de `src/data/changelogs.ts` et appliquer côté remix :
+
+1. **Secrets** (Cloud → Secrets du remix) — ex. `TELEGRAM_BOT_TOKEN`, `AES_ENCRYPTION_KEY`, BTCPay/ETH/LTC, etc.
+2. **Buckets storage** s'ils n'existent pas déjà (Cloud → Storage).
+3. **Données métier** (catalogue, comptes admin, FAQ, méthodes de livraison) — propres au remix.
+
+---
+
+## 🥈 MÉTHODE 2 — Sync via chat IA (fallback si pas de GitHub)
 
 ```
 @Plugs Market v2
@@ -20,7 +83,8 @@ Synchronise mon projet avec les dernières mises à jour de Plugs Market v2.
    - "source-only"      → IGNORE, ne copie rien
 4. Respecte la liste des fichiers PROTÉGÉS ci-dessous (jamais à écraser).
 5. Rejoue les migrations SQL listées dans files.created (supabase/migrations/*).
-6. Mets à jour src/data/changelogs.ts du remix pour refléter la nouvelle version.
+6. Applique le bloc "🚀 DÉPLOIEMENT REQUIS" de chaque entrée consolidée (edge functions à redéployer, migrations, config.toml, secrets, buckets).
+7. Mets à jour src/data/changelogs.ts du remix pour refléter la nouvelle version.
 ```
 
 ---
