@@ -156,22 +156,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh pr create \
-            --title "🔄 Sync upstream ${{ github.event.inputs.ref }}" \
-            --body "Sync automatique depuis Plugs Market v2 — `${{ github.event.inputs.ref }}`.
+          cat > /tmp/pr-body.md <<'EOF'
+          Sync automatique depuis Plugs Market v2 — ${{ github.event.inputs.ref }}.
 
           ### ✅ Checklist post-merge
           - [ ] Vérifier que le build passe (Lovable Cloud auto-build)
-          - [ ] Appliquer les **secrets** listés dans le bloc `🚀 DÉPLOIEMENT REQUIS` de `src/data/changelogs.ts`
-          - [ ] Créer les **buckets storage** manquants si nécessaire
+          - [ ] Appliquer les secrets listés dans le bloc DÉPLOIEMENT REQUIS de src/data/changelogs.ts
+          - [ ] Créer les buckets storage manquants si nécessaire
           - [ ] Vérifier que les migrations SQL ont bien été rejouées
           - [ ] Tester les nouvelles features dans le preview
 
           ### 🚫 Fichiers protégés restaurés automatiquement
-          ```
           ${{ env.PROTECTED_PATHS }}
-          ```
 
-          > Si conflits restants, résoudre manuellement puis merger." \
+          Si conflits restants, résoudre manuellement puis merger.
+          EOF
+
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "🔄 Sync upstream ${{ github.event.inputs.ref }}" \
+            --body-file /tmp/pr-body.md \
             --base "$UPSTREAM_BRANCH" \
             --head "${{ steps.branch.outputs.branch }}"
