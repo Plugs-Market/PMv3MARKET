@@ -1539,7 +1539,16 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     : (welcome?.main_subscription_enabled ?? true);
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
   const targets = buildSubscriptionTargets(welcome);
-  const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
+  const subscriptionButtonsRaw = Array.isArray((welcome as any)?.subscription_buttons)
+    ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[]; bot_kind?: "main" | "backup" }>)
+    : [];
+  // Derive bot targets from subscription_buttons when "bot" type is used; fall back to legacy subscription_bot_targets.
+  const botFromButtons = subscriptionButtonsRaw
+    .filter((b) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+    .map((b, i) => ({ kind: b.bot_kind as "main" | "backup", button_label: b.text, row: b.row ?? i, sort_order: i }));
+  const botTargetsRaw = botFromButtons.length > 0
+    ? botFromButtons
+    : (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []);
 
   if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
     const supa = createClient(
