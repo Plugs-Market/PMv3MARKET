@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, Users, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -280,6 +280,32 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         if (b.type === "bot") return b.bot_kind === "main" || b.bot_kind === "backup";
         return !!b.url.trim();
       });
+      // Les canaux/groupes requis sont maintenant dérivés uniquement des boutons
+      // "Invitations" du nouveau builder. L'ancien bloc manuel n'est plus source
+      // de vérité, mais on remplit encore subscription_targets pour le backend.
+      const seenChatIds = new Set<string>();
+      const finalSubscriptionTargets = filteredSubscriptionButtons.flatMap((b, buttonIndex) => {
+        if (b.type !== "invite" || !Array.isArray(b.invite_chat_ids)) return [];
+        return b.invite_chat_ids
+          .map((chatId, chatIndex) => {
+            const id = String(chatId);
+            if (seenChatIds.has(id)) return null;
+            seenChatIds.add(id);
+            const group = adminGroups.find((g) => g.chat_id === chatId);
+            return {
+              chat_id: id,
+              title: group?.title || group?.username || id,
+              username: group?.username || null,
+              invite_url: group?.username ? `https://t.me/${group.username.replace(/^@/, "")}` : "",
+              button_label: b.text,
+              row: typeof b.row === "number" ? b.row : buttonIndex,
+              sort_order: buttonIndex * 100 + chatIndex,
+            } satisfies SubscriptionTarget;
+          })
+          .filter(Boolean) as SubscriptionTarget[];
+      });
+      const legacySubscriptionChatId = finalSubscriptionTargets[0]?.chat_id || "";
+      const legacySubscriptionChatTitle = finalSubscriptionTargets[0]?.title || "";
       // Derive subscription_bot_targets from "bot" type subscription buttons so
       // the membership gate still knows which bots the user must start.
       const derivedBotTargets = filteredSubscriptionButtons
@@ -323,8 +349,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("captcha_enabled", String(config.captcha_enabled));
         formData.append("captcha_message", config.captcha_message);
         formData.append("subscription_enabled", String(config.subscription_enabled));
-        formData.append("subscription_chat_id", config.subscription_chat_id);
-        formData.append("subscription_chat_title", config.subscription_chat_title);
+        formData.append("subscription_chat_id", legacySubscriptionChatId);
+        formData.append("subscription_chat_title", legacySubscriptionChatTitle);
         formData.append("subscription_invite_text", config.subscription_invite_text);
         formData.append("subscription_join_button", config.subscription_join_button);
         formData.append("subscription_verify_button", config.subscription_verify_button);
@@ -334,7 +360,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
-        formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
+        formData.append("subscription_targets", JSON.stringify(finalSubscriptionTargets));
         formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
         formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
@@ -375,8 +401,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             captcha_enabled: config.captcha_enabled,
             captcha_message: config.captcha_message,
             subscription_enabled: config.subscription_enabled,
-            subscription_chat_id: config.subscription_chat_id || null,
-            subscription_chat_title: config.subscription_chat_title || null,
+            subscription_chat_id: legacySubscriptionChatId || null,
+            subscription_chat_title: legacySubscriptionChatTitle || null,
             subscription_invite_text: config.subscription_invite_text,
             subscription_join_button: config.subscription_join_button,
             subscription_verify_button: config.subscription_verify_button,
@@ -388,7 +414,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
-            subscription_targets: config.subscription_targets,
+            subscription_targets: finalSubscriptionTargets,
             subscription_require_all: true,
             subscription_bot_targets: finalBotTargets,
             subscription_buttons: filteredSubscriptionButtons,
