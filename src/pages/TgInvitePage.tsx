@@ -58,7 +58,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 type Invite = { chatId: number; title: string; ok: boolean; url?: string; error?: string };
 
-async function requestInvites(body: { initData: string; buttonIndex: number }): Promise<{ data: any; error: Error | null }> {
+async function requestInvites(body: { initData: string; buttonIndex: number; source: "welcome" | "subscription" }): Promise<{ data: any; error: Error | null }> {
   const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-create-invite`, {
     method: "POST",
     headers: {
