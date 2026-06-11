@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { proxifyUrl } from "@/lib/discordProxy";
 
 const CACHE_KEY = "site_settings_cache";
@@ -220,13 +219,16 @@ const HeroBanner = () => {
     }
   };
 
-  const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl);
+  // Do not hot-swap the header background to a blob: URL after first paint.
+  // Mobile webviews can render the direct image for a split second, then blank
+  // the CSS background when useCachedMediaUrl replaces it with a blob URL.
+  const bannerDisplayUrl = versionedBannerUrl ?? undefined;
   const showVideo = Boolean(currentVideo && !videoFailed);
 
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
-      style={cachedBannerUrl ? { backgroundImage: `url(${cachedBannerUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+      style={bannerDisplayUrl ? { backgroundImage: `url(${bannerDisplayUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
       {showVideo && (
         <video
@@ -243,7 +245,7 @@ const HeroBanner = () => {
           onError={() => setVideoFailed(true)}
           onEnded={handleVideoEnded}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
-          poster={cachedBannerUrl || undefined}
+          poster={bannerDisplayUrl}
         >
           <source src={currentVideo} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />
         </video>
