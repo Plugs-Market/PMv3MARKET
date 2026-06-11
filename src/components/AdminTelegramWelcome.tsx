@@ -225,6 +225,17 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
           }))
         : [],
+      subscription_buttons: Array.isArray((welcome as any).subscription_buttons)
+        ? ((welcome as any).subscription_buttons as any[]).map((b: any, i: number) => ({
+            text: b.text || "",
+            url: b.url || "",
+            type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
+            row: typeof b.row === "number" ? b.row : i,
+            invite_chat_ids: Array.isArray(b.invite_chat_ids)
+              ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
+              : [],
+          }))
+        : [],
     });
     if (welcome.image_url) {
       setImagePreview(welcome.image_url);
