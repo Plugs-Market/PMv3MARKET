@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
+import { proxifyUrl } from "@/lib/discordProxy";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
@@ -150,8 +151,10 @@ const HeroBanner = () => {
 
   const hasVideo = videos.length > 0;
   const currentVideoRaw = hasVideo ? videos[videoIdx % videos.length] : null;
-  const currentVideo = withCacheVersion(currentVideoRaw, mediaVersion);
-  const versionedBannerUrl = withCacheVersion(bannerUrl, mediaVersion);
+  // Inside Discord Activity, rewrite Supabase URLs to /.proxy/supabase so
+  // CSS background-image + media fetches pass the iframe CSP.
+  const currentVideo = proxifyUrl(withCacheVersion(currentVideoRaw, mediaVersion)) ?? null;
+  const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
 
   // Precharge la prochaine video pour transitions instantanees
   useEffect(() => {

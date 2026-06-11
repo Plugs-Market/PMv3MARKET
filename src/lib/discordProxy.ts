@@ -18,7 +18,7 @@
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
-function isInDiscordActivity(): boolean {
+export function isInDiscordActivity(): boolean {
   if (typeof window === "undefined") return false;
   try {
     return new URLSearchParams(window.location.search).has("frame_id");
@@ -46,8 +46,20 @@ function rewriteUrl(input: string): string {
         return `${wsScheme}//${window.location.host}/.proxy/supabase${u.pathname}${u.search}`;
       }
     }
-  } catch {}
+  } catch { /* noop */ }
   return input;
+}
+
+/**
+ * Public helper: rewrite a Supabase URL to its Discord proxy form when the
+ * app runs inside a Discord Activity iframe; otherwise returns the URL
+ * unchanged. Useful for places the shim cannot intercept automatically
+ * (CSS background-image, inline <link rel="preload">, etc.).
+ */
+export function proxifyUrl(input: string | null | undefined): string | null | undefined {
+  if (!input) return input;
+  if (!isInDiscordActivity()) return input;
+  return rewriteUrl(input);
 }
 
 export function installDiscordProxyShim() {
