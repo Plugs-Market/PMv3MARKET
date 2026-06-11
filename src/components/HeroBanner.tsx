@@ -4,6 +4,7 @@ import { proxifyUrl } from "@/lib/discordProxy";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
+const CROSSFADE_DURATION = 700;
 
 interface SiteSettings {
   site_title: string;
@@ -44,10 +45,15 @@ const HeroBanner = () => {
   const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [mediaVersion, setMediaVersion] = useState(cached.updated_at || "");
-  const [videoIdx, setVideoIdx] = useState(0);
-  const [videoReady, setVideoReady] = useState(false);
+
+  // Double-buffer crossfade system — two video layers overlaid;
+  // the hidden one preloads the next clip so we can crossfade
+  // instead of remounting a single <video> (which causes a flash).
+  const [bufferVideos, setBufferVideos] = useState<[number, number]>([0, -1]);
+  const [visibleBuffer, setVisibleBuffer] = useState(0);
+  const [bufferReady, setBufferReady] = useState([false, false]);
+  const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -87,17 +93,11 @@ const HeroBanner = () => {
         .maybeSingle()
         .then(({ data }) => handle(data));
     };
-    // Toujours rafraîchir depuis le cache local en premier (cas d'un retour BFCache
-    // / d'une réouverture d'iframe Discord où l'effet rejoue mais l'état pourrait
-    // avoir été perdu).
     applySettings(getCached());
-    // Reuse the in-flight request fired from index.html (no double round-trip)
     const inflight = (window as any).__siteSettingsPromise__;
     if (inflight && typeof inflight.then === "function") {
       inflight
         .then((data: any) => {
-          // In iframed contexts (Discord Activity, Lovable preview) the inline
-          // fetch can be blocked → data null. Fall back to the proxied client.
           if (!handle(data)) fetchFromClient();
         })
         .catch(() => fetchFromClient());
@@ -105,23 +105,16 @@ const HeroBanner = () => {
       fetchFromClient();
     }
 
-    // BFCache / iframe re-show : Discord ET Lovable mobile preview suspendent
-    // puis restaurent l'iframe. Certains contextes (Discord) émettent pageshow
-    // avec persisted=true, d'autres (Lovable mobile) émettent juste un
-    // visibilitychange sans persisted. On force le rechargement dans les deux
-    // cas pour garantir l'affichage du header / vidéo.
     const forceRefresh = () => {
       applySettings(getCached());
       fetchFromClient();
-      setVideoReady(false);
+      setBufferReady([false, false]);
       setVideoFailed(false);
-      const v = videoRef.current;
-      if (v) {
-        try { v.load(); v.play().catch(() => {}); } catch { void 0; }
-      }
+      bufferRefs.current.forEach((v) => {
+        if (v) { try { v.load(); v.play().catch(() => {}); } catch { void 0; } }
+      });
     };
     const onPageShow = (e: PageTransitionEvent) => {
-      // Always refresh on pageshow (works for both BFCache and normal restores)
       if (e.persisted) forceRefresh();
     };
     let wasHidden = false;
@@ -132,7 +125,6 @@ const HeroBanner = () => {
       }
       if (document.visibilityState === "visible" && wasHidden) {
         wasHidden = false;
-        // L'iframe vient d'être réaffichée → on relance comme un BFCache restore.
         forceRefresh();
       }
     };
@@ -151,105 +143,121 @@ const HeroBanner = () => {
     return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
   }, [applySettings]);
 
-  // Reset index when videos change
+  // Reset buffers when videos change
   const videosKey = videos.join("|");
   useEffect(() => {
-    setVideoIdx(0);
+    if (videos.length > 0) {
+      setBufferVideos(videos.length > 1 ? [0, 1] : [0, -1]);
+      setVisibleBuffer(0);
+      setBufferReady([false, false]);
+      setVideoFailed(false);
+    } else {
+      setBufferVideos([0, -1]);
+      setVisibleBuffer(0);
+      setBufferReady([false, false]);
+    }
   }, [videosKey]);
 
   const hasVideo = videos.length > 0;
-  const currentVideoRaw = hasVideo ? videos[videoIdx % videos.length] : null;
-  // Inside Discord Activity, rewrite Supabase URLs to /.proxy/supabase so
-  // CSS background-image + media fetches pass the iframe CSP.
-  const currentVideo = proxifyUrl(withCacheVersion(currentVideoRaw, mediaVersion)) ?? null;
+
+  const getBufferUrl = (bufIdx: number) => {
+    const videoIdx = bufferVideos[bufIdx];
+    if (videoIdx < 0 || !videos[videoIdx]) return null;
+    return proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion)) ?? null;
+  };
+
   const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
+  const bannerDisplayUrl = versionedBannerUrl ?? undefined;
 
-  // Precharge la prochaine video pour transitions instantanees
-  useEffect(() => {
-    if (videos.length < 2) return;
-    const nextRaw = videos[(videoIdx + 1) % videos.length];
-    const next = withCacheVersion(nextRaw, mediaVersion);
-    if (!next) return;
-    const link = document.createElement("link");
-    link.rel = "preload";
-    link.as = "video";
-    link.href = next;
-    document.head.appendChild(link);
-    return () => { try { document.head.removeChild(link); } catch { void 0; } };
-  }, [videoIdx, videos, mediaVersion]);
-
-  useEffect(() => {
-    setVideoReady(false);
-    setVideoFailed(false);
-    if (!currentVideo) return;
-
-    const video = videoRef.current;
-    if (!video) return;
-
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.load();
-
-    const tryPlay = () => {
-      video.play().catch(() => setVideoReady(false));
-    };
-
-    const onVisibilityChange = () => {
-      if (!document.hidden) tryPlay();
-    };
-
-    const play = window.setTimeout(tryPlay, 50);
-    window.addEventListener("focus", tryPlay);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      window.clearTimeout(play);
-      window.removeEventListener("focus", tryPlay);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [currentVideo]);
-
-  const handleVideoEnded = () => {
-    if (videos.length > 1) {
-      setVideoIdx((i) => (i + 1) % videos.length);
-    } else if (videoRef.current) {
-      videoRef.current.currentTime = 0;
-      videoRef.current.play().catch(() => {});
+  const handleBufferReady = (bufIdx: number) => {
+    setBufferReady((prev) => {
+      const next = [...prev];
+      next[bufIdx] = true;
+      return next;
+    });
+    // Only autoplay the visible buffer
+    if (bufIdx === visibleBuffer) {
+      bufferRefs.current[bufIdx]?.play().catch(() => {});
     }
   };
 
-  // Do not hot-swap the header background to a blob: URL after first paint.
-  // Mobile webviews can render the direct image for a split second, then blank
-  // the CSS background when useCachedMediaUrl replaces it with a blob URL.
-  const bannerDisplayUrl = versionedBannerUrl ?? undefined;
-  const showVideo = Boolean(currentVideo && !videoFailed);
+  const handleBufferEnded = (bufIdx: number) => {
+    if (bufIdx !== visibleBuffer) return;
+    if (videos.length <= 1) return; // natively looped
+
+    const currentVideoIdx = bufferVideos[bufIdx];
+    const nextVideoIdx = (currentVideoIdx + 1) % videos.length;
+    const hiddenBuf = 1 - bufIdx;
+
+    // Prepare hidden buffer with next video
+    setBufferVideos((prev) => {
+      const next = [...prev] as [number, number];
+      next[hiddenBuf] = nextVideoIdx;
+      return next;
+    });
+    setBufferReady((prev) => {
+      const next = [...prev];
+      next[hiddenBuf] = false;
+      return next;
+    });
+  };
+
+  // Swap to hidden buffer when it's ready — crossfade via CSS opacity
+  useEffect(() => {
+    const hiddenBuf = 1 - visibleBuffer;
+    if (bufferReady[hiddenBuf] && bufferVideos[hiddenBuf] >= 0) {
+      // Start playback on hidden before swap so it's already rolling
+      bufferRefs.current[hiddenBuf]?.play().catch(() => {});
+      setVisibleBuffer(hiddenBuf);
+
+      // Pause old visible after crossfade completes
+      const oldVisible = visibleBuffer;
+      const timer = setTimeout(() => {
+        const oldVideo = bufferRefs.current[oldVisible];
+        if (oldVideo) {
+          oldVideo.pause();
+          oldVideo.currentTime = 0;
+        }
+        setBufferReady((prev) => {
+          const next = [...prev];
+          next[oldVisible] = false;
+          return next;
+        });
+      }, CROSSFADE_DURATION);
+      return () => clearTimeout(timer);
+    }
+  }, [bufferReady, visibleBuffer, bufferVideos]);
+
+  const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
   return (
     <div
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
       style={bannerDisplayUrl ? { backgroundImage: `url(${bannerDisplayUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
-      {showVideo && (
-        <video
-          ref={videoRef}
-          key={currentVideo}
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          loop={videos.length === 1}
-          onLoadedData={() => setVideoReady(true)}
-          onCanPlay={() => setVideoReady(true)}
-          onPlaying={() => setVideoReady(true)}
-          onError={() => setVideoFailed(true)}
-          onEnded={handleVideoEnded}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${videoReady ? "opacity-100" : "opacity-0"}`}
-          poster={bannerDisplayUrl}
-        >
-          <source src={currentVideo} type={currentVideo ? getVideoType(currentVideo) : "video/mp4"} />
-        </video>
-      )}
+      {showVideo && [0, 1].map((bufIdx) => {
+        const url = getBufferUrl(bufIdx);
+        if (!url) return null;
+        const isVisible = bufIdx === visibleBuffer;
+        return (
+          <video
+            key={`hero-vid-${bufIdx}`}
+            ref={(el) => { bufferRefs.current[bufIdx] = el; }}
+            src={url}
+            muted
+            playsInline
+            preload="auto"
+            loop={videos.length === 1}
+            onEnded={() => handleBufferEnded(bufIdx)}
+            onCanPlay={() => handleBufferReady(bufIdx)}
+            onLoadedData={() => handleBufferReady(bufIdx)}
+            onError={() => { if (isVisible) setVideoFailed(true); }}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible && bufferReady[bufIdx] ? "opacity-100" : "opacity-0"}`}
+            style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
+            poster={bannerDisplayUrl}
+          />
+        );
+      })}
       {hasVideo && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-background" />}
       {!hasVideo && !bannerUrl && <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />}
