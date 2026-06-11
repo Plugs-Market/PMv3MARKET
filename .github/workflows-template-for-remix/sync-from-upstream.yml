@@ -122,26 +122,37 @@ jobs:
       - name: Restaurer fichiers PROTÉGÉS (version du remix)
         if: always()
         run: |
-          # Restaure systématiquement les fichiers branding/contenu du remix,
-          # même si le cherry-pick s'est passé sans conflit.
+          REF="${{ github.event.inputs.ref }}"
+
+          # Restaure les fichiers branding/contenu du remix
           while IFS= read -r path; do
             [ -z "$path" ] && continue
-            if [ -e "$path" ] || git cat-file -e HEAD:"$path" 2>/dev/null; then
+            if git cat-file -e HEAD:"$path" 2>/dev/null; then
               echo "↩️  Restauration : $path"
               git checkout HEAD -- "$path" 2>/dev/null || true
             fi
           done <<< "$PROTECTED_PATHS"
 
-          # Si un cherry-pick était en cours, on le finalise
+          git add -A
+
           if [ -d ".git/sequencer" ] || [ -f ".git/CHERRY_PICK_HEAD" ]; then
-            git add -A
-            # S'il reste des conflits non protégés, on échoue proprement
-            if git diff --check 2>&1 | grep -q "conflict"; then
-              echo "❌ Conflits restants sur fichiers non-protégés — résolution manuelle requise."
+            # Cherry-pick en cours (conflit) — on le finalise
+            if git diff --cached --quiet; then
+              echo "ℹ️ Le cherry-pick ne touche que des fichiers protégés — abandon."
               git cherry-pick --abort || true
-              exit 1
+            else
+              git -c core.editor=true cherry-pick --continue || git commit -m "sync: $REF (protected files preserved)"
             fi
-            git -c core.editor=true cherry-pick --continue || git commit --allow-empty -m "sync: ${{ github.event.inputs.ref }} (protected files preserved)"
+          else
+            # Cherry-pick déjà commité — on amende avec les fichiers restaurés
+            if ! git diff --cached --quiet; then
+              git commit --amend --no-edit
+            fi
+            # Si plus aucun diff vs parent, on supprime le commit vide
+            if git diff --quiet HEAD~1 HEAD 2>/dev/null; then
+              echo "ℹ️ Aucun changement après restauration des fichiers protégés — commit supprimé."
+              git reset --hard HEAD~1
+            fi
           fi
 
       - name: Push branche
