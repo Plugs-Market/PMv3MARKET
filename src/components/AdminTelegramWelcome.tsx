@@ -336,7 +336,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
         formData.append("subscription_require_all", "true");
-        formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
+        formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
         formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
         const res = await fetch(
