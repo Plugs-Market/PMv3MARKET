@@ -517,6 +517,50 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     });
   };
 
+  // --- Subscription buttons helpers (same shape as welcome buttons) ---
+  const addSubButton = () => {
+    if (config.subscription_buttons.length >= 6) { toast.error("Maximum 6 boutons"); return; }
+    setConfig((prev) => {
+      const nextRow = prev.subscription_buttons.length === 0 ? 0 : Math.max(...prev.subscription_buttons.map((b) => b.row)) + 1;
+      return { ...prev, subscription_buttons: [...prev.subscription_buttons, { text: "", url: "", type: "link", row: nextRow, invite_chat_ids: [] }] };
+    });
+  };
+  const updateSubButton = (index: number, field: keyof WelcomeButton, value: string | number | number[]) => {
+    setConfig((prev) => ({ ...prev, subscription_buttons: prev.subscription_buttons.map((b, i) => (i === index ? { ...b, [field]: value } as WelcomeButton : b)) }));
+  };
+  const toggleSubInviteChat = (index: number, chatId: number) => {
+    setConfig((prev) => ({
+      ...prev,
+      subscription_buttons: prev.subscription_buttons.map((b, i) => {
+        if (i !== index) return b;
+        const current = Array.isArray(b.invite_chat_ids) ? b.invite_chat_ids : [];
+        const next = current.includes(chatId) ? current.filter((x) => x !== chatId) : [...current, chatId];
+        return { ...b, invite_chat_ids: next };
+      }),
+    }));
+  };
+  const removeSubButton = (index: number) => {
+    setConfig((prev) => ({ ...prev, subscription_buttons: prev.subscription_buttons.filter((_, i) => i !== index) }));
+  };
+  const moveSubButton = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= config.subscription_buttons.length) return;
+    setConfig((prev) => {
+      const updated = [...prev.subscription_buttons];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, subscription_buttons: updated };
+    });
+  };
+  const getSubRowOptions = (currentIndex: number): number[] => {
+    const rows = new Set<number>();
+    config.subscription_buttons.forEach((b, i) => { if (i !== currentIndex) rows.add(b.row); });
+    const current = config.subscription_buttons[currentIndex]?.row ?? 0;
+    rows.add(current);
+    const maxRow = Math.max(...Array.from(rows), -1);
+    rows.add(maxRow + 1);
+    return Array.from(rows).sort((a, b) => a - b);
+  };
+
   const getRowOptions = (currentIndex: number): number[] => {
     const rowsInUse = Array.from(new Set(config.buttons.map((b) => b.row))).sort((a, b) => a - b);
     const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
