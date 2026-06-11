@@ -116,7 +116,10 @@ const HeroBanner = () => {
       setBufferReady([false, false]);
       setVideoFailed(false);
       bufferRefs.current.forEach((v) => {
-        if (v) { try { v.load(); v.play().catch(() => {}); } catch { void 0; } }
+        if (v) {
+          prepareVideoElement(v);
+          try { v.load(); v.play().catch(() => {}); } catch { void 0; }
+        }
       });
     };
     const onPageShow = (e: PageTransitionEvent) => {
@@ -380,7 +383,7 @@ const HeroBanner = () => {
               if (!isVisible) return;
               window.setTimeout(() => requestBufferPlay(bufIdx), 250);
             }}
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible && bufferReady[bufIdx] ? "opacity-100" : "opacity-0"}`}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
             poster={bannerDisplayUrl}
           />
