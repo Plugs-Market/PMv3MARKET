@@ -20,6 +20,18 @@
         var SUPA = IS_DISCORD
           ? (location.origin + '/.proxy/supabase')
           : 'https://fjnlealojdadgtldlzyy.supabase.co';
+        var ANON = '***REMOVED-OLD-ANON-KEY***';
+        // Rewrite cached/fresh Supabase media URLs to /.proxy/supabase/* in Discord.
+        function rewriteMedia(url){
+          if (!url || !IS_DISCORD) return url;
+          try {
+            var u = new URL(url);
+            if (u.host === 'fjnlealojdadgtldlzyy.supabase.co') {
+              return location.origin + '/.proxy/supabase' + u.pathname + u.search + u.hash;
+            }
+          } catch(e){}
+          return url;
+        }
         var head = document.head;
         function preload(url, as){
           if (!url) return;
