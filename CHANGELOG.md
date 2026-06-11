@@ -4,82 +4,132 @@ Toutes les modifications notables de ce projet seront documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
----
-
-## [2.92.4] - 2026-06-11
-
-### Fix affichage du header et de la page d'accueil dans les webviews iframe
-
-- **Route `/index` dans App.tsx** : les webviews et iframes (Lovable preview, etc.) qui chargent `/index` affichent désormais correctement la page d'accueil au lieu d'une page vide.
-- **Fallback client Supabase dans HeroBanner** : si le fetch inline de `index.html` échoue ou retourne `null` (bloqué par la politique de sécurité de l'iframe), le composant relance automatiquement une requête via le client Supabase pour récupérer les settings du header (image, vidéo, titre, slogan).
-- **Même fallback dans Index.tsx** : le mode d'affichage des produits et les settings du site sont récupérés via le client Supabase si la promise inline est vide, garantissant que la page d'accueil s'affiche toujours même dans un contexte restreint.
-- **Gestion BFCache et visibilité dans HeroBanner** : correction du header invisible lors des lancements successifs dans les webviews iframe (Discord Activity, etc.). Ajout des listeners `pageshow` (restauration depuis BFCache) et `visibilitychange` (relance de la vidéo au retour visible) pour garantir un affichage fiable à chaque ouverture.
-
----
-
-## [2.92.3] - 2026-06-10
-
-### Fix réordonnancement menus admin — sauvegarde locale & BDD fiable
-
-- **`useDragReorder` — ordre optimiste interne** : après un drop, la nouvelle position est appliquée immédiatement à l'affichage sans attendre le refetch réseau. Fini le « snap-back » visuel du menu vers son ancienne position pendant l'aller-retour BDD.
-- **Nouveau champ `orderedItems`** retourné par le hook : reflète l'ordre courant (optimiste ou prop). Les consommateurs (AdminShop catégories & sous-catégories) itèrent désormais `drag.orderedItems` au lieu de la prop brute.
-- **Auto-clear de l'ordre optimiste** : se vide quand l'ordre prop (refetch BDD) correspond à l'ordre optimiste, OU quand le set d'items change (ajout/suppression).
-- **Rollback sur échec** : si `onReorder` lève, l'ordre optimiste est annulé pour refléter l'état réel de la BDD.
-- **`AdminProducts` — feedback fiable** : les callbacks `onReorderCats` / `onReorderSubs` vérifient le retour de `callAdmin`. `toast.success` uniquement si la BDD a confirmé, `throw` sinon pour déclencher le rollback optimiste.
-- **`AdminShop` — objet complet passé au hook** : `useDragReorder(categories, …)` au lieu d'un sous-ensemble `{id,name,subcategories}` — préserve `shipping_method_ids` et tout champ futur.
-- **`DraggableWidgetGrid` — sync items stable** : `setOrderedIds` ne renvoie plus une nouvelle référence array quand le contenu est identique, supprimant les re-renders en boucle qui pouvaient réinitialiser visuellement la grille du dashboard.
-- **`DraggableWidgetGrid` — long-press tactile (400ms)** : le drag mobile démarre seulement après un appui long, avec annulation si le doigt bouge de plus de 10px avant activation. Fini les reorders accidentels pendant le scroll, et vibration (30ms) pour confirmer l'activation.
-
----
-
-## [2.92.2] - 2026-06-10
-
-### Optimisations de performance — header et page d'accueil
-
-- **Preconnect + DNS prefetch** dans `index.html` vers le storage Supabase : le handshake TLS démarre avant le bundle JS (~100-300ms gagnés par média).
-- **Preload LCP dans le `<head>`** : la bannière image et la vidéo du header sont préchargées dès le HTML (avant React) via le cache `localStorage`.
-- **Requête `fetch` parallèle** des `site_settings` dans le `<head>` : les settings sont récupérés en parallèle du téléchargement du bundle JS, gain ~300-500ms sur la 1ère visite.
-- **Promise partagée `window.__siteSettingsPromise__`** : `HeroBanner` et `Index.tsx` réutilisent la requête déjà en cours au lieu de relancer un double round-trip PostgREST.
-- **Remplacement edge function par PostgREST** : suppression de l'appel à `get_settings` (cold-start ~1-2s) au profit d'une requête directe `supabase.from("site_settings")` dans `HeroBanner` et `Index.tsx`.
-- **Cache-busting des médias du header** : les URLs image/vidéo portent un paramètre `?v=updated_at` pour forcer le rechargement après modification dans le panel admin.
-- **Préchargement de la prochaine vidéo du carrousel** : un `<link rel="preload" as="video">` est injecté pour la vidéo suivante, garantissant des transitions instantanées.
-- **Fiabilité vidéo cross-navigateur** : type MIME explicite (`video/mp4` ou `video/webm`) sur la balise `<source>`, `play()` contrôlée avec fallback, listeners `focus` et `visibilitychange` pour relancer la lecture quand l'onglet revient au premier plan.
-- **Hauteur minimale préservée** : le header garde `min-h-[160px] sm:min-h-[180px] md:min-h-[220px]` même quand le titre et le slogan sont vides.
-- **Titre et slogan vides par défaut** : affichés uniquement si renseignés dans le panel admin — plus de valeurs par défaut en dur.
-- **ProductCard optimisé** : dimensions explicites `width={400} height={400}` pour éviter le CLS, `fetchpriority="high"` et `loading="eager"` étendus aux 4 premières cartes visibles.
+> Note : les versions 2.88.0 → 2.92.4 ont été consolidées par thème pour faciliter la synchronisation cross-remix. Les itérations intermédiaires devenues obsolètes (ex. invitations Telegram 24h remplacées par Mini App 5min, hot-swap blob remplacé par choix unique au mount) ne sont pas reprises.
 
 ---
 
 ## [2.92.1] - 2026-06-10
 
-### Fix header media noir dans la WebView + cache-busting + hauteur stable
+### Réordonnancement menus admin — sauvegarde locale & BDD fiable
 
-- La photo de bannière reste toujours en background, même quand une vidéo existe, pour éviter l'écran noir si la WebView bloque ou tarde à démarrer la vidéo.
-- **Cache-busting des médias du header** : ajout du helper `withCacheVersion(url, version)` qui ajoute `?v=updated_at` aux URLs image et vidéo.
-- **Hauteur minimale stable du header** : ajout de `min-h-[160px] sm:min-h-[180px] md:min-h-[220px]` pour garantir que le header ne s'écrase pas quand le titre et le slogan sont vides.
-- Preload auto vidéo, relance `play()` contrôlée au changement de source, opacité visible seulement après `loaded`/`canplay`/`playing`, fallback image si erreur média.
-- Compatibilité WebView : la vidéo utilise maintenant une balise `<source>` avec type `video/mp4` ou `video/webm` explicite.
-- Contournement durable : le header recharge la vidéo en Blob locale typée avant lecture, pour éviter que les WebViews refusent les anciens fichiers servis en `application/octet-stream`.
+- **`useDragReorder`** : ordre optimiste interne — après un drop, la nouvelle position est appliquée immédiatement sans attendre le refetch BDD. Nouveau champ `orderedItems` à itérer côté consommateur. Auto-clear quand l'ordre prop correspond, rollback si `onReorder` lève.
+- **`AdminShop` / `AdminProducts`** : itération sur `drag.orderedItems`, objet catégorie complet passé au hook (préserve `shipping_method_ids`). `toast.success` uniquement si la BDD confirme, sinon `throw` pour déclencher le rollback.
+- **`DraggableWidgetGrid`** : `setOrderedIds` ne renvoie plus de nouvelle référence quand le contenu est identique (supprime les re-renders en boucle). Long-press tactile (400ms) avec annulation si le doigt bouge >10px, vibration (30ms) à l'activation.
 
 ---
 
-## [2.92.0] - 2026-06-10
+## [2.92.0] - 2026-06-11
 
-### Fix vidéo header invisible après refresh (cache)
+### Header, page d'accueil & WebView — performance, fiabilité, iframe
 
-- **CachedVideo** : on ne swap plus la `src` d'un `<video>` déjà monté du réseau vers blob. Le hot-swap interrompait la lecture et l'autoplay ne redémarrait pas (politique navigateur), ce qui rendait la vidéo du header noire/figée après un refresh.
-- Au mount on choisit une fois pour toutes : blob si déjà en mémoire (peek synchrone), sinon URL d'origine pour tout le cycle de vie. Le warm IndexedDB continue en arrière-plan pour la **prochaine** visite.
+Fusion des correctifs et optimisations successifs du header (ex-2.92.1, 2.92.2, 2.92.4 + portion blob de 2.91.6 retirée).
+
+**HTML critique (`index.html`)**
+- Preconnect + DNS prefetch vers le storage Supabase (~100-300 ms gagnés par média).
+- Preload LCP du `<head>` : bannière image et vidéo préchargées avant React via cache `localStorage`.
+- Fetch parallèle des `site_settings` dans le `<head>`, exposé via `window.__siteSettingsPromise__` (gain ~300-500 ms).
+
+**HeroBanner**
+- Remplacement de l'edge function `get_settings` (cold-start ~1-2 s) par une requête PostgREST directe sur `site_settings`.
+- Fallback client Supabase si la promise inline est vide ou bloquée par la politique de l'iframe.
+- Image de bannière toujours en background même quand une vidéo existe (évite l'écran noir en WebView).
+- Vidéo : preload auto, type MIME explicite (`video/mp4` / `video/webm`), rechargement en Blob locale typée pour contourner les WebViews qui refusent `application/octet-stream`, `play()` contrôlée avec fallback, opacité visible seulement après `loaded`/`canplay`/`playing`.
+- **Suppression** du hot-swap blob d'un `<video>` déjà monté (cassait l'autoplay après refresh). Au mount on choisit définitivement blob (si déjà en mémoire) ou URL d'origine.
+- Cache-busting : helper `withCacheVersion(url, ?v=updated_at)` sur image et vidéo.
+- BFCache / iframe : listeners `pageshow` (restauration BFCache) et `visibilitychange` (relance vidéo) pour les lancements successifs en webview (Discord Activity, etc.).
+- Hauteur minimale stable `min-h-[160px] sm:min-h-[180px] md:min-h-[220px]`. Titre et slogan rendus uniquement si renseignés dans l'admin.
+- Préchargement de la prochaine vidéo du carrousel via `<link rel="preload" as="video">`.
+
+**Page d'accueil (`Index.tsx`)**
+- Route `/index` ajoutée dans `App.tsx` pour les webviews qui chargent `/index`.
+- `default_view_mode` récupéré via PostgREST direct + `window.__siteSettingsPromise__`, fallback client Supabase si vide.
+- Cache-first sur le mode d'affichage : valeur locale appliquée immédiatement, state mis à jour seulement si la valeur BDD diffère.
+
+**ProductCard**
+- Dimensions explicites `width={400} height={400}` (évite le CLS).
+- `fetchpriority="high"` + `loading="eager"` étendus aux 4 premières cartes visibles.
+
+**Backend**
+- `admin-website` : Content-Type forcé à l'upload des médias header.
 
 ---
 
-## [2.91.7] - 2026-06-10
+## [2.91.2] - 2026-06-10
 
-### Invalidation auto du cache local sur nouvelle version
+### Nettoyage panel admin — Assistant IA & Plugins/API retirés
 
-- Nouvelle fonction `runCacheInvalidationIfNeeded` appelée au boot de l'app : compare la date du dernier changelog avec un tampon stocké en `localStorage`.
-- Si le cache local de l'utilisateur est antérieur à la dernière mise à jour publiée, purge automatique : caches `localStorage` cibles (`site_settings_cache`, `product_view_mode`, ordres widgets admin) + cache média IndexedDB (images/vidéos).
-- Corrige le problème observé après le passage au cache IndexedDB : la vidéo et la photo de la navbar ne s'affichaient plus tant que l'utilisateur n'avait pas vidé son cache manuellement.
-- Première visite : aucune purge, on pose simplement le tampon de version.
+- Suppression des composants `AdminAIAssistant` et `AdminPlugins`.
+- Widgets retirés de la grille Outils, onglets `aiassistant` et `plugins` retirés des tabs.
+- Nettoyage des imports (`Sparkles`, `Puzzle`) dans `AdminTools`, `AdminPanel`, `AdminBottomNav`.
+
+---
+
+## [2.91.1] - 2026-06-10
+
+### Cache média local (IndexedDB) + invalidation auto sur nouvelle version
+
+- Nouveau hook `useCachedMediaUrl` : résout une URL média en blob URL cachée de manière réactive.
+- `CachedVideo` : tente immédiatement de servir la blob URL au mount, sinon URL d'origine pendant que le téléchargement IndexedDB se fait en arrière-plan.
+- La bannière (image) et le poster vidéo du header utilisent le même mécanisme (toujours via décision unique au mount — pas de hot-swap réseau→blob, voir 2.92.0).
+- Nouvelle fonction `runCacheInvalidationIfNeeded` appelée au boot : compare la date du dernier changelog avec un tampon `localStorage`. Si antérieur, purge `site_settings_cache`, `product_view_mode`, ordres widgets admin + cache média IndexedDB. Évite que les utilisateurs aient à vider leur cache manuellement après une mise à jour.
+
+---
+
+## [2.91.0] - 2026-06-10
+
+### Cache local étendu — widgets admin, vue produits, titre/slogan header
+
+Fusion de la stratégie cache-first appliquée progressivement aux différents états de l'app.
+
+- **Widgets / menus admin** (`DraggableWidgetGrid`) : ordre sauvegardé en `localStorage` prioritaire. Affichage instantané au refresh (plus de saut visuel), la BDD ne sert plus que de fallback cross-device.
+- **Vue produits (grille/liste)** sur la page d'accueil : valeur locale prioritaire, BDD en fallback.
+- **Titre et slogan du header** : cache local affiché instantanément, state mis à jour uniquement si la valeur serveur diffère vraiment. Valeurs par défaut passées à chaînes vides — les éléments `<h1>` et `<p>` ne sont rendus que si renseignés dans le panel admin.
+- **AdminWebsite** : à la sauvegarde, le cache `localStorage` est mis à jour immédiatement — changements visibles au prochain refresh sans flash transitoire.
+
+---
+
+## [2.89.0] - 2026-06-10
+
+### Refonte des boutons du message de bienvenue Telegram — Mini App d'invitation
+
+Consolidation : suppression du type « Avis », ajout puis refonte du type « Invitations ». La première version (lien 24h via callback bot, ex-2.90.0) est obsolète — remplacée par une Mini App dédiée.
+
+- **Suppression** du type de bouton « Avis » dans le sélecteur (`AdminTelegramWelcome`). Les boutons existants de type `review` en base sont convertis en `link` au chargement. Seuls « Lien » et « Mini App » restent côté admin standard.
+- **Nouveau type « Invitations »** : ouvre une Web App Telegram dédiée `/tg-invite` (page `TgInvitePage`).
+- Liens d'invitation créés à la demande via nouvelle edge function `telegram-create-invite` : validation `initData` Telegram (HMAC-SHA256), durée 5 minutes, usage unique, personnels.
+- iOS/Desktop : ouverture auto via `openTelegramLink`. Android : bouton manuel « Rejoindre ». Fermeture automatique de la Mini App (`tg.close`) après ouverture du lien.
+- Sécurité : `/tg-invite` refuse l'accès si l'utilisateur arrive sans avoir cliqué sur le bouton d'invitation — redirection vers l'accueil sinon.
+- Côté admin : sélection multi-canaux/groupes (parmi ceux où le bot est administrateur) via cases à cocher. Requiert que le bot soit admin avec droit d'inviter.
+- Suppression du callback `invite_create:` côté webhook (remplacé par `web_app`).
+
+---
+
+## [2.88.0] - 2026-06-06
+
+### Système de parrainage — page dédiée, leaderboard, popups parrainés & paliers
+
+**Page parrainage (frontend)**
+- Nouvelle page `/referrals` accessible depuis Profil > bouton « Parrainages ».
+- Card lien de parrainage avec bouton de copie.
+- Card stats : nombre de parrains (cliquable → popup liste parrainés) + palier actuel (cliquable → popup tableau des paliers).
+- Popup « Mes parrainés » : avatar Telegram, pseudo, prénom/nom, date d'inscription.
+- Popup « Tableau des paliers » : liste `TIER_STEPS` (VIP → Palier 1 → ... → VIP 1000+), badge « Actuel » sur palier atteint.
+- Leaderboard top 10 parrains avec avatar, pseudo, nombre de filleuls, palier.
+
+**Edge function `user-referral`**
+- Actions : `get`, `leaderboard`, `my_referrals`.
+- Auth via `session_token` (SHA-256 hash → `session_tokens`).
+- Déchiffrement AES-GCM (`AES_ENCRYPTION_KEY`) pour `username` / `first_name` / `last_name` Telegram.
+- `ensureTgAvatars` : récupère les photos profil Telegram (`getUserProfilePhotos` + `getFile`), upload dans bucket `chat-images/tg-avatars/`, cache 24 h via `photo_url` + `photo_fetched_at`. Filtre les URLs `api.telegram.org/file/bot` (fuite token) — toujours re-fetch.
+
+**Bot Telegram**
+- `telegram-webhook` : capture du `referral_code` via `/start <code>`, stockage dans `telegram_interactions.referred_by_user_id`.
+- Lien généré : `https://t.me/<bot_username>?start=<referral_code>`.
+
+**Base de données**
+- `app_users.referral_code` (text, unique) + trigger `set_referral_code_default` (génération auto `ref` + 8 chars md5).
+- `telegram_interactions.referred_by_user_id` (uuid), `referred_at` (timestamptz).
+- `telegram_interactions.photo_url` (text), `photo_fetched_at` (timestamptz) pour cache avatars.
 
 ---
 

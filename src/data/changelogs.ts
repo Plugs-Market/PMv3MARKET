@@ -30,50 +30,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
-  {
-    version: "2.92.4",
-    date: "2026-06-11",
-    title: "Fix affichage du header et de la page d'accueil dans les webviews iframe",
-    scope: "safe-remix",
-    changes: [
-      "Route /index ajoutee dans App.tsx pour que les webviews et iframes (Lovable preview, etc.) qui chargent /index affichent correctement la page d'accueil au lieu d'une page vide.",
-      "Fallback client Supabase dans HeroBanner : si le fetch inline de index.html echoue ou retourne null (bloque par la politique de securite de l'iframe), le composant relance automatiquement une requete via le client Supabase pour recuperer les settings du header (image, video, titre, slogan).",
-      "Meme fallback dans Index.tsx : le mode d'affichage des produits et les settings du site sont recuperes via le client Supabase si la promise inline est vide, garantissant que la page d'accueil s'affiche toujours meme dans un contexte restreint.",
-      "Gestion BFCache et visibilite dans HeroBanner : correction du header invisible lors des lancements successifs dans les webviews iframe (Discord Activity, etc.). Ajout des listeners pageshow (restauration depuis BFCache) et visibilitychange (relance de la video au retour visible) pour garantir un affichage fiable a chaque ouverture.",
-    ],
-    files: {
-      modified: [
-        "src/App.tsx",
-        "src/components/HeroBanner.tsx",
-        "src/pages/Index.tsx",
-        "src/data/changelogs.ts",
-        "CHANGELOG.md",
-      ],
-    },
-  },
+  // ────────────────────────────────────────────────────────────────
+  // Versions 2.88.0 → 2.92.4 consolidées par thème (2026-06-11).
+  // Les itérations intermédiaires devenues obsolètes ont été fusionnées
+  // pour faciliter la synchronisation cross-remix :
+  //   - ex-2.90.0 (invitations 24h via callback bot) → remplacé par Mini App (cf. 2.89.0 consolidé)
+  //   - ex-2.91.6 hot-swap blob → retiré par ex-2.92.0 (cf. 2.92.0 consolidé)
+  //   - ex-2.91.5 titre/slogan vides → absorbé par 2.91.0 (cache) et 2.92.0 (header)
+  //   - ex-2.92.1 cache-busting/hauteur stable → absorbé par 2.92.0
+  // ────────────────────────────────────────────────────────────────
 
   {
-    version: "2.92.3",
+    version: "2.92.1",
     date: "2026-06-10",
-    title: "Fix réordonnancement menus admin — sauvegarde locale & BDD fiable",
+    title: "Réordonnancement menus admin — sauvegarde locale & BDD fiable",
     scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🧩 useDragReorder (hook commun) ━━━━━━━━━━",
-      "Ajout d'un ordre optimiste interne (optimisticIds) : apres un drop, la nouvelle position est appliquee immediatement a l'affichage sans attendre le refetch reseau — fini le 'snap-back' visuel du menu vers son ancienne position.",
-      "Nouveau champ retourne orderedItems : reflete l'ordre courant (optimiste ou prop). Les consommateurs doivent iterer orderedItems au lieu de la prop brute.",
-      "Auto-clear de l'ordre optimiste : se vide automatiquement quand l'ordre du prop (refetch BDD) correspond a l'ordre optimiste, OU quand le set d'items change (ajout/suppression).",
-      "Rollback sur echec : si le callback onReorder leve une exception, l'ordre optimiste est annule pour refleter l'etat reel de la BDD.",
-      "Reorder base sur la liste affichee : le calcul fromIndex/toIndex utilise desormais l'ordre optimiste courant, garantissant que ce que l'utilisateur voit correspond a ce qui est sauvegarde.",
-      "━━━━━━━━━━ 🛒 AdminShop — menus & sous-catégories ━━━━━━━━━━",
-      "CategoriesSection : iteration sur catDrag.orderedItems au lieu de la prop categories. La categorie reste a sa nouvelle position des le drop, meme pendant le refetch.",
-      "Hook nourri avec l'objet categorie complet (categories au lieu d'un sous-ensemble {id,name,subcategories}) pour preserver shipping_method_ids et tout champ futur.",
-      "SubcategoriesDragList : meme correction sur subDrag.orderedItems pour les sous-catégories.",
-      "AdminProducts : les callbacks onReorderCats / onReorderSubs verifient maintenant le retour de callAdmin — toast.success uniquement si la BDD a confirme, throw sinon pour declencher le rollback optimiste du hook.",
-      "━━━━━━━━━━ 📊 DraggableWidgetGrid (dashboard admin) ━━━━━━━━━━",
-      "Sync items stable : setOrderedIds ne renvoie plus une nouvelle reference array quand le contenu est identique — fini les re-renders en boucle qui pouvaient reinitialiser visuellement la grille.",
-      "Touch handlers avec long-press (400ms) : le drag tactile demarre seulement apres un appui long, avec annulation si le doigt bouge de plus de 10px avant activation — fini les reorders accidentels pendant le scroll mobile.",
-      "Vibration tactile (navigator.vibrate 30ms) au moment ou le drag s'active, pour confirmer a l'utilisateur que le mode reorder est engage.",
-      "Cache localStorage prioritaire conserve : le widget reaffiche instantanement l'ordre local au mount, puis hydrate depuis admin-widget-order uniquement si le cache local est vide ou invalide (cross-device).",
+      "Ordre optimiste interne (optimisticIds) : la nouvelle position est appliquee immediatement apres un drop, sans attendre le refetch — fini le 'snap-back' visuel.",
+      "Nouveau champ retourne orderedItems : a iterer cote consommateur au lieu de la prop brute.",
+      "Auto-clear quand l'ordre prop correspond a l'optimiste ou quand le set d'items change ; rollback si onReorder leve une exception.",
+      "━━━━━━━━━━ 🛒 AdminShop / AdminProducts ━━━━━━━━━━",
+      "CategoriesSection / SubcategoriesDragList iterent sur drag.orderedItems. Hook nourri avec l'objet categorie complet (preserve shipping_method_ids et champs futurs).",
+      "Callbacks onReorderCats / onReorderSubs verifient le retour de callAdmin : toast.success uniquement si la BDD confirme, throw sinon pour rollback optimiste.",
+      "━━━━━━━━━━ 📊 DraggableWidgetGrid ━━━━━━━━━━",
+      "setOrderedIds ne renvoie plus une nouvelle reference array quand le contenu est identique — supprime les re-renders en boucle.",
+      "Long-press tactile (400ms) avec annulation si le doigt bouge >10px avant activation — plus de reorders accidentels pendant le scroll mobile. Vibration 30ms a l'activation.",
     ],
     files: {
       modified: [
@@ -87,155 +69,110 @@ export const changelogs: ChangelogEntry[] = [
   },
 
   {
-    version: "2.92.2",
-    date: "2026-06-10",
-    title: "Optimisations de performance — header et page d'accueil",
+    version: "2.92.0",
+    date: "2026-06-11",
+    title: "Header, page d'accueil & WebView — performance, fiabilité, iframe",
     scope: "safe-remix",
     changes: [
+      "Consolidation des correctifs successifs du header (ex-2.92.1 cache-busting/hauteur, ex-2.92.2 perf, ex-2.92.4 iframe, + retrait du hot-swap blob ex-2.91.6/2.92.0).",
       "━━━━━━━━━━ ⚡ HTML CRITIQUE (index.html) ━━━━━━━━━━",
-      "Preconnect + DNS prefetch vers le storage Supabase dans le <head> : le handshake TLS demarre avant meme le bundle JS (~100-300ms gagnes par media).",
-      "Script de preload LCP dans le <head> : la banniere image et la video du header sont prechargees des le HTML (avant React) en utilisant le cache localStorage.",
-      "Requete fetch parallele des site_settings dans le <head> : les settings sont recuperees en parallele du telechargement du bundle JS, gain ~300-500ms sur la 1ere visite.",
-      "Promise partagee window.__siteSettingsPromise__ : HeroBanner et Index.tsx reutilisent la requete deja en cours au lieu de relancer un double round-trip PostgREST.",
+      "Preconnect + DNS prefetch vers le storage Supabase dans le <head> (~100-300ms gagnes par media).",
+      "Preload LCP : banniere image et video prechargees avant React via cache localStorage.",
+      "Fetch parallele des site_settings dans le <head>, expose via window.__siteSettingsPromise__ (~300-500ms gagnes).",
       "━━━━━━━━━━ 🎬 HERO BANNER ━━━━━━━━━━",
-      "Remplacement de l'edge function get_settings (cold-start ~1-2s) par une requete PostgREST directe sur site_settings (anon read, maybeSingle).",
-      "Utilisation de l'in-flight request window.__siteSettingsPromise__ : le composant consomme la promise deja lancee par index.html au lieu de refaire un appel reseau.",
-      "Cache-busting des medias du header : les URLs image/video portent un parametre ?v=updated_at pour forcer le rechargement apres modification dans le panel admin.",
-      "Prechargement de la prochaine video du carrousel : un link rel=preload as=video est injecte dans le <head> pour la video suivante, garantissant des transitions instantanees.",
-      "Fiabilite video cross-navigateur : type MIME explicite (video/mp4 ou video/webm) sur la balise <source>, play() controlee avec fallback, listeners focus et visibilitychange pour relancer la lecture quand l'onglet revient au premier plan.",
-      "Hauteur minimale preservee : le header garde min-h-[160px] sm:min-h-[180px] md:min-h-[220px] meme quand le titre et le slogan sont vides.",
-      "Titre et slogan vides par defaut : affiches uniquement si renseignes dans le panel admin (site_title/site_slogan), masques sinon — plus de valeurs par defaut en dur.",
+      "Edge function get_settings (cold-start ~1-2s) remplacee par requete PostgREST directe sur site_settings.",
+      "Fallback client Supabase si la promise inline est vide ou bloquee par la politique iframe.",
+      "Image de banniere toujours en background meme quand une video existe (evite l'ecran noir WebView).",
+      "Video : preload auto, type MIME explicite (video/mp4|webm), rechargement en Blob locale typee pour contourner les WebViews qui refusent application/octet-stream, play() controlee avec fallback, opacite visible apres loaded/canplay/playing.",
+      "Suppression du hot-swap blob d'un <video> deja monte (cassait l'autoplay apres refresh). Choix definitif au mount : blob si deja en memoire, sinon URL d'origine.",
+      "Cache-busting via helper withCacheVersion(url, ?v=updated_at) sur image et video.",
+      "BFCache / iframe : listeners pageshow (restauration) et visibilitychange (relance video) pour les lancements successifs en webview (Discord Activity, etc.).",
+      "Hauteur minimale stable min-h-[160px] sm:min-h-[180px] md:min-h-[220px]. Titre et slogan rendus uniquement si renseignes dans l'admin (chaines vides par defaut).",
+      "Prechargement de la prochaine video du carrousel via <link rel=preload as=video>.",
       "━━━━━━━━━━ 🏠 PAGE D'ACCUEIL ━━━━━━━━━━",
-      "Index.tsx : remplacement de l'edge function get_settings par PostgREST directe pour le default_view_mode (grid/list), avec reutilisation de window.__siteSettingsPromise__.",
-      "Cache-first pour le mode d'affichage : la valeur locale (localStorage) est appliquee immediatement ; la BDD ne met a jour le state que si la valeur differe reellement.",
+      "Route /index ajoutee dans App.tsx pour les webviews qui chargent /index.",
+      "default_view_mode recupere via PostgREST direct + window.__siteSettingsPromise__, fallback client Supabase si vide.",
+      "Cache-first sur le mode d'affichage : valeur locale appliquee immediatement, state mis a jour seulement si la valeur BDD differe.",
       "━━━━━━━━━━ 🛍️ PRODUCT CARD ━━━━━━━━━━",
-      "Dimensions explicites width={400} height={400} sur les images produits pour eviter le CLS (Cumulative Layout Shift).",
-      "fetchpriority=high et loading=eager etendus aux 4 premieres cartes visibles (au lieu de 2) pour accelerer l'affichage du viewport initial.",
+      "Dimensions explicites width={400} height={400} pour eviter le CLS.",
+      "fetchpriority=high et loading=eager etendus aux 4 premieres cartes visibles.",
+      "━━━━━━━━━━ ⚙️ BACKEND ━━━━━━━━━━",
+      "admin-website : Content-Type force a l'upload des medias header.",
     ],
     files: {
       modified: [
         "index.html",
+        "src/App.tsx",
         "src/components/HeroBanner.tsx",
-        "src/pages/Index.tsx",
+        "src/components/CachedVideo.tsx",
         "src/components/ProductCard.tsx",
+        "src/pages/Index.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
+  {
+    version: "2.91.2",
+    date: "2026-06-10",
+    title: "Nettoyage panel admin — Assistant IA & Plugins/API retires",
+    scope: "safe-remix",
+    changes: [
+      "Suppression des composants AdminAIAssistant et AdminPlugins.",
+      "Widgets retires de la grille Outils, onglets aiassistant et plugins retires des tabs.",
+      "Nettoyage des imports (Sparkles, Puzzle) dans AdminTools, AdminPanel, AdminBottomNav.",
+    ],
+    files: {
+      deleted: ["src/components/AdminAIAssistant.tsx", "src/components/AdminPlugins.tsx"],
+      modified: [
+        "src/components/AdminTools.tsx",
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminBottomNav.tsx",
         "src/data/changelogs.ts",
       ],
     },
   },
 
   {
-    version: "2.92.1",
+    version: "2.91.1",
     date: "2026-06-10",
-    title: "Fix header media noir dans la WebView + cache-busting + hauteur stable",
+    title: "Cache media local (IndexedDB) + invalidation auto sur nouvelle version",
     scope: "safe-remix",
     changes: [
-      "HeroBanner : la photo de banniere reste toujours en background, meme quand une video existe, pour eviter l'ecran noir si la WebView bloque ou tarde a demarrer la video.",
-      "Video header : preload auto, relance play() controlee au changement de source, opacite visible seulement apres loaded/canplay/playing, fallback image si erreur media.",
-      "Compat WebView : la video utilise maintenant une balise source avec type video/mp4 ou video/webm explicite, et les prochains uploads forcent le bon Content-Type cote backend.",
-      "Contournement durable : le header recharge la video en Blob locale typee video/mp4/video/webm avant lecture, pour eviter que les WebViews refusent les anciens fichiers servis en application/octet-stream.",
-      "Cache-busting des medias du header : ajout du helper withCacheVersion(url, version) qui ajoute ?v=updated_at aux URLs image et video, forcant le rechargement apres modification dans le panel admin.",
-      "Hauteur minimale stable du header : ajout de min-h-[160px] sm:min-h-[180px] md:min-h-[220px] pour garantir que le header ne s'ecrase pas quand le titre et le slogan sont vides.",
+      "Nouveau hook useCachedMediaUrl : resout une URL media en blob URL cachee de maniere reactive.",
+      "CachedVideo tente immediatement de servir la blob URL au mount, sinon URL d'origine pendant que le telechargement IndexedDB se fait en arriere-plan.",
+      "La banniere (image) et le poster video du header utilisent le meme mecanisme via decision unique au mount — voir 2.92.0 pour la suppression du hot-swap reseau→blob qui cassait l'autoplay.",
+      "Nouvelle fonction runCacheInvalidationIfNeeded au boot : compare la date du dernier changelog avec un tampon localStorage. Si anterieur, purge site_settings_cache, product_view_mode, ordres widgets admin + cache media IndexedDB.",
+      "Premiere visite : aucune purge, on pose simplement le tampon de version.",
     ],
     files: {
-      modified: ["src/components/HeroBanner.tsx", "supabase/functions/admin-website/index.ts", "src/data/changelogs.ts"],
-    },
-  },
-
-  {
-    version: "2.92.0",
-    date: "2026-06-10",
-    title: "Fix video header invisible apres refresh (cache)",
-    scope: "safe-remix",
-    changes: [
-      "CachedVideo : on ne swap plus la src d'un <video> deja monte du reseau vers blob. Le hot-swap interrompait la lecture et l'autoplay ne redemarrait pas (politique navigateur), ce qui rendait la video du header noire/figee apres un refresh.",
-      "Au mount on choisit une fois pour toutes : blob si deja en memoire (peek synchrone), sinon URL d'origine pour tout le cycle de vie. Le warm IndexedDB continue en arriere-plan pour la PROCHAINE visite.",
-    ],
-    files: {
-      modified: ["src/components/CachedVideo.tsx", "src/data/changelogs.ts"],
-    },
-  },
-  {
-    version: "2.91.9",
-    date: "2026-06-10",
-    title: "Suppression de l'outil Plugins & API du panel admin",
-    scope: "safe-remix",
-    changes: [
-      "Retrait de l'outil Plugins & API du panel admin : widget supprime de la grille Outils, onglet plugins retire des tabs, composant AdminPlugins supprime.",
-      "Nettoyage des imports Puzzle et references inutilisees dans AdminTools, AdminPanel et AdminBottomNav.",
-    ],
-    files: {
-      deleted: ["src/components/AdminPlugins.tsx"],
-      modified: ["src/components/AdminTools.tsx", "src/components/AdminPanel.tsx", "src/components/AdminBottomNav.tsx", "src/data/changelogs.ts"],
-    },
-  },
-
-  {
-    version: "2.91.8",
-    date: "2026-06-10",
-    title: "Suppression de l'Assistant IA du panel admin",
-    scope: "safe-remix",
-    changes: [
-      "Retrait de l'outil Assistant IA du panel admin : widget supprime de la grille Outils, onglet aiassistant retire des tabs, composant AdminAIAssistant supprime.",
-      "Nettoyage des imports Sparkles et references inutilisees dans AdminTools, AdminPanel et AdminBottomNav.",
-    ],
-    files: {
-      deleted: ["src/components/AdminAIAssistant.tsx"],
-      modified: ["src/components/AdminTools.tsx", "src/components/AdminPanel.tsx", "src/components/AdminBottomNav.tsx", "src/data/changelogs.ts"],
-    },
-  },
-
-  {
-    version: "2.91.7",
-    date: "2026-06-10",
-    title: "Invalidation auto du cache local sur nouvelle version",
-    scope: "safe-remix",
-    changes: [
-      "Nouvelle fonction runCacheInvalidationIfNeeded appelee au boot de l'app : compare la date du dernier changelog avec un tampon stocke en localStorage.",
-      "Si le cache local de l'utilisateur est anterieur a la derniere mise a jour publiee, purge automatique : caches localStorage cibles (site_settings_cache, product_view_mode, ordres widgets admin) + cache media IndexedDB (images/videos).",
-      "Corrige le probleme observe apres le passage au cache IndexedDB : la video et la photo de la navbar ne s'affichaient plus tant que l'utilisateur n'avait pas vide son cache manuellement.",
-      "Premiere visite : aucun purge, on pose simplement le tampon de version.",
-    ],
-    files: {
-      created: ["src/lib/cacheInvalidation.ts"],
-      modified: ["src/main.tsx", "src/data/changelogs.ts"],
-    },
-  },
-
-
-  {
-    version: "2.91.6",
-    date: "2026-06-10",
-    title: "Cache media local — video et banniere du header",
-    scope: "safe-remix",
-    changes: [
-      "Le composant CachedVideo utilise desormais le cache IndexedDB de maniere active : au premier montage il tente immediatement de servir la blob URL du cache ; si absent, l'URL originale joue en attendant le telechargement en arriere-plan, puis bascule automatiquement sur le blob.",
-      "Ajout du hook useCachedMediaUrl pour resoudre une URL media en blob URL cachee de maniere reactive.",
-      "La banniere d'arriere-plan (image) du header beneficie du meme mecanisme : blob URL prioritaire pour eviter tout re-telechargement reseau au refresh.",
-      "Le poster de la video utilise egalement la version blob-cashee pour une ouverture fluide sans flash reseau.",
-    ],
-    files: {
+      created: ["src/hooks/useCachedMediaUrl.ts", "src/lib/cacheInvalidation.ts"],
       modified: [
         "src/components/CachedVideo.tsx",
         "src/components/HeroBanner.tsx",
+        "src/main.tsx",
+        "src/data/changelogs.ts",
       ],
-      created: ["src/hooks/useCachedMediaUrl.ts"],
     },
   },
 
   {
-    version: "2.91.5",
+    version: "2.91.0",
     date: "2026-06-10",
-    title: "Cache local etendu — vue produits (grille/liste) + titre/slogan du header + valeurs vides par defaut",
+    title: "Cache local etendu — widgets admin, vue produits, titre/slogan header",
     scope: "safe-remix",
     changes: [
-      "Le choix d'affichage des produits (grille ou liste) sur la page d'accueil applique desormais la meme strategie cache-first : valeur locale prioritaire, BDD en fallback, plus de flash au refresh.",
-      "Le titre et le slogan du header (HeroBanner) suivent la meme logique : la valeur en cache est affichee instantanement, et le state n'est mis a jour que si la valeur serveur differe vraiment.",
-      "Lors d'une modification depuis le panel admin (Site web), le cache localStorage est mis a jour immediatement apres sauvegarde — les changements sont visibles au prochain refresh sans flash transitoire.",
-      "Titre et slogan du header vides par defaut : les valeurs par defaut passees de 'PLUGS MARKET v2' / 'DEMO TESTING APP' a des chaines vides. Le header n'affiche le titre et le slogan que si l'admin les a explicitement renseignes dans le panel.",
-      "Affichage conditionnel du titre/slogan dans HeroBanner : les elements <h1> et <p> ne sont rendus que si la valeur est non vide, evitant tout espace reserve inutile dans le DOM.",
+      "Strategie cache-first appliquee progressivement a tous les etats de l'app, consolidee ici.",
+      "Widgets / menus admin (DraggableWidgetGrid) : ordre sauvegarde en localStorage prioritaire. Affichage instantane au refresh (plus de saut visuel), BDD en fallback cross-device.",
+      "Vue produits (grille/liste) sur la page d'accueil : valeur locale prioritaire, BDD en fallback.",
+      "Titre et slogan du header : cache local affiche instantanement, state mis a jour uniquement si la valeur serveur differe vraiment. Valeurs par defaut passees a chaines vides — elements <h1>/<p> rendus seulement si renseignes dans le panel admin.",
+      "AdminWebsite : a la sauvegarde, le cache localStorage est mis a jour immediatement — changements visibles au prochain refresh sans flash transitoire.",
     ],
     files: {
       modified: [
+        "src/components/DraggableWidgetGrid.tsx",
         "src/components/AdminWebsite.tsx",
         "src/components/HeroBanner.tsx",
         "src/pages/Index.tsx",
@@ -243,75 +180,22 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
 
-
   {
-    version: "2.91.4",
+    version: "2.89.0",
     date: "2026-06-10",
-    title: "Cache local des menus admin (localStorage)",
+    title: "Refonte des boutons du message de bienvenue Telegram — Mini App d'invitation",
     scope: "safe-remix",
     changes: [
-      "L'ordre des widgets/menus reordonnables dans le panel admin est desormais sauvegarde en localStorage en priorite.",
-      "Au refresh, l'ordre affiche est immediat (plus de flash/saut visuel) avant tout appel BDD.",
-      "La BDD reste le fallback cross-device ; le localStorage est la source de verite locale.",
-    ],
-    files: {
-      modified: ["src/components/DraggableWidgetGrid.tsx"],
-    },
-  },
-
-  {
-    version: "2.91.3",
-    date: "2026-06-10",
-    title: "Securite invitation — acces restreint au clic sur le bouton bot",
-    scope: "safe-remix",
-    changes: [
-      "La page /tg-invite refuse l'acces si l'utilisateur arrive sans avoir clique sur le bouton d'invitation du message de bienvenue.",
-      "Redirection automatique vers la page d'accueil en cas d'acces direct (non autorise).",
-    ],
-    files: {
-      modified: ["src/pages/TgInvitePage.tsx"],
-    },
-  },
-
-  {
-    version: "2.91.2",
-    date: "2026-06-10",
-    title: "Fix flash des widgets admin au refresh — priorite localStorage",
-    scope: "safe-remix",
-    changes: [
-      "Le localStorage prend désormais la priorite sur la BDD pour l'ordre des widgets draggable (Dashboard & Outils admin).",
-      "Plus de saut visuel au refresh : l'ordre sauvegarde localement est applique instantanement, la BDD ne sert que de fallback (nouvel appareil / cache vide).",
-    ],
-    files: {
-      modified: ["src/components/DraggableWidgetGrid.tsx"],
-    },
-  },
-
-  {
-    version: "2.91.1",
-    date: "2026-06-10",
-    title: "Fermeture automatique de la Mini App après invitation",
-    scope: "safe-remix",
-    changes: [
-      "La Mini App se ferme automatiquement (tg.close) après que l'utilisateur a ouvert le lien d'invitation, que ce soit via le bouton manuel ou l'ouverture auto iOS/Desktop.",
-    ],
-    files: {
-      modified: ["src/pages/TgInvitePage.tsx"],
-    },
-  },
-
-  {
-    version: "2.91.0",
-    date: "2026-06-10",
-    title: "Invitations Telegram via Mini App dédiée (5 min, usage unique)",
-    scope: "safe-remix",
-    changes: [
-      "🎟️ Le bouton « Invitations » du message d'accueil ouvre désormais une page Web App Telegram dédiée (/tg-invite) au lieu d'envoyer un message du bot.",
-      "Les liens d'invitation sont créés à la demande, valides 5 minutes, usage unique, et personnels à l'utilisateur qui clique.",
-      "Sur iOS/Desktop, l'invitation s'ouvre automatiquement dans Telegram via openTelegramLink.",
-      "Sur Android (auto-ouverture peu fiable), un bouton manuel « Rejoindre » est affiché pour garantir la redirection.",
-      "Nouvelle edge function `telegram-create-invite` qui valide l'initData Telegram (HMAC-SHA256) avant de créer chaque lien.",
-      "Suppression du callback `invite_create:` côté webhook (remplacé par web_app).",
+      "Consolidation : suppression du type 'Avis', ajout puis refonte du type 'Invitations'. La premiere version (lien 24h via callback bot, ex-2.90.0) est OBSOLETE — remplacee par une Mini App dediee.",
+      "━━━━━━━━━━ 🗑️ Suppression type 'Avis' ━━━━━━━━━━",
+      "Retrait de l'option 'Avis' dans le selecteur de type de bouton (AdminTelegramWelcome). Boutons existants de type 'review' convertis en 'link' au chargement.",
+      "━━━━━━━━━━ 🎟️ Nouveau type 'Invitations' (Mini App) ━━━━━━━━━━",
+      "Le bouton 'Invitations' ouvre une Web App Telegram dediee /tg-invite (page TgInvitePage).",
+      "Liens d'invitation crees a la demande via nouvelle edge function telegram-create-invite : validation initData Telegram (HMAC-SHA256), 5 minutes, usage unique, personnels.",
+      "iOS/Desktop : ouverture auto via openTelegramLink. Android : bouton manuel 'Rejoindre'. Fermeture auto de la Mini App (tg.close) apres ouverture du lien.",
+      "Securite : /tg-invite refuse l'acces si l'utilisateur arrive sans avoir clique sur le bouton d'invitation — redirection vers l'accueil sinon.",
+      "Cote admin : selection multi-canaux/groupes (parmi ceux ou le bot est administrateur) via cases a cocher. Requiert que le bot soit admin avec droit d'inviter.",
+      "Suppression du callback invite_create: cote webhook (remplace par web_app).",
     ],
     files: {
       created: [
@@ -319,103 +203,11 @@ export const changelogs: ChangelogEntry[] = [
         "src/pages/TgInvitePage.tsx",
       ],
       modified: [
-        "src/App.tsx",
-        "supabase/functions/telegram-webhook/index.ts",
-        "src/data/changelogs.ts",
-      ],
-    },
-  },
-
-
-  {
-    version: "2.90.0",
-    date: "2026-06-10",
-    title: "Message de bienvenue — nouveau type de bouton « Invitations »",
-    scope: "safe-remix",
-    changes: [
-      "🎟️ Nouveau type de bouton « Invitations » dans la config du message d'accueil Telegram.",
-      "À chaque clic, le bot génère une invitation Telegram éphémère (24h) à usage unique pour l'utilisateur.",
-      "Côté admin : sélection multi-canaux/groupes (parmi ceux où le bot est administrateur) via cases à cocher.",
-      "Côté utilisateur : les liens d'invitation personnels sont envoyés en message privé par le bot.",
-      "Requiert que le bot soit administrateur du canal/groupe avec le droit d'inviter des utilisateurs.",
-    ],
-    files: {
-      modified: [
         "src/components/AdminTelegramWelcome.tsx",
-        "supabase/functions/telegram-webhook/index.ts",
-        "src/data/changelogs.ts",
-      ],
-    },
-  },
-
-
-  {
-    version: "2.89.0",
-    date: "2026-06-10",
-    title: "Message de bienvenue — suppression du type de bouton « Avis »",
-    scope: "safe-remix",
-    changes: [
-      "🗑️ Retrait de l'option « Avis » dans le sélecteur de type de bouton (config Message de bienvenue Telegram).",
-      "Seuls les types « Lien » et « Mini App » restent disponibles.",
-      "Les boutons existants de type « review » en base sont automatiquement convertis en « link » au chargement.",
-    ],
-    files: {
-      modified: ["src/components/AdminTelegramWelcome.tsx", "src/data/changelogs.ts"],
-    },
-  },
-
-
-  {
-    version: "2.88.0",
-    date: "2026-06-06",
-    title: "Système de parrainage — page dédiée, leaderboard, popups parrainés & paliers",
-    scope: "safe-remix",
-    changes: [
-      "━━━━━━━━━━ 🎁 PAGE PARRAINAGE (FRONTEND) ━━━━━━━━━━",
-      "🆕 Nouvelle page `/referrals` accessible depuis Profil > bouton « Parrainages »",
-      "🆕 Card lien de parrainage avec bouton de copie (description retirée pour épure)",
-      "🆕 Card stats : nombre de parrains (cliquable → popup liste parrainés) + palier actuel (cliquable → popup tableau des paliers)",
-      "🆕 Popup « Mes parrainés » : avatar Telegram, pseudo, prénom/nom, date d'inscription",
-      "🆕 Popup « Tableau des paliers » : liste TIER_STEPS (VIP→Palier 1→...→VIP 1000+), badge « Actuel » sur palier atteint",
-      "🆕 Leaderboard top 10 parrains avec avatar, pseudo, nombre de filleuls, palier",
-
-      "━━━━━━━━━━ 🧭 NAVIGATION PROFIL ━━━━━━━━━━",
-      "🆕 Bouton « Parrainages » ajouté dans `ProfileSection.tsx` (icône Users) → navigate(/referrals)",
-
-      "━━━━━━━━━━ ⚙️ EDGE FUNCTION user-referral ━━━━━━━━━━",
-      "🆕 Nouvelle edge function `user-referral` avec actions : `get`, `leaderboard`, `my_referrals`",
-      "🔐 Auth via session_token (SHA-256 hash → session_tokens)",
-      "🔓 Déchiffrement AES-GCM (`AES_ENCRYPTION_KEY`) pour username/first_name/last_name Telegram",
-      "🖼️ `ensureTgAvatars` : récupère photos profil Telegram (getUserProfilePhotos + getFile), upload dans bucket `chat-images/tg-avatars/`, cache 24h via `photo_url` + `photo_fetched_at`",
-      "🚫 Filtre URLs `api.telegram.org/file/bot` (fuite token) — toujours re-fetch et re-stocker",
-
-      "━━━━━━━━━━ 🤖 BOT TELEGRAM ━━━━━━━━━━",
-      "🔧 `telegram-webhook` : capture du `referral_code` via `/start <code>` et stockage dans `telegram_interactions.referred_by_user_id`",
-      "🔗 Lien de parrainage généré : `https://t.me/<bot_username>?start=<referral_code>`",
-
-      "━━━━━━━━━━ 🗄️ BASE DE DONNÉES ━━━━━━━━━━",
-      "🗄️ Colonne `app_users.referral_code` (text, unique) + trigger `set_referral_code_default` (génération auto `ref` + 8 chars md5)",
-      "🗄️ Colonnes `telegram_interactions.referred_by_user_id` (uuid → app_users.id), `referred_at` (timestamptz)",
-      "🗄️ Colonnes `telegram_interactions.photo_url` (text), `photo_fetched_at` (timestamptz) pour cache avatars",
-
-      "━━━━━━━━━━ 📋 FICHIERS TOUCHÉS ━━━━━━━━━━",
-      "🆕 src/pages/ReferralsPage.tsx — page complète",
-      "🆕 supabase/functions/user-referral/index.ts — edge function",
-      "🔧 src/components/ProfileSection.tsx — bouton Parrainages",
-      "🔧 src/App.tsx — route /referrals",
-      "🔧 supabase/config.toml — déclaration edge function",
-      "🔧 supabase/functions/telegram-webhook/index.ts — capture referral_code",
-    ],
-    files: {
-      created: [
-        "src/pages/ReferralsPage.tsx",
-        "supabase/functions/user-referral/index.ts",
-      ],
-      modified: [
-        "src/components/ProfileSection.tsx",
         "src/App.tsx",
         "supabase/config.toml",
         "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
       ],
     },
   },
