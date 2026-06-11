@@ -55,6 +55,7 @@ interface WelcomeConfig {
   subscription_targets: SubscriptionTarget[];
   subscription_require_all: boolean;
   subscription_bot_targets: SubscriptionBotTarget[];
+  subscription_buttons: WelcomeButton[];
   backup_captcha_enabled: boolean;
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
