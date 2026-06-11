@@ -74,12 +74,27 @@ jobs:
         env:
           UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
         run: |
-          # Si UPSTREAM_TOKEN est défini (repo source privé), on l'injecte dans l'URL
-          if [ -n "$UPSTREAM_TOKEN" ]; then
-            AUTH_REPO=$(echo "$UPSTREAM_REPO" | sed "s#https://#https://x-access-token:${UPSTREAM_TOKEN}@#")
-          else
-            AUTH_REPO="$UPSTREAM_REPO"
+          if [ -z "$UPSTREAM_TOKEN" ]; then
+            echo "❌ Secret UPSTREAM_TOKEN introuvable ou vide."
+            echo "Ajoute-le dans le repo REMIX : Settings → Secrets and variables → Actions → Repository secrets."
+            exit 1
           fi
+
+          REPO_PATH=$(echo "$UPSTREAM_REPO" | sed -E 's#https://github.com/##; s#\.git$##')
+          echo "🔎 Vérification accès token sur $REPO_PATH"
+          HTTP_STATUS=$(curl -sS -o /tmp/upstream.json -w "%{http_code}" \
+            -H "Authorization: Bearer $UPSTREAM_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO_PATH")
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "❌ Le token ne peut pas accéder au repo source $REPO_PATH (HTTP $HTTP_STATUS)."
+            echo "Vérifie : token classic avec scope repo, ajouté au repo REMIX, accès au repo SOURCE, SSO org autorisé si demandé."
+            cat /tmp/upstream.json
+            exit 1
+          fi
+
+          AUTH_REPO=$(echo "$UPSTREAM_REPO" | sed "s#https://#https://x-access-token:${UPSTREAM_TOKEN}@#")
           git remote add upstream "$AUTH_REPO" || git remote set-url upstream "$AUTH_REPO"
           git fetch upstream "$UPSTREAM_BRANCH" --tags --force
 
