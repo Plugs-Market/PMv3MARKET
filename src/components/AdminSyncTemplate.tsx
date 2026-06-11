@@ -235,7 +235,7 @@ jobs:
           fi
 
           cat > /tmp/pr-body.md <<'EOF'
-          Sync automatique depuis Plugs Market v2 — \${{ github.event.inputs.ref }}.
+          Sync automatique depuis Plugs Market v2 — \${{ steps.normalize.outputs.ref }}.
 
           ### ✅ Checklist post-merge
           - [ ] Vérifier que le build passe (Lovable Cloud auto-build)
@@ -252,7 +252,7 @@ jobs:
 
           gh pr create \\
             --repo "$GITHUB_REPOSITORY" \\
-            --title "🔄 Sync upstream \${{ github.event.inputs.ref }}" \\
+            --title "🔄 Sync upstream \${{ steps.normalize.outputs.ref }}" \\
             --body-file /tmp/pr-body.md \\
             --base "$UPSTREAM_BRANCH" \\
             --head "\${{ steps.branch.outputs.branch }}"`;

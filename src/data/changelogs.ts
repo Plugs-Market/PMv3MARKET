@@ -30,6 +30,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
+  {
+    version: "2.94.1",
+    date: "2026-06-11",
+    title: "Sync Remix — branche valide même si la plage contient un espace",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
+      "Correction de l'erreur 'is not a valid branch name' quand la plage est saisie avec un espace, par exemple v2.88.0^.. v2.94.0.",
+      "Ajout d'une étape 'Nettoyer l'entrée ref' : les espaces sont retirés automatiquement avant vérification, cherry-pick, création de branche et titre de Pull Request.",
+      "Le nom de branche généré est maintenant sécurisé avec uniquement des caractères valides Git.",
+      "━━ 🚀 DÉPLOIEMENT REQUIS (côté remix) ━━",
+      "1. Copier à nouveau le workflow depuis Admin → Tools → Sync Remix vers .github/workflows/sync-from-upstream.yml dans le repo remix.",
+      "2. Commit le fichier workflow mis à jour sur main.",
+      "3. Relancer Actions avec la valeur exacte sans espace : v2.88.0^..v2.94.0.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "CHANGELOG.md",
+      ],
+    },
+  },
+
   // ────────────────────────────────────────────────────────────────
   // Versions 2.88.0 → 2.92.4 consolidées par thème (2026-06-11).
   // Les itérations intermédiaires devenues obsolètes ont été fusionnées
