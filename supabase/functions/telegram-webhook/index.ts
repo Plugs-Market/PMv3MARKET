@@ -852,7 +852,13 @@ Deno.serve(async (req) => {
             : (w?.main_subscription_enabled ?? true);
 
           const targets = buildSubscriptionTargets(w);
-          const botTargetsRaw = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
+          const subBtnsRaw = Array.isArray((w as any)?.subscription_buttons) ? (w as any).subscription_buttons : [];
+          const botFromBtns = subBtnsRaw
+            .filter((b: any) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+            .map((b: any, i: number) => ({ kind: b.bot_kind, button_label: b.text, row: b.row ?? i, sort_order: i }));
+          const botTargetsRaw = botFromBtns.length > 0
+            ? botFromBtns
+            : (Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : []);
 
           if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
@@ -1539,7 +1545,16 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     : (welcome?.main_subscription_enabled ?? true);
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
   const targets = buildSubscriptionTargets(welcome);
-  const botTargetsRaw = Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : [];
+  const subscriptionButtonsRaw = Array.isArray((welcome as any)?.subscription_buttons)
+    ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[]; bot_kind?: "main" | "backup" }>)
+    : [];
+  // Derive bot targets from subscription_buttons when "bot" type is used; fall back to legacy subscription_bot_targets.
+  const botFromButtons = subscriptionButtonsRaw
+    .filter((b) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+    .map((b, i) => ({ kind: b.bot_kind as "main" | "backup", button_label: b.text, row: b.row ?? i, sort_order: i }));
+  const botTargetsRaw = botFromButtons.length > 0
+    ? botFromButtons
+    : (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []);
 
   if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
     const supa = createClient(
@@ -1687,17 +1702,27 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       // (same builder as welcome buttons: link / miniapp / invite). The
       // membership check (subscription_targets / bot_targets) still drives the
       // gate above — the buttons are purely visual.
-      const subscriptionButtons = Array.isArray((welcome as any)?.subscription_buttons)
-        ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[] }>)
-        : [];
+      const subscriptionButtons = subscriptionButtonsRaw;
 
       let keyboard: any[][];
       if (subscriptionButtons.length > 0) {
+        // Map bot_kind -> resolved URL using already-fetched botTargets
+        const botUrlByKind = new Map<string, string>();
+        botTargets.forEach((bt) => {
+          if (bt.url) botUrlByKind.set(bt.kind, bt.url);
+        });
+
         const valid: Array<{ b: typeof subscriptionButtons[number]; originalIndex: number }> = [];
         subscriptionButtons.forEach((b, i) => {
           if (!b?.text) return;
           if (b.type === "invite") {
             if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
+              valid.push({ b, originalIndex: i });
+            }
+            return;
+          }
+          if (b.type === "bot") {
+            if (b.bot_kind && botUrlByKind.has(b.bot_kind)) {
               valid.push({ b, originalIndex: i });
             }
             return;
@@ -1712,6 +1737,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
             cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?s=${originalIndex}` } };
           } else if (b.type === "miniapp") {
             cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
+          } else if (b.type === "bot") {
+            cell = { text: b.text, url: botUrlByKind.get(b.bot_kind!)! };
           } else {
             cell = { text: b.text, url: replaceUrlSlugs(b.url || "") };
           }

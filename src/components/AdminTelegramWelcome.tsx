@@ -14,10 +14,12 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp" | "invite";
+  type: "link" | "miniapp" | "invite" | "bot";
   row: number;
   /** Pour le type "invite": liste des chat_id (canal/groupe) pour lesquels une invitation éphémère unique sera générée. */
   invite_chat_ids?: number[];
+  /** Pour le type "bot": quel bot démarrer (principal ou de secours). */
+  bot_kind?: "main" | "backup";
 }
 
 interface SubscriptionTarget {
@@ -229,11 +231,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         ? ((welcome as any).subscription_buttons as any[]).map((b: any, i: number) => ({
             text: b.text || "",
             url: b.url || "",
-            type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
+            type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : b.type === "bot" ? "bot" : "link",
             row: typeof b.row === "number" ? b.row : i,
             invite_chat_ids: Array.isArray(b.invite_chat_ids)
               ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
               : [],
+            bot_kind: b.bot_kind === "backup" ? "backup" : b.bot_kind === "main" ? "main" : undefined,
           }))
         : [],
     });
@@ -274,7 +277,25 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
         if (!b.text.trim()) return false;
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        if (b.type === "bot") return b.bot_kind === "main" || b.bot_kind === "backup";
         return !!b.url.trim();
+      });
+      // Derive subscription_bot_targets from "bot" type subscription buttons so
+      // the membership gate still knows which bots the user must start.
+      const derivedBotTargets = filteredSubscriptionButtons
+        .filter((b) => b.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
+        .map((b, i) => ({
+          kind: b.bot_kind as "main" | "backup",
+          button_label: b.text,
+          row: typeof b.row === "number" ? b.row : i,
+          sort_order: i,
+        }));
+      // De-duplicate by kind (only one main + one backup are meaningful).
+      const seenKinds = new Set<string>();
+      const finalBotTargets = derivedBotTargets.filter((t) => {
+        if (seenKinds.has(t.kind)) return false;
+        seenKinds.add(t.kind);
+        return true;
       });
 
       if (imageFile || subImageFile) {
@@ -315,7 +336,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
         formData.append("subscription_targets", JSON.stringify(config.subscription_targets));
         formData.append("subscription_require_all", "true");
-        formData.append("subscription_bot_targets", JSON.stringify(config.subscription_bot_targets));
+        formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
         formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
         const res = await fetch(
@@ -369,7 +390,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             main_subscription_enabled: config.main_subscription_enabled,
             subscription_targets: config.subscription_targets,
             subscription_require_all: true,
-            subscription_bot_targets: config.subscription_bot_targets,
+            subscription_bot_targets: finalBotTargets,
             subscription_buttons: filteredSubscriptionButtons,
           },
         });
@@ -1039,103 +1060,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 </div>
               </div>
 
-              {/* Bots à démarrer (cibles supplémentaires) */}
-              <div className="space-y-3 p-3 rounded-lg border border-border/60 bg-background/40">
-                <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                  🤖 Bots à démarrer (cibles supplémentaires)
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Exigez que l'utilisateur ait déjà démarré l'autre bot (et passé son captcha) avant validation.
-                </p>
+              {/* Note: la sélection du bot à démarrer est désormais intégrée comme type de bouton "🤖 Bot" dans la section "Boutons du message de vérification" ci-dessous. */}
 
-                {config.subscription_bot_targets.length > 0 && (
-                  <div className="space-y-2">
-                    {config.subscription_bot_targets.map((b, idx) => {
-                      const move = (dir: number) => {
-                        const j = idx + dir;
-                        if (j < 0 || j >= config.subscription_bot_targets.length) return;
-                        const arr = [...config.subscription_bot_targets];
-                        [arr[idx], arr[j]] = [arr[j], arr[idx]];
-                        arr.forEach((x, i) => (x.sort_order = i));
-                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
-                      };
-                      const update = (patch: Partial<SubscriptionBotTarget>) => {
-                        const arr = [...config.subscription_bot_targets];
-                        arr[idx] = { ...arr[idx], ...patch };
-                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
-                      };
-                      const remove = () => {
-                        const arr = config.subscription_bot_targets.filter((_, i) => i !== idx);
-                        setConfig((p) => ({ ...p, subscription_bot_targets: arr }));
-                      };
-                      return (
-                        <div key={idx} className="p-2 rounded-md border border-border/40 bg-background/40 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium">
-                              {b.kind === "main" ? "🤖 Bot principal" : "🛟 Bot de secours"}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(-1)} disabled={idx === 0}>↑</Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => move(1)} disabled={idx === config.subscription_bot_targets.length - 1}>↓</Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={remove}>✕</Button>
-                            </div>
-                          </div>
-                          <Input
-                            placeholder="Libellé du bouton (ex: 🤖 Démarrer le bot)"
-                            value={b.button_label}
-                            onChange={(e) => update({ button_label: e.target.value })}
-                            className="text-sm"
-                          />
-                          <div className="flex items-center gap-2">
-                            <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
-                              <Rows3 size={10} /> Ligne
-                            </Label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={b.row ?? 0}
-                              onChange={(e) => update({ row: Math.max(0, Number(e.target.value) || 0) })}
-                              className="text-xs h-7 w-20"
-                            />
-                            <span className="text-[10px] text-muted-foreground">
-                              Même numéro = même ligne
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <Select
-                  value=""
-                  onValueChange={(val) => {
-                    if (config.subscription_bot_targets.some((t) => t.kind === val)) return;
-                    const next = [
-                      ...config.subscription_bot_targets,
-                      {
-                        kind: val as "main" | "backup",
-                        button_label: "",
-                        row: config.subscription_bot_targets.length,
-                        sort_order: config.subscription_bot_targets.length,
-                      },
-                    ];
-                    setConfig((p) => ({ ...p, subscription_bot_targets: next }));
-                  }}
-                >
-                  <SelectTrigger className="text-sm">
-                    <SelectValue placeholder="Ajouter un bot..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {!config.subscription_bot_targets.some((t) => t.kind === "main") && (
-                      <SelectItem value="main">🤖 Bot principal</SelectItem>
-                    )}
-                    {hasBackupToken && !config.subscription_bot_targets.some((t) => t.kind === "backup") && (
-                      <SelectItem value="backup">🛟 Bot de secours</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1304,12 +1230,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               </div>
 
               {/* Boutons personnalisés du message de vérification (même système que l'accueil) */}
-              <div className="space-y-3 p-3 rounded-lg border border-border/60 bg-background/40">
-                <Label className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                  <Ticket size={12} /> Boutons du message de vérification
+              <div className="space-y-3">
+                <Label className="flex items-center gap-2">
+                  <Ticket size={14} /> Boutons du message de vérification
                 </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Si configuré, ces boutons remplacent l'affichage automatique des canaux/bots. Le bouton "Vérifier" est ajouté à la fin automatiquement.
+                <p className="text-[10px] text-muted-foreground -mt-1 leading-snug">
+                  Si configuré, ces boutons remplacent l'affichage automatique des canaux/bots. Le bouton "Vérifier" est ajouté à la fin automatiquement. Mettez plusieurs boutons sur la <b>même ligne</b> pour les afficher côte à côte.
                 </p>
                 {config.subscription_buttons.map((btn, index) => {
                   const rowOptions = getSubRowOptions(index);
@@ -1327,9 +1253,9 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                           </Select>
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0 ml-auto">
-                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, -1)} disabled={index === 0} className="h-8 w-8 p-0"><ArrowUp size={14} /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, 1)} disabled={index === config.subscription_buttons.length - 1} className="h-8 w-8 p-0"><ArrowDown size={14} /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => removeSubButton(index)} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0"><Trash2 size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, -1)} disabled={index === 0} className="h-8 w-8 p-0" title="Monter"><ArrowUp size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => moveSubButton(index, 1)} disabled={index === config.subscription_buttons.length - 1} className="h-8 w-8 p-0" title="Descendre"><ArrowDown size={14} /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => removeSubButton(index)} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0" title="Supprimer"><Trash2 size={14} /></Button>
                         </div>
                       </div>
                       <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1340,6 +1266,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                             <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
                             <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
+                            <SelectItem value="bot"><span className="flex items-center gap-1">🤖 Bot</span></SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1370,6 +1297,21 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                             <p className="text-[10px] text-primary">{btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}</p>
                           )}
                         </div>
+                      ) : btn.type === "bot" ? (
+                        <div className="space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                          <p className="text-[10px] text-muted-foreground leading-snug">
+                            🤖 Le bouton ouvre directement le bot sélectionné. L'utilisateur devra l'avoir <b>démarré</b> pour valider la vérification.
+                          </p>
+                          <Select value={btn.bot_kind || ""} onValueChange={(v) => updateSubButton(index, "bot_kind" as any, v)}>
+                            <SelectTrigger className="text-xs h-8"><SelectValue placeholder="Choisir un bot..." /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="main">🤖 Bot principal</SelectItem>
+                              <SelectItem value="backup" disabled={!hasBackupToken}>
+                                🛟 Bot de secours{!hasBackupToken ? " (non configuré)" : ""}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                       ) : (
                         <Input placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"} value={btn.url} onChange={(e) => updateSubButton(index, "url", e.target.value)} className="text-xs" />
                       )}
@@ -1380,6 +1322,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   <Plus size={14} /> Ajouter un bouton
                 </Button>
               </div>
+
 
               {/* Invitation message */}
               <div className="space-y-2">
@@ -1492,34 +1435,40 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                   </p>
                   <div className="space-y-1 pt-1">
                     {(() => {
-                      const previewButtons = [
-                        ...config.subscription_targets.map((t, i) => ({
-                          key: `pc-${i}`,
-                          row: t.row ?? i,
-                          sort: t.sort_order ?? i,
-                          label: t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre"),
-                        })),
-                        ...config.subscription_bot_targets.map((b, i) => ({
-                          key: `pb-${i}`,
-                          row: b.row ?? i,
-                          sort: b.sort_order ?? i,
-                          label: b.button_label?.trim() || (b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours"),
-                        })),
-                      ];
+                      const hasCustom = config.subscription_buttons.filter((b) => b.text.trim()).length > 0;
+                      const previewButtons = hasCustom
+                        ? config.subscription_buttons
+                            .filter((b) => b.text.trim())
+                            .map((b, i) => ({
+                              key: `sb-${i}`,
+                              row: b.row ?? i,
+                              sort: i,
+                              label: b.text,
+                              icon: b.type as string,
+                            }))
+                        : [
+                            ...config.subscription_targets.map((t, i) => ({
+                              key: `pc-${i}`,
+                              row: t.row ?? i,
+                              sort: t.sort_order ?? i,
+                              label: t.button_label?.trim() || (t.title ? `📢 ${t.title}` : "📢 Rejoindre"),
+                              icon: "link",
+                            })),
+                          ];
                       const rows = new Map<number, typeof previewButtons>();
                       previewButtons.forEach((btn) => rows.set(btn.row, [...(rows.get(btn.row) || []), btn]));
                       return Array.from(rows.keys()).sort((a, b) => a - b).map((row) => (
                         <div key={`row-${row}`} className="flex gap-1">
                           {rows.get(row)!.sort((a, b) => a.sort - b.sort).map((btn) => (
                             <div key={btn.key} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                              <ExternalLink size={12} />
+                              {btn.icon === "miniapp" ? <AppWindow size={12} /> : btn.icon === "invite" ? <Ticket size={12} /> : btn.icon === "bot" ? <span>🤖</span> : <ExternalLink size={12} />}
                               <span>{btn.label}</span>
                             </div>
                           ))}
                         </div>
                       ));
                     })()}
-                    {config.subscription_targets.length === 0 && config.subscription_bot_targets.length === 0 && (
+                    {config.subscription_targets.length === 0 && config.subscription_buttons.filter((b) => b.text.trim()).length === 0 && (
                       <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
                         Aucun canal/bot configuré
                       </div>
