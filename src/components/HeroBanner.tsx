@@ -61,8 +61,9 @@ const HeroBanner = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const handle = (data: any) => {
-      if (!data) return;
+      if (!data || cancelled) return false;
       const s: SiteSettings = {
         site_title: data.site_title ?? "",
         site_slogan: data.site_slogan ?? "",
@@ -76,20 +77,30 @@ const HeroBanner = () => {
         const prev = getCached();
         localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
       } catch { void 0; }
+      return true;
+    };
+    const fetchFromClient = () => {
+      supabase
+        .from("site_settings")
+        .select("site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at")
+        .eq("id", 1)
+        .maybeSingle()
+        .then(({ data }) => handle(data));
     };
     // Reuse the in-flight request fired from index.html (no double round-trip)
     const inflight = (window as any).__siteSettingsPromise__;
     if (inflight && typeof inflight.then === "function") {
-      inflight.then(handle).catch(() => void 0);
-      return;
+      inflight
+        .then((data: any) => {
+          // In iframed contexts (Discord Activity, Lovable preview) the inline
+          // fetch can be blocked → data null. Fall back to the proxied client.
+          if (!handle(data)) fetchFromClient();
+        })
+        .catch(() => fetchFromClient());
+    } else {
+      fetchFromClient();
     }
-    // Fallback if HTML script didn't run
-    supabase
-      .from("site_settings")
-      .select("site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data }) => handle(data));
+    return () => { cancelled = true; };
   }, [applySettings]);
 
   useEffect(() => {
