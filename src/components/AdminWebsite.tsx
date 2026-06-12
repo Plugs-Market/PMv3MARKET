@@ -365,6 +365,52 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploadingPwaIcon(false); }
   };
 
+  const handleSavePwa = async () => {
+    const hexRe = /^#[0-9a-fA-F]{6}$/;
+    if (!hexRe.test(pwaThemeColor)) { toast.error("Couleur thème invalide (format #rrggbb)"); return; }
+    if (!hexRe.test(pwaBackgroundColor)) { toast.error("Couleur fond invalide (format #rrggbb)"); return; }
+
+    setSavingPwa(true);
+    try {
+      const categories = pwaCategoriesText
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean)
+        .slice(0, 10);
+
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: {
+          action: "update_settings",
+          session_token: sessionToken,
+          pwa_name: pwaName || null,
+          pwa_short_name: pwaShortName || null,
+          pwa_description: pwaDescription || null,
+          pwa_theme_color: pwaThemeColor,
+          pwa_background_color: pwaBackgroundColor,
+          pwa_display: pwaDisplay,
+          pwa_orientation: pwaOrientation,
+          pwa_categories: categories,
+          pwa_icon_maskable: pwaIconMaskable,
+        },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      updateSiteSettingsCache({
+        pwa_name: pwaName || null,
+        pwa_short_name: pwaShortName || null,
+        pwa_description: pwaDescription || null,
+        pwa_theme_color: pwaThemeColor,
+        pwa_background_color: pwaBackgroundColor,
+        pwa_display: pwaDisplay,
+        pwa_orientation: pwaOrientation,
+        pwa_categories: categories,
+        pwa_icon_maskable: pwaIconMaskable,
+        updated_at: data.updated_at || new Date().toISOString(),
+      });
+      toast.success("Configuration PWA enregistrée");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setSavingPwa(false); }
+  };
+
   const goToSection = (section: WebsiteSection) => {
     setActiveSection(section);
     scrollToPageTop();
