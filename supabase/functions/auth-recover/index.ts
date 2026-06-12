@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
+import { verifyInitDataWithSupabase } from "../_shared/telegram-verify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,7 +57,9 @@ Deno.serve(async (req) => {
     const seedPhrase = typeof payload?.seed_phrase === "string" ? payload.seed_phrase : "";
     const newPassword = typeof payload?.new_password === "string" ? payload.new_password : "";
     const newUsernameRaw = typeof payload?.new_username === "string" ? payload.new_username : "";
-    const newTelegramId = typeof payload?.new_telegram_id === "number" ? payload.new_telegram_id : undefined;
+    // SECURITY: telegram_id can only be (re)assigned via verified initData,
+    // never from a raw number sent by the client.
+    const tgInitData = typeof payload?.tg_init_data === "string" ? payload.tg_init_data : "";
 
     if (!seedPhrase || !newPassword) {
       return new Response(
@@ -156,8 +159,27 @@ Deno.serve(async (req) => {
       updatePayload.username = normalizedUsername;
     }
 
-    if (typeof newTelegramId === "number") {
-      updatePayload.telegram_id = newTelegramId;
+    if (tgInitData) {
+      const verifiedTg = await verifyInitDataWithSupabase(supabase, tgInitData);
+      if (!verifiedTg) {
+        return new Response(
+          JSON.stringify({ error: "Vérification Telegram invalide" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tgId = Number(verifiedTg.id);
+      if (Number.isFinite(tgId) && tgId > 0) {
+        // Reject if this Telegram account is already linked to another user
+        const { data: clash } = await supabase
+          .from("app_users").select("id").eq("telegram_id", tgId).maybeSingle();
+        if (clash && clash.id !== user.id) {
+          return new Response(
+            JSON.stringify({ error: "Ce compte Telegram est déjà lié à un autre utilisateur" }),
+            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        updatePayload.telegram_id = tgId;
+      }
     }
 
     const { data: updatedUser, error: updateError } = await supabase

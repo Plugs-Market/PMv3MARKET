@@ -26,11 +26,14 @@ const TelegramLinkWidget = () => {
     if (!token) return;
     setBusy(true);
     try {
+      // SECURITY: send the signed Telegram WebApp initData so the server can
+      // verify the telegram_id cryptographically. Never send a raw id only.
+      const initData = (window as any)?.Telegram?.WebApp?.initData || "";
       const { data, error } = await supabase.functions.invoke("auth-login", {
         body: {
           action,
           session_token: token,
-          telegram_id: action === "link_telegram" ? tgUser.id : undefined,
+          tg_init_data: action === "link_telegram" ? initData : undefined,
         },
       });
       if (error || !data?.success) {

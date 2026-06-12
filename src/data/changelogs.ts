@@ -31,6 +31,33 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.96.0",
+    date: "2026-06-12",
+    title: "Sécurité — anti-usurpation d'identité Telegram",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛡️ HARDENING TELEGRAM ━━━━━━━━━━",
+      "Nouveau helper partagé supabase/functions/_shared/telegram-verify.ts : vérification HMAC-SHA256 du initData Telegram, comparaison constant-time, expiration auth_date (24h), cache 5 min des bot tokens.",
+      "track-ip : suppression des fallbacks non signés telegram_user et telegram_chat_id dans le body. Seul l'identifiant Telegram issu d'un initData cryptographiquement valide est désormais accepté — plus aucun client ne peut écrire dans les telegram_interactions / sessions d'un autre utilisateur en injectant un chat_id.",
+      "auth-login link_telegram : exige maintenant un tg_init_data signé. L'ancien paramètre telegram_id brut envoyé par le client est ignoré — impossible de revendiquer un compte Telegram qu'on ne contrôle pas.",
+      "auth-recover : new_telegram_id remplacé par tg_init_data vérifié + contrôle d'unicité (refus si le Telegram est déjà lié à un autre compte).",
+      "Front : TelegramLinkWidget et useAuth.recover envoient désormais window.Telegram.WebApp.initData au lieu du raw id.",
+      "Effets : impossible d'interagir, de tracker ou de se lier au profil d'un autre utilisateur (ex. 00001 ne peut plus se faire passer pour 00002), même via une WebApp Telegram non authentifiée à l'app.",
+    ],
+    files: {
+      created: ["supabase/functions/_shared/telegram-verify.ts"],
+      modified: [
+        "supabase/functions/track-ip/index.ts",
+        "supabase/functions/auth-login/index.ts",
+        "supabase/functions/auth-recover/index.ts",
+        "src/components/TelegramLinkWidget.tsx",
+        "src/hooks/useAuth.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.95.1",
     date: "2026-06-12",
     title: "Secret NAME_DOMAINE — domaine détectable sans code dur",
