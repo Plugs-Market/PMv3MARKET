@@ -109,6 +109,232 @@ Deno.serve(async (req) => {
     const customId: string = interaction.data?.custom_id || "";
     const guildId: string | undefined = interaction.guild_id;
     const memberUserId: string | undefined = interaction.member?.user?.id;
+    const memberUsername: string | undefined = interaction.member?.user?.global_name || interaction.member?.user?.username;
+    const memberAvatar: string | undefined = interaction.member?.user?.avatar
+      ? `https://cdn.discordapp.com/avatars/${memberUserId}/${interaction.member.user.avatar}.png`
+      : undefined;
+    const channelId: string | undefined = interaction.channel_id;
+
+    // ===== Ticket buttons =====
+    if (customId.startsWith("ticket_open_") || customId.startsWith("ticket_close_") || customId.startsWith("ticket_save_") || customId.startsWith("ticket_confirm_close_")) {
+      if (!cfg.bot_token_encrypted) {
+        return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Bot non configuré.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+      }
+      let token: string;
+      try { token = await decrypt(cfg.bot_token_encrypted); } catch {
+        return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Bot token indisponible.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+      }
+
+      // --- Open ticket ---
+      if (customId.startsWith("ticket_open_")) {
+        const buttonId = customId.substring("ticket_open_".length);
+        const { data: btn } = await supabase
+          .from("discord_ticket_buttons")
+          .select("*, panel:discord_ticket_panels(*)")
+          .eq("id", buttonId)
+          .maybeSingle();
+        if (!btn || !btn.panel) {
+          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Bouton ticket inconnu ou panneau supprimé.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+        const panel = (btn as any).panel;
+        if (!panel.enabled) {
+          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ce panneau de tickets est désactivé.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+        if (!guildId || !memberUserId) {
+          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Contexte invalide.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+        // Check if user already has an open ticket on this panel
+        const { data: existing } = await supabase
+          .from("discord_tickets")
+          .select("id, channel_id")
+          .eq("panel_id", panel.id)
+          .eq("creator_discord_id", memberUserId)
+          .eq("status", "open")
+          .maybeSingle();
+        if (existing) {
+          return new Response(JSON.stringify({ type: 4, data: { content: `⚠️ Vous avez déjà un ticket ouvert : <#${existing.channel_id}>`, flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+
+        // Build permission overwrites
+        const overwrites: any[] = [
+          { id: guildId, type: 0, deny: "1024" }, // @everyone deny VIEW_CHANNEL (1024)
+          { id: memberUserId, type: 1, allow: "117760" }, // user: VIEW + SEND + READ_HISTORY + ATTACH + EMBED (1024+2048+65536+32768+16384)
+        ];
+        const allowedRoles: string[] = Array.isArray(btn.allowed_role_ids) ? btn.allowed_role_ids : [];
+        for (const rid of allowedRoles) {
+          overwrites.push({ id: rid, type: 0, allow: "117760" });
+        }
+
+        // Sanitize channel name
+        const safeName = (memberUsername || memberUserId || "user").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 50);
+        const channelName = `${btn.channel_prefix || "ticket-"}${safeName}`.slice(0, 95);
+
+        const createRes = await discordBot(`/guilds/${guildId}/channels`, token, {
+          method: "POST",
+          body: JSON.stringify({
+            name: channelName,
+            type: 0,
+            parent_id: panel.category_id,
+            permission_overwrites: overwrites,
+            topic: `Ticket • ${panel.name} • ${btn.label}`,
+          }),
+        });
+        if (!createRes.ok) {
+          return new Response(JSON.stringify({ type: 4, data: { content: `❌ Impossible de créer le salon (${createRes.status}). ${createRes.body?.message || ""}`.slice(0, 1900), flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+        const newChannelId = createRes.body?.id;
+
+        // Insert ticket row
+        const { data: ticketRow } = await supabase.from("discord_tickets").insert({
+          panel_id: panel.id,
+          button_id: btn.id,
+          panel_name: panel.name,
+          button_label: btn.label,
+          guild_id: guildId,
+          channel_id: newChannelId,
+          channel_name: channelName,
+          creator_discord_id: memberUserId,
+          creator_username: memberUsername || null,
+          creator_avatar_url: memberAvatar || null,
+          status: "open",
+        }).select("id").maybeSingle();
+        const ticketId = ticketRow?.id;
+
+        // Welcome message
+        const welcomeText = (btn.welcome_message || "Bonjour {user}, merci d'avoir ouvert un ticket.").replace(/\{user\}/g, `<@${memberUserId}>`);
+        await discordBot(`/channels/${newChannelId}/messages`, token, {
+          method: "POST",
+          body: JSON.stringify({ content: welcomeText, allowed_mentions: { users: [memberUserId] } }),
+        });
+
+        // Pinned admin message with action buttons
+        if (ticketId) {
+          const pinRes = await discordBot(`/channels/${newChannelId}/messages`, token, {
+            method: "POST",
+            body: JSON.stringify({
+              embeds: [{
+                title: "🛠 Actions admin",
+                description: "Utilisez ces boutons pour gérer ce ticket.",
+                color: panel.color || 5793266,
+              }],
+              components: [{
+                type: 1,
+                components: [
+                  { type: 2, style: 4, label: "🔒 Fermer le ticket", custom_id: `ticket_close_${ticketId}` },
+                  { type: 2, style: 2, label: "📄 Sauvegarder transcription", custom_id: `ticket_save_${ticketId}` },
+                ],
+              }],
+            }),
+          });
+          if (pinRes.ok && pinRes.body?.id) {
+            await supabase.from("discord_tickets").update({ pinned_message_id: pinRes.body.id }).eq("id", ticketId);
+            await discordBot(`/channels/${newChannelId}/pins/${pinRes.body.id}`, token, { method: "PUT" });
+          }
+        }
+
+        // Log channel
+        if (panel.log_channel_id) {
+          await discordBot(`/channels/${panel.log_channel_id}/messages`, token, {
+            method: "POST",
+            body: JSON.stringify({
+              embeds: [{
+                title: "🎫 Ticket ouvert",
+                color: 3066993,
+                fields: [
+                  { name: "Panneau", value: `${panel.name} — ${btn.label}`, inline: false },
+                  { name: "Créateur", value: `<@${memberUserId}> (${memberUsername || memberUserId})`, inline: true },
+                  { name: "Salon", value: `<#${newChannelId}>`, inline: true },
+                ],
+                timestamp: new Date().toISOString(),
+              }],
+            }),
+          });
+        }
+
+        return new Response(JSON.stringify({ type: 4, data: { content: `✅ Ticket créé : <#${newChannelId}>`, flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+      }
+
+      // --- Save transcription (no close) ---
+      if (customId.startsWith("ticket_save_")) {
+        const ticketId = customId.substring("ticket_save_".length);
+        const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", ticketId).maybeSingle();
+        if (!ticket) return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ticket introuvable.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        // Trigger sync via fetch-loop inline
+        EdgeRuntime.waitUntil(syncTicketChannel(supabase, token, ticket));
+        return new Response(JSON.stringify({ type: 4, data: { content: "📄 Transcription en cours de sauvegarde dans le panel admin…", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+      }
+
+      // --- Close ticket (confirmation step) ---
+      if (customId.startsWith("ticket_close_") && !customId.startsWith("ticket_confirm_close_")) {
+        const ticketId = customId.substring("ticket_close_".length);
+        return new Response(JSON.stringify({
+          type: 4,
+          data: {
+            content: "⚠️ Confirmer la fermeture du ticket ?",
+            flags: 64,
+            components: [{
+              type: 1,
+              components: [
+                { type: 2, style: 4, label: "Oui, fermer", custom_id: `ticket_confirm_close_${ticketId}` },
+              ],
+            }],
+          },
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+
+      // --- Confirm close ---
+      if (customId.startsWith("ticket_confirm_close_")) {
+        const ticketId = customId.substring("ticket_confirm_close_".length);
+        const { data: ticket } = await supabase.from("discord_tickets").select("*, panel:discord_ticket_panels(*)").eq("id", ticketId).maybeSingle();
+        if (!ticket) return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ticket introuvable.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        const panel = (ticket as any).panel || {};
+
+        // Fire-and-forget: sync, log, delete channel
+        EdgeRuntime.waitUntil((async () => {
+          try {
+            await syncTicketChannel(supabase, token, ticket);
+            await supabase.from("discord_tickets").update({
+              status: "closed",
+              closed_at: new Date().toISOString(),
+              closed_by_discord_id: memberUserId || null,
+              closed_by_username: memberUsername || null,
+            }).eq("id", ticketId);
+            // Log
+            if (panel.log_channel_id) {
+              const durMin = Math.round((Date.now() - new Date(ticket.opened_at).getTime()) / 60000);
+              await discordBot(`/channels/${panel.log_channel_id}/messages`, token, {
+                method: "POST",
+                body: JSON.stringify({
+                  embeds: [{
+                    title: "🔒 Ticket fermé",
+                    color: 15158332,
+                    fields: [
+                      { name: "Panneau", value: `${ticket.panel_name || ""} — ${ticket.button_label || ""}`, inline: false },
+                      { name: "Créateur", value: `<@${ticket.creator_discord_id}> (${ticket.creator_username || ticket.creator_discord_id})`, inline: true },
+                      { name: "Fermé par", value: memberUserId ? `<@${memberUserId}>` : "système", inline: true },
+                      { name: "Durée", value: `${durMin} min`, inline: true },
+                      { name: "Salon", value: `#${ticket.channel_name || ticket.channel_id}`, inline: false },
+                    ],
+                    footer: { text: `Transcription disponible dans le panel admin · id ${ticketId}` },
+                    timestamp: new Date().toISOString(),
+                  }],
+                }),
+              });
+            }
+            // Wait ~10 s then delete channel
+            await new Promise((r) => setTimeout(r, 10000));
+            await discordBot(`/channels/${ticket.channel_id}`, token, { method: "DELETE" });
+          } catch (e) {
+            console.error("ticket close error", e);
+          }
+        })());
+
+        return new Response(JSON.stringify({
+          type: 4,
+          data: { content: "🔒 Ce ticket sera fermé dans 10 secondes. Transcription sauvegardée." },
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+    }
 
     const { data: act } = await supabase
       .from("discord_button_actions")
