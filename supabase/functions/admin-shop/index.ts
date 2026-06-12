@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
 
 const corsHeaders = {
@@ -897,7 +898,7 @@ Deno.serve(async (req) => {
           new_status: statusLabels[status] || status,
         }, {
           text: "📦 Voir ma commande",
-          url: "https://v2.plugs-market.fr/?page=orders",
+          url: "${SITE_BASE_URL}/?page=orders",
         });
       }
 

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
 
 const corsHeaders = {
@@ -820,7 +821,7 @@ Deno.serve(async (req) => {
         },
         {
           text: chosenMethod === "balance" ? "📦 Voir la commande" : "⏳ Commande en attente",
-          url: `https://v2.plugs-market.fr/?admin=orders&order=${order.id}`,
+          url: `${SITE_BASE_URL}/?admin=orders&order=${order.id}`,
         },
       );
 
@@ -983,7 +984,7 @@ Deno.serve(async (req) => {
         supabase,
         "order_created",
         { username: user.username, order_id: order.id, total: total.toFixed(2), items_count: cartItems.length },
-        { text: "🤝 MEET-UP — vérification CNI", url: `https://v2.plugs-market.fr/?admin=orders&order=${order.id}` },
+        { text: "🤝 MEET-UP — vérification CNI", url: `${SITE_BASE_URL}/?admin=orders&order=${order.id}` },
       );
 
       return new Response(JSON.stringify({
@@ -1123,7 +1124,7 @@ Deno.serve(async (req) => {
         },
         {
           text: "💳 Rechargement PCS",
-          url: `https://v2.plugs-market.fr/?admin=tickets&ticket=${ticket.id}`,
+          url: `${SITE_BASE_URL}/?admin=tickets&ticket=${ticket.id}`,
         },
       );
 

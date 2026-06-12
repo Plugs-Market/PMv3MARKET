@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -806,7 +807,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (!link) return json({ error: "Lien introuvable" }, 404);
       const ec = (link.embed_config as any) || {};
-      const publicUrl = `https://v2.plugs-market.fr/discord-verify/${link.token}`;
+      const publicUrl = `${SITE_BASE_URL}/discord-verify/${link.token}`;
       const colorHex: string = ec.color || "#5865F2";
       const colorInt = parseInt(colorHex.replace("#", ""), 16) || 0x5865F2;
       const embed: any = {

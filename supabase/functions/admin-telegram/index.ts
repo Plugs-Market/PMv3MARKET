@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1548,7 +1549,7 @@ Deno.serve(async (req) => {
         text += `💰 <b>${Number(product_price).toFixed(2)} €</b>\n`;
       }
 
-      const productUrl = `https://v2.plugs-market.fr/product/${product_id}`;
+      const productUrl = `${SITE_BASE_URL}/product/${product_id}`;
       const isChannel = target_type === "group";
       const buttonRow = isChannel
         ? [{ text: "🔗 Voir le produit", url: productUrl }]
