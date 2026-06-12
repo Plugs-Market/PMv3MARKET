@@ -869,6 +869,102 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_automod_spam_filters: {
+        Row: {
+          alert_channel_id: string | null
+          ban_enabled: boolean
+          ban_seconds: number
+          censor: boolean
+          created_at: string
+          custom_block_message: string | null
+          delete_messages: boolean
+          enabled: boolean
+          guild_id: string
+          id: string
+          ignored_channel_ids: string[]
+          ignored_role_ids: string[]
+          interval_seconds: number
+          kick_enabled: boolean
+          last_sync_error: string | null
+          last_synced_at: string | null
+          message_limit: number
+          silent: boolean
+          timeout_enabled: boolean
+          timeout_seconds: number
+          updated_at: string
+        }
+        Insert: {
+          alert_channel_id?: string | null
+          ban_enabled?: boolean
+          ban_seconds?: number
+          censor?: boolean
+          created_at?: string
+          custom_block_message?: string | null
+          delete_messages?: boolean
+          enabled?: boolean
+          guild_id: string
+          id?: string
+          ignored_channel_ids?: string[]
+          ignored_role_ids?: string[]
+          interval_seconds?: number
+          kick_enabled?: boolean
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          message_limit?: number
+          silent?: boolean
+          timeout_enabled?: boolean
+          timeout_seconds?: number
+          updated_at?: string
+        }
+        Update: {
+          alert_channel_id?: string | null
+          ban_enabled?: boolean
+          ban_seconds?: number
+          censor?: boolean
+          created_at?: string
+          custom_block_message?: string | null
+          delete_messages?: boolean
+          enabled?: boolean
+          guild_id?: string
+          id?: string
+          ignored_channel_ids?: string[]
+          ignored_role_ids?: string[]
+          interval_seconds?: number
+          kick_enabled?: boolean
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          message_limit?: number
+          silent?: boolean
+          timeout_enabled?: boolean
+          timeout_seconds?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_automod_spam_seen: {
+        Row: {
+          channel_id: string
+          created_at: string
+          guild_id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          guild_id: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          guild_id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       discord_automod_word_filters: {
         Row: {
           alert_channel_id: string | null
