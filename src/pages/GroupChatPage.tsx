@@ -194,6 +194,31 @@ const displayUsername = (raw: string | null | undefined): string => {
   return cleaned;
 };
 
+// Couleur déterministe par pseudo (style Telegram) — palette accessible sur fond sombre
+const NAME_COLOR_PALETTE = [
+  "hsl(200 85% 65%)", // cyan
+  "hsl(160 70% 55%)", // green
+  "hsl(45 90% 60%)",  // amber
+  "hsl(280 75% 70%)", // violet
+  "hsl(20 85% 65%)",  // orange
+  "hsl(330 75% 68%)", // pink
+  "hsl(180 70% 55%)", // teal
+  "hsl(95 60% 60%)",  // lime
+  "hsl(220 85% 70%)", // blue
+  "hsl(50 90% 60%)",  // yellow
+];
+const colorForName = (raw: string | null | undefined): string => {
+  const name = (raw || "").replace(/^@/, "").trim().toLowerCase();
+  if (!name) return NAME_COLOR_PALETTE[0];
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return NAME_COLOR_PALETTE[Math.abs(h) % NAME_COLOR_PALETTE.length];
+};
+const ADMIN_NAME_COLOR = "hsl(0 85% 62%)";
+
 // Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
 const MAX_RENDER_LEN = 8000;
 
