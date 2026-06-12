@@ -125,3 +125,30 @@
   animation: chat-msg-flash-kf 1.5s ease-out;
   border-radius: 1rem;
 }
+
+/* ----------------------------------------------------------------
+ * Page transitions (View Transitions API) — smooth crossfade between
+ * routes. Falls back to .animate-fade-in CSS when not supported.
+ * ---------------------------------------------------------------- */
+@keyframes route-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes route-fade-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-4px); }
+}
+::view-transition-old(root) {
+  animation: route-fade-out 180ms ease-out both;
+}
+::view-transition-new(root) {
+  animation: route-fade-in 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
+  }
+}
+
