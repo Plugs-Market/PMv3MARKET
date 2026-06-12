@@ -2272,7 +2272,7 @@ const GroupChatPage = () => {
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
               <div className="flex w-full min-w-0 items-end gap-2 overflow-visible pt-1">
-                <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
+                <input ref={fileInputRef} type="file" multiple accept={isAdmin ? "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp,image/gif"} className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
                   onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
                   <ImagePlus size={20} />
