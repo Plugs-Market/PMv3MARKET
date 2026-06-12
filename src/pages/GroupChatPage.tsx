@@ -154,6 +154,36 @@ const safeHttpUrl = (raw: unknown): string | null => {
   }
 };
 
+// Pendant l'upload optimiste, on accepte les blob: URLs locales pour aperçu instantané.
+const mediaDisplaySrc = (content: unknown, uploading?: boolean): string | null => {
+  if (uploading && typeof content === "string" && content.startsWith("blob:")) return content;
+  return safeHttpUrl(content);
+};
+
+// Petit anneau de progression circulaire style Telegram
+const UploadProgressRing = ({ progress, size = 44 }: { progress: number; size?: number }) => {
+  const stroke = 3;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const dash = c * clamped;
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-[1px] rounded-lg">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="-rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={r} stroke="hsl(var(--muted-foreground) / 0.35)" strokeWidth={stroke} fill="none" />
+          <circle cx={size / 2} cy={size / 2} r={r} stroke="hsl(var(--primary))" strokeWidth={stroke} fill="none"
+            strokeDasharray={`${dash} ${c - dash}`} strokeLinecap="round"
+            style={{ transition: "stroke-dasharray 120ms linear" }} />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-foreground tabular-nums">
+          {Math.round(clamped * 100)}%
+        </span>
+      </div>
+    </div>
+  );
+};
+
 // Affichage public: pas de @, pas de "tgXXXXX" (ne jamais exposer l'ID Telegram publiquement)
 const displayUsername = (raw: string | null | undefined): string => {
   if (!raw) return "Utilisateur Telegram";
