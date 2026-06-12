@@ -104,6 +104,50 @@ function censorUrl(content: string, matched: string): string {
   return content.split(matched).join("•".repeat(Math.max(3, matched.length)));
 }
 
+const INVITE_RX = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([a-zA-Z0-9-]{2,32})/gi;
+
+function extractInviteCodes(content: string): { code: string; raw: string }[] {
+  const out: { code: string; raw: string }[] = [];
+  const seen = new Set<string>();
+  const matches = String(content || "").matchAll(INVITE_RX);
+  for (const m of matches) {
+    const code = m[1];
+    if (!code || seen.has(code.toLowerCase())) continue;
+    seen.add(code.toLowerCase());
+    out.push({ code, raw: m[0] });
+  }
+  return out;
+}
+
+async function findDisallowedInvite(
+  content: string,
+  filter: any,
+  token: string,
+  inviteResolveCache: Map<string, string | null>,
+): Promise<string | null> {
+  const codes = extractInviteCodes(content);
+  if (codes.length === 0) return null;
+  const allowedCodes = new Set<string>((filter.allowed_invites || []).map((c: string) => String(c).toLowerCase()));
+  const allowedGuilds = new Set<string>((filter.allowed_guild_ids || []).map(String));
+  const currentGuildId = String(filter.guild_id || "");
+
+  for (const { code, raw } of codes) {
+    if (allowedCodes.has(code.toLowerCase())) continue;
+    let resolvedGuildId: string | null;
+    if (inviteResolveCache.has(code)) {
+      resolvedGuildId = inviteResolveCache.get(code) ?? null;
+    } else {
+      const r = await discordFetch(`/invites/${encodeURIComponent(code)}`, token);
+      resolvedGuildId = r.ok && r.body?.guild?.id ? String(r.body.guild.id) : null;
+      inviteResolveCache.set(code, resolvedGuildId);
+    }
+    if (resolvedGuildId && (resolvedGuildId === currentGuildId || allowedGuilds.has(resolvedGuildId))) continue;
+    return raw;
+  }
+  return null;
+}
+
+
 function formatDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return "définitif";
   if (seconds < 60) return `${seconds}s`;
@@ -112,7 +156,7 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 86400)} j`;
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" = "word") {
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" | "invite" = "word") {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
   if (!alertChannelId) return false;
 
@@ -120,9 +164,9 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
   const displayedContent = filter.censor
-    ? (kind === "link" ? censorUrl(rawContent, matched) : censorContent(rawContent, matched))
+    ? (kind === "word" ? censorContent(rawContent, matched) : censorUrl(rawContent, matched))
     : rawContent;
-  const detectedLabel = kind === "link" ? "Lien non autorisé" : "Mot détecté";
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : "Mot détecté";
   const payload = {
     content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
@@ -217,13 +261,14 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
-async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>) {
-  const [wordsRes, linksRes] = await Promise.all([
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>) {
+  const [wordsRes, linksRes, invitesRes] = await Promise.all([
     supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
+    supabase.from("discord_automod_invite_filters").select("*").eq("enabled", true),
   ]);
 
-  type Job = { kind: "word" | "link"; filter: any; match: (content: string) => string | null };
+  type Job = { kind: "word" | "link" | "invite"; filter: any; match: (content: string) => Promise<string | null> | string | null };
   const jobs: Job[] = [];
   for (const f of (wordsRes.data || [])) {
     const words = Array.isArray(f.words) ? f.words.filter(Boolean) : [];
@@ -233,6 +278,9 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
   for (const f of (linksRes.data || [])) {
     const allowed = Array.isArray(f.allowed_links) ? f.allowed_links.filter(Boolean) : [];
     jobs.push({ kind: "link", filter: f, match: (c) => findDisallowedUrl(c, allowed) });
+  }
+  for (const f of (invitesRes.data || [])) {
+    jobs.push({ kind: "invite", filter: f, match: (c) => findDisallowedInvite(c, f, token, inviteResolveCache) });
   }
 
   // Group jobs per guild to fetch channels/messages once per guild per scan
@@ -294,7 +342,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           const ignoredRoles = new Set((job.filter.ignored_role_ids || []).map(String));
           if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
-          const matched = job.match(String(message.content || ""));
+          const matched = await job.match(String(message.content || ""));
           if (!matched) continue;
           seenMessageIds.add(seenKey);
 
@@ -359,10 +407,11 @@ Deno.serve(async (req) => {
     const seenMessageIds = new Set<string>();
     const channelCache = new Map<string, any[]>();
     const ensuredRules = new Set<string>();
+    const inviteResolveCache = new Map<string, string | null>();
     const runs: any[] = [];
 
     do {
-      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules);
+      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules, inviteResolveCache);
       runs.push({ at: new Date().toISOString(), results });
       if (!loopSeconds || Date.now() + intervalMs > deadline) break;
       await delay(intervalMs);
