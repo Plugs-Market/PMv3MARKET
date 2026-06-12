@@ -12,6 +12,7 @@ import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
 import CachedVideo from "@/components/CachedVideo";
+import ChatVideoPlayer from "@/components/chat/ChatVideoPlayer";
 import { prewarmUpload, uploadFile, commitUploads } from "@/lib/chatUploadManager";
 
 interface MessageReaction {
@@ -1903,17 +1904,25 @@ const GroupChatPage = () => {
                               ? msg.content
                               : safeHttpUrl(msg.content);
                             if (!videoSafe) return <p className="text-xs text-muted-foreground italic">Vidéo invalide</p>;
+                            if (msg.uploading) {
+                              return (
+                                <div
+                                  className="relative inline-block max-w-full overflow-hidden rounded-lg bg-black/40"
+                                  onTouchStart={(e) => handleLongPressStart(msg, e)}
+                                  onTouchEnd={handleLongPressEnd}
+                                  onTouchCancel={handleLongPressEnd}
+                                >
+                                  <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />
+                                </div>
+                              );
+                            }
                             return (
-                              <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-black/40" onTouchStart={(e) => e.stopPropagation()}>
-                                {msg.uploading ? (
-                                  <>
-                                    <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
-                                    <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />
-                                  </>
-                                ) : (
-                                  <CachedVideo src={videoSafe} controls preload="metadata" playsInline className="block max-w-full max-h-60 rounded-lg" />
-                                )}
-                              </div>
+                              <ChatVideoPlayer
+                                src={videoSafe}
+                                onLongPressTouchStart={(e) => handleLongPressStart(msg, e)}
+                                onLongPressTouchEnd={handleLongPressEnd}
+                              />
                             );
                           }
                           if (msg.message_type === "voice") {

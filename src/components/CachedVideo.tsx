@@ -1,33 +1,29 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
 import { peekCachedUrl, warmCache } from "@/lib/mediaCache";
+import { extractVideoPoster, getCachedPoster } from "@/lib/videoPoster";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
 /**
- * Drop-in <video> replacement that serves blob URLs from IndexedDB cache
- * when available SYNCHRONOUSLY at mount, otherwise plays the original URL
- * and warms the cache in the background for the next visit.
- *
- * IMPORTANT: we never swap the src of a mounted <video> from network -> blob.
- * Hot-swapping interrupts playback and breaks autoplay (browser policy
- * requires a user gesture to resume), which made the header video appear
- * frozen/black after a cache refresh.
+ * Drop-in <video> replacement that:
+ *  - serves blob URLs from IndexedDB cache when available (sync) so repeat
+ *    visits don't refetch;
+ *  - auto-extracts a first-frame poster so users see a thumbnail instead of
+ *    a black box before they hit play.
  */
-const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, ...rest }, ref) => {
-  // Decide once, at mount, which URL to use. If the blob is already in the
-  // in-memory object-URL map (peek = sync), use it; otherwise stick to the
-  // original URL for this whole mount.
+const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterProp, ...rest }, ref) => {
   const [effectiveSrc] = useState(() => peekCachedUrl(src) || src);
+  const [autoPoster, setAutoPoster] = useState<string | undefined>(() => getCachedPoster(src));
 
   useEffect(() => {
     if (!src) return;
-    // Populate IndexedDB + object-URL map in background so the NEXT mount
-    // can serve the blob instantly via peekCachedUrl(). Never swaps the
-    // current element's src.
     void warmCache(src);
-  }, [src]);
+    if (!posterProp && !getCachedPoster(src)) {
+      void extractVideoPoster(src).then((p) => { if (p) setAutoPoster(p); });
+    }
+  }, [src, posterProp]);
 
-  return <video ref={ref} src={effectiveSrc} {...rest} />;
+  return <video ref={ref} src={effectiveSrc} poster={posterProp || autoPoster} {...rest} />;
 });
 CachedVideo.displayName = "CachedVideo";
 
