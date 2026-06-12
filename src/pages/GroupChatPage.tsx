@@ -32,6 +32,7 @@ interface ChatMessage {
   avatar_url?: string | null;
   media_group_id?: string | null;
   uploading?: boolean;
+  uploadProgress?: number;
   reactions?: MessageReaction[];
 }
 
