@@ -31,6 +31,61 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.99.0",
+    date: "2026-06-12",
+    title: "Discord — Auto-Modération complète & fix infos membres partis",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🛡️ AUTO-MOD : FILTRE DE LIENS ━━━━━━━━━━",
+      "Nouveau module `AdminDiscordAutoModLinks` : whitelist de domaines/URLs autorisés.",
+      "Tout lien externe non whitelisté déclenche la sanction (mute / kick / ban / suppression).",
+      "Salons et grades ignorés configurables, presets de durée pour mute.",
+      "━━━━━━━━━━ 📨 AUTO-MOD : INVITATIONS DISCORD ━━━━━━━━━━",
+      "Nouveau module `AdminDiscordAutoModInvites` : whitelist de liens d'invitation Discord.",
+      "Possibilité d'ignorer entièrement les serveurs Discord où le bot est présent (liste dynamique).",
+      "Sanctions et exclusions (salons/grades) identiques aux autres filtres.",
+      "━━━━━━━━━━ ⚡ AUTO-MOD : ANTI-SPAM ━━━━━━━━━━",
+      "Nouveau module `AdminDiscordAutoModSpam` à la DraftBot : intervalle (s) + limite de messages.",
+      "Détection regroupée pendant chaque scan, suppression groupée des messages spam.",
+      "Table de suivi `discord_automod_spam_seen` pour la fenêtre glissante.",
+      "━━━━━━━━━━ 📢 AUTO-MOD : ANTI-MENTIONS ━━━━━━━━━━",
+      "Nouveau module `AdminDiscordAutoModMentions` : blocage `@everyone`, `@here` et rôles spécifiques.",
+      "Liste `blocked_role_ids` pour interdire la mention de certains grades.",
+      "Logs de modération étendus avec type `mention` (et `spam`, `invite`, `link`).",
+      "━━━━━━━━━━ 🧹 INTERFACE AUTO-MOD ━━━━━━━━━━",
+      "Suppression de l'onglet vide « Anti-MAJUSCULES » non implémenté dans `AdminDiscordAutoMod`.",
+      "Tous les nouveaux modules listés et activables depuis le menu principal d'auto-modération.",
+      "━━━━━━━━━━ 🐛 FIX MEMBER EVENTS ━━━━━━━━━━",
+      "Correctif Discord welcome/leave : les infos du membre (pseudo, avatar) sont désormais figées dans le snapshot au moment de l'événement.",
+      "Plus de remplacement par l'ID brut quand un membre quitte le serveur — le message reste identique à celui affiché pendant sa présence.",
+      "Edge Function `discord-members-tick` enrichie pour persister les infos de profil au moment du départ.",
+    ],
+    files: {
+      created: [
+        "src/components/AdminDiscordAutoModLinks.tsx",
+        "src/components/AdminDiscordAutoModInvites.tsx",
+        "src/components/AdminDiscordAutoModSpam.tsx",
+        "src/components/AdminDiscordAutoModMentions.tsx",
+        "supabase/migrations/20260612204508_5ade18dc-aac5-4377-bb24-8383e7fbd238.sql",
+        "supabase/migrations/20260612210140_15dbaeba-4d2f-4c7d-b8ca-3cfcb0ff10a7.sql",
+        "supabase/migrations/20260612212214_2dac890c-37df-4d03-8261-0cd94606b736.sql",
+        "supabase/migrations/20260612213518_b436a656-fbbe-43b4-9e99-5738eb7e92ed.sql",
+        "supabase/migrations/20260612214459_faf1653e-3d94-4316-bd11-5aa32ab0e5aa.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscordAutoMod.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "supabase/functions/discord-automod-scan/index.ts",
+        "supabase/functions/discord-members-tick/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.98.1",
     date: "2026-06-12",
     title: "Discord — cron polling accéléré à 1 minute",
