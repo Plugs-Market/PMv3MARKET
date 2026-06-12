@@ -26,6 +26,7 @@ interface BtnRow {
   emoji: string;
   style: number;
   allowed_role_ids: string[];
+  required_role_ids: string[];
   channel_prefix: string;
   welcome_message: string;
 }
@@ -58,6 +59,7 @@ const defaultButton = (): BtnRow => ({
   emoji: "🎫",
   style: 1,
   allowed_role_ids: [],
+  required_role_ids: [],
   channel_prefix: "ticket-",
   welcome_message: "Bonjour {user}, merci d'avoir ouvert un ticket. Un membre du staff vous répondra rapidement.",
 });
