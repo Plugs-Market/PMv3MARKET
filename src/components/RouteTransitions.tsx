@@ -45,9 +45,8 @@ export const RouteTransitions = ({ children }: { children: (location: ReturnType
       className={
         phase === "out"
           ? "opacity-0 transition-opacity duration-150 ease-out"
-          : "animate-fade-in"
+          : "route-fade-enter"
       }
-      style={{ willChange: "opacity, transform" }}
     >
       {children(displayLocation)}
     </div>
