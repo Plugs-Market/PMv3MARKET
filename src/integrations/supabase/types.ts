@@ -967,19 +967,25 @@ export type Database = {
       }
       discord_member_snapshot: {
         Row: {
+          global_name: string | null
           guild_id: string
           member_id: string
           seen_at: string
+          username: string | null
         }
         Insert: {
+          global_name?: string | null
           guild_id: string
           member_id: string
           seen_at?: string
+          username?: string | null
         }
         Update: {
+          global_name?: string | null
           guild_id?: string
           member_id?: string
           seen_at?: string
+          username?: string | null
         }
         Relationships: []
       }

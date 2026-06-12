@@ -1,0 +1,1 @@
+ALTER TABLE public.discord_member_snapshot ADD COLUMN IF NOT EXISTS username text, ADD COLUMN IF NOT EXISTS global_name text;
