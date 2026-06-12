@@ -481,10 +481,11 @@ Deno.serve(async (req) => {
     const channelCache = new Map<string, any[]>();
     const ensuredRules = new Set<string>();
     const inviteResolveCache = new Map<string, string | null>();
+    const spamSanctioned = new Set<string>();
     const runs: any[] = [];
 
     do {
-      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules, inviteResolveCache);
+      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules, inviteResolveCache, spamSanctioned);
       runs.push({ at: new Date().toISOString(), results });
       if (!loopSeconds || Date.now() + intervalMs > deadline) break;
       await delay(intervalMs);
