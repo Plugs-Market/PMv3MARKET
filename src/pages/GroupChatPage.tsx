@@ -11,6 +11,7 @@ import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
+import CachedVideo from "@/components/CachedVideo";
 
 interface MessageReaction {
   emoji: string;
