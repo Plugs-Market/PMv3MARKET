@@ -233,22 +233,40 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
                 onChange={(v) => setCfg({ ...cfg, silent: v })}
               />
 
-              <div>
-                <Label className="flex items-center gap-2 text-sm mb-1.5">
-                  <Clock size={14} className="text-orange-400" /> Exclusion automatique (timeout)
-                </Label>
-                <Select
-                  value={String(cfg.timeout_seconds)}
-                  onValueChange={(v) => setCfg({ ...cfg, timeout_seconds: Number(v) })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {TIMEOUT_PRESETS.map((p) => (
-                      <SelectItem key={p.v} value={String(p.v)}>{p.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* === MUTE / TIMEOUT === */}
+              <SanctionBlock
+                icon={<MicOff size={14} className="text-orange-400" />}
+                title="Réduire au silence (mute)"
+                desc="L'utilisateur ne pourra plus envoyer de messages pendant la durée définie."
+                enabled={cfg.timeout_enabled}
+                onToggle={(v) => setCfg({ ...cfg, timeout_enabled: v })}
+                duration={cfg.timeout_seconds}
+                onDuration={(v) => setCfg({ ...cfg, timeout_seconds: v })}
+                presets={TIMEOUT_PRESETS}
+              />
+
+              {/* === KICK === */}
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5"><UserMinus size={14} className="text-amber-400" /></div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Exclure du serveur (kick)</p>
+                  <p className="text-xs text-muted-foreground">L'utilisateur est expulsé du serveur. Il peut rejoindre à nouveau avec une invitation.</p>
+                </div>
+                <Switch checked={cfg.kick_enabled} onCheckedChange={(v) => setCfg({ ...cfg, kick_enabled: v })} />
               </div>
+
+              {/* === BAN === */}
+              <SanctionBlock
+                icon={<Gavel size={14} className="text-red-500" />}
+                title="Bannir du serveur"
+                desc="L'utilisateur est banni. Choisissez une durée ou un bannissement définitif."
+                enabled={cfg.ban_enabled}
+                onToggle={(v) => setCfg({ ...cfg, ban_enabled: v })}
+                duration={cfg.ban_seconds}
+                onDuration={(v) => setCfg({ ...cfg, ban_seconds: v })}
+                presets={BAN_PRESETS}
+                durationLabel="Durée du bannissement"
+              />
 
               <div>
                 <Label className="flex items-center gap-2 text-sm mb-1.5">
