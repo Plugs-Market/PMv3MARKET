@@ -32,7 +32,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [previewReady, setPreviewReady] = useState(false);
+  const [previewReady, setPreviewReady] = useState(Boolean(posterProp));
   const poster = useMemo(() => posterProp || undefined, [posterProp]);
 
   useEffect(() => {
@@ -42,8 +42,8 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
     setLoading(false);
     setCurrentTime(0);
     setDuration(0);
-    setPreviewReady(false);
-  }, [src]);
+    setPreviewReady(Boolean(posterProp));
+  }, [src, posterProp]);
 
   useEffect(() => () => {
     const v = videoRef.current;
@@ -113,8 +113,10 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
     setDuration(d);
     if (started || !Number.isFinite(d) || d <= 0.4) return;
     try {
-      const target = Math.min(10, Math.max(0.15, d - 0.15));
-      if (Math.abs(video.currentTime - target) > 0.2) video.currentTime = target;
+      // La miniature demandée est la 10e image, pas la 10e seconde.
+      // Les navigateurs n'exposent pas le FPS exact : 10/30 ≈ 0,33s est le meilleur repère léger côté client.
+      const target = Math.min(10 / 30, Math.max(0.05, d - 0.05));
+      if (Math.abs(video.currentTime - target) > 0.04) video.currentTime = target;
     } catch { /* ignore */ }
   };
 
@@ -129,7 +131,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
         poster={poster}
         playsInline
         preload="auto"
-        className={`block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 ${!started && !previewReady ? "opacity-0" : "opacity-100"}`}
+        className="block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 opacity-100"
         onClick={() => void togglePlay()}
         onLoadedMetadata={(e) => preparePreviewFrame(e.currentTarget)}
         onSeeked={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}

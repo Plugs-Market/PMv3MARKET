@@ -12,11 +12,12 @@ type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
  *    a black box before they hit play.
  */
 const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterProp, ...rest }, ref) => {
-  const [effectiveSrc] = useState(() => peekCachedUrl(src) || src);
+  const [effectiveSrc, setEffectiveSrc] = useState(() => peekCachedUrl(src) || src);
   const [autoPoster, setAutoPoster] = useState<string | undefined>(() => posterProp || getCachedPoster(src));
 
   useEffect(() => {
     if (!src) return;
+    setEffectiveSrc(peekCachedUrl(src) || src);
     void warmCache(src);
     const cached = getCachedPoster(src);
     if (posterProp) {
