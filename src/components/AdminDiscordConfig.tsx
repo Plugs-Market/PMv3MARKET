@@ -103,6 +103,20 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
     } finally { setLoading(false); }
   };
 
+  const handleSavePublicKey = async () => {
+    const pk = publicKey.trim();
+    if (!/^[0-9a-fA-F]{64}$/.test(pk)) { toast.error("Clé publique invalide (64 caractères hexadécimaux)"); return; }
+    setPublicKeySaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "save_public_key", session_token: sessionToken, public_key: pk },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Clé publique enregistrée");
+      await loadConfig();
+    } finally { setPublicKeySaving(false); }
+  };
+
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
