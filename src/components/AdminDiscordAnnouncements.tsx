@@ -565,7 +565,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
             />
             {buttons.length > 0 && (
               <p className="text-[10px] text-muted-foreground -mt-1">
-                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés (non-Lien) sont décoratifs sans interaction handler.
+                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés exécutent l'<b>action</b> choisie ci-dessous au clic (nécessite la configuration de l'Interactions Endpoint Discord).
               </p>
             )}
             {buttons.map((b, i) => {
