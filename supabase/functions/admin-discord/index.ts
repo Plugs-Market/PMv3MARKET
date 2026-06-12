@@ -73,6 +73,51 @@ async function discordFetch(path: string, token: string, init?: RequestInit) {
   return { ok: res.ok, status: res.status, body };
 }
 
+// Fetch & store all new messages from a ticket Discord channel
+async function syncTicketMessages(supabase: any, token: string, ticket: any): Promise<number> {
+  let after = ticket.last_synced_message_id || "0";
+  let total = 0;
+  for (let i = 0; i < 30; i++) {
+    const r = await fetch(`${DISCORD_API}/channels/${ticket.channel_id}/messages?limit=100&after=${after}`, {
+      headers: { Authorization: `Bot ${token}` },
+    });
+    if (!r.ok) break;
+    const arr = await r.json();
+    if (!Array.isArray(arr) || arr.length === 0) break;
+    // Discord returns newest first; sort ascending by id
+    const sorted = [...arr].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    const rows = sorted.map((m: any) => ({
+      ticket_id: ticket.id,
+      discord_message_id: m.id,
+      author_discord_id: m.author?.id || null,
+      author_username: m.author?.global_name || m.author?.username || null,
+      author_avatar_url: m.author?.avatar
+        ? `https://cdn.discordapp.com/avatars/${m.author.id}/${m.author.avatar}.png`
+        : (m.author?.id ? `https://cdn.discordapp.com/embed/avatars/${(BigInt(m.author.id) >> 22n) % 6n}.png` : null),
+      author_is_bot: m.author?.bot === true,
+      content: m.content || "",
+      attachments: Array.isArray(m.attachments) ? m.attachments.map((a: any) => ({
+        id: a.id, filename: a.filename, url: a.url, proxy_url: a.proxy_url, content_type: a.content_type, size: a.size,
+      })) : [],
+      embeds: Array.isArray(m.embeds) ? m.embeds : [],
+      message_created_at: m.timestamp || null,
+    }));
+    if (rows.length) {
+      await supabase.from("discord_ticket_messages").upsert(rows, { onConflict: "ticket_id,discord_message_id" });
+      total += rows.length;
+      after = sorted[sorted.length - 1].id;
+    }
+    if (arr.length < 100) break;
+  }
+  if (total > 0 || !ticket.last_synced_at) {
+    await supabase.from("discord_tickets").update({
+      last_synced_message_id: after !== "0" ? after : ticket.last_synced_message_id,
+      last_synced_at: new Date().toISOString(),
+    }).eq("id", ticket.id);
+  }
+  return total;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
