@@ -18,13 +18,20 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterPr
   useEffect(() => {
     if (!src) return;
     void warmCache(src);
-    setAutoPoster(posterProp || getCachedPoster(src));
-    if (!posterProp && !getCachedPoster(src)) {
-      void extractVideoPoster(src).then((p) => { if (p) setAutoPoster(p); });
+    const cached = getCachedPoster(src);
+    if (posterProp) {
+      setAutoPoster(posterProp);
+      const img = new Image();
+      img.onload = () => setAutoPoster(posterProp);
+      img.onerror = () => void extractVideoPoster(src).then((p) => setAutoPoster(p || undefined));
+      img.src = posterProp;
+      return;
     }
+    setAutoPoster(cached);
+    if (!cached) void extractVideoPoster(src).then((p) => { if (p) setAutoPoster(p); });
   }, [src, posterProp]);
 
-  return <video ref={ref} src={effectiveSrc} poster={posterProp || autoPoster} {...rest} />;
+  return <video ref={ref} src={effectiveSrc} poster={autoPoster} {...rest} />;
 });
 CachedVideo.displayName = "CachedVideo";
 
