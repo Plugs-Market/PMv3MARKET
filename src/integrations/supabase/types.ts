@@ -722,6 +722,36 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_button_actions: {
+        Row: {
+          action_type: string
+          announcement_id: string | null
+          created_at: string
+          custom_id: string
+          guild_id: string | null
+          payload: Json
+          updated_at: string
+        }
+        Insert: {
+          action_type: string
+          announcement_id?: string | null
+          created_at?: string
+          custom_id: string
+          guild_id?: string | null
+          payload?: Json
+          updated_at?: string
+        }
+        Update: {
+          action_type?: string
+          announcement_id?: string | null
+          created_at?: string
+          custom_id?: string
+          guild_id?: string | null
+          payload?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       discord_config: {
         Row: {
           application_id: string | null
@@ -733,6 +763,7 @@ export type Database = {
           is_connected: boolean
           oauth_client_id: string | null
           oauth_client_secret_encrypted: string | null
+          public_key: string | null
           updated_at: string
         }
         Insert: {
@@ -745,6 +776,7 @@ export type Database = {
           is_connected?: boolean
           oauth_client_id?: string | null
           oauth_client_secret_encrypted?: string | null
+          public_key?: string | null
           updated_at?: string
         }
         Update: {
@@ -757,6 +789,7 @@ export type Database = {
           is_connected?: boolean
           oauth_client_id?: string | null
           oauth_client_secret_encrypted?: string | null
+          public_key?: string | null
           updated_at?: string
         }
         Relationships: []

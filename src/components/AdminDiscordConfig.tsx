@@ -19,9 +19,15 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const [oauthClientSecret, setOauthClientSecret] = useState("");
   const [oauthRedirectUri, setOauthRedirectUri] = useState("");
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [publicKey, setPublicKey] = useState("");
+  const [publicKeySaving, setPublicKeySaving] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
+  const supaUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+  const interactionsUrl = supaUrl ? `${supaUrl}/functions/v1/discord-interactions` : "";
+
   useEffect(() => { loadConfig(); loadOAuth(); /* eslint-disable-next-line */ }, []);
+
 
   const loadOAuth = async () => {
     const { data } = await supabase.functions.invoke("discord-verify", {
@@ -63,6 +69,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       }
       setIsConnected(!!c.is_connected);
       if (c.bot_token_masked) setBotToken(c.bot_token_masked);
+      setPublicKey(c.public_key || "");
     }
   };
 
@@ -94,6 +101,20 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       setBotInfo(null); setIsConnected(false); setBotToken("");
       toast.success("Bot déconnecté");
     } finally { setLoading(false); }
+  };
+
+  const handleSavePublicKey = async () => {
+    const pk = publicKey.trim();
+    if (!/^[0-9a-fA-F]{64}$/.test(pk)) { toast.error("Clé publique invalide (64 caractères hexadécimaux)"); return; }
+    setPublicKeySaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-discord", {
+        body: { action: "save_public_key", session_token: sessionToken, public_key: pk },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Clé publique enregistrée");
+      await loadConfig();
+    } finally { setPublicKeySaving(false); }
   };
 
   const handleTestBot = async () => {
@@ -194,6 +215,57 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
               </Button>
             </a>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Interactions Endpoint (boutons interactifs) */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Interactions Endpoint (boutons interactifs)</CardTitle>
+          <CardDescription>
+            Permet aux boutons colorés (Primaire / Secondaire / Succès / Danger) de réagir aux clics : message éphémère avec lien, message public, ou ajout/retrait de rôle.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {interactionsUrl && (
+            <div className="text-xs">
+              <Label className="text-xs">URL à coller dans le Discord Developer Portal</Label>
+              <button
+                onClick={() => { navigator.clipboard.writeText(interactionsUrl); toast.success("Copié"); }}
+                className="block w-full font-mono break-all text-left text-primary hover:underline mt-1"
+              >{interactionsUrl}</button>
+            </div>
+          )}
+          <div>
+            <Label htmlFor="discord-public-key">Clé publique (Public Key)</Label>
+            <Input
+              id="discord-public-key"
+              value={publicKey}
+              onChange={(e) => setPublicKey(e.target.value)}
+              placeholder="64 caractères hexadécimaux"
+              className="font-mono text-xs"
+              maxLength={64}
+            />
+          </div>
+          <Button onClick={handleSavePublicKey} disabled={publicKeySaving || !publicKey.trim()} className="w-full">
+            {publicKeySaving ? <RefreshCw size={16} className="animate-spin" /> : <LinkIcon size={16} />}
+            Enregistrer la clé publique
+          </Button>
+
+          <details className="text-sm text-muted-foreground mt-2">
+            <summary className="cursor-pointer text-primary hover:underline">📖 Guide étape par étape</summary>
+            <ol className="mt-2 space-y-2 list-decimal list-inside pl-1">
+              <li>Ouvrez le <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Discord Developer Portal</a> et sélectionnez votre application.</li>
+              <li>Dans l'onglet <b>General Information</b>, repérez le champ <b>Public Key</b> et copiez sa valeur (64 caractères hexadécimaux).</li>
+              <li>Collez cette clé dans le champ <b>Clé publique</b> ci-dessus et cliquez sur <b>Enregistrer</b>.</li>
+              <li>Toujours dans <b>General Information</b>, trouvez le champ <b>Interactions Endpoint URL</b>.</li>
+              <li>Collez-y l'URL affichée ci-dessus, puis cliquez sur <b>Save Changes</b>. Discord va envoyer un test : si la clé publique est correcte, l'enregistrement réussit.</li>
+              <li>C'est tout — vos boutons colorés peuvent maintenant exécuter des actions au clic dans Discord.</li>
+            </ol>
+            <p className="mt-2 text-xs">
+              ⚠️ Si Discord refuse l'URL : vérifiez que vous avez bien collé la <b>même</b> clé publique côté Discord ET côté ici. La clé publique est publique (pas un secret) et change si vous régénérez le bot.
+            </p>
+          </details>
         </CardContent>
       </Card>
 

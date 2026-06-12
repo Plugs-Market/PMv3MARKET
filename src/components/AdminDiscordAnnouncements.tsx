@@ -32,9 +32,26 @@ type Embed = {
   fields?: EmbedField[];
 };
 type ButtonStyle = 1 | 2 | 3 | 4 | 5;
-type ButtonComp = { type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string } };
+type ButtonAction =
+  | { action_type: "none" }
+  | { action_type: "ephemeral_link"; payload: { text: string; url: string; label?: string } }
+  | { action_type: "public_message"; payload: { text: string } }
+  | { action_type: "toggle_role"; payload: { role_id: string; mode: "add" | "remove" | "toggle" } };
+type ButtonComp = {
+  type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string };
+  action_type?: ButtonAction["action_type"];
+  action_payload?: any;
+};
 type ActionRow = { type: 1; components: ButtonComp[] };
 type FlatButton = ButtonComp & { row: number };
+
+const ACTION_TYPES: { value: ButtonAction["action_type"]; label: string; hint: string }[] = [
+  { value: "none", label: "Aucune action", hint: "Le bouton ne fait rien." },
+  { value: "ephemeral_link", label: "Message éphémère avec lien", hint: "Réponse privée au clicker avec un texte et un bouton lien." },
+  { value: "public_message", label: "Message public dans le salon", hint: "Le bot poste un message visible de tous." },
+  { value: "toggle_role", label: "Donner / retirer un rôle", hint: "Ajoute, retire ou bascule un rôle sur le membre qui clique." },
+];
+
 
 const BUTTON_STYLES: { value: ButtonStyle; label: string; className: string; dot: string }[] = [
   { value: 1, label: "Primaire", className: "bg-[#5865f2] hover:bg-[#4752c4] text-white", dot: "#5865f2" },
@@ -142,6 +159,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [roles, setRoles] = useState<{ id: string; name: string; managed: boolean }[]>([]);
 
   const [historyOpen, setHistoryOpen] = useState<string | null>(null);
   const [historyRuns, setHistoryRuns] = useState<any[]>([]);
@@ -189,21 +207,86 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
     finally { setChannelsLoading(false); }
   };
 
+  const loadRoles = async (gid: string) => {
+    setRoles([]);
+    if (!gid) return;
+    try {
+      const d = await invoke("list_roles", { guild_id: gid });
+      setRoles((d.roles || []).filter((r: any) => !r.managed && r.name !== "@everyone"));
+    } catch { /* silent */ }
+  };
+
   const openEdit = async (a?: Announcement) => {
     const draft = a ? { ...a, embeds: a.embeds || [], components: a.components || [] } : emptyAnnouncement();
+    // Merge stored button actions into components
+    if (a?.id) {
+      try {
+        const d = await invoke("get_button_actions", { announcement_id: a.id });
+        const actMap = new Map<string, { action_type: string; payload: any }>();
+        (d.actions || []).forEach((act: any) => actMap.set(act.custom_id, act));
+        draft.components = (draft.components || []).map((row) => ({
+          ...row,
+          components: (row.components || []).map((b) => {
+            if (b.style !== 5 && b.custom_id && actMap.has(b.custom_id)) {
+              const act = actMap.get(b.custom_id)!;
+              return { ...b, action_type: act.action_type as any, action_payload: act.payload };
+            }
+            return b;
+          }),
+        }));
+      } catch { /* silent */ }
+    }
     setEditing(draft);
     setView("edit");
     scrollToPageTop();
-    if (draft.guild_id) await loadChannels(draft.guild_id);
+    if (draft.guild_id) {
+      await Promise.all([loadChannels(draft.guild_id), loadRoles(draft.guild_id)]);
+    }
   };
 
   const save = async (sendAfter = false) => {
     if (!editing) return;
     setSaving(true);
     try {
-      const d = await invoke("announcement_save", { announcement: editing });
+      // Extract button actions, strip extra fields before sending to Discord API
+      const actionsToSave: { custom_id: string; action_type: string; payload: any }[] = [];
+      const cleanedComponents: ActionRow[] = (editing.components || []).map((row) => ({
+        type: 1 as const,
+        components: (row.components || []).map((b) => {
+          if (b.style !== 5 && b.custom_id && b.action_type && b.action_type !== "none") {
+            actionsToSave.push({ custom_id: b.custom_id, action_type: b.action_type, payload: b.action_payload || {} });
+          }
+          const { action_type, action_payload, ...rest } = b as any;
+          return rest as ButtonComp;
+        }),
+      }));
+      const payloadToSave = { ...editing, components: cleanedComponents };
+      const d = await invoke("announcement_save", { announcement: payloadToSave });
       const saved = d.announcement;
-      setEditing(saved);
+      // Re-attach the action fields locally for the editor
+      const savedWithActions: Announcement = {
+        ...saved,
+        components: (saved.components || []).map((row: ActionRow) => ({
+          ...row,
+          components: (row.components || []).map((b: ButtonComp) => {
+            const original = (editing.components || [])
+              .flatMap((r) => r.components || [])
+              .find((ob) => ob.custom_id && ob.custom_id === b.custom_id);
+            return original?.action_type
+              ? { ...b, action_type: original.action_type, action_payload: original.action_payload }
+              : b;
+          }),
+        })),
+      };
+      setEditing(savedWithActions);
+      // Persist button actions
+      if (saved.id) {
+        await invoke("save_button_actions", {
+          announcement_id: saved.id,
+          guild_id: saved.guild_id,
+          actions: actionsToSave,
+        });
+      }
       toast.success("Annonce enregistrée");
       if (sendAfter) {
         await invoke("announcement_send_now", { id: saved.id });
@@ -213,6 +296,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
     } catch (e: any) { toast.error(e.message); }
     finally { setSaving(false); }
   };
+
 
   const sendNow = async (id: string) => {
     try { await invoke("announcement_send_now", { id }); toast.success("Envoyé"); await load(); }
@@ -414,7 +498,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
               <select
                 className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm"
                 value={editing.guild_id || ""}
-                onChange={(e) => { patch({ guild_id: e.target.value || null, channel_id: null }); loadChannels(e.target.value); }}
+                onChange={(e) => { patch({ guild_id: e.target.value || null, channel_id: null }); loadChannels(e.target.value); loadRoles(e.target.value); }}
               >
                 <option value="">— Serveur —</option>
                 {guilds.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -481,7 +565,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
             />
             {buttons.length > 0 && (
               <p className="text-[10px] text-muted-foreground -mt-1">
-                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés (non-Lien) sont décoratifs sans interaction handler.
+                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés exécutent l'<b>action</b> choisie ci-dessous au clic (nécessite la configuration de l'Interactions Endpoint Discord).
               </p>
             )}
             {buttons.map((b, i) => {
@@ -540,11 +624,62 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
                   </div>
                   {b.style === 5 ? (
                     <Input value={b.url || ""} onChange={(e) => updateBtn(i, { url: e.target.value })} placeholder="https://…" className="text-xs" />
-                  ) : (
-                    <div className="text-[10px] text-muted-foreground italic px-1">
-                      Bouton décoratif (custom_id : <code>{b.custom_id}</code>)
-                    </div>
-                  )}
+                  ) : (() => {
+                    const at = (b.action_type || "none") as ButtonAction["action_type"];
+                    const pl = (b.action_payload || {}) as any;
+                    const setAction = (newType: ButtonAction["action_type"]) => {
+                      let newPayload: any = {};
+                      if (newType === "ephemeral_link") newPayload = { text: "Voici votre lien :", url: "https://", label: "Ouvrir" };
+                      else if (newType === "public_message") newPayload = { text: "" };
+                      else if (newType === "toggle_role") newPayload = { role_id: "", mode: "toggle" };
+                      updateBtn(i, { action_type: newType, action_payload: newPayload });
+                    };
+                    const setPayload = (p: any) => updateBtn(i, { action_payload: { ...pl, ...p } });
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <Label className="text-[10px] text-muted-foreground shrink-0">Action au clic</Label>
+                          <Select value={at} onValueChange={(v) => setAction(v as any)}>
+                            <SelectTrigger className="h-8 text-xs flex-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {ACTION_TYPES.map((a) => (
+                                <SelectItem key={a.value} value={a.value as string} className="text-xs">{a.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {at === "ephemeral_link" && (
+                          <div className="space-y-1.5">
+                            <Textarea value={pl.text || ""} onChange={(e) => setPayload({ text: e.target.value })} placeholder="Texte affiché au clicker" rows={2} className="text-xs" maxLength={2000} />
+                            <Input value={pl.url || ""} onChange={(e) => setPayload({ url: e.target.value })} placeholder="https://…" className="text-xs" />
+                            <Input value={pl.label || ""} onChange={(e) => setPayload({ label: e.target.value })} placeholder="Libellé du bouton lien (ex. Ouvrir)" maxLength={80} className="text-xs" />
+                          </div>
+                        )}
+                        {at === "public_message" && (
+                          <Textarea value={pl.text || ""} onChange={(e) => setPayload({ text: e.target.value })} placeholder="Message public dans le salon" rows={3} className="text-xs" maxLength={2000} />
+                        )}
+                        {at === "toggle_role" && (
+                          <div className="space-y-1.5">
+                            <Select value={pl.role_id || ""} onValueChange={(v) => setPayload({ role_id: v })}>
+                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={roles.length ? "— Choisir un rôle —" : "Choisis d'abord un serveur"} /></SelectTrigger>
+                              <SelectContent>
+                                {roles.map((r) => <SelectItem key={r.id} value={r.id} className="text-xs">{r.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                            <Select value={pl.mode || "toggle"} onValueChange={(v) => setPayload({ mode: v })}>
+                              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="toggle" className="text-xs">Basculer (ajouter si absent, retirer sinon)</SelectItem>
+                                <SelectItem value="add" className="text-xs">Toujours ajouter</SelectItem>
+                                <SelectItem value="remove" className="text-xs">Toujours retirer</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        <p className="text-[9px] text-muted-foreground italic">{ACTION_TYPES.find((a) => a.value === at)?.hint}</p>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
