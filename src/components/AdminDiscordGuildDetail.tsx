@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus, LogIn } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus, LogIn, ShieldAlert } from "lucide-react";
 
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
 import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
 import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
+import AdminDiscordAutoMod from "@/components/AdminDiscordAutoMod";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
