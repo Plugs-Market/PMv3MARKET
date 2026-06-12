@@ -11,9 +11,9 @@ import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
-import CachedVideo from "@/components/CachedVideo";
 import ChatVideoPlayer from "@/components/chat/ChatVideoPlayer";
-import { prewarmUpload, uploadFile, commitUploads } from "@/lib/chatUploadManager";
+import { prewarmUpload, uploadFile, uploadVideoPoster, commitUploads } from "@/lib/chatUploadManager";
+import { createVideoPosterFile } from "@/lib/videoPoster";
 
 interface MessageReaction {
   emoji: string;
@@ -251,7 +251,7 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video" }[]>([]);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video"; posterFile?: File | null; posterPreview?: string | null }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
