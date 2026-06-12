@@ -695,6 +695,13 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ error: "Message vide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
+      // Si on republie dans le même salon que la dernière fois, supprimer l'ancien message
+      if (ann.last_message_id && ann.last_channel_id === ann.channel_id) {
+        try {
+          await discordFetch(`/channels/${ann.last_channel_id}/messages/${ann.last_message_id}`, token, { method: "DELETE" });
+        } catch { /* ignore: déjà supprimé ou introuvable */ }
+      }
+
       const r = await discordFetch(`/channels/${ann.channel_id}/messages`, token, {
         method: "POST",
         body: JSON.stringify(payload),
@@ -709,6 +716,7 @@ Deno.serve(async (req) => {
       await supabase.from("discord_announcements").update({
         last_sent_at: new Date().toISOString(),
         last_message_id: r.body?.id || null,
+        last_channel_id: ann.channel_id,
         last_error: null,
       }).eq("id", id);
       await supabase.from("discord_announcement_runs").insert({ announcement_id: id, guild_id: ann.guild_id, channel_id: ann.channel_id, message_id: r.body?.id || null, status: "sent" });

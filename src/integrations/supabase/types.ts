@@ -674,6 +674,7 @@ export type Database = {
           embeds: Json
           guild_id: string | null
           id: string
+          last_channel_id: string | null
           last_error: string | null
           last_message_id: string | null
           last_sent_at: string | null
@@ -692,6 +693,7 @@ export type Database = {
           embeds?: Json
           guild_id?: string | null
           id?: string
+          last_channel_id?: string | null
           last_error?: string | null
           last_message_id?: string | null
           last_sent_at?: string | null
@@ -710,6 +712,7 @@ export type Database = {
           embeds?: Json
           guild_id?: string | null
           id?: string
+          last_channel_id?: string | null
           last_error?: string | null
           last_message_id?: string | null
           last_sent_at?: string | null

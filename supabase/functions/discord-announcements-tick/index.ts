@@ -62,6 +62,16 @@ Deno.serve(async (req) => {
       if (Array.isArray(ann.components) && ann.components.length) payload.components = ann.components;
       if (!payload.content && !payload.embeds && !payload.components) continue;
 
+      // Si le précédent message a été posté dans le même salon, le supprimer
+      if (ann.last_message_id && ann.last_channel_id === ann.channel_id) {
+        try {
+          await fetch(`${DISCORD_API}/channels/${ann.last_channel_id}/messages/${ann.last_message_id}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bot ${token}` },
+          });
+        } catch { /* ignore */ }
+      }
+
       const res = await fetch(`${DISCORD_API}/channels/${ann.channel_id}/messages`, {
         method: "POST",
         headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
@@ -102,6 +112,7 @@ Deno.serve(async (req) => {
       await supabase.from("discord_announcements").update({
         last_sent_at: new Date().toISOString(),
         last_message_id: parsed?.id || null,
+        last_channel_id: ann.channel_id,
         last_error: null,
         schedule_next_run_at: new Date(Date.now() + interval * 60_000).toISOString(),
       }).eq("id", ann.id);
