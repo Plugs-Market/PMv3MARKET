@@ -861,6 +861,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+    await loadSiteBaseUrl(supabaseForGroups);
 
     // Handle callback_query (inline button presses) - used for "Verify subscription"
     if (update?.callback_query) {
