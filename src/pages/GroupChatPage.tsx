@@ -1261,7 +1261,7 @@ const GroupChatPage = () => {
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
-    const previewsToRevoke = filesToUpload.map((p) => p.preview);
+    const previewsToRevoke = filesToUpload.flatMap((p) => [p.preview, p.posterPreview].filter(Boolean) as string[]);
     setImageFiles([]);
     scrollToBottom(true, 700, true);
 
@@ -1282,9 +1282,10 @@ const GroupChatPage = () => {
       //    route, au basculement d'onglet et à la mise en arrière-plan.
       await Promise.all(uploads.map((u, idx) => {
         const optId = optimistic[idx].id;
-        return uploadFile(filesToUpload[idx].file, u, (p) => {
+        const item = filesToUpload[idx];
+        return uploadFile(item.file, u, (p) => {
           setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: p } : m)));
-        });
+        }).then(() => item.posterFile ? uploadVideoPoster(item.posterFile, u).catch(() => {}) : undefined);
       }));
 
       // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths.
