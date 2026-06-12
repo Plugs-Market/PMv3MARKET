@@ -3,6 +3,22 @@ import { supabase } from "@/integrations/supabase/client";
 
 const CACHE_KEY = "site_settings_cache";
 
+interface PwaSettings {
+  site_title?: string;
+  site_slogan?: string;
+  banner_url?: string | null;
+  pwa_icon_url?: string | null;
+  pwa_name?: string | null;
+  pwa_short_name?: string | null;
+  pwa_description?: string | null;
+  pwa_theme_color?: string | null;
+  pwa_background_color?: string | null;
+  pwa_display?: string | null;
+  pwa_orientation?: string | null;
+  pwa_categories?: string[] | null;
+  pwa_icon_maskable?: boolean | null;
+}
+
 const setMeta = (attr: string, key: string, content: string) => {
   const el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
   if (el) el.content = content;
@@ -18,24 +34,58 @@ const ensureMeta = (attr: string, key: string, content: string) => {
   el.content = content;
 };
 
-const applyManifest = (title: string, iconUrl?: string | null) => {
-  const manifest: any = {
-    name: title,
-    short_name: title,
+const ensureLink = (rel: string, attrs: Record<string, string> = {}) => {
+  // Identifier link by rel + sizes (if present) to avoid duplicates
+  const sizes = attrs.sizes ? `[sizes="${attrs.sizes}"]` : ":not([sizes])";
+  let el = document.querySelector(`link[rel="${rel}"]${sizes}`) as HTMLLinkElement | null;
+  if (!el) {
+    el = document.createElement("link");
+    el.rel = rel;
+    document.head.appendChild(el);
+  }
+  Object.entries(attrs).forEach(([k, v]) => el!.setAttribute(k, v));
+  return el;
+};
+
+const applyManifest = (s: PwaSettings) => {
+  const name = s.pwa_name || s.site_title || "App";
+  const shortName = (s.pwa_short_name || name).substring(0, 12);
+  const description = s.pwa_description || s.site_slogan || name;
+  const themeColor = s.pwa_theme_color || "#09090b";
+  const bgColor = s.pwa_background_color || "#09090b";
+  const display = s.pwa_display || "standalone";
+  const orientation = s.pwa_orientation || "portrait";
+  const categories = s.pwa_categories && s.pwa_categories.length > 0 ? s.pwa_categories : undefined;
+  const iconUrl = s.pwa_icon_url || undefined;
+  const maskable = s.pwa_icon_maskable !== false;
+
+  const manifest: Record<string, unknown> = {
+    name,
+    short_name: shortName,
+    description,
     start_url: "/",
-    display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#09090b",
+    scope: "/",
+    id: "/",
+    display,
+    orientation,
+    background_color: bgColor,
+    theme_color: themeColor,
+    lang: "fr",
+    dir: "ltr",
   };
+  if (categories) manifest.categories = categories;
 
   if (iconUrl) {
+    const purposes = maskable ? "any maskable" : "any";
     manifest.icons = [
-      { src: iconUrl, sizes: "192x192", type: "image/png" },
-      { src: iconUrl, sizes: "512x512", type: "image/png" },
+      { src: iconUrl, sizes: "192x192", type: "image/png", purpose: purposes },
+      { src: iconUrl, sizes: "256x256", type: "image/png", purpose: purposes },
+      { src: iconUrl, sizes: "384x384", type: "image/png", purpose: purposes },
+      { src: iconUrl, sizes: "512x512", type: "image/png", purpose: purposes },
     ];
   }
 
-  const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
   const url = URL.createObjectURL(blob);
 
   let link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
@@ -44,66 +94,83 @@ const applyManifest = (title: string, iconUrl?: string | null) => {
     link.rel = "manifest";
     document.head.appendChild(link);
   }
-  // Revoke old blob URL if any
   if (link.href.startsWith("blob:")) URL.revokeObjectURL(link.href);
   link.href = url;
 };
 
-const applyMeta = (title: string, slogan: string, bannerUrl?: string | null, pwaIconUrl?: string | null) => {
-  const desc = slogan ? `${title} — ${slogan}` : title;
+const applyMeta = (s: PwaSettings) => {
+  const title = s.site_title || "App";
+  const slogan = s.site_slogan || "";
+  const pwaName = s.pwa_name || title;
+  const pwaDesc = s.pwa_description || (slogan ? `${title} — ${slogan}` : title);
+  const themeColor = s.pwa_theme_color || "#09090b";
+  const bgColor = s.pwa_background_color || "#09090b";
+  const iconUrl = s.pwa_icon_url || undefined;
+  const bannerUrl = s.banner_url || undefined;
+
+  // Document title + SEO meta
   document.title = title;
   setMeta("property", "og:title", title);
   setMeta("name", "twitter:title", title);
-  setMeta("name", "description", desc);
-  setMeta("property", "og:description", desc);
-  setMeta("name", "twitter:description", desc);
+  setMeta("name", "description", pwaDesc);
+  setMeta("property", "og:description", pwaDesc);
+  setMeta("name", "twitter:description", pwaDesc);
   if (bannerUrl) {
     setMeta("property", "og:image", bannerUrl);
     setMeta("name", "twitter:image", bannerUrl);
   }
 
-  // Apple home screen
-  ensureMeta("name", "apple-mobile-web-app-capable", "yes");
-  ensureMeta("name", "apple-mobile-web-app-title", title);
-  ensureMeta("name", "apple-mobile-web-app-status-bar-style", "black-translucent");
-  ensureMeta("name", "theme-color", "#09090b");
+  // Theme color (Chrome Android, Edge, Safari iOS 15+)
+  ensureMeta("name", "theme-color", themeColor);
 
-  // Apple touch icon
-  if (pwaIconUrl) {
-    let appleIcon = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement | null;
-    if (!appleIcon) {
-      appleIcon = document.createElement("link");
-      appleIcon.rel = "apple-touch-icon";
-      document.head.appendChild(appleIcon);
-    }
-    appleIcon.href = pwaIconUrl;
+  // iOS (Safari) — Add to Home Screen
+  ensureMeta("name", "apple-mobile-web-app-capable", "yes");
+  ensureMeta("name", "mobile-web-app-capable", "yes");
+  ensureMeta("name", "apple-mobile-web-app-title", pwaName.substring(0, 12));
+  ensureMeta("name", "apple-mobile-web-app-status-bar-style", "black-translucent");
+  ensureMeta("name", "format-detection", "telephone=no");
+
+  // Windows / Edge (legacy) tiles
+  ensureMeta("name", "application-name", pwaName);
+  ensureMeta("name", "msapplication-TileColor", bgColor);
+  if (iconUrl) ensureMeta("name", "msapplication-TileImage", iconUrl);
+
+  // Icons — multiple sizes for cross-platform support
+  if (iconUrl) {
+    // Standard favicon (browser tabs, bookmarks)
+    ensureLink("icon", { href: iconUrl, type: "image/png", sizes: "any" });
+    // Apple touch icons (iOS home screen + Safari pinned)
+    ensureLink("apple-touch-icon", { href: iconUrl, sizes: "180x180" });
+    ensureLink("apple-touch-icon", { href: iconUrl, sizes: "152x152" });
+    ensureLink("apple-touch-icon", { href: iconUrl, sizes: "120x120" });
+    // Android Chrome
+    ensureLink("icon", { href: iconUrl, type: "image/png", sizes: "192x192" });
+    ensureLink("icon", { href: iconUrl, type: "image/png", sizes: "512x512" });
   }
 
-  // Dynamic manifest
-  applyManifest(title, pwaIconUrl);
+  // Dynamic web app manifest
+  applyManifest(s);
 };
 
 export const useSiteMeta = () => {
   useEffect(() => {
-    // Apply cached values immediately
+    // Apply cached values immediately to avoid FOUC
     try {
       const raw = localStorage.getItem(CACHE_KEY);
-      if (raw) {
-        const c = JSON.parse(raw);
-        applyMeta(c.site_title, c.site_slogan, c.banner_url, c.pwa_icon_url);
-      }
-    } catch {}
+      if (raw) applyMeta(JSON.parse(raw) as PwaSettings);
+    } catch {
+      void 0;
+    }
 
     // Then fetch fresh
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
       if (data?.success && data.settings) {
-        const t = data.settings.site_title || "PLUGS MARKET v2";
-        const s = data.settings.site_slogan || "";
-        applyMeta(t, s, data.settings.banner_url, data.settings.pwa_icon_url);
-        // Update cache with all settings including default_view_mode
+        applyMeta(data.settings as PwaSettings);
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify(data.settings));
-        } catch {}
+        } catch {
+          void 0;
+        }
       }
     });
   }, []);
