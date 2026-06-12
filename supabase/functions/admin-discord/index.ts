@@ -956,6 +956,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ config: data, sync_error: syncError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "automod_words_debug") {
+      const gid = String(body.guild_id || "");
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "no token" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const rules = await discordFetch(`/guilds/${gid}/auto-moderation/rules`, token);
+      const me = await discordFetch(`/users/@me`, token);
+      const botId = me.body?.id;
+      const member = botId ? await discordFetch(`/guilds/${gid}/members/${botId}`, token) : null;
+      const guild = await discordFetch(`/guilds/${gid}`, token);
+      return new Response(JSON.stringify({ rules: rules.body, status: rules.status, bot: me.body, member: member?.body, guild_owner: guild.body?.owner_id }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
