@@ -31,7 +31,7 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
-    version: "2.99.0",
+    version: "2.89.2",
     date: "2026-06-12",
     title: "Discord — Auto-Modération complète & fix infos membres partis",
     scope: "requires-config",
