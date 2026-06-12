@@ -34,6 +34,7 @@ interface ChatMessage {
   reply_to_content?: string | null;
   avatar_url?: string | null;
   media_group_id?: string | null;
+  poster_url?: string | null;
   uploading?: boolean;
   uploadProgress?: number;
   reactions?: MessageReaction[];
@@ -1256,6 +1257,7 @@ const GroupChatPage = () => {
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
       media_group_id: hasVideo ? null : tempGroupId,
+      poster_url: item.posterPreview || null,
       uploading: true,
       uploadProgress: 0,
     }));
