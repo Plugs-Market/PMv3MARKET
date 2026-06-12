@@ -3,8 +3,12 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const MAX_CHANNELS_PER_GUILD = 80;
-const MAX_MESSAGES_PER_CHANNEL = 15;
-const RECENT_WINDOW_MS = 5 * 60 * 1000;
+const MAX_MESSAGES_PER_CHANNEL = 25;
+const RECENT_WINDOW_MS = 10 * 60 * 1000;
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function getKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
@@ -173,105 +177,136 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>) {
+  const { data: filters } = await supabase
+    .from("discord_automod_word_filters")
+    .select("*")
+    .eq("enabled", true);
+
+  const results: any[] = [];
+  for (const filter of (filters || [])) {
+    const words = Array.isArray(filter.words) ? filter.words.filter(Boolean) : [];
+    if (words.length === 0) continue;
+
+    const guildId = String(filter.guild_id);
+    const ignoredChannels = new Set((filter.ignored_channel_ids || []).map(String));
+    const ignoredRoles = new Set((filter.ignored_role_ids || []).map(String));
+    let checked = 0;
+    let deleted = 0;
+    let logged = 0;
+    let errors = 0;
+
+    await ensureDiscordAlertAction(token, filter);
+
+    const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
+    if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
+      results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
+      continue;
+    }
+
+    const channels = channelsRes.body
+      .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)) && !ignoredChannels.has(String(c.id)))
+      .slice(0, MAX_CHANNELS_PER_GUILD);
+
+    for (const channel of channels) {
+      const messagesRes = await discordFetch(`/channels/${channel.id}/messages?limit=${MAX_MESSAGES_PER_CHANNEL}`, token);
+      if (!messagesRes.ok || !Array.isArray(messagesRes.body)) { errors++; continue; }
+
+      for (const message of messagesRes.body) {
+        checked++;
+        const messageId = String(message?.id || "");
+        if (!messageId || seenMessageIds.has(messageId) || message?.author?.bot) continue;
+        if (discordSnowflakeTime(messageId) < Date.now() - RECENT_WINDOW_MS) continue;
+        const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
+        if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
+
+        const matched = findMatchedWord(String(message.content || ""), words);
+        if (!matched) continue;
+        seenMessageIds.add(messageId);
+
+        const actions: string[] = [];
+        const del = await discordFetch(`/channels/${channel.id}/messages/${messageId}`, token, {
+          method: "DELETE",
+          headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
+        });
+        if (del.ok) {
+          deleted++;
+          actions.push("Message supprimé");
+        } else if (del.status === 404) {
+          deleted++;
+          actions.push("Message déjà supprimé ou bloqué par Discord");
+        } else {
+          actions.push(`Suppression échouée (${del.status})`);
+          errors++;
+          console.warn("[automod] delete failed", { guild_id: guildId, channel_id: channel.id, message_id: messageId, status: del.status, body: del.body });
+        }
+
+        const userId = String(message.author?.id || "");
+        if (userId) {
+          try {
+            if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
+              const muted = await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+              actions.push(muted ? `Mute ${formatDuration(Number(filter.timeout_seconds))}` : "Mute échoué");
+            }
+            if (filter.ban_enabled) {
+              const banned = await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+              actions.push(banned ? `Ban ${formatDuration(Number(filter.ban_seconds) || 0)}` : "Ban échoué");
+            } else if (filter.kick_enabled) {
+              const kicked = await applyKick(token, guildId, userId, matched);
+              actions.push(kicked ? "Kick effectué" : "Kick échoué");
+            }
+          } catch (e) {
+            errors++;
+            console.warn("[automod] sanction failed", { guild_id: guildId, user_id: userId, error: (e as Error).message });
+          }
+        }
+
+        const logSent = await sendModerationLog(token, filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"]);
+        if (logSent) logged++;
+      }
+    }
+    results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
+  }
+  return results;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    let body: any = {};
+    try { body = req.method === "GET" ? {} : await req.json(); } catch { body = {}; }
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const token = await decrypt(cfg.bot_token_encrypted);
 
-    const { data: filters } = await supabase
-      .from("discord_automod_word_filters")
-      .select("*")
-      .eq("enabled", true);
+    const singleRun = body.single_run === true;
+    const loopSeconds = singleRun ? 0 : Math.max(0, Math.min(55, Number(body.loop_seconds ?? 55) || 0));
+    const intervalMs = Math.max(3000, Math.min(10000, (Number(body.interval_seconds ?? 5) || 5) * 1000));
+    const deadline = Date.now() + loopSeconds * 1000;
+    const seenMessageIds = new Set<string>();
+    const runs: any[] = [];
 
-    const results: any[] = [];
-    for (const filter of (filters || [])) {
-      const words = Array.isArray(filter.words) ? filter.words.filter(Boolean) : [];
-      if (words.length === 0) continue;
-
-      const guildId = String(filter.guild_id);
-      const ignoredChannels = new Set((filter.ignored_channel_ids || []).map(String));
-      const ignoredRoles = new Set((filter.ignored_role_ids || []).map(String));
-      let checked = 0;
-      let deleted = 0;
-      let logged = 0;
-      let errors = 0;
-
-      await ensureDiscordAlertAction(token, filter);
-
-      const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
-      if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
-        results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
-        continue;
-      }
-
-      const channels = channelsRes.body
-        .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)) && !ignoredChannels.has(String(c.id)))
-        .slice(0, MAX_CHANNELS_PER_GUILD);
-
-      for (const channel of channels) {
-        const messagesRes = await discordFetch(`/channels/${channel.id}/messages?limit=${MAX_MESSAGES_PER_CHANNEL}`, token);
-        if (!messagesRes.ok || !Array.isArray(messagesRes.body)) { errors++; continue; }
-
-        for (const message of messagesRes.body) {
-          checked++;
-          if (!message?.id || message?.author?.bot) continue;
-          if (discordSnowflakeTime(String(message.id)) < Date.now() - RECENT_WINDOW_MS) continue;
-          const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
-          if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
-
-          const matched = findMatchedWord(String(message.content || ""), words);
-          if (!matched) continue;
-
-          const actions: string[] = [];
-          const del = await discordFetch(`/channels/${channel.id}/messages/${message.id}`, token, {
-            method: "DELETE",
-            headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
-          });
-          if (del.ok) {
-            deleted++;
-            actions.push("Message supprimé");
-          } else if (del.status === 404) {
-            deleted++;
-            actions.push("Message déjà supprimé ou bloqué par Discord");
-          } else {
-            actions.push(`Suppression échouée (${del.status})`);
-            errors++;
-          }
-
-          // === Apply sanctions ===
-          const userId = String(message.author?.id || "");
-          if (userId) {
-            try {
-              if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
-                const muted = await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
-                actions.push(muted ? `Mute ${formatDuration(Number(filter.timeout_seconds))}` : "Mute échoué");
-              }
-              if (filter.ban_enabled) {
-                const banned = await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
-                actions.push(banned ? `Ban ${formatDuration(Number(filter.ban_seconds) || 0)}` : "Ban échoué");
-              } else if (filter.kick_enabled) {
-                // Kick only if not banning (ban supersedes kick)
-                const kicked = await applyKick(token, guildId, userId, matched);
-                actions.push(kicked ? "Kick effectué" : "Kick échoué");
-              }
-            } catch (_) { errors++; }
-          }
-
-          const logSent = await sendModerationLog(token, filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"]);
-          if (logSent) logged++;
-        }
-      }
-      results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
-    }
+    do {
+      const results = await runScan(supabase, token, seenMessageIds);
+      runs.push({ at: new Date().toISOString(), results });
+      if (!loopSeconds || Date.now() + intervalMs > deadline) break;
+      await delay(intervalMs);
+    } while (Date.now() < deadline);
 
     const unbanned = await processPendingUnbans(token, supabase);
+    const totals = runs.flatMap((run) => run.results).reduce((acc, row) => {
+      acc.processed += 1;
+      acc.checked += Number(row.checked || 0);
+      acc.deleted += Number(row.deleted || 0);
+      acc.logged += Number(row.logged || 0);
+      acc.errors += Number(row.errors || 0);
+      return acc;
+    }, { processed: 0, checked: 0, deleted: 0, logged: 0, errors: 0 });
 
-    return new Response(JSON.stringify({ ok: true, processed: results.length, results, unbanned }), {
+    return new Response(JSON.stringify({ ok: true, mode: loopSeconds ? "near_realtime" : "single", runs: runs.length, totals, results: runs.at(-1)?.results || [], unbanned }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
