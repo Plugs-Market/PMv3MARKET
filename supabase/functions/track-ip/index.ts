@@ -110,16 +110,17 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
-    const bodyTgUser = body?.telegram_user && typeof body.telegram_user === "object" ? body.telegram_user : null;
     const visitorId: string | undefined = typeof body?.visitor_id === "string" && body.visitor_id.trim().length > 0 && body.visitor_id.length <= 128 ? body.visitor_id.trim() : undefined;
     let tgUser: any = null;
 
+    // SECURITY: only trust the Telegram identity proven by a valid signed initData.
+    // Never accept `telegram_user` or `telegram_chat_id` from the body unsigned —
+    // that would let any client impersonate any Telegram user.
     if (initData) {
       tgUser = await verifyTelegramInitData(initData, await getBotTokens(supabase));
     }
-    if (!tgUser && bodyTgUser) tgUser = bodyTgUser;
 
-    const tgChatId = Number(tgUser?.id || body?.telegram_chat_id);
+    const tgChatId = Number(tgUser?.id);
 
     const encryptedIp = await encrypt(ip);
     const encryptedUa = userAgent ? await encrypt(userAgent) : null;
