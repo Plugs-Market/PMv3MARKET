@@ -1221,13 +1221,16 @@ const GroupChatPage = () => {
   const removeImageAt = (idx: number) => {
     setImageFiles((prev) => {
       const item = prev[idx];
-      if (item) URL.revokeObjectURL(item.preview);
+      if (item) {
+        URL.revokeObjectURL(item.preview);
+        if (item.posterPreview) URL.revokeObjectURL(item.posterPreview);
+      }
       return prev.filter((_, i) => i !== idx);
     });
   };
 
   const clearImage = () => {
-    setImageFiles((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
+    setImageFiles((prev) => { prev.forEach((p) => { URL.revokeObjectURL(p.preview); if (p.posterPreview) URL.revokeObjectURL(p.posterPreview); }); return []; });
   };
 
   const appendAuthForm = (fd: FormData) => {
