@@ -5,6 +5,7 @@ import { getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 interface Props {
   src: string;
+  poster?: string | null;
 }
 
 let activeVideo: HTMLVideoElement | null = null;
@@ -23,7 +24,7 @@ const formatTime = (seconds: number) => {
  *  - Native <video controls> appear only once playback has started.
  *  - Never calls stopPropagation, so the bubble's long-press menu still works.
  */
-const ChatVideoPlayer = ({ src }: Props) => {
+const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [started, setStarted] = useState(false);
@@ -32,7 +33,7 @@ const ChatVideoPlayer = ({ src }: Props) => {
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const poster = useMemo(() => getDerivedVideoPosterUrl(src), [src]);
+  const poster = useMemo(() => posterProp || getDerivedVideoPosterUrl(src), [src, posterProp]);
 
   useEffect(() => {
     // Reset when the URL changes (e.g. optimistic blob -> real URL).
