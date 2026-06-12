@@ -155,6 +155,14 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
         : [...b.allowed_role_ids, rid],
     });
   };
+  const toggleRequiredRole = (idx: number, rid: string) => {
+    const b = panel.buttons[idx];
+    updateBtn(idx, {
+      required_role_ids: b.required_role_ids.includes(rid)
+        ? b.required_role_ids.filter((x) => x !== rid)
+        : [...b.required_role_ids, rid],
+    });
+  };
 
   const save = async () => {
     if (!panel.guild_id) { toast.error("Serveur requis"); return; }
