@@ -32,6 +32,7 @@ interface ChatMessage {
   avatar_url?: string | null;
   media_group_id?: string | null;
   uploading?: boolean;
+  uploadProgress?: number;
   reactions?: MessageReaction[];
 }
 
@@ -151,6 +152,36 @@ const safeHttpUrl = (raw: unknown): string | null => {
   } catch {
     return null;
   }
+};
+
+// Pendant l'upload optimiste, on accepte les blob: URLs locales pour aperçu instantané.
+const mediaDisplaySrc = (content: unknown, uploading?: boolean): string | null => {
+  if (uploading && typeof content === "string" && content.startsWith("blob:")) return content;
+  return safeHttpUrl(content);
+};
+
+// Petit anneau de progression circulaire style Telegram
+const UploadProgressRing = ({ progress, size = 44 }: { progress: number; size?: number }) => {
+  const stroke = 3;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const dash = c * clamped;
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-[1px] rounded-lg">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="-rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={r} stroke="hsl(var(--muted-foreground) / 0.35)" strokeWidth={stroke} fill="none" />
+          <circle cx={size / 2} cy={size / 2} r={r} stroke="hsl(var(--primary))" strokeWidth={stroke} fill="none"
+            strokeDasharray={`${dash} ${c - dash}`} strokeLinecap="round"
+            style={{ transition: "stroke-dasharray 120ms linear" }} />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-foreground tabular-nums">
+          {Math.round(clamped * 100)}%
+        </span>
+      </div>
+    </div>
+  );
 };
 
 // Affichage public: pas de @, pas de "tgXXXXX" (ne jamais exposer l'ID Telegram publiquement)
@@ -1153,6 +1184,7 @@ const GroupChatPage = () => {
       avatar_url: myAvatarUrl,
       media_group_id: tempGroupId,
       uploading: true,
+      uploadProgress: 0,
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
@@ -1182,14 +1214,31 @@ const GroupChatPage = () => {
         throw new Error(prep?.error || "Préparation upload échouée");
       }
 
-      // 2) Upload direct client → bucket (économise CPU + bande passante edge)
+      // 2) Upload direct client → bucket via XHR pour suivre la progression
       const uploads = prep.uploads as PreparedUpload[];
-      await Promise.all(uploads.map(async (u, idx: number) => {
-        const { error } = await supabase.storage
-          .from("chat-images")
-          .uploadToSignedUrl(u.path, u.token, filesToUpload[idx].file, { contentType: filesToUpload[idx].file.type });
-        if (error) throw error;
-      }));
+      const supaBase = import.meta.env.VITE_SUPABASE_URL;
+      await Promise.all(uploads.map((u, idx: number) => new Promise<void>((resolve, reject) => {
+        const file = filesToUpload[idx].file;
+        const optId = optimistic[idx].id;
+        const xhr = new XMLHttpRequest();
+        const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${u.path}?token=${encodeURIComponent(u.token)}`;
+        xhr.open("PUT", url);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.setRequestHeader("x-upsert", "false");
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          const p = e.loaded / e.total;
+          setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: p } : m)));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: 1 } : m)));
+            resolve();
+          } else reject(new Error(`Upload failed: ${xhr.status}`));
+        };
+        xhr.onerror = () => reject(new Error("Network error during upload"));
+        xhr.send(file);
+      })));
 
       // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths
       const commitRes = await fetch(fnUrl, {
@@ -1725,13 +1774,13 @@ const GroupChatPage = () => {
                         })()}
                         {(() => {
                           const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
-                            ? safeHttpUrl(msg.content)
+                            ? mediaDisplaySrc(msg.content, msg.uploading)
                             : null;
                           if (msg.message_type === "image") {
                             if (mediaGroup) {
                               const items = mediaGroup
-                                .map((mm) => ({ url: safeHttpUrl(mm.content), uploading: !!mm.uploading }))
-                                .filter((it) => !!it.url) as { url: string; uploading: boolean }[];
+                                .map((mm) => ({ url: mediaDisplaySrc(mm.content, mm.uploading), uploading: !!mm.uploading, progress: mm.uploadProgress ?? 0 }))
+                                .filter((it) => !!it.url) as { url: string; uploading: boolean; progress: number }[];
                               const cols = items.length === 2 || items.length === 4 ? 2 : 3;
                               return (
                                 <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
@@ -1744,12 +1793,8 @@ const GroupChatPage = () => {
                                       setLightboxUrl(it.url);
                                     }}
                                     className="relative aspect-square overflow-hidden rounded-md bg-card/60">
-                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
-                                      {it.uploading && (
-                                        <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
-                                          <Loader2 size={22} className="animate-spin text-primary" />
-                                        </div>
-                                      )}
+                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-70" : ""}`} />
+                                      {it.uploading && <UploadProgressRing progress={it.progress} size={38} />}
                                     </button>
                                   ))}
                                 </div>
@@ -1771,13 +1816,9 @@ const GroupChatPage = () => {
                                 }}
                               >
                                 <img src={mediaSafe} alt="Image partagée"
-                                  className={`block rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                                  className={`block rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-70" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
-                                {msg.uploading && (
-                                  <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
-                                    <Loader2 size={24} className="animate-spin text-primary" />
-                                  </div>
-                                )}
+                                {msg.uploading && <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />}
                               </button>
                             );
                           }
