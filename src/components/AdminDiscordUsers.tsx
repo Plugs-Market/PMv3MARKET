@@ -290,7 +290,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     loadLinks();
   };
 
-  const publicUrl = (token: string) => `https://v2.plugs-market.fr/discord-verify/${token}`;
+  const publicUrl = (token: string) => `${window.location.origin}/discord-verify/${token}`;
 
   const copy = (text: string) => {
     navigator.clipboard.writeText(text);
