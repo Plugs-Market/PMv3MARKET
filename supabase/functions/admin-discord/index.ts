@@ -847,7 +847,11 @@ Deno.serve(async (req) => {
       // Pour ce module, le blocage avant envoi est donc obligatoire dès qu'il est actif.
       const blockBeforeSend = enabled && words.length > 0 ? true : cfgIn.block_before_send !== false;
       const alertChannelId = cfgIn.alert_channel_id ? String(cfgIn.alert_channel_id) : null;
+      const timeoutEnabled = !!cfgIn.timeout_enabled;
       const timeoutSeconds = Math.max(0, Math.min(2419200, Number(cfgIn.timeout_seconds) || 0));
+      const kickEnabled = !!cfgIn.kick_enabled;
+      const banEnabled = !!cfgIn.ban_enabled;
+      const banSeconds = Math.max(0, Math.min(31536000, Number(cfgIn.ban_seconds) || 0));
       const customMsg = cfgIn.custom_block_message ? String(cfgIn.custom_block_message).slice(0, 150) : null;
 
       // Récupère config existante pour rule_id
