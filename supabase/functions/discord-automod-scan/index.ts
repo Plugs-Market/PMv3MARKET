@@ -63,22 +63,31 @@ function censorContent(content: string, matched: string): string {
   return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string) {
+function formatDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return "définitif";
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.round(seconds / 86400)} j`;
+}
+
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[]) {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
-  if (!alertChannelId || filter.silent) return false;
+  if (!alertChannelId) return false;
 
   const userId = String(message.author?.id || "");
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
   const displayedContent = filter.censor ? censorContent(rawContent, matched) : rawContent;
   const payload = {
-    content: `🛡️ **Message supprimé par Auto‑Modération**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched}\`\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
+    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
   };
   const res = await discordFetch(`/channels/${alertChannelId}/messages`, token, {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  if (!res.ok) console.warn("[automod] moderation log send failed", { guild_id: filter.guild_id, alert_channel_id: alertChannelId, status: res.status, body: res.body });
   return res.ok;
 }
 
