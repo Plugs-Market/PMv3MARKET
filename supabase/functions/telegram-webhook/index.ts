@@ -599,26 +599,15 @@ function generateCaptchaBMP(code: string): Uint8Array {
   return bmp;
 }
 
-// Resolved per-request. Priority: telegram_config.site_base_url -> env SITE_BASE_URL -> hardcoded fallback.
-let SITE_BASE_URL = Deno.env.get("SITE_BASE_URL") || "https://v2.plugs-market.fr";
+// Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
+const SITE_BASE_URL = (() => {
+  const raw = (Deno.env.get("NAME_DOMAINE") || "v2.plugs-market.fr").trim();
+  const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  return `https://${host}`;
+})();
 
-function sanitizeBaseUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-    return `${u.protocol}//${u.host}`.replace(/\/+$/, "");
-  } catch { return null; }
-}
+async function loadSiteBaseUrl(_supabase: any): Promise<string> { return SITE_BASE_URL; }
 
-async function loadSiteBaseUrl(supabase: any): Promise<string> {
-  try {
-    const { data } = await supabase.from("telegram_config").select("site_base_url").eq("id", 1).maybeSingle();
-    const stored = sanitizeBaseUrl(data?.site_base_url);
-    if (stored) { SITE_BASE_URL = stored; return stored; }
-  } catch {}
-  return SITE_BASE_URL;
-}
 
 function replaceUrlSlugs(url: string): string {
   const slugs: Record<string, string> = {
