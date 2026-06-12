@@ -966,8 +966,10 @@ Deno.serve(async (req) => {
       const botId = me.body?.id;
       const member = botId ? await discordFetch(`/guilds/${gid}/members/${botId}`, token) : null;
       const channels = await discordFetch(`/guilds/${gid}/channels`, token);
+      const guild = await discordFetch(`/guilds/${gid}`, token);
       return new Response(JSON.stringify({ rules: rules.body, status: rules.status, bot: me.body, member: member?.body, guild_owner: guild.body?.owner_id, channels: (channels.body || []).map((c:any)=>({id:c.id,name:c.name,type:c.type,parent_id:c.parent_id})) }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
 
 
