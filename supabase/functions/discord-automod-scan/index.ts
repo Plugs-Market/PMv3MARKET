@@ -112,16 +112,19 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 86400)} j`;
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[]) {
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" = "word") {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
   if (!alertChannelId) return false;
 
   const userId = String(message.author?.id || "");
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
-  const displayedContent = filter.censor ? censorContent(rawContent, matched) : rawContent;
+  const displayedContent = filter.censor
+    ? (kind === "link" ? censorUrl(rawContent, matched) : censorContent(rawContent, matched))
+    : rawContent;
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : "Mot détecté";
   const payload = {
-    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
+    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
   };
   const res = await discordFetch(`/channels/${alertChannelId}/messages`, token, {
