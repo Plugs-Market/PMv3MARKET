@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { crypto } from "https://deno.land/std@0.224.0/crypto/mod.ts";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
@@ -285,7 +286,7 @@ Deno.serve(async (req) => {
       { username: normalizedUsername },
       {
         text: "👥 Voir les utilisateurs",
-        url: `https://v2.plugs-market.fr/?admin=users`,
+        url: `${SITE_BASE_URL}/?admin=users`,
       },
     );
 

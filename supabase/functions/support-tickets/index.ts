@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
 
@@ -334,7 +335,7 @@ Deno.serve(async (req) => {
           ticket_id: ticket_id.slice(0, 8),
         }, {
           text: "🎫 Voir le ticket",
-          url: "https://v2.plugs-market.fr/?page=orders",
+          url: `${SITE_BASE_URL}/?page=orders`,
         });
       }
       // If user sends message, set back to open + notify admin via Telegram
@@ -356,7 +357,7 @@ Deno.serve(async (req) => {
           },
           {
             text: "🎫 Ouvrir le ticket",
-            url: `https://v2.plugs-market.fr/?admin=tickets&ticket=${ticket_id}`,
+            url: `${SITE_BASE_URL}/?admin=tickets&ticket=${ticket_id}`,
           },
         );
       }

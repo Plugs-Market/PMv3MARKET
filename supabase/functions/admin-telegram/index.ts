@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -145,26 +146,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Auto-detect and persist the current site base URL (per remix).
-    // Uses the request Origin header — sent by browsers calling this edge function.
-    try {
-      const origin = req.headers.get("origin") || "";
-      if (origin && /^https?:\/\//i.test(origin)) {
-        const u = new URL(origin);
-        const clean = `${u.protocol}//${u.host}`;
-        const isPreview = /(?:^|\.)(?:lovable\.app|lovableproject\.com|lovable\.dev)$/i.test(u.host);
-        const { data: cur } = await supabase.from("telegram_config").select("site_base_url").eq("id", 1).maybeSingle();
-        const stored = cur?.site_base_url || "";
-        const storedIsPreview = stored ? /(?:^|\.)(?:lovable\.app|lovableproject\.com|lovable\.dev)$/i.test(new URL(stored).host) : false;
-        // Write if: nothing stored, or stored is preview and new is prod, or both prod but differ
-        const shouldWrite = !stored
-          || (storedIsPreview && !isPreview)
-          || (!isPreview && stored !== clean);
-        if (shouldWrite) {
-          await supabase.from("telegram_config").upsert({ id: 1, site_base_url: clean });
-        }
-      }
-    } catch {}
+
+
 
 
     const contentType = req.headers.get("content-type") || "";
@@ -1566,7 +1549,7 @@ Deno.serve(async (req) => {
         text += `💰 <b>${Number(product_price).toFixed(2)} €</b>\n`;
       }
 
-      const productUrl = `https://v2.plugs-market.fr/product/${product_id}`;
+      const productUrl = `${SITE_BASE_URL}/product/${product_id}`;
       const isChannel = target_type === "group";
       const buttonRow = isChannel
         ? [{ text: "🔗 Voir le produit", url: productUrl }]

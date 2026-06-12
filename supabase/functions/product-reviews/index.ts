@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
 
 const corsHeaders = {
@@ -346,7 +347,7 @@ Deno.serve(async (req) => {
           },
           {
             text: "⭐ Voir les avis",
-            url: `https://v2.plugs-market.fr/?admin=reviews&product=${product_id}`,
+            url: `${SITE_BASE_URL}/?admin=reviews&product=${product_id}`,
           },
         );
       } catch {}
@@ -435,7 +436,7 @@ Deno.serve(async (req) => {
           },
           {
             text: "⭐ Voir les avis",
-            url: `https://v2.plugs-market.fr/?admin=reviews&product=${product_id}`,
+            url: `${SITE_BASE_URL}/?admin=reviews&product=${product_id}`,
           },
         );
       } catch {}
