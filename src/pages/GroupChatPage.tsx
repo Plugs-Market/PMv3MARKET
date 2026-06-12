@@ -1773,13 +1773,13 @@ const GroupChatPage = () => {
                         })()}
                         {(() => {
                           const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
-                            ? safeHttpUrl(msg.content)
+                            ? mediaDisplaySrc(msg.content, msg.uploading)
                             : null;
                           if (msg.message_type === "image") {
                             if (mediaGroup) {
                               const items = mediaGroup
-                                .map((mm) => ({ url: safeHttpUrl(mm.content), uploading: !!mm.uploading }))
-                                .filter((it) => !!it.url) as { url: string; uploading: boolean }[];
+                                .map((mm) => ({ url: mediaDisplaySrc(mm.content, mm.uploading), uploading: !!mm.uploading, progress: mm.uploadProgress ?? 0 }))
+                                .filter((it) => !!it.url) as { url: string; uploading: boolean; progress: number }[];
                               const cols = items.length === 2 || items.length === 4 ? 2 : 3;
                               return (
                                 <div className={`grid gap-1 ${cols === 2 ? "grid-cols-2" : "grid-cols-3"}`} style={{ maxWidth: 260 }}>
@@ -1792,12 +1792,8 @@ const GroupChatPage = () => {
                                       setLightboxUrl(it.url);
                                     }}
                                     className="relative aspect-square overflow-hidden rounded-md bg-card/60">
-                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-60" : ""}`} />
-                                      {it.uploading && (
-                                        <div className="absolute inset-0 flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
-                                          <Loader2 size={22} className="animate-spin text-primary" />
-                                        </div>
-                                      )}
+                                      <img src={it.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={`h-full w-full object-cover ${it.uploading ? "opacity-70" : ""}`} />
+                                      {it.uploading && <UploadProgressRing progress={it.progress} size={38} />}
                                     </button>
                                   ))}
                                 </div>
@@ -1819,13 +1815,9 @@ const GroupChatPage = () => {
                                 }}
                               >
                                 <img src={mediaSafe} alt="Image partagée"
-                                  className={`block rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-60" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                                  className={`block rounded-lg max-w-full max-h-60 object-cover cursor-pointer ${msg.uploading ? "opacity-70" : ""}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                                   onLoad={() => { if (forceInitialBottomRef.current && !manualScrollLockRef.current) scrollToBottom(false, 300); }} />
-                                {msg.uploading && (
-                                  <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 backdrop-blur-[1px]">
-                                    <Loader2 size={24} className="animate-spin text-primary" />
-                                  </div>
-                                )}
+                                {msg.uploading && <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />}
                               </button>
                             );
                           }
