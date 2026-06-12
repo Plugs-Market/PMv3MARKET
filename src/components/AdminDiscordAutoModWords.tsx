@@ -389,4 +389,38 @@ const Row = ({ icon, title, desc, checked, disabled = false, onChange }: {
   </div>
 );
 
+const SanctionBlock = ({ icon, title, desc, enabled, onToggle, duration, onDuration, presets, durationLabel = "Durée" }: {
+  icon: React.ReactNode; title: string; desc: string;
+  enabled: boolean; onToggle: (v: boolean) => void;
+  duration: number; onDuration: (v: number) => void;
+  presets: { v: number; label: string }[];
+  durationLabel?: string;
+}) => (
+  <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-3">
+    <div className="flex items-start gap-3">
+      <div className="mt-0.5">{icon}</div>
+      <div className="flex-1">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{desc}</p>
+      </div>
+      <Switch checked={enabled} onCheckedChange={onToggle} />
+    </div>
+    {enabled && (
+      <div className="pl-7">
+        <Label className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1.5">
+          <Clock size={12} /> {durationLabel}
+        </Label>
+        <Select value={String(duration)} onValueChange={(v) => onDuration(Number(v))}>
+          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {presets.map((p) => (
+              <SelectItem key={p.v} value={String(p.v)}>{p.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    )}
+  </div>
+);
+
 export default AdminDiscordAutoModWords;
