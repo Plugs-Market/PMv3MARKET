@@ -58,11 +58,20 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
   const [runs, setRuns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const token = localStorage.getItem("plugs_market_token");
+
+  const getToken = () => localStorage.getItem("plugs_market_token");
+
+  const extractErr = async (error: any, data: any) => {
+    if (data?.error) return data.error as string;
+    if (error?.context?.json) { try { const j = await error.context.json(); if (j?.error) return j.error; } catch {} }
+    if (error?.context?.text) { try { const t = await error.context.text(); if (t) return t; } catch {} }
+    return error?.message || "Erreur inconnue";
+  };
 
   const load = async () => {
     setLoading(true);
     try {
+      const token = getToken();
       const [a, b] = await Promise.all([
         supabase.functions.invoke("admin-discord", { body: { action: "member_events_get", session_token: token, guild_id: guildId } }),
         supabase.functions.invoke("admin-discord", { body: { action: "announcement_list_channels", session_token: token, guild_id: guildId } }),
@@ -76,23 +85,27 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
 
   const save = async () => {
+    const token = getToken();
+    if (!token) { toast.error("Session expirée — reconnectez-vous"); return; }
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-discord", {
         body: { action: "member_events_save", session_token: token, config: { ...cfg, guild_name: guildName } },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur sauvegarde"); return; }
+      if (error || data?.error) { toast.error(await extractErr(error, data)); return; }
       toast.success("Configuration enregistrée");
       setCfg({ ...empty(guildId, guildName), ...data.config });
     } finally { setSaving(false); }
   };
 
   const resetSnapshot = async () => {
+    const token = getToken();
+    if (!token) { toast.error("Session expirée — reconnectez-vous"); return; }
     if (!confirm("Réinitialiser le snapshot ? La prochaine vérification ne déclenchera AUCUN message (réamorçage).")) return;
     const { data, error } = await supabase.functions.invoke("admin-discord", {
       body: { action: "member_events_reset_snapshot", session_token: token, guild_id: guildId },
     });
-    if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+    if (error || data?.error) { toast.error(await extractErr(error, data)); return; }
     toast.success("Snapshot réinitialisé");
     load();
   };
