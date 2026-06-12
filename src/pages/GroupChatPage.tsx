@@ -1168,18 +1168,30 @@ const GroupChatPage = () => {
     }
   };
 
+  const isAdmin = !!user && (user.grade === "Admin" || (Array.isArray((user as any).grades) && (user as any).grades.includes("Admin")));
+  const ALLOWED_VIDEO = ["video/mp4", "video/webm", "video/quicktime"];
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const allowedImg = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const remaining = 9 - imageFiles.length;
-    if (remaining <= 0) { alert("Maximum 9 images par envoi."); return; }
+    if (remaining <= 0) { alert("Maximum 9 fichiers par envoi."); return; }
+
+    // Détection vidéo : seuls les admins peuvent envoyer une vidéo, max 50 Mo, et seule (pas de mix)
+    const videoFile = files.find((f) => ALLOWED_VIDEO.includes(f.type));
+    if (videoFile) {
+      if (!isAdmin) { alert("Seuls les administrateurs peuvent envoyer des vidéos."); return; }
+      if (imageFiles.length > 0) { alert("Envoyez la vidéo seule (sans autres fichiers)."); return; }
+      if (videoFile.size > 50 * 1024 * 1024) { alert(`Vidéo trop volumineuse (max 50 Mo) : ${videoFile.name}`); return; }
+      setImageFiles([{ file: videoFile, preview: URL.createObjectURL(videoFile), kind: "video" }]);
+      return;
+    }
 
     const accepted: File[] = [];
     for (const file of files.slice(0, remaining)) {
-      if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
-      // Limite haute (avant compression) pour accepter les photos brutes des smartphones haut de gamme
+      if (!allowedImg.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
       if (file.size > 30 * 1024 * 1024) { alert(`Image trop volumineuse (max 30 Mo): ${file.name}`); continue; }
       accepted.push(file);
     }
@@ -1187,9 +1199,9 @@ const GroupChatPage = () => {
 
     // Compression côté client (resize ≤1600px + WebP) → réduit fortement les coûts Cloud
     const compressed = await Promise.all(accepted.map((f) => compressImage(f)));
-    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file), kind: "image" as const }));
     setImageFiles((prev) => [...prev, ...toAdd]);
-    if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
+    if (files.length > remaining) alert(`Seules ${remaining} fichier(s) ont été ajoutés (maximum 9).`);
   };
 
   const removeImageAt = (idx: number) => {
