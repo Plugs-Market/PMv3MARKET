@@ -1213,14 +1213,31 @@ const GroupChatPage = () => {
         throw new Error(prep?.error || "Préparation upload échouée");
       }
 
-      // 2) Upload direct client → bucket (économise CPU + bande passante edge)
+      // 2) Upload direct client → bucket via XHR pour suivre la progression
       const uploads = prep.uploads as PreparedUpload[];
-      await Promise.all(uploads.map(async (u, idx: number) => {
-        const { error } = await supabase.storage
-          .from("chat-images")
-          .uploadToSignedUrl(u.path, u.token, filesToUpload[idx].file, { contentType: filesToUpload[idx].file.type });
-        if (error) throw error;
-      }));
+      const supaBase = import.meta.env.VITE_SUPABASE_URL;
+      await Promise.all(uploads.map((u, idx: number) => new Promise<void>((resolve, reject) => {
+        const file = filesToUpload[idx].file;
+        const optId = optimistic[idx].id;
+        const xhr = new XMLHttpRequest();
+        const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${u.path}?token=${encodeURIComponent(u.token)}`;
+        xhr.open("PUT", url);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.setRequestHeader("x-upsert", "false");
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          const p = e.loaded / e.total;
+          setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: p } : m)));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: 1 } : m)));
+            resolve();
+          } else reject(new Error(`Upload failed: ${xhr.status}`));
+        };
+        xhr.onerror = () => reject(new Error("Network error during upload"));
+        xhr.send(file);
+      })));
 
       // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths
       const commitRes = await fetch(fnUrl, {
