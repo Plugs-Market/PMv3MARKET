@@ -207,9 +207,13 @@ Deno.serve(async (req) => {
           overwrites.push({ id: rid, type: 0, allow: "117760" });
         }
 
-        // Sanitize channel name
-        const safeName = (memberUsername || memberUserId || "user").toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 50);
-        const channelName = `${btn.channel_prefix || "ticket-"}${safeName}`.slice(0, 95);
+        // Sanitize channel name: {prefix}{username}-{randomid}
+        const cleanSlug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        const safeName = (cleanSlug(memberUsername || memberUserId || "user") || "user").slice(0, 40);
+        const randomId = Math.random().toString(36).slice(2, 8);
+        const rawPrefix = btn.channel_prefix || "ticket-";
+        const prefix = cleanSlug(rawPrefix);
+        const channelName = `${prefix ? prefix + "-" : ""}${safeName}-${randomId}`.replace(/-+/g, "-").slice(0, 95);
 
         const createRes = await discordBot(`/guilds/${guildId}/channels`, token, {
           method: "POST",
