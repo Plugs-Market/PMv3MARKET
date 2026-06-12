@@ -310,7 +310,18 @@ Deno.serve(async (req) => {
         );
       }
 
-      const tgId = Number(payload?.telegram_id);
+      // SECURITY: do not trust any telegram_id sent by the client. The user
+      // must prove they own that Telegram account by providing a valid signed
+      // Telegram WebApp initData. We then use the id from the signed payload.
+      const initData = typeof payload?.tg_init_data === "string" ? payload.tg_init_data : "";
+      const verified = initData ? await verifyInitDataWithSupabase(supabase, initData) : null;
+      if (!verified) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tgId = Number(verified.id);
       if (!Number.isFinite(tgId) || tgId <= 0) {
         return new Response(
           JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
