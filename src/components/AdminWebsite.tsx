@@ -41,6 +41,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [bannerVideos, setBannerVideos] = useState<string[]>([]);
   const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
+  // PWA configurable fields
+  const [pwaName, setPwaName] = useState("");
+  const [pwaShortName, setPwaShortName] = useState("");
+  const [pwaDescription, setPwaDescription] = useState("");
+  const [pwaThemeColor, setPwaThemeColor] = useState("#09090b");
+  const [pwaBackgroundColor, setPwaBackgroundColor] = useState("#09090b");
+  const [pwaDisplay, setPwaDisplay] = useState<"standalone" | "fullscreen" | "minimal-ui" | "browser">("standalone");
+  const [pwaOrientation, setPwaOrientation] = useState<"any" | "portrait" | "landscape" | "natural">("portrait");
+  const [pwaCategoriesText, setPwaCategoriesText] = useState("");
+  const [pwaIconMaskable, setPwaIconMaskable] = useState(true);
+  const [savingPwa, setSavingPwa] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
