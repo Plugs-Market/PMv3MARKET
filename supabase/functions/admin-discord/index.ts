@@ -73,6 +73,51 @@ async function discordFetch(path: string, token: string, init?: RequestInit) {
   return { ok: res.ok, status: res.status, body };
 }
 
+// Fetch & store all new messages from a ticket Discord channel
+async function syncTicketMessages(supabase: any, token: string, ticket: any): Promise<number> {
+  let after = ticket.last_synced_message_id || "0";
+  let total = 0;
+  for (let i = 0; i < 30; i++) {
+    const r = await fetch(`${DISCORD_API}/channels/${ticket.channel_id}/messages?limit=100&after=${after}`, {
+      headers: { Authorization: `Bot ${token}` },
+    });
+    if (!r.ok) break;
+    const arr = await r.json();
+    if (!Array.isArray(arr) || arr.length === 0) break;
+    // Discord returns newest first; sort ascending by id
+    const sorted = [...arr].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    const rows = sorted.map((m: any) => ({
+      ticket_id: ticket.id,
+      discord_message_id: m.id,
+      author_discord_id: m.author?.id || null,
+      author_username: m.author?.global_name || m.author?.username || null,
+      author_avatar_url: m.author?.avatar
+        ? `https://cdn.discordapp.com/avatars/${m.author.id}/${m.author.avatar}.png`
+        : (m.author?.id ? `https://cdn.discordapp.com/embed/avatars/${(BigInt(m.author.id) >> 22n) % 6n}.png` : null),
+      author_is_bot: m.author?.bot === true,
+      content: m.content || "",
+      attachments: Array.isArray(m.attachments) ? m.attachments.map((a: any) => ({
+        id: a.id, filename: a.filename, url: a.url, proxy_url: a.proxy_url, content_type: a.content_type, size: a.size,
+      })) : [],
+      embeds: Array.isArray(m.embeds) ? m.embeds : [],
+      message_created_at: m.timestamp || null,
+    }));
+    if (rows.length) {
+      await supabase.from("discord_ticket_messages").upsert(rows, { onConflict: "ticket_id,discord_message_id" });
+      total += rows.length;
+      after = sorted[sorted.length - 1].id;
+    }
+    if (arr.length < 100) break;
+  }
+  if (total > 0 || !ticket.last_synced_at) {
+    await supabase.from("discord_tickets").update({
+      last_synced_message_id: after !== "0" ? after : ticket.last_synced_message_id,
+      last_synced_at: new Date().toISOString(),
+    }).eq("id", ticket.id);
+  }
+  return total;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -1416,6 +1461,261 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // ============ TICKETS ============
+    if (action === "ticket_list_categories") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const r = await discordFetch(`/guilds/${gid}/channels`, token);
+      if (!r.ok) return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const categories = (r.body || []).filter((c: any) => c.type === 4)
+        .map((c: any) => ({ id: c.id, name: c.name, position: c.position }))
+        .sort((a: any, b: any) => a.position - b.position);
+      return new Response(JSON.stringify({ categories }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_list_panels") {
+      const { data: panels } = await supabase
+        .from("discord_ticket_panels")
+        .select("*")
+        .order("created_at", { ascending: false });
+      const ids = (panels || []).map((p: any) => p.id);
+      let buttonsMap: Record<string, any[]> = {};
+      if (ids.length) {
+        const { data: btns } = await supabase
+          .from("discord_ticket_buttons")
+          .select("*")
+          .in("panel_id", ids)
+          .order("position", { ascending: true });
+        for (const b of btns || []) {
+          (buttonsMap[b.panel_id] ||= []).push(b);
+        }
+      }
+      const enriched = (panels || []).map((p: any) => ({ ...p, buttons: buttonsMap[p.id] || [] }));
+      return new Response(JSON.stringify({ panels: enriched }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_get_panel") {
+      const id = String(body.id || "");
+      const { data: panel } = await supabase.from("discord_ticket_panels").select("*").eq("id", id).maybeSingle();
+      if (!panel) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: buttons } = await supabase.from("discord_ticket_buttons").select("*").eq("panel_id", id).order("position", { ascending: true });
+      return new Response(JSON.stringify({ panel: { ...panel, buttons: buttons || [] } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_save_panel") {
+      const p = body.panel || {};
+      const panelPayload: any = {
+        name: String(p.name || "Nouveau panneau").slice(0, 100),
+        guild_id: String(p.guild_id || ""),
+        channel_id: p.channel_id || null,
+        category_id: p.category_id || null,
+        log_channel_id: p.log_channel_id || null,
+        title: String(p.title || "Support").slice(0, 256),
+        description: String(p.description || "").slice(0, 4000),
+        color: Math.max(0, Math.min(16777215, Number(p.color) || 5793266)),
+        enabled: p.enabled !== false,
+      };
+      if (!panelPayload.guild_id) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      let panelId = p.id || null;
+      if (panelId) {
+        const { error } = await supabase.from("discord_ticket_panels").update(panelPayload).eq("id", panelId);
+        if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      } else {
+        const { data, error } = await supabase.from("discord_ticket_panels").insert(panelPayload).select("id").maybeSingle();
+        if (error || !data) return new Response(JSON.stringify({ error: error?.message || "Insert failed" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        panelId = data.id;
+      }
+
+      // Sync buttons : delete + reinsert (max 5)
+      const buttons = Array.isArray(p.buttons) ? p.buttons.slice(0, 5) : [];
+      await supabase.from("discord_ticket_buttons").delete().eq("panel_id", panelId);
+      if (buttons.length) {
+        const rows = buttons.map((b: any, idx: number) => ({
+          panel_id: panelId,
+          position: idx,
+          label: String(b.label || "Ouvrir un ticket").slice(0, 80),
+          emoji: b.emoji ? String(b.emoji).slice(0, 32) : null,
+          style: [1, 2, 3, 4].includes(Number(b.style)) ? Number(b.style) : 1,
+          allowed_role_ids: Array.isArray(b.allowed_role_ids) ? b.allowed_role_ids.map((x: any) => String(x)).slice(0, 20) : [],
+          channel_prefix: String(b.channel_prefix || "ticket-").slice(0, 30).replace(/[^a-z0-9-]/gi, "-").toLowerCase() || "ticket-",
+          welcome_message: String(b.welcome_message || "").slice(0, 2000),
+        }));
+        const { error: bErr } = await supabase.from("discord_ticket_buttons").insert(rows);
+        if (bErr) return new Response(JSON.stringify({ error: bErr.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const { data: full } = await supabase.from("discord_ticket_panels").select("*").eq("id", panelId).maybeSingle();
+      const { data: btns } = await supabase.from("discord_ticket_buttons").select("*").eq("panel_id", panelId).order("position");
+      return new Response(JSON.stringify({ panel: { ...full, buttons: btns || [] } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_delete_panel") {
+      const id = String(body.id || "");
+      // Best effort: delete embed message on Discord
+      const { data: panel } = await supabase.from("discord_ticket_panels").select("*").eq("id", id).maybeSingle();
+      if (panel?.channel_id && panel?.message_id) {
+        const token = await loadToken();
+        if (token) {
+          try { await discordFetch(`/channels/${panel.channel_id}/messages/${panel.message_id}`, token, { method: "DELETE" }); } catch { /* ignore */ }
+        }
+      }
+      await supabase.from("discord_ticket_panels").delete().eq("id", id);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_publish_panel") {
+      const id = String(body.id || "");
+      const { data: panel } = await supabase.from("discord_ticket_panels").select("*").eq("id", id).maybeSingle();
+      if (!panel) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!panel.channel_id) return new Response(JSON.stringify({ error: "Salon de publication requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!panel.category_id) return new Response(JSON.stringify({ error: "Catégorie requise" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: buttons } = await supabase.from("discord_ticket_buttons").select("*").eq("panel_id", id).order("position");
+      if (!buttons || buttons.length === 0) return new Response(JSON.stringify({ error: "Ajoutez au moins un bouton" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const embed: any = {
+        title: panel.title,
+        description: panel.description,
+        color: panel.color,
+      };
+      const componentsRow: any = {
+        type: 1,
+        components: (buttons || []).map((b: any) => {
+          const c: any = {
+            type: 2,
+            style: b.style,
+            label: b.label,
+            custom_id: `ticket_open_${b.id}`,
+          };
+          if (b.emoji) {
+            const m = String(b.emoji).match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
+            if (m) c.emoji = { name: m[1], id: m[2], animated: b.emoji.startsWith("<a:") };
+            else c.emoji = { name: b.emoji };
+          }
+          return c;
+        }),
+      };
+      const payload: any = { embeds: [embed], components: [componentsRow] };
+
+      // If we already have a message, try to PATCH it. If 404, post a new one.
+      let messageId: string | null = panel.message_id || null;
+      if (messageId) {
+        const r = await discordFetch(`/channels/${panel.channel_id}/messages/${messageId}`, token, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        if (!r.ok) messageId = null;
+      }
+      if (!messageId) {
+        const r = await discordFetch(`/channels/${panel.channel_id}/messages`, token, {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        if (!r.ok) {
+          await supabase.from("discord_ticket_panels").update({ last_error: typeof r.body === "string" ? r.body : JSON.stringify(r.body) }).eq("id", id);
+          return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        messageId = r.body?.id || null;
+      }
+
+      await supabase.from("discord_ticket_panels").update({
+        message_id: messageId,
+        last_published_at: new Date().toISOString(),
+        last_error: null,
+      }).eq("id", id);
+
+      return new Response(JSON.stringify({ success: true, message_id: messageId }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_list_tickets") {
+      const statusFilter = body.status ? String(body.status) : null;
+      const panelFilter = body.panel_id ? String(body.panel_id) : null;
+      let q = supabase.from("discord_tickets").select("*").order("opened_at", { ascending: false }).limit(200);
+      if (statusFilter) q = q.eq("status", statusFilter);
+      if (panelFilter) q = q.eq("panel_id", panelFilter);
+      const { data: tickets } = await q;
+      return new Response(JSON.stringify({ tickets: tickets || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_get_transcript") {
+      const id = String(body.id || "");
+      const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", id).maybeSingle();
+      if (!ticket) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: messages } = await supabase
+        .from("discord_ticket_messages")
+        .select("*")
+        .eq("ticket_id", id)
+        .order("message_created_at", { ascending: true });
+      return new Response(JSON.stringify({ ticket, messages: messages || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_export_html") {
+      const id = String(body.id || "");
+      const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", id).maybeSingle();
+      if (!ticket) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: messages } = await supabase
+        .from("discord_ticket_messages")
+        .select("*")
+        .eq("ticket_id", id)
+        .order("message_created_at", { ascending: true });
+
+      const esc = (s: string) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
+      const rows = (messages || []).map((m: any) => {
+        const avatar = m.author_avatar_url || `https://cdn.discordapp.com/embed/avatars/0.png`;
+        const time = m.message_created_at ? new Date(m.message_created_at).toLocaleString("fr-FR") : "";
+        const attachments = Array.isArray(m.attachments) ? m.attachments : [];
+        const attHtml = attachments.map((a: any) => {
+          const url = esc(a.url || "");
+          const name = esc(a.filename || "fichier");
+          if (a.content_type && String(a.content_type).startsWith("image/")) {
+            return `<a href="${url}" target="_blank"><img src="${url}" alt="${name}" style="max-width:300px;max-height:200px;margin-top:6px;border-radius:6px;display:block;"/></a>`;
+          }
+          return `<a href="${url}" target="_blank" style="color:#5dd0ff;display:inline-block;margin-top:6px;">📎 ${name}</a>`;
+        }).join("");
+        return `<div class="msg"><img class="avatar" src="${esc(avatar)}" alt=""/><div class="body"><div class="meta"><span class="author">${esc(m.author_username || "Inconnu")}</span><span class="time">${esc(time)}</span></div><div class="content">${esc(m.content || "")}</div>${attHtml}</div></div>`;
+      }).join("\n");
+
+      const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Ticket ${esc(ticket.channel_name || ticket.id)}</title>
+<style>
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0e1116;color:#e6e6e6;margin:0;padding:24px;}
+.header{border-bottom:1px solid #2a2f37;padding-bottom:16px;margin-bottom:16px;}
+.header h1{margin:0 0 4px 0;font-size:20px;color:#5dd0ff;}
+.header p{margin:2px 0;font-size:13px;color:#a5b0bd;}
+.msg{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #1a1f26;}
+.avatar{width:40px;height:40px;border-radius:50%;flex-shrink:0;}
+.body{flex:1;min-width:0;}
+.meta{display:flex;align-items:baseline;gap:10px;}
+.author{font-weight:600;color:#fff;}
+.time{font-size:11px;color:#8a94a3;}
+.content{margin-top:2px;white-space:pre-wrap;word-wrap:break-word;font-size:14px;line-height:1.5;}
+</style></head><body>
+<div class="header">
+<h1>Ticket — ${esc(ticket.channel_name || ticket.id)}</h1>
+<p><strong>Panneau :</strong> ${esc(ticket.panel_name || "")} ${ticket.button_label ? "— " + esc(ticket.button_label) : ""}</p>
+<p><strong>Créateur :</strong> ${esc(ticket.creator_username || "")} (${esc(ticket.creator_discord_id)})</p>
+<p><strong>Ouvert :</strong> ${esc(new Date(ticket.opened_at).toLocaleString("fr-FR"))}${ticket.closed_at ? " &nbsp; <strong>Fermé :</strong> " + esc(new Date(ticket.closed_at).toLocaleString("fr-FR")) : ""}</p>
+<p><strong>Messages :</strong> ${(messages || []).length}</p>
+</div>
+${rows}
+</body></html>`;
+
+      return new Response(JSON.stringify({ html, filename: `ticket-${ticket.channel_name || ticket.id}.html` }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "ticket_sync_messages") {
+      const id = String(body.id || "");
+      const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", id).maybeSingle();
+      if (!ticket) return new Response(JSON.stringify({ error: "Introuvable" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const synced = await syncTicketMessages(supabase, token, ticket);
+      return new Response(JSON.stringify({ success: true, synced }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     return new Response(JSON.stringify({ error: "Action inconnue" }), {

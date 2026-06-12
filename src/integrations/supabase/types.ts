@@ -1468,6 +1468,250 @@ export type Database = {
           },
         ]
       }
+      discord_ticket_buttons: {
+        Row: {
+          allowed_role_ids: string[]
+          channel_prefix: string
+          created_at: string
+          emoji: string | null
+          id: string
+          label: string
+          panel_id: string
+          position: number
+          style: number
+          updated_at: string
+          welcome_message: string
+        }
+        Insert: {
+          allowed_role_ids?: string[]
+          channel_prefix?: string
+          created_at?: string
+          emoji?: string | null
+          id?: string
+          label?: string
+          panel_id: string
+          position?: number
+          style?: number
+          updated_at?: string
+          welcome_message?: string
+        }
+        Update: {
+          allowed_role_ids?: string[]
+          channel_prefix?: string
+          created_at?: string
+          emoji?: string | null
+          id?: string
+          label?: string
+          panel_id?: string
+          position?: number
+          style?: number
+          updated_at?: string
+          welcome_message?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_ticket_buttons_panel_id_fkey"
+            columns: ["panel_id"]
+            isOneToOne: false
+            referencedRelation: "discord_ticket_panels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_ticket_messages: {
+        Row: {
+          attachments: Json
+          author_avatar_url: string | null
+          author_discord_id: string | null
+          author_is_bot: boolean
+          author_username: string | null
+          content: string | null
+          created_at: string
+          discord_message_id: string
+          embeds: Json
+          id: string
+          message_created_at: string | null
+          ticket_id: string
+        }
+        Insert: {
+          attachments?: Json
+          author_avatar_url?: string | null
+          author_discord_id?: string | null
+          author_is_bot?: boolean
+          author_username?: string | null
+          content?: string | null
+          created_at?: string
+          discord_message_id: string
+          embeds?: Json
+          id?: string
+          message_created_at?: string | null
+          ticket_id: string
+        }
+        Update: {
+          attachments?: Json
+          author_avatar_url?: string | null
+          author_discord_id?: string | null
+          author_is_bot?: boolean
+          author_username?: string | null
+          content?: string | null
+          created_at?: string
+          discord_message_id?: string
+          embeds?: Json
+          id?: string
+          message_created_at?: string | null
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_ticket_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "discord_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_ticket_panels: {
+        Row: {
+          category_id: string | null
+          channel_id: string | null
+          color: number
+          created_at: string
+          description: string
+          enabled: boolean
+          guild_id: string
+          id: string
+          last_error: string | null
+          last_published_at: string | null
+          log_channel_id: string | null
+          message_id: string | null
+          name: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category_id?: string | null
+          channel_id?: string | null
+          color?: number
+          created_at?: string
+          description?: string
+          enabled?: boolean
+          guild_id: string
+          id?: string
+          last_error?: string | null
+          last_published_at?: string | null
+          log_channel_id?: string | null
+          message_id?: string | null
+          name?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          channel_id?: string | null
+          color?: number
+          created_at?: string
+          description?: string
+          enabled?: boolean
+          guild_id?: string
+          id?: string
+          last_error?: string | null
+          last_published_at?: string | null
+          log_channel_id?: string | null
+          message_id?: string | null
+          name?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_tickets: {
+        Row: {
+          button_id: string | null
+          button_label: string | null
+          channel_id: string
+          channel_name: string | null
+          closed_at: string | null
+          closed_by_discord_id: string | null
+          closed_by_username: string | null
+          created_at: string
+          creator_avatar_url: string | null
+          creator_discord_id: string
+          creator_username: string | null
+          guild_id: string
+          id: string
+          last_synced_at: string | null
+          last_synced_message_id: string | null
+          opened_at: string
+          panel_id: string | null
+          panel_name: string | null
+          pinned_message_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          button_id?: string | null
+          button_label?: string | null
+          channel_id: string
+          channel_name?: string | null
+          closed_at?: string | null
+          closed_by_discord_id?: string | null
+          closed_by_username?: string | null
+          created_at?: string
+          creator_avatar_url?: string | null
+          creator_discord_id: string
+          creator_username?: string | null
+          guild_id: string
+          id?: string
+          last_synced_at?: string | null
+          last_synced_message_id?: string | null
+          opened_at?: string
+          panel_id?: string | null
+          panel_name?: string | null
+          pinned_message_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          button_id?: string | null
+          button_label?: string | null
+          channel_id?: string
+          channel_name?: string | null
+          closed_at?: string | null
+          closed_by_discord_id?: string | null
+          closed_by_username?: string | null
+          created_at?: string
+          creator_avatar_url?: string | null
+          creator_discord_id?: string
+          creator_username?: string | null
+          guild_id?: string
+          id?: string
+          last_synced_at?: string | null
+          last_synced_message_id?: string | null
+          opened_at?: string
+          panel_id?: string | null
+          panel_name?: string | null
+          pinned_message_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_tickets_button_id_fkey"
+            columns: ["button_id"]
+            isOneToOne: false
+            referencedRelation: "discord_ticket_buttons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "discord_tickets_panel_id_fkey"
+            columns: ["panel_id"]
+            isOneToOne: false
+            referencedRelation: "discord_ticket_panels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       discord_verification_links: {
         Row: {
           created_at: string
