@@ -156,7 +156,7 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 86400)} j`;
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" = "word") {
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" | "invite" = "word") {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
   if (!alertChannelId) return false;
 
@@ -164,9 +164,9 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
   const displayedContent = filter.censor
-    ? (kind === "link" ? censorUrl(rawContent, matched) : censorContent(rawContent, matched))
+    ? (kind === "word" ? censorContent(rawContent, matched) : censorUrl(rawContent, matched))
     : rawContent;
-  const detectedLabel = kind === "link" ? "Lien non autorisé" : "Mot détecté";
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : "Mot détecté";
   const payload = {
     content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
