@@ -31,6 +31,40 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.89.4",
+    date: "2026-06-12",
+    title: "Discord Tickets — rôles requis par bouton, fix token & noms de salons",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔐 FIX TOKEN BOT INVALIDE ━━━━━━━━━━",
+      "Uniformisation de la dérivation de clé AES-GCM entre admin-discord et discord-interactions : passage de hexToBytes à un encodage UTF-8 avec padding à 32 octets (identique à admin-discord).",
+      "Le webhook Discord interactions peut désormais déchiffrer le token du bot sans erreur 'Bot token indisponible'.",
+      "━━━━━━━━━━ 🏷️ NOMS DE SALONS TICKETS ━━━━━━━━━━",
+      "Format de nom de salon repensé : {prefix}-{username}-{randomid} (ex. support-pmv2-abc123).",
+      "Nouvelle fonction cleanSlug : normalisation NFKD, remplacement des caractères non alphanumériques par des tirets simples, suppression des tirets multiples/consécutifs.",
+      "Identifiant aléatoire de 6 caractères (base36) unique à chaque ticket ouvert.",
+      "Nom final tronqué à 95 caractères pour respecter la limite Discord (100 caractères).",
+      "━━━━━━━━━━ 🎫 RÔLES REQUIS PAR BOUTON ━━━━━━━━━━",
+      "Nouveau champ required_role_ids (TEXT[]) sur discord_ticket_buttons — sélectionnable dans l'éditeur de panneau.",
+      "Interface identique à allowed_role_ids : liste des grades du serveur avec bouton de sélection et affichage ✓.",
+      "Validation côté webhook Discord : si l'utilisateur n'a aucun des rôles requis, message éphémère ⛔ avec la liste des grades autorisés.",
+      "Les rôles requis sont limités à 20 maximum par bouton (slice côté serveur).",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260612231309_c835246a-6d31-4a59-9f7d-5f3c6eafc77e.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscordTicketPanelEditor.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "supabase/functions/discord-interactions/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.89.3",
     date: "2026-06-12",
     title: "Discord — Système de tickets support complet",
