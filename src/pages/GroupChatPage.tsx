@@ -1920,8 +1920,6 @@ const GroupChatPage = () => {
                             return (
                               <ChatVideoPlayer
                                 src={videoSafe}
-                                onLongPressTouchStart={(e) => handleLongPressStart(msg, e)}
-                                onLongPressTouchEnd={handleLongPressEnd}
                               />
                             );
                           }
