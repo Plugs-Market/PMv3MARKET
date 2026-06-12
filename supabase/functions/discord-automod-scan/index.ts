@@ -1,9 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const MAX_CHANNELS_PER_GUILD = 80;
@@ -61,6 +57,31 @@ function findMatchedWord(content: string, words: string[]): string | null {
   return null;
 }
 
+function censorContent(content: string, matched: string): string {
+  const rx = wildcardToRegExp(matched);
+  if (!rx) return content;
+  return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
+}
+
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string) {
+  const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
+  if (!alertChannelId || filter.silent) return false;
+
+  const userId = String(message.author?.id || "");
+  const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
+  const rawContent = String(message.content || "").slice(0, 900);
+  const displayedContent = filter.censor ? censorContent(rawContent, matched) : rawContent;
+  const payload = {
+    content: `🛡️ **Message supprimé par Auto‑Modération**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched}\`\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
+    allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
+  };
+  const res = await discordFetch(`/channels/${alertChannelId}/messages`, token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return res.ok;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -86,6 +107,7 @@ Deno.serve(async (req) => {
       const ignoredRoles = new Set((filter.ignored_role_ids || []).map(String));
       let checked = 0;
       let deleted = 0;
+      let logged = 0;
       let errors = 0;
 
       const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
@@ -116,14 +138,18 @@ Deno.serve(async (req) => {
             method: "DELETE",
             headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
           });
-          if (del.ok || del.status === 404) {
+          if (del.ok) {
+            deleted++;
+            const logSent = await sendModerationLog(token, filter, channel, message, matched);
+            if (logSent) logged++;
+          } else if (del.status === 404) {
             deleted++;
           } else {
             errors++;
           }
         }
       }
-      results.push({ guild_id: guildId, channels: channels.length, checked, deleted, errors });
+      results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
     }
 
     return new Response(JSON.stringify({ ok: true, processed: results.length, results }), {
