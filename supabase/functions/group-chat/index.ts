@@ -53,6 +53,17 @@ const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
 
 function isVideoPath(p: string): boolean { return /\.(mp4|webm|mov)$/i.test(p); }
+function deriveVideoPosterUrl(url: string, messageType: string): string | null {
+  if (messageType !== "video") return null;
+  try {
+    const u = new URL(url);
+    const nextPath = u.pathname.replace(/\.(mp4|webm|mov)$/i, ".poster.jpg");
+    if (nextPath === u.pathname) return null;
+    u.pathname = nextPath;
+    u.search = "";
+    return u.toString();
+  } catch { return null; }
+}
 
 function isString(v: unknown): v is string { return typeof v === "string"; }
 function isValidUUID(v: unknown): boolean { return isString(v) && UUID_RE.test(v); }
@@ -725,6 +736,7 @@ Deno.serve(async (req) => {
         sentMessages.push({
           id: msg.id, user_id: clientId, username: author.displayName,
           content: urlData.publicUrl, message_type: msgType, created_at: msg.created_at,
+          poster_url: deriveVideoPosterUrl(urlData.publicUrl, msgType),
           media_group_id: groupId,
         });
       }
