@@ -2182,7 +2182,11 @@ const GroupChatPage = () => {
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {imageFiles.map((item, idx) => (
               <div key={idx} className="relative shrink-0">
-                <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                {item.kind === "video" ? (
+                  <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-black" />
+                ) : (
+                  <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                )}
                 <button
                   type="button"
                   onClick={() => removeImageAt(idx)}
