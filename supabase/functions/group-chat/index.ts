@@ -777,19 +777,23 @@ Deno.serve(async (req) => {
 
       const messages = msgRes.data || [];
       const decrypted = await Promise.all(
-        messages.map(async (m: any) => ({
-          id: m.id,
-          user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
-          telegram_chat_id: m.telegram_chat_id ?? null,
-          app_user_id: m.user_id ?? null,
-          username: await decrypt(m.encrypted_username),
-          content: await decrypt(m.encrypted_content),
-          message_type: m.message_type, created_at: m.created_at,
-          media_group_id: m.media_group_id || null,
-          reply_to_id: m.reply_to_id || null,
-          reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
-          reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
-        }))
+        messages.map(async (m: any) => {
+          const content = await decrypt(m.encrypted_content);
+          return {
+            id: m.id,
+            user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
+            telegram_chat_id: m.telegram_chat_id ?? null,
+            app_user_id: m.user_id ?? null,
+            username: await decrypt(m.encrypted_username),
+            content,
+            poster_url: deriveVideoPosterUrl(content, m.message_type),
+            message_type: m.message_type, created_at: m.created_at,
+            media_group_id: m.media_group_id || null,
+            reply_to_id: m.reply_to_id || null,
+            reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
+            reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
+          };
+        })
       );
 
       // ----- Enrichissement des avatars -----
