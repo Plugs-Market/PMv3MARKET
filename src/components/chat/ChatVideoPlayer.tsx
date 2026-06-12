@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import CachedVideo from "@/components/CachedVideo";
-import { getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 interface Props {
   src: string;
@@ -33,7 +32,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const poster = useMemo(() => posterProp || getDerivedVideoPosterUrl(src), [src, posterProp]);
+  const poster = useMemo(() => posterProp || undefined, [posterProp]);
 
   useEffect(() => {
     // Reset when the URL changes (e.g. optimistic blob -> real URL).
