@@ -12,7 +12,7 @@
  *    flight, to keep mobile browsers from throttling network/JS.
  */
 
-export type PreparedUpload = { path: string; token: string };
+export type PreparedUpload = { path: string; token: string; posterPath?: string; posterToken?: string };
 
 type PrepResponse = {
   success: boolean;
@@ -133,6 +133,40 @@ export function uploadFile(
       activeXhrs.delete(xhr);
       void releaseWakeLockIfIdle();
       reject(new Error("Upload aborted"));
+    };
+    activeXhrs.add(xhr);
+    void acquireWakeLock();
+    xhr.send(file);
+  });
+}
+
+export function uploadVideoPoster(
+  file: File,
+  prepared: PreparedUpload,
+): Promise<void> {
+  if (!prepared.posterPath || !prepared.posterToken) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const supaBase = import.meta.env.VITE_SUPABASE_URL;
+    const xhr = new XMLHttpRequest();
+    const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${prepared.posterPath}?token=${encodeURIComponent(prepared.posterToken)}`;
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Type", file.type || "image/jpeg");
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.onload = () => {
+      activeXhrs.delete(xhr);
+      void releaseWakeLockIfIdle();
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`Poster upload failed: ${xhr.status}`));
+    };
+    xhr.onerror = () => {
+      activeXhrs.delete(xhr);
+      void releaseWakeLockIfIdle();
+      reject(new Error("Network error during poster upload"));
+    };
+    xhr.onabort = () => {
+      activeXhrs.delete(xhr);
+      void releaseWakeLockIfIdle();
+      reject(new Error("Poster upload aborted"));
     };
     activeXhrs.add(xhr);
     void acquireWakeLock();

@@ -53,6 +53,17 @@ const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
 
 function isVideoPath(p: string): boolean { return /\.(mp4|webm|mov)$/i.test(p); }
+function deriveVideoPosterUrl(url: string, messageType: string): string | null {
+  if (messageType !== "video") return null;
+  try {
+    const u = new URL(url);
+    const nextPath = u.pathname.replace(/\.(mp4|webm|mov)$/i, ".poster.jpg");
+    if (nextPath === u.pathname) return null;
+    u.pathname = nextPath;
+    u.search = "";
+    return u.toString();
+  } catch { return null; }
+}
 
 function isString(v: unknown): v is string { return typeof v === "string"; }
 function isValidUUID(v: unknown): boolean { return isString(v) && UUID_RE.test(v); }
@@ -651,19 +662,26 @@ Deno.serve(async (req) => {
       if (!allowed) return json({ success: false, error: "Trop d'envois, réessayez dans un instant" }, 429, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
-      const uploads: { path: string; token: string }[] = [];
+      const uploads: { path: string; token: string; posterPath?: string; posterToken?: string }[] = [];
       for (const f of files) {
         const mime: string = (f as any).type;
         let ext = "jpg";
+        const isVideo = ALLOWED_VIDEO_TYPES.includes(mime);
         if (ALLOWED_VIDEO_TYPES.includes(mime)) {
           ext = mime === "video/webm" ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
         } else {
           ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
         }
-        const path = `${folderId}/${crypto.randomUUID()}.${ext}`;
+        const baseName = crypto.randomUUID();
+        const path = `${folderId}/${baseName}.${ext}`;
         const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
         if (error || !data?.token) return json({ success: false, error: "Préparation upload échouée" }, 500, cors);
-        uploads.push({ path, token: data.token });
+        if (isVideo) {
+          const posterPath = `${folderId}/${baseName}.poster.jpg`;
+          const poster = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(posterPath);
+          if (!poster.error && poster.data?.token) uploads.push({ path, token: data.token, posterPath, posterToken: poster.data.token });
+          else uploads.push({ path, token: data.token });
+        } else uploads.push({ path, token: data.token });
       }
       return json({ success: true, uploads }, 200, cors);
     }
@@ -718,6 +736,7 @@ Deno.serve(async (req) => {
         sentMessages.push({
           id: msg.id, user_id: clientId, username: author.displayName,
           content: urlData.publicUrl, message_type: msgType, created_at: msg.created_at,
+          poster_url: deriveVideoPosterUrl(urlData.publicUrl, msgType),
           media_group_id: groupId,
         });
       }
@@ -758,19 +777,23 @@ Deno.serve(async (req) => {
 
       const messages = msgRes.data || [];
       const decrypted = await Promise.all(
-        messages.map(async (m: any) => ({
-          id: m.id,
-          user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
-          telegram_chat_id: m.telegram_chat_id ?? null,
-          app_user_id: m.user_id ?? null,
-          username: await decrypt(m.encrypted_username),
-          content: await decrypt(m.encrypted_content),
-          message_type: m.message_type, created_at: m.created_at,
-          media_group_id: m.media_group_id || null,
-          reply_to_id: m.reply_to_id || null,
-          reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
-          reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
-        }))
+        messages.map(async (m: any) => {
+          const content = await decrypt(m.encrypted_content);
+          return {
+            id: m.id,
+            user_id: m.user_id ?? (m.telegram_chat_id != null ? `tg:${m.telegram_chat_id}` : null),
+            telegram_chat_id: m.telegram_chat_id ?? null,
+            app_user_id: m.user_id ?? null,
+            username: await decrypt(m.encrypted_username),
+            content,
+            poster_url: deriveVideoPosterUrl(content, m.message_type),
+            message_type: m.message_type, created_at: m.created_at,
+            media_group_id: m.media_group_id || null,
+            reply_to_id: m.reply_to_id || null,
+            reply_to_username: m.reply_to_username ? await decrypt(m.reply_to_username) : null,
+            reply_to_content: m.reply_to_content ? await decrypt(m.reply_to_content) : null,
+          };
+        })
       );
 
       // ----- Enrichissement des avatars -----

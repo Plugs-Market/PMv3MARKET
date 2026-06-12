@@ -11,9 +11,9 @@ import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
-import CachedVideo from "@/components/CachedVideo";
 import ChatVideoPlayer from "@/components/chat/ChatVideoPlayer";
-import { prewarmUpload, uploadFile, commitUploads } from "@/lib/chatUploadManager";
+import { prewarmUpload, uploadFile, uploadVideoPoster, commitUploads } from "@/lib/chatUploadManager";
+import { createVideoPosterFile } from "@/lib/videoPoster";
 
 interface MessageReaction {
   emoji: string;
@@ -34,6 +34,7 @@ interface ChatMessage {
   reply_to_content?: string | null;
   avatar_url?: string | null;
   media_group_id?: string | null;
+  poster_url?: string | null;
   uploading?: boolean;
   uploadProgress?: number;
   reactions?: MessageReaction[];
@@ -251,7 +252,7 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video" }[]>([]);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video"; posterFile?: File | null; posterPreview?: string | null }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
@@ -1188,7 +1189,10 @@ const GroupChatPage = () => {
       if (!isAdmin) { alert("Seuls les administrateurs peuvent envoyer des vidéos."); return; }
       if (imageFiles.length > 0) { alert("Envoyez la vidéo seule (sans autres fichiers)."); return; }
       if (videoFile.size > 50 * 1024 * 1024) { alert(`Vidéo trop volumineuse (max 50 Mo) : ${videoFile.name}`); return; }
-      setImageFiles([{ file: videoFile, preview: URL.createObjectURL(videoFile), kind: "video" }]);
+      const preview = URL.createObjectURL(videoFile);
+      const posterFile = await createVideoPosterFile(preview);
+      const posterPreview = posterFile ? URL.createObjectURL(posterFile) : null;
+      setImageFiles([{ file: videoFile, preview, kind: "video", posterFile, posterPreview }]);
       // Précharge la signed URL en arrière-plan pour gagner un aller-retour au moment de l'envoi.
       const token = localStorage.getItem("plugs_market_token");
       const auth = token ? { session_token: token } : (tgInitData ? { tg_init_data: tgInitData } : {});
@@ -1218,13 +1222,16 @@ const GroupChatPage = () => {
   const removeImageAt = (idx: number) => {
     setImageFiles((prev) => {
       const item = prev[idx];
-      if (item) URL.revokeObjectURL(item.preview);
+      if (item) {
+        URL.revokeObjectURL(item.preview);
+        if (item.posterPreview) URL.revokeObjectURL(item.posterPreview);
+      }
       return prev.filter((_, i) => i !== idx);
     });
   };
 
   const clearImage = () => {
-    setImageFiles((prev) => { prev.forEach((p) => URL.revokeObjectURL(p.preview)); return []; });
+    setImageFiles((prev) => { prev.forEach((p) => { URL.revokeObjectURL(p.preview); if (p.posterPreview) URL.revokeObjectURL(p.posterPreview); }); return []; });
   };
 
   const appendAuthForm = (fd: FormData) => {
@@ -1250,12 +1257,13 @@ const GroupChatPage = () => {
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
       media_group_id: hasVideo ? null : tempGroupId,
+      poster_url: item.posterPreview || null,
       uploading: true,
       uploadProgress: 0,
     }));
     const optimisticIds = new Set(optimistic.map((o) => o.id));
     setMessages((prev) => [...prev, ...optimistic]);
-    const previewsToRevoke = filesToUpload.map((p) => p.preview);
+    const previewsToRevoke = filesToUpload.flatMap((p) => [p.preview, p.posterPreview].filter(Boolean) as string[]);
     setImageFiles([]);
     scrollToBottom(true, 700, true);
 
@@ -1276,9 +1284,10 @@ const GroupChatPage = () => {
       //    route, au basculement d'onglet et à la mise en arrière-plan.
       await Promise.all(uploads.map((u, idx) => {
         const optId = optimistic[idx].id;
-        return uploadFile(filesToUpload[idx].file, u, (p) => {
+        const item = filesToUpload[idx];
+        return uploadFile(item.file, u, (p) => {
           setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: p } : m)));
-        });
+        }).then(() => item.posterFile ? uploadVideoPoster(item.posterFile, u).catch(() => {}) : undefined);
       }));
 
       // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths.
@@ -1912,7 +1921,11 @@ const GroupChatPage = () => {
                                   onTouchEnd={handleLongPressEnd}
                                   onTouchCancel={handleLongPressEnd}
                                 >
-                                  <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  {msg.poster_url ? (
+                                    <img src={msg.poster_url} alt="Aperçu vidéo" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  ) : (
+                                    <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  )}
                                   <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />
                                 </div>
                               );
@@ -1920,8 +1933,7 @@ const GroupChatPage = () => {
                             return (
                               <ChatVideoPlayer
                                 src={videoSafe}
-                                onLongPressTouchStart={(e) => handleLongPressStart(msg, e)}
-                                onLongPressTouchEnd={handleLongPressEnd}
+                                poster={msg.poster_url || undefined}
                               />
                             );
                           }
@@ -2185,7 +2197,11 @@ const GroupChatPage = () => {
             {imageFiles.map((item, idx) => (
               <div key={idx} className="relative shrink-0">
                 {item.kind === "video" ? (
-                  <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-black" />
+                  item.posterPreview ? (
+                    <img src={item.posterPreview} alt="Aperçu vidéo" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-card" />
+                  ) : (
+                    <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-card" />
+                  )
                 ) : (
                   <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
                 )}

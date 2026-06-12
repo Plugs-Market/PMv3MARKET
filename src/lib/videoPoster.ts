@@ -9,6 +9,20 @@
 const cache = new Map<string, string>();
 const inflight = new Map<string, Promise<string | null>>();
 
+export function getDerivedVideoPosterUrl(url: string): string | undefined {
+  if (!/^https?:\/\//i.test(url)) return undefined;
+  try {
+    const u = new URL(url);
+    const nextPath = u.pathname.replace(/\.(mp4|webm|mov)$/i, ".poster.jpg");
+    if (nextPath === u.pathname) return undefined;
+    u.pathname = nextPath;
+    u.search = "";
+    return u.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function getCachedPoster(url: string): string | undefined {
   return cache.get(url);
 }
@@ -30,6 +44,8 @@ export function extractVideoPoster(url: string): Promise<string | null> {
       video.src = url;
 
       let done = false;
+      let attempt = 0;
+      const seekPoints = [0.12, 0.45, 0.9, 1.6, 2.4];
       const finish = (result: string | null) => {
         if (done) return;
         done = true;
@@ -40,6 +56,27 @@ export function extractVideoPoster(url: string): Promise<string | null> {
       const cleanup = () => {
         video.removeAttribute("src");
         try { video.load(); } catch { /* ignore */ }
+      };
+
+      const isTooDark = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+        try {
+          const sample = ctx.getImageData(0, 0, Math.max(1, w), Math.max(1, h)).data;
+          let total = 0;
+          const step = Math.max(4, Math.floor(sample.length / 1200) * 4);
+          let count = 0;
+          for (let i = 0; i < sample.length; i += step) {
+            total += sample[i] + sample[i + 1] + sample[i + 2];
+            count += 3;
+          }
+          return count > 0 && total / count < 12;
+        } catch { return false; }
+      };
+
+      const seekNext = () => {
+        try {
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3;
+          video.currentTime = Math.min(seekPoints[attempt] ?? 0.12, Math.max(0.05, duration - 0.05));
+        } catch { capture(); }
       };
 
       const capture = () => {
@@ -57,6 +94,11 @@ export function extractVideoPoster(url: string): Promise<string | null> {
           const ctx = canvas.getContext("2d");
           if (!ctx) return finish(null);
           ctx.drawImage(video, 0, 0, cw, ch);
+          if (isTooDark(ctx, cw, ch) && attempt < seekPoints.length - 1) {
+            attempt += 1;
+            seekNext();
+            return;
+          }
           finish(canvas.toDataURL("image/jpeg", 0.7));
         } catch {
           // CORS taint or other error → no poster, fall back silently.
@@ -64,12 +106,9 @@ export function extractVideoPoster(url: string): Promise<string | null> {
         }
       };
 
-      video.addEventListener("loadeddata", () => {
-        // Seek a touch past 0 to avoid pure-black intro frames.
-        try { video.currentTime = Math.min(0.1, (video.duration || 1) / 2); }
-        catch { capture(); }
-      });
+      video.addEventListener("loadedmetadata", seekNext);
       video.addEventListener("seeked", capture);
+      video.addEventListener("loadeddata", () => { if (video.currentTime > 0) capture(); });
       video.addEventListener("error", () => finish(null));
 
       // Hard timeout so we never hang forever on slow networks.
@@ -82,4 +121,19 @@ export function extractVideoPoster(url: string): Promise<string | null> {
   inflight.set(url, p);
   p.finally(() => inflight.delete(url));
   return p;
+}
+
+export async function createVideoPosterFile(source: File | string): Promise<File | null> {
+  const url = typeof source === "string" ? source : URL.createObjectURL(source);
+  try {
+    const dataUrl = await extractVideoPoster(url);
+    if (!dataUrl) return null;
+    const blob = await fetch(dataUrl).then((r) => r.blob());
+    if (!blob.size) return null;
+    return new File([blob], "poster.jpg", { type: "image/jpeg" });
+  } catch {
+    return null;
+  } finally {
+    if (typeof source !== "string") URL.revokeObjectURL(url);
+  }
 }
