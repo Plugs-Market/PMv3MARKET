@@ -91,12 +91,22 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         body: { action: "get_settings" },
       });
       if (!error && data?.success && data.settings) {
-        setSiteTitle(data.settings.site_title || "");
-        setSiteSlogan(data.settings.site_slogan || "");
-        setBannerUrl(data.settings.banner_url || "");
-        setBannerVideos(Array.isArray(data.settings.banner_videos) ? data.settings.banner_videos : []);
-        setPwaIconUrl(data.settings.pwa_icon_url || "");
-        setDefaultViewMode(data.settings.default_view_mode || "list");
+        const st = data.settings;
+        setSiteTitle(st.site_title || "");
+        setSiteSlogan(st.site_slogan || "");
+        setBannerUrl(st.banner_url || "");
+        setBannerVideos(Array.isArray(st.banner_videos) ? st.banner_videos : []);
+        setPwaIconUrl(st.pwa_icon_url || "");
+        setDefaultViewMode(st.default_view_mode || "list");
+        setPwaName(st.pwa_name || "");
+        setPwaShortName(st.pwa_short_name || "");
+        setPwaDescription(st.pwa_description || "");
+        setPwaThemeColor(st.pwa_theme_color || "#09090b");
+        setPwaBackgroundColor(st.pwa_background_color || "#09090b");
+        setPwaDisplay(st.pwa_display || "standalone");
+        setPwaOrientation(st.pwa_orientation || "portrait");
+        setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
+        setPwaIconMaskable(st.pwa_icon_maskable !== false);
       }
     } catch {
       toast.error("Erreur de chargement");
