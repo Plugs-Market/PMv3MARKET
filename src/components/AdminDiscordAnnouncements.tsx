@@ -159,6 +159,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [roles, setRoles] = useState<{ id: string; name: string; managed: boolean }[]>([]);
 
   const [historyOpen, setHistoryOpen] = useState<string | null>(null);
   const [historyRuns, setHistoryRuns] = useState<any[]>([]);
@@ -206,21 +207,86 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
     finally { setChannelsLoading(false); }
   };
 
+  const loadRoles = async (gid: string) => {
+    setRoles([]);
+    if (!gid) return;
+    try {
+      const d = await invoke("list_roles", { guild_id: gid });
+      setRoles((d.roles || []).filter((r: any) => !r.managed && r.name !== "@everyone"));
+    } catch { /* silent */ }
+  };
+
   const openEdit = async (a?: Announcement) => {
     const draft = a ? { ...a, embeds: a.embeds || [], components: a.components || [] } : emptyAnnouncement();
+    // Merge stored button actions into components
+    if (a?.id) {
+      try {
+        const d = await invoke("get_button_actions", { announcement_id: a.id });
+        const actMap = new Map<string, { action_type: string; payload: any }>();
+        (d.actions || []).forEach((act: any) => actMap.set(act.custom_id, act));
+        draft.components = (draft.components || []).map((row) => ({
+          ...row,
+          components: (row.components || []).map((b) => {
+            if (b.style !== 5 && b.custom_id && actMap.has(b.custom_id)) {
+              const act = actMap.get(b.custom_id)!;
+              return { ...b, action_type: act.action_type as any, action_payload: act.payload };
+            }
+            return b;
+          }),
+        }));
+      } catch { /* silent */ }
+    }
     setEditing(draft);
     setView("edit");
     scrollToPageTop();
-    if (draft.guild_id) await loadChannels(draft.guild_id);
+    if (draft.guild_id) {
+      await Promise.all([loadChannels(draft.guild_id), loadRoles(draft.guild_id)]);
+    }
   };
 
   const save = async (sendAfter = false) => {
     if (!editing) return;
     setSaving(true);
     try {
-      const d = await invoke("announcement_save", { announcement: editing });
+      // Extract button actions, strip extra fields before sending to Discord API
+      const actionsToSave: { custom_id: string; action_type: string; payload: any }[] = [];
+      const cleanedComponents: ActionRow[] = (editing.components || []).map((row) => ({
+        type: 1 as const,
+        components: (row.components || []).map((b) => {
+          if (b.style !== 5 && b.custom_id && b.action_type && b.action_type !== "none") {
+            actionsToSave.push({ custom_id: b.custom_id, action_type: b.action_type, payload: b.action_payload || {} });
+          }
+          const { action_type, action_payload, ...rest } = b as any;
+          return rest as ButtonComp;
+        }),
+      }));
+      const payloadToSave = { ...editing, components: cleanedComponents };
+      const d = await invoke("announcement_save", { announcement: payloadToSave });
       const saved = d.announcement;
-      setEditing(saved);
+      // Re-attach the action fields locally for the editor
+      const savedWithActions: Announcement = {
+        ...saved,
+        components: (saved.components || []).map((row: ActionRow) => ({
+          ...row,
+          components: (row.components || []).map((b: ButtonComp) => {
+            const original = (editing.components || [])
+              .flatMap((r) => r.components || [])
+              .find((ob) => ob.custom_id && ob.custom_id === b.custom_id);
+            return original?.action_type
+              ? { ...b, action_type: original.action_type, action_payload: original.action_payload }
+              : b;
+          }),
+        })),
+      };
+      setEditing(savedWithActions);
+      // Persist button actions
+      if (saved.id) {
+        await invoke("save_button_actions", {
+          announcement_id: saved.id,
+          guild_id: saved.guild_id,
+          actions: actionsToSave,
+        });
+      }
       toast.success("Annonce enregistrée");
       if (sendAfter) {
         await invoke("announcement_send_now", { id: saved.id });
@@ -230,6 +296,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
     } catch (e: any) { toast.error(e.message); }
     finally { setSaving(false); }
   };
+
 
   const sendNow = async (id: string) => {
     try { await invoke("announcement_send_now", { id }); toast.success("Envoyé"); await load(); }
