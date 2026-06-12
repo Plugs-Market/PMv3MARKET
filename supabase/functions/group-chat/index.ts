@@ -1092,7 +1092,7 @@ Deno.serve(async (req) => {
           replyToId = replyMsg.id;
           const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
           replyToUsername = await encrypt(decUser);
-          replyToContent = replyMsg.message_type === "image" ? await encrypt("📷 Image") : await encrypt(decContent.substring(0, 100));
+          replyToContent = replyMsg.message_type === "image" ? await encrypt("📷 Image") : replyMsg.message_type === "video" ? await encrypt("🎥 Vidéo") : await encrypt(decContent.substring(0, 100));
         }
       }
 
