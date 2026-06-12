@@ -196,9 +196,10 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
               <Row
                 icon={<Ban size={14} className="text-red-400" />}
                 title="Bloquer avant envoi"
-                desc="Le message n'apparaît jamais dans le salon (Discord AutoMod)."
-                checked={cfg.block_before_send}
-                onChange={(v) => setCfg({ ...cfg, block_before_send: v })}
+                desc="Obligatoire : le message n'apparaît jamais dans le salon."
+                checked={true}
+                disabled
+                onChange={() => setCfg({ ...cfg, block_before_send: true })}
               />
               <Row
                 icon={<EyeOff size={14} className="text-purple-400" />}
@@ -340,8 +341,8 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
   );
 };
 
-const Row = ({ icon, title, desc, checked, onChange }: {
-  icon: React.ReactNode; title: string; desc: string; checked: boolean; onChange: (v: boolean) => void;
+const Row = ({ icon, title, desc, checked, disabled = false, onChange }: {
+  icon: React.ReactNode; title: string; desc: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void;
 }) => (
   <div className="flex items-start gap-3">
     <div className="mt-0.5">{icon}</div>
@@ -349,7 +350,7 @@ const Row = ({ icon, title, desc, checked, onChange }: {
       <p className="text-sm font-medium">{title}</p>
       <p className="text-xs text-muted-foreground">{desc}</p>
     </div>
-    <Switch checked={checked} onCheckedChange={onChange} />
+    <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
   </div>
 );
 
