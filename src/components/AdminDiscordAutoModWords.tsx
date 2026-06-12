@@ -28,14 +28,17 @@ interface Config {
   silent: boolean;
   block_before_send: boolean;
   alert_channel_id: string | null;
+  timeout_enabled: boolean;
   timeout_seconds: number;
+  kick_enabled: boolean;
+  ban_enabled: boolean;
+  ban_seconds: number;
   custom_block_message: string | null;
   last_synced_at?: string | null;
   last_sync_error?: string | null;
 }
 
 const TIMEOUT_PRESETS: { v: number; label: string }[] = [
-  { v: 0, label: "Aucun" },
   { v: 60, label: "1 minute" },
   { v: 300, label: "5 minutes" },
   { v: 600, label: "10 minutes" },
@@ -45,6 +48,15 @@ const TIMEOUT_PRESETS: { v: number; label: string }[] = [
   { v: 604800, label: "7 jours" },
 ];
 
+const BAN_PRESETS: { v: number; label: string }[] = [
+  { v: 0, label: "Définitif (permanent)" },
+  { v: 3600, label: "1 heure" },
+  { v: 21600, label: "6 heures" },
+  { v: 86400, label: "1 jour" },
+  { v: 604800, label: "7 jours" },
+  { v: 2592000, label: "30 jours" },
+];
+
 const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
   const [loading, setLoading] = useState(true);
@@ -52,7 +64,11 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
   const [cfg, setCfg] = useState<Config>({
     enabled: false, words: [], ignored_role_ids: [], ignored_channel_ids: [],
     censor: false, silent: false, block_before_send: true,
-    alert_channel_id: null, timeout_seconds: 0, custom_block_message: null,
+    alert_channel_id: null,
+    timeout_enabled: false, timeout_seconds: 600,
+    kick_enabled: false,
+    ban_enabled: false, ban_seconds: 0,
+    custom_block_message: null,
   });
   const [roles, setRoles] = useState<Role[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
