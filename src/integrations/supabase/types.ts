@@ -725,6 +725,63 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_automod_word_filters: {
+        Row: {
+          alert_channel_id: string | null
+          block_before_send: boolean
+          censor: boolean
+          created_at: string
+          custom_block_message: string | null
+          discord_rule_id: string | null
+          enabled: boolean
+          guild_id: string
+          ignored_channel_ids: string[]
+          ignored_role_ids: string[]
+          last_sync_error: string | null
+          last_synced_at: string | null
+          silent: boolean
+          timeout_seconds: number
+          updated_at: string
+          words: string[]
+        }
+        Insert: {
+          alert_channel_id?: string | null
+          block_before_send?: boolean
+          censor?: boolean
+          created_at?: string
+          custom_block_message?: string | null
+          discord_rule_id?: string | null
+          enabled?: boolean
+          guild_id: string
+          ignored_channel_ids?: string[]
+          ignored_role_ids?: string[]
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          silent?: boolean
+          timeout_seconds?: number
+          updated_at?: string
+          words?: string[]
+        }
+        Update: {
+          alert_channel_id?: string | null
+          block_before_send?: boolean
+          censor?: boolean
+          created_at?: string
+          custom_block_message?: string | null
+          discord_rule_id?: string | null
+          enabled?: boolean
+          guild_id?: string
+          ignored_channel_ids?: string[]
+          ignored_role_ids?: string[]
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          silent?: boolean
+          timeout_seconds?: number
+          updated_at?: string
+          words?: string[]
+        }
+        Relationships: []
+      }
       discord_button_actions: {
         Row: {
           action_type: string
