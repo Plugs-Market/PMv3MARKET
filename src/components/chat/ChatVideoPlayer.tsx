@@ -32,7 +32,6 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [previewReady, setPreviewReady] = useState(Boolean(posterProp));
   const poster = useMemo(() => posterProp || undefined, [posterProp]);
 
   useEffect(() => {
@@ -42,8 +41,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
     setLoading(false);
     setCurrentTime(0);
     setDuration(0);
-    setPreviewReady(Boolean(posterProp));
-  }, [src, posterProp]);
+  }, [src]);
 
   useEffect(() => () => {
     const v = videoRef.current;
@@ -134,8 +132,8 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
         className="block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 opacity-100"
         onClick={() => void togglePlay()}
         onLoadedMetadata={(e) => preparePreviewFrame(e.currentTarget)}
-        onSeeked={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}
-        onLoadedData={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}
+        onSeeked={(e) => { if (!started) setCurrentTime(e.currentTarget.currentTime); }}
+        onLoadedData={(e) => { if (!started) setCurrentTime(e.currentTarget.currentTime); }}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onWaiting={() => setLoading(true)}
         onCanPlay={() => setLoading(false)}
