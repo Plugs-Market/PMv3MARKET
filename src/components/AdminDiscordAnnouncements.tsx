@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Megaphone, Plus, Send, Save, Trash2, Copy, Play, Pause,
-  ChevronDown, ChevronUp, History, X, Loader2, Link2
+  ChevronDown, ChevronUp, History, X, Loader2, Link2, Upload, Image as ImageIcon,
+  User as UserIcon, Palette, Type as TypeIcon, AlignLeft, ListTree, Hash, Clock, MousePointerClick, Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
@@ -65,18 +66,36 @@ const emptyAnnouncement = (): Announcement => ({
 const colorToHex = (n?: number) => "#" + (n ?? 0x5865f2).toString(16).padStart(6, "0");
 const hexToColor = (h: string) => parseInt(h.replace("#", ""), 16) || 0x5865f2;
 
+const colorPresets = [
+  0x5865f2, 0xeb459e, 0xed4245, 0xf26522, 0xfaa61a, 0xfee75c,
+  0x57f287, 0x2ecc71, 0x1abc9c, 0x00a8fc, 0x3498db, 0x9b59b6,
+  0x2f3136, 0x747f8d,
+];
+
 const intervalPresets = [
-  { label: "5 min", v: 5 },
-  { label: "15 min", v: 15 },
-  { label: "30 min", v: 30 },
-  { label: "1 h", v: 60 },
-  { label: "3 h", v: 180 },
-  { label: "6 h", v: 360 },
-  { label: "12 h", v: 720 },
-  { label: "1 j", v: 1440 },
-  { label: "3 j", v: 4320 },
+  { label: "5 min", v: 5 }, { label: "15 min", v: 15 }, { label: "30 min", v: 30 },
+  { label: "1 h", v: 60 }, { label: "3 h", v: 180 }, { label: "6 h", v: 360 },
+  { label: "12 h", v: 720 }, { label: "1 j", v: 1440 }, { label: "3 j", v: 4320 },
   { label: "7 j", v: 10080 },
 ];
+
+// ============== Upload helper ==============
+async function uploadDiscordImage(file: File, sessionToken: string | null): Promise<string> {
+  const { data, error } = await invokeWithRetry("admin-discord", {
+    body: { action: "announcement_image_upload_url", session_token: sessionToken, filename: file.name, content_type: file.type || "image/png" },
+  });
+  if (error) throw new Error(error.message || "Erreur préparation upload");
+  const d = data as any;
+  if (d?.error) throw new Error(d.error);
+  const supaUrl = import.meta.env.VITE_SUPABASE_URL;
+  const putRes = await fetch(`${supaUrl}/storage/v1/object/upload/sign/site-banners/${d.path}?token=${encodeURIComponent(d.token)}`, {
+    method: "PUT",
+    headers: { "Content-Type": file.type || "image/png", "x-upsert": "false" },
+    body: file,
+  });
+  if (!putRes.ok) throw new Error(`Upload échoué: ${putRes.status}`);
+  return d.publicUrl as string;
+}
 
 const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
@@ -93,6 +112,17 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
 
   const [historyOpen, setHistoryOpen] = useState<string | null>(null);
   const [historyRuns, setHistoryRuns] = useState<any[]>([]);
+
+  // Section refs (for click-on-preview → scroll to editor)
+  const refs = useRef<Record<string, HTMLElement | null>>({});
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const focusSection = (key: string) => {
+    const el = refs.current[key];
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlight(key);
+    setTimeout(() => setHighlight((h) => (h === key ? null : h)), 1400);
+  };
 
   const invoke = async (action: string, payload: Record<string, any> = {}) => {
     const { data, error } = await invokeWithRetry("admin-discord", {
@@ -214,7 +244,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold truncate">{a.name}</div>
                       <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {guild?.name || "Aucun serveur"} • #{(a.channel_id && channels.find(c => c.id === a.channel_id)?.name) || (a.channel_id ? "salon" : "aucun salon")}
+                        {guild?.name || "Aucun serveur"} • {a.channel_id ? "#salon configuré" : "aucun salon"}
                       </div>
                       <div className="flex flex-wrap gap-2 mt-2 text-[11px]">
                         {a.schedule_enabled ? (
@@ -226,7 +256,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
                         )}
                         {a.last_sent_at && (
                           <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                            Dernier envoi : {new Date(a.last_sent_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                            Dernier : {new Date(a.last_sent_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
                           </span>
                         )}
                         {a.last_error && (
@@ -290,8 +320,11 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const buttons: ButtonComp[] = editing.components[0]?.components || [];
   const setButtons = (bs: ButtonComp[]) => patch({ components: bs.length ? [{ type: 1, components: bs.slice(0, 5) }] : [] });
 
+  const sectionClass = (key: string) =>
+    `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
+
   return (
-    <div className="px-4 py-6 pb-28 max-w-5xl mx-auto">
+    <div className="px-4 py-6 pb-28 max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={() => { setView("list"); load(); }} className="shrink-0"><ArrowLeft size={20} /></Button>
         <Megaphone className="text-primary" size={24} />
@@ -307,74 +340,83 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
         {/* ===== BUILDER ===== */}
         <div className="space-y-4">
           {/* Cible */}
-          <div className="glass-card p-4 rounded-xl space-y-3">
-            <h3 className="font-semibold text-sm">Cible</h3>
-            <div>
-              <label className="text-xs text-muted-foreground">Serveur</label>
+          <div ref={(el) => (refs.current["target"] = el)} className={sectionClass("target")}>
+            <SectionHeader icon={<Target size={14} />} title="Destination" />
+            <div className="grid grid-cols-2 gap-2">
               <select
-                className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm mt-1"
+                className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm"
                 value={editing.guild_id || ""}
                 onChange={(e) => { patch({ guild_id: e.target.value || null, channel_id: null }); loadChannels(e.target.value); }}
               >
-                <option value="">— Choisir —</option>
+                <option value="">— Serveur —</option>
                 {guilds.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground">Salon</label>
               <select
-                className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm mt-1"
+                className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm"
                 value={editing.channel_id || ""}
                 onChange={(e) => patch({ channel_id: e.target.value || null })}
                 disabled={!editing.guild_id || channelsLoading}
               >
-                <option value="">{channelsLoading ? "Chargement…" : "— Choisir —"}</option>
+                <option value="">{channelsLoading ? "Chargement…" : "— Salon —"}</option>
                 {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
               </select>
             </div>
           </div>
 
           {/* Contenu */}
-          <div className="glass-card p-4 rounded-xl space-y-2">
-            <h3 className="font-semibold text-sm">Message texte</h3>
+          <div ref={(el) => (refs.current["content"] = el)} className={sectionClass("content")}>
+            <SectionHeader icon={<AlignLeft size={14} />} title="Message hors embed" hint={`${editing.content.length}/2000`} />
             <Textarea
               value={editing.content}
               onChange={(e) => patch({ content: e.target.value })}
-              rows={4}
+              rows={3}
               maxLength={2000}
-              placeholder="Texte affiché hors de l'embed (markdown Discord supporté)"
+              placeholder="Ex. @everyone — markdown Discord supporté"
             />
-            <div className="text-[11px] text-muted-foreground text-right">{editing.content.length}/2000</div>
           </div>
 
           {/* Embeds */}
-          <div className="glass-card p-4 rounded-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm">Embeds ({editing.embeds.length}/10)</h3>
-              {editing.embeds.length < 10 && (
+          <div ref={(el) => (refs.current["embeds"] = el)} className={sectionClass("embeds")}>
+            <SectionHeader
+              icon={<ImageIcon size={14} />}
+              title={`Embeds (${editing.embeds.length}/10)`}
+              right={editing.embeds.length < 10 && (
                 <Button size="sm" variant="outline" onClick={addEmbed}><Plus size={14} /> Ajouter</Button>
               )}
-            </div>
-            {editing.embeds.map((em, i) => (
-              <EmbedEditor key={i} embed={em} onChange={(p) => patchEmbed(i, p)} onRemove={() => removeEmbed(i)} index={i} />
+            />
+            {editing.embeds.length === 0 ? (
+              <button onClick={addEmbed} className="w-full border border-dashed border-primary/40 rounded-lg py-6 text-sm text-muted-foreground hover:bg-primary/5 transition">
+                + Ajouter un embed
+              </button>
+            ) : editing.embeds.map((em, i) => (
+              <EmbedEditor
+                key={i}
+                embed={em}
+                onChange={(p) => patchEmbed(i, p)}
+                onRemove={() => removeEmbed(i)}
+                index={i}
+                sessionToken={sessionToken}
+              />
             ))}
           </div>
 
           {/* Boutons */}
-          <div className="glass-card p-4 rounded-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm">Boutons liens ({buttons.length}/5)</h3>
-              {buttons.length < 5 && (
+          <div ref={(el) => (refs.current["buttons"] = el)} className={sectionClass("buttons")}>
+            <SectionHeader
+              icon={<MousePointerClick size={14} />}
+              title={`Boutons liens (${buttons.length}/5)`}
+              right={buttons.length < 5 && (
                 <Button size="sm" variant="outline" onClick={() => setButtons([...buttons, { type: 2, style: 5, label: "Nouveau", url: "https://" }])}>
                   <Plus size={14} /> Ajouter
                 </Button>
               )}
-            </div>
+            />
             {buttons.map((b, i) => (
-              <div key={i} className="border border-border/40 rounded-md p-2 space-y-2">
-                <div className="flex gap-2">
+              <div key={i} className="border border-border/40 rounded-lg p-3 space-y-2 bg-background/40">
+                <div className="flex gap-2 items-center">
+                  <Link2 size={14} className="text-muted-foreground shrink-0" />
                   <Input value={b.label} maxLength={80} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, label: e.target.value }; setButtons(nb); }} placeholder="Libellé" />
-                  <Button size="icon" variant="ghost" className="text-destructive shrink-0" onClick={() => setButtons(buttons.filter((_, j) => j !== i))}><X size={16} /></Button>
+                  <Button size="icon" variant="ghost" className="text-destructive shrink-0 h-8 w-8" onClick={() => setButtons(buttons.filter((_, j) => j !== i))}><X size={16} /></Button>
                 </div>
                 <Input value={b.url} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, url: e.target.value }; setButtons(nb); }} placeholder="https://…" />
               </div>
@@ -382,11 +424,12 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           </div>
 
           {/* Programmation */}
-          <div className="glass-card p-4 rounded-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm">Programmation</h3>
-              <Switch checked={editing.schedule_enabled} onCheckedChange={(v) => patch({ schedule_enabled: v, schedule_paused: false })} />
-            </div>
+          <div ref={(el) => (refs.current["schedule"] = el)} className={sectionClass("schedule")}>
+            <SectionHeader
+              icon={<Clock size={14} />}
+              title="Programmation"
+              right={<Switch checked={editing.schedule_enabled} onCheckedChange={(v) => patch({ schedule_enabled: v, schedule_paused: false })} />}
+            />
             {editing.schedule_enabled && (
               <>
                 <div className="flex flex-wrap gap-1.5">
@@ -395,7 +438,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
                       key={p.v}
                       type="button"
                       onClick={() => patch({ schedule_interval_minutes: p.v })}
-                      className={`text-xs px-2 py-1 rounded-md border transition ${editing.schedule_interval_minutes === p.v ? "border-primary bg-primary/20 text-primary" : "border-border/40 hover:bg-muted"}`}
+                      className={`text-xs px-2.5 py-1 rounded-full border transition ${editing.schedule_interval_minutes === p.v ? "border-primary bg-primary/20 text-primary" : "border-border/40 hover:bg-muted"}`}
                     >{p.label}</button>
                   ))}
                 </div>
@@ -421,20 +464,23 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2 sticky bottom-20 bg-background/80 backdrop-blur p-3 rounded-xl border border-border/40">
-            <Button onClick={() => save(false)} disabled={saving} className="flex-1">
-              {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Enregistrer
+          <div className="flex flex-wrap gap-2 sticky bottom-20 bg-background/90 backdrop-blur p-3 rounded-xl border border-border/40 z-10">
+            <Button onClick={() => save(false)} disabled={saving} variant="outline" className="flex-1">
+              {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Sauvegarder
             </Button>
-            <Button onClick={() => save(true)} disabled={saving || !editing.channel_id} variant="default" className="flex-1">
+            <Button onClick={() => save(true)} disabled={saving || !editing.channel_id} className="flex-1">
               <Send size={16} /> Envoyer
             </Button>
           </div>
         </div>
 
-        {/* ===== APERÇU ===== */}
+        {/* ===== APERÇU CLIQUABLE ===== */}
         <div className="md:sticky md:top-4 md:self-start">
-          <h3 className="text-xs uppercase text-muted-foreground mb-2">Aperçu</h3>
-          <DiscordPreview ann={editing} />
+          <h3 className="text-xs uppercase text-muted-foreground mb-2 flex items-center gap-1.5">
+            <ImageIcon size={12} /> Aperçu Discord
+            <span className="ml-auto text-[10px] opacity-60">Cliquez sur un élément pour l'éditer</span>
+          </h3>
+          <DiscordPreview ann={editing} onFocus={focusSection} />
         </div>
       </div>
     </div>
@@ -447,63 +493,167 @@ const formatInterval = (m: number) => {
   return `${Math.round(m / 1440)} j`;
 };
 
-// ============ Embed editor ============
-const EmbedEditor = ({ embed, onChange, onRemove, index }: { embed: Embed; onChange: (p: Partial<Embed>) => void; onRemove: () => void; index: number }) => {
+// ============ Section header ============
+const SectionHeader = ({ icon, title, hint, right }: { icon: React.ReactNode; title: string; hint?: string; right?: React.ReactNode }) => (
+  <div className="flex items-center justify-between gap-2">
+    <h3 className="font-semibold text-sm flex items-center gap-2">
+      <span className="text-primary">{icon}</span> {title}
+      {hint && <span className="text-[10px] text-muted-foreground font-normal">{hint}</span>}
+    </h3>
+    {right}
+  </div>
+);
+
+// ============ Image picker (URL + upload) ============
+const ImagePicker = ({
+  value, onChange, placeholder, sessionToken, compact = false,
+}: { value: string; onChange: (v: string) => void; placeholder: string; sessionToken: string | null; compact?: boolean }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const handle = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast.error("Image trop lourde (max 8 Mo)"); return; }
+    setBusy(true);
+    try {
+      const url = await uploadDiscordImage(file, sessionToken);
+      onChange(url);
+      toast.success("Image envoyée");
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className={`flex gap-2 ${compact ? "items-center" : "items-start"}`}>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      <input ref={ref} type="file" accept="image/*" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
+      <Button type="button" size="icon" variant="outline" className="shrink-0" disabled={busy} onClick={() => ref.current?.click()}>
+        {busy ? <Loader2 className="animate-spin" size={14} /> : <Upload size={14} />}
+      </Button>
+      {value && (
+        <Button type="button" size="icon" variant="ghost" className="shrink-0 text-destructive" onClick={() => onChange("")}>
+          <X size={14} />
+        </Button>
+      )}
+    </div>
+  );
+};
+
+// ============ Embed editor (regrouped & modernized) ============
+type SubKey = "author" | "title" | "color" | "media" | "footer" | "fields";
+
+const EmbedEditor = ({
+  embed, onChange, onRemove, index, sessionToken,
+}: { embed: Embed; onChange: (p: Partial<Embed>) => void; onRemove: () => void; index: number; sessionToken: string | null }) => {
   const [open, setOpen] = useState(true);
+  const [sub, setSub] = useState<Record<SubKey, boolean>>({ author: false, title: true, color: false, media: false, footer: false, fields: false });
+  const toggle = (k: SubKey) => setSub((s) => ({ ...s, [k]: !s[k] }));
   const setField = (i: number, p: Partial<EmbedField>) => {
     const f = [...(embed.fields || [])]; f[i] = { ...f[i], ...p }; onChange({ fields: f });
   };
+
+  const SubBtn = ({ k, icon, label, active }: { k: SubKey; icon: React.ReactNode; label: string; active?: boolean }) => (
+    <button
+      type="button"
+      onClick={() => toggle(k)}
+      className={`text-[11px] px-2.5 py-1 rounded-full border inline-flex items-center gap-1 transition ${sub[k] || active ? "border-primary bg-primary/15 text-primary" : "border-border/40 text-muted-foreground hover:bg-muted"}`}
+    >{icon} {label}</button>
+  );
+
   return (
-    <div className="border-l-4 rounded-md p-3 bg-muted/30" style={{ borderColor: colorToHex(embed.color) }}>
-      <div className="flex items-center justify-between mb-2">
+    <div className="border-l-4 rounded-md bg-muted/30 overflow-hidden" style={{ borderColor: colorToHex(embed.color) }}>
+      <div className="flex items-center justify-between px-3 py-2 bg-background/40">
         <button className="flex items-center gap-1 text-sm font-medium" onClick={() => setOpen(!open)}>
           {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Embed {index + 1}
         </button>
         <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={onRemove}><X size={14} /></Button>
       </div>
       {open && (
-        <div className="space-y-2">
-          <Input value={embed.author?.name || ""} onChange={(e) => onChange({ author: { ...(embed.author || {}), name: e.target.value } })} placeholder="Auteur (nom)" />
-          <Input value={embed.author?.icon_url || ""} onChange={(e) => onChange({ author: { ...(embed.author || {}), icon_url: e.target.value } })} placeholder="Auteur (icône URL)" />
-          <Input value={embed.title || ""} maxLength={256} onChange={(e) => onChange({ title: e.target.value })} placeholder="Titre" />
-          <Input value={embed.url || ""} onChange={(e) => onChange({ url: e.target.value })} placeholder="URL du titre" />
-          <Textarea value={embed.description || ""} maxLength={4000} rows={4} onChange={(e) => onChange({ description: e.target.value })} placeholder="Description (markdown)" />
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-muted-foreground">Couleur</label>
-            <input type="color" value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="w-10 h-8 rounded cursor-pointer bg-transparent" />
+        <div className="p-3 space-y-3">
+          {/* Sub-section pills */}
+          <div className="flex flex-wrap gap-1.5">
+            <SubBtn k="author" icon={<UserIcon size={11} />} label="Auteur" active={!!embed.author?.name} />
+            <SubBtn k="title" icon={<TypeIcon size={11} />} label="Titre" active={!!embed.title} />
+            <SubBtn k="color" icon={<Palette size={11} />} label="Couleur" />
+            <SubBtn k="media" icon={<ImageIcon size={11} />} label="Images" active={!!(embed.image?.url || embed.thumbnail?.url)} />
+            <SubBtn k="fields" icon={<ListTree size={11} />} label={`Champs (${(embed.fields || []).length})`} active={(embed.fields || []).length > 0} />
+            <SubBtn k="footer" icon={<Hash size={11} />} label="Footer" active={!!embed.footer?.text} />
           </div>
-          <Input value={embed.thumbnail?.url || ""} onChange={(e) => onChange({ thumbnail: { url: e.target.value } })} placeholder="Miniature URL" />
-          <Input value={embed.image?.url || ""} onChange={(e) => onChange({ image: { url: e.target.value } })} placeholder="Grande image URL" />
-          <Input value={embed.footer?.text || ""} maxLength={2048} onChange={(e) => onChange({ footer: { ...(embed.footer || {}), text: e.target.value } })} placeholder="Pied (texte)" />
-          <Input value={embed.footer?.icon_url || ""} onChange={(e) => onChange({ footer: { ...(embed.footer || {}), icon_url: e.target.value } })} placeholder="Pied (icône URL)" />
 
-          <div className="pt-2 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium">Champs ({(embed.fields || []).length}/25)</span>
-              {(embed.fields || []).length < 25 && (
-                <Button size="sm" variant="outline" onClick={() => onChange({ fields: [...(embed.fields || []), { name: "Titre", value: "Valeur" }] })}><Plus size={12} /> Champ</Button>
-              )}
+          {sub.author && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <Input value={embed.author?.name || ""} onChange={(e) => onChange({ author: { ...(embed.author || {}), name: e.target.value } })} placeholder="Nom de l'auteur" />
+              <ImagePicker value={embed.author?.icon_url || ""} onChange={(v) => onChange({ author: { ...(embed.author || {}), icon_url: v } })} placeholder="Icône (URL ou upload)" sessionToken={sessionToken} />
+              <Input value={embed.author?.url || ""} onChange={(e) => onChange({ author: { ...(embed.author || {}), url: e.target.value } })} placeholder="Lien de l'auteur" />
             </div>
-            {(embed.fields || []).map((f, i) => (
-              <div key={i} className="border border-border/40 rounded p-2 space-y-1">
-                <div className="flex gap-1">
-                  <Input value={f.name} maxLength={256} onChange={(e) => setField(i, { name: e.target.value })} placeholder="Nom" />
-                  <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => onChange({ fields: (embed.fields || []).filter((_, j) => j !== i) })}><X size={14} /></Button>
-                </div>
-                <Textarea value={f.value} maxLength={1024} rows={2} onChange={(e) => setField(i, { value: e.target.value })} placeholder="Valeur" />
-                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!f.inline} onChange={(e) => setField(i, { inline: e.target.checked })} /> En ligne</label>
+          )}
+
+          {sub.title && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <Input value={embed.title || ""} maxLength={256} onChange={(e) => onChange({ title: e.target.value })} placeholder="Titre" />
+              <Input value={embed.url || ""} onChange={(e) => onChange({ url: e.target.value })} placeholder="Lien du titre (optionnel)" />
+              <Textarea value={embed.description || ""} maxLength={4000} rows={4} onChange={(e) => onChange({ description: e.target.value })} placeholder="Description (markdown)" />
+            </div>
+          )}
+
+          {sub.color && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <div className="flex items-center gap-2">
+                <input type="color" value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="w-10 h-9 rounded cursor-pointer bg-transparent border border-border/40" />
+                <Input value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="font-mono" />
               </div>
-            ))}
-          </div>
+              <div className="flex flex-wrap gap-1.5">
+                {colorPresets.map((c) => (
+                  <button key={c} type="button" onClick={() => onChange({ color: c })} className="w-7 h-7 rounded-md border border-border/40 hover:scale-110 transition" style={{ background: colorToHex(c) }} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {sub.media && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <label className="text-[11px] text-muted-foreground">Grande image</label>
+              <ImagePicker value={embed.image?.url || ""} onChange={(v) => onChange({ image: { url: v } })} placeholder="https://… ou upload" sessionToken={sessionToken} />
+              <label className="text-[11px] text-muted-foreground">Miniature (coin haut-droit)</label>
+              <ImagePicker value={embed.thumbnail?.url || ""} onChange={(v) => onChange({ thumbnail: { url: v } })} placeholder="https://… ou upload" sessionToken={sessionToken} />
+            </div>
+          )}
+
+          {sub.fields && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium">Champs ({(embed.fields || []).length}/25)</span>
+                {(embed.fields || []).length < 25 && (
+                  <Button size="sm" variant="outline" onClick={() => onChange({ fields: [...(embed.fields || []), { name: "Titre", value: "Valeur" }] })}><Plus size={12} /> Champ</Button>
+                )}
+              </div>
+              {(embed.fields || []).map((f, i) => (
+                <div key={i} className="border border-border/40 rounded p-2 space-y-1 bg-background/40">
+                  <div className="flex gap-1">
+                    <Input value={f.name} maxLength={256} onChange={(e) => setField(i, { name: e.target.value })} placeholder="Nom" />
+                    <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => onChange({ fields: (embed.fields || []).filter((_, j) => j !== i) })}><X size={14} /></Button>
+                  </div>
+                  <Textarea value={f.value} maxLength={1024} rows={2} onChange={(e) => setField(i, { value: e.target.value })} placeholder="Valeur" />
+                  <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!f.inline} onChange={(e) => setField(i, { inline: e.target.checked })} /> En ligne</label>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {sub.footer && (
+            <div className="space-y-2 p-2 rounded-md bg-background/30">
+              <Input value={embed.footer?.text || ""} maxLength={2048} onChange={(e) => onChange({ footer: { ...(embed.footer || {}), text: e.target.value } })} placeholder="Texte du footer" />
+              <ImagePicker value={embed.footer?.icon_url || ""} onChange={(v) => onChange({ footer: { ...(embed.footer || {}), icon_url: v } })} placeholder="Icône footer (URL ou upload)" sessionToken={sessionToken} />
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 };
 
-// ============ Preview ============
-const DiscordPreview = ({ ann }: { ann: Announcement }) => {
+// ============ Preview (clickable) ============
+const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: string) => void }) => {
   const buttons: ButtonComp[] = ann.components[0]?.components || [];
+  const clickable = "cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60 rounded transition";
   return (
     <div className="bg-[#313338] text-white rounded-lg p-4 font-sans text-[15px] leading-snug">
       <div className="flex gap-3">
@@ -514,16 +664,23 @@ const DiscordPreview = ({ ann }: { ann: Announcement }) => {
             <span className="text-[10px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded">APP</span>
             <span className="text-xs text-[#949ba4]">aujourd'hui</span>
           </div>
-          {ann.content && <div className="whitespace-pre-wrap break-words mt-0.5">{ann.content}</div>}
+          <div onClick={() => onFocus("content")} className={`mt-0.5 min-h-[1.2em] ${clickable} ${!ann.content ? "text-[#5d6269] italic text-sm" : ""}`}>
+            {ann.content || "Cliquer pour ajouter un texte hors embed…"}
+          </div>
+          {ann.embeds.length === 0 && (
+            <div onClick={() => onFocus("embeds")} className={`mt-2 border border-dashed border-[#4e5058] rounded p-3 text-sm text-[#949ba4] ${clickable}`}>
+              + Ajouter un embed
+            </div>
+          )}
           {ann.embeds.map((em, i) => (
             <div key={i} className="mt-2 rounded bg-[#2b2d31] border-l-4 max-w-[440px]" style={{ borderColor: colorToHex(em.color) }}>
-              <div className="p-3 space-y-2">
-                {em.author?.name && (
+              <div onClick={() => onFocus("embeds")} className={`p-3 space-y-2 ${clickable}`}>
+                {(em.author?.name || em.author?.icon_url) ? (
                   <div className="flex items-center gap-2 text-sm">
-                    {em.author.icon_url && <img src={em.author.icon_url} alt="" className="w-6 h-6 rounded-full" />}
-                    <span className="font-medium">{em.author.name}</span>
+                    {em.author?.icon_url && <img src={em.author.icon_url} alt="" className="w-6 h-6 rounded-full" />}
+                    {em.author?.name && <span className="font-medium">{em.author.name}</span>}
                   </div>
-                )}
+                ) : null}
                 {em.title && (em.url ? <a href={em.url} className="block font-semibold text-[#00a8fc]">{em.title}</a> : <div className="font-semibold">{em.title}</div>)}
                 {em.description && <div className="text-sm text-[#dbdee1] whitespace-pre-wrap break-words">{em.description}</div>}
                 {em.fields && em.fields.length > 0 && (
@@ -551,15 +708,19 @@ const DiscordPreview = ({ ann }: { ann: Announcement }) => {
               </div>
             </div>
           ))}
-          {buttons.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {buttons.map((b, i) => (
-                <a key={i} href={b.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 bg-[#4e5058] hover:bg-[#6d6f78] text-white text-sm font-medium px-3 py-1.5 rounded">
-                  {b.label} <Link2 size={12} />
-                </a>
-              ))}
-            </div>
-          )}
+          <div onClick={() => onFocus("buttons")} className={clickable}>
+            {buttons.length > 0 ? (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {buttons.map((b, i) => (
+                  <span key={i} className="inline-flex items-center gap-1 bg-[#4e5058] hover:bg-[#6d6f78] text-white text-sm font-medium px-3 py-1.5 rounded">
+                    {b.label} <Link2 size={12} />
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-2 text-xs text-[#5d6269] italic">+ Ajouter un bouton lien</div>
+            )}
+          </div>
         </div>
       </div>
     </div>
