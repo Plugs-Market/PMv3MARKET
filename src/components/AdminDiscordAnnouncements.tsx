@@ -844,16 +844,24 @@ const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: stri
             </div>
           ))}
           <div onClick={() => onFocus("buttons")} className={clickable}>
-            {buttons.length > 0 ? (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {buttons.map((b, i) => (
-                  <span key={i} className="inline-flex items-center gap-1 bg-[#4e5058] hover:bg-[#6d6f78] text-white text-sm font-medium px-3 py-1.5 rounded">
-                    {b.label} <Link2 size={12} />
-                  </span>
+            {rows.length > 0 ? (
+              <div className="space-y-1.5 mt-2">
+                {rows.map((row, ri) => (
+                  <div key={ri} className="flex flex-wrap gap-2">
+                    {row.components.map((b, i) => {
+                      const sm = BUTTON_STYLES.find((s) => s.value === b.style) || BUTTON_STYLES[1];
+                      return (
+                        <span key={i} className={`inline-flex items-center gap-1 text-sm font-medium px-3 py-1.5 rounded ${sm.className}`}>
+                          {b.label}
+                          {b.style === 5 && <ExternalLink size={12} />}
+                        </span>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
             ) : (
-              <div className="mt-2 text-xs text-[#5d6269] italic">+ Ajouter un bouton lien</div>
+              <div className="mt-2 text-xs text-[#5d6269] italic">+ Ajouter un bouton</div>
             )}
           </div>
         </div>
