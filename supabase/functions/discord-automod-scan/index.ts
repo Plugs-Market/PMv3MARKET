@@ -156,7 +156,7 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 86400)} j`;
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" | "invite" = "word") {
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" | "invite" | "spam" | "mention" = "word") {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
   if (!alertChannelId) return false;
 
@@ -166,7 +166,7 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   const displayedContent = filter.censor
     ? (kind === "word" ? censorContent(rawContent, matched) : censorUrl(rawContent, matched))
     : rawContent;
-  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : (kind as any) === "spam" ? "Spam détecté" : "Mot détecté";
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : kind === "spam" ? "Spam détecté" : kind === "mention" ? "Mention interdite" : "Mot détecté";
   const payload = {
     content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
@@ -262,14 +262,15 @@ async function processPendingUnbans(token: string, supabase: any) {
 }
 
 async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>, spamSanctioned: Set<string>) {
-  const [wordsRes, linksRes, invitesRes, spamRes] = await Promise.all([
+  const [wordsRes, linksRes, invitesRes, spamRes, mentionsRes] = await Promise.all([
     supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_invite_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_spam_filters").select("*").eq("enabled", true),
+    supabase.from("discord_automod_mention_filters").select("*").eq("enabled", true),
   ]);
 
-  type Job = { kind: "word" | "link" | "invite"; filter: any; match: (content: string) => Promise<string | null> | string | null };
+  type Job = { kind: "word" | "link" | "invite" | "mention"; filter: any; match: (content: string, message: any) => Promise<string | null> | string | null };
   const jobs: Job[] = [];
   for (const f of (wordsRes.data || [])) {
     const words = Array.isArray(f.words) ? f.words.filter(Boolean) : [];
@@ -282,6 +283,25 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
   }
   for (const f of (invitesRes.data || [])) {
     jobs.push({ kind: "invite", filter: f, match: (c) => findDisallowedInvite(c, f, token, inviteResolveCache) });
+  }
+  for (const f of (mentionsRes.data || [])) {
+    const blockedRoles = new Set<string>((f.blocked_role_ids || []).map(String));
+    const blockEveryone = f.block_everyone !== false;
+    const blockHere = f.block_here !== false;
+    jobs.push({
+      kind: "mention",
+      filter: f,
+      match: (content, message) => {
+        const c = String(content || "");
+        if (blockEveryone && (message?.mention_everyone === true || /@everyone\b/.test(c))) return "@everyone";
+        if (blockHere && /@here\b/.test(c)) return "@here";
+        if (blockedRoles.size > 0) {
+          const mentionedRoles: string[] = Array.isArray(message?.mention_roles) ? message.mention_roles.map(String) : [];
+          for (const rid of mentionedRoles) if (blockedRoles.has(rid)) return `<@&${rid}>`;
+        }
+        return null;
+      },
+    });
   }
 
   const spamByGuild = new Map<string, any>();
@@ -361,7 +381,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           const ignoredRoles = new Set((job.filter.ignored_role_ids || []).map(String));
           if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
-          const matched = await job.match(String(message.content || ""));
+          const matched = await job.match(String(message.content || ""), message);
           if (!matched) continue;
           seenMessageIds.add(seenKey);
 
