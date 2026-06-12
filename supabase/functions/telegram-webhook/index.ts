@@ -1452,8 +1452,8 @@ Deno.serve(async (req) => {
         const captchaMarkup = JSON.stringify({
           inline_keyboard: [
             [
-              { text: "📜 Conditions d'utilisation", url: "https://v2.plugs-market.fr/terms" },
-              { text: "🔒 Confidentialité", url: "https://v2.plugs-market.fr/privacy" },
+              { text: "📜 Conditions d'utilisation", url: `${SITE_BASE_URL}/terms` },
+              { text: "🔒 Confidentialité", url: `${SITE_BASE_URL}/privacy` },
             ],
           ],
         });
