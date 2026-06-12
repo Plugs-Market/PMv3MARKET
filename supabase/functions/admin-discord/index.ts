@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
     if (action === "get_config") {
       const { data: cfg } = await supabase
         .from("discord_config")
-        .select("application_id, bot_username, bot_name, bot_avatar, is_connected, bot_token_encrypted")
+        .select("application_id, bot_username, bot_name, bot_avatar, is_connected, bot_token_encrypted, public_key")
         .eq("id", 1)
         .maybeSingle();
       const config = cfg ? {
@@ -106,11 +106,63 @@ Deno.serve(async (req) => {
         bot_avatar: cfg.bot_avatar,
         is_connected: cfg.is_connected,
         bot_token_masked: cfg.bot_token_encrypted ? "••••••••••••••••••••" : "",
+        public_key: cfg.public_key || "",
       } : null;
       return new Response(JSON.stringify({ config }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    if (action === "save_public_key") {
+      const pk = String(body.public_key || "").trim();
+      if (!/^[0-9a-f]{64}$/i.test(pk)) {
+        return new Response(JSON.stringify({ error: "Clé publique invalide (64 caractères hexadécimaux attendus)" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      await supabase.from("discord_config").upsert({ id: 1, public_key: pk.toLowerCase(), updated_at: new Date().toISOString() });
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "save_button_actions") {
+      const actionsList = Array.isArray(body.actions) ? body.actions : [];
+      const announcementId = body.announcement_id || null;
+      const guildId = body.guild_id || null;
+      // Remove existing actions for this announcement, then insert new ones
+      if (announcementId) {
+        await supabase.from("discord_button_actions").delete().eq("announcement_id", announcementId);
+      }
+      const rows = actionsList
+        .filter((a: any) => a && a.custom_id && a.action_type)
+        .map((a: any) => ({
+          custom_id: String(a.custom_id),
+          announcement_id: announcementId,
+          guild_id: guildId,
+          action_type: a.action_type,
+          payload: a.payload || {},
+        }));
+      if (rows.length > 0) {
+        await supabase.from("discord_button_actions").upsert(rows, { onConflict: "custom_id" });
+      }
+      return new Response(JSON.stringify({ success: true, saved: rows.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "get_button_actions") {
+      const announcementId = body.announcement_id || null;
+      if (!announcementId) return new Response(JSON.stringify({ actions: [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data } = await supabase
+        .from("discord_button_actions")
+        .select("custom_id, action_type, payload")
+        .eq("announcement_id", announcementId);
+      return new Response(JSON.stringify({ actions: data || [] }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
 
     if (action === "save_token") {
       const token = String(bot_token || "").trim();
