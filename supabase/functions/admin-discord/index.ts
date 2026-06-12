@@ -838,7 +838,10 @@ Deno.serve(async (req) => {
       const enabled = !!cfgIn.enabled;
       const censor = !!cfgIn.censor;
       const silent = !!cfgIn.silent;
-      const blockBeforeSend = cfgIn.block_before_send !== false;
+      // Le filtre de mots repose sur Discord AutoMod natif : sans action BLOCK_MESSAGE,
+      // Discord laisse le message passer si seules les alertes/timeouts sont configurés.
+      // Pour ce module, le blocage avant envoi est donc obligatoire dès qu'il est actif.
+      const blockBeforeSend = enabled && words.length > 0 ? true : cfgIn.block_before_send !== false;
       const alertChannelId = cfgIn.alert_channel_id ? String(cfgIn.alert_channel_id) : null;
       const timeoutSeconds = Math.max(0, Math.min(2419200, Number(cfgIn.timeout_seconds) || 0));
       const customMsg = cfgIn.custom_block_message ? String(cfgIn.custom_block_message).slice(0, 150) : null;
@@ -867,12 +870,10 @@ Deno.serve(async (req) => {
           }
         } else {
           const actions: any[] = [];
-          if (blockBeforeSend) {
-            actions.push({
-              type: 1, // BLOCK_MESSAGE
-              metadata: customMsg ? { custom_message: customMsg } : {},
-            });
-          }
+          actions.push({
+            type: 1, // BLOCK_MESSAGE
+            metadata: customMsg ? { custom_message: customMsg } : {},
+          });
           if (alertChannelId && !silent) {
             actions.push({
               type: 2, // SEND_ALERT_MESSAGE
