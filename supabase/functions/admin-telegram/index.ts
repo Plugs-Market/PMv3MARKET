@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
     // Uses the request Origin header — sent by browsers calling this edge function.
     try {
       const origin = req.headers.get("origin") || "";
-      if (origin && /^https?:\/\//i.test(origin) && !/\.lovable(?:project)?\.com$/i.test(new URL(origin).host)) {
+      if (origin && /^https?:\/\//i.test(origin) && !/(?:^|\.)(?:lovable\.app|lovableproject\.com|lovable\.dev)$/i.test(new URL(origin).host)) {
         const u = new URL(origin);
         const clean = `${u.protocol}//${u.host}`;
         const { data: cur } = await supabase.from("telegram_config").select("site_base_url").eq("id", 1).maybeSingle();
