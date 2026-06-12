@@ -93,6 +93,8 @@ Deno.serve(async (req) => {
       });
     }
 
+
+
     if (action === "get_config") {
       const { data: cfg } = await supabase
         .from("discord_config")
@@ -955,6 +957,12 @@ Deno.serve(async (req) => {
       if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       return new Response(JSON.stringify({ config: data, sync_error: syncError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
+
+
+
+
+
 
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
