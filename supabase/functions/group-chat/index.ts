@@ -749,9 +749,14 @@ Deno.serve(async (req) => {
       const tgChatIds = Array.from(new Set(decrypted.map((m) => m.telegram_chat_id).filter((v): v is number => v != null)));
 
       const appAvatars = new Map<string, string | null>();
+      const appAdmins = new Map<string, boolean>();
       if (appUserIds.length > 0) {
-        const { data: appUsers } = await supabase.from("app_users").select("id, avatar_url").in("id", appUserIds);
-        (appUsers || []).forEach((u: any) => appAvatars.set(u.id, u.avatar_url || null));
+        const { data: appUsers } = await supabase.from("app_users").select("id, avatar_url, grade, grades").in("id", appUserIds);
+        (appUsers || []).forEach((u: any) => {
+          appAvatars.set(u.id, u.avatar_url || null);
+          const isAdmin = u.grade === "Admin" || (Array.isArray(u.grades) && u.grades.includes("Admin"));
+          appAdmins.set(u.id, !!isAdmin);
+        });
       }
 
       const tgAvatars = await loadTgAvatars(supabase, tgChatIds);
@@ -760,8 +765,9 @@ Deno.serve(async (req) => {
         let avatar_url: string | null = null;
         if (m.app_user_id) avatar_url = appAvatars.get(m.app_user_id) || null;
         else if (m.telegram_chat_id != null) avatar_url = tgAvatars.get(Number(m.telegram_chat_id)) || null;
+        const is_admin = m.app_user_id ? !!appAdmins.get(m.app_user_id) : false;
         const { app_user_id, telegram_chat_id, ...rest } = m as any;
-        return { ...rest, avatar_url };
+        return { ...rest, avatar_url, is_admin };
       });
 
       // ----- Reactions -----
