@@ -466,6 +466,9 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
                     <ExternalLink size={14} /> Tester
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => openEdit(l)}>
+                    <Pencil size={14} /> Modifier
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => openPublish(l)}>
                     <Send size={14} /> Publier
                   </Button>
