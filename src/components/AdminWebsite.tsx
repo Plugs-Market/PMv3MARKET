@@ -747,6 +747,113 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
               </div>
             )}
           </div>
+
+          {/* Identité de l'app */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Globe size={16} className="text-primary" />
+              Identité de l'application
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Ces champs s'affichent sur Android (Chrome, Samsung Internet, Firefox), iOS (Safari) et Windows lors de l'installation.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-name">Nom complet</Label>
+              <Input id="pwa-name" maxLength={60} value={pwaName} onChange={(e) => setPwaName(e.target.value)} placeholder={siteTitle || "Mon Application"} />
+              <p className="text-[10px] text-muted-foreground">Affiché dans la boîte d'installation. Si vide, le titre du site est utilisé.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-short">Nom court (12 caractères max)</Label>
+              <Input id="pwa-short" maxLength={12} value={pwaShortName} onChange={(e) => setPwaShortName(e.target.value)} placeholder="MonApp" />
+              <p className="text-[10px] text-muted-foreground">Affiché sous l'icône sur l'écran d'accueil iOS/Android.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-desc">Description</Label>
+              <Input id="pwa-desc" maxLength={300} value={pwaDescription} onChange={(e) => setPwaDescription(e.target.value)} placeholder="Description courte de l'application" />
+            </div>
+          </div>
+
+          {/* Couleurs */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Palette size={16} className="text-primary" />
+              Couleurs système
+            </h3>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-theme-color">Couleur de thème (barre d'état)</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={pwaThemeColor} onChange={(e) => setPwaThemeColor(e.target.value)} className="h-10 w-14 rounded-md border border-border bg-transparent cursor-pointer" />
+                <Input id="pwa-theme-color" value={pwaThemeColor} onChange={(e) => setPwaThemeColor(e.target.value)} placeholder="#09090b" className="font-mono text-sm" />
+              </div>
+              <p className="text-[10px] text-muted-foreground">Couleur de la barre d'état (Chrome Android, Edge, Safari iOS 15+).</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-bg-color">Couleur de fond (splash screen)</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={pwaBackgroundColor} onChange={(e) => setPwaBackgroundColor(e.target.value)} className="h-10 w-14 rounded-md border border-border bg-transparent cursor-pointer" />
+                <Input id="pwa-bg-color" value={pwaBackgroundColor} onChange={(e) => setPwaBackgroundColor(e.target.value)} placeholder="#09090b" className="font-mono text-sm" />
+              </div>
+              <p className="text-[10px] text-muted-foreground">Affichée pendant le chargement de l'app installée.</p>
+            </div>
+          </div>
+
+          {/* Affichage & comportement */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Smartphone size={16} className="text-primary" />
+              Affichage & comportement
+            </h3>
+            <div className="space-y-2">
+              <Label>Mode d'affichage</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  { v: "standalone", l: "Standalone", d: "App native (recommandé)" },
+                  { v: "fullscreen", l: "Plein écran", d: "Cache la barre d'état" },
+                  { v: "minimal-ui", l: "Minimal", d: "Garde quelques contrôles" },
+                  { v: "browser", l: "Navigateur", d: "Comme un onglet" },
+                ] as const).map(opt => (
+                  <button key={opt.v} type="button" onClick={() => setPwaDisplay(opt.v)}
+                    className={`px-3 py-2 rounded-lg border text-left transition-colors ${pwaDisplay === opt.v ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
+                    <div className="text-sm font-medium text-foreground">{opt.l}</div>
+                    <div className="text-[10px] text-muted-foreground">{opt.d}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Orientation</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {([
+                  { v: "portrait", l: "Portrait" },
+                  { v: "landscape", l: "Paysage" },
+                  { v: "any", l: "Libre" },
+                  { v: "natural", l: "Naturelle" },
+                ] as const).map(opt => (
+                  <button key={opt.v} type="button" onClick={() => setPwaOrientation(opt.v)}
+                    className={`px-2 py-2 rounded-lg border text-xs font-medium transition-colors ${pwaOrientation === opt.v ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}>
+                    {opt.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="pwa-cats">Catégories (séparées par des virgules)</Label>
+              <Input id="pwa-cats" value={pwaCategoriesText} onChange={(e) => setPwaCategoriesText(e.target.value)} placeholder="shopping, business, social" />
+              <p className="text-[10px] text-muted-foreground">Aide à classer l'app dans les stores tiers compatibles.</p>
+            </div>
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <input type="checkbox" checked={pwaIconMaskable} onChange={(e) => setPwaIconMaskable(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-primary" />
+              <span className="text-sm text-foreground">Icône adaptative (maskable)</span>
+            </label>
+            <p className="text-[10px] text-muted-foreground -mt-2">
+              Permet à Android d'appliquer une forme automatique (cercle, carré arrondi…). Désactivez si votre icône a déjà sa propre forme.
+            </p>
+          </div>
+
+          <Button className="w-full gap-2" onClick={handleSavePwa} disabled={savingPwa}>
+            <Save size={16} /> {savingPwa ? "Enregistrement..." : "Enregistrer la configuration PWA"}
+          </Button>
         </div>
       ) : activeSection === "theme" ? (
         <AdminTheme />
