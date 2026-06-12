@@ -34,6 +34,7 @@ interface ChatMessage {
   uploading?: boolean;
   uploadProgress?: number;
   reactions?: MessageReaction[];
+  is_admin?: boolean;
 }
 
 interface PreparedUpload {
@@ -192,6 +193,31 @@ const displayUsername = (raw: string | null | undefined): string => {
   if (/^tg\d+$/i.test(cleaned)) return "Utilisateur Telegram";
   return cleaned;
 };
+
+// Couleur déterministe par pseudo (style Telegram) — palette accessible sur fond sombre
+const NAME_COLOR_PALETTE = [
+  "hsl(200 85% 65%)", // cyan
+  "hsl(160 70% 55%)", // green
+  "hsl(45 90% 60%)",  // amber
+  "hsl(280 75% 70%)", // violet
+  "hsl(20 85% 65%)",  // orange
+  "hsl(330 75% 68%)", // pink
+  "hsl(180 70% 55%)", // teal
+  "hsl(95 60% 60%)",  // lime
+  "hsl(220 85% 70%)", // blue
+  "hsl(50 90% 60%)",  // yellow
+];
+const colorForName = (raw: string | null | undefined): string => {
+  const name = (raw || "").replace(/^@/, "").trim().toLowerCase();
+  if (!name) return NAME_COLOR_PALETTE[0];
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return NAME_COLOR_PALETTE[Math.abs(h) % NAME_COLOR_PALETTE.length];
+};
+const ADMIN_NAME_COLOR = "hsl(0 85% 62%)";
 
 // Hard cap on parsed text length to avoid catastrophic backtracking / DoS.
 const MAX_RENDER_LEN = 8000;
@@ -531,6 +557,23 @@ const GroupChatPage = () => {
     if (visibleMessageCount >= messages.length) return messages;
     return messages.slice(-visibleMessageCount);
   }, [messages, visibleMessageCount]);
+
+  // Set des pseudos identifiés comme Admin (depuis is_admin renvoyé par le backend)
+  const adminNamesSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const m of messages) {
+      if (m.is_admin) {
+        const key = (m.username || "").replace(/^@/, "").trim().toLowerCase();
+        if (key) s.add(key);
+      }
+    }
+    return s;
+  }, [messages]);
+
+  const isAdminName = useCallback((raw: string | null | undefined) => {
+    const key = (raw || "").replace(/^@/, "").trim().toLowerCase();
+    return !!key && adminNamesSet.has(key);
+  }, [adminNamesSet]);
 
   const renderedMessages = useMemo(() => {
     return visibleMessages.map((msg) => {
@@ -1736,9 +1779,18 @@ const GroupChatPage = () => {
                             {isReplyToMe ? "Réponse à toi" : "Tu es mentionné"}
                           </p>
                         )}
-                        {showUsername && (
-                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
-                        )}
+                        {showUsername && (() => {
+                          const admin = !!msg.is_admin || isAdminName(msg.username);
+                          const nameColor = admin ? ADMIN_NAME_COLOR : colorForName(msg.username);
+                          return (
+                            <p
+                              className={`text-[11px] font-semibold mb-0.5 truncate ${isMedia ? "px-1" : ""} ${admin ? "font-bold" : ""}`}
+                              style={{ color: nameColor, textShadow: admin ? "0 0 6px hsl(0 85% 50% / 0.35)" : undefined }}
+                            >
+                              {shownName}{admin ? " 🛡️" : ""}
+                            </p>
+                          );
+                        })()}
                         {msg.reply_to_id && !isMedia && (() => {
                           const replyContent = msg.reply_to_content || "";
                           const replyIsImage = /^https?:\/\/.+\.(jpe?g|png|webp|gif)(\?|$)/i.test(replyContent);
@@ -1764,7 +1816,20 @@ const GroupChatPage = () => {
                                   className="h-8 w-8 rounded object-cover shrink-0 border border-border/40" />
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className={`min-w-0 text-[10.5px] font-semibold truncate ${authorColor}`}>{displayUsername(msg.reply_to_username)}</p>
+                                {(() => {
+                                  const replyAdmin = isAdminName(msg.reply_to_username);
+                                  const replyNameColor = isMe
+                                    ? undefined
+                                    : (replyAdmin ? ADMIN_NAME_COLOR : colorForName(msg.reply_to_username));
+                                  return (
+                                    <p
+                                      className={`min-w-0 text-[10.5px] font-semibold truncate ${isMe ? authorColor : ""} ${replyAdmin ? "font-bold" : ""}`}
+                                      style={replyNameColor ? { color: replyNameColor } : undefined}
+                                    >
+                                      {displayUsername(msg.reply_to_username)}{replyAdmin ? " 🛡️" : ""}
+                                    </p>
+                                  );
+                                })()}
                                 <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${previewColor}`}>
                                   {replyIsImage ? "📷 Photo" : replyIsLink ? "📎 Fichier" : replyContent}
                                 </p>
