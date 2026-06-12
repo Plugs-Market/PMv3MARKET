@@ -1229,15 +1229,16 @@ const GroupChatPage = () => {
     const tempGroupId = imageFiles.length > 1 ? `temp-grp-${Date.now()}` : null;
     const baseTs = Date.now();
     const filesToUpload = imageFiles.slice();
+    const hasVideo = filesToUpload.some((f) => f.kind === "video");
     const optimistic: ChatMessage[] = filesToUpload.map((item, idx) => ({
       id: `temp-img-${baseTs}-${idx}`,
       user_id: myClientId || "",
       username: myDisplayName,
       content: item.preview,
-      message_type: "image",
+      message_type: item.kind === "video" ? "video" : "image",
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
-      media_group_id: tempGroupId,
+      media_group_id: hasVideo ? null : tempGroupId,
       uploading: true,
       uploadProgress: 0,
     }));
