@@ -1188,6 +1188,10 @@ const GroupChatPage = () => {
       if (imageFiles.length > 0) { alert("Envoyez la vidéo seule (sans autres fichiers)."); return; }
       if (videoFile.size > 50 * 1024 * 1024) { alert(`Vidéo trop volumineuse (max 50 Mo) : ${videoFile.name}`); return; }
       setImageFiles([{ file: videoFile, preview: URL.createObjectURL(videoFile), kind: "video" }]);
+      // Précharge la signed URL en arrière-plan pour gagner un aller-retour au moment de l'envoi.
+      const token = localStorage.getItem("plugs_market_token");
+      const auth = token ? { session_token: token } : (tgInitData ? { tg_init_data: tgInitData } : {});
+      void prewarmUpload(videoFile, auth).catch(() => { /* sera retenté à l'envoi */ });
       return;
     }
 
@@ -1203,6 +1207,10 @@ const GroupChatPage = () => {
     const compressed = await Promise.all(accepted.map((f) => compressImage(f)));
     const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file), kind: "image" as const }));
     setImageFiles((prev) => [...prev, ...toAdd]);
+    // Précharge les signed URLs immédiatement pour que "Envoyer" soit instantané.
+    const token = localStorage.getItem("plugs_market_token");
+    const auth = token ? { session_token: token } : (tgInitData ? { tg_init_data: tgInitData } : {});
+    for (const item of toAdd) void prewarmUpload(item.file, auth).catch(() => {});
     if (files.length > remaining) alert(`Seules ${remaining} fichier(s) ont été ajoutés (maximum 9).`);
   };
 
