@@ -45,7 +45,7 @@ export function extractVideoPoster(url: string): Promise<string | null> {
 
       let done = false;
       let attempt = 0;
-      const seekPoints = [0.12, 0.45, 0.9, 1.6, 2.4];
+      const seekPoints = [10, 5, 3, 2, 1, 0.5, 0.15];
       const finish = (result: string | null) => {
         if (done) return;
         done = true;
@@ -74,8 +74,8 @@ export function extractVideoPoster(url: string): Promise<string | null> {
 
       const seekNext = () => {
         try {
-          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3;
-          video.currentTime = Math.min(seekPoints[attempt] ?? 0.12, Math.max(0.05, duration - 0.05));
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
+          video.currentTime = Math.min(seekPoints[attempt] ?? 10, Math.max(0.05, duration - 0.15));
         } catch { capture(); }
       };
 
@@ -110,6 +110,7 @@ export function extractVideoPoster(url: string): Promise<string | null> {
       video.addEventListener("seeked", capture);
       video.addEventListener("loadeddata", () => { if (video.currentTime > 0) capture(); });
       video.addEventListener("error", () => finish(null));
+      try { video.load(); } catch { /* ignore */ }
 
       // Hard timeout so we never hang forever on slow networks.
       setTimeout(() => finish(null), 8000);
