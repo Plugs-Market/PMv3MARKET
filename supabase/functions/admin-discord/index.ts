@@ -748,8 +748,52 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ path, token: (data as any).token, publicUrl: pub.publicUrl, contentType }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    return new Response(JSON.stringify({ error: "Action inconnue" }), {
+    // ============ DÉPARTS & ARRIVÉES ============
+    if (action === "member_events_get") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data } = await supabase.from("discord_member_events_config").select("*").eq("guild_id", gid).maybeSingle();
+      const { data: runs } = await supabase.from("discord_member_event_runs").select("*").eq("guild_id", gid).order("sent_at", { ascending: false }).limit(30);
+      return new Response(JSON.stringify({ config: data, runs: runs || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
+    if (action === "member_events_save") {
+      const c = body.config || {};
+      const gid = String(c.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const payload: any = {
+        guild_id: gid,
+        guild_name: c.guild_name || null,
+        enabled: !!c.enabled,
+        join_enabled: !!c.join_enabled,
+        join_channel_id: c.join_channel_id || null,
+        join_content: String(c.join_content || "").slice(0, 2000),
+        join_embeds: Array.isArray(c.join_embeds) ? c.join_embeds.slice(0, 10) : [],
+        join_components: Array.isArray(c.join_components) ? c.join_components.slice(0, 5) : [],
+        leave_enabled: !!c.leave_enabled,
+        leave_channel_id: c.leave_channel_id || null,
+        leave_content: String(c.leave_content || "").slice(0, 2000),
+        leave_embeds: Array.isArray(c.leave_embeds) ? c.leave_embeds.slice(0, 10) : [],
+        leave_components: Array.isArray(c.leave_components) ? c.leave_components.slice(0, 5) : [],
+      };
+      const { data, error } = await supabase
+        .from("discord_member_events_config")
+        .upsert(payload, { onConflict: "guild_id" })
+        .select()
+        .maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "member_events_reset_snapshot") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      await supabase.from("discord_member_snapshot").delete().eq("guild_id", gid);
+      await supabase.from("discord_member_events_config").update({ primed: false }).eq("guild_id", gid);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
