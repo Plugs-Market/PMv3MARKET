@@ -1762,7 +1762,7 @@ const GroupChatPage = () => {
                     </div>
                   );
 
-                  const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
+                  const isMedia = msg.message_type === "sticker" || msg.message_type === "gif" || msg.message_type === "video";
 
                   return (
                     <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 rounded-2xl [contain:layout_paint_style] ${isMe ? "justify-end" : "justify-start"}`}>
