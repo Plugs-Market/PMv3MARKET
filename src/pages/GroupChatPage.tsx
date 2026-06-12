@@ -2069,7 +2069,7 @@ const GroupChatPage = () => {
                 className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                 onClick={() => {
                   setContextMenu(null);
-                  const preview = msg.message_type === "image" ? "📷 Image" : msg.message_type === "voice" ? "🎤 Vocal" : msg.message_type === "sticker" ? "🌟 Sticker" : msg.message_type === "gif" ? "🎞️ GIF" : msg.content.substring(0, 100);
+                  const preview = msg.message_type === "image" ? "📷 Image" : msg.message_type === "video" ? "🎥 Vidéo" : msg.message_type === "voice" ? "🎤 Vocal" : msg.message_type === "sticker" ? "🌟 Sticker" : msg.message_type === "gif" ? "🎞️ GIF" : msg.content.substring(0, 100);
                   setReplyTo({ id: msg.id, username: msg.username, content: preview });
                 }}
               >
