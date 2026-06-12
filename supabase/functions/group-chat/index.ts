@@ -683,25 +683,33 @@ Deno.serve(async (req) => {
         ? { user_id: author.user.id, source: "app" }
         : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
 
-      // Validation stricte: chaque path doit appartenir au dossier de l'auteur (anti-spoof)
+      const isAuthorAdmin = author.kind === "app" && isAdminUser(author.user);
+      let containsVideo = false;
       for (const p of paths) {
         if (!isString(p) || !p.startsWith(`${folderId}/`) || p.includes("..")) {
           return json({ success: false, error: "Path non autorisé" }, 403, cors);
         }
+        if (isVideoPath(p)) {
+          if (!isAuthorAdmin) return json({ success: false, error: "Vidéo non autorisée" }, 403, cors);
+          containsVideo = true;
+        }
       }
+      if (containsVideo && paths.length > 1) return json({ success: false, error: "Vidéo seule autorisée" }, 400, cors);
 
-      const groupId = paths.length > 1 ? crypto.randomUUID() : null;
+      const groupId = (paths.length > 1 && !containsVideo) ? crypto.randomUUID() : null;
       const sentMessages: any[] = [];
       const clientId = authorClientId(author);
 
       for (const path of paths) {
+        const isVid = isVideoPath(path as string);
+        const msgType = isVid ? "video" : "image";
         const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path as string);
         const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
         const insertRow: Record<string, unknown> = {
           ...insertBase,
           encrypted_username: encUsername,
           encrypted_content: encContent,
-          message_type: "image",
+          message_type: msgType,
         };
         if (groupId) insertRow.media_group_id = groupId;
         const { data: msg, error } = await supabase.from("group_messages").insert(insertRow).select().single();
@@ -709,7 +717,7 @@ Deno.serve(async (req) => {
         recordChatMember(supabase, author, encUsername);
         sentMessages.push({
           id: msg.id, user_id: clientId, username: author.displayName,
-          content: urlData.publicUrl, message_type: "image", created_at: msg.created_at,
+          content: urlData.publicUrl, message_type: msgType, created_at: msg.created_at,
           media_group_id: groupId,
         });
       }
