@@ -31,6 +31,42 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.97.0",
+    date: "2026-06-12",
+    title: "Tchat groupe — couleurs par utilisateur, upload amélioré & réponses enrichies",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎨 COULEURS PAR UTILISATEUR ━━━━━━━━━━",
+      "Palette déterministe (10 couleurs HSL) assignée à chaque pseudo via hash — couleur identique à chaque visite, jamais aléatoire.",
+      "Utilisateurs Admin (grade Admin) affichés en rouge vif (hsl(0 85% 62%)) avec text-shadow néon, emoji 🛡️ et font-bold pour une distinction immédiate.",
+      "Les couleurs s'appliquent aux pseudos des messages ET aux citations de réponse (reply-to).",
+      "━━━━━━━━━━ 📤 UPLOAD D'IMAGES (STYLE TELEGRAM) ━━━━━━━━━━",
+      "Upload progress en temps réel : anneau circulaire SVG affichant le pourcentage par fichier pendant l'envoi.",
+      "Preview instantanée des fichiers via blob: URLs résolues pendant l'upload optimiste — fini le message 'Image invalide' sur une seule photo.",
+      "Upload via XMLHttpRequest (XHR) avec gestionnaire onprogress au lieu de l'API Supabase directe, permettant une progression fluide.",
+      "Les previews affichent le progress ring à la place du spinner Loader2, même pour les uploads groupés.",
+      "━━━━━━━━━━ 💬 RÉPONSES AUX MESSAGES ━━━━━━━━━━",
+      "Redirection au message original au clic sur une réponse (scroll smooth jusqu'au message ciblé).",
+      "Meilleure visibilité de la citation : fond glassmorphism avec bordure latérale, affichage du pseudo coloré et extrait du message répondu.",
+      "Distinction visuelle claire entre la réponse et le message courant (opacité réduite, taille réduite pour la citation).",
+      "━━━━━━━━━━ 🔕 FIX NOTIFICATIONS TAG/REPLY ━━━━━━━━━━",
+      "Correction du bug où les notifications de réponses/tag (@pseudo) revenaient après rechargement du site alors que les messages avaient déjà été lus.",
+      "Utilisation du message_id (DB) au lieu du messageId temporaire pour le marquage 'vu' — garantit la persistance du statut de lecture après reconnexion.",
+      "Nettoyage du cache des mentions vues au logout pour éviter la réapparition de vieilles notifications.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/pages/GroupChatPage.tsx",
+        "src/hooks/useChatMentions.tsx",
+        "src/index.css",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.96.0",
     date: "2026-06-12",
     title: "Sécurité — anti-usurpation d'identité Telegram",
