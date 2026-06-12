@@ -1265,58 +1265,23 @@ const GroupChatPage = () => {
     else if (tgInitData) authBody.tg_init_data = tgInitData;
 
     try {
-      // 1) Demander des signed upload URLs (aucun byte d'image n'atteint l'edge function)
-      const prepRes = await fetch(fnUrl, {
-        method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "prepare_image_uploads",
-          ...authBody,
-          files: filesToUpload.map((f) => ({ type: f.file.type, size: f.file.size })),
-        }),
-      });
-      const prep = await prepRes.json();
-      if (!prep?.success || !Array.isArray(prep.uploads) || prep.uploads.length !== filesToUpload.length) {
-        throw new Error(prep?.error || "Préparation upload échouée");
-      }
+      // 1) Récupère (ou réutilise depuis la précharge) les signed upload URLs.
+      const uploads = await Promise.all(
+        filesToUpload.map((f) => prewarmUpload(f.file, authBody)),
+      );
 
-      // 2) Upload direct client → bucket via XHR pour suivre la progression
-      const uploads = prep.uploads as PreparedUpload[];
-      const supaBase = import.meta.env.VITE_SUPABASE_URL;
-      await Promise.all(uploads.map((u, idx: number) => new Promise<void>((resolve, reject) => {
-        const file = filesToUpload[idx].file;
+      // 2) Upload direct client → bucket via le manager global.
+      //    Les XHR vivent au niveau module, donc ils survivent au changement de
+      //    route, au basculement d'onglet et à la mise en arrière-plan.
+      await Promise.all(uploads.map((u, idx) => {
         const optId = optimistic[idx].id;
-        const xhr = new XMLHttpRequest();
-        const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${u.path}?token=${encodeURIComponent(u.token)}`;
-        xhr.open("PUT", url);
-        xhr.setRequestHeader("Content-Type", file.type);
-        xhr.setRequestHeader("x-upsert", "false");
-        xhr.upload.onprogress = (e) => {
-          if (!e.lengthComputable) return;
-          const p = e.loaded / e.total;
+        return uploadFile(filesToUpload[idx].file, u, (p) => {
           setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: p } : m)));
-        };
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            setMessages((prev) => prev.map((m) => (m.id === optId ? { ...m, uploadProgress: 1 } : m)));
-            resolve();
-          } else reject(new Error(`Upload failed: ${xhr.status}`));
-        };
-        xhr.onerror = () => reject(new Error("Network error during upload"));
-        xhr.send(file);
-      })));
+        });
+      }));
 
-      // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths
-      const commitRes = await fetch(fnUrl, {
-        method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "commit_image_uploads",
-          ...authBody,
-          paths: uploads.map((u) => u.path),
-        }),
-      });
-      const data = await commitRes.json();
+      // 3) Confirmer (chiffrement + insertion DB) en envoyant uniquement les paths.
+      const data = await commitUploads(uploads.map((u) => u.path), authBody);
       if (data?.success && Array.isArray(data.messages)) {
         const enriched: ChatMessage[] = (data.messages as ChatMessage[]).map((m) => ({ ...m, avatar_url: m.avatar_url ?? myAvatarUrl }));
         setMessages((prev) => [...prev.filter((m) => !optimisticIds.has(m.id)), ...enriched]);
