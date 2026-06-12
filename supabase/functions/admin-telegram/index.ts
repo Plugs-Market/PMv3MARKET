@@ -145,6 +145,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // Auto-detect and persist the current site base URL (per remix).
+    // Uses the request Origin header — sent by browsers calling this edge function.
+    try {
+      const origin = req.headers.get("origin") || "";
+      if (origin && /^https?:\/\//i.test(origin) && !/\.lovable(?:project)?\.com$/i.test(new URL(origin).host)) {
+        const u = new URL(origin);
+        const clean = `${u.protocol}//${u.host}`;
+        const { data: cur } = await supabase.from("telegram_config").select("site_base_url").eq("id", 1).maybeSingle();
+        if (cur && cur.site_base_url !== clean) {
+          await supabase.from("telegram_config").update({ site_base_url: clean }).eq("id", 1);
+        } else if (!cur) {
+          await supabase.from("telegram_config").upsert({ id: 1, site_base_url: clean });
+        }
+      }
+    } catch {}
+
+
     const contentType = req.headers.get("content-type") || "";
     let body: any;
     
