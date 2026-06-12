@@ -31,6 +31,39 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.95.0",
+    date: "2026-06-12",
+    title: "Bot Telegram — refonte vérification d'abonnement",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🤖 VÉRIFICATION D'ABONNEMENT ━━━━━━━━━━",
+      "Correction du gate : relancer /start propose de nouveau le message de vérification lorsqu'un utilisateur a quitté un canal/groupe configuré.",
+      "Refonte complète du constructeur de boutons du message de vérification : même UI et thème que le message de bienvenue (lignes, types Lien / Mini App / Invitations / Bot).",
+      "Nouveau type de bouton 🤖 Bot (Principal / Secours) directement dans le builder — remplace l'ancienne section 'Bots à démarrer'. Les subscription_bot_targets sont désormais dérivés automatiquement.",
+      "Boutons de type Invitations : ouverture des liens d'invitation éphémères (5 min, usage unique) dans des boutons Mini App.",
+      "Suppression de l'ancienne interface 'Canaux / Groupes à rejoindre' devenue redondante : les subscription_targets sont maintenant dérivés des IDs configurés dans les boutons Invitations.",
+      "Correction de la détection d'abonnement : le webhook lit désormais les cibles directement depuis subscription_buttons, ce qui rétablit l'envoi du message de vérification.",
+      "Ajout colonne subscription_buttons (jsonb) sur telegram_welcome.",
+      "TgInvitePage et telegram-create-invite supportent un paramètre `source` (welcome vs subscription) pour générer les invites depuis la bonne liste de boutons.",
+      "Le bouton 'Vérifier' reste ajouté automatiquement en fin de clavier.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260611232601_da86fecb-ef55-4f3c-ac92-cd2c71183b60.sql",
+      ],
+      modified: [
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/integrations/supabase/types.ts",
+        "src/pages/TgInvitePage.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/telegram-create-invite/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.94.3",
     date: "2026-06-11",
     title: "Header — transitions vidéo fluides par double buffer",
