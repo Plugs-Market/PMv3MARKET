@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft, Filter, Plus, X, Save, Loader2,
   Hash, Users, EyeOff, VolumeX, Ban, Bell, Clock, AlertTriangle, CheckCircle2,
+  UserMinus, Gavel, MicOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
