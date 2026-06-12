@@ -1672,12 +1672,39 @@ const GroupChatPage = () => {
                         {showUsername && (
                           <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
                         )}
-                        {msg.reply_to_id && !isMedia && (
-                          <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
-                            <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{displayUsername(msg.reply_to_username)}</p>
-                            <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{/^https?:\/\//i.test(msg.reply_to_content || "") ? "📎 Fichier" : msg.reply_to_content}</p>
-                          </div>
-                        )}
+                        {msg.reply_to_id && !isMedia && (() => {
+                          const replyContent = msg.reply_to_content || "";
+                          const replyIsImage = /^https?:\/\/.+\.(jpe?g|png|webp|gif)(\?|$)/i.test(replyContent);
+                          const replyIsLink = /^https?:\/\//i.test(replyContent);
+                          const replyThumb = replyIsImage ? safeHttpUrl(replyContent) : null;
+                          const accent = isMe ? "border-primary-foreground/80" : "border-primary";
+                          const bg = isMe ? "bg-white/10 hover:bg-white/15" : "bg-primary/10 hover:bg-primary/15";
+                          const authorColor = isMe ? "text-primary-foreground" : "text-primary";
+                          const previewColor = isMe ? "text-primary-foreground/80" : "text-foreground/80";
+                          return (
+                            <button
+                              type="button"
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (msg.reply_to_id) jumpToMessage(msg.reply_to_id);
+                              }}
+                              className={`mb-1.5 w-full max-w-full min-w-0 flex items-stretch gap-2 overflow-hidden rounded-lg border-l-[3px] ${accent} ${bg} pl-2 pr-2 py-1 text-left transition-colors active:scale-[0.99]`}
+                            >
+                              {replyThumb && (
+                                <img src={replyThumb} alt="" loading="lazy" referrerPolicy="no-referrer"
+                                  className="h-8 w-8 rounded object-cover shrink-0 border border-border/40" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className={`min-w-0 text-[10.5px] font-semibold truncate ${authorColor}`}>{displayUsername(msg.reply_to_username)}</p>
+                                <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${previewColor}`}>
+                                  {replyIsImage ? "📷 Photo" : replyIsLink ? "📎 Fichier" : replyContent}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })()}
                         {(() => {
                           const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
                             ? safeHttpUrl(msg.content)
