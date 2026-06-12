@@ -2216,7 +2216,16 @@ export type Database = {
           default_view_mode: string
           id: number
           meetup_ticket_enabled: boolean
+          pwa_background_color: string
+          pwa_categories: string[]
+          pwa_description: string | null
+          pwa_display: string
+          pwa_icon_maskable: boolean
           pwa_icon_url: string | null
+          pwa_name: string | null
+          pwa_orientation: string
+          pwa_short_name: string | null
+          pwa_theme_color: string
           site_slogan: string
           site_title: string
           updated_at: string
@@ -2229,7 +2238,16 @@ export type Database = {
           default_view_mode?: string
           id?: number
           meetup_ticket_enabled?: boolean
+          pwa_background_color?: string
+          pwa_categories?: string[]
+          pwa_description?: string | null
+          pwa_display?: string
+          pwa_icon_maskable?: boolean
           pwa_icon_url?: string | null
+          pwa_name?: string | null
+          pwa_orientation?: string
+          pwa_short_name?: string | null
+          pwa_theme_color?: string
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -2242,7 +2260,16 @@ export type Database = {
           default_view_mode?: string
           id?: number
           meetup_ticket_enabled?: boolean
+          pwa_background_color?: string
+          pwa_categories?: string[]
+          pwa_description?: string | null
+          pwa_display?: string
+          pwa_icon_maskable?: boolean
           pwa_icon_url?: string | null
+          pwa_name?: string | null
+          pwa_orientation?: string
+          pwa_short_name?: string | null
+          pwa_theme_color?: string
           site_slogan?: string
           site_title?: string
           updated_at?: string

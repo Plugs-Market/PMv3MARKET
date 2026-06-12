@@ -250,7 +250,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_settings") {
-      const { site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode } = body;
+      const {
+        site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode,
+        pwa_name, pwa_short_name, pwa_description,
+        pwa_theme_color, pwa_background_color,
+        pwa_display, pwa_orientation, pwa_categories, pwa_icon_maskable,
+      } = body;
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
       if (site_title !== undefined) updates.site_title = site_title;
       if (site_slogan !== undefined) updates.site_slogan = site_slogan;
@@ -258,9 +263,36 @@ Deno.serve(async (req) => {
       if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
       if (default_view_mode !== undefined && (default_view_mode === "list" || default_view_mode === "grid")) updates.default_view_mode = default_view_mode;
 
+      // PWA fields
+      const hexRe = /^#[0-9a-fA-F]{6}$/;
+      if (pwa_name !== undefined) updates.pwa_name = pwa_name ? String(pwa_name).substring(0, 60) : null;
+      if (pwa_short_name !== undefined) updates.pwa_short_name = pwa_short_name ? String(pwa_short_name).substring(0, 12) : null;
+      if (pwa_description !== undefined) updates.pwa_description = pwa_description ? String(pwa_description).substring(0, 300) : null;
+      if (pwa_theme_color !== undefined) {
+        if (!hexRe.test(pwa_theme_color)) return json({ success: false, error: "Couleur thème invalide (hex #rrggbb)" }, 400);
+        updates.pwa_theme_color = pwa_theme_color;
+      }
+      if (pwa_background_color !== undefined) {
+        if (!hexRe.test(pwa_background_color)) return json({ success: false, error: "Couleur fond invalide (hex #rrggbb)" }, 400);
+        updates.pwa_background_color = pwa_background_color;
+      }
+      if (pwa_display !== undefined) {
+        if (!["standalone", "fullscreen", "minimal-ui", "browser"].includes(pwa_display)) return json({ success: false, error: "Mode d'affichage invalide" }, 400);
+        updates.pwa_display = pwa_display;
+      }
+      if (pwa_orientation !== undefined) {
+        if (!["any", "portrait", "landscape", "natural"].includes(pwa_orientation)) return json({ success: false, error: "Orientation invalide" }, 400);
+        updates.pwa_orientation = pwa_orientation;
+      }
+      if (pwa_categories !== undefined) {
+        if (!Array.isArray(pwa_categories)) return json({ success: false, error: "Catégories invalides" }, 400);
+        updates.pwa_categories = pwa_categories.slice(0, 10).map((c: any) => String(c).substring(0, 30));
+      }
+      if (pwa_icon_maskable !== undefined) updates.pwa_icon_maskable = Boolean(pwa_icon_maskable);
+
       const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
       if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true });
+      return json({ success: true, updated_at: updates.updated_at });
     }
 
     if (action === "remove_pwa_icon") {
