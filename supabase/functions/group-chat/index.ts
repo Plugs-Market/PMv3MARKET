@@ -136,7 +136,7 @@ async function deleteMessageStorage(
 ): Promise<void> {
   try {
     if (!encryptedContent) return;
-    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif") return;
+    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif" && messageType !== "video") return;
     const url = await decrypt(encryptedContent);
     if (!url || url === "[message chiffré]") return;
     const marker = "/storage/v1/object/public/chat-images/";
