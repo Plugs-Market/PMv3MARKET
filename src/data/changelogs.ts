@@ -31,6 +31,46 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.97.1",
+    date: "2026-06-12",
+    title: "Tchat groupe — lecteur vidéo, preview frame & upload poster",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎬 LECTEUR VIDÉO REFONdu ━━━━━━━━━━",
+      "Nouveaux contrôles personnalisés : bouton Play/Pause central, barre de progression draggable, temps écoulé / total (format M:SS), mute/unmute, plein écran.",
+      "Une seule vidéo active à la fois : lecture d'une vidéo met automatiquement en pause la précédente (gestion globale `activeVideo`).",
+      "Overlay de chargement pendant le buffering avant le premier play.",
+      "Lecture repart à 0s au clic sur Play (évite de reprendre au milieu d'une frame preview).",
+      "━━━━━━━━━━ 🖼️ PREVIEW VIDÉO (POSTER) ━━━━━━━━━━",
+      "Extraction de la 10ème frame de la vidéo (≈ 0,33 s à 30 FPS) au lieu de la 10ème seconde — garantit une miniature visible même sur de courtes vidéos.",
+      "Utilisation de `requestVideoFrameCallback` pour compter précisément les frames avant capture (fallback temporel si indisponible).",
+      "Upload automatique du poster côté serveur lors de l'envoi d'une vidéo (`.poster.jpg` dérivé du nom de la vidéo).",
+      "Fallback intelligent côté client : si le poster serveur est manquant (404) ou bloqué (CORS), extraction locale immédiate via `extractVideoPoster`.",
+      "Pas d'écran noir : la vidéo est visible dès le mount via la frame preview, pas de `opacity: 0` pendant le chargement.",
+      "━━━━━━━━━━ 📤 UPLOAD VIDÉO AMÉLIORÉ ━━━━━━━━━━",
+      "Upload simultané du fichier vidéo ET de sa miniature poster lors de l'envoi dans le tchat.",
+      "Edge function group-chat mise à jour pour stocker et renvoyer `poster_url` dans les messages vidéo.",
+      "━━━━━━━━━━ 🛠️ FIXES COMPORTEMENTAUX ━━━━━━━━━━",
+      "Correction du menu long-press sur les messages vidéo : le clic court lance la lecture, le long-press ouvre le menu d'actions (répondre, supprimer, réagir).",
+      "Le poster serveur est utilisé dans les rendus optimistes (avant confirmation d'upload) et dans les citations de réponse.",
+      "Reset propre du lecteur quand l'URL change (blob optimiste → URL réelle).",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/components/chat/ChatVideoPlayer.tsx",
+        "src/components/CachedVideo.tsx",
+        "src/lib/videoPoster.ts",
+        "src/lib/chatUploadManager.ts",
+        "src/pages/GroupChatPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.97.0",
     date: "2026-06-12",
     title: "Tchat groupe — couleurs par utilisateur, upload amélioré & réponses enrichies",

@@ -8,6 +8,17 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.97.1] - 2026-06-12
+
+### Tchat groupe — lecteur vidéo, preview frame & upload poster
+
+- **Lecteur vidéo refondu** : nouveaux contrôles personnalisés (Play/Pause, barre de progression draggable, temps M:SS, mute/unmute, plein écran). Une seule vidéo active à la fois ; lecture d'une nouvelle vidéo met automatiquement en pause la précédente.
+- **Preview frame (poster)** : extraction de la **10ème frame** (≈ 0,33 s à 30 FPS) au lieu de la 10ème seconde — miniature visible même sur de courtes vidéos. Utilisation de `requestVideoFrameCallback` pour compter précisément les frames. Fallback local si le poster serveur est manquant (404) ou bloqué (CORS).
+- **Upload poster** : upload simultané du fichier vidéo ET de sa miniature `.poster.jpg` côté serveur. La propriété `poster_url` est stockée et renvoyée dans les messages vidéo.
+- **Fix comportementaux** : clic court = lecture, long-press = menu d'actions (répondre, supprimer, réagir). Pas d'écran noir grâce à la frame preview visible immédiatement. Reset propre du lecteur quand l'URL passe de blob optimiste à URL réelle.
+
+---
+
 ## [2.94.3] - 2026-06-11
 
 ### Header — transitions vidéo fluides par double buffer
