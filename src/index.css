@@ -115,3 +115,13 @@
     box-shadow: 0 0 20px hsl(265 85% 65% / 0.3), 0 0 40px hsl(220 85% 60% / 0.15);
   }
 }
+
+@keyframes chat-msg-flash-kf {
+  0%   { background-color: hsl(var(--accent) / 0.0); box-shadow: 0 0 0 0 hsl(var(--accent) / 0); }
+  20%  { background-color: hsl(var(--accent) / 0.25); box-shadow: 0 0 0 2px hsl(var(--accent) / 0.6) inset; }
+  100% { background-color: hsl(var(--accent) / 0.0); box-shadow: 0 0 0 0 hsl(var(--accent) / 0); }
+}
+.chat-msg-flash {
+  animation: chat-msg-flash-kf 1.5s ease-out;
+  border-radius: 1rem;
+}

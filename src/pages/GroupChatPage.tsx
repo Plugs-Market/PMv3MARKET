@@ -737,6 +737,22 @@ const GroupChatPage = () => {
     }
   }, [messages, loading, hasMore, loadingMore, loadOlderMessages, navigate, location.pathname]);
 
+  // Jump to any message by id (used when clicking a reply quote in a bubble).
+  // If the message isn't loaded yet, paginate older messages until found.
+  const jumpToMessage = useCallback((id: string) => {
+    if (!id) return;
+    const el = document.getElementById(`chat-msg-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("chat-msg-flash");
+      window.setTimeout(() => el.classList.remove("chat-msg-flash"), 1600);
+      return;
+    }
+    jumpTargetRef.current = id;
+    jumpAttemptsRef.current = 0;
+    if (hasMore && !loadingMore) loadOlderMessages();
+  }, [hasMore, loadingMore, loadOlderMessages]);
+
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
@@ -1656,12 +1672,39 @@ const GroupChatPage = () => {
                         {showUsername && (
                           <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
                         )}
-                        {msg.reply_to_id && !isMedia && (
-                          <div className={`mb-1.5 w-full max-w-full min-w-0 overflow-hidden px-2 py-1 rounded-lg border-l-2 border-primary/60 ${isMe ? "bg-white/10" : "bg-primary/5"}`}>
-                            <p className="min-w-0 text-[10px] font-semibold text-primary truncate">{displayUsername(msg.reply_to_username)}</p>
-                            <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{/^https?:\/\//i.test(msg.reply_to_content || "") ? "📎 Fichier" : msg.reply_to_content}</p>
-                          </div>
-                        )}
+                        {msg.reply_to_id && !isMedia && (() => {
+                          const replyContent = msg.reply_to_content || "";
+                          const replyIsImage = /^https?:\/\/.+\.(jpe?g|png|webp|gif)(\?|$)/i.test(replyContent);
+                          const replyIsLink = /^https?:\/\//i.test(replyContent);
+                          const replyThumb = replyIsImage ? safeHttpUrl(replyContent) : null;
+                          const accent = isMe ? "border-primary-foreground/80" : "border-primary";
+                          const bg = isMe ? "bg-white/10 hover:bg-white/15" : "bg-primary/10 hover:bg-primary/15";
+                          const authorColor = isMe ? "text-primary-foreground" : "text-primary";
+                          const previewColor = isMe ? "text-primary-foreground/80" : "text-foreground/80";
+                          return (
+                            <button
+                              type="button"
+                              onTouchStart={(e) => e.stopPropagation()}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (msg.reply_to_id) jumpToMessage(msg.reply_to_id);
+                              }}
+                              className={`mb-1.5 w-full max-w-full min-w-0 flex items-stretch gap-2 overflow-hidden rounded-lg border-l-[3px] ${accent} ${bg} pl-2 pr-2 py-1 text-left transition-colors active:scale-[0.99]`}
+                            >
+                              {replyThumb && (
+                                <img src={replyThumb} alt="" loading="lazy" referrerPolicy="no-referrer"
+                                  className="h-8 w-8 rounded object-cover shrink-0 border border-border/40" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className={`min-w-0 text-[10.5px] font-semibold truncate ${authorColor}`}>{displayUsername(msg.reply_to_username)}</p>
+                                <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${previewColor}`}>
+                                  {replyIsImage ? "📷 Photo" : replyIsLink ? "📎 Fichier" : replyContent}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })()}
                         {(() => {
                           const mediaSafe = (msg.message_type === "image" || msg.message_type === "sticker" || msg.message_type === "gif")
                             ? safeHttpUrl(msg.content)
@@ -2019,20 +2062,38 @@ const GroupChatPage = () => {
       )}
 
       {/* Reply bar */}
-      {replyTo && (
-        <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
-          <div className="flex items-center gap-2 bg-primary/10 rounded-xl px-3 py-2 border-l-2 border-primary">
-            <Reply size={14} className="text-primary shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold text-primary truncate">{displayUsername(replyTo.username)}</p>
-              <p className="text-[11px] text-muted-foreground truncate">{replyTo.content}</p>
-            </div>
-            <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
-              <X size={14} />
+      {replyTo && (() => {
+        const isImg = /^https?:\/\/.+\.(jpe?g|png|webp|gif)(\?|$)/i.test(replyTo.content);
+        const isLink = /^https?:\/\//i.test(replyTo.content);
+        const thumb = isImg ? safeHttpUrl(replyTo.content) : null;
+        return (
+          <div className="px-3 pt-2 bg-card/80 backdrop-blur-xl border-t border-border/50">
+            <button
+              type="button"
+              onClick={() => replyTo.id && jumpToMessage(replyTo.id)}
+              className="w-full flex items-center gap-2 bg-primary/10 hover:bg-primary/15 rounded-xl px-3 py-2 border-l-[3px] border-primary text-left transition-colors"
+            >
+              <Reply size={14} className="text-primary shrink-0" />
+              {thumb && (
+                <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer"
+                  className="h-9 w-9 rounded object-cover shrink-0 border border-border/40" />
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] font-semibold text-primary truncate">Répondre à {displayUsername(replyTo.username)}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{isImg ? "📷 Photo" : isLink ? "📎 Fichier" : replyTo.content}</p>
+              </div>
+              <span
+                onClick={(e) => { e.stopPropagation(); setReplyTo(null); }}
+                className="shrink-0 text-muted-foreground hover:text-foreground p-1"
+                role="button"
+                aria-label="Annuler la réponse"
+              >
+                <X size={14} />
+              </span>
             </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Input bar */}
       <div className="relative z-40 w-full max-w-full min-w-0 overflow-visible px-3 pt-4 pb-3 bg-card/80 backdrop-blur-xl border-t border-border/50">
