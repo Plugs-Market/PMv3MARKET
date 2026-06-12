@@ -31,6 +31,56 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.89.3",
+    date: "2026-06-12",
+    title: "Discord — Système de tickets support complet",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🎫 NOUVEL ONGLET TICKETS ━━━━━━━━━━",
+      "Nouvel onglet « Tickets » dans Admin → Bot Discord.",
+      "Création de panneaux de tickets illimités, chacun avec sa configuration propre.",
+      "Pour chaque panneau : serveur cible, salon de publication, catégorie d'ouverture, salon de logs, titre/description/couleur de l'embed.",
+      "━━━━━━━━━━ 🔘 BOUTONS PERSONNALISABLES ━━━━━━━━━━",
+      "1 à 5 boutons par panneau (libellé, emoji, style bleu/vert/gris/rouge).",
+      "Préfixe du nom de salon configurable (ex. `ticket-`, `support-`).",
+      "Message d'accueil personnalisé (variable {user} pour mentionner le créateur).",
+      "Sélection des grades Discord autorisés à voir le ticket — seuls le créateur et ces rôles ont accès au salon.",
+      "━━━━━━━━━━ 🔄 FLUX DISCORD ━━━━━━━━━━",
+      "Clic sur un bouton → création automatique d'un salon privé dans la catégorie choisie.",
+      "Permissions appliquées : @everyone bloqué, créateur + rôles autorisés autorisés à lire/écrire.",
+      "Message d'accueil mentionnant le créateur posté automatiquement.",
+      "Message épinglé avec boutons admin : « 🔒 Fermer le ticket » et « 📄 Sauvegarder transcription ».",
+      "Log d'ouverture envoyé dans le salon de logs (créateur, panneau, lien vers le salon).",
+      "━━━━━━━━━━ 🔒 FERMETURE & TRANSCRIPTION ━━━━━━━━━━",
+      "Bouton « Fermer » → confirmation puis sauvegarde de la transcription complète, log de fermeture, suppression du salon après 10 s.",
+      "Bouton « Sauvegarder transcription » → snapshot immédiat sans fermer le ticket.",
+      "Tous les messages (auteur, avatar, contenu, pièces jointes, embeds, horodatage) sont stockés en base.",
+      "━━━━━━━━━━ 📂 PANEL ADMIN ━━━━━━━━━━",
+      "Liste des tickets ouverts et fermés avec recherche par utilisateur, panneau ou salon.",
+      "Vue détaillée d'une transcription avec affichage chronologique style chat.",
+      "Bouton de synchronisation manuelle pour les tickets ouverts.",
+      "Export HTML stylisé téléchargeable (compatible navigateur / archivage).",
+      "━━━━━━━━━━ 🗄 SCHÉMA DB ━━━━━━━━━━",
+      "Tables `discord_ticket_panels`, `discord_ticket_buttons`, `discord_tickets`, `discord_ticket_messages` — toutes en RLS deny-all (accès via Edge Functions service_role).",
+    ],
+    files: {
+      created: [
+        "src/components/AdminDiscordTickets.tsx",
+        "src/components/AdminDiscordTicketPanelEditor.tsx",
+        "src/components/AdminDiscordTicketTranscript.tsx",
+        "supabase/migrations/20260612_discord_tickets.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscord.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "supabase/functions/discord-interactions/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.89.2",
     date: "2026-06-12",
     title: "Discord — Auto-Modération complète & fix infos membres partis",
