@@ -1929,6 +1929,7 @@ const GroupChatPage = () => {
                             return (
                               <ChatVideoPlayer
                                 src={videoSafe}
+                                poster={msg.poster_url || undefined}
                               />
                             );
                           }
