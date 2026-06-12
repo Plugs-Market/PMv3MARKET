@@ -34,6 +34,7 @@ interface ChatMessage {
   uploading?: boolean;
   uploadProgress?: number;
   reactions?: MessageReaction[];
+  is_admin?: boolean;
 }
 
 interface PreparedUpload {
