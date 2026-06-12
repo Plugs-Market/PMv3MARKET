@@ -1202,10 +1202,8 @@ Deno.serve(async (req) => {
       let lastSyncedAt: string | null = null;
 
       try {
-        const tokenRow = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
-        const enc = (tokenRow.data as any)?.bot_token_encrypted;
-        if (!enc) throw new Error("Aucun bot connecté");
-        const token = await decrypt(enc);
+        const token = await loadToken();
+        if (!token) throw new Error("Aucun bot connecté");
 
         if (!enabled) {
           if (discordRuleId) {
