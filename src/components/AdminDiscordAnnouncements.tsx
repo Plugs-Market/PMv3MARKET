@@ -498,7 +498,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
               <select
                 className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm"
                 value={editing.guild_id || ""}
-                onChange={(e) => { patch({ guild_id: e.target.value || null, channel_id: null }); loadChannels(e.target.value); }}
+                onChange={(e) => { patch({ guild_id: e.target.value || null, channel_id: null }); loadChannels(e.target.value); loadRoles(e.target.value); }}
               >
                 <option value="">— Serveur —</option>
                 {guilds.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
