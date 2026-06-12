@@ -1,0 +1,1 @@
+ALTER TABLE public.discord_announcements ADD COLUMN IF NOT EXISTS last_channel_id text;
