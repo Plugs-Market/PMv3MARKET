@@ -24,6 +24,7 @@ import BannedPage from "./pages/BannedPage.tsx";
 import ReferralsPage from "./pages/ReferralsPage.tsx";
 import TgInvitePage from "./pages/TgInvitePage.tsx";
 import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
+import RouteTransitions from "@/components/RouteTransitions";
 
 
 
@@ -50,24 +51,28 @@ const App = () => (
             <BrowserRouter>
               <ScrollToTop />
               <IpTracker />
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/index" element={<Index />} />
-                <Route path="/product/:id" element={<ProductPage />} />
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/terms" element={<TermsPage />} />
-                <Route path="/privacy" element={<PrivacyPage />} />
-                <Route path="/features" element={<FeaturesPage />} />
-                <Route path="/chat" element={<GroupChatPage />} />
-                <Route path="/chat/members" element={<ChatMembersPage />} />
+              <RouteTransitions>
+                {(loc) => (
+                  <Routes location={loc}>
+                    <Route path="/" element={<Index />} />
+                    <Route path="/index" element={<Index />} />
+                    <Route path="/product/:id" element={<ProductPage />} />
+                    <Route path="/cart" element={<CartPage />} />
+                    <Route path="/terms" element={<TermsPage />} />
+                    <Route path="/privacy" element={<PrivacyPage />} />
+                    <Route path="/features" element={<FeaturesPage />} />
+                    <Route path="/chat" element={<GroupChatPage />} />
+                    <Route path="/chat/members" element={<ChatMembersPage />} />
 
-                <Route path="/infos" element={<InfosPage />} />
-                <Route path="/banned" element={<BannedPage />} />
-                
-                <Route path="/referrals" element={<ReferralsPage />} />
-                <Route path="/tg-invite" element={<TgInvitePage />} />
-                <Route path="/discord-verify/:token" element={<DiscordVerifyPage />} />
-              </Routes>
+                    <Route path="/infos" element={<InfosPage />} />
+                    <Route path="/banned" element={<BannedPage />} />
+
+                    <Route path="/referrals" element={<ReferralsPage />} />
+                    <Route path="/tg-invite" element={<TgInvitePage />} />
+                    <Route path="/discord-verify/:token" element={<DiscordVerifyPage />} />
+                  </Routes>
+                )}
+              </RouteTransitions>
             </BrowserRouter>
           </TooltipProvider>
         </CartProvider>
