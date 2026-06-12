@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ShieldAlert, Filter, ChevronRight, Loader2, Sparkles, Link2, AtSign, Image as ImageIcon, Zap } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Filter, ChevronRight, Loader2, Sparkles, Link2, AtSign, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -13,7 +13,7 @@ import AdminDiscordAutoModMentions from "@/components/AdminDiscordAutoModMention
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
-type ModuleKey = "words" | "links" | "invites" | "spam" | "mentions" | "caps";
+type ModuleKey = "words" | "links" | "invites" | "spam" | "mentions";
 
 interface ModuleDef {
   key: ModuleKey;
@@ -30,7 +30,6 @@ const MODULES: ModuleDef[] = [
   { key: "invites", label: "Filtre d'invitations", description: "Bloque les invitations Discord sauf vers les serveurs/codes autorisés.", icon: Sparkles, color: "text-purple-400 bg-purple-500/15", available: true },
   { key: "spam", label: "Anti-spam", description: "Détecte un membre qui envoie trop de messages sur un intervalle court.", icon: Zap, color: "text-yellow-400 bg-yellow-500/15", available: true },
   { key: "mentions", label: "Anti-mentions", description: "Bloque @everyone, @here et les mentions de rôles interdits.", icon: AtSign, color: "text-orange-400 bg-orange-500/15", available: true },
-  { key: "caps", label: "Anti-MAJUSCULES", description: "Détecte les messages en majuscules.", icon: ImageIcon, color: "text-emerald-400 bg-emerald-500/15", available: false },
 ];
 
 const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
