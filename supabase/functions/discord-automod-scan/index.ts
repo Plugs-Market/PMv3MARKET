@@ -204,10 +204,28 @@ Deno.serve(async (req) => {
           } else {
             errors++;
           }
+
+          // === Apply sanctions ===
+          const userId = String(message.author?.id || "");
+          if (userId) {
+            try {
+              if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
+                await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+              }
+              if (filter.ban_enabled) {
+                await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+              } else if (filter.kick_enabled) {
+                // Kick only if not banning (ban supersedes kick)
+                await applyKick(token, guildId, userId, matched);
+              }
+            } catch (_) { errors++; }
+          }
         }
       }
       results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
     }
+
+    const unbanned = await processPendingUnbans(token, supabase);
 
     return new Response(JSON.stringify({ ok: true, processed: results.length, results }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
