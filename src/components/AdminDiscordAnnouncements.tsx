@@ -31,8 +31,38 @@ type Embed = {
   footer?: { text?: string; icon_url?: string };
   fields?: EmbedField[];
 };
-type ButtonComp = { type: 2; style: 5; label: string; url: string; emoji?: { name: string } };
+type ButtonStyle = 1 | 2 | 3 | 4 | 5;
+type ButtonComp = { type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string } };
 type ActionRow = { type: 1; components: ButtonComp[] };
+type FlatButton = ButtonComp & { row: number };
+
+const BUTTON_STYLES: { value: ButtonStyle; label: string; className: string; dot: string }[] = [
+  { value: 1, label: "Primaire", className: "bg-[#5865f2] hover:bg-[#4752c4] text-white", dot: "#5865f2" },
+  { value: 2, label: "Secondaire", className: "bg-[#4e5058] hover:bg-[#6d6f78] text-white", dot: "#4e5058" },
+  { value: 3, label: "Succès", className: "bg-[#23a559] hover:bg-[#1e8a4a] text-white", dot: "#23a559" },
+  { value: 4, label: "Danger", className: "bg-[#da373c] hover:bg-[#b62b30] text-white", dot: "#da373c" },
+  { value: 5, label: "Lien", className: "bg-[#4e5058] hover:bg-[#6d6f78] text-white", dot: "#00a8fc" },
+];
+
+const flattenButtons = (rows: ActionRow[]): FlatButton[] =>
+  (rows || []).flatMap((r, ri) => (r.components || []).map((b) => ({ ...b, row: ri })));
+
+const groupButtons = (flat: FlatButton[]): ActionRow[] => {
+  const map = new Map<number, ButtonComp[]>();
+  for (const fb of flat) {
+    const { row, ...rest } = fb;
+    const arr = map.get(row) || [];
+    if (arr.length >= 5) continue;
+    arr.push(rest);
+    map.set(row, arr);
+  }
+  return Array.from(map.keys())
+    .sort((a, b) => a - b)
+    .slice(0, 5)
+    .map((k) => ({ type: 1 as const, components: map.get(k)! }));
+};
+
+const genCustomId = () => "btn_" + Math.random().toString(36).slice(2, 10);
 
 interface Announcement {
   id?: string;
