@@ -1353,6 +1353,71 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "automod_mentions_get") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data } = await supabase
+        .from("discord_automod_mention_filters")
+        .select("*")
+        .eq("guild_id", gid)
+        .maybeSingle();
+      return new Response(JSON.stringify({
+        config: data || {
+          guild_id: gid,
+          enabled: false,
+          block_everyone: true,
+          block_here: true,
+          blocked_role_ids: [],
+          ignored_role_ids: [],
+          ignored_channel_ids: [],
+          alert_channel_id: null,
+          censor: false,
+          silent: false,
+          timeout_enabled: true,
+          timeout_seconds: 600,
+          kick_enabled: false,
+          ban_enabled: false,
+          ban_seconds: 0,
+          delete_messages: true,
+          custom_block_message: null,
+        },
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "automod_mentions_save") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const cfgIn = body.config || {};
+      const payload = {
+        guild_id: gid,
+        enabled: !!cfgIn.enabled,
+        block_everyone: cfgIn.block_everyone !== false,
+        block_here: cfgIn.block_here !== false,
+        blocked_role_ids: Array.isArray(cfgIn.blocked_role_ids) ? cfgIn.blocked_role_ids.map((r: any) => String(r)).slice(0, 20) : [],
+        ignored_role_ids: Array.isArray(cfgIn.ignored_role_ids) ? cfgIn.ignored_role_ids.map((r: any) => String(r)).slice(0, 20) : [],
+        ignored_channel_ids: Array.isArray(cfgIn.ignored_channel_ids) ? cfgIn.ignored_channel_ids.map((c: any) => String(c)).slice(0, 50) : [],
+        alert_channel_id: cfgIn.alert_channel_id ? String(cfgIn.alert_channel_id) : null,
+        censor: !!cfgIn.censor,
+        silent: !!cfgIn.silent,
+        timeout_enabled: cfgIn.timeout_enabled !== false,
+        timeout_seconds: Math.max(0, Math.min(2419200, Number(cfgIn.timeout_seconds) || 0)),
+        kick_enabled: !!cfgIn.kick_enabled,
+        ban_enabled: !!cfgIn.ban_enabled,
+        ban_seconds: Math.max(0, Math.min(31536000, Number(cfgIn.ban_seconds) || 0)),
+        delete_messages: cfgIn.delete_messages !== false,
+        custom_block_message: cfgIn.custom_block_message ? String(cfgIn.custom_block_message).slice(0, 150) : null,
+        last_synced_at: new Date().toISOString(),
+        last_sync_error: null,
+      };
+      const { data, error } = await supabase
+        .from("discord_automod_mention_filters")
+        .upsert(payload, { onConflict: "guild_id" })
+        .select()
+        .maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
