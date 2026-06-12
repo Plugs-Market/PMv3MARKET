@@ -129,6 +129,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
             buttons: (p.buttons || []).map((b: any) => ({
               id: b.id, label: b.label, emoji: b.emoji || "",
               style: b.style, allowed_role_ids: b.allowed_role_ids || [],
+              required_role_ids: b.required_role_ids || [],
               channel_prefix: b.channel_prefix, welcome_message: b.welcome_message,
             })),
           });
