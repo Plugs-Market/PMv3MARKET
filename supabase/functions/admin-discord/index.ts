@@ -815,7 +815,11 @@ Deno.serve(async (req) => {
           silent: false,
           block_before_send: true,
           alert_channel_id: null,
-          timeout_seconds: 0,
+          timeout_enabled: false,
+          timeout_seconds: 600,
+          kick_enabled: false,
+          ban_enabled: false,
+          ban_seconds: 0,
           custom_block_message: null,
         },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
