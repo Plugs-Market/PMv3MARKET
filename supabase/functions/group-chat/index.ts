@@ -626,23 +626,40 @@ Deno.serve(async (req) => {
 
       const files = body.files;
       if (!Array.isArray(files) || files.length === 0) return json({ success: false, error: "files requis" }, 400, cors);
-      if (files.length > 9) return json({ success: false, error: "Maximum 9 images par envoi" }, 400, cors);
+      if (files.length > 9) return json({ success: false, error: "Maximum 9 fichiers par envoi" }, 400, cors);
 
+      const isAuthorAdmin = author.kind === "app" && isAdminUser(author.user);
+      let hasVideo = false;
       for (const f of files) {
         const t = (f as any)?.type;
         const s = (f as any)?.size;
-        if (!isString(t) || !ALLOWED_IMAGE_TYPES.includes(t)) return json({ success: false, error: "Format non supporté" }, 400, cors);
-        if (typeof s !== "number" || s <= 0 || s > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse" }, 400, cors);
+        if (!isString(t)) return json({ success: false, error: "Format non supporté" }, 400, cors);
+        if (ALLOWED_IMAGE_TYPES.includes(t)) {
+          if (typeof s !== "number" || s <= 0 || s > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse" }, 400, cors);
+        } else if (ALLOWED_VIDEO_TYPES.includes(t)) {
+          if (!isAuthorAdmin) return json({ success: false, error: "Seuls les administrateurs peuvent envoyer des vidéos" }, 403, cors);
+          if (typeof s !== "number" || s <= 0 || s > MAX_VIDEO_SIZE) return json({ success: false, error: "Vidéo trop volumineuse (max 50 Mo)" }, 400, cors);
+          hasVideo = true;
+        } else {
+          return json({ success: false, error: "Format non supporté" }, 400, cors);
+        }
       }
+      // Pas de mix vidéo + autres fichiers (simplifie le rendu et évite les media groups mixtes)
+      if (hasVideo && files.length > 1) return json({ success: false, error: "Envoyez la vidéo seule" }, 400, cors);
 
-      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
-      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, hasVideo ? "chat_vid" : "chat_img"), hasVideo ? 3 : 10, 1);
+      if (!allowed) return json({ success: false, error: "Trop d'envois, réessayez dans un instant" }, 429, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
       const uploads: { path: string; token: string }[] = [];
       for (const f of files) {
         const mime: string = (f as any).type;
-        const ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
+        let ext = "jpg";
+        if (ALLOWED_VIDEO_TYPES.includes(mime)) {
+          ext = mime === "video/webm" ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
+        } else {
+          ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
+        }
         const path = `${folderId}/${crypto.randomUUID()}.${ext}`;
         const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
         if (error || !data?.token) return json({ success: false, error: "Préparation upload échouée" }, 500, cors);
