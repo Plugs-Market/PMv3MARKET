@@ -527,6 +527,24 @@ const GroupChatPage = () => {
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   }, [messages, isMsgMentioningMe, seenMentions]);
 
+  // Marque automatiquement toutes les mentions/réponses comme vues lorsque
+  // l'utilisateur est sur la page de tchat. Évite les renotifications après
+  // rechargement (le badge se basait avant sur un timestamp fragile).
+  useEffect(() => {
+    if (!myNameNorm) return;
+    const mentioned = messages.filter((m) => isMsgMentioningMe(m)).map((m) => m.id);
+    if (mentioned.length === 0) return;
+    setSeenMentions((prev) => {
+      let changed = false;
+      const ns = new Set(prev);
+      for (const id of mentioned) if (!ns.has(id)) { ns.add(id); changed = true; }
+      if (!changed) return prev;
+      persistSeenMentions(ns);
+      try { window.dispatchEvent(new Event("plugs_market_chat_mentions_seen_changed")); } catch { /* ignore */ }
+      return ns;
+    });
+  }, [messages, isMsgMentioningMe, myNameNorm, persistSeenMentions]);
+
   const jumpToNextMention = useCallback(() => {
     const next = unseenMentions[0];
     if (!next) return;

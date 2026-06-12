@@ -4,8 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { getTelegramUser, getTelegramInitData } from "@/lib/telegram";
 
-const STORAGE_KEY = "plugs_market_chat_last_seen";
-const POLL_INTERVAL = 30_000; // 30s fallback poll
+const SEEN_IDS_KEY = "plugs_market_chat_mentions_seen";
+const POLL_INTERVAL = 30_000;
+const MAX_SEEN_IDS = 500;
 
 interface ChatMessage {
   id: string;
@@ -19,13 +20,19 @@ interface ChatMessage {
   reply_to_content?: string | null;
 }
 
-const getLastSeen = (): number => {
-  const v = localStorage.getItem(STORAGE_KEY);
-  return v ? parseInt(v, 10) || 0 : 0;
+const readSeenIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(SEEN_IDS_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch { return new Set(); }
 };
 
-const setLastSeenNow = () => {
-  localStorage.setItem(STORAGE_KEY, String(Date.now()));
+const writeSeenIds = (ids: Set<string>) => {
+  try {
+    localStorage.setItem(SEEN_IDS_KEY, JSON.stringify([...ids].slice(-MAX_SEEN_IDS)));
+  } catch { /* ignore quota */ }
 };
 
 const normalize = (s: string) => s.replace(/^@/, "").trim().toLowerCase();
@@ -39,11 +46,9 @@ const isMentionOrReply = (
   const names = myNames.map(normalize).filter(Boolean);
   if (names.length === 0) return false;
 
-  // Reply to one of my messages
   if (msg.reply_to_username && names.includes(normalize(msg.reply_to_username))) {
     return true;
   }
-  // Mention "@name" in text content
   if (msg.message_type === "text" && msg.content) {
     for (const name of names) {
       const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -60,7 +65,6 @@ export const useChatMentions = () => {
   const [count, setCount] = useState(0);
   const fetchingRef = useRef(false);
 
-  // Identité : site user OU utilisateur Telegram Mini App
   const { user: tgUser, isTelegram } = getTelegramUser();
   const tgDisplayName = tgUser
     ? (tgUser.username
@@ -74,10 +78,7 @@ export const useChatMentions = () => {
   const hasIdentity = myNames.length > 0 && !!myClientId;
 
   const fetchCount = useCallback(async () => {
-    if (!hasIdentity) {
-      setCount(0);
-      return;
-    }
+    if (!hasIdentity) { setCount(0); return; }
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     try {
@@ -90,12 +91,10 @@ export const useChatMentions = () => {
 
       const { data } = await supabase.functions.invoke("group-chat", { body });
       if (!data?.success || !Array.isArray(data.messages)) return;
-      const lastSeen = getLastSeen();
-      const unread = (data.messages as ChatMessage[]).filter((m) => {
-        const ts = new Date(m.created_at).getTime();
-        if (ts <= lastSeen) return false;
-        return isMentionOrReply(m, myNames, myClientId);
-      });
+      const seen = readSeenIds();
+      const unread = (data.messages as ChatMessage[]).filter((m) =>
+        !seen.has(m.id) && isMentionOrReply(m, myNames, myClientId),
+      );
       setCount(unread.length);
     } catch {
       /* ignore */
@@ -106,27 +105,25 @@ export const useChatMentions = () => {
 
   const onChatPage = location.pathname === "/chat";
 
-  // While on /chat: continuously suppress badge and update lastSeen
+  // On /chat: badge is zero (the chat page itself persists seen IDs).
   useEffect(() => {
     if (!onChatPage) return;
-    setLastSeenNow();
     setCount(0);
-    const interval = setInterval(() => {
-      setLastSeenNow();
-      setCount(0);
-    }, 2000);
-    const onHide = () => setLastSeenNow();
-    window.addEventListener("beforeunload", onHide);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      clearInterval(interval);
-      setLastSeenNow();
-      window.removeEventListener("beforeunload", onHide);
-      document.removeEventListener("visibilitychange", onHide);
-    };
   }, [onChatPage]);
 
-  // Initial + poll (skip when on chat page)
+  // Listen for the seen-set updates dispatched by the chat page so the badge
+  // drops immediately, without waiting for the next poll.
+  useEffect(() => {
+    const onSeenChanged = () => { if (!onChatPage) fetchCount(); };
+    const onStorage = (e: StorageEvent) => { if (e.key === SEEN_IDS_KEY && !onChatPage) fetchCount(); };
+    window.addEventListener("plugs_market_chat_mentions_seen_changed", onSeenChanged);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("plugs_market_chat_mentions_seen_changed", onSeenChanged);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [fetchCount, onChatPage]);
+
   useEffect(() => {
     if (!hasIdentity || onChatPage) {
       if (!hasIdentity) setCount(0);
