@@ -104,6 +104,50 @@ function censorUrl(content: string, matched: string): string {
   return content.split(matched).join("•".repeat(Math.max(3, matched.length)));
 }
 
+const INVITE_RX = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([a-zA-Z0-9-]{2,32})/gi;
+
+function extractInviteCodes(content: string): { code: string; raw: string }[] {
+  const out: { code: string; raw: string }[] = [];
+  const seen = new Set<string>();
+  const matches = String(content || "").matchAll(INVITE_RX);
+  for (const m of matches) {
+    const code = m[1];
+    if (!code || seen.has(code.toLowerCase())) continue;
+    seen.add(code.toLowerCase());
+    out.push({ code, raw: m[0] });
+  }
+  return out;
+}
+
+async function findDisallowedInvite(
+  content: string,
+  filter: any,
+  token: string,
+  inviteResolveCache: Map<string, string | null>,
+): Promise<string | null> {
+  const codes = extractInviteCodes(content);
+  if (codes.length === 0) return null;
+  const allowedCodes = new Set<string>((filter.allowed_invites || []).map((c: string) => String(c).toLowerCase()));
+  const allowedGuilds = new Set<string>((filter.allowed_guild_ids || []).map(String));
+  const currentGuildId = String(filter.guild_id || "");
+
+  for (const { code, raw } of codes) {
+    if (allowedCodes.has(code.toLowerCase())) continue;
+    let resolvedGuildId: string | null;
+    if (inviteResolveCache.has(code)) {
+      resolvedGuildId = inviteResolveCache.get(code) ?? null;
+    } else {
+      const r = await discordFetch(`/invites/${encodeURIComponent(code)}`, token);
+      resolvedGuildId = r.ok && r.body?.guild?.id ? String(r.body.guild.id) : null;
+      inviteResolveCache.set(code, resolvedGuildId);
+    }
+    if (resolvedGuildId && (resolvedGuildId === currentGuildId || allowedGuilds.has(resolvedGuildId))) continue;
+    return raw;
+  }
+  return null;
+}
+
+
 function formatDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return "définitif";
   if (seconds < 60) return `${seconds}s`;
