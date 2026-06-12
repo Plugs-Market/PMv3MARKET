@@ -31,6 +31,67 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.98.1",
+    date: "2026-06-12",
+    title: "Discord — cron polling accéléré à 1 minute",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ⚡ FRÉQUENCE DE POLLING ━━━━━━━━━━",
+      "Cron `pg_cron` Discord members tick passé de 2 minutes à 1 minute (granularité minimale supportée par pg_cron).",
+      "Ancien job `discord-members-tick-2min` désinscrit via `cron.unschedule()`, nouveau job `discord-members-tick-1min` créé avec expression `* * * * *`.",
+      "Détection plus rapide des arrivées/départs sur les serveurs Discord configurés (latence max ~60 s au lieu de ~120 s).",
+      "━━━━━━━━━━ 💰 IMPACT COÛT ━━━━━━━━━━",
+      "Reste largement gratuit : 43 200 invocations/mois (< 500K free tier Edge Functions).",
+      "Très en dessous des rate limits Discord (5 req / 2 min par bot).",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
+    version: "2.98.0",
+    date: "2026-06-12",
+    title: "Discord — suivi des arrivées & départs (cron polling)",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 📥 NOUVEAU MODULE MEMBER EVENTS ━━━━━━━━━━",
+      "Nouveau composant `AdminDiscordMemberEvents` accessible depuis le détail d'un serveur Discord.",
+      "Affichage chronologique des arrivées (join) et départs (leave) détectés sur chaque serveur configuré.",
+      "Liste paginée avec pseudo Discord, avatar, timestamp et type d'événement (badge coloré).",
+      "━━━━━━━━━━ ⚙️ EDGE FUNCTION DE POLLING ━━━━━━━━━━",
+      "Nouvelle Edge Function `discord-members-tick` qui compare le snapshot des membres avec le précédent.",
+      "Détection automatique des nouveaux membres et des membres disparus → insertion en base.",
+      "Optimisée pour rester dans le free tier (rate limit Discord respecté).",
+      "━━━━━━━━━━ ⏱️ CRON pg_cron ━━━━━━━━━━",
+      "Job `pg_cron` planifié toutes les 2 minutes (initialement) pour invoquer la fonction tick via `net.http_post`.",
+      "Migration SQL créant la table `discord_member_events` + GRANTs + policies RLS restrictives (admin only).",
+      "━━━━━━━━━━ 🔧 INTÉGRATION ADMIN ━━━━━━━━━━",
+      "Nouvel onglet dans `AdminDiscordGuildDetail` pour consulter les événements du serveur sélectionné.",
+      "Edge Function `admin-discord` enrichie pour servir l'historique des événements à l'UI admin.",
+      "Types Supabase régénérés.",
+    ],
+    files: {
+      created: [
+        "src/components/AdminDiscordMemberEvents.tsx",
+        "supabase/functions/discord-members-tick/index.ts",
+        "supabase/migrations/20260612175735_7d3bd174-8511-4834-82f0-a618bec11b8c.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscordGuildDetail.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.97.1",
     date: "2026-06-12",
     title: "Tchat groupe — lecteur vidéo, preview frame & upload poster",
