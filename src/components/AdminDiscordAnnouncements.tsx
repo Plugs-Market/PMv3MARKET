@@ -624,11 +624,62 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
                   </div>
                   {b.style === 5 ? (
                     <Input value={b.url || ""} onChange={(e) => updateBtn(i, { url: e.target.value })} placeholder="https://…" className="text-xs" />
-                  ) : (
-                    <div className="text-[10px] text-muted-foreground italic px-1">
-                      Bouton décoratif (custom_id : <code>{b.custom_id}</code>)
-                    </div>
-                  )}
+                  ) : (() => {
+                    const at = (b.action_type || "none") as ButtonAction["action_type"];
+                    const pl = (b.action_payload || {}) as any;
+                    const setAction = (newType: ButtonAction["action_type"]) => {
+                      let newPayload: any = {};
+                      if (newType === "ephemeral_link") newPayload = { text: "Voici votre lien :", url: "https://", label: "Ouvrir" };
+                      else if (newType === "public_message") newPayload = { text: "" };
+                      else if (newType === "toggle_role") newPayload = { role_id: "", mode: "toggle" };
+                      updateBtn(i, { action_type: newType, action_payload: newPayload });
+                    };
+                    const setPayload = (p: any) => updateBtn(i, { action_payload: { ...pl, ...p } });
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <Label className="text-[10px] text-muted-foreground shrink-0">Action au clic</Label>
+                          <Select value={at} onValueChange={(v) => setAction(v as any)}>
+                            <SelectTrigger className="h-8 text-xs flex-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {ACTION_TYPES.map((a) => (
+                                <SelectItem key={a.value} value={a.value as string} className="text-xs">{a.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {at === "ephemeral_link" && (
+                          <div className="space-y-1.5">
+                            <Textarea value={pl.text || ""} onChange={(e) => setPayload({ text: e.target.value })} placeholder="Texte affiché au clicker" rows={2} className="text-xs" maxLength={2000} />
+                            <Input value={pl.url || ""} onChange={(e) => setPayload({ url: e.target.value })} placeholder="https://…" className="text-xs" />
+                            <Input value={pl.label || ""} onChange={(e) => setPayload({ label: e.target.value })} placeholder="Libellé du bouton lien (ex. Ouvrir)" maxLength={80} className="text-xs" />
+                          </div>
+                        )}
+                        {at === "public_message" && (
+                          <Textarea value={pl.text || ""} onChange={(e) => setPayload({ text: e.target.value })} placeholder="Message public dans le salon" rows={3} className="text-xs" maxLength={2000} />
+                        )}
+                        {at === "toggle_role" && (
+                          <div className="space-y-1.5">
+                            <Select value={pl.role_id || ""} onValueChange={(v) => setPayload({ role_id: v })}>
+                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={roles.length ? "— Choisir un rôle —" : "Choisis d'abord un serveur"} /></SelectTrigger>
+                              <SelectContent>
+                                {roles.map((r) => <SelectItem key={r.id} value={r.id} className="text-xs">{r.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                            <Select value={pl.mode || "toggle"} onValueChange={(v) => setPayload({ mode: v })}>
+                              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="toggle" className="text-xs">Basculer (ajouter si absent, retirer sinon)</SelectItem>
+                                <SelectItem value="add" className="text-xs">Toujours ajouter</SelectItem>
+                                <SelectItem value="remove" className="text-xs">Toujours retirer</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        <p className="text-[9px] text-muted-foreground italic">{ACTION_TYPES.find((a) => a.value === at)?.hint}</p>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
