@@ -69,6 +69,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       }
       setIsConnected(!!c.is_connected);
       if (c.bot_token_masked) setBotToken(c.bot_token_masked);
+      setPublicKey(c.public_key || "");
     }
   };
 
