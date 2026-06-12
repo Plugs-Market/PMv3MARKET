@@ -199,6 +199,47 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   useEffect(() => { loadRolesFor(newLink.guild_id, setRolesForCreate); }, [newLink.guild_id, sessionToken]);
   useEffect(() => { loadRolesFor(rejoinGuild, setRejoinRoles); }, [rejoinGuild, sessionToken]);
+  useEffect(() => { loadRolesFor(editForm.guild_id, setRolesForEdit); }, [editForm.guild_id, sessionToken]);
+
+  const openEdit = (l: Link) => {
+    setEditingLink(l);
+    setEditForm({
+      label: l.label || "",
+      guild_id: l.guild_id,
+      role_id: l.role_id || "none",
+      max_uses: l.max_uses != null ? String(l.max_uses) : "",
+      expires_at: l.expires_at ? new Date(l.expires_at).toISOString().slice(0, 16) : "",
+      is_active: l.is_active,
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editingLink) return;
+    setEditSaving(true);
+    try {
+      const role = rolesForEdit.find((r) => r.id === editForm.role_id);
+      const guild = guilds.find((g) => g.id === editForm.guild_id);
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "update_link",
+          session_token: sessionToken,
+          id: editingLink.id,
+          label: editForm.label.trim() || null,
+          guild_id: editForm.guild_id,
+          guild_name: guild?.name || null,
+          role_id: editForm.role_id !== "none" ? editForm.role_id : null,
+          role_name: editForm.role_id !== "none" ? (role?.name || null) : null,
+          max_uses: editForm.max_uses ? Number(editForm.max_uses) : null,
+          expires_at: editForm.expires_at ? new Date(editForm.expires_at).toISOString() : null,
+          is_active: editForm.is_active,
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Lien mis à jour — la même URL fonctionne avec la nouvelle config");
+      setEditingLink(null);
+      loadLinks();
+    } finally { setEditSaving(false); }
+  };
 
   useEffect(() => {
     (async () => {
