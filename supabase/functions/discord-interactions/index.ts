@@ -50,8 +50,8 @@ async function discordBot(path: string, token: string, init: RequestInit = {}): 
 
 // ===== Decrypt bot token (mirror of admin-discord) =====
 async function decrypt(encrypted: string): Promise<string> {
-  const keyHex = Deno.env.get("AES_ENCRYPTION_KEY")!;
-  const keyBytes = hexToBytes(keyHex);
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
   const data = Uint8Array.from(atob(encrypted), (c) => c.charCodeAt(0));
   const iv = data.slice(0, 12);
