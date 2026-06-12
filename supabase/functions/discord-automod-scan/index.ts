@@ -166,7 +166,7 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   const displayedContent = filter.censor
     ? (kind === "word" ? censorContent(rawContent, matched) : censorUrl(rawContent, matched))
     : rawContent;
-  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : "Mot détecté";
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : (kind as any) === "spam" ? "Spam détecté" : "Mot détecté";
   const payload = {
     content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
@@ -261,11 +261,12 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
-async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>) {
-  const [wordsRes, linksRes, invitesRes] = await Promise.all([
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>, spamSanctioned: Set<string>) {
+  const [wordsRes, linksRes, invitesRes, spamRes] = await Promise.all([
     supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_invite_filters").select("*").eq("enabled", true),
+    supabase.from("discord_automod_spam_filters").select("*").eq("enabled", true),
   ]);
 
   type Job = { kind: "word" | "link" | "invite"; filter: any; match: (content: string) => Promise<string | null> | string | null };
@@ -283,7 +284,9 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
     jobs.push({ kind: "invite", filter: f, match: (c) => findDisallowedInvite(c, f, token, inviteResolveCache) });
   }
 
-  // Group jobs per guild to fetch channels/messages once per guild per scan
+  const spamByGuild = new Map<string, any>();
+  for (const f of (spamRes.data || [])) spamByGuild.set(String(f.guild_id), f);
+
   const byGuild = new Map<string, Job[]>();
   for (const j of jobs) {
     const gid = String(j.filter.guild_id);
@@ -291,12 +294,13 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
     arr.push(j);
     byGuild.set(gid, arr);
   }
+  for (const gid of spamByGuild.keys()) if (!byGuild.has(gid)) byGuild.set(gid, []);
 
   const results: any[] = [];
   for (const [guildId, guildJobs] of byGuild.entries()) {
-    let checked = 0, deleted = 0, logged = 0, errors = 0;
+    let checked = 0, deleted = 0, logged = 0, errors = 0, spamHits = 0;
+    const spamCfg = spamByGuild.get(guildId);
 
-    // Ensure alert action on each rule
     for (const j of guildJobs) {
       const ruleKey = `${guildId}:${j.kind}:${j.filter.discord_rule_id || "no-rule"}:${j.filter.alert_channel_id || "no-alert"}`;
       if (!ensuredRules.has(ruleKey)) {
@@ -316,15 +320,19 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
       channelCache.set(guildId, allChannels);
     }
 
-    // Union of ignored channels: a channel ignored by ALL applicable jobs is skipped; per-message we re-check per job
     const channels = allChannels
       .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)))
       .slice(0, MAX_CHANNELS_PER_GUILD);
 
+    const spamCollector = new Map<string, { ts: number; messageId: string; channel: any; message: any }[]>();
+    const spamIgnoredChannels = new Set<string>((spamCfg?.ignored_channel_ids || []).map(String));
+    const spamIgnoredRoles = new Set<string>((spamCfg?.ignored_role_ids || []).map(String));
+
     for (const channel of channels) {
       const channelId = String(channel.id);
       const applicableJobs = guildJobs.filter((j) => !(j.filter.ignored_channel_ids || []).map(String).includes(channelId));
-      if (applicableJobs.length === 0) continue;
+      const spamApplies = !!spamCfg && !spamIgnoredChannels.has(channelId);
+      if (applicableJobs.length === 0 && !spamApplies) continue;
 
       const messagesRes = await discordFetch(`/channels/${channel.id}/messages?limit=${MAX_MESSAGES_PER_CHANNEL}`, token);
       if (!messagesRes.ok || !Array.isArray(messagesRes.body)) { errors++; continue; }
@@ -333,9 +341,20 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
         checked++;
         const messageId = String(message?.id || "");
         if (!messageId || message?.author?.bot) continue;
-        if (discordSnowflakeTime(messageId) < Date.now() - RECENT_WINDOW_MS) continue;
+        const msgTs = discordSnowflakeTime(messageId);
+        if (msgTs < Date.now() - RECENT_WINDOW_MS) continue;
         const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
 
+        if (spamApplies) {
+          const userId = String(message.author?.id || "");
+          if (userId && !memberRoles.some((r) => spamIgnoredRoles.has(r))) {
+            const arr = spamCollector.get(userId) || [];
+            arr.push({ ts: msgTs, messageId, channel, message });
+            spamCollector.set(userId, arr);
+          }
+        }
+
+        let messageDeleted = false;
         for (const job of applicableJobs) {
           const seenKey = `${job.kind}:${messageId}`;
           if (seenMessageIds.has(seenKey)) continue;
@@ -351,8 +370,8 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
             method: "DELETE",
             headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod (${job.kind}): ${matched}`) },
           });
-          if (del.ok) { deleted++; actions.push("Message supprimé"); }
-          else if (del.status === 404) { deleted++; actions.push("Message déjà supprimé ou bloqué par Discord"); }
+          if (del.ok) { deleted++; actions.push("Message supprimé"); messageDeleted = true; }
+          else if (del.status === 404) { deleted++; actions.push("Message déjà supprimé ou bloqué par Discord"); messageDeleted = true; }
           else { actions.push(`Suppression échouée (${del.status})`); errors++; }
 
           const userId = String(message.author?.id || "");
@@ -377,16 +396,70 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
 
           const logSent = await sendModerationLog(token, job.filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"], job.kind);
           if (logSent) logged++;
-
-          // Stop processing this message — already deleted
           break;
+        }
+        if (messageDeleted && spamApplies) {
+          const userId = String(message.author?.id || "");
+          const arr = spamCollector.get(userId);
+          if (arr) spamCollector.set(userId, arr.filter((x) => x.messageId !== messageId));
         }
       }
     }
-    results.push({ guild_id: guildId, channels: channels.length, jobs: guildJobs.length, checked, deleted, logged, errors });
+
+    if (spamCfg) {
+      const intervalMs = Math.max(1, Number(spamCfg.interval_seconds) || 5) * 1000;
+      const limit = Math.max(2, Number(spamCfg.message_limit) || 5);
+      const now = Date.now();
+      for (const [userId, items] of spamCollector.entries()) {
+        const recent = items.filter((x) => x.ts >= now - intervalMs).sort((a, b) => b.ts - a.ts);
+        if (recent.length < limit) continue;
+        const sanctionKey = `spam:${guildId}:${userId}:${recent[0].messageId}`;
+        if (spamSanctioned.has(sanctionKey)) continue;
+        spamSanctioned.add(sanctionKey);
+        spamHits++;
+        const matched = `${recent.length} msg / ${spamCfg.interval_seconds}s`;
+        const actions: string[] = [];
+
+        if (spamCfg.delete_messages !== false) {
+          let delOk = 0;
+          for (const it of recent) {
+            const del = await discordFetch(`/channels/${it.channel.id}/messages/${it.messageId}`, token, {
+              method: "DELETE",
+              headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod (spam): ${matched}`) },
+            });
+            if (del.ok || del.status === 404) { deleted++; delOk++; } else errors++;
+          }
+          actions.push(`${delOk} messages supprimés`);
+        }
+
+        try {
+          if (spamCfg.timeout_enabled && Number(spamCfg.timeout_seconds) > 0) {
+            const muted = await applyMute(token, guildId, userId, Number(spamCfg.timeout_seconds), matched);
+            actions.push(muted ? `Mute ${formatDuration(Number(spamCfg.timeout_seconds))}` : "Mute échoué");
+          }
+          if (spamCfg.ban_enabled) {
+            const banned = await applyBan(token, supabase, guildId, userId, Number(spamCfg.ban_seconds) || 0, matched);
+            actions.push(banned ? `Ban ${formatDuration(Number(spamCfg.ban_seconds) || 0)}` : "Ban échoué");
+          } else if (spamCfg.kick_enabled) {
+            const kicked = await applyKick(token, guildId, userId, matched);
+            actions.push(kicked ? "Kick effectué" : "Kick échoué");
+          }
+        } catch (e) {
+          errors++;
+          console.warn("[automod] spam sanction failed", { guild_id: guildId, user_id: userId, error: (e as Error).message });
+        }
+
+        const lastMsg = recent[0];
+        const logSent = await sendModerationLog(token, spamCfg, lastMsg.channel, lastMsg.message, matched, actions.length ? actions : ["Détection effectuée"], "spam" as any);
+        if (logSent) logged++;
+      }
+    }
+
+    results.push({ guild_id: guildId, channels: channels.length, jobs: guildJobs.length, checked, deleted, logged, errors, spam_hits: spamHits });
   }
   return results;
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -408,10 +481,11 @@ Deno.serve(async (req) => {
     const channelCache = new Map<string, any[]>();
     const ensuredRules = new Set<string>();
     const inviteResolveCache = new Map<string, string | null>();
+    const spamSanctioned = new Set<string>();
     const runs: any[] = [];
 
     do {
-      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules, inviteResolveCache);
+      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules, inviteResolveCache, spamSanctioned);
       runs.push({ at: new Date().toISOString(), results });
       if (!loopSeconds || Date.now() + intervalMs > deadline) break;
       await delay(intervalMs);
