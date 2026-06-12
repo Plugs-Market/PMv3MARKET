@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft, Filter, Plus, X, Save, Loader2,
   Hash, Users, EyeOff, VolumeX, Ban, Bell, Clock, AlertTriangle, CheckCircle2,
+  UserMinus, Gavel, MicOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,14 +28,17 @@ interface Config {
   silent: boolean;
   block_before_send: boolean;
   alert_channel_id: string | null;
+  timeout_enabled: boolean;
   timeout_seconds: number;
+  kick_enabled: boolean;
+  ban_enabled: boolean;
+  ban_seconds: number;
   custom_block_message: string | null;
   last_synced_at?: string | null;
   last_sync_error?: string | null;
 }
 
 const TIMEOUT_PRESETS: { v: number; label: string }[] = [
-  { v: 0, label: "Aucun" },
   { v: 60, label: "1 minute" },
   { v: 300, label: "5 minutes" },
   { v: 600, label: "10 minutes" },
@@ -44,6 +48,15 @@ const TIMEOUT_PRESETS: { v: number; label: string }[] = [
   { v: 604800, label: "7 jours" },
 ];
 
+const BAN_PRESETS: { v: number; label: string }[] = [
+  { v: 0, label: "Définitif (permanent)" },
+  { v: 3600, label: "1 heure" },
+  { v: 21600, label: "6 heures" },
+  { v: 86400, label: "1 jour" },
+  { v: 604800, label: "7 jours" },
+  { v: 2592000, label: "30 jours" },
+];
+
 const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
   const [loading, setLoading] = useState(true);
@@ -51,7 +64,11 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
   const [cfg, setCfg] = useState<Config>({
     enabled: false, words: [], ignored_role_ids: [], ignored_channel_ids: [],
     censor: false, silent: false, block_before_send: true,
-    alert_channel_id: null, timeout_seconds: 0, custom_block_message: null,
+    alert_channel_id: null,
+    timeout_enabled: false, timeout_seconds: 600,
+    kick_enabled: false,
+    ban_enabled: false, ban_seconds: 0,
+    custom_block_message: null,
   });
   const [roles, setRoles] = useState<Role[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -216,22 +233,40 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
                 onChange={(v) => setCfg({ ...cfg, silent: v })}
               />
 
-              <div>
-                <Label className="flex items-center gap-2 text-sm mb-1.5">
-                  <Clock size={14} className="text-orange-400" /> Exclusion automatique (timeout)
-                </Label>
-                <Select
-                  value={String(cfg.timeout_seconds)}
-                  onValueChange={(v) => setCfg({ ...cfg, timeout_seconds: Number(v) })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {TIMEOUT_PRESETS.map((p) => (
-                      <SelectItem key={p.v} value={String(p.v)}>{p.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* === MUTE / TIMEOUT === */}
+              <SanctionBlock
+                icon={<MicOff size={14} className="text-orange-400" />}
+                title="Réduire au silence (mute)"
+                desc="L'utilisateur ne pourra plus envoyer de messages pendant la durée définie."
+                enabled={cfg.timeout_enabled}
+                onToggle={(v) => setCfg({ ...cfg, timeout_enabled: v })}
+                duration={cfg.timeout_seconds}
+                onDuration={(v) => setCfg({ ...cfg, timeout_seconds: v })}
+                presets={TIMEOUT_PRESETS}
+              />
+
+              {/* === KICK === */}
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5"><UserMinus size={14} className="text-amber-400" /></div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Exclure du serveur (kick)</p>
+                  <p className="text-xs text-muted-foreground">L'utilisateur est expulsé du serveur. Il peut rejoindre à nouveau avec une invitation.</p>
+                </div>
+                <Switch checked={cfg.kick_enabled} onCheckedChange={(v) => setCfg({ ...cfg, kick_enabled: v })} />
               </div>
+
+              {/* === BAN === */}
+              <SanctionBlock
+                icon={<Gavel size={14} className="text-red-500" />}
+                title="Bannir du serveur"
+                desc="L'utilisateur est banni. Choisissez une durée ou un bannissement définitif."
+                enabled={cfg.ban_enabled}
+                onToggle={(v) => setCfg({ ...cfg, ban_enabled: v })}
+                duration={cfg.ban_seconds}
+                onDuration={(v) => setCfg({ ...cfg, ban_seconds: v })}
+                presets={BAN_PRESETS}
+                durationLabel="Durée du bannissement"
+              />
 
               <div>
                 <Label className="flex items-center gap-2 text-sm mb-1.5">
@@ -351,6 +386,40 @@ const Row = ({ icon, title, desc, checked, disabled = false, onChange }: {
       <p className="text-xs text-muted-foreground">{desc}</p>
     </div>
     <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+  </div>
+);
+
+const SanctionBlock = ({ icon, title, desc, enabled, onToggle, duration, onDuration, presets, durationLabel = "Durée" }: {
+  icon: React.ReactNode; title: string; desc: string;
+  enabled: boolean; onToggle: (v: boolean) => void;
+  duration: number; onDuration: (v: number) => void;
+  presets: { v: number; label: string }[];
+  durationLabel?: string;
+}) => (
+  <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-3">
+    <div className="flex items-start gap-3">
+      <div className="mt-0.5">{icon}</div>
+      <div className="flex-1">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{desc}</p>
+      </div>
+      <Switch checked={enabled} onCheckedChange={onToggle} />
+    </div>
+    {enabled && (
+      <div className="pl-7">
+        <Label className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1.5">
+          <Clock size={12} /> {durationLabel}
+        </Label>
+        <Select value={String(duration)} onValueChange={(v) => onDuration(Number(v))}>
+          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {presets.map((p) => (
+              <SelectItem key={p.v} value={String(p.v)}>{p.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    )}
   </div>
 );
 

@@ -728,6 +728,8 @@ export type Database = {
       discord_automod_word_filters: {
         Row: {
           alert_channel_id: string | null
+          ban_enabled: boolean
+          ban_seconds: number
           block_before_send: boolean
           censor: boolean
           created_at: string
@@ -737,15 +739,19 @@ export type Database = {
           guild_id: string
           ignored_channel_ids: string[]
           ignored_role_ids: string[]
+          kick_enabled: boolean
           last_sync_error: string | null
           last_synced_at: string | null
           silent: boolean
+          timeout_enabled: boolean
           timeout_seconds: number
           updated_at: string
           words: string[]
         }
         Insert: {
           alert_channel_id?: string | null
+          ban_enabled?: boolean
+          ban_seconds?: number
           block_before_send?: boolean
           censor?: boolean
           created_at?: string
@@ -755,15 +761,19 @@ export type Database = {
           guild_id: string
           ignored_channel_ids?: string[]
           ignored_role_ids?: string[]
+          kick_enabled?: boolean
           last_sync_error?: string | null
           last_synced_at?: string | null
           silent?: boolean
+          timeout_enabled?: boolean
           timeout_seconds?: number
           updated_at?: string
           words?: string[]
         }
         Update: {
           alert_channel_id?: string | null
+          ban_enabled?: boolean
+          ban_seconds?: number
           block_before_send?: boolean
           censor?: boolean
           created_at?: string
@@ -773,9 +783,11 @@ export type Database = {
           guild_id?: string
           ignored_channel_ids?: string[]
           ignored_role_ids?: string[]
+          kick_enabled?: boolean
           last_sync_error?: string | null
           last_synced_at?: string | null
           silent?: boolean
+          timeout_enabled?: boolean
           timeout_seconds?: number
           updated_at?: string
           words?: string[]
@@ -968,6 +980,33 @@ export type Database = {
           guild_id?: string
           member_id?: string
           seen_at?: string
+        }
+        Relationships: []
+      }
+      discord_pending_unbans: {
+        Row: {
+          created_at: string
+          guild_id: string
+          id: string
+          reason: string | null
+          unban_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          guild_id: string
+          id?: string
+          reason?: string | null
+          unban_at: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          guild_id?: string
+          id?: string
+          reason?: string | null
+          unban_at?: string
+          user_id?: string
         }
         Relationships: []
       }
