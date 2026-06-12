@@ -46,9 +46,13 @@ async function getChatStatus(supabase: any): Promise<{ chat_enabled: boolean; ch
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const ALLOWED_AUDIO_TYPES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"];
 const MAX_IMAGE_SIZE = 25 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
+
+function isVideoPath(p: string): boolean { return /\.(mp4|webm|mov)$/i.test(p); }
 
 function isString(v: unknown): v is string { return typeof v === "string"; }
 function isValidUUID(v: unknown): boolean { return isString(v) && UUID_RE.test(v); }
@@ -132,7 +136,7 @@ async function deleteMessageStorage(
 ): Promise<void> {
   try {
     if (!encryptedContent) return;
-    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif") return;
+    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif" && messageType !== "video") return;
     const url = await decrypt(encryptedContent);
     if (!url || url === "[message chiffré]") return;
     const marker = "/storage/v1/object/public/chat-images/";
@@ -622,23 +626,40 @@ Deno.serve(async (req) => {
 
       const files = body.files;
       if (!Array.isArray(files) || files.length === 0) return json({ success: false, error: "files requis" }, 400, cors);
-      if (files.length > 9) return json({ success: false, error: "Maximum 9 images par envoi" }, 400, cors);
+      if (files.length > 9) return json({ success: false, error: "Maximum 9 fichiers par envoi" }, 400, cors);
 
+      const isAuthorAdmin = author.kind === "app" && isAdminUser(author.user);
+      let hasVideo = false;
       for (const f of files) {
         const t = (f as any)?.type;
         const s = (f as any)?.size;
-        if (!isString(t) || !ALLOWED_IMAGE_TYPES.includes(t)) return json({ success: false, error: "Format non supporté" }, 400, cors);
-        if (typeof s !== "number" || s <= 0 || s > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse" }, 400, cors);
+        if (!isString(t)) return json({ success: false, error: "Format non supporté" }, 400, cors);
+        if (ALLOWED_IMAGE_TYPES.includes(t)) {
+          if (typeof s !== "number" || s <= 0 || s > MAX_IMAGE_SIZE) return json({ success: false, error: "Image trop volumineuse" }, 400, cors);
+        } else if (ALLOWED_VIDEO_TYPES.includes(t)) {
+          if (!isAuthorAdmin) return json({ success: false, error: "Seuls les administrateurs peuvent envoyer des vidéos" }, 403, cors);
+          if (typeof s !== "number" || s <= 0 || s > MAX_VIDEO_SIZE) return json({ success: false, error: "Vidéo trop volumineuse (max 50 Mo)" }, 400, cors);
+          hasVideo = true;
+        } else {
+          return json({ success: false, error: "Format non supporté" }, 400, cors);
+        }
       }
+      // Pas de mix vidéo + autres fichiers (simplifie le rendu et évite les media groups mixtes)
+      if (hasVideo && files.length > 1) return json({ success: false, error: "Envoyez la vidéo seule" }, 400, cors);
 
-      const allowed = await checkRateLimit(supabase, authorRateKey(author, "chat_img"), 10, 1);
-      if (!allowed) return json({ success: false, error: "Trop d'images, réessayez dans un instant" }, 429, cors);
+      const allowed = await checkRateLimit(supabase, authorRateKey(author, hasVideo ? "chat_vid" : "chat_img"), hasVideo ? 3 : 10, 1);
+      if (!allowed) return json({ success: false, error: "Trop d'envois, réessayez dans un instant" }, 429, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
       const uploads: { path: string; token: string }[] = [];
       for (const f of files) {
         const mime: string = (f as any).type;
-        const ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
+        let ext = "jpg";
+        if (ALLOWED_VIDEO_TYPES.includes(mime)) {
+          ext = mime === "video/webm" ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
+        } else {
+          ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
+        }
         const path = `${folderId}/${crypto.randomUUID()}.${ext}`;
         const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
         if (error || !data?.token) return json({ success: false, error: "Préparation upload échouée" }, 500, cors);
@@ -662,25 +683,33 @@ Deno.serve(async (req) => {
         ? { user_id: author.user.id, source: "app" }
         : { user_id: null, telegram_chat_id: author.tg.id, source: "telegram" };
 
-      // Validation stricte: chaque path doit appartenir au dossier de l'auteur (anti-spoof)
+      const isAuthorAdmin = author.kind === "app" && isAdminUser(author.user);
+      let containsVideo = false;
       for (const p of paths) {
         if (!isString(p) || !p.startsWith(`${folderId}/`) || p.includes("..")) {
           return json({ success: false, error: "Path non autorisé" }, 403, cors);
         }
+        if (isVideoPath(p)) {
+          if (!isAuthorAdmin) return json({ success: false, error: "Vidéo non autorisée" }, 403, cors);
+          containsVideo = true;
+        }
       }
+      if (containsVideo && paths.length > 1) return json({ success: false, error: "Vidéo seule autorisée" }, 400, cors);
 
-      const groupId = paths.length > 1 ? crypto.randomUUID() : null;
+      const groupId = (paths.length > 1 && !containsVideo) ? crypto.randomUUID() : null;
       const sentMessages: any[] = [];
       const clientId = authorClientId(author);
 
       for (const path of paths) {
+        const isVid = isVideoPath(path as string);
+        const msgType = isVid ? "video" : "image";
         const { data: urlData } = supabase.storage.from("chat-images").getPublicUrl(path as string);
         const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);
         const insertRow: Record<string, unknown> = {
           ...insertBase,
           encrypted_username: encUsername,
           encrypted_content: encContent,
-          message_type: "image",
+          message_type: msgType,
         };
         if (groupId) insertRow.media_group_id = groupId;
         const { data: msg, error } = await supabase.from("group_messages").insert(insertRow).select().single();
@@ -688,7 +717,7 @@ Deno.serve(async (req) => {
         recordChatMember(supabase, author, encUsername);
         sentMessages.push({
           id: msg.id, user_id: clientId, username: author.displayName,
-          content: urlData.publicUrl, message_type: "image", created_at: msg.created_at,
+          content: urlData.publicUrl, message_type: msgType, created_at: msg.created_at,
           media_group_id: groupId,
         });
       }
@@ -1063,7 +1092,7 @@ Deno.serve(async (req) => {
           replyToId = replyMsg.id;
           const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
           replyToUsername = await encrypt(decUser);
-          replyToContent = replyMsg.message_type === "image" ? await encrypt("📷 Image") : await encrypt(decContent.substring(0, 100));
+          replyToContent = replyMsg.message_type === "image" ? await encrypt("📷 Image") : replyMsg.message_type === "video" ? await encrypt("🎥 Vidéo") : await encrypt(decContent.substring(0, 100));
         }
       }
 
@@ -1129,7 +1158,7 @@ Deno.serve(async (req) => {
           replyToId = replyMsg.id;
           const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
           replyToUsername = await encrypt(decUser);
-          const previewMap: Record<string, string> = { image: "📷 Image", voice: "🎤 Vocal", sticker: "💟 Sticker", gif: "🎞️ GIF" };
+          const previewMap: Record<string, string> = { image: "📷 Image", video: "🎥 Vidéo", voice: "🎤 Vocal", sticker: "💟 Sticker", gif: "🎞️ GIF" };
           const preview = previewMap[replyMsg.message_type] || decContent.substring(0, 100);
           replyToContent = await encrypt(preview);
         }

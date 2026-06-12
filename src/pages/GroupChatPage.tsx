@@ -11,6 +11,7 @@ import AuthModal from "@/components/AuthModal";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
+import CachedVideo from "@/components/CachedVideo";
 
 interface MessageReaction {
   emoji: string;
@@ -248,7 +249,7 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string }[]>([]);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video" }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
@@ -1168,18 +1169,30 @@ const GroupChatPage = () => {
     }
   };
 
+  const isAdmin = !!user && (user.grade === "Admin" || (Array.isArray((user as any).grades) && (user as any).grades.includes("Admin")));
+  const ALLOWED_VIDEO = ["video/mp4", "video/webm", "video/quicktime"];
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const allowedImg = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const remaining = 9 - imageFiles.length;
-    if (remaining <= 0) { alert("Maximum 9 images par envoi."); return; }
+    if (remaining <= 0) { alert("Maximum 9 fichiers par envoi."); return; }
+
+    // Détection vidéo : seuls les admins peuvent envoyer une vidéo, max 50 Mo, et seule (pas de mix)
+    const videoFile = files.find((f) => ALLOWED_VIDEO.includes(f.type));
+    if (videoFile) {
+      if (!isAdmin) { alert("Seuls les administrateurs peuvent envoyer des vidéos."); return; }
+      if (imageFiles.length > 0) { alert("Envoyez la vidéo seule (sans autres fichiers)."); return; }
+      if (videoFile.size > 50 * 1024 * 1024) { alert(`Vidéo trop volumineuse (max 50 Mo) : ${videoFile.name}`); return; }
+      setImageFiles([{ file: videoFile, preview: URL.createObjectURL(videoFile), kind: "video" }]);
+      return;
+    }
 
     const accepted: File[] = [];
     for (const file of files.slice(0, remaining)) {
-      if (!allowed.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
-      // Limite haute (avant compression) pour accepter les photos brutes des smartphones haut de gamme
+      if (!allowedImg.includes(file.type)) { alert(`Format non supporté: ${file.name}`); continue; }
       if (file.size > 30 * 1024 * 1024) { alert(`Image trop volumineuse (max 30 Mo): ${file.name}`); continue; }
       accepted.push(file);
     }
@@ -1187,9 +1200,9 @@ const GroupChatPage = () => {
 
     // Compression côté client (resize ≤1600px + WebP) → réduit fortement les coûts Cloud
     const compressed = await Promise.all(accepted.map((f) => compressImage(f)));
-    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    const toAdd = compressed.map((file) => ({ file, preview: URL.createObjectURL(file), kind: "image" as const }));
     setImageFiles((prev) => [...prev, ...toAdd]);
-    if (files.length > remaining) alert(`Seules ${remaining} image(s) ont été ajoutées (maximum 9).`);
+    if (files.length > remaining) alert(`Seules ${remaining} fichier(s) ont été ajoutés (maximum 9).`);
   };
 
   const removeImageAt = (idx: number) => {
@@ -1217,15 +1230,16 @@ const GroupChatPage = () => {
     const tempGroupId = imageFiles.length > 1 ? `temp-grp-${Date.now()}` : null;
     const baseTs = Date.now();
     const filesToUpload = imageFiles.slice();
+    const hasVideo = filesToUpload.some((f) => f.kind === "video");
     const optimistic: ChatMessage[] = filesToUpload.map((item, idx) => ({
       id: `temp-img-${baseTs}-${idx}`,
       user_id: myClientId || "",
       username: myDisplayName,
       content: item.preview,
-      message_type: "image",
+      message_type: item.kind === "video" ? "video" : "image",
       created_at: new Date(baseTs + idx).toISOString(),
       avatar_url: myAvatarUrl,
-      media_group_id: tempGroupId,
+      media_group_id: hasVideo ? null : tempGroupId,
       uploading: true,
       uploadProgress: 0,
     }));
@@ -1748,7 +1762,7 @@ const GroupChatPage = () => {
                     </div>
                   );
 
-                  const isMedia = msg.message_type === "sticker" || msg.message_type === "gif";
+                  const isMedia = msg.message_type === "sticker" || msg.message_type === "gif" || msg.message_type === "video";
 
                   return (
                     <div key={msg.id} id={`chat-msg-${msg.id}`} className={`flex items-end gap-1.5 w-full max-w-full min-w-0 overflow-x-hidden mb-1 px-1 rounded-2xl [contain:layout_paint_style] ${isMe ? "justify-end" : "justify-start"}`}>
@@ -1910,6 +1924,24 @@ const GroupChatPage = () => {
                                 }} />
                             );
                           }
+                          if (msg.message_type === "video") {
+                            const videoSafe = msg.uploading && typeof msg.content === "string" && msg.content.startsWith("blob:")
+                              ? msg.content
+                              : safeHttpUrl(msg.content);
+                            if (!videoSafe) return <p className="text-xs text-muted-foreground italic">Vidéo invalide</p>;
+                            return (
+                              <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-black/40" onTouchStart={(e) => e.stopPropagation()}>
+                                {msg.uploading ? (
+                                  <>
+                                    <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                    <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />
+                                  </>
+                                ) : (
+                                  <CachedVideo src={videoSafe} controls preload="metadata" playsInline className="block max-w-full max-h-60 rounded-lg" />
+                                )}
+                              </div>
+                            );
+                          }
                           if (msg.message_type === "voice") {
                             const voiceSafe = safeHttpUrl(msg.content);
                             return voiceSafe ? <VoicePlayer src={voiceSafe} isMe={isMe} /> : <p className="text-xs text-muted-foreground italic">Audio invalide</p>;
@@ -2037,7 +2069,7 @@ const GroupChatPage = () => {
                 className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
                 onClick={() => {
                   setContextMenu(null);
-                  const preview = msg.message_type === "image" ? "📷 Image" : msg.message_type === "voice" ? "🎤 Vocal" : msg.message_type === "sticker" ? "🌟 Sticker" : msg.message_type === "gif" ? "🎞️ GIF" : msg.content.substring(0, 100);
+                  const preview = msg.message_type === "image" ? "📷 Image" : msg.message_type === "video" ? "🎥 Vidéo" : msg.message_type === "voice" ? "🎤 Vocal" : msg.message_type === "sticker" ? "🌟 Sticker" : msg.message_type === "gif" ? "🎞️ GIF" : msg.content.substring(0, 100);
                   setReplyTo({ id: msg.id, username: msg.username, content: preview });
                 }}
               >
@@ -2169,7 +2201,11 @@ const GroupChatPage = () => {
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {imageFiles.map((item, idx) => (
               <div key={idx} className="relative shrink-0">
-                <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                {item.kind === "video" ? (
+                  <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-black" />
+                ) : (
+                  <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
+                )}
                 <button
                   type="button"
                   onClick={() => removeImageAt(idx)}
@@ -2259,7 +2295,7 @@ const GroupChatPage = () => {
                 onPickGif={(g) => handleSendMedia("gif", g.preview || g.url)}
               />
               <div className="flex w-full min-w-0 items-end gap-2 overflow-visible pt-1">
-                <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleImageSelect} />
+                <input ref={fileInputRef} type="file" multiple accept={isAdmin ? "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp,image/gif"} className="hidden" onChange={handleImageSelect} />
                 <Button variant="ghost" size="icon" className="shrink-0 rounded-full h-[42px] w-[42px]"
                   onClick={() => fileInputRef.current?.click()} disabled={uploadingImage}>
                   <ImagePlus size={20} />
