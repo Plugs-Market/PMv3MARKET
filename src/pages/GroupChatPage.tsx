@@ -1816,7 +1816,20 @@ const GroupChatPage = () => {
                                   className="h-8 w-8 rounded object-cover shrink-0 border border-border/40" />
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className={`min-w-0 text-[10.5px] font-semibold truncate ${authorColor}`}>{displayUsername(msg.reply_to_username)}</p>
+                                {(() => {
+                                  const replyAdmin = isAdminName(msg.reply_to_username);
+                                  const replyNameColor = isMe
+                                    ? undefined
+                                    : (replyAdmin ? ADMIN_NAME_COLOR : colorForName(msg.reply_to_username));
+                                  return (
+                                    <p
+                                      className={`min-w-0 text-[10.5px] font-semibold truncate ${isMe ? authorColor : ""} ${replyAdmin ? "font-bold" : ""}`}
+                                      style={replyNameColor ? { color: replyNameColor } : undefined}
+                                    >
+                                      {displayUsername(msg.reply_to_username)}{replyAdmin ? " 🛡️" : ""}
+                                    </p>
+                                  );
+                                })()}
                                 <p className={`min-w-0 max-w-full overflow-hidden text-[11px] whitespace-nowrap text-ellipsis ${previewColor}`}>
                                   {replyIsImage ? "📷 Photo" : replyIsLink ? "📎 Fichier" : replyContent}
                                 </p>
