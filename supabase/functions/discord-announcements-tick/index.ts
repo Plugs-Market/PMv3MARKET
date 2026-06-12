@@ -112,6 +112,7 @@ Deno.serve(async (req) => {
       await supabase.from("discord_announcements").update({
         last_sent_at: new Date().toISOString(),
         last_message_id: parsed?.id || null,
+        last_channel_id: ann.channel_id,
         last_error: null,
         schedule_next_run_at: new Date(Date.now() + interval * 60_000).toISOString(),
       }).eq("id", ann.id);
