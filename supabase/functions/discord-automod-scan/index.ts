@@ -342,7 +342,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           const ignoredRoles = new Set((job.filter.ignored_role_ids || []).map(String));
           if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
-          const matched = job.match(String(message.content || ""));
+          const matched = await job.match(String(message.content || ""));
           if (!matched) continue;
           seenMessageIds.add(seenKey);
 
