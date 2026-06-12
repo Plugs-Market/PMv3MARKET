@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save } from "lucide-react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,6 +66,12 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [creating, setCreating] = useState(false);
   const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
   const [rolesForCreate, setRolesForCreate] = useState<Role[]>([]);
+
+  // Edit link
+  const [editingLink, setEditingLink] = useState<Link | null>(null);
+  const [editForm, setEditForm] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_active: true });
+  const [rolesForEdit, setRolesForEdit] = useState<Role[]>([]);
+  const [editSaving, setEditSaving] = useState(false);
 
   // Verified users
   const [users, setUsers] = useState<VerifiedUser[]>([]);
@@ -193,6 +199,47 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   useEffect(() => { loadRolesFor(newLink.guild_id, setRolesForCreate); }, [newLink.guild_id, sessionToken]);
   useEffect(() => { loadRolesFor(rejoinGuild, setRejoinRoles); }, [rejoinGuild, sessionToken]);
+  useEffect(() => { loadRolesFor(editForm.guild_id, setRolesForEdit); }, [editForm.guild_id, sessionToken]);
+
+  const openEdit = (l: Link) => {
+    setEditingLink(l);
+    setEditForm({
+      label: l.label || "",
+      guild_id: l.guild_id,
+      role_id: l.role_id || "none",
+      max_uses: l.max_uses != null ? String(l.max_uses) : "",
+      expires_at: l.expires_at ? new Date(l.expires_at).toISOString().slice(0, 16) : "",
+      is_active: l.is_active,
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editingLink) return;
+    setEditSaving(true);
+    try {
+      const role = rolesForEdit.find((r) => r.id === editForm.role_id);
+      const guild = guilds.find((g) => g.id === editForm.guild_id);
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "update_link",
+          session_token: sessionToken,
+          id: editingLink.id,
+          label: editForm.label.trim() || null,
+          guild_id: editForm.guild_id,
+          guild_name: guild?.name || null,
+          role_id: editForm.role_id !== "none" ? editForm.role_id : null,
+          role_name: editForm.role_id !== "none" ? (role?.name || null) : null,
+          max_uses: editForm.max_uses ? Number(editForm.max_uses) : null,
+          expires_at: editForm.expires_at ? new Date(editForm.expires_at).toISOString() : null,
+          is_active: editForm.is_active,
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Lien mis à jour — la même URL fonctionne avec la nouvelle config");
+      setEditingLink(null);
+      loadLinks();
+    } finally { setEditSaving(false); }
+  };
 
   useEffect(() => {
     (async () => {
@@ -419,6 +466,9 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   <Button size="sm" variant="outline" onClick={() => window.open(publicUrl(l.token), "_blank")}>
                     <ExternalLink size={14} /> Tester
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => openEdit(l)}>
+                    <Pencil size={14} /> Modifier
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => openPublish(l)}>
                     <Send size={14} /> Publier
                   </Button>
@@ -544,7 +594,68 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         </DialogContent>
       </Dialog>
 
-      {/* Rejoin dialog */}
+      {/* Edit link dialog */}
+      <Dialog open={!!editingLink} onOpenChange={(o) => !o && setEditingLink(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modifier le lien</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded p-2">
+              L'URL publique reste identique. Vos modifications s'appliqueront immédiatement aux prochaines utilisations.
+            </p>
+            <div>
+              <Label>Label</Label>
+              <Input value={editForm.label} onChange={(e) => setEditForm({ ...editForm, label: e.target.value })} placeholder="Ex: Campagne décembre" />
+            </div>
+            <div>
+              <Label>Serveur</Label>
+              <Select value={editForm.guild_id} onValueChange={(v) => setEditForm({ ...editForm, guild_id: v, role_id: "none" })}>
+                <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
+                <SelectContent className="z-[1400] bg-popover">
+                  {guilds.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Rôle à assigner</Label>
+              <Select value={editForm.role_id} onValueChange={(v) => setEditForm({ ...editForm, role_id: v })} disabled={!editForm.guild_id}>
+                <SelectTrigger><SelectValue placeholder="Aucun rôle" /></SelectTrigger>
+                <SelectContent className="z-[1400] bg-popover">
+                  <SelectItem value="none">Aucun rôle</SelectItem>
+                  {rolesForEdit.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {editingLink?.role_id && !rolesForEdit.find((r) => r.id === editingLink.role_id) && (
+                <p className="text-[10px] text-amber-400 mt-1">
+                  ⚠ L'ancien rôle « {editingLink.role_name || editingLink.role_id} » n'existe plus sur ce serveur. Choisissez-en un nouveau ou laissez « Aucun rôle ».
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Max usages</Label>
+                <Input type="number" min="1" value={editForm.max_uses} onChange={(e) => setEditForm({ ...editForm, max_uses: e.target.value })} placeholder="∞" />
+              </div>
+              <div>
+                <Label>Expire le</Label>
+                <Input type="datetime-local" value={editForm.expires_at} onChange={(e) => setEditForm({ ...editForm, expires_at: e.target.value })} />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={editForm.is_active} onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })} />
+              Lien actif
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditingLink(null)}>Annuler</Button>
+            <Button onClick={saveEdit} disabled={editSaving || !editForm.guild_id}>
+              {editSaving ? <RefreshCw size={14} className="animate-spin" /> : <><Save size={14} /> Enregistrer</>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!rejoinUser} onOpenChange={(o) => !o && setRejoinUser(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Réinjecter {rejoinUser?.discord_global_name || rejoinUser?.discord_username}</DialogTitle></DialogHeader>

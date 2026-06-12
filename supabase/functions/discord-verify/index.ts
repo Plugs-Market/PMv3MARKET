@@ -567,7 +567,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_link") {
-      const { id, is_active, label, max_uses, expires_at, role_id, role_name } = payload;
+      const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name } = payload;
       if (!id) return json({ error: "id requis" }, 400);
       const patch: Record<string, unknown> = {};
       if (is_active !== undefined) patch.is_active = is_active;
@@ -576,6 +576,8 @@ Deno.serve(async (req) => {
       if (expires_at !== undefined) patch.expires_at = expires_at;
       if (role_id !== undefined) patch.role_id = role_id;
       if (role_name !== undefined) patch.role_name = role_name;
+      if (guild_id !== undefined) patch.guild_id = guild_id;
+      if (guild_name !== undefined) patch.guild_name = guild_name;
       const { error } = await supabase.from("discord_verification_links").update(patch).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ success: true });
