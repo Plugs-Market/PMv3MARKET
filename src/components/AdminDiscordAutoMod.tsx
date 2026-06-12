@@ -9,6 +9,7 @@ import AdminDiscordAutoModWords from "@/components/AdminDiscordAutoModWords";
 import AdminDiscordAutoModLinks from "@/components/AdminDiscordAutoModLinks";
 import AdminDiscordAutoModInvites from "@/components/AdminDiscordAutoModInvites";
 import AdminDiscordAutoModSpam from "@/components/AdminDiscordAutoModSpam";
+import AdminDiscordAutoModMentions from "@/components/AdminDiscordAutoModMentions";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -28,7 +29,7 @@ const MODULES: ModuleDef[] = [
   { key: "links", label: "Filtre de liens", description: "N'autorise que les domaines/liens de votre liste blanche.", icon: Link2, color: "text-cyan-400 bg-cyan-500/15", available: true },
   { key: "invites", label: "Filtre d'invitations", description: "Bloque les invitations Discord sauf vers les serveurs/codes autorisés.", icon: Sparkles, color: "text-purple-400 bg-purple-500/15", available: true },
   { key: "spam", label: "Anti-spam", description: "Détecte un membre qui envoie trop de messages sur un intervalle court.", icon: Zap, color: "text-yellow-400 bg-yellow-500/15", available: true },
-  { key: "mentions", label: "Anti-mentions massives", description: "Bloque le spam de mentions @everyone / @here.", icon: AtSign, color: "text-orange-400 bg-orange-500/15", available: false },
+  { key: "mentions", label: "Anti-mentions", description: "Bloque @everyone, @here et les mentions de rôles interdits.", icon: AtSign, color: "text-orange-400 bg-orange-500/15", available: true },
   { key: "caps", label: "Anti-MAJUSCULES", description: "Détecte les messages en majuscules.", icon: ImageIcon, color: "text-emerald-400 bg-emerald-500/15", available: false },
 ];
 
@@ -40,30 +41,33 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
   const [linksEnabled, setLinksEnabled] = useState(false);
   const [invitesEnabled, setInvitesEnabled] = useState(false);
   const [spamEnabled, setSpamEnabled] = useState(false);
+  const [mentionsEnabled, setMentionsEnabled] = useState(false);
   const [toggling, setToggling] = useState<ModuleKey | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const [w, l, i, s] = await Promise.all([
+      const [w, l, i, s, m] = await Promise.all([
         supabase.functions.invoke("admin-discord", { body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId } }),
         supabase.functions.invoke("admin-discord", { body: { action: "automod_links_get", session_token: sessionToken, guild_id: guildId } }),
         supabase.functions.invoke("admin-discord", { body: { action: "automod_invites_get", session_token: sessionToken, guild_id: guildId } }),
         supabase.functions.invoke("admin-discord", { body: { action: "automod_spam_get", session_token: sessionToken, guild_id: guildId } }),
+        supabase.functions.invoke("admin-discord", { body: { action: "automod_mentions_get", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (w.data?.config) setWordsEnabled(!!w.data.config.enabled);
       if (l.data?.config) setLinksEnabled(!!l.data.config.enabled);
       if (i.data?.config) setInvitesEnabled(!!i.data.config.enabled);
       if (s.data?.config) setSpamEnabled(!!s.data.config.enabled);
+      if (m.data?.config) setMentionsEnabled(!!m.data.config.enabled);
     } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
 
   const toggleModule = async (key: ModuleKey, value: boolean) => {
-    if (!["words", "links", "invites", "spam"].includes(key)) return;
-    const getAction = key === "words" ? "automod_words_get" : key === "links" ? "automod_links_get" : key === "invites" ? "automod_invites_get" : "automod_spam_get";
-    const saveAction = key === "words" ? "automod_words_save" : key === "links" ? "automod_links_save" : key === "invites" ? "automod_invites_save" : "automod_spam_save";
+    if (!["words", "links", "invites", "spam", "mentions"].includes(key)) return;
+    const getAction = key === "words" ? "automod_words_get" : key === "links" ? "automod_links_get" : key === "invites" ? "automod_invites_get" : key === "spam" ? "automod_spam_get" : "automod_mentions_get";
+    const saveAction = key === "words" ? "automod_words_save" : key === "links" ? "automod_links_save" : key === "invites" ? "automod_invites_save" : key === "spam" ? "automod_spam_save" : "automod_mentions_save";
     setToggling(key);
     try {
       const { data: cur } = await supabase.functions.invoke("admin-discord", {
@@ -77,7 +81,8 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
       if (key === "words") setWordsEnabled(value);
       else if (key === "links") setLinksEnabled(value);
       else if (key === "invites") setInvitesEnabled(value);
-      else setSpamEnabled(value);
+      else if (key === "spam") setSpamEnabled(value);
+      else setMentionsEnabled(value);
       if (data?.sync_error) toast.warning("Activé, sync Discord échouée : " + data.sync_error);
       else toast.success(value ? "Module activé" : "Module désactivé");
     } finally { setToggling(null); }
@@ -95,8 +100,11 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
   if (open === "spam") {
     return <AdminDiscordAutoModSpam guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
   }
+  if (open === "mentions") {
+    return <AdminDiscordAutoModMentions guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
+  }
 
-  const enabledFor = (k: ModuleKey) => k === "words" ? wordsEnabled : k === "links" ? linksEnabled : k === "invites" ? invitesEnabled : k === "spam" ? spamEnabled : false;
+  const enabledFor = (k: ModuleKey) => k === "words" ? wordsEnabled : k === "links" ? linksEnabled : k === "invites" ? invitesEnabled : k === "spam" ? spamEnabled : k === "mentions" ? mentionsEnabled : false;
   const enabledCount = MODULES.filter((m) => enabledFor(m.key)).length;
 
   return (
