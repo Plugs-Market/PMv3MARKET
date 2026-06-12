@@ -228,7 +228,7 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
               <Row
                 icon={<VolumeX size={14} className="text-cyan-400" />}
                 title="Mode silencieux"
-                desc="L'utilisateur n'est pas notifié, aucun message d'alerte n'est envoyé."
+                desc="L'utilisateur n'est pas notifié. Les logs admin restent envoyés si un salon est configuré."
                 checked={cfg.silent}
                 onChange={(v) => setCfg({ ...cfg, silent: v })}
               />
@@ -285,7 +285,7 @@ const AdminDiscordAutoModWords = ({ guildId, guildName, onBack }: Props) => {
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  Les infractions y seront notifiées (ignoré si mode silencieux actif).
+                  Les suppressions et sanctions y seront notifiées.
                 </p>
               </div>
 

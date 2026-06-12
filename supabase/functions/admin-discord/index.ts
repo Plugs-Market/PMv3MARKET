@@ -882,7 +882,7 @@ Deno.serve(async (req) => {
             type: 1, // BLOCK_MESSAGE
             metadata: customMsg ? { custom_message: customMsg } : {},
           });
-          if (alertChannelId && !silent) {
+          if (alertChannelId) {
             actions.push({
               type: 2, // SEND_ALERT_MESSAGE
               metadata: { channel_id: alertChannelId },

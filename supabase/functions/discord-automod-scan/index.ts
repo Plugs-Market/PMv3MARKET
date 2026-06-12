@@ -63,23 +63,56 @@ function censorContent(content: string, matched: string): string {
   return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string) {
+function formatDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return "définitif";
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.round(seconds / 86400)} j`;
+}
+
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[]) {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
-  if (!alertChannelId || filter.silent) return false;
+  if (!alertChannelId) return false;
 
   const userId = String(message.author?.id || "");
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
   const displayedContent = filter.censor ? censorContent(rawContent, matched) : rawContent;
   const payload = {
-    content: `🛡️ **Message supprimé par Auto‑Modération**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched}\`\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
+    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
   };
   const res = await discordFetch(`/channels/${alertChannelId}/messages`, token, {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  if (!res.ok) console.warn("[automod] moderation log send failed", { guild_id: filter.guild_id, alert_channel_id: alertChannelId, status: res.status, body: res.body });
   return res.ok;
+}
+
+async function ensureDiscordAlertAction(token: string, filter: any) {
+  const guildId = String(filter.guild_id || "");
+  const ruleId = filter.discord_rule_id ? String(filter.discord_rule_id) : "";
+  const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
+  if (!guildId || !ruleId || !alertChannelId) return false;
+
+  const current = await discordFetch(`/guilds/${guildId}/auto-moderation/rules/${ruleId}`, token);
+  if (!current.ok || !current.body) return false;
+  const actions = Array.isArray(current.body.actions) ? current.body.actions : [];
+  const alreadyConfigured = actions.some((a: any) => Number(a?.type) === 2 && String(a?.metadata?.channel_id || "") === alertChannelId);
+  if (alreadyConfigured) return true;
+
+  const updatedActions = [
+    ...actions.filter((a: any) => Number(a?.type) !== 2),
+    { type: 2, metadata: { channel_id: alertChannelId } },
+  ];
+  const patched = await discordFetch(`/guilds/${guildId}/auto-moderation/rules/${ruleId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ actions: updatedActions }),
+  });
+  if (!patched.ok) console.warn("[automod] alert action sync failed", { guild_id: guildId, rule_id: ruleId, status: patched.status, body: patched.body });
+  return patched.ok;
 }
 
 async function applyMute(token: string, guildId: string, userId: string, seconds: number, matched: string) {
@@ -168,6 +201,8 @@ Deno.serve(async (req) => {
       let logged = 0;
       let errors = 0;
 
+      await ensureDiscordAlertAction(token, filter);
+
       const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
       if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
         results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
@@ -192,17 +227,19 @@ Deno.serve(async (req) => {
           const matched = findMatchedWord(String(message.content || ""), words);
           if (!matched) continue;
 
+          const actions: string[] = [];
           const del = await discordFetch(`/channels/${channel.id}/messages/${message.id}`, token, {
             method: "DELETE",
             headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
           });
           if (del.ok) {
             deleted++;
-            const logSent = await sendModerationLog(token, filter, channel, message, matched);
-            if (logSent) logged++;
+            actions.push("Message supprimé");
           } else if (del.status === 404) {
             deleted++;
+            actions.push("Message déjà supprimé ou bloqué par Discord");
           } else {
+            actions.push(`Suppression échouée (${del.status})`);
             errors++;
           }
 
@@ -211,16 +248,22 @@ Deno.serve(async (req) => {
           if (userId) {
             try {
               if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
-                await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+                const muted = await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+                actions.push(muted ? `Mute ${formatDuration(Number(filter.timeout_seconds))}` : "Mute échoué");
               }
               if (filter.ban_enabled) {
-                await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+                const banned = await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+                actions.push(banned ? `Ban ${formatDuration(Number(filter.ban_seconds) || 0)}` : "Ban échoué");
               } else if (filter.kick_enabled) {
                 // Kick only if not banning (ban supersedes kick)
-                await applyKick(token, guildId, userId, matched);
+                const kicked = await applyKick(token, guildId, userId, matched);
+                actions.push(kicked ? "Kick effectué" : "Kick échoué");
               }
             } catch (_) { errors++; }
           }
+
+          const logSent = await sendModerationLog(token, filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"]);
+          if (logSent) logged++;
         }
       }
       results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
