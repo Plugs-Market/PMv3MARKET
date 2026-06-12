@@ -651,19 +651,26 @@ Deno.serve(async (req) => {
       if (!allowed) return json({ success: false, error: "Trop d'envois, réessayez dans un instant" }, 429, cors);
 
       const folderId = author.kind === "app" ? author.user.id : `tg${author.tg.id}`;
-      const uploads: { path: string; token: string }[] = [];
+      const uploads: { path: string; token: string; posterPath?: string; posterToken?: string }[] = [];
       for (const f of files) {
         const mime: string = (f as any).type;
         let ext = "jpg";
+        const isVideo = ALLOWED_VIDEO_TYPES.includes(mime);
         if (ALLOWED_VIDEO_TYPES.includes(mime)) {
           ext = mime === "video/webm" ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
         } else {
           ext = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : mime === "image/gif" ? "gif" : "jpg";
         }
-        const path = `${folderId}/${crypto.randomUUID()}.${ext}`;
+        const baseName = crypto.randomUUID();
+        const path = `${folderId}/${baseName}.${ext}`;
         const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
         if (error || !data?.token) return json({ success: false, error: "Préparation upload échouée" }, 500, cors);
-        uploads.push({ path, token: data.token });
+        if (isVideo) {
+          const posterPath = `${folderId}/${baseName}.poster.jpg`;
+          const poster = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(posterPath);
+          if (!poster.error && poster.data?.token) uploads.push({ path, token: data.token, posterPath, posterToken: poster.data.token });
+          else uploads.push({ path, token: data.token });
+        } else uploads.push({ path, token: data.token });
       }
       return json({ success: true, uploads }, 200, cors);
     }
