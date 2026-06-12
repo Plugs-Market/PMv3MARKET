@@ -91,6 +91,30 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   return res.ok;
 }
 
+async function ensureDiscordAlertAction(token: string, filter: any) {
+  const guildId = String(filter.guild_id || "");
+  const ruleId = filter.discord_rule_id ? String(filter.discord_rule_id) : "";
+  const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
+  if (!guildId || !ruleId || !alertChannelId) return false;
+
+  const current = await discordFetch(`/guilds/${guildId}/auto-moderation/rules/${ruleId}`, token);
+  if (!current.ok || !current.body) return false;
+  const actions = Array.isArray(current.body.actions) ? current.body.actions : [];
+  const alreadyConfigured = actions.some((a: any) => Number(a?.type) === 2 && String(a?.metadata?.channel_id || "") === alertChannelId);
+  if (alreadyConfigured) return true;
+
+  const updatedActions = [
+    ...actions.filter((a: any) => Number(a?.type) !== 2),
+    { type: 2, metadata: { channel_id: alertChannelId } },
+  ];
+  const patched = await discordFetch(`/guilds/${guildId}/auto-moderation/rules/${ruleId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ actions: updatedActions }),
+  });
+  if (!patched.ok) console.warn("[automod] alert action sync failed", { guild_id: guildId, rule_id: ruleId, status: patched.status, body: patched.body });
+  return patched.ok;
+}
+
 async function applyMute(token: string, guildId: string, userId: string, seconds: number, matched: string) {
   const until = new Date(Date.now() + seconds * 1000).toISOString();
   const res = await discordFetch(`/guilds/${guildId}/members/${userId}`, token, {
