@@ -787,7 +787,7 @@ const EmbedEditor = ({
 
 // ============ Preview (clickable) ============
 const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: string) => void }) => {
-  const buttons: ButtonComp[] = ann.components[0]?.components || [];
+  const rows: ActionRow[] = ann.components || [];
   const clickable = "cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60 rounded transition";
   return (
     <div className="bg-[#313338] text-white rounded-lg p-4 font-sans text-[15px] leading-snug">
