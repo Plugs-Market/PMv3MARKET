@@ -201,6 +201,8 @@ Deno.serve(async (req) => {
       let logged = 0;
       let errors = 0;
 
+      await ensureDiscordAlertAction(token, filter);
+
       const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
       if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
         results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
