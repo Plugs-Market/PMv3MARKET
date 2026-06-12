@@ -201,17 +201,19 @@ Deno.serve(async (req) => {
           const matched = findMatchedWord(String(message.content || ""), words);
           if (!matched) continue;
 
+          const actions: string[] = [];
           const del = await discordFetch(`/channels/${channel.id}/messages/${message.id}`, token, {
             method: "DELETE",
             headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
           });
           if (del.ok) {
             deleted++;
-            const logSent = await sendModerationLog(token, filter, channel, message, matched);
-            if (logSent) logged++;
+            actions.push("Message supprimé");
           } else if (del.status === 404) {
             deleted++;
+            actions.push("Message déjà supprimé ou bloqué par Discord");
           } else {
+            actions.push(`Suppression échouée (${del.status})`);
             errors++;
           }
 
@@ -220,16 +222,22 @@ Deno.serve(async (req) => {
           if (userId) {
             try {
               if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
-                await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+                const muted = await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
+                actions.push(muted ? `Mute ${formatDuration(Number(filter.timeout_seconds))}` : "Mute échoué");
               }
               if (filter.ban_enabled) {
-                await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+                const banned = await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
+                actions.push(banned ? `Ban ${formatDuration(Number(filter.ban_seconds) || 0)}` : "Ban échoué");
               } else if (filter.kick_enabled) {
                 // Kick only if not banning (ban supersedes kick)
-                await applyKick(token, guildId, userId, matched);
+                const kicked = await applyKick(token, guildId, userId, matched);
+                actions.push(kicked ? "Kick effectué" : "Kick échoué");
               }
             } catch (_) { errors++; }
           }
+
+          const logSent = await sendModerationLog(token, filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"]);
+          if (logSent) logged++;
         }
       }
       results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
