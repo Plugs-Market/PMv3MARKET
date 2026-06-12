@@ -3,6 +3,7 @@ import {
   ArrowLeft, Megaphone, Plus, Send, Save, Trash2, Copy, Play, Pause,
   ChevronDown, ChevronUp, History, X, Loader2, Link2, Upload, Image as ImageIcon,
   User as UserIcon, Palette, Type as TypeIcon, AlignLeft, ListTree, Hash, Clock, MousePointerClick, Target,
+  ArrowUp, ArrowDown, Rows3, ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { scrollToPageTop } from "@/lib/scroll";
