@@ -57,7 +57,9 @@ Deno.serve(async (req) => {
     const seedPhrase = typeof payload?.seed_phrase === "string" ? payload.seed_phrase : "";
     const newPassword = typeof payload?.new_password === "string" ? payload.new_password : "";
     const newUsernameRaw = typeof payload?.new_username === "string" ? payload.new_username : "";
-    const newTelegramId = typeof payload?.new_telegram_id === "number" ? payload.new_telegram_id : undefined;
+    // SECURITY: telegram_id can only be (re)assigned via verified initData,
+    // never from a raw number sent by the client.
+    const tgInitData = typeof payload?.tg_init_data === "string" ? payload.tg_init_data : "";
 
     if (!seedPhrase || !newPassword) {
       return new Response(
