@@ -32,9 +32,26 @@ type Embed = {
   fields?: EmbedField[];
 };
 type ButtonStyle = 1 | 2 | 3 | 4 | 5;
-type ButtonComp = { type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string } };
+type ButtonAction =
+  | { action_type: "none" }
+  | { action_type: "ephemeral_link"; payload: { text: string; url: string; label?: string } }
+  | { action_type: "public_message"; payload: { text: string } }
+  | { action_type: "toggle_role"; payload: { role_id: string; mode: "add" | "remove" | "toggle" } };
+type ButtonComp = {
+  type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string };
+  action_type?: ButtonAction["action_type"];
+  action_payload?: any;
+};
 type ActionRow = { type: 1; components: ButtonComp[] };
 type FlatButton = ButtonComp & { row: number };
+
+const ACTION_TYPES: { value: ButtonAction["action_type"]; label: string; hint: string }[] = [
+  { value: "none", label: "Aucune action", hint: "Le bouton ne fait rien." },
+  { value: "ephemeral_link", label: "Message éphémère avec lien", hint: "Réponse privée au clicker avec un texte et un bouton lien." },
+  { value: "public_message", label: "Message public dans le salon", hint: "Le bot poste un message visible de tous." },
+  { value: "toggle_role", label: "Donner / retirer un rôle", hint: "Ajoute, retire ou bascule un rôle sur le membre qui clique." },
+];
+
 
 const BUTTON_STYLES: { value: ButtonStyle; label: string; className: string; dot: string }[] = [
   { value: 1, label: "Primaire", className: "bg-[#5865f2] hover:bg-[#4752c4] text-white", dot: "#5865f2" },
