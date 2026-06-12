@@ -1,0 +1,137 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const DISCORD_API = "https://discord.com/api/v10";
+const MAX_CHANNELS_PER_GUILD = 80;
+const MAX_MESSAGES_PER_CHANNEL = 15;
+const RECENT_WINDOW_MS = 5 * 60 * 1000;
+
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function decrypt(payload: string): Promise<string> {
+  const key = await getKey();
+  const bin = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+  const iv = bin.slice(0, 12);
+  const ct = bin.slice(12);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+async function discordFetch(path: string, token: string, init?: RequestInit) {
+  const res = await fetch(`${DISCORD_API}${path}`, {
+    ...init,
+    headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json", ...(init?.headers || {}) },
+  });
+  const text = await res.text();
+  let body: any = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+function discordSnowflakeTime(id: string): number {
+  try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return 0; }
+}
+
+function normalizeForMatch(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase("fr-FR");
+}
+
+function wildcardToRegExp(pattern: string): RegExp | null {
+  const normalized = normalizeForMatch(pattern.trim());
+  if (!normalized) return null;
+  const escaped = normalized.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  const hasWildcard = normalized.includes("*");
+  return new RegExp(hasWildcard ? escaped : `(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`, "iu");
+}
+
+function findMatchedWord(content: string, words: string[]): string | null {
+  const normalized = normalizeForMatch(content);
+  for (const word of words) {
+    const rx = wildcardToRegExp(word);
+    if (rx?.test(normalized)) return word;
+  }
+  return null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
+    if (!cfg?.bot_token_encrypted) {
+      return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const token = await decrypt(cfg.bot_token_encrypted);
+
+    const { data: filters } = await supabase
+      .from("discord_automod_word_filters")
+      .select("*")
+      .eq("enabled", true);
+
+    const results: any[] = [];
+    for (const filter of (filters || [])) {
+      const words = Array.isArray(filter.words) ? filter.words.filter(Boolean) : [];
+      if (words.length === 0) continue;
+
+      const guildId = String(filter.guild_id);
+      const ignoredChannels = new Set((filter.ignored_channel_ids || []).map(String));
+      const ignoredRoles = new Set((filter.ignored_role_ids || []).map(String));
+      let checked = 0;
+      let deleted = 0;
+      let errors = 0;
+
+      const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
+      if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
+        results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
+        continue;
+      }
+
+      const channels = channelsRes.body
+        .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)) && !ignoredChannels.has(String(c.id)))
+        .slice(0, MAX_CHANNELS_PER_GUILD);
+
+      for (const channel of channels) {
+        const messagesRes = await discordFetch(`/channels/${channel.id}/messages?limit=${MAX_MESSAGES_PER_CHANNEL}`, token);
+        if (!messagesRes.ok || !Array.isArray(messagesRes.body)) { errors++; continue; }
+
+        for (const message of messagesRes.body) {
+          checked++;
+          if (!message?.id || message?.author?.bot) continue;
+          if (discordSnowflakeTime(String(message.id)) < Date.now() - RECENT_WINDOW_MS) continue;
+          const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
+          if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
+
+          const matched = findMatchedWord(String(message.content || ""), words);
+          if (!matched) continue;
+
+          const del = await discordFetch(`/channels/${channel.id}/messages/${message.id}`, token, {
+            method: "DELETE",
+            headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
+          });
+          if (del.ok || del.status === 404) {
+            deleted++;
+          } else {
+            errors++;
+          }
+        }
+      }
+      results.push({ guild_id: guildId, channels: channels.length, checked, deleted, errors });
+    }
+
+    return new Response(JSON.stringify({ ok: true, processed: results.length, results }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, error: (e as Error).message }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
