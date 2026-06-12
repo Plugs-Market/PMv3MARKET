@@ -32,6 +32,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [previewReady, setPreviewReady] = useState(false);
   const poster = useMemo(() => posterProp || undefined, [posterProp]);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
     setLoading(false);
     setCurrentTime(0);
     setDuration(0);
+    setPreviewReady(false);
   }, [src]);
 
   useEffect(() => () => {
@@ -56,6 +58,10 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
       if (activeVideo && activeVideo !== v) activeVideo.pause();
       activeVideo = v;
       setLoading(true);
+      if (!started && v.currentTime > 0.25) {
+        v.currentTime = 0;
+        setCurrentTime(0);
+      }
       await v.play();
       setStarted(true);
       setPlaying(true);
@@ -102,6 +108,16 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
 
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
+  const preparePreviewFrame = (video: HTMLVideoElement) => {
+    const d = video.duration || 0;
+    setDuration(d);
+    if (started || !Number.isFinite(d) || d <= 0.4) return;
+    try {
+      const target = Math.min(10, Math.max(0.15, d - 0.15));
+      if (Math.abs(video.currentTime - target) > 0.2) video.currentTime = target;
+    } catch { /* ignore */ }
+  };
+
   return (
     <div
       ref={containerRef}
@@ -112,10 +128,12 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
         src={src}
         poster={poster}
         playsInline
-        preload="metadata"
-        className="block h-auto max-h-60 w-full rounded-lg bg-card object-cover"
+        preload="auto"
+        className={`block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 ${!started && !previewReady ? "opacity-0" : "opacity-100"}`}
         onClick={() => void togglePlay()}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onLoadedMetadata={(e) => preparePreviewFrame(e.currentTarget)}
+        onSeeked={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}
+        onLoadedData={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onWaiting={() => setLoading(true)}
         onCanPlay={() => setLoading(false)}
