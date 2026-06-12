@@ -67,6 +67,43 @@ function censorContent(content: string, matched: string): string {
   return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
 }
 
+const URL_RX = /(https?:\/\/[^\s<>"']+|discord\.gg\/[^\s<>"']+|[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s<>"']*)?)/gi;
+
+function extractUrls(content: string): string[] {
+  const out: string[] = [];
+  const matches = String(content || "").matchAll(URL_RX);
+  for (const m of matches) {
+    const u = m[0];
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out;
+}
+
+function isUrlAllowed(url: string, allowed: string[]): boolean {
+  const lower = url.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  for (const entry of allowed) {
+    const e = entry.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+    if (!e) continue;
+    if (lower === e || lower.startsWith(e + "/") || lower.startsWith(e + "?") || lower.startsWith(e + "#") || lower.includes("/" + e) || lower.startsWith(e)) {
+      // simple substring of domain-prefix
+      if (lower.startsWith(e)) return true;
+    }
+  }
+  return false;
+}
+
+function findDisallowedUrl(content: string, allowed: string[]): string | null {
+  const urls = extractUrls(content);
+  for (const u of urls) {
+    if (!isUrlAllowed(u, allowed)) return u;
+  }
+  return null;
+}
+
+function censorUrl(content: string, matched: string): string {
+  return content.split(matched).join("•".repeat(Math.max(3, matched.length)));
+}
+
 function formatDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return "définitif";
   if (seconds < 60) return `${seconds}s`;
@@ -75,16 +112,19 @@ function formatDuration(seconds: number): string {
   return `${Math.round(seconds / 86400)} j`;
 }
 
-async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[]) {
+async function sendModerationLog(token: string, filter: any, channel: any, message: any, matched: string, actions: string[], kind: "word" | "link" = "word") {
   const alertChannelId = filter.alert_channel_id ? String(filter.alert_channel_id) : "";
   if (!alertChannelId) return false;
 
   const userId = String(message.author?.id || "");
   const username = message.author?.global_name || message.author?.username || userId || "Utilisateur inconnu";
   const rawContent = String(message.content || "").slice(0, 900);
-  const displayedContent = filter.censor ? censorContent(rawContent, matched) : rawContent;
+  const displayedContent = filter.censor
+    ? (kind === "link" ? censorUrl(rawContent, matched) : censorContent(rawContent, matched))
+    : rawContent;
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : "Mot détecté";
   const payload = {
-    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\nMot détecté : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
+    content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
   };
   const res = await discordFetch(`/channels/${alertChannelId}/messages`, token, {
@@ -178,28 +218,43 @@ async function processPendingUnbans(token: string, supabase: any) {
 }
 
 async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>) {
-  const { data: filters } = await supabase
-    .from("discord_automod_word_filters")
-    .select("*")
-    .eq("enabled", true);
+  const [wordsRes, linksRes] = await Promise.all([
+    supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
+    supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
+  ]);
+
+  type Job = { kind: "word" | "link"; filter: any; match: (content: string) => string | null };
+  const jobs: Job[] = [];
+  for (const f of (wordsRes.data || [])) {
+    const words = Array.isArray(f.words) ? f.words.filter(Boolean) : [];
+    if (words.length === 0) continue;
+    jobs.push({ kind: "word", filter: f, match: (c) => findMatchedWord(c, words) });
+  }
+  for (const f of (linksRes.data || [])) {
+    const allowed = Array.isArray(f.allowed_links) ? f.allowed_links.filter(Boolean) : [];
+    jobs.push({ kind: "link", filter: f, match: (c) => findDisallowedUrl(c, allowed) });
+  }
+
+  // Group jobs per guild to fetch channels/messages once per guild per scan
+  const byGuild = new Map<string, Job[]>();
+  for (const j of jobs) {
+    const gid = String(j.filter.guild_id);
+    const arr = byGuild.get(gid) || [];
+    arr.push(j);
+    byGuild.set(gid, arr);
+  }
 
   const results: any[] = [];
-  for (const filter of (filters || [])) {
-    const words = Array.isArray(filter.words) ? filter.words.filter(Boolean) : [];
-    if (words.length === 0) continue;
+  for (const [guildId, guildJobs] of byGuild.entries()) {
+    let checked = 0, deleted = 0, logged = 0, errors = 0;
 
-    const guildId = String(filter.guild_id);
-    const ignoredChannels = new Set((filter.ignored_channel_ids || []).map(String));
-    const ignoredRoles = new Set((filter.ignored_role_ids || []).map(String));
-    let checked = 0;
-    let deleted = 0;
-    let logged = 0;
-    let errors = 0;
-
-    const ruleKey = `${guildId}:${filter.discord_rule_id || "no-rule"}:${filter.alert_channel_id || "no-alert"}`;
-    if (!ensuredRules.has(ruleKey)) {
-      await ensureDiscordAlertAction(token, filter);
-      ensuredRules.add(ruleKey);
+    // Ensure alert action on each rule
+    for (const j of guildJobs) {
+      const ruleKey = `${guildId}:${j.kind}:${j.filter.discord_rule_id || "no-rule"}:${j.filter.alert_channel_id || "no-alert"}`;
+      if (!ensuredRules.has(ruleKey)) {
+        await ensureDiscordAlertAction(token, j.filter);
+        ensuredRules.add(ruleKey);
+      }
     }
 
     let allChannels = channelCache.get(guildId);
@@ -213,68 +268,74 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
       channelCache.set(guildId, allChannels);
     }
 
+    // Union of ignored channels: a channel ignored by ALL applicable jobs is skipped; per-message we re-check per job
     const channels = allChannels
-      .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)) && !ignoredChannels.has(String(c.id)))
+      .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)))
       .slice(0, MAX_CHANNELS_PER_GUILD);
 
     for (const channel of channels) {
+      const channelId = String(channel.id);
+      const applicableJobs = guildJobs.filter((j) => !(j.filter.ignored_channel_ids || []).map(String).includes(channelId));
+      if (applicableJobs.length === 0) continue;
+
       const messagesRes = await discordFetch(`/channels/${channel.id}/messages?limit=${MAX_MESSAGES_PER_CHANNEL}`, token);
       if (!messagesRes.ok || !Array.isArray(messagesRes.body)) { errors++; continue; }
 
       for (const message of messagesRes.body) {
         checked++;
         const messageId = String(message?.id || "");
-        if (!messageId || seenMessageIds.has(messageId) || message?.author?.bot) continue;
+        if (!messageId || message?.author?.bot) continue;
         if (discordSnowflakeTime(messageId) < Date.now() - RECENT_WINDOW_MS) continue;
         const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
-        if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
-        const matched = findMatchedWord(String(message.content || ""), words);
-        if (!matched) continue;
-        seenMessageIds.add(messageId);
+        for (const job of applicableJobs) {
+          const seenKey = `${job.kind}:${messageId}`;
+          if (seenMessageIds.has(seenKey)) continue;
+          const ignoredRoles = new Set((job.filter.ignored_role_ids || []).map(String));
+          if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
-        const actions: string[] = [];
-        const del = await discordFetch(`/channels/${channel.id}/messages/${messageId}`, token, {
-          method: "DELETE",
-          headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod: ${matched}`) },
-        });
-        if (del.ok) {
-          deleted++;
-          actions.push("Message supprimé");
-        } else if (del.status === 404) {
-          deleted++;
-          actions.push("Message déjà supprimé ou bloqué par Discord");
-        } else {
-          actions.push(`Suppression échouée (${del.status})`);
-          errors++;
-          console.warn("[automod] delete failed", { guild_id: guildId, channel_id: channel.id, message_id: messageId, status: del.status, body: del.body });
-        }
+          const matched = job.match(String(message.content || ""));
+          if (!matched) continue;
+          seenMessageIds.add(seenKey);
 
-        const userId = String(message.author?.id || "");
-        if (userId) {
-          try {
-            if (filter.timeout_enabled && Number(filter.timeout_seconds) > 0) {
-              const muted = await applyMute(token, guildId, userId, Number(filter.timeout_seconds), matched);
-              actions.push(muted ? `Mute ${formatDuration(Number(filter.timeout_seconds))}` : "Mute échoué");
+          const actions: string[] = [];
+          const del = await discordFetch(`/channels/${channel.id}/messages/${messageId}`, token, {
+            method: "DELETE",
+            headers: { "X-Audit-Log-Reason": encodeURIComponent(`Plugs Market Auto-Mod (${job.kind}): ${matched}`) },
+          });
+          if (del.ok) { deleted++; actions.push("Message supprimé"); }
+          else if (del.status === 404) { deleted++; actions.push("Message déjà supprimé ou bloqué par Discord"); }
+          else { actions.push(`Suppression échouée (${del.status})`); errors++; }
+
+          const userId = String(message.author?.id || "");
+          if (userId) {
+            try {
+              if (job.filter.timeout_enabled && Number(job.filter.timeout_seconds) > 0) {
+                const muted = await applyMute(token, guildId, userId, Number(job.filter.timeout_seconds), matched);
+                actions.push(muted ? `Mute ${formatDuration(Number(job.filter.timeout_seconds))}` : "Mute échoué");
+              }
+              if (job.filter.ban_enabled) {
+                const banned = await applyBan(token, supabase, guildId, userId, Number(job.filter.ban_seconds) || 0, matched);
+                actions.push(banned ? `Ban ${formatDuration(Number(job.filter.ban_seconds) || 0)}` : "Ban échoué");
+              } else if (job.filter.kick_enabled) {
+                const kicked = await applyKick(token, guildId, userId, matched);
+                actions.push(kicked ? "Kick effectué" : "Kick échoué");
+              }
+            } catch (e) {
+              errors++;
+              console.warn("[automod] sanction failed", { guild_id: guildId, user_id: userId, error: (e as Error).message });
             }
-            if (filter.ban_enabled) {
-              const banned = await applyBan(token, supabase, guildId, userId, Number(filter.ban_seconds) || 0, matched);
-              actions.push(banned ? `Ban ${formatDuration(Number(filter.ban_seconds) || 0)}` : "Ban échoué");
-            } else if (filter.kick_enabled) {
-              const kicked = await applyKick(token, guildId, userId, matched);
-              actions.push(kicked ? "Kick effectué" : "Kick échoué");
-            }
-          } catch (e) {
-            errors++;
-            console.warn("[automod] sanction failed", { guild_id: guildId, user_id: userId, error: (e as Error).message });
           }
-        }
 
-        const logSent = await sendModerationLog(token, filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"]);
-        if (logSent) logged++;
+          const logSent = await sendModerationLog(token, job.filter, channel, message, matched, actions.length ? actions : ["Détection effectuée"], job.kind);
+          if (logSent) logged++;
+
+          // Stop processing this message — already deleted
+          break;
+        }
       }
     }
-    results.push({ guild_id: guildId, channels: channels.length, checked, deleted, logged, errors });
+    results.push({ guild_id: guildId, channels: channels.length, jobs: guildJobs.length, checked, deleted, logged, errors });
   }
   return results;
 }
