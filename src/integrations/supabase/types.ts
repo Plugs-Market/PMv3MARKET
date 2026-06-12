@@ -797,6 +797,123 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_member_event_runs: {
+        Row: {
+          channel_id: string | null
+          error: string | null
+          event_type: string
+          guild_id: string
+          id: string
+          member_id: string
+          message_id: string | null
+          sent_at: string
+          status: string
+        }
+        Insert: {
+          channel_id?: string | null
+          error?: string | null
+          event_type: string
+          guild_id: string
+          id?: string
+          member_id: string
+          message_id?: string | null
+          sent_at?: string
+          status: string
+        }
+        Update: {
+          channel_id?: string | null
+          error?: string | null
+          event_type?: string
+          guild_id?: string
+          id?: string
+          member_id?: string
+          message_id?: string | null
+          sent_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      discord_member_events_config: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          guild_id: string
+          guild_name: string | null
+          join_channel_id: string | null
+          join_components: Json
+          join_content: string | null
+          join_embeds: Json
+          join_enabled: boolean
+          last_error: string | null
+          last_polled_at: string | null
+          leave_channel_id: string | null
+          leave_components: Json
+          leave_content: string | null
+          leave_embeds: Json
+          leave_enabled: boolean
+          primed: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          guild_id: string
+          guild_name?: string | null
+          join_channel_id?: string | null
+          join_components?: Json
+          join_content?: string | null
+          join_embeds?: Json
+          join_enabled?: boolean
+          last_error?: string | null
+          last_polled_at?: string | null
+          leave_channel_id?: string | null
+          leave_components?: Json
+          leave_content?: string | null
+          leave_embeds?: Json
+          leave_enabled?: boolean
+          primed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          guild_id?: string
+          guild_name?: string | null
+          join_channel_id?: string | null
+          join_components?: Json
+          join_content?: string | null
+          join_embeds?: Json
+          join_enabled?: boolean
+          last_error?: string | null
+          last_polled_at?: string | null
+          leave_channel_id?: string | null
+          leave_components?: Json
+          leave_content?: string | null
+          leave_embeds?: Json
+          leave_enabled?: boolean
+          primed?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_member_snapshot: {
+        Row: {
+          guild_id: string
+          member_id: string
+          seen_at: string
+        }
+        Insert: {
+          guild_id: string
+          member_id: string
+          seen_at?: string
+        }
+        Update: {
+          guild_id?: string
+          member_id?: string
+          seen_at?: string
+        }
+        Relationships: []
+      }
       discord_pull_job_items: {
         Row: {
           avatar: string | null
