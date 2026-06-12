@@ -1188,7 +1188,10 @@ const GroupChatPage = () => {
       if (!isAdmin) { alert("Seuls les administrateurs peuvent envoyer des vidéos."); return; }
       if (imageFiles.length > 0) { alert("Envoyez la vidéo seule (sans autres fichiers)."); return; }
       if (videoFile.size > 50 * 1024 * 1024) { alert(`Vidéo trop volumineuse (max 50 Mo) : ${videoFile.name}`); return; }
-      setImageFiles([{ file: videoFile, preview: URL.createObjectURL(videoFile), kind: "video" }]);
+      const preview = URL.createObjectURL(videoFile);
+      const posterFile = await createVideoPosterFile(preview);
+      const posterPreview = posterFile ? URL.createObjectURL(posterFile) : null;
+      setImageFiles([{ file: videoFile, preview, kind: "video", posterFile, posterPreview }]);
       // Précharge la signed URL en arrière-plan pour gagner un aller-retour au moment de l'envoi.
       const token = localStorage.getItem("plugs_market_token");
       const auth = token ? { session_token: token } : (tgInitData ? { tg_init_data: tgInitData } : {});
