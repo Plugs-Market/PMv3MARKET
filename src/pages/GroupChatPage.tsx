@@ -737,6 +737,22 @@ const GroupChatPage = () => {
     }
   }, [messages, loading, hasMore, loadingMore, loadOlderMessages, navigate, location.pathname]);
 
+  // Jump to any message by id (used when clicking a reply quote in a bubble).
+  // If the message isn't loaded yet, paginate older messages until found.
+  const jumpToMessage = useCallback((id: string) => {
+    if (!id) return;
+    const el = document.getElementById(`chat-msg-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("chat-msg-flash");
+      window.setTimeout(() => el.classList.remove("chat-msg-flash"), 1600);
+      return;
+    }
+    jumpTargetRef.current = id;
+    jumpAttemptsRef.current = 0;
+    if (hasMore && !loadingMore) loadOlderMessages();
+  }, [hasMore, loadingMore, loadOlderMessages]);
+
   useEffect(() => {
     if (!loading && messages.length > 0) writeCachedMessages(messages);
   }, [messages, loading]);
