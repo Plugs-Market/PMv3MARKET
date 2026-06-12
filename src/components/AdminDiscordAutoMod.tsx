@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ShieldAlert, Filter, ChevronRight, Loader2, Sparkles, Link2, AtSign, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Filter, ChevronRight, Loader2, Sparkles, Link2, AtSign, Image as ImageIcon, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -8,10 +8,11 @@ import { toast } from "sonner";
 import AdminDiscordAutoModWords from "@/components/AdminDiscordAutoModWords";
 import AdminDiscordAutoModLinks from "@/components/AdminDiscordAutoModLinks";
 import AdminDiscordAutoModInvites from "@/components/AdminDiscordAutoModInvites";
+import AdminDiscordAutoModSpam from "@/components/AdminDiscordAutoModSpam";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
-type ModuleKey = "words" | "links" | "invites" | "mentions" | "caps";
+type ModuleKey = "words" | "links" | "invites" | "spam" | "mentions" | "caps";
 
 interface ModuleDef {
   key: ModuleKey;
