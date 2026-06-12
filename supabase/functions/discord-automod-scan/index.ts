@@ -82,6 +82,63 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   return res.ok;
 }
 
+async function applyMute(token: string, guildId: string, userId: string, seconds: number, matched: string) {
+  const until = new Date(Date.now() + seconds * 1000).toISOString();
+  const res = await discordFetch(`/guilds/${guildId}/members/${userId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ communication_disabled_until: until }),
+    headers: { "X-Audit-Log-Reason": `Plugs Market Auto-Mod (mute): ${matched}` },
+  });
+  return res.ok;
+}
+
+async function applyKick(token: string, guildId: string, userId: string, matched: string) {
+  const res = await discordFetch(`/guilds/${guildId}/members/${userId}`, token, {
+    method: "DELETE",
+    headers: { "X-Audit-Log-Reason": `Plugs Market Auto-Mod (kick): ${matched}` },
+  });
+  return res.ok;
+}
+
+async function applyBan(token: string, supabase: any, guildId: string, userId: string, seconds: number, matched: string) {
+  const res = await discordFetch(`/guilds/${guildId}/bans/${userId}`, token, {
+    method: "PUT",
+    body: JSON.stringify({ delete_message_seconds: 0 }),
+    headers: { "X-Audit-Log-Reason": `Plugs Market Auto-Mod (ban): ${matched}` },
+  });
+  if (!res.ok) return false;
+  if (seconds > 0) {
+    const unban_at = new Date(Date.now() + seconds * 1000).toISOString();
+    await supabase.from("discord_pending_unbans").upsert(
+      { guild_id: guildId, user_id: userId, unban_at, reason: matched },
+      { onConflict: "guild_id,user_id" },
+    );
+  } else {
+    // Permanent ban → remove any prior pending unban
+    await supabase.from("discord_pending_unbans").delete().eq("guild_id", guildId).eq("user_id", userId);
+  }
+  return true;
+}
+
+async function processPendingUnbans(token: string, supabase: any) {
+  const { data: due } = await supabase
+    .from("discord_pending_unbans")
+    .select("*")
+    .lte("unban_at", new Date().toISOString())
+    .limit(50);
+  let unbanned = 0;
+  for (const row of (due || [])) {
+    const res = await discordFetch(`/guilds/${row.guild_id}/bans/${row.user_id}`, token, {
+      method: "DELETE",
+      headers: { "X-Audit-Log-Reason": "Plugs Market Auto-Mod: fin du bannissement temporaire" },
+    });
+    if (res.ok || res.status === 404) {
+      await supabase.from("discord_pending_unbans").delete().eq("id", row.id);
+      unbanned++;
+    }
+  }
+  return unbanned;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
