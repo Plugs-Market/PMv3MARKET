@@ -3,6 +3,7 @@ import {
   ArrowLeft, Megaphone, Plus, Send, Save, Trash2, Copy, Play, Pause,
   ChevronDown, ChevronUp, History, X, Loader2, Link2, Upload, Image as ImageIcon,
   User as UserIcon, Palette, Type as TypeIcon, AlignLeft, ListTree, Hash, Clock, MousePointerClick, Target,
+  ArrowUp, ArrowDown, Rows3, ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { scrollToPageTop } from "@/lib/scroll";
@@ -28,8 +31,38 @@ type Embed = {
   footer?: { text?: string; icon_url?: string };
   fields?: EmbedField[];
 };
-type ButtonComp = { type: 2; style: 5; label: string; url: string; emoji?: { name: string } };
+type ButtonStyle = 1 | 2 | 3 | 4 | 5;
+type ButtonComp = { type: 2; style: ButtonStyle; label: string; url?: string; custom_id?: string; emoji?: { name: string } };
 type ActionRow = { type: 1; components: ButtonComp[] };
+type FlatButton = ButtonComp & { row: number };
+
+const BUTTON_STYLES: { value: ButtonStyle; label: string; className: string; dot: string }[] = [
+  { value: 1, label: "Primaire", className: "bg-[#5865f2] hover:bg-[#4752c4] text-white", dot: "#5865f2" },
+  { value: 2, label: "Secondaire", className: "bg-[#4e5058] hover:bg-[#6d6f78] text-white", dot: "#4e5058" },
+  { value: 3, label: "Succès", className: "bg-[#23a559] hover:bg-[#1e8a4a] text-white", dot: "#23a559" },
+  { value: 4, label: "Danger", className: "bg-[#da373c] hover:bg-[#b62b30] text-white", dot: "#da373c" },
+  { value: 5, label: "Lien", className: "bg-[#4e5058] hover:bg-[#6d6f78] text-white", dot: "#00a8fc" },
+];
+
+const flattenButtons = (rows: ActionRow[]): FlatButton[] =>
+  (rows || []).flatMap((r, ri) => (r.components || []).map((b) => ({ ...b, row: ri })));
+
+const groupButtons = (flat: FlatButton[]): ActionRow[] => {
+  const map = new Map<number, ButtonComp[]>();
+  for (const fb of flat) {
+    const { row, ...rest } = fb;
+    const arr = map.get(row) || [];
+    if (arr.length >= 5) continue;
+    arr.push(rest);
+    map.set(row, arr);
+  }
+  return Array.from(map.keys())
+    .sort((a, b) => a - b)
+    .slice(0, 5)
+    .map((k) => ({ type: 1 as const, components: map.get(k)! }));
+};
+
+const genCustomId = () => "btn_" + Math.random().toString(36).slice(2, 10);
 
 interface Announcement {
   id?: string;
@@ -317,8 +350,43 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const removeEmbed = (idx: number) => patch({ embeds: editing.embeds.filter((_, i) => i !== idx) });
   const addEmbed = () => patch({ embeds: [...editing.embeds, { color: 0x5865f2, description: "" }] });
 
-  const buttons: ButtonComp[] = editing.components[0]?.components || [];
-  const setButtons = (bs: ButtonComp[]) => patch({ components: bs.length ? [{ type: 1, components: bs.slice(0, 5) }] : [] });
+  const buttons: FlatButton[] = flattenButtons(editing.components);
+  const setButtons = (bs: FlatButton[]) => patch({ components: groupButtons(bs) });
+  const updateBtn = (i: number, p: Partial<FlatButton>) => {
+    const nb = [...buttons];
+    nb[i] = { ...nb[i], ...p } as FlatButton;
+    setButtons(nb);
+  };
+  const moveBtn = (i: number, dir: -1 | 1) => {
+    const target = i + dir;
+    if (target < 0 || target >= buttons.length) return;
+    const nb = [...buttons];
+    [nb[i], nb[target]] = [nb[target], nb[i]];
+    setButtons(nb);
+  };
+  const addBtn = () => {
+    if (buttons.length >= 25) { toast.error("Maximum 25 boutons (5 par ligne × 5 lignes)"); return; }
+    const rowsInUse = Array.from(new Set(buttons.map((b) => b.row)));
+    const rowCounts = new Map<number, number>();
+    buttons.forEach((b) => rowCounts.set(b.row, (rowCounts.get(b.row) || 0) + 1));
+    // Find first row with <5 buttons, else create new row
+    let targetRow = 0;
+    if (rowsInUse.length === 0) targetRow = 0;
+    else {
+      const free = rowsInUse.sort((a, b) => a - b).find((r) => (rowCounts.get(r) || 0) < 5);
+      if (free !== undefined) targetRow = free;
+      else targetRow = Math.min(4, Math.max(...rowsInUse) + 1);
+    }
+    setButtons([...buttons, { type: 2, style: 5, label: "Nouveau", url: "https://", row: targetRow }]);
+  };
+  const getRowOptions = (currentIndex: number): number[] => {
+    const rowsInUse = Array.from(new Set(buttons.map((b, i) => i === currentIndex ? -999 : b.row).filter((r) => r !== -999))).sort((a, b) => a - b);
+    const opts = new Set<number>(rowsInUse);
+    opts.add(buttons[currentIndex].row);
+    const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
+    if (max + 1 < 5) opts.add(max + 1);
+    return Array.from(opts).sort((a, b) => a - b);
+  };
 
   const sectionClass = (key: string) =>
     `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
@@ -404,23 +472,82 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           <div ref={(el) => (refs.current["buttons"] = el)} className={sectionClass("buttons")}>
             <SectionHeader
               icon={<MousePointerClick size={14} />}
-              title={`Boutons liens (${buttons.length}/5)`}
-              right={buttons.length < 5 && (
-                <Button size="sm" variant="outline" onClick={() => setButtons([...buttons, { type: 2, style: 5, label: "Nouveau", url: "https://" }])}>
+              title={`Boutons (${buttons.length}/25)`}
+              right={buttons.length < 25 && (
+                <Button size="sm" variant="outline" onClick={addBtn}>
                   <Plus size={14} /> Ajouter
                 </Button>
               )}
             />
-            {buttons.map((b, i) => (
-              <div key={i} className="border border-border/40 rounded-lg p-3 space-y-2 bg-background/40">
-                <div className="flex gap-2 items-center">
-                  <Link2 size={14} className="text-muted-foreground shrink-0" />
-                  <Input value={b.label} maxLength={80} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, label: e.target.value }; setButtons(nb); }} placeholder="Libellé" />
-                  <Button size="icon" variant="ghost" className="text-destructive shrink-0 h-8 w-8" onClick={() => setButtons(buttons.filter((_, j) => j !== i))}><X size={16} /></Button>
+            {buttons.length > 0 && (
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés (non-Lien) sont décoratifs sans interaction handler.
+              </p>
+            )}
+            {buttons.map((b, i) => {
+              const rowOptions = getRowOptions(i);
+              const styleMeta = BUTTON_STYLES.find((s) => s.value === b.style)!;
+              return (
+                <div key={i} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground font-medium shrink-0">#{i + 1}</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Rows3 size={12} className="text-muted-foreground" />
+                      <Select value={String(b.row)} onValueChange={(v) => updateBtn(i, { row: Number(v) })}>
+                        <SelectTrigger className="h-8 w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {rowOptions.map((r) => (
+                            <SelectItem key={r} value={String(r)} className="text-xs">Ligne {r + 1}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                      <Button variant="ghost" size="sm" onClick={() => moveBtn(i, -1)} disabled={i === 0} className="h-8 w-8 p-0" title="Monter"><ArrowUp size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => moveBtn(i, 1)} disabled={i === buttons.length - 1} className="h-8 w-8 p-0" title="Descendre"><ArrowDown size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => setButtons(buttons.filter((_, j) => j !== i))} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0" title="Supprimer"><Trash2 size={14} /></Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <Input value={b.label} maxLength={80} onChange={(e) => updateBtn(i, { label: e.target.value })} placeholder="Libellé" className="text-xs" />
+                    <Select
+                      value={String(b.style)}
+                      onValueChange={(v) => {
+                        const ns = Number(v) as ButtonStyle;
+                        const patch: Partial<FlatButton> = { style: ns };
+                        if (ns === 5) { patch.custom_id = undefined; if (!b.url) patch.url = "https://"; }
+                        else { patch.url = undefined; if (!b.custom_id) patch.custom_id = genCustomId(); }
+                        updateBtn(i, patch);
+                      }}
+                    >
+                      <SelectTrigger className="w-[140px] text-xs">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ background: styleMeta.dot }} />
+                          {styleMeta.label}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUTTON_STYLES.map((s) => (
+                          <SelectItem key={s.value} value={String(s.value)} className="text-xs">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.dot }} />
+                              {s.label}{s.value === 5 ? " (URL)" : ""}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {b.style === 5 ? (
+                    <Input value={b.url || ""} onChange={(e) => updateBtn(i, { url: e.target.value })} placeholder="https://…" className="text-xs" />
+                  ) : (
+                    <div className="text-[10px] text-muted-foreground italic px-1">
+                      Bouton décoratif (custom_id : <code>{b.custom_id}</code>)
+                    </div>
+                  )}
                 </div>
-                <Input value={b.url} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, url: e.target.value }; setButtons(nb); }} placeholder="https://…" />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Programmation */}
@@ -660,7 +787,7 @@ const EmbedEditor = ({
 
 // ============ Preview (clickable) ============
 const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: string) => void }) => {
-  const buttons: ButtonComp[] = ann.components[0]?.components || [];
+  const rows: ActionRow[] = ann.components || [];
   const clickable = "cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60 rounded transition";
   return (
     <div className="bg-[#313338] text-white rounded-lg p-4 font-sans text-[15px] leading-snug">
@@ -717,16 +844,24 @@ const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: stri
             </div>
           ))}
           <div onClick={() => onFocus("buttons")} className={clickable}>
-            {buttons.length > 0 ? (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {buttons.map((b, i) => (
-                  <span key={i} className="inline-flex items-center gap-1 bg-[#4e5058] hover:bg-[#6d6f78] text-white text-sm font-medium px-3 py-1.5 rounded">
-                    {b.label} <Link2 size={12} />
-                  </span>
+            {rows.length > 0 ? (
+              <div className="space-y-1.5 mt-2">
+                {rows.map((row, ri) => (
+                  <div key={ri} className="flex flex-wrap gap-2">
+                    {row.components.map((b, i) => {
+                      const sm = BUTTON_STYLES.find((s) => s.value === b.style) || BUTTON_STYLES[1];
+                      return (
+                        <span key={i} className={`inline-flex items-center gap-1 text-sm font-medium px-3 py-1.5 rounded ${sm.className}`}>
+                          {b.label}
+                          {b.style === 5 && <ExternalLink size={12} />}
+                        </span>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
             ) : (
-              <div className="mt-2 text-xs text-[#5d6269] italic">+ Ajouter un bouton lien</div>
+              <div className="mt-2 text-xs text-[#5d6269] italic">+ Ajouter un bouton</div>
             )}
           </div>
         </div>
