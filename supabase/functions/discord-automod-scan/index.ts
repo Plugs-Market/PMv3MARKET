@@ -177,7 +177,7 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
-async function runScan(supabase: any, token: string, seenMessageIds: Set<string>) {
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>) {
   const { data: filters } = await supabase
     .from("discord_automod_word_filters")
     .select("*")
@@ -196,15 +196,24 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
     let logged = 0;
     let errors = 0;
 
-    await ensureDiscordAlertAction(token, filter);
-
-    const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
-    if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
-      results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
-      continue;
+    const ruleKey = `${guildId}:${filter.discord_rule_id || "no-rule"}:${filter.alert_channel_id || "no-alert"}`;
+    if (!ensuredRules.has(ruleKey)) {
+      await ensureDiscordAlertAction(token, filter);
+      ensuredRules.add(ruleKey);
     }
 
-    const channels = channelsRes.body
+    let allChannels = channelCache.get(guildId);
+    if (!allChannels) {
+      const channelsRes = await discordFetch(`/guilds/${guildId}/channels`, token);
+      if (!channelsRes.ok || !Array.isArray(channelsRes.body)) {
+        results.push({ guild_id: guildId, error: `channels_${channelsRes.status}` });
+        continue;
+      }
+      allChannels = channelsRes.body;
+      channelCache.set(guildId, allChannels);
+    }
+
+    const channels = allChannels
       .filter((c: any) => [0, 5, 10, 11, 12, 15].includes(Number(c.type)) && !ignoredChannels.has(String(c.id)))
       .slice(0, MAX_CHANNELS_PER_GUILD);
 
@@ -287,10 +296,12 @@ Deno.serve(async (req) => {
     const intervalMs = Math.max(3000, Math.min(10000, (Number(body.interval_seconds ?? 5) || 5) * 1000));
     const deadline = Date.now() + loopSeconds * 1000;
     const seenMessageIds = new Set<string>();
+    const channelCache = new Map<string, any[]>();
+    const ensuredRules = new Set<string>();
     const runs: any[] = [];
 
     do {
-      const results = await runScan(supabase, token, seenMessageIds);
+      const results = await runScan(supabase, token, seenMessageIds, channelCache, ensuredRules);
       runs.push({ at: new Date().toISOString(), results });
       if (!loopSeconds || Date.now() + intervalMs > deadline) break;
       await delay(intervalMs);
