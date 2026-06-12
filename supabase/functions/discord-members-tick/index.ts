@@ -159,8 +159,11 @@ Deno.serve(async (req) => {
 
         if (sendLeave) {
           for (const id of left.slice(0, MAX_PER_TICK)) {
+            const prev = prevMeta.get(id);
             const vars = {
-              user: id, username: id, mention: `<@${id}>`, id,
+              user: prev?.global_name || prev?.username || id,
+              username: prev?.username || id,
+              mention: `<@${id}>`, id,
               server: conf.guild_name || guildId,
               count: String(totalMembers),
             };
@@ -185,13 +188,29 @@ Deno.serve(async (req) => {
           }
         }
 
-        // Mise à jour snapshot : insert joined, delete left
+        // Mise à jour snapshot : upsert joined (avec meta), delete left
         if (joined.length) {
-          const rows = joined.map((id) => ({ guild_id: guildId, member_id: id }));
+          const rows = joined.map((id) => {
+            const m = memberMeta.get(id);
+            return { guild_id: guildId, member_id: id, username: m?.username ?? null, global_name: m?.global_name ?? null };
+          });
           for (let i = 0; i < rows.length; i += 1000) {
             await supabase.from("discord_member_snapshot").upsert(rows.slice(i, i + 1000), { onConflict: "guild_id,member_id" });
           }
         }
+
+        // Rafraîchir les meta des membres existants dont username/global_name a changé
+        const metaUpdates: any[] = [];
+        for (const m of currentMembers) {
+          const prev = prevMeta.get(m.id);
+          if (prev && (prev.username !== m.username || prev.global_name !== m.global_name)) {
+            metaUpdates.push({ guild_id: guildId, member_id: m.id, username: m.username, global_name: m.global_name });
+          }
+        }
+        for (let i = 0; i < metaUpdates.length; i += 500) {
+          await supabase.from("discord_member_snapshot").upsert(metaUpdates.slice(i, i + 500), { onConflict: "guild_id,member_id" });
+        }
+
         if (left.length) {
           for (let i = 0; i < left.length; i += 200) {
             await supabase.from("discord_member_snapshot")
