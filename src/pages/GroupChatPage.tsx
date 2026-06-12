@@ -1779,9 +1779,18 @@ const GroupChatPage = () => {
                             {isReplyToMe ? "Réponse à toi" : "Tu es mentionné"}
                           </p>
                         )}
-                        {showUsername && (
-                          <p className={`text-[11px] font-semibold text-primary mb-0.5 truncate ${isMedia ? "px-1" : ""}`}>{shownName}</p>
-                        )}
+                        {showUsername && (() => {
+                          const admin = !!msg.is_admin || isAdminName(msg.username);
+                          const nameColor = admin ? ADMIN_NAME_COLOR : colorForName(msg.username);
+                          return (
+                            <p
+                              className={`text-[11px] font-semibold mb-0.5 truncate ${isMedia ? "px-1" : ""} ${admin ? "font-bold" : ""}`}
+                              style={{ color: nameColor, textShadow: admin ? "0 0 6px hsl(0 85% 50% / 0.35)" : undefined }}
+                            >
+                              {shownName}{admin ? " 🛡️" : ""}
+                            </p>
+                          );
+                        })()}
                         {msg.reply_to_id && !isMedia && (() => {
                           const replyContent = msg.reply_to_content || "";
                           const replyIsImage = /^https?:\/\/.+\.(jpe?g|png|webp|gif)(\?|$)/i.test(replyContent);
