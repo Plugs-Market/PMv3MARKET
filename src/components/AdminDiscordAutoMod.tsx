@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordAutoModWords from "@/components/AdminDiscordAutoModWords";
+import AdminDiscordAutoModLinks from "@/components/AdminDiscordAutoModLinks";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -22,7 +23,7 @@ interface ModuleDef {
 
 const MODULES: ModuleDef[] = [
   { key: "words", label: "Filtre de mots", description: "Détecte et bloque les mots de votre liste noire.", icon: Filter, color: "text-red-400 bg-red-500/15", available: true },
-  { key: "links", label: "Filtre de liens", description: "Bloque les liens externes non autorisés.", icon: Link2, color: "text-cyan-400 bg-cyan-500/15", available: false },
+  { key: "links", label: "Filtre de liens", description: "N'autorise que les domaines/liens de votre liste blanche.", icon: Link2, color: "text-cyan-400 bg-cyan-500/15", available: true },
   { key: "invites", label: "Anti-invitations", description: "Bloque les invitations Discord d'autres serveurs.", icon: Sparkles, color: "text-purple-400 bg-purple-500/15", available: false },
   { key: "mentions", label: "Anti-mentions massives", description: "Bloque le spam de mentions @everyone / @here.", icon: AtSign, color: "text-yellow-400 bg-yellow-500/15", available: false },
   { key: "caps", label: "Anti-MAJUSCULES & spam", description: "Détecte les messages en majuscules et le flood.", icon: ImageIcon, color: "text-emerald-400 bg-emerald-500/15", available: false },
@@ -33,6 +34,7 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<ModuleKey | null>(null);
   const [wordsEnabled, setWordsEnabled] = useState(false);
+  const [linksEnabled, setLinksEnabled] = useState(false);
   const [toggling, setToggling] = useState<ModuleKey | null>(null);
 
   const load = async () => {
