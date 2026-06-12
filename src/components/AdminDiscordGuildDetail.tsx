@@ -240,6 +240,25 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
             </CardContent>
           </Card>
         </button>
+
+        <button
+          onClick={() => { setView("automod"); scrollToPageTop(); }}
+          className="w-full text-left"
+        >
+          <Card className="bg-card card-neon-border hover:border-primary transition">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <ShieldAlert className="text-primary" size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold">Auto-Modération</p>
+                <p className="text-xs text-muted-foreground">
+                  Filtres anti-spam, mots interdits et sanctions automatiques
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
       </div>
     </div>
   );
