@@ -544,26 +544,6 @@ const GroupChatPage = () => {
     });
   }, [unseenMentions, persistSeenMentions]);
 
-  // Jump to any loaded message (used by reply quote click). If not yet loaded, paginate.
-  const highlightMessage = useCallback((id: string) => {
-    const el = document.getElementById(`chat-msg-${id}`);
-    if (!el) return false;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("chat-msg-flash");
-    window.setTimeout(() => el.classList.remove("chat-msg-flash"), 1600);
-    return true;
-  }, []);
-
-  const jumpToMessage = useCallback((id: string) => {
-    if (!id) return;
-    if (highlightMessage(id)) return;
-    // Not loaded yet → request older pages via the existing jump effect
-    jumpTargetRef.current = id;
-    jumpAttemptsRef.current = 0;
-    // Force the effect to re-run by triggering a load
-    loadOlderMessages();
-  }, [highlightMessage]);
-
   const authPayload = useCallback((): Record<string, unknown> => {
     const token = localStorage.getItem("plugs_market_token");
     if (token) return { session_token: token };
