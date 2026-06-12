@@ -86,12 +86,13 @@ Deno.serve(async (req) => {
     const { action, session_token, bot_token, guild_id, after: afterCursor, limit: pageLimitArg, query: searchQuery } = body;
 
     const user = await validateAdmin(supabase, session_token || null);
-    if (!user && action !== "automod_words_debug") {
+    if (!user) {
       return new Response(JSON.stringify({ error: "Non autorisé" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
 
     if (action === "get_config") {
