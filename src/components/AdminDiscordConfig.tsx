@@ -19,9 +19,15 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const [oauthClientSecret, setOauthClientSecret] = useState("");
   const [oauthRedirectUri, setOauthRedirectUri] = useState("");
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [publicKey, setPublicKey] = useState("");
+  const [publicKeySaving, setPublicKeySaving] = useState(false);
   const sessionToken = localStorage.getItem("plugs_market_token");
 
+  const supaUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+  const interactionsUrl = supaUrl ? `${supaUrl}/functions/v1/discord-interactions` : "";
+
   useEffect(() => { loadConfig(); loadOAuth(); /* eslint-disable-next-line */ }, []);
+
 
   const loadOAuth = async () => {
     const { data } = await supabase.functions.invoke("discord-verify", {
