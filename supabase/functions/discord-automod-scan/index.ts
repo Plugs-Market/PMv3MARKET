@@ -67,6 +67,43 @@ function censorContent(content: string, matched: string): string {
   return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
 }
 
+const URL_RX = /(https?:\/\/[^\s<>"']+|discord\.gg\/[^\s<>"']+|[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s<>"']*)?)/gi;
+
+function extractUrls(content: string): string[] {
+  const out: string[] = [];
+  const matches = String(content || "").matchAll(URL_RX);
+  for (const m of matches) {
+    const u = m[0];
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out;
+}
+
+function isUrlAllowed(url: string, allowed: string[]): boolean {
+  const lower = url.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  for (const entry of allowed) {
+    const e = entry.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+    if (!e) continue;
+    if (lower === e || lower.startsWith(e + "/") || lower.startsWith(e + "?") || lower.startsWith(e + "#") || lower.includes("/" + e) || lower.startsWith(e)) {
+      // simple substring of domain-prefix
+      if (lower.startsWith(e)) return true;
+    }
+  }
+  return false;
+}
+
+function findDisallowedUrl(content: string, allowed: string[]): string | null {
+  const urls = extractUrls(content);
+  for (const u of urls) {
+    if (!isUrlAllowed(u, allowed)) return u;
+  }
+  return null;
+}
+
+function censorUrl(content: string, matched: string): string {
+  return content.split(matched).join("•".repeat(Math.max(3, matched.length)));
+}
+
 function formatDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return "définitif";
   if (seconds < 60) return `${seconds}s`;
