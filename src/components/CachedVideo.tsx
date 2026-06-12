@@ -1,6 +1,6 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
 import { peekCachedUrl, warmCache } from "@/lib/mediaCache";
-import { extractVideoPoster, getCachedPoster } from "@/lib/videoPoster";
+import { extractVideoPoster, getCachedPoster, getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
 
@@ -12,19 +12,21 @@ type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
  *    a black box before they hit play.
  */
 const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterProp, ...rest }, ref) => {
-  const [effectiveSrc] = useState(() => peekCachedUrl(src) || src);
-  const [autoPoster, setAutoPoster] = useState<string | undefined>(() => posterProp || getCachedPoster(src));
+  const [effectiveSrc, setEffectiveSrc] = useState(() => peekCachedUrl(src) || src);
+  const [autoPoster, setAutoPoster] = useState<string | undefined>(() => posterProp || getDerivedVideoPosterUrl(src) || getCachedPoster(src));
 
   useEffect(() => {
     if (!src) return;
+    setEffectiveSrc(peekCachedUrl(src) || src);
     void warmCache(src);
+    const derivedPoster = posterProp || getDerivedVideoPosterUrl(src);
     const cached = getCachedPoster(src);
-    if (posterProp) {
-      setAutoPoster(posterProp);
+    if (derivedPoster) {
+      setAutoPoster(derivedPoster);
       const img = new Image();
-      img.onload = () => setAutoPoster(posterProp);
+      img.onload = () => setAutoPoster(derivedPoster);
       img.onerror = () => void extractVideoPoster(src).then((p) => setAutoPoster(p || undefined));
-      img.src = posterProp;
+      img.src = derivedPoster;
       return;
     }
     setAutoPoster(cached);
