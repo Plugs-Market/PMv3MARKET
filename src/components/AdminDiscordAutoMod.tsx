@@ -40,28 +40,32 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-discord", {
-        body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId },
-      });
-      if (data?.config) setWordsEnabled(!!data.config.enabled);
+      const [w, l] = await Promise.all([
+        supabase.functions.invoke("admin-discord", { body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId } }),
+        supabase.functions.invoke("admin-discord", { body: { action: "automod_links_get", session_token: sessionToken, guild_id: guildId } }),
+      ]);
+      if (w.data?.config) setWordsEnabled(!!w.data.config.enabled);
+      if (l.data?.config) setLinksEnabled(!!l.data.config.enabled);
     } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
 
   const toggleModule = async (key: ModuleKey, value: boolean) => {
-    if (key !== "words") return;
+    if (key !== "words" && key !== "links") return;
+    const getAction = key === "words" ? "automod_words_get" : "automod_links_get";
+    const saveAction = key === "words" ? "automod_words_save" : "automod_links_save";
     setToggling(key);
     try {
       const { data: cur } = await supabase.functions.invoke("admin-discord", {
-        body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId },
+        body: { action: getAction, session_token: sessionToken, guild_id: guildId },
       });
       const config = { ...(cur?.config || {}), enabled: value };
       const { data, error } = await supabase.functions.invoke("admin-discord", {
-        body: { action: "automod_words_save", session_token: sessionToken, guild_id: guildId, config },
+        body: { action: saveAction, session_token: sessionToken, guild_id: guildId, config },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
-      setWordsEnabled(value);
+      if (key === "words") setWordsEnabled(value); else setLinksEnabled(value);
       if (data?.sync_error) toast.warning("Activé, sync Discord échouée : " + data.sync_error);
       else toast.success(value ? "Module activé" : "Module désactivé");
     } finally { setToggling(null); }
@@ -70,8 +74,11 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
   if (open === "words") {
     return <AdminDiscordAutoModWords guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
   }
+  if (open === "links") {
+    return <AdminDiscordAutoModLinks guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
+  }
 
-  const enabledFor = (k: ModuleKey) => k === "words" ? wordsEnabled : false;
+  const enabledFor = (k: ModuleKey) => k === "words" ? wordsEnabled : k === "links" ? linksEnabled : false;
   const enabledCount = MODULES.filter((m) => enabledFor(m.key)).length;
 
   return (
