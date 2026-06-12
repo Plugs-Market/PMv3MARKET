@@ -27,8 +27,9 @@ const MODULES: ModuleDef[] = [
   { key: "words", label: "Filtre de mots", description: "Détecte et bloque les mots de votre liste noire.", icon: Filter, color: "text-red-400 bg-red-500/15", available: true },
   { key: "links", label: "Filtre de liens", description: "N'autorise que les domaines/liens de votre liste blanche.", icon: Link2, color: "text-cyan-400 bg-cyan-500/15", available: true },
   { key: "invites", label: "Filtre d'invitations", description: "Bloque les invitations Discord sauf vers les serveurs/codes autorisés.", icon: Sparkles, color: "text-purple-400 bg-purple-500/15", available: true },
-  { key: "mentions", label: "Anti-mentions massives", description: "Bloque le spam de mentions @everyone / @here.", icon: AtSign, color: "text-yellow-400 bg-yellow-500/15", available: false },
-  { key: "caps", label: "Anti-MAJUSCULES & spam", description: "Détecte les messages en majuscules et le flood.", icon: ImageIcon, color: "text-emerald-400 bg-emerald-500/15", available: false },
+  { key: "spam", label: "Anti-spam", description: "Détecte un membre qui envoie trop de messages sur un intervalle court.", icon: Zap, color: "text-yellow-400 bg-yellow-500/15", available: true },
+  { key: "mentions", label: "Anti-mentions massives", description: "Bloque le spam de mentions @everyone / @here.", icon: AtSign, color: "text-orange-400 bg-orange-500/15", available: false },
+  { key: "caps", label: "Anti-MAJUSCULES", description: "Détecte les messages en majuscules.", icon: ImageIcon, color: "text-emerald-400 bg-emerald-500/15", available: false },
 ];
 
 const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
