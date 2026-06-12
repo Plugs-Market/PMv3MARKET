@@ -350,8 +350,43 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   const removeEmbed = (idx: number) => patch({ embeds: editing.embeds.filter((_, i) => i !== idx) });
   const addEmbed = () => patch({ embeds: [...editing.embeds, { color: 0x5865f2, description: "" }] });
 
-  const buttons: ButtonComp[] = editing.components[0]?.components || [];
-  const setButtons = (bs: ButtonComp[]) => patch({ components: bs.length ? [{ type: 1, components: bs.slice(0, 5) }] : [] });
+  const buttons: FlatButton[] = flattenButtons(editing.components);
+  const setButtons = (bs: FlatButton[]) => patch({ components: groupButtons(bs) });
+  const updateBtn = (i: number, p: Partial<FlatButton>) => {
+    const nb = [...buttons];
+    nb[i] = { ...nb[i], ...p } as FlatButton;
+    setButtons(nb);
+  };
+  const moveBtn = (i: number, dir: -1 | 1) => {
+    const target = i + dir;
+    if (target < 0 || target >= buttons.length) return;
+    const nb = [...buttons];
+    [nb[i], nb[target]] = [nb[target], nb[i]];
+    setButtons(nb);
+  };
+  const addBtn = () => {
+    if (buttons.length >= 25) { toast.error("Maximum 25 boutons (5 par ligne × 5 lignes)"); return; }
+    const rowsInUse = Array.from(new Set(buttons.map((b) => b.row)));
+    const rowCounts = new Map<number, number>();
+    buttons.forEach((b) => rowCounts.set(b.row, (rowCounts.get(b.row) || 0) + 1));
+    // Find first row with <5 buttons, else create new row
+    let targetRow = 0;
+    if (rowsInUse.length === 0) targetRow = 0;
+    else {
+      const free = rowsInUse.sort((a, b) => a - b).find((r) => (rowCounts.get(r) || 0) < 5);
+      if (free !== undefined) targetRow = free;
+      else targetRow = Math.min(4, Math.max(...rowsInUse) + 1);
+    }
+    setButtons([...buttons, { type: 2, style: 5, label: "Nouveau", url: "https://", row: targetRow }]);
+  };
+  const getRowOptions = (currentIndex: number): number[] => {
+    const rowsInUse = Array.from(new Set(buttons.map((b, i) => i === currentIndex ? -999 : b.row).filter((r) => r !== -999))).sort((a, b) => a - b);
+    const opts = new Set<number>(rowsInUse);
+    opts.add(buttons[currentIndex].row);
+    const max = rowsInUse.length > 0 ? Math.max(...rowsInUse) : -1;
+    if (max + 1 < 5) opts.add(max + 1);
+    return Array.from(opts).sort((a, b) => a - b);
+  };
 
   const sectionClass = (key: string) =>
     `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
