@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
 
     const unbanned = await processPendingUnbans(token, supabase);
 
-    return new Response(JSON.stringify({ ok: true, processed: results.length, results }), {
+    return new Response(JSON.stringify({ ok: true, processed: results.length, results, unbanned }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
