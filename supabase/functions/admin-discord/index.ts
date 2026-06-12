@@ -888,7 +888,7 @@ Deno.serve(async (req) => {
               metadata: { channel_id: alertChannelId },
             });
           }
-          if (timeoutSeconds > 0) {
+          if (timeoutEnabled && timeoutSeconds > 0) {
             actions.push({
               type: 3, // TIMEOUT
               metadata: { duration_seconds: timeoutSeconds },
