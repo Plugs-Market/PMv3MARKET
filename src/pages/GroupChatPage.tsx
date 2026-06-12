@@ -248,7 +248,7 @@ const GroupChatPage = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string }[]>([]);
+  const [imageFiles, setImageFiles] = useState<{ file: File; preview: string; kind: "image" | "video" }[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxGroup, setLightboxGroup] = useState<string[] | null>(null);
