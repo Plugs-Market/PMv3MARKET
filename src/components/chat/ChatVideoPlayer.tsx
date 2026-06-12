@@ -111,7 +111,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   const preparePreviewFrame = (video: HTMLVideoElement) => {
     const d = video.duration || 0;
     setDuration(d);
-    if (started || poster || !Number.isFinite(d) || d <= 0.4) return;
+    if (started || !Number.isFinite(d) || d <= 0.4) return;
     try {
       const target = Math.min(10, Math.max(0.15, d - 0.15));
       if (Math.abs(video.currentTime - target) > 0.2) video.currentTime = target;
@@ -129,7 +129,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
         poster={poster}
         playsInline
         preload="auto"
-        className={`block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 ${!started && !poster && !previewReady ? "opacity-0" : "opacity-100"}`}
+        className={`block h-auto max-h-60 w-full rounded-lg bg-card object-cover transition-opacity duration-200 ${!started && !previewReady ? "opacity-0" : "opacity-100"}`}
         onClick={() => void togglePlay()}
         onLoadedMetadata={(e) => preparePreviewFrame(e.currentTarget)}
         onSeeked={(e) => { if (!started && e.currentTarget.currentTime > 0) setPreviewReady(true); }}
