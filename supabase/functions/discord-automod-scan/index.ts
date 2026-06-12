@@ -166,7 +166,7 @@ async function sendModerationLog(token: string, filter: any, channel: any, messa
   const displayedContent = filter.censor
     ? (kind === "word" ? censorContent(rawContent, matched) : censorUrl(rawContent, matched))
     : rawContent;
-  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : "Mot détecté";
+  const detectedLabel = kind === "link" ? "Lien non autorisé" : kind === "invite" ? "Invitation non autorisée" : (kind as any) === "spam" ? "Spam détecté" : "Mot détecté";
   const payload = {
     content: `🛡️ **Action Auto‑Modération effectuée**\nUtilisateur : ${userId ? `<@${userId}>` : username} (${username})\nSalon : <#${channel.id}>\n${detectedLabel} : \`${matched.replace(/`/g, "ʼ")}\`\nActions :\n${actions.map((a) => `• ${a}`).join("\n")}\nMessage : ${displayedContent ? `\`${displayedContent.replace(/`/g, "ʼ")}\`` : "*(contenu vide ou indisponible)*"}`.slice(0, 2000),
     allowed_mentions: { users: userId ? [userId] : [], roles: [], parse: [] },
