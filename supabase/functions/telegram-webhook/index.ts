@@ -599,20 +599,38 @@ function generateCaptchaBMP(code: string): Uint8Array {
   return bmp;
 }
 
-const SITE_BASE_URL = "https://v2.plugs-market.fr";
-const URL_SLUGS: Record<string, string> = {
-  
-  "{home}": `${SITE_BASE_URL}/`,
-  "{menu}": `${SITE_BASE_URL}/`,
-  "{cart}": `${SITE_BASE_URL}/cart`,
-  "{infos}": `${SITE_BASE_URL}/infos`,
-  "{chat}": `${SITE_BASE_URL}/chat`,
-  "{features}": `${SITE_BASE_URL}/features`,
-};
+// Resolved per-request. Priority: telegram_config.site_base_url -> env SITE_BASE_URL -> hardcoded fallback.
+let SITE_BASE_URL = Deno.env.get("SITE_BASE_URL") || "https://v2.plugs-market.fr";
+
+function sanitizeBaseUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    return `${u.protocol}//${u.host}`.replace(/\/+$/, "");
+  } catch { return null; }
+}
+
+async function loadSiteBaseUrl(supabase: any): Promise<string> {
+  try {
+    const { data } = await supabase.from("telegram_config").select("site_base_url").eq("id", 1).maybeSingle();
+    const stored = sanitizeBaseUrl(data?.site_base_url);
+    if (stored) { SITE_BASE_URL = stored; return stored; }
+  } catch {}
+  return SITE_BASE_URL;
+}
 
 function replaceUrlSlugs(url: string): string {
+  const slugs: Record<string, string> = {
+    "{home}": `${SITE_BASE_URL}/`,
+    "{menu}": `${SITE_BASE_URL}/`,
+    "{cart}": `${SITE_BASE_URL}/cart`,
+    "{infos}": `${SITE_BASE_URL}/infos`,
+    "{chat}": `${SITE_BASE_URL}/chat`,
+    "{features}": `${SITE_BASE_URL}/features`,
+  };
   let out = url;
-  for (const [tag, value] of Object.entries(URL_SLUGS)) {
+  for (const [tag, value] of Object.entries(slugs)) {
     out = out.split(tag).join(value);
   }
   return out;
@@ -843,6 +861,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+    await loadSiteBaseUrl(supabaseForGroups);
 
     // Handle callback_query (inline button presses) - used for "Verify subscription"
     if (update?.callback_query) {
@@ -1434,8 +1453,8 @@ Deno.serve(async (req) => {
         const captchaMarkup = JSON.stringify({
           inline_keyboard: [
             [
-              { text: "📜 Conditions d'utilisation", url: "https://v2.plugs-market.fr/terms" },
-              { text: "🔒 Confidentialité", url: "https://v2.plugs-market.fr/privacy" },
+              { text: "📜 Conditions d'utilisation", url: `${SITE_BASE_URL}/terms` },
+              { text: "🔒 Confidentialité", url: `${SITE_BASE_URL}/privacy` },
             ],
           ],
         });
