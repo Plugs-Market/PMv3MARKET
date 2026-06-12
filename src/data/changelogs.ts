@@ -31,6 +31,41 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.95.1",
+    date: "2026-06-12",
+    title: "Secret NAME_DOMAINE — domaine détectable sans code dur",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔧 SECRET NAME_DOMAINE ━━━━━━━━━━",
+      "Nouveau helper partagé site-url.ts pour dériver SITE_BASE_URL du secret NAME_DOMAINE (sans https:// ni www.).",
+      "Remplacement de toutes les occurrences de https://v2.plugs-market.fr en dur dans 8 Edge Functions par le helper dynamique.",
+      "Suppression de la logique d'auto-détection bancale (lecture Origin + mise à jour DB) au profit d'un secret explicite plus sûr.",
+      "Frontend AdminDiscordUsers : URL de vérification Discord désormais basée sur window.location.origin.",
+      "━━ 🚀 DÉPLOIEMENT REQUIS (côté backend) ━━",
+      "1. Créer le secret NAME_DOMAINE dans Lovable Cloud avec la valeur de votre domaine (ex: v2.plugs-market.fr) SANS https:// ni www.",
+      "2. Redéployer les Edge Functions : telegram-webhook, admin-telegram, auth-register, discord-verify, support-tickets, product-reviews, cart-api, admin-shop.",
+    ],
+    files: {
+      created: [
+        "supabase/functions/_shared/site-url.ts",
+      ],
+      modified: [
+        "src/components/AdminDiscordUsers.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/auth-register/index.ts",
+        "supabase/functions/cart-api/index.ts",
+        "supabase/functions/discord-verify/index.ts",
+        "supabase/functions/product-reviews/index.ts",
+        "supabase/functions/support-tickets/index.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.95.0",
     date: "2026-06-12",
     title: "Bot Telegram — refonte vérification d'abonnement",
