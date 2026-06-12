@@ -335,7 +335,7 @@ Deno.serve(async (req) => {
           ticket_id: ticket_id.slice(0, 8),
         }, {
           text: "🎫 Voir le ticket",
-          url: "${SITE_BASE_URL}/?page=orders",
+          url: `${SITE_BASE_URL}/?page=orders`,
         });
       }
       // If user sends message, set back to open + notify admin via Telegram
