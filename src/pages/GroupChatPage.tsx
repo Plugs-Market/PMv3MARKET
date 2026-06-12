@@ -1921,7 +1921,11 @@ const GroupChatPage = () => {
                                   onTouchEnd={handleLongPressEnd}
                                   onTouchCancel={handleLongPressEnd}
                                 >
-                                  <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  {msg.poster_url ? (
+                                    <img src={msg.poster_url} alt="Aperçu vidéo" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  ) : (
+                                    <video src={videoSafe} muted playsInline preload="metadata" className="block max-w-full max-h-60 object-cover opacity-70" />
+                                  )}
                                   <UploadProgressRing progress={msg.uploadProgress ?? 0} size={48} />
                                 </div>
                               );
@@ -2193,7 +2197,11 @@ const GroupChatPage = () => {
             {imageFiles.map((item, idx) => (
               <div key={idx} className="relative shrink-0">
                 {item.kind === "video" ? (
-                  <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-black" />
+                  item.posterPreview ? (
+                    <img src={item.posterPreview} alt="Aperçu vidéo" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-card" />
+                  ) : (
+                    <video src={item.preview} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover border border-border/40 bg-card" />
+                  )
                 ) : (
                   <img src={item.preview} alt={`Aperçu ${idx + 1}`} className="h-20 w-20 rounded-lg object-cover border border-border/40" />
                 )}
