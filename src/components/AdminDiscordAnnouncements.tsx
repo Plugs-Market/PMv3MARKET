@@ -544,7 +544,15 @@ const EmbedEditor = ({
   embed, onChange, onRemove, index, sessionToken,
 }: { embed: Embed; onChange: (p: Partial<Embed>) => void; onRemove: () => void; index: number; sessionToken: string | null }) => {
   const [open, setOpen] = useState(true);
-  const [sub, setSub] = useState<Record<SubKey, boolean>>({ author: false, title: true, color: false, media: false, footer: false, fields: false });
+  // Auto-déplie les sous-sections qui contiennent déjà des données (édition d'un brouillon).
+  const [sub, setSub] = useState<Record<SubKey, boolean>>(() => ({
+    author: !!(embed.author?.name || embed.author?.icon_url || embed.author?.url),
+    title: !!(embed.title || embed.description || embed.url) || !(embed.author?.name || embed.image?.url || embed.thumbnail?.url || (embed.fields || []).length || embed.footer?.text),
+    color: false,
+    media: !!(embed.image?.url || embed.thumbnail?.url),
+    footer: !!(embed.footer?.text || embed.footer?.icon_url),
+    fields: (embed.fields || []).length > 0,
+  }));
   const toggle = (k: SubKey) => setSub((s) => ({ ...s, [k]: !s[k] }));
   const setField = (i: number, p: Partial<EmbedField>) => {
     const f = [...(embed.fields || [])]; f[i] = { ...f[i], ...p }; onChange({ fields: f });
