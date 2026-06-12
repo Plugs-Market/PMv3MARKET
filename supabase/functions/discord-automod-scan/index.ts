@@ -261,13 +261,14 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
-async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>) {
-  const [wordsRes, linksRes] = await Promise.all([
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>) {
+  const [wordsRes, linksRes, invitesRes] = await Promise.all([
     supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
+    supabase.from("discord_automod_invite_filters").select("*").eq("enabled", true),
   ]);
 
-  type Job = { kind: "word" | "link"; filter: any; match: (content: string) => string | null };
+  type Job = { kind: "word" | "link" | "invite"; filter: any; match: (content: string) => Promise<string | null> | string | null };
   const jobs: Job[] = [];
   for (const f of (wordsRes.data || [])) {
     const words = Array.isArray(f.words) ? f.words.filter(Boolean) : [];
@@ -277,6 +278,9 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
   for (const f of (linksRes.data || [])) {
     const allowed = Array.isArray(f.allowed_links) ? f.allowed_links.filter(Boolean) : [];
     jobs.push({ kind: "link", filter: f, match: (c) => findDisallowedUrl(c, allowed) });
+  }
+  for (const f of (invitesRes.data || [])) {
+    jobs.push({ kind: "invite", filter: f, match: (c) => findDisallowedInvite(c, f, token, inviteResolveCache) });
   }
 
   // Group jobs per guild to fetch channels/messages once per guild per scan
