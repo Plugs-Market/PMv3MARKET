@@ -26,6 +26,7 @@ interface BtnRow {
   emoji: string;
   style: number;
   allowed_role_ids: string[];
+  required_role_ids: string[];
   channel_prefix: string;
   welcome_message: string;
 }
@@ -58,6 +59,7 @@ const defaultButton = (): BtnRow => ({
   emoji: "🎫",
   style: 1,
   allowed_role_ids: [],
+  required_role_ids: [],
   channel_prefix: "ticket-",
   welcome_message: "Bonjour {user}, merci d'avoir ouvert un ticket. Un membre du staff vous répondra rapidement.",
 });
@@ -127,6 +129,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
             buttons: (p.buttons || []).map((b: any) => ({
               id: b.id, label: b.label, emoji: b.emoji || "",
               style: b.style, allowed_role_ids: b.allowed_role_ids || [],
+              required_role_ids: b.required_role_ids || [],
               channel_prefix: b.channel_prefix, welcome_message: b.welcome_message,
             })),
           });
@@ -152,6 +155,14 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
         : [...b.allowed_role_ids, rid],
     });
   };
+  const toggleRequiredRole = (idx: number, rid: string) => {
+    const b = panel.buttons[idx];
+    updateBtn(idx, {
+      required_role_ids: b.required_role_ids.includes(rid)
+        ? b.required_role_ids.filter((x) => x !== rid)
+        : [...b.required_role_ids, rid],
+    });
+  };
 
   const save = async () => {
     if (!panel.guild_id) { toast.error("Serveur requis"); return; }
@@ -164,7 +175,9 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
       toast.success("Panneau enregistré");
       if (data?.panel) setPanel({ ...panel, ...data.panel, buttons: (data.panel.buttons || []).map((b: any) => ({
         id: b.id, label: b.label, emoji: b.emoji || "", style: b.style,
-        allowed_role_ids: b.allowed_role_ids || [], channel_prefix: b.channel_prefix, welcome_message: b.welcome_message,
+        allowed_role_ids: b.allowed_role_ids || [],
+        required_role_ids: b.required_role_ids || [],
+        channel_prefix: b.channel_prefix, welcome_message: b.welcome_message,
       })) });
     } finally { setSaving(false); }
   };
@@ -334,6 +347,23 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
                           const sel = b.allowed_role_ids.includes(r.id);
                           return (
                             <button key={r.id} type="button" onClick={() => toggleRole(idx, r.id)}
+                              className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs text-left hover:bg-muted/50 ${sel ? "bg-primary/10" : ""}`}>
+                              <span className="w-2 h-2 rounded-full" style={{ background: r.color ? `#${r.color.toString(16).padStart(6, "0")}` : "#888" }} />
+                              <span className="flex-1 truncate">{r.name}</span>
+                              {sel && <span className="text-primary">✓</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="col-span-2">
+                      <Label className="text-xs mb-1 block">Grades autorisés à ouvrir un ticket ({b.required_role_ids.length}) — vide = tout le monde</Label>
+                      <div className="max-h-32 overflow-y-auto rounded-md border border-border divide-y divide-border">
+                        {roles.length === 0 && <p className="p-2 text-xs text-muted-foreground">Sélectionnez d'abord un serveur</p>}
+                        {roles.map((r) => {
+                          const sel = b.required_role_ids.includes(r.id);
+                          return (
+                            <button key={r.id} type="button" onClick={() => toggleRequiredRole(idx, r.id)}
                               className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs text-left hover:bg-muted/50 ${sel ? "bg-primary/10" : ""}`}>
                               <span className="w-2 h-2 rounded-full" style={{ background: r.color ? `#${r.color.toString(16).padStart(6, "0")}` : "#888" }} />
                               <span className="flex-1 truncate">{r.name}</span>

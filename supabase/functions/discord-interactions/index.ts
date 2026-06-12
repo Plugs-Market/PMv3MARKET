@@ -185,6 +185,15 @@ Deno.serve(async (req) => {
         if (!guildId || !memberUserId) {
           return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Contexte invalide.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
         }
+        // Check required roles to open this ticket
+        const requiredRoles: string[] = Array.isArray(btn.required_role_ids) ? btn.required_role_ids : [];
+        if (requiredRoles.length > 0) {
+          const memberRoles: string[] = Array.isArray(interaction.member?.roles) ? interaction.member.roles : [];
+          const ok = requiredRoles.some((r) => memberRoles.includes(r));
+          if (!ok) {
+            return new Response(JSON.stringify({ type: 4, data: { content: "⛔ Vous n'avez pas le grade requis pour ouvrir ce ticket.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+          }
+        }
         // Check if user already has an open ticket on this panel
         const { data: existing } = await supabase
           .from("discord_tickets")

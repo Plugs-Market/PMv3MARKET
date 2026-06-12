@@ -1542,6 +1542,7 @@ Deno.serve(async (req) => {
           emoji: b.emoji ? String(b.emoji).slice(0, 32) : null,
           style: [1, 2, 3, 4].includes(Number(b.style)) ? Number(b.style) : 1,
           allowed_role_ids: Array.isArray(b.allowed_role_ids) ? b.allowed_role_ids.map((x: any) => String(x)).slice(0, 20) : [],
+          required_role_ids: Array.isArray(b.required_role_ids) ? b.required_role_ids.map((x: any) => String(x)).slice(0, 20) : [],
           channel_prefix: String(b.channel_prefix || "ticket-").slice(0, 30).replace(/[^a-z0-9-]/gi, "-").toLowerCase() || "ticket-",
           welcome_message: String(b.welcome_message || "").slice(0, 2000),
         }));

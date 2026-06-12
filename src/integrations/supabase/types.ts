@@ -1478,6 +1478,7 @@ export type Database = {
           label: string
           panel_id: string
           position: number
+          required_role_ids: string[]
           style: number
           updated_at: string
           welcome_message: string
@@ -1491,6 +1492,7 @@ export type Database = {
           label?: string
           panel_id: string
           position?: number
+          required_role_ids?: string[]
           style?: number
           updated_at?: string
           welcome_message?: string
@@ -1504,6 +1506,7 @@ export type Database = {
           label?: string
           panel_id?: string
           position?: number
+          required_role_ids?: string[]
           style?: number
           updated_at?: string
           welcome_message?: string
