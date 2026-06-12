@@ -100,6 +100,16 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     );
   }
 
+  if (view === "automod") {
+    return (
+      <AdminDiscordAutoMod
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
 
 
   return (
