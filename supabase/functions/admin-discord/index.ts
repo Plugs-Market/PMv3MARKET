@@ -1124,6 +1124,174 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ config: data, sync_error: syncError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ============ AUTO-MODÉRATION : FILTRE D'INVITATIONS ============
+    if (action === "automod_invites_get") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data } = await supabase
+        .from("discord_automod_invite_filters")
+        .select("*")
+        .eq("guild_id", gid)
+        .maybeSingle();
+      return new Response(JSON.stringify({
+        config: data || {
+          guild_id: gid,
+          enabled: false,
+          allowed_invites: [],
+          allowed_guild_ids: [],
+          ignored_role_ids: [],
+          ignored_channel_ids: [],
+          censor: false,
+          silent: false,
+          block_before_send: true,
+          alert_channel_id: null,
+          timeout_enabled: false,
+          timeout_seconds: 600,
+          kick_enabled: false,
+          ban_enabled: false,
+          ban_seconds: 0,
+          custom_block_message: null,
+        },
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "automod_invites_save") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const cfgIn = body.config || {};
+      const allowedInvites: string[] = Array.isArray(cfgIn.allowed_invites)
+        ? cfgIn.allowed_invites
+            .map((w: any) => String(w).trim().replace(/^https?:\/\//i, "").replace(/^www\./i, ""))
+            .map((w: string) => {
+              const m = w.match(/^(?:discord\.gg|discord(?:app)?\.com\/invite)\/([a-zA-Z0-9-]{2,32})/i);
+              return m ? m[1] : (/^[a-zA-Z0-9-]{2,32}$/.test(w) ? w : "");
+            })
+            .filter((w: string) => w.length > 0)
+            .slice(0, 100)
+        : [];
+      const allowedGuildIds: string[] = Array.isArray(cfgIn.allowed_guild_ids)
+        ? cfgIn.allowed_guild_ids.map((g: any) => String(g)).filter((g: string) => /^\d{5,32}$/.test(g)).slice(0, 50)
+        : [];
+      const ignoredRoles: string[] = Array.isArray(cfgIn.ignored_role_ids)
+        ? cfgIn.ignored_role_ids.map((r: any) => String(r)).slice(0, 20)
+        : [];
+      const ignoredChannels: string[] = Array.isArray(cfgIn.ignored_channel_ids)
+        ? cfgIn.ignored_channel_ids.map((c: any) => String(c)).slice(0, 50)
+        : [];
+      const enabled = !!cfgIn.enabled;
+      const censor = !!cfgIn.censor;
+      const silent = !!cfgIn.silent;
+      const blockBeforeSend = true;
+      const alertChannelId = cfgIn.alert_channel_id ? String(cfgIn.alert_channel_id) : null;
+      const timeoutEnabled = !!cfgIn.timeout_enabled;
+      const timeoutSeconds = Math.max(0, Math.min(2419200, Number(cfgIn.timeout_seconds) || 0));
+      const kickEnabled = !!cfgIn.kick_enabled;
+      const banEnabled = !!cfgIn.ban_enabled;
+      const banSeconds = Math.max(0, Math.min(31536000, Number(cfgIn.ban_seconds) || 0));
+      const customMsg = cfgIn.custom_block_message ? String(cfgIn.custom_block_message).slice(0, 150) : null;
+
+      const { data: existing } = await supabase
+        .from("discord_automod_invite_filters")
+        .select("discord_rule_id")
+        .eq("guild_id", gid)
+        .maybeSingle();
+
+      let discordRuleId: string | null = (existing as any)?.discord_rule_id || null;
+      let syncError: string | null = null;
+      let lastSyncedAt: string | null = null;
+
+      try {
+        const tokenRow = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
+        const enc = (tokenRow.data as any)?.bot_token_encrypted;
+        if (!enc) throw new Error("Aucun bot connecté");
+        const token = await decrypt(enc);
+
+        if (!enabled) {
+          if (discordRuleId) {
+            await discordFetch(`/guilds/${gid}/auto-moderation/rules/${discordRuleId}`, token, { method: "DELETE" });
+            discordRuleId = null;
+          }
+        } else {
+          const actions: any[] = [{ type: 1, metadata: customMsg ? { custom_message: customMsg } : {} }];
+          if (alertChannelId) actions.push({ type: 2, metadata: { channel_id: alertChannelId } });
+          if (timeoutEnabled && timeoutSeconds > 0) actions.push({ type: 3, metadata: { duration_seconds: timeoutSeconds } });
+
+          // Allow_list contient les variantes URL des codes whitelisted
+          const allowListPatterns: string[] = [];
+          for (const code of allowedInvites) {
+            allowListPatterns.push(`discord.gg/${code}`);
+            allowListPatterns.push(`discord.com/invite/${code}`);
+          }
+
+          const rulePayload: any = {
+            name: "Filtre d'invitations (Plugs Market)",
+            event_type: 1,
+            trigger_type: 1, // KEYWORD
+            trigger_metadata: {
+              keyword_filter: [],
+              regex_patterns: ["discord\\.gg\\/[a-zA-Z0-9-]+", "discord(?:app)?\\.com\\/invite\\/[a-zA-Z0-9-]+"],
+              allow_list: allowListPatterns.slice(0, 100),
+            },
+            actions,
+            enabled: true,
+            exempt_roles: ignoredRoles,
+            exempt_channels: ignoredChannels,
+          };
+
+          let synced = false;
+          if (discordRuleId) {
+            const upd = await discordFetch(`/guilds/${gid}/auto-moderation/rules/${discordRuleId}`, token, {
+              method: "PATCH", body: JSON.stringify(rulePayload),
+            });
+            if (upd.ok && upd.body?.id) { discordRuleId = String(upd.body.id); synced = true; }
+            else if (upd.status === 404) { discordRuleId = null; }
+            else throw new Error(`Discord: ${upd.body?.message || upd.status}`);
+          }
+          if (!synced) {
+            const created = await discordFetch(`/guilds/${gid}/auto-moderation/rules`, token, {
+              method: "POST", body: JSON.stringify(rulePayload),
+            });
+            if (!created.ok || !created.body?.id) throw new Error(`Discord: ${created.body?.message || created.status}`);
+            discordRuleId = String(created.body.id);
+          }
+        }
+        lastSyncedAt = new Date().toISOString();
+      } catch (e) {
+        syncError = (e as Error).message;
+      }
+
+      const payload = {
+        guild_id: gid,
+        enabled,
+        allowed_invites: allowedInvites,
+        allowed_guild_ids: allowedGuildIds,
+        ignored_role_ids: ignoredRoles,
+        ignored_channel_ids: ignoredChannels,
+        censor,
+        silent,
+        block_before_send: blockBeforeSend,
+        alert_channel_id: alertChannelId,
+        timeout_enabled: timeoutEnabled,
+        timeout_seconds: timeoutSeconds,
+        kick_enabled: kickEnabled,
+        ban_enabled: banEnabled,
+        ban_seconds: banSeconds,
+        custom_block_message: customMsg,
+        discord_rule_id: discordRuleId,
+        last_sync_error: syncError,
+        last_synced_at: lastSyncedAt,
+      };
+
+      const { data, error } = await supabase
+        .from("discord_automod_invite_filters")
+        .upsert(payload, { onConflict: "guild_id" })
+        .select()
+        .maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ config: data, sync_error: syncError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
