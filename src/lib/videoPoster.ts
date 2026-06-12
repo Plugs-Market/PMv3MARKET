@@ -1,5 +1,5 @@
 /**
- * Extracts the first visible frame of a video as a data URL, so we can use it
+ * Extracts an early visible frame of a video as a data URL, so we can use it
  * as a `poster` instead of the black box mobile browsers show before play.
  *
  * Results are cached in-memory per URL so we never decode the same video twice
@@ -8,6 +8,13 @@
 
 const cache = new Map<string, string>();
 const inflight = new Map<string, Promise<string | null>>();
+
+const TENTH_FRAME_FALLBACK_TIME = 10 / 30; // Browser APIs rarely expose FPS; 30fps is the safest mobile fallback.
+
+type VideoWithFrameCallback = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: () => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
 
 export function getDerivedVideoPosterUrl(url: string): string | undefined {
   if (!/^https?:\/\//i.test(url)) return undefined;
@@ -45,7 +52,8 @@ export function extractVideoPoster(url: string): Promise<string | null> {
 
       let done = false;
       let attempt = 0;
-      const seekPoints = [10, 5, 3, 2, 1, 0.5, 0.15];
+      let frameHandle: number | null = null;
+      const seekPoints = [TENTH_FRAME_FALLBACK_TIME, 0.5, 0.15, 1, 2];
       const finish = (result: string | null) => {
         if (done) return;
         done = true;
@@ -54,6 +62,10 @@ export function extractVideoPoster(url: string): Promise<string | null> {
         resolve(result);
       };
       const cleanup = () => {
+        if (frameHandle !== null) {
+          (video as VideoWithFrameCallback).cancelVideoFrameCallback?.(frameHandle);
+          frameHandle = null;
+        }
         video.removeAttribute("src");
         try { video.load(); } catch { /* ignore */ }
       };
@@ -74,9 +86,24 @@ export function extractVideoPoster(url: string): Promise<string | null> {
 
       const seekNext = () => {
         try {
-          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
-          video.currentTime = Math.min(seekPoints[attempt] ?? 10, Math.max(0.05, duration - 0.15));
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
+          video.currentTime = Math.min(seekPoints[attempt] ?? TENTH_FRAME_FALLBACK_TIME, Math.max(0.05, duration - 0.05));
         } catch { capture(); }
+      };
+
+      const captureTenthDecodedFrame = () => {
+        const v = video as VideoWithFrameCallback;
+        if (!v.requestVideoFrameCallback) { seekNext(); return; }
+        let frames = 0;
+        const onFrame = () => {
+          if (done) return;
+          frames += 1;
+          if (frames >= 10) { capture(); return; }
+          frameHandle = v.requestVideoFrameCallback?.(onFrame) ?? null;
+        };
+        frameHandle = v.requestVideoFrameCallback(onFrame);
+        const playPromise = video.play();
+        if (playPromise?.then) playPromise.catch(() => seekNext());
       };
 
       const capture = () => {
@@ -106,9 +133,9 @@ export function extractVideoPoster(url: string): Promise<string | null> {
         }
       };
 
-      video.addEventListener("loadedmetadata", seekNext);
+      video.addEventListener("loadedmetadata", captureTenthDecodedFrame, { once: true });
       video.addEventListener("seeked", capture);
-      video.addEventListener("loadeddata", () => { if (video.currentTime > 0) capture(); });
+      video.addEventListener("loadeddata", () => { if (video.currentTime >= TENTH_FRAME_FALLBACK_TIME - 0.03) capture(); });
       video.addEventListener("error", () => finish(null));
       try { video.load(); } catch { /* ignore */ }
 
