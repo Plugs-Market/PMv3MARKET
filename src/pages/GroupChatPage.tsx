@@ -558,6 +558,23 @@ const GroupChatPage = () => {
     return messages.slice(-visibleMessageCount);
   }, [messages, visibleMessageCount]);
 
+  // Set des pseudos identifiés comme Admin (depuis is_admin renvoyé par le backend)
+  const adminNamesSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const m of messages) {
+      if (m.is_admin) {
+        const key = (m.username || "").replace(/^@/, "").trim().toLowerCase();
+        if (key) s.add(key);
+      }
+    }
+    return s;
+  }, [messages]);
+
+  const isAdminName = useCallback((raw: string | null | undefined) => {
+    const key = (raw || "").replace(/^@/, "").trim().toLowerCase();
+    return !!key && adminNamesSet.has(key);
+  }, [adminNamesSet]);
+
   const renderedMessages = useMemo(() => {
     return visibleMessages.map((msg) => {
       const shownName = displayUsername(msg.username);
