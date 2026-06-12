@@ -675,6 +675,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ runs: data || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "announcement_image_upload_url") {
+      const filename = String(body.filename || "image.png").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
+      const contentType = String(body.content_type || "image/png");
+      if (!/^image\//.test(contentType)) {
+        return new Response(JSON.stringify({ error: "Type de fichier invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const path = `discord/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${filename}`;
+      const { data, error } = await (supabase.storage.from("site-banners") as any).createSignedUploadUrl(path);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: pub } = supabase.storage.from("site-banners").getPublicUrl(path);
+      return new Response(JSON.stringify({ path, token: (data as any).token, publicUrl: pub.publicUrl, contentType }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
 
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
