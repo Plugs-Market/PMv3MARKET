@@ -472,23 +472,82 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           <div ref={(el) => (refs.current["buttons"] = el)} className={sectionClass("buttons")}>
             <SectionHeader
               icon={<MousePointerClick size={14} />}
-              title={`Boutons liens (${buttons.length}/5)`}
-              right={buttons.length < 5 && (
-                <Button size="sm" variant="outline" onClick={() => setButtons([...buttons, { type: 2, style: 5, label: "Nouveau", url: "https://" }])}>
+              title={`Boutons (${buttons.length}/25)`}
+              right={buttons.length < 25 && (
+                <Button size="sm" variant="outline" onClick={addBtn}>
                   <Plus size={14} /> Ajouter
                 </Button>
               )}
             />
-            {buttons.map((b, i) => (
-              <div key={i} className="border border-border/40 rounded-lg p-3 space-y-2 bg-background/40">
-                <div className="flex gap-2 items-center">
-                  <Link2 size={14} className="text-muted-foreground shrink-0" />
-                  <Input value={b.label} maxLength={80} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, label: e.target.value }; setButtons(nb); }} placeholder="Libellé" />
-                  <Button size="icon" variant="ghost" className="text-destructive shrink-0 h-8 w-8" onClick={() => setButtons(buttons.filter((_, j) => j !== i))}><X size={16} /></Button>
+            {buttons.length > 0 && (
+              <p className="text-[10px] text-muted-foreground -mt-1">
+                Plusieurs boutons sur la <b>même ligne</b> = côte à côte (max 5/ligne, 5 lignes). ↑/↓ pour réorganiser. Les boutons colorés (non-Lien) sont décoratifs sans interaction handler.
+              </p>
+            )}
+            {buttons.map((b, i) => {
+              const rowOptions = getRowOptions(i);
+              const styleMeta = BUTTON_STYLES.find((s) => s.value === b.style)!;
+              return (
+                <div key={i} className="p-3 rounded-lg border border-border bg-background/50 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground font-medium shrink-0">#{i + 1}</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Rows3 size={12} className="text-muted-foreground" />
+                      <Select value={String(b.row)} onValueChange={(v) => updateBtn(i, { row: Number(v) })}>
+                        <SelectTrigger className="h-8 w-[110px] text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {rowOptions.map((r) => (
+                            <SelectItem key={r} value={String(r)} className="text-xs">Ligne {r + 1}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+                      <Button variant="ghost" size="sm" onClick={() => moveBtn(i, -1)} disabled={i === 0} className="h-8 w-8 p-0" title="Monter"><ArrowUp size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => moveBtn(i, 1)} disabled={i === buttons.length - 1} className="h-8 w-8 p-0" title="Descendre"><ArrowDown size={14} /></Button>
+                      <Button variant="ghost" size="sm" onClick={() => setButtons(buttons.filter((_, j) => j !== i))} className="text-destructive hover:bg-destructive/10 h-8 w-8 p-0" title="Supprimer"><Trash2 size={14} /></Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <Input value={b.label} maxLength={80} onChange={(e) => updateBtn(i, { label: e.target.value })} placeholder="Libellé" className="text-xs" />
+                    <Select
+                      value={String(b.style)}
+                      onValueChange={(v) => {
+                        const ns = Number(v) as ButtonStyle;
+                        const patch: Partial<FlatButton> = { style: ns };
+                        if (ns === 5) { patch.custom_id = undefined; if (!b.url) patch.url = "https://"; }
+                        else { patch.url = undefined; if (!b.custom_id) patch.custom_id = genCustomId(); }
+                        updateBtn(i, patch);
+                      }}
+                    >
+                      <SelectTrigger className="w-[140px] text-xs">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ background: styleMeta.dot }} />
+                          {styleMeta.label}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUTTON_STYLES.map((s) => (
+                          <SelectItem key={s.value} value={String(s.value)} className="text-xs">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.dot }} />
+                              {s.label}{s.value === 5 ? " (URL)" : ""}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {b.style === 5 ? (
+                    <Input value={b.url || ""} onChange={(e) => updateBtn(i, { url: e.target.value })} placeholder="https://…" className="text-xs" />
+                  ) : (
+                    <div className="text-[10px] text-muted-foreground italic px-1">
+                      Bouton décoratif (custom_id : <code>{b.custom_id}</code>)
+                    </div>
+                  )}
                 </div>
-                <Input value={b.url} onChange={(e) => { const nb = [...buttons]; nb[i] = { ...b, url: e.target.value }; setButtons(nb); }} placeholder="https://…" />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Programmation */}
