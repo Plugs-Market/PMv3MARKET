@@ -2633,6 +2633,7 @@ export type Database = {
           bot_username: string | null
           id: number
           is_connected: boolean
+          site_base_url: string | null
           updated_at: string
         }
         Insert: {
@@ -2643,6 +2644,7 @@ export type Database = {
           bot_username?: string | null
           id: number
           is_connected?: boolean
+          site_base_url?: string | null
           updated_at?: string
         }
         Update: {
@@ -2653,6 +2655,7 @@ export type Database = {
           bot_username?: string | null
           id?: number
           is_connected?: boolean
+          site_base_url?: string | null
           updated_at?: string
         }
         Relationships: []
