@@ -12,6 +12,7 @@ import ImageLightbox from "@/components/ImageLightbox";
 import ChatComposerPicker from "@/components/chat/ChatComposerPicker";
 import { compressImage } from "@/lib/imageCompression";
 import CachedVideo from "@/components/CachedVideo";
+import { prewarmUpload, uploadFile, commitUploads } from "@/lib/chatUploadManager";
 
 interface MessageReaction {
   emoji: string;
