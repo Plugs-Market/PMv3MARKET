@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus, LogIn } from "lucide-react";
+
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
 import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
+import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
@@ -34,7 +36,7 @@ interface GuildDetail {
 }
 
 const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
-  const [view, setView] = useState<"home" | "members" | "pullin">("home");
+  const [view, setView] = useState<"home" | "members" | "pullin" | "events">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
@@ -86,6 +88,17 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
       />
     );
   }
+
+  if (view === "events") {
+    return (
+      <AdminDiscordMemberEvents
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
 
 
   return (
@@ -192,6 +205,25 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
                 <p className="font-semibold">Pull In utilisateurs</p>
                 <p className="text-xs text-muted-foreground">
                   Réinjecter en masse les utilisateurs vérifiés sur ce serveur
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
+
+        <button
+          onClick={() => { setView("events"); scrollToPageTop(); }}
+          className="w-full text-left"
+        >
+          <Card className="bg-card card-neon-border hover:border-primary transition">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <LogIn className="text-primary" size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold">Départs & Arrivées</p>
+                <p className="text-xs text-muted-foreground">
+                  Messages auto quand un membre rejoint ou quitte (vérif. toutes les 2 min)
                 </p>
               </div>
             </CardContent>
