@@ -1158,7 +1158,7 @@ Deno.serve(async (req) => {
           replyToId = replyMsg.id;
           const [decUser, decContent] = await Promise.all([decrypt(replyMsg.encrypted_username), decrypt(replyMsg.encrypted_content)]);
           replyToUsername = await encrypt(decUser);
-          const previewMap: Record<string, string> = { image: "📷 Image", voice: "🎤 Vocal", sticker: "💟 Sticker", gif: "🎞️ GIF" };
+          const previewMap: Record<string, string> = { image: "📷 Image", video: "🎥 Vidéo", voice: "🎤 Vocal", sticker: "💟 Sticker", gif: "🎞️ GIF" };
           const preview = previewMap[replyMsg.message_type] || decContent.substring(0, 100);
           replyToContent = await encrypt(preview);
         }
