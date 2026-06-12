@@ -130,7 +130,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         new_password: newPassword,
       };
       if (newUsername?.trim()) body.new_username = newUsername.trim();
-      if (typeof telegramId === "number") body.new_telegram_id = telegramId;
+      // SECURITY: send signed Telegram initData if the user wants to attach a
+      // Telegram account during recovery — never a raw telegram_id.
+      if (typeof telegramId === "number") {
+        const initData = (window as any)?.Telegram?.WebApp?.initData || "";
+        if (initData) body.tg_init_data = initData;
+      }
 
       const { data, error } = await supabase.functions.invoke("auth-recover", { body });
       if (error || !data?.success) {
