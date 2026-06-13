@@ -25,6 +25,7 @@ const cleanLine = (line: string) =>
 
 const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
   const [showTech, setShowTech] = useState<Record<number, boolean>>({});
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -86,25 +87,58 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
                 </h3>
               </div>
 
-              {/* Sections de nouveautés */}
-              <div className="px-4 py-3 space-y-3">
-                {sections.map((sec, sIdx) => (
-                  <div key={sIdx}>
-                    {sec.title && (
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-primary/80 mb-1.5">
-                        {sec.title}
-                      </p>
-                    )}
-                    <ul className="space-y-1.5">
-                      {sec.items.map((it, j) => (
-                        <li key={j} className="text-sm text-foreground/85 flex gap-2 leading-snug">
-                          <span className="text-primary shrink-0 mt-1">›</span>
-                          <span>{it}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+              {/* Sections de nouveautés — listes déroulantes */}
+              <div className="px-3 py-2 space-y-1.5">
+                {sections.map((sec, sIdx) => {
+                  const key = `${i}-${sIdx}`;
+                  const hasTitle = !!sec.title;
+                  if (!hasTitle) {
+                    return (
+                      <ul key={key} className="space-y-1.5 px-2 pt-1">
+                        {sec.items.map((it, j) => (
+                          <li key={j} className="text-sm text-foreground/85 flex gap-2 leading-snug">
+                            <span className="text-primary shrink-0 mt-1">›</span>
+                            <span>{it}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  }
+                  const defaultOpen = isLatest && sIdx === 0;
+                  const isOpen = openSections[key] ?? defaultOpen;
+                  return (
+                    <Collapsible
+                      key={key}
+                      open={isOpen}
+                      onOpenChange={(o) => setOpenSections((s) => ({ ...s, [key]: o }))}
+                    >
+                      <CollapsibleTrigger asChild>
+                        <button className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg hover:bg-primary/5 transition-colors text-left">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-primary/90 flex-1">
+                            {sec.title}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground/60 font-mono shrink-0">
+                            {sec.items.length}
+                          </span>
+                          <ChevronDown
+                            size={14}
+                            className={`text-primary/70 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <ul className="space-y-1.5 px-3 py-2 border-l-2 border-primary/20 ml-2">
+                          {sec.items.map((it, j) => (
+                            <li key={j} className="text-sm text-foreground/85 flex gap-2 leading-snug">
+                              <span className="text-primary shrink-0 mt-1">›</span>
+                              <span>{it}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  );
+                })}
               </div>
 
               {/* Détails techniques repliés */}
