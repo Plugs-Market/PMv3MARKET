@@ -1719,6 +1719,76 @@ ${rows}
       return new Response(JSON.stringify({ success: true, synced }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ============ HUB VOCAL ============
+    if (action === "voice_hub_get") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      let { data } = await supabase.from("discord_voice_hubs").select("*").eq("guild_id", gid).maybeSingle();
+      if (!data) {
+        const ins = await supabase.from("discord_voice_hubs").insert({ guild_id: gid, guild_name: body.guild_name || null }).select().maybeSingle();
+        data = ins.data;
+      }
+      const { data: active } = await supabase.from("discord_voice_temp_channels").select("*").eq("guild_id", gid).order("created_at", { ascending: false });
+      return new Response(JSON.stringify({ config: data, active: active || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "voice_hub_save") {
+      const c = body.config || {};
+      const gid = String(c.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const payload: any = {
+        guild_id: gid,
+        guild_name: c.guild_name || null,
+        enabled: !!c.enabled,
+        hub_channel_id: c.hub_channel_id || null,
+        category_id: c.category_id || null,
+        default_name_template: String(c.default_name_template || "🔊 Salon de {username}").slice(0, 90),
+        default_user_limit: Math.max(0, Math.min(99, Number(c.default_user_limit) || 0)),
+        default_bitrate: Math.max(8000, Math.min(384000, Number(c.default_bitrate) || 64000)),
+        allow_rename: c.allow_rename !== false,
+        allow_limit_change: c.allow_limit_change !== false,
+        allow_lock: c.allow_lock !== false,
+        allow_kick: c.allow_kick !== false,
+        delete_when_empty: c.delete_when_empty !== false,
+      };
+      const { data, error } = await supabase.from("discord_voice_hubs").upsert(payload, { onConflict: "guild_id" }).select().maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "voice_hub_list_voice_channels") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      const r = await discordFetch(`/guilds/${gid}/channels`, token);
+      if (!r.ok) return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const voice = (r.body || []).filter((c: any) => c.type === 2)
+        .map((c: any) => ({ id: c.id, name: c.name, parent_id: c.parent_id, position: c.position }))
+        .sort((a: any, b: any) => a.position - b.position);
+      const categories = (r.body || []).filter((c: any) => c.type === 4)
+        .map((c: any) => ({ id: c.id, name: c.name, position: c.position }))
+        .sort((a: any, b: any) => a.position - b.position);
+      return new Response(JSON.stringify({ voice, categories }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "voice_hub_regen_secret") {
+      const gid = String(body.guild_id || "");
+      const newSecret = Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b => b.toString(16).padStart(2, "0")).join("");
+      const { data, error } = await supabase.from("discord_voice_hubs").update({ webhook_secret: newSecret }).eq("guild_id", gid).select().maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ config: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "voice_hub_force_delete") {
+      const channelId = String(body.channel_id || "");
+      const token = await loadToken();
+      if (token && channelId) {
+        await discordFetch(`/channels/${channelId}`, token, { method: "DELETE" });
+      }
+      await supabase.from("discord_voice_temp_channels").delete().eq("channel_id", channelId);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
