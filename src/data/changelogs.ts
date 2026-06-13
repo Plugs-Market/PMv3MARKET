@@ -34,7 +34,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.99.0",
     date: "2026-06-13",
     title: "Discord — Onglet Communautaires, Stats & Hub Vocal",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🏠 ONGLET COMMUNAUTAIRES REFONdu ━━━━━━━━━━",
       "Renommage de l'onglet 'Communautaires - Hub vocal' en 'Communautaires'.",
@@ -113,7 +113,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.98.3",
     date: "2026-06-12",
     title: "Discord — Système de tickets support complet",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🎫 NOUVEL ONGLET TICKETS ━━━━━━━━━━",
       "Nouvel onglet « Tickets » dans Admin → Bot Discord.",
@@ -163,7 +163,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.98.2",
     date: "2026-06-12",
     title: "Discord — Auto-Modération complète & fix infos membres partis",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🛡️ AUTO-MOD : FILTRE DE LIENS ━━━━━━━━━━",
       "Nouveau module `AdminDiscordAutoModLinks` : whitelist de domaines/URLs autorisés.",
@@ -218,7 +218,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.98.1",
     date: "2026-06-12",
     title: "Discord — cron polling accéléré à 1 minute",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ ⚡ FRÉQUENCE DE POLLING ━━━━━━━━━━",
       "Cron `pg_cron` Discord members tick passé de 2 minutes à 1 minute (granularité minimale supportée par pg_cron).",
@@ -240,7 +240,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.98.0",
     date: "2026-06-12",
     title: "Discord — suivi des arrivées & départs (cron polling)",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 📥 NOUVEAU MODULE MEMBER EVENTS ━━━━━━━━━━",
       "Nouveau composant `AdminDiscordMemberEvents` accessible depuis le détail d'un serveur Discord.",
@@ -382,7 +382,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.95.1",
     date: "2026-06-12",
     title: "Secret NAME_DOMAINE — domaine détectable sans code dur",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔧 SECRET NAME_DOMAINE ━━━━━━━━━━",
       "Nouveau helper partagé site-url.ts pour dériver SITE_BASE_URL du secret NAME_DOMAINE (sans https:// ni www.).",
@@ -417,7 +417,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.95.0",
     date: "2026-06-12",
     title: "Bot Telegram — refonte vérification d'abonnement",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🤖 VÉRIFICATION D'ABONNEMENT ━━━━━━━━━━",
       "Correction du gate : relancer /start propose de nouveau le message de vérification lorsqu'un utilisateur a quitté un canal/groupe configuré.",
@@ -472,7 +472,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.94.2",
     date: "2026-06-11",
     title: "Sync Remix — mode débutant par copie directe",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
       "Remplacement du système cherry-pick/plage par un mode débutant plus simple : le workflow copie la version source demandée dans le remix puis crée une Pull Request seulement si Git détecte de vraies différences.",
@@ -499,7 +499,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.94.1",
     date: "2026-06-11",
     title: "Sync Remix — branche valide même si la plage contient un espace",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
       "Correction de l'erreur 'is not a valid branch name' quand la plage est saisie avec un espace, par exemple v2.88.0^.. v2.94.0.",
@@ -545,7 +545,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.94.0",
     date: "2026-06-11",
     title: "Sync Remix — diagnostic tag introuvable et PR absente",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔄 Workflow GitHub ━━━━━━━━━━",
       "Correction du workflow sync-from-upstream : si le tag ou la plage n'existe pas côté source, l'Action échoue maintenant clairement avec 'Tag introuvable' au lieu de finir en succès sans créer de Pull Request.",
@@ -571,7 +571,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.93.0",
     date: "2026-06-11",
     title: "Sync GitHub cross-remix — workflow upstream automatisé",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ 🔄 Sync Remix (nouveau) ━━━━━━━━━━",
       "Nouveau workflow GitHub Actions sync-from-upstream.yml : chaque remix peut cherry-picker un tag du repo source (Plugs Market v2) et ouvrir automatiquement une Pull Request.",
@@ -1357,7 +1357,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.81.0",
     date: "2026-05-29",
     title: "Sauvegarde automatique de la base de données",
-    scope: "requires-config",
+    scope: "safe-remix",
     changes: [
       "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
       "✨ Nouveau module « Sauvegarde automatique » dans Admin > Outils > Base de données",
