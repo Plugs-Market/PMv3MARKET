@@ -31,7 +31,51 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
-    version: "2.89.4",
+    version: "2.99.0",
+    date: "2026-06-13",
+    title: "Discord — Onglet Communautaires, Stats & Hub Vocal",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🏠 ONGLET COMMUNAUTAIRES REFONdu ━━━━━━━━━━",
+      "Renommage de l'onglet 'Communautaires - Hub vocal' en 'Communautaires'.",
+      "Nouvelle présentation en widgets activables (même style que l'Auto-Modération).",
+      "━━━━━━━━━━ 📊 WIDGET STATISTIQUES ━━━━━━━━━━",
+      "Nouveau widget 'Statistiques' pour créer des salons / catégories de statistiques sur le serveur Discord.",
+      "Types de compteurs disponibles : Membres, En ligne, Boosts, Rôles, Salons textuels, Salons vocaux, Date (jour/mois/année), Heure (heure:minute).",
+      "Format de nom entièrement personnalisable (ex. '👥 Membres : {count}', '⏰ {hour}:{minute}').",
+      "Création de salon textuel ou catégorie via sélection dynamique des canaux du serveur.",
+      "━━━━━━━━━━ ⏱️ RENOMMAGE AUTO TOUTES LES 10 MIN ━━━━━━━━━━",
+      "Nouvelle Edge Function 'discord-stats-tick' déclenchée par pg_cron toutes les 10 minutes.",
+      "Récupère les données live (membres, online, boosts, etc.) et renomme les salons/categories uniquement si le nom change.",
+      "Respecte la limite Discord de 2 renommages / 10 min par salon (compteur interne par channel).",
+      "━━━━━━━━━━ 🎙️ HUB VOCAL (Bientôt disponible) ━━━━━━━━━━",
+      "Widget Hub Vocal créé mais désactivé temporairement (message 'Bientôt disponible' au clic).",
+      "Configuration complète : salon hub, catégorie, template de nom, permissions propriétaire.",
+      "Nécessite un worker Gateway externe (cf. README_VOICE_HUB.md).",
+    ],
+    files: {
+      created: [
+        "src/components/AdminDiscordCommunity.tsx",
+        "src/components/AdminDiscordStats.tsx",
+        "src/components/AdminDiscordVoiceHubs.tsx",
+        "supabase/functions/discord-stats-tick/index.ts",
+        "supabase/functions/discord-voice-hub/index.ts",
+        "supabase/migrations/20260613092056_d81079dd-388d-4884-8297-9d807ee2a5ef.sql",
+        "supabase/migrations/20260613101112_9a8f0e8d-abc6-4b0d-8a56-86a29f7bd37e.sql",
+        "README_VOICE_HUB.md",
+      ],
+      modified: [
+        "src/components/AdminDiscordGuildDetail.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "src/components/AdminDiscordStats.tsx",
+        "src/components/AdminDiscordCommunity.tsx",
+      ],
+    },
+  },
+
+  {
+    version: "2.98.4",
     date: "2026-06-12",
     title: "Discord Tickets — rôles requis par bouton, fix token & noms de salons",
     scope: "safe-remix",
@@ -65,7 +109,7 @@ export const changelogs: ChangelogEntry[] = [
   },
 
   {
-    version: "2.89.3",
+    version: "2.98.3",
     date: "2026-06-12",
     title: "Discord — Système de tickets support complet",
     scope: "requires-config",
@@ -115,7 +159,7 @@ export const changelogs: ChangelogEntry[] = [
 
 
   {
-    version: "2.89.2",
+    version: "2.98.2",
     date: "2026-06-12",
     title: "Discord — Auto-Modération complète & fix infos membres partis",
     scope: "requires-config",
