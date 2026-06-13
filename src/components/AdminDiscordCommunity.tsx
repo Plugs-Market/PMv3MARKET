@@ -23,7 +23,7 @@ interface ModuleDef {
 }
 
 const MODULES: ModuleDef[] = [
-  { key: "voicehub", label: "Hub Vocal", description: "Salons vocaux temporaires créés à la volée par les membres.", icon: Mic, color: "text-purple-400 bg-purple-500/15", available: true, togglable: true },
+  { key: "voicehub", label: "Hub Vocal", description: "Salons vocaux temporaires créés à la volée par les membres.", icon: Mic, color: "text-purple-400 bg-purple-500/15", available: false, togglable: true },
   { key: "stats", label: "Statistiques", description: "Salons et catégories Discord qui affichent en direct les stats du serveur.", icon: BarChart3, color: "text-cyan-400 bg-cyan-500/15", available: true, togglable: false },
 ];
 
