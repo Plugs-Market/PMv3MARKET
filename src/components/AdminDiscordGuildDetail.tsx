@@ -111,9 +111,9 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     );
   }
 
-  if (view === "voicehub") {
+  if (view === "community") {
     return (
-      <AdminDiscordVoiceHubs
+      <AdminDiscordCommunity
         guildId={guildId}
         guildName={guild?.name || guildName}
         onBack={() => { setView("home"); scrollToPageTop(); }}
