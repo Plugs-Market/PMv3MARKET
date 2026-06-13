@@ -38,7 +38,7 @@ interface GuildDetail {
 }
 
 const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
-  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod" | "voicehub">("home");
+  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod" | "community">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
