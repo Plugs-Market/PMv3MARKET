@@ -10,6 +10,7 @@ import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
 import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
 import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
 import AdminDiscordAutoMod from "@/components/AdminDiscordAutoMod";
+import AdminDiscordVoiceHubs from "@/components/AdminDiscordVoiceHubs";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
