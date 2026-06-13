@@ -1874,6 +1874,110 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_voice_hubs: {
+        Row: {
+          allow_kick: boolean
+          allow_limit_change: boolean
+          allow_lock: boolean
+          allow_rename: boolean
+          category_id: string | null
+          created_at: string
+          default_bitrate: number
+          default_name_template: string
+          default_user_limit: number
+          delete_when_empty: boolean
+          enabled: boolean
+          guild_id: string
+          guild_name: string | null
+          hub_channel_id: string | null
+          id: string
+          updated_at: string
+          webhook_secret: string
+        }
+        Insert: {
+          allow_kick?: boolean
+          allow_limit_change?: boolean
+          allow_lock?: boolean
+          allow_rename?: boolean
+          category_id?: string | null
+          created_at?: string
+          default_bitrate?: number
+          default_name_template?: string
+          default_user_limit?: number
+          delete_when_empty?: boolean
+          enabled?: boolean
+          guild_id: string
+          guild_name?: string | null
+          hub_channel_id?: string | null
+          id?: string
+          updated_at?: string
+          webhook_secret?: string
+        }
+        Update: {
+          allow_kick?: boolean
+          allow_limit_change?: boolean
+          allow_lock?: boolean
+          allow_rename?: boolean
+          category_id?: string | null
+          created_at?: string
+          default_bitrate?: number
+          default_name_template?: string
+          default_user_limit?: number
+          delete_when_empty?: boolean
+          enabled?: boolean
+          guild_id?: string
+          guild_name?: string | null
+          hub_channel_id?: string | null
+          id?: string
+          updated_at?: string
+          webhook_secret?: string
+        }
+        Relationships: []
+      }
+      discord_voice_temp_channels: {
+        Row: {
+          channel_id: string
+          channel_name: string | null
+          created_at: string
+          guild_id: string
+          hub_id: string | null
+          id: string
+          locked: boolean
+          owner_discord_id: string
+          owner_username: string | null
+        }
+        Insert: {
+          channel_id: string
+          channel_name?: string | null
+          created_at?: string
+          guild_id: string
+          hub_id?: string | null
+          id?: string
+          locked?: boolean
+          owner_discord_id: string
+          owner_username?: string | null
+        }
+        Update: {
+          channel_id?: string
+          channel_name?: string | null
+          created_at?: string
+          guild_id?: string
+          hub_id?: string | null
+          id?: string
+          locked?: boolean
+          owner_discord_id?: string
+          owner_username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_voice_temp_channels_hub_id_fkey"
+            columns: ["hub_id"]
+            isOneToOne: false
+            referencedRelation: "discord_voice_hubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       eth_invoices: {
         Row: {
           amount_eur: number

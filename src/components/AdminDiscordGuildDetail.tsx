@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus, LogIn, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Server, Users, Crown, Hash, Shield, Copy, RefreshCw, UserCheck, UserMinus, UserPlus, LogIn, ShieldAlert, Mic } from "lucide-react";
 
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
 import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
 import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
 import AdminDiscordAutoMod from "@/components/AdminDiscordAutoMod";
+import AdminDiscordVoiceHubs from "@/components/AdminDiscordVoiceHubs";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
@@ -37,7 +38,7 @@ interface GuildDetail {
 }
 
 const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
-  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod">("home");
+  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod" | "voicehub">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
@@ -103,6 +104,16 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
   if (view === "automod") {
     return (
       <AdminDiscordAutoMod
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
+  if (view === "voicehub") {
+    return (
+      <AdminDiscordVoiceHubs
         guildId={guildId}
         guildName={guild?.name || guildName}
         onBack={() => { setView("home"); scrollToPageTop(); }}
@@ -254,6 +265,25 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
                 <p className="font-semibold">Auto-Modération</p>
                 <p className="text-xs text-muted-foreground">
                   Filtres anti-spam, mots interdits et sanctions automatiques
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
+
+        <button
+          onClick={() => { setView("voicehub"); scrollToPageTop(); }}
+          className="w-full text-left"
+        >
+          <Card className="bg-card card-neon-border hover:border-primary transition">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <Mic className="text-primary" size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold">Communautaire — Hub Vocal</p>
+                <p className="text-xs text-muted-foreground">
+                  Salons vocaux temporaires créés à la volée par les membres
                 </p>
               </div>
             </CardContent>
