@@ -109,7 +109,7 @@ export const changelogs: ChangelogEntry[] = [
   },
 
   {
-    version: "2.89.3",
+    version: "2.98.3",
     date: "2026-06-12",
     title: "Discord — Système de tickets support complet",
     scope: "requires-config",
@@ -159,7 +159,7 @@ export const changelogs: ChangelogEntry[] = [
 
 
   {
-    version: "2.89.2",
+    version: "2.98.2",
     date: "2026-06-12",
     title: "Discord — Auto-Modération complète & fix infos membres partis",
     scope: "requires-config",
