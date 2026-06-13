@@ -1789,6 +1789,168 @@ ${rows}
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ============ STATS CHANNELS ============
+    const STAT_TYPES = new Set(["members_total", "online", "boosts", "role_count", "channel_count"]);
+    const CHANNEL_TYPES_MAP: Record<string, number> = { voice: 2, text: 0, category: 4, stage: 13 };
+
+    const fetchGuildStatValue = async (token: string, gid: string, statType: string): Promise<number> => {
+      if (statType === "members_total" || statType === "online" || statType === "boosts") {
+        const r = await discordFetch(`/guilds/${gid}?with_counts=true`, token);
+        if (!r.ok) throw new Error("Discord: " + JSON.stringify(r.body));
+        if (statType === "members_total") return Number(r.body.approximate_member_count) || 0;
+        if (statType === "online") return Number(r.body.approximate_presence_count) || 0;
+        return Number(r.body.premium_subscription_count) || 0;
+      }
+      if (statType === "role_count") {
+        const r = await discordFetch(`/guilds/${gid}/roles`, token);
+        if (!r.ok) throw new Error("Discord: " + JSON.stringify(r.body));
+        return (r.body || []).filter((x: any) => x.id !== gid).length;
+      }
+      if (statType === "channel_count") {
+        const r = await discordFetch(`/guilds/${gid}/channels`, token);
+        if (!r.ok) throw new Error("Discord: " + JSON.stringify(r.body));
+        return (r.body || []).filter((c: any) => c.type !== 4).length;
+      }
+      return 0;
+    };
+
+    if (action === "stats_list") {
+      const gid = String(body.guild_id || "");
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data } = await supabase.from("discord_stats_channels").select("*").eq("guild_id", gid).order("sort_order").order("created_at");
+      return new Response(JSON.stringify({ items: data || [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "stats_list_categories") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      const r = await discordFetch(`/guilds/${gid}/channels`, token);
+      if (!r.ok) return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const categories = (r.body || []).filter((c: any) => c.type === 4)
+        .map((c: any) => ({ id: c.id, name: c.name, position: c.position }))
+        .sort((a: any, b: any) => a.position - b.position);
+      return new Response(JSON.stringify({ categories }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "stats_create") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      const guildName = body.guild_name || null;
+      const channelType = String(body.channel_type || "voice");
+      const statType = String(body.stat_type || "members_total");
+      const nameTemplate = String(body.name_template || "{count} membres").slice(0, 90);
+      const parentMode = String(body.parent_mode || "none"); // none | create | existing
+      const parentName = String(body.parent_name || "📊 Statistiques").slice(0, 90);
+      const parentId = body.parent_id ? String(body.parent_id) : null;
+
+      if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!CHANNEL_TYPES_MAP[channelType]) return new Response(JSON.stringify({ error: "Type de salon invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!STAT_TYPES.has(statType)) return new Response(JSON.stringify({ error: "Type de statistique invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      // Compute initial value & rendered name
+      let value = 0;
+      try { value = await fetchGuildStatValue(token, gid, statType); } catch (_) { /* ignore */ }
+      const renderedName = nameTemplate.replaceAll("{count}", String(value)).slice(0, 100);
+
+      // Resolve parent category
+      let finalParentId: string | null = null;
+      if (channelType !== "category") {
+        if (parentMode === "existing" && parentId) {
+          finalParentId = parentId;
+        } else if (parentMode === "create") {
+          const catRes = await discordFetch(`/guilds/${gid}/channels`, token, {
+            method: "POST",
+            body: JSON.stringify({ name: parentName.slice(0, 90), type: 4 }),
+          });
+          if (!catRes.ok) return new Response(JSON.stringify({ error: "Création catégorie échouée", details: catRes.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+          finalParentId = catRes.body.id;
+        }
+      }
+
+      // Create the actual channel
+      const payload: any = {
+        name: channelType === "category" ? renderedName.slice(0, 90) : renderedName,
+        type: CHANNEL_TYPES_MAP[channelType],
+      };
+      if (finalParentId) payload.parent_id = finalParentId;
+      // Lock voice/stage channels so members can't connect (display only)
+      if (channelType === "voice" || channelType === "stage") {
+        payload.permission_overwrites = [{ id: gid, type: 0, deny: "1048576" }]; // CONNECT
+      }
+      const cr = await discordFetch(`/guilds/${gid}/channels`, token, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!cr.ok) return new Response(JSON.stringify({ error: "Création salon échouée", details: cr.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      const { data, error } = await supabase.from("discord_stats_channels").insert({
+        guild_id: gid, guild_name: guildName,
+        channel_id: cr.body.id,
+        channel_type: channelType,
+        stat_type: statType,
+        name_template: nameTemplate,
+        parent_id: finalParentId,
+        enabled: true,
+        last_rendered_name: renderedName,
+        last_value: value,
+        last_updated_at: new Date().toISOString(),
+      }).select().maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ item: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "stats_update") {
+      const id = String(body.id || "");
+      if (!id) return new Response(JSON.stringify({ error: "id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const patch: any = {};
+      if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
+      if (typeof body.name_template === "string") patch.name_template = body.name_template.slice(0, 90);
+      if (typeof body.stat_type === "string" && STAT_TYPES.has(body.stat_type)) patch.stat_type = body.stat_type;
+      const { data, error } = await supabase.from("discord_stats_channels").update(patch).eq("id", id).select().maybeSingle();
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ item: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "stats_delete") {
+      const id = String(body.id || "");
+      const alsoDeleteDiscord = body.delete_on_discord !== false;
+      const { data: row } = await supabase.from("discord_stats_channels").select("*").eq("id", id).maybeSingle();
+      if (row && alsoDeleteDiscord) {
+        const token = await loadToken();
+        if (token) await discordFetch(`/channels/${row.channel_id}`, token, { method: "DELETE" });
+      }
+      await supabase.from("discord_stats_channels").delete().eq("id", id);
+      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "stats_refresh_now") {
+      const token = await loadToken();
+      if (!token) return new Response(JSON.stringify({ error: "Aucun bot connecté" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const gid = String(body.guild_id || "");
+      const { data: rows } = await supabase.from("discord_stats_channels").select("*").eq("guild_id", gid).eq("enabled", true);
+      let updated = 0; const errors: any[] = [];
+      for (const r of rows || []) {
+        try {
+          const value = await fetchGuildStatValue(token, gid, r.stat_type);
+          const rendered = String(r.name_template || "{count}").replaceAll("{count}", String(value)).slice(0, 100);
+          if (rendered !== r.last_rendered_name) {
+            const upd = await discordFetch(`/channels/${r.channel_id}`, token, { method: "PATCH", body: JSON.stringify({ name: rendered }) });
+            if (!upd.ok) { errors.push({ id: r.id, err: upd.body }); continue; }
+          }
+          await supabase.from("discord_stats_channels").update({
+            last_value: value, last_rendered_name: rendered, last_updated_at: new Date().toISOString(), last_error: null,
+          }).eq("id", r.id);
+          updated++;
+        } catch (e: any) {
+          errors.push({ id: r.id, err: e?.message });
+          await supabase.from("discord_stats_channels").update({ last_error: String(e?.message || e) }).eq("id", r.id);
+        }
+      }
+      return new Response(JSON.stringify({ updated, errors }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

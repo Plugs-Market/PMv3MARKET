@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Users2, Mic, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowLeft, Users2, Mic, BarChart3, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordVoiceHubs from "@/components/AdminDiscordVoiceHubs";
+import AdminDiscordStats from "@/components/AdminDiscordStats";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
-type ModuleKey = "voicehub";
+type ModuleKey = "voicehub" | "stats";
 
 interface ModuleDef {
   key: ModuleKey;
@@ -18,10 +19,12 @@ interface ModuleDef {
   icon: typeof Mic;
   color: string;
   available: boolean;
+  togglable: boolean;
 }
 
 const MODULES: ModuleDef[] = [
-  { key: "voicehub", label: "Hub Vocal", description: "Salons vocaux temporaires créés à la volée par les membres.", icon: Mic, color: "text-purple-400 bg-purple-500/15", available: true },
+  { key: "voicehub", label: "Hub Vocal", description: "Salons vocaux temporaires créés à la volée par les membres.", icon: Mic, color: "text-purple-400 bg-purple-500/15", available: true, togglable: true },
+  { key: "stats", label: "Statistiques", description: "Salons et catégories Discord qui affichent en direct les stats du serveur.", icon: BarChart3, color: "text-cyan-400 bg-cyan-500/15", available: true, togglable: false },
 ];
 
 const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
@@ -29,22 +32,28 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<ModuleKey | null>(null);
   const [voiceHubEnabled, setVoiceHubEnabled] = useState(false);
+  const [statsCount, setStatsCount] = useState(0);
+  const [statsEnabledCount, setStatsEnabledCount] = useState(0);
   const [toggling, setToggling] = useState<ModuleKey | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-discord", {
-        body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName },
-      });
-      if (data?.config) setVoiceHubEnabled(!!data.config.enabled);
+      const [vh, st] = await Promise.all([
+        supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName } }),
+        supabase.functions.invoke("admin-discord", { body: { action: "stats_list", session_token: sessionToken, guild_id: guildId } }),
+      ]);
+      if (vh.data?.config) setVoiceHubEnabled(!!vh.data.config.enabled);
+      const items = st.data?.items || [];
+      setStatsCount(items.length);
+      setStatsEnabledCount(items.filter((i: any) => i.enabled).length);
     } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [guildId]);
 
-  const toggleModule = async (key: ModuleKey, value: boolean) => {
-    setToggling(key);
+  const toggleVoiceHub = async (value: boolean) => {
+    setToggling("voicehub");
     try {
       const { data: cur } = await supabase.functions.invoke("admin-discord", {
         body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName },
@@ -62,9 +71,12 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
   if (open === "voicehub") {
     return <AdminDiscordVoiceHubs guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
   }
+  if (open === "stats") {
+    return <AdminDiscordStats guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
+  }
 
-  const enabledFor = (k: ModuleKey) => k === "voicehub" ? voiceHubEnabled : false;
-  const enabledCount = MODULES.filter((m) => enabledFor(m.key)).length;
+  const isEnabled = (k: ModuleKey) => k === "voicehub" ? voiceHubEnabled : statsEnabledCount > 0;
+  const enabledCount = MODULES.filter((m) => isEnabled(m.key)).length;
 
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
@@ -92,7 +104,7 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
         <div className="space-y-2">
           {MODULES.map((m) => {
             const Icon = m.icon;
-            const enabled = enabledFor(m.key);
+            const enabled = isEnabled(m.key);
             const isToggling = toggling === m.key;
             return (
               <Card key={m.key} className={`bg-card card-neon-border transition-opacity ${!m.available ? "opacity-60" : ""}`}>
@@ -103,35 +115,27 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
                     </div>
                     <button
                       type="button"
-                      disabled={!m.available}
-                      onClick={() => m.available && setOpen(m.key)}
+                      onClick={() => setOpen(m.key)}
                       className="flex-1 text-left min-w-0"
                     >
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold text-sm truncate">{m.label}</p>
-                        {!m.available && (
-                          <span className="text-[10px] uppercase tracking-wider bg-muted text-muted-foreground rounded px-1.5 py-0.5">
-                            Bientôt
-                          </span>
-                        )}
-                      </div>
+                      <p className="font-semibold text-sm truncate">{m.label}</p>
                       <p className="text-xs text-muted-foreground line-clamp-2">{m.description}</p>
+                      {m.key === "stats" && statsCount > 0 && (
+                        <p className="text-[11px] text-primary mt-0.5">{statsEnabledCount} / {statsCount} salon(s) actif(s)</p>
+                      )}
                     </button>
                     <div className="flex items-center gap-1 shrink-0">
-                      {isToggling ? (
-                        <Loader2 size={16} className="animate-spin text-muted-foreground" />
-                      ) : (
-                        <Switch
-                          checked={enabled}
-                          disabled={!m.available}
-                          onCheckedChange={(v) => toggleModule(m.key, v)}
-                        />
-                      )}
+                      {m.togglable ? (
+                        isToggling ? (
+                          <Loader2 size={16} className="animate-spin text-muted-foreground" />
+                        ) : (
+                          <Switch checked={enabled} onCheckedChange={(v) => toggleVoiceHub(v)} />
+                        )
+                      ) : null}
                       <button
                         type="button"
-                        disabled={!m.available}
-                        onClick={() => m.available && setOpen(m.key)}
-                        className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                        onClick={() => setOpen(m.key)}
+                        className="p-1 text-muted-foreground hover:text-foreground"
                         aria-label="Configurer"
                       >
                         <ChevronRight size={18} />
