@@ -185,43 +185,48 @@ const AdminDiscordStats = ({ guildId, guildName, onBack }: Props) => {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Statistique ciblée</Label>
-              <Select value={statType} onValueChange={setStatType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {STAT_TYPES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <select
+                value={statType}
+                onChange={(e) => setStatType(e.target.value)}
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {STAT_TYPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
             </div>
             <div className="space-y-1.5">
               <Label>Type de salon</Label>
-              <Select value={channelType} onValueChange={setChannelType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {CHANNEL_TYPES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <select
+                value={channelType}
+                onChange={(e) => setChannelType(e.target.value)}
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {CHANNEL_TYPES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
             </div>
             {channelType !== "category" && (
               <div className="space-y-1.5">
                 <Label>Catégorie parente</Label>
-                <Select value={parentMode} onValueChange={(v) => setParentMode(v as any)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Aucune</SelectItem>
-                    <SelectItem value="create">Créer une nouvelle</SelectItem>
-                    <SelectItem value="existing">Choisir une existante</SelectItem>
-                  </SelectContent>
-                </Select>
+                <select
+                  value={parentMode}
+                  onChange={(e) => setParentMode(e.target.value as any)}
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="none">Aucune</option>
+                  <option value="create">Créer une nouvelle</option>
+                  <option value="existing">Choisir une existante</option>
+                </select>
                 {parentMode === "create" && (
                   <Input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Nom de la catégorie" maxLength={90} />
                 )}
                 {parentMode === "existing" && (
-                  <Select value={parentId} onValueChange={setParentId}>
-                    <SelectTrigger><SelectValue placeholder="— Choisir —" /></SelectTrigger>
-                    <SelectContent>
-                      {categories.map((c) => <SelectItem key={c.id} value={c.id}>📁 {c.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <select
+                    value={parentId}
+                    onChange={(e) => setParentId(e.target.value)}
+                    className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">— Choisir —</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>📁 {c.name}</option>)}
+                  </select>
                 )}
               </div>
             )}
