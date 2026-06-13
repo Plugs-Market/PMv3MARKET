@@ -1468,6 +1468,63 @@ export type Database = {
           },
         ]
       }
+      discord_stats_channels: {
+        Row: {
+          channel_id: string
+          channel_type: string
+          created_at: string
+          enabled: boolean
+          guild_id: string
+          guild_name: string | null
+          id: string
+          last_error: string | null
+          last_rendered_name: string | null
+          last_updated_at: string | null
+          last_value: number | null
+          name_template: string
+          parent_id: string | null
+          sort_order: number
+          stat_type: string
+          updated_at: string
+        }
+        Insert: {
+          channel_id: string
+          channel_type: string
+          created_at?: string
+          enabled?: boolean
+          guild_id: string
+          guild_name?: string | null
+          id?: string
+          last_error?: string | null
+          last_rendered_name?: string | null
+          last_updated_at?: string | null
+          last_value?: number | null
+          name_template?: string
+          parent_id?: string | null
+          sort_order?: number
+          stat_type: string
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string
+          channel_type?: string
+          created_at?: string
+          enabled?: boolean
+          guild_id?: string
+          guild_name?: string | null
+          id?: string
+          last_error?: string | null
+          last_rendered_name?: string | null
+          last_updated_at?: string | null
+          last_value?: number | null
+          name_template?: string
+          parent_id?: string | null
+          sort_order?: number
+          stat_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       discord_ticket_buttons: {
         Row: {
           allowed_role_ids: string[]
