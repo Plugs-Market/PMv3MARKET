@@ -111,6 +111,16 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     );
   }
 
+  if (view === "voicehub") {
+    return (
+      <AdminDiscordVoiceHubs
+        guildId={guildId}
+        guildName={guild?.name || guildName}
+        onBack={() => { setView("home"); scrollToPageTop(); }}
+      />
+    );
+  }
+
 
 
   return (
