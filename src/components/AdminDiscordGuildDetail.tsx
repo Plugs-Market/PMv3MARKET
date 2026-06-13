@@ -10,7 +10,7 @@ import AdminDiscordGuildMembers from "@/components/AdminDiscordGuildMembers";
 import AdminDiscordPullIn from "@/components/AdminDiscordPullIn";
 import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
 import AdminDiscordAutoMod from "@/components/AdminDiscordAutoMod";
-import AdminDiscordVoiceHubs from "@/components/AdminDiscordVoiceHubs";
+import AdminDiscordCommunity from "@/components/AdminDiscordCommunity";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props {
@@ -38,7 +38,7 @@ interface GuildDetail {
 }
 
 const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Props) => {
-  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod" | "voicehub">("home");
+  const [view, setView] = useState<"home" | "members" | "pullin" | "events" | "automod" | "community">("home");
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{ total: number; present: number; left: number } | null>(null);
@@ -111,9 +111,9 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
     );
   }
 
-  if (view === "voicehub") {
+  if (view === "community") {
     return (
-      <AdminDiscordVoiceHubs
+      <AdminDiscordCommunity
         guildId={guildId}
         guildName={guild?.name || guildName}
         onBack={() => { setView("home"); scrollToPageTop(); }}
@@ -272,7 +272,7 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
         </button>
 
         <button
-          onClick={() => { setView("voicehub"); scrollToPageTop(); }}
+          onClick={() => { setView("community"); scrollToPageTop(); }}
           className="w-full text-left"
         >
           <Card className="bg-card card-neon-border hover:border-primary transition">
@@ -281,9 +281,9 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
                 <Mic className="text-primary" size={20} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold">Communautaire — Hub Vocal</p>
+                <p className="font-semibold">Communautaire</p>
                 <p className="text-xs text-muted-foreground">
-                  Salons vocaux temporaires créés à la volée par les membres
+                  Modules communautaires : hub vocal, salons temporaires…
                 </p>
               </div>
             </CardContent>
