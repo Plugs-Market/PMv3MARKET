@@ -272,7 +272,7 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
         </button>
 
         <button
-          onClick={() => { setView("voicehub"); scrollToPageTop(); }}
+          onClick={() => { setView("community"); scrollToPageTop(); }}
           className="w-full text-left"
         >
           <Card className="bg-card card-neon-border hover:border-primary transition">
@@ -281,9 +281,9 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
                 <Mic className="text-primary" size={20} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold">Communautaire — Hub Vocal</p>
+                <p className="font-semibold">Communautaire</p>
                 <p className="text-xs text-muted-foreground">
-                  Salons vocaux temporaires créés à la volée par les membres
+                  Modules communautaires : hub vocal, salons temporaires…
                 </p>
               </div>
             </CardContent>
