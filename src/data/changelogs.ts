@@ -70,6 +70,7 @@ export const changelogs: ChangelogEntry[] = [
         "supabase/functions/admin-discord/index.ts",
         "src/components/AdminDiscordStats.tsx",
         "src/components/AdminDiscordCommunity.tsx",
+        "sync-from-upstream.yml",
       ],
     },
   },
