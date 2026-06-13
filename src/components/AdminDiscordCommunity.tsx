@@ -106,7 +106,7 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
             const enabled = isEnabled(m.key);
             const isToggling = toggling === m.key;
             return (
-              <Card key={m.key} className={`bg-card card-neon-border transition-opacity ${!m.available ? "opacity-60" : ""}`}>
+              <Card key={m.key} className={`bg-card card-neon-border transition-opacity ${!m.available ? "opacity-70" : ""}`}>
                 <CardContent className="p-3">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${m.color}`}>
@@ -114,17 +114,30 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setOpen(m.key)}
+                      onClick={() => {
+                        if (!m.available) { toast.info("Bientôt disponible"); return; }
+                        setOpen(m.key);
+                      }}
                       className="flex-1 text-left min-w-0"
                     >
-                      <p className="font-semibold text-sm truncate">{m.label}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-sm truncate">{m.label}</p>
+                        {!m.available && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30 shrink-0">
+                            Bientôt
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-muted-foreground line-clamp-2">{m.description}</p>
                       {m.key === "stats" && statsCount > 0 && (
                         <p className="text-[11px] text-primary mt-0.5">{statsEnabledCount} / {statsCount} salon(s) actif(s)</p>
                       )}
+                      {!m.available && (
+                        <p className="text-[11px] text-muted-foreground italic mt-0.5">Bientôt disponible</p>
+                      )}
                     </button>
                     <div className="flex items-center gap-1 shrink-0">
-                      {m.togglable ? (
+                      {m.togglable && m.available ? (
                         isToggling ? (
                           <Loader2 size={16} className="animate-spin text-muted-foreground" />
                         ) : (
@@ -133,7 +146,10 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
                       ) : null}
                       <button
                         type="button"
-                        onClick={() => setOpen(m.key)}
+                        onClick={() => {
+                          if (!m.available) { toast.info("Bientôt disponible"); return; }
+                          setOpen(m.key);
+                        }}
                         className="p-1 text-muted-foreground hover:text-foreground"
                         aria-label="Configurer"
                       >
