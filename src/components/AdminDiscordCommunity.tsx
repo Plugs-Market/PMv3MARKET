@@ -69,7 +69,8 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
   };
 
   if (open === "voicehub") {
-    return <AdminDiscordVoiceHubs guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
+    // Désactivé : module bientôt disponible
+    setOpen(null);
   }
   if (open === "stats") {
     return <AdminDiscordStats guildId={guildId} guildName={guildName} onBack={() => { setOpen(null); load(); }} />;
