@@ -201,7 +201,7 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
                       <div className="flex items-center gap-2">
                         <Select value={f.type} onValueChange={(v) => updateField(f.id, { type: v as FormField["type"] })}>
                           <SelectTrigger className="h-8 text-xs flex-1"><SelectValue /></SelectTrigger>
-                          <SelectContent position="popper" className="z-[80]">
+                          <SelectContent position="popper" sideOffset={4} className="z-[1400]">
                             {FIELD_TYPES.map((t) => (
                               <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                             ))}
