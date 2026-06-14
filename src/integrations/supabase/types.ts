@@ -1832,7 +1832,7 @@ export type Database = {
           guild_id: string
           guild_name: string | null
           id: string
-          ip: string | null
+          ip_encrypted: string | null
           joined_at: string
           link_id: string | null
           role_id: string | null
@@ -1845,7 +1845,7 @@ export type Database = {
           guild_id: string
           guild_name?: string | null
           id?: string
-          ip?: string | null
+          ip_encrypted?: string | null
           joined_at?: string
           link_id?: string | null
           role_id?: string | null
@@ -1858,7 +1858,7 @@ export type Database = {
           guild_id?: string
           guild_name?: string | null
           id?: string
-          ip?: string | null
+          ip_encrypted?: string | null
           joined_at?: string
           link_id?: string | null
           role_id?: string | null
