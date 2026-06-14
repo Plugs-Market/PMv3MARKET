@@ -161,9 +161,23 @@ const CartPage = () => {
       meetupLikeTypes.length === 1
         ? `${meetupLikeTypes[0]} COMMANDE`
         : `MEET-UP / LIVRAISON COMMANDE`;
+    const formBlocks = meetupForms.map((mf) => {
+      const lines = mf.form_fields
+        .map((f) => {
+          const v = (meetupFormValues[mf.product_type]?.[f.id] || "").trim();
+          if (!v) return null;
+          return `${f.label} : ${v}`;
+        })
+        .filter(Boolean);
+      if (lines.length === 0) return null;
+      const header = mf.title?.trim() || `Formulaire ${mf.product_type}`;
+      return `📝 ${header}\n${lines.join("\n")}`;
+    }).filter(Boolean) as string[];
+
     const message =
       `🛍️ ${orderLabel} 🛍️\n\n` +
       `${itemBlocks.join("\n\n")}\n\n` +
+      (formBlocks.length > 0 ? `${formBlocks.join("\n\n")}\n\n` : ``) +
       `Total : ${totalSum.toFixed(2)}€`;
 
     const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
