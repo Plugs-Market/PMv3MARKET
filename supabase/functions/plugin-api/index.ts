@@ -34,6 +34,72 @@ async function signPayload(payload: string, secret: string): Promise<string> {
   return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// --- SSRF protection ---
+function isPrivateIp(ip: string): boolean {
+  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = parseInt(v4[1]), b = parseInt(v4[2]);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  const lower = ip.toLowerCase();
+  if (lower === "::1" || lower === "::") return true;
+  if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
+  if (lower.startsWith("fe80")) return true;
+  if (lower.startsWith("ff")) return true;
+  return false;
+}
+
+async function isSafeWebhookUrl(rawUrl: string): Promise<{ ok: boolean; reason?: string }> {
+  let u: URL;
+  try { u = new URL(rawUrl); } catch { return { ok: false, reason: "URL invalide" }; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return { ok: false, reason: "Protocole non autorisé" };
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return { ok: false, reason: "Hôte invalide" };
+  const blocked = ["localhost", "metadata", "metadata.google.internal", "metadata.goog"];
+  if (blocked.includes(host)) return { ok: false, reason: "Hôte interdit" };
+  if (host.endsWith(".local") || host.endsWith(".internal")) return { ok: false, reason: "Hôte interdit" };
+  if (/^[\d.]+$/.test(host) || host.includes(":")) {
+    if (isPrivateIp(host)) return { ok: false, reason: "IP privée interdite" };
+    return { ok: true };
+  }
+  try {
+    const records = await Promise.allSettled([
+      Deno.resolveDns(host, "A"),
+      Deno.resolveDns(host, "AAAA"),
+    ]);
+    const ips: string[] = [];
+    for (const r of records) if (r.status === "fulfilled") ips.push(...r.value);
+    if (ips.length === 0) return { ok: false, reason: "DNS introuvable" };
+    for (const ip of ips) if (isPrivateIp(ip)) return { ok: false, reason: "Résout vers IP privée" };
+  } catch {
+    return { ok: false, reason: "Échec résolution DNS" };
+  }
+  return { ok: true };
+}
+
+async function safeFetch(url: string, init: RequestInit & { signal?: AbortSignal }, maxRedirects = 3): Promise<Response> {
+  let current = url;
+  for (let i = 0; i <= maxRedirects; i++) {
+    const check = await isSafeWebhookUrl(current);
+    if (!check.ok) throw new Error(`URL bloquée (SSRF): ${check.reason}`);
+    const resp = await fetch(current, { ...init, redirect: "manual" });
+    if (resp.status >= 300 && resp.status < 400) {
+      const loc = resp.headers.get("location");
+      if (!loc) return resp;
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    return resp;
+  }
+  throw new Error("Trop de redirections");
+}
+
 // --- Fire webhooks for an event ---
 async function fireWebhooks(supabase: ReturnType<typeof createClient>, eventName: string, payload: Record<string, unknown>) {
   const { data: webhooks } = await supabase
@@ -58,7 +124,7 @@ async function fireWebhooks(supabase: ReturnType<typeof createClient>, eventName
       if (wh.secret) {
         headers["X-Webhook-Signature"] = await signPayload(body, wh.secret);
       }
-      const resp = await fetch(wh.url, { method: "POST", headers, body, signal: AbortSignal.timeout(10000) });
+      const resp = await safeFetch(wh.url, { method: "POST", headers, body, signal: AbortSignal.timeout(10000) });
       const respBody = await resp.text().catch(() => "");
       
       await supabase.from("plugin_webhook_logs").insert({
@@ -195,6 +261,8 @@ Deno.serve(async (req) => {
       if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id, event_name, url, secret } = body;
       if (!plugin_id || !event_name || !url) return json({ success: false, error: "Données manquantes" }, 400);
+      const urlCheck = await isSafeWebhookUrl(String(url));
+      if (!urlCheck.ok) return json({ success: false, error: `URL refusée: ${urlCheck.reason}` }, 400);
       const { error } = await supabase.from("plugin_webhooks").insert({
         plugin_id, event_name, url, secret: secret || null,
       });
@@ -208,7 +276,11 @@ Deno.serve(async (req) => {
       const { webhook_id, url, event_name, secret, is_active } = body;
       if (!webhook_id) return json({ success: false, error: "ID requis" }, 400);
       const updates: Record<string, unknown> = {};
-      if (url !== undefined) updates.url = url;
+      if (url !== undefined) {
+        const urlCheck = await isSafeWebhookUrl(String(url));
+        if (!urlCheck.ok) return json({ success: false, error: `URL refusée: ${urlCheck.reason}` }, 400);
+        updates.url = url;
+      }
       if (event_name !== undefined) updates.event_name = event_name;
       if (secret !== undefined) updates.secret = secret;
       if (is_active !== undefined) updates.is_active = is_active;
@@ -293,7 +365,7 @@ Deno.serve(async (req) => {
       if (wh.secret) headers["X-Webhook-Signature"] = await signPayload(bodyStr, wh.secret);
 
       try {
-        const resp = await fetch(wh.url, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(10000) });
+        const resp = await safeFetch(wh.url, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(10000) });
         const respBody = await resp.text().catch(() => "");
         await supabase.from("plugin_webhook_logs").insert({
           webhook_id: wh.id, event_name: wh.event_name + ".test", payload: testPayload, response_status: resp.status, response_body: respBody.slice(0, 1000),
