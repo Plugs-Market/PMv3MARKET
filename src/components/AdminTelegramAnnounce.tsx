@@ -36,7 +36,51 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [buttons, setButtons] = useState<AnnounceButton[]>([]);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
+  const [progress, setProgress] = useState<{ jobId: string; total: number; sent: number; failed: number; status: string } | null>(null);
+  const pollRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const ACTIVE_JOB_KEY = "plugs_market_broadcast_job_id";
+
+  const pollJob = (jobId: string) => {
+    if (pollRef.current) window.clearInterval(pollRef.current);
+    const tick = async () => {
+      try {
+        const token = localStorage.getItem("plugs_market_token");
+        const { data } = await supabase.functions.invoke("admin-telegram", {
+          body: { action: "broadcast_status", session_token: token, job_id: jobId },
+        });
+        const job = data?.job;
+        if (!job) return;
+        setProgress({ jobId, total: job.total, sent: job.sent, failed: job.failed, status: job.status });
+        if (job.status === "completed" || job.status === "failed") {
+          if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+          setSending(false);
+          setResult({ sent: job.sent, failed: job.failed });
+          localStorage.removeItem(ACTIVE_JOB_KEY);
+          if (job.status === "completed") {
+            toast.success(`Annonce envoyée à ${job.sent}/${job.total} utilisateurs`);
+          } else {
+            toast.error(`Envoi interrompu : ${job.error || "erreur inconnue"}`);
+          }
+        }
+      } catch {
+        /* keep polling */
+      }
+    };
+    tick();
+    pollRef.current = window.setInterval(tick, 3000);
+  };
+
+  // Reprend le suivi d'un envoi en cours si l'utilisateur a fermé/rouvert l'onglet
+  useEffect(() => {
+    const existing = localStorage.getItem(ACTIVE_JOB_KEY);
+    if (existing) {
+      setSending(true);
+      pollJob(existing);
+    }
+    return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
+  }, []);
 
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
@@ -242,6 +286,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
     setSending(true);
     setResult(null);
+    setProgress(null);
 
     try {
       const token = localStorage.getItem("plugs_market_token");
@@ -262,14 +307,24 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
       if (error || data?.error) {
         toast.error(data?.error || "Erreur lors de l'envoi");
+        setSending(false);
         return;
       }
 
-      setResult({ sent: data.sent || 0, failed: data.failed || 0 });
-      toast.success(`Annonce envoyée à ${data.sent} utilisateur${data.sent > 1 ? "s" : ""}`);
+      const jobId = data?.job_id;
+      const total = data?.total || 0;
+      if (jobId) {
+        localStorage.setItem(ACTIVE_JOB_KEY, jobId);
+        setProgress({ jobId, total, sent: 0, failed: 0, status: "running" });
+        toast.success(`Envoi lancé en arrière-plan vers ${total} utilisateurs — vous pouvez fermer l'onglet.`);
+        pollJob(jobId);
+      } else {
+        // Fallback compat ancienne réponse
+        setResult({ sent: data.sent || 0, failed: data.failed || 0 });
+        setSending(false);
+      }
     } catch {
       toast.error("Erreur de connexion");
-    } finally {
       setSending(false);
     }
   };
@@ -519,6 +574,32 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Live progress (background job) */}
+      {progress && progress.status === "running" && (
+        <Card className="mb-4 bg-card card-neon-border">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold flex items-center gap-2">
+                <RefreshCw size={14} className="animate-spin text-primary" />
+                Envoi en cours…
+              </span>
+              <span className="text-muted-foreground text-xs">
+                {progress.sent + progress.failed} / {progress.total}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-secondary overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${progress.total > 0 ? Math.round(((progress.sent + progress.failed) / progress.total) * 100) : 0}%` }}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              L'envoi continue même si vous fermez l'onglet. Revenez ici à tout moment pour suivre la progression.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Result */}
       {result && (
