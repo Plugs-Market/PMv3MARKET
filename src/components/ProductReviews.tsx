@@ -260,7 +260,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <StarRating value={review.rating} readonly />
-                  {review.user_id === user?.id && (
+                  {review.is_mine && (
                     <button onClick={() => handleDelete(review.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                       <Trash2 size={14} />
                     </button>
