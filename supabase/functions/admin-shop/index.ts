@@ -859,7 +859,11 @@ Deno.serve(async (req) => {
 
       const enriched = (orders || []).map((o: any) => {
         const orderItems = itemsMap[o.id] || [];
-        const hasMeetup = orderItems.some((item: any) => productTypeMap[item.product_id] === "MEET-UP");
+        const hasMeetup = orderItems.some((item: any) => {
+          const pt = productTypeMap[item.product_id] || "";
+          return pt === "MEET-UP" || pt === "LIVRAISON"
+            || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
+        });
 
         return {
           ...o,

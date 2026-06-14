@@ -186,7 +186,11 @@ Deno.serve(async (req) => {
           .from("products")
           .select("id, product_type")
           .in("id", productIds);
-        hasMeetup = (products || []).some((p: any) => p.product_type === "MEET-UP");
+        hasMeetup = (products || []).some((p: any) => {
+          const pt = p.product_type || "";
+          return pt === "MEET-UP" || pt === "LIVRAISON"
+            || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
+        });
       }
 
       // Get user's verified status
