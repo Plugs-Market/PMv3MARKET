@@ -15,7 +15,7 @@ interface Review {
   is_anonymous: boolean;
   username: string | null;
   created_at: string;
-  user_id: string;
+  is_mine?: boolean;
 }
 
 function StarRating({ value, onChange, readonly = false }: { value: number; onChange?: (v: number) => void; readonly?: boolean }) {
