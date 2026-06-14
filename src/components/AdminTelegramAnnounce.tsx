@@ -36,7 +36,51 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [buttons, setButtons] = useState<AnnounceButton[]>([]);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
+  const [progress, setProgress] = useState<{ jobId: string; total: number; sent: number; failed: number; status: string } | null>(null);
+  const pollRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const ACTIVE_JOB_KEY = "plugs_market_broadcast_job_id";
+
+  const pollJob = (jobId: string) => {
+    if (pollRef.current) window.clearInterval(pollRef.current);
+    const tick = async () => {
+      try {
+        const token = localStorage.getItem("plugs_market_token");
+        const { data } = await supabase.functions.invoke("admin-telegram", {
+          body: { action: "broadcast_status", session_token: token, job_id: jobId },
+        });
+        const job = data?.job;
+        if (!job) return;
+        setProgress({ jobId, total: job.total, sent: job.sent, failed: job.failed, status: job.status });
+        if (job.status === "completed" || job.status === "failed") {
+          if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+          setSending(false);
+          setResult({ sent: job.sent, failed: job.failed });
+          localStorage.removeItem(ACTIVE_JOB_KEY);
+          if (job.status === "completed") {
+            toast.success(`Annonce envoyée à ${job.sent}/${job.total} utilisateurs`);
+          } else {
+            toast.error(`Envoi interrompu : ${job.error || "erreur inconnue"}`);
+          }
+        }
+      } catch {
+        /* keep polling */
+      }
+    };
+    tick();
+    pollRef.current = window.setInterval(tick, 3000);
+  };
+
+  // Reprend le suivi d'un envoi en cours si l'utilisateur a fermé/rouvert l'onglet
+  useEffect(() => {
+    const existing = localStorage.getItem(ACTIVE_JOB_KEY);
+    if (existing) {
+      setSending(true);
+      pollJob(existing);
+    }
+    return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
+  }, []);
 
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
