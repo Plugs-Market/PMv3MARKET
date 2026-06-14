@@ -52,6 +52,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
   const [saving, setSaving] = useState(false);
   const [ticketEnabled, setTicketEnabled] = useState(true);
   const [savingTicket, setSavingTicket] = useState(false);
+  const [formDialog, setFormDialog] = useState<"MEET-UP" | "LIVRAISON" | null>(null);
 
   const load = async () => {
     setLoading(true);
