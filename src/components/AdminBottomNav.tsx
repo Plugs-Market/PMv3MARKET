@@ -39,15 +39,8 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
 
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-[1200] h-[calc(6rem+env(safe-area-inset-bottom,0px))] px-4 pt-4 pointer-events-none"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-    >
-      <div
-        aria-hidden
-        className="app-bottom-nav-scrim fixed inset-x-0 bottom-0 z-0 h-[calc(10rem+env(safe-area-inset-bottom,0px))] pointer-events-none"
-      />
-      <div className="relative z-10 max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow pointer-events-auto">
+    <nav className="fixed bottom-6 left-4 right-4 z-50">
+      <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
