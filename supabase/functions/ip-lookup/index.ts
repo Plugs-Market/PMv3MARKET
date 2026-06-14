@@ -33,23 +33,21 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ success: false, message: 'Method not allowed' }), {
+      status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    let ip: string | undefined;
-    let sessionToken: string | undefined;
-
-    if (req.method === "POST") {
-      const body = await req.json().catch(() => ({}));
-      ip = typeof body?.ip === "string" ? body.ip.trim() : undefined;
-      sessionToken = typeof body?.session_token === "string" ? body.session_token : undefined;
-    } else {
-      const url = new URL(req.url);
-      ip = url.searchParams.get('ip')?.trim() || undefined;
-    }
+    const body = await req.json().catch(() => ({}));
+    const ip = typeof body?.ip === "string" ? body.ip.trim() : undefined;
+    const sessionToken = typeof body?.session_token === "string" ? body.session_token : undefined;
 
     const isAdmin = await validateAdmin(supabase, sessionToken || null);
     if (!isAdmin) {
