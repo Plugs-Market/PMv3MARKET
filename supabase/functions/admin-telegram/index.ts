@@ -1359,6 +1359,36 @@ Deno.serve(async (req) => {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    if (action === "list_broadcast_jobs") {
+      const limit = Math.min(Number(body.limit) || 50, 200);
+      const { data: jobs, error: lbErr } = await supabase
+        .from("telegram_broadcast_jobs")
+        .select("id, bot_target, total, sent, failed, status, error, message_text, buttons, media_count, created_at, finished_at, updated_at")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (lbErr) throw lbErr;
+      return new Response(JSON.stringify({ success: true, jobs: jobs || [] }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "delete_broadcast_job") {
+      const jobId = body.job_id;
+      if (!jobId) {
+        return new Response(JSON.stringify({ error: "job_id manquant" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { error: delErr } = await supabase
+        .from("telegram_broadcast_jobs")
+        .delete()
+        .eq("id", jobId);
+      if (delErr) throw delErr;
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
 
     if (action === "list_groups") {
       const { data: groups, error: grpErr } = await supabase
