@@ -164,7 +164,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
 
-  const [savingTemplate, setSavingTemplate] = useState(false);
+
+
 
   const [mainBotAvailable, setMainBotAvailable] = useState(false);
   const [backupBotAvailable, setBackupBotAvailable] = useState(false);
