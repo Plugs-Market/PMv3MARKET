@@ -261,6 +261,8 @@ Deno.serve(async (req) => {
       if (!admin) return json({ success: false, error: "Non autorisé" }, 401);
       const { plugin_id, event_name, url, secret } = body;
       if (!plugin_id || !event_name || !url) return json({ success: false, error: "Données manquantes" }, 400);
+      const urlCheck = await isSafeWebhookUrl(String(url));
+      if (!urlCheck.ok) return json({ success: false, error: `URL refusée: ${urlCheck.reason}` }, 400);
       const { error } = await supabase.from("plugin_webhooks").insert({
         plugin_id, event_name, url, secret: secret || null,
       });
