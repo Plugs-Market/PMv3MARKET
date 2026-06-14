@@ -66,6 +66,12 @@ const CartPage = () => {
   type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [meetupTicketEnabled, setMeetupTicketEnabled] = useState(true);
+
+  // Custom order forms per meetup-like product type (MEET-UP / LIVRAISON)
+  type MeetupForm = { product_type: string; title: string; form_fields: FormField[]; is_active: boolean };
+  const [meetupForms, setMeetupForms] = useState<MeetupForm[]>([]);
+  const [meetupFormValues, setMeetupFormValues] = useState<Record<string, Record<string, string>>>({});
+
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
@@ -73,20 +79,32 @@ const CartPage = () => {
     })();
   }, []);
   useEffect(() => {
-    if (!isMeetupOnly) { setContactLinks([]); return; }
+    if (!isMeetupOnly) { setContactLinks([]); setMeetupForms([]); return; }
     const meetupCatIds = Array.from(new Set(
       items
         .filter((it) => isMeetupLikeType(effectiveType(it)))
         .flatMap((it) => it.category_ids || [])
     ));
-    if (meetupCatIds.length === 0) { setContactLinks([]); return; }
+    const typesInCart = Array.from(new Set(
+      items.map((it) => effectiveType(it)).filter((t): t is string => isMeetupLikeType(t))
+    ));
     (async () => {
-      const { data } = await supabase
-        .from("telegram_contact_links")
-        .select("id, label, telegram_url, category_ids, platform, sort_order")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true });
-      const matches = (data || []).filter((l: any) =>
+      const linksPromise = meetupCatIds.length > 0
+        ? supabase
+            .from("telegram_contact_links")
+            .select("id, label, telegram_url, category_ids, platform, sort_order")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true })
+        : Promise.resolve({ data: [] as any[] });
+      const formsPromise = typesInCart.length > 0
+        ? supabase
+            .from("meetup_order_forms")
+            .select("product_type, title, form_fields, is_active")
+            .in("product_type", typesInCart)
+            .eq("is_active", true)
+        : Promise.resolve({ data: [] as any[] });
+      const [{ data: linksData }, { data: formsData }] = await Promise.all([linksPromise, formsPromise]);
+      const matches = (linksData || []).filter((l: any) =>
         Array.isArray(l.category_ids) && l.category_ids.some((cid: string) => meetupCatIds.includes(cid))
       ).map((l: any) => ({
         id: l.id,
@@ -95,6 +113,15 @@ const CartPage = () => {
         platform: (l.platform as string) || "telegram",
       }));
       setContactLinks(matches);
+      const forms = (formsData || [])
+        .filter((f: any) => Array.isArray(f.form_fields) && f.form_fields.length > 0)
+        .map((f: any) => ({
+          product_type: f.product_type,
+          title: f.title || "",
+          form_fields: f.form_fields,
+          is_active: f.is_active !== false,
+        }));
+      setMeetupForms(forms);
     })();
   }, [isMeetupOnly, items]);
 
