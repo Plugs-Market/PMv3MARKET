@@ -178,6 +178,35 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         </div>
       )}
 
+      {!editing && (
+        <div className="mb-4 p-3 rounded-xl bg-card border border-border space-y-2">
+          <div>
+            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <FileText size={14} className="text-primary" /> Formulaires de commande
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Créez un formulaire personnalisé qui sera affiché au client avant les boutons de contact. Le client devra le remplir avant de pouvoir vous contacter, et les réponses seront ajoutées au message copié.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setFormDialog("MEET-UP")}>
+              <FileText size={12} /> Formulaire MEET-UP
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setFormDialog("LIVRAISON")}>
+              <FileText size={12} /> Formulaire LIVRAISON
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {formDialog && (
+        <AdminMeetupOrderFormDialog
+          open={!!formDialog}
+          productType={formDialog}
+          onClose={() => setFormDialog(null)}
+        />
+      )}
+
 
       {editing ? (
         <div className="space-y-4 p-4 rounded-xl bg-card border border-border">
