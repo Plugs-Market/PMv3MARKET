@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FolderOpen, FileText, Bot, ArrowUp, ArrowDown, Rows3 } from "lucide-react";
+import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FileText, Bot, ArrowUp, ArrowDown, Rows3, History, CheckCircle2, XCircle, Loader2, Hash, Image as ImageIcon } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,9 +85,87 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
-  const [showTemplates, setShowTemplates] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<"compose" | "drafts" | "history">("compose");
+
+  // Historique des annonces envoyées
+  interface BroadcastJob {
+    id: string;
+    bot_target: string;
+    total: number;
+    sent: number;
+    failed: number;
+    status: string;
+    error: string | null;
+    message_text: string | null;
+    buttons: any[] | null;
+    media_count: number;
+    created_at: string;
+    finished_at: string | null;
+  }
+  const [history, setHistory] = useState<BroadcastJob[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+
+  const fetchHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_broadcast_jobs", session_token: token, limit: 100 },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur de chargement de l'historique");
+        return;
+      }
+      setHistory(data?.jobs || []);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleDeleteHistory = async (jobId: string) => {
+    if (!confirm("Supprimer cette annonce de l'historique ?")) return;
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "delete_broadcast_job", session_token: token, job_id: jobId },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur de suppression");
+        return;
+      }
+      setHistory((prev) => prev.filter((j) => j.id !== jobId));
+      toast.success("Annonce retirée de l'historique");
+    } catch {
+      toast.error("Erreur de connexion");
+    }
+  };
+
+  const handleReuseHistory = (job: BroadcastJob) => {
+    setMessage(job.message_text || "");
+    const btns = Array.isArray(job.buttons) ? job.buttons : [];
+    setButtons(btns.map((b: any, i: number) => ({
+      text: b.text || "",
+      url: b.url || "",
+      type: (b.type === "web_app" ? "web_app" : "url") as "url" | "web_app",
+      row: typeof b.row === "number" ? b.row : i,
+    })));
+    setActiveTab("compose");
+    toast.success("Contenu chargé dans le composeur");
+  };
+
+  const formatJobDate = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
+
+
 
   const [mainBotAvailable, setMainBotAvailable] = useState(false);
   const [backupBotAvailable, setBackupBotAvailable] = useState(false);
@@ -164,7 +243,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     setMessage(t.message);
     // Backward-compat: anciens modèles sans `row` -> chaque bouton sur sa propre ligne
     setButtons((t.buttons || []).map((b, i) => ({ ...b, row: typeof b.row === "number" ? b.row : i })));
-    setShowTemplates(false);
+    setActiveTab("compose");
     toast.success(`Modèle "${t.name}" chargé`);
   };
 
@@ -339,52 +418,201 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         <h2 className="font-display text-xl font-bold neon-text">Message d'Annonces</h2>
       </div>
 
-      {/* Saved Templates */}
-      <Card className="mb-4 bg-card card-neon-border">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base flex items-center gap-2">
-              <FileText size={16} />
-              Modèles sauvegardés ({templates.length})
-            </CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowTemplates(!showTemplates)}
-              className="text-xs gap-1"
-            >
-              <FolderOpen size={14} />
-              {showTemplates ? "Masquer" : "Voir"}
-            </Button>
-          </div>
-        </CardHeader>
-        {showTemplates && (
-          <CardContent className="pt-0 space-y-2">
-            {loadingTemplates ? (
-              <p className="text-xs text-muted-foreground text-center py-3 flex items-center justify-center gap-2">
-                <RefreshCw size={12} className="animate-spin" /> Chargement…
-              </p>
-            ) : templates.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">Aucun modèle sauvegardé</p>
-            ) : (
-              templates.map((t) => (
-                <div key={t.name} className="flex items-center gap-2 p-2.5 rounded-lg bg-secondary/50 border border-border">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{t.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{t.message.slice(0, 60)}{t.message.length > 60 ? "…" : ""}</p>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          const next = v as "compose" | "drafts" | "history";
+          setActiveTab(next);
+          if (next === "history") fetchHistory();
+        }}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-3 mb-4">
+          <TabsTrigger value="compose" className="gap-1.5 text-xs">
+            <Megaphone size={14} /> Composer
+          </TabsTrigger>
+          <TabsTrigger value="drafts" className="gap-1.5 text-xs">
+            <FileText size={14} /> Brouillons{templates.length > 0 ? ` (${templates.length})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="history" className="gap-1.5 text-xs">
+            <History size={14} /> Historique
+          </TabsTrigger>
+        </TabsList>
+
+        {/* DRAFTS TAB */}
+        <TabsContent value="drafts" className="mt-0 space-y-2">
+          <Card className="bg-card card-neon-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText size={16} />
+                Brouillons sauvegardés ({templates.length})
+              </CardTitle>
+              <CardDescription>
+                Chargez un brouillon pour le réutiliser dans le composeur.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-2">
+              {loadingTemplates ? (
+                <p className="text-xs text-muted-foreground text-center py-6 flex items-center justify-center gap-2">
+                  <RefreshCw size={12} className="animate-spin" /> Chargement…
+                </p>
+              ) : templates.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">Aucun brouillon sauvegardé pour le moment.</p>
+              ) : (
+                templates.map((t) => (
+                  <div key={t.name} className="flex items-center gap-2 p-2.5 rounded-lg bg-secondary/50 border border-border">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{t.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{t.message.slice(0, 60)}{t.message.length > 60 ? "…" : ""}</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => handleLoadTemplate(t)} className="shrink-0 text-xs">
+                      Charger
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDeleteTemplate(t.name)} className="shrink-0 text-destructive hover:bg-destructive/10">
+                      <Trash2 size={14} />
+                    </Button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => handleLoadTemplate(t)} className="shrink-0 text-xs">
-                    Charger
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDeleteTemplate(t.name)} className="shrink-0 text-destructive hover:bg-destructive/10">
-                    <Trash2 size={14} />
-                  </Button>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* HISTORY TAB */}
+        <TabsContent value="history" className="mt-0 space-y-2">
+          <Card className="bg-card card-neon-border">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <History size={16} />
+                    Historique des envois ({history.length})
+                  </CardTitle>
+                  <CardDescription>
+                    Toutes les annonces envoyées, avec destinataires et résultats.
+                  </CardDescription>
                 </div>
-              ))
-            )}
-          </CardContent>
-        )}
-      </Card>
+                <Button variant="outline" size="sm" onClick={fetchHistory} disabled={loadingHistory} className="gap-1 text-xs shrink-0">
+                  <RefreshCw size={12} className={loadingHistory ? "animate-spin" : ""} /> Actualiser
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-2">
+              {loadingHistory ? (
+                <p className="text-xs text-muted-foreground text-center py-6 flex items-center justify-center gap-2">
+                  <RefreshCw size={12} className="animate-spin" /> Chargement…
+                </p>
+              ) : history.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">Aucune annonce envoyée pour le moment.</p>
+              ) : (
+                history.map((job) => {
+                  const isOpen = expandedHistory === job.id;
+                  const StatusIcon = job.status === "completed" ? CheckCircle2 : job.status === "running" ? Loader2 : XCircle;
+                  const statusColor = job.status === "completed" ? "text-green-400" : job.status === "running" ? "text-primary" : "text-destructive";
+                  const successRate = job.total > 0 ? Math.round((job.sent / job.total) * 100) : 0;
+                  return (
+                    <div key={job.id} className="rounded-lg bg-secondary/50 border border-border overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedHistory(isOpen ? null : job.id)}
+                        className="w-full text-left p-3 flex items-start gap-2 hover:bg-secondary/70 transition-colors"
+                      >
+                        <StatusIcon size={16} className={`${statusColor} shrink-0 mt-0.5 ${job.status === "running" ? "animate-spin" : ""}`} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {formatJobDate(job.created_at)}
+                            </p>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
+                              {job.bot_target === "backup" ? "Bot secours" : "Bot principal"}
+                            </span>
+                          </div>
+                          <p className="text-sm mt-1 line-clamp-2 break-words">
+                            {(job.message_text || "(sans message)").replace(/<[^>]+>/g, "")}
+                          </p>
+                          <div className="flex items-center gap-3 mt-1.5 text-[11px] flex-wrap">
+                            <span className="text-green-400 font-medium">✓ {job.sent}</span>
+                            {job.failed > 0 && <span className="text-destructive font-medium">✗ {job.failed}</span>}
+                            <span className="text-muted-foreground">/ {job.total} destinataires</span>
+                            {job.media_count > 0 && (
+                              <span className="text-muted-foreground flex items-center gap-0.5">
+                                <ImageIcon size={10} /> {job.media_count}
+                              </span>
+                            )}
+                            {Array.isArray(job.buttons) && job.buttons.length > 0 && (
+                              <span className="text-muted-foreground flex items-center gap-0.5">
+                                <Link2 size={10} /> {job.buttons.length}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                      {isOpen && (
+                        <div className="px-3 pb-3 pt-1 border-t border-border bg-background/40 space-y-2">
+                          <div className="grid grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                              <p className="text-muted-foreground">Statut</p>
+                              <p className={`font-medium ${statusColor}`}>
+                                {job.status === "completed" ? "Terminé" : job.status === "running" ? "En cours" : "Échec"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Taux de réussite</p>
+                              <p className="font-medium">{successRate}%</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Lancé le</p>
+                              <p className="font-medium">{formatJobDate(job.created_at)}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Terminé le</p>
+                              <p className="font-medium">{job.finished_at ? formatJobDate(job.finished_at) : "—"}</p>
+                            </div>
+                          </div>
+                          {job.message_text && (
+                            <div>
+                              <p className="text-[11px] text-muted-foreground mb-1">Message envoyé</p>
+                              <div className="text-xs p-2 rounded bg-background border border-border whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                                {job.message_text}
+                              </div>
+                            </div>
+                          )}
+                          {Array.isArray(job.buttons) && job.buttons.length > 0 && (
+                            <div>
+                              <p className="text-[11px] text-muted-foreground mb-1">Boutons</p>
+                              <div className="flex flex-wrap gap-1">
+                                {job.buttons.map((b: any, i: number) => (
+                                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 inline-flex items-center gap-1">
+                                    {b.type === "web_app" ? <AppWindow size={10} /> : <Link2 size={10} />}
+                                    {b.text || "(sans texte)"}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {job.error && (
+                            <p className="text-[11px] text-destructive">Erreur : {job.error}</p>
+                          )}
+                          <div className="flex gap-2 pt-1">
+                            <Button variant="outline" size="sm" onClick={() => handleReuseHistory(job)} className="text-xs gap-1 flex-1">
+                              <RefreshCw size={12} /> Réutiliser dans le composeur
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteHistory(job.id)} className="text-destructive hover:bg-destructive/10 shrink-0">
+                              <Trash2 size={14} />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* COMPOSE TAB */}
+        <TabsContent value="compose" className="mt-0 space-y-4">
 
       <Card className="mb-4 bg-card card-neon-border">
         <CardHeader className="pb-3">
@@ -650,6 +878,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         {sending ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         {sending ? "Envoi en cours..." : `Envoyer via ${botTarget === "backup" ? "bot de secours" : "bot principal"}`}
       </Button>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };
