@@ -359,7 +359,7 @@ Deno.serve(async (req) => {
       if (wh.secret) headers["X-Webhook-Signature"] = await signPayload(bodyStr, wh.secret);
 
       try {
-        const resp = await fetch(wh.url, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(10000) });
+        const resp = await safeFetch(wh.url, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(10000) });
         const respBody = await resp.text().catch(() => "");
         await supabase.from("plugin_webhook_logs").insert({
           webhook_id: wh.id, event_name: wh.event_name + ".test", payload: testPayload, response_status: resp.status, response_body: respBody.slice(0, 1000),
