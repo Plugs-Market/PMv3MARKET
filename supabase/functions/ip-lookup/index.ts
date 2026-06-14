@@ -1,18 +1,69 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+async function hashTokenSHA256(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null): Promise<boolean> {
+  if (!token) return false;
+  const tokenHash = await hashTokenSHA256(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return false;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("grades")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  const grades: string[] = (user?.grades as string[]) || [];
+  return grades.includes("Admin") || grades.includes("Demo Admin");
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const url = new URL(req.url);
-    const ip = url.searchParams.get('ip')?.trim();
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    let ip: string | undefined;
+    let sessionToken: string | undefined;
+
+    if (req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      ip = typeof body?.ip === "string" ? body.ip.trim() : undefined;
+      sessionToken = typeof body?.session_token === "string" ? body.session_token : undefined;
+    } else {
+      const url = new URL(req.url);
+      ip = url.searchParams.get('ip')?.trim() || undefined;
+    }
+
+    const isAdmin = await validateAdmin(supabase, sessionToken || null);
+    if (!isAdmin) {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     if (!ip || !/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
       return new Response(JSON.stringify({ success: false, message: 'IP invalide' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    // Try ip-api.com first (free, no key, server-side OK)
     let data: any = null;
     try {
       const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,continent,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,asname,reverse,mobile,proxy,hosting,query`);
@@ -39,9 +90,8 @@ Deno.serve(async (req) => {
           status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-    } catch (_) { /* fallback below */ }
+    } catch (_) { /* fallback */ }
 
-    // Fallback: ipwho.is
     if (!data) {
       const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
       data = await r.json();
