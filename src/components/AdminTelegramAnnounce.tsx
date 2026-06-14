@@ -878,6 +878,8 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         {sending ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         {sending ? "Envoi en cours..." : `Envoyer via ${botTarget === "backup" ? "bot de secours" : "bot principal"}`}
       </Button>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };
