@@ -216,7 +216,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
           <div>
             <Label className="text-xs">Catégories assignées</Label>
             <p className="text-[11px] text-muted-foreground mb-2">
-              Le bouton « Commander » du panier ouvrira ce lien lorsque les produits MEET-UP correspondent à au moins une de ces catégories.
+              Le bouton « Commander » du panier ouvrira ce lien lorsque les produits MEET-UP ou LIVRAISON correspondent à au moins une de ces catégories.
             </p>
             <div className="space-y-1.5 max-h-64 overflow-y-auto rounded-lg border border-border p-2">
               {categories.length === 0 ? (

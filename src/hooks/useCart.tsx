@@ -130,7 +130,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     async (params: AddToCartParams) => {
       // ===== Guest mode =====
       if (!user) {
-        if (params.selected_product_type !== "MEET-UP") {
+        const incomingTypeGuest = params.selected_product_type;
+        if (incomingTypeGuest !== "MEET-UP" && incomingTypeGuest !== "LIVRAISON") {
           return { success: false, requiresLogin: true, error: "Connexion requise pour ajouter ce produit" };
         }
         const eligible = await isMeetupGuestEligible(params.category_ids);
@@ -171,18 +172,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       // ===== Authenticated mode =====
       const incoming = params.selected_product_type;
-      if (incoming === "MEET-UP" || incoming === "ENVOIE POSTAL") {
-        const opposite = incoming === "MEET-UP" ? "ENVOIE POSTAL" : "MEET-UP";
+      const isIncomingMeetupLike = incoming === "MEET-UP" || incoming === "LIVRAISON";
+      const isIncomingPostal = incoming === "ENVOIE POSTAL";
+      if (isIncomingMeetupLike || isIncomingPostal) {
         const conflict = items.some((it) => {
           const eff = it.selected_product_type || (it.product_type || "").split(",").map((s) => s.trim())[0];
-          return eff === opposite;
+          if (isIncomingMeetupLike) return eff === "ENVOIE POSTAL";
+          return eff === "MEET-UP" || eff === "LIVRAISON";
         });
         if (conflict) {
           return {
             success: false,
-            error: incoming === "MEET-UP"
-              ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter un MEET-UP."
-              : "Votre panier contient déjà des produits MEET-UP. Videz-le pour ajouter un envoi postal.",
+            error: isIncomingMeetupLike
+              ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter ce produit."
+              : "Votre panier contient déjà des produits MEET-UP / LIVRAISON. Videz-le pour ajouter un envoi postal.",
           };
         }
       }

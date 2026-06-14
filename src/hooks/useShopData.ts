@@ -68,7 +68,10 @@ export interface DBProduct {
   variant_groups: DBProductVariantGroup[];
 }
 
-export const PRODUCT_TYPES = ["MEET-UP", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
+export const PRODUCT_TYPES = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
+// Types qui se comportent comme MEET-UP (vérification d'identité, contact direct, exclusion mutuelle avec POSTAL)
+export const MEETUP_LIKE_TYPES = ["MEET-UP", "LIVRAISON"] as const;
+export const isMeetupLike = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
 
 const CACHE_KEY = "shop_data_cache";
 const CACHE_TTL = 5 * 60 * 1000;

@@ -1,11 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
-import { Package, MapPin, Truck, Key, Wrench, RefreshCw, Eye, Star } from "lucide-react";
+import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
+  "LIVRAISON": { label: "Livraison", icon: Bike, color: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30" },
   "ENVOIE POSTAL": { label: "Postal", icon: Truck, color: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
   "DIGITAL KEYS": { label: "Digital", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
   "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
