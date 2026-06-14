@@ -57,8 +57,9 @@ const CartPage = () => {
 
   const effectiveType = (item: typeof items[number]) =>
     item.selected_product_type || (item.product_type || "").split(",").map((s) => s.trim())[0];
+  const isMeetupLikeType = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
   const hasPostalProducts = items.some((item) => effectiveType(item) === "ENVOIE POSTAL");
-  const hasMeetupProducts = items.some((item) => effectiveType(item) === "MEET-UP");
+  const hasMeetupProducts = items.some((item) => isMeetupLikeType(effectiveType(item)));
   const isMeetupOnly = hasMeetupProducts && !hasPostalProducts;
 
   // Contact links matching MEET-UP cart categories (multi-platform)
@@ -75,7 +76,7 @@ const CartPage = () => {
     if (!isMeetupOnly) { setContactLinks([]); return; }
     const meetupCatIds = Array.from(new Set(
       items
-        .filter((it) => effectiveType(it) === "MEET-UP")
+        .filter((it) => isMeetupLikeType(effectiveType(it)))
         .flatMap((it) => it.category_ids || [])
     ));
     if (meetupCatIds.length === 0) { setContactLinks([]); return; }
