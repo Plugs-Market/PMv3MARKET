@@ -31,6 +31,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.99.1",
+    date: "2026-06-14",
+    title: "Annonces Telegram — envoi à TOUS, plus rapide et en arrière-plan",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 📣 ANNONCES TELEGRAM ━━━━━━━━━━",
+      "L'annonce part désormais à 100% des utilisateurs qui ont lancé le bot (et plus seulement aux 1000 premiers).",
+      "Envoi nettement plus rapide grâce à des envois en parallèle (jusqu'à 25 messages par seconde, dans la limite autorisée par Telegram).",
+      "L'envoi continue en arrière-plan même si vous fermez l'onglet ou le site — vous pouvez revenir plus tard pour voir la progression.",
+      "Nouvelle barre de progression en direct avec le compteur envoyés / total.",
+      "Si vous rouvrez la page pendant un envoi, le suivi reprend automatiquement.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramAnnounce.tsx",
+      ],
+      created: [
+        "Nouvelle table de suivi des envois en arrière-plan",
+      ],
+    },
+  },
+
+
+  {
     version: "2.99.0",
     date: "2026-06-13",
     title: "Discord — Onglet Communautaires, Stats & Hub Vocal",
