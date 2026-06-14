@@ -1120,22 +1120,32 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Get all users who interacted with the selected bot (not banned)
-      const usersQuery = supabase
-        .from("telegram_interactions")
-        .select("chat_id")
-        .eq("is_banned", false)
-        .eq(botTarget === "backup" ? "used_backup_bot" : "used_main_bot", true);
+      // Récupère TOUS les utilisateurs (pagination, pas de limite à 1000)
+      const PAGE = 1000;
+      const allUsers: { chat_id: number }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data: page, error: pageErr } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id")
+          .eq("is_banned", false)
+          .eq(botTarget === "backup" ? "used_backup_bot" : "used_main_bot", true)
+          .order("chat_id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (pageErr) throw pageErr;
+        if (!page || page.length === 0) break;
+        allUsers.push(...(page as any[]));
+        if (page.length < PAGE) break;
+      }
 
-      const { data: users, error: usersErr } = await usersQuery;
-
-      if (usersErr) throw usersErr;
-
-      let sent = 0;
-      let failed = 0;
+      // Dédoublonne par chat_id
+      const seen = new Set<number>();
+      const users = allUsers.filter((u) => {
+        if (seen.has(u.chat_id)) return false;
+        seen.add(u.chat_id);
+        return true;
+      });
 
       const captureFileIds = (results: any[]) => {
-        // results is an array of Telegram Message objects (from sendMediaGroup or single send)
         for (let i = 0; i < results.length && i < mediaItems.length; i++) {
           const m = results[i];
           if (mediaItems[i].file_id) continue;
@@ -1149,8 +1159,6 @@ Deno.serve(async (req) => {
 
       const refOf = (m: MediaItem) => m.file_id || m.url;
 
-      // Helper: send a single media to a chat. Uses multipart upload for videos (more reliable),
-      // and JSON URL for photos. Returns the parsed Telegram response.
       const sendSingleMedia = async (
         chatId: number,
         m: MediaItem,
@@ -1158,24 +1166,16 @@ Deno.serve(async (req) => {
         markup: any,
       ) => {
         const endpoint = m.type === "video" ? "sendVideo" : "sendPhoto";
-        // Prefer multipart upload for videos (URL-based sendVideo is unreliable).
         if (m.type === "video" && !m.file_id && m.file instanceof File) {
           const fd = new FormData();
           fd.append("chat_id", String(chatId));
-          if (caption) {
-            fd.append("caption", caption);
-            fd.append("parse_mode", "HTML");
-          }
+          if (caption) { fd.append("caption", caption); fd.append("parse_mode", "HTML"); }
           if (markup) fd.append("reply_markup", JSON.stringify(markup));
           fd.append("supports_streaming", "true");
           fd.append("video", m.file, m.file.name);
-          const r = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, {
-            method: "POST",
-            body: fd,
-          });
+          const r = await fetch(`https://api.telegram.org/bot${botTk}/${endpoint}`, { method: "POST", body: fd });
           return await r.json();
         }
-        // Photos (or video with cached file_id): JSON payload.
         const payload: any = {
           chat_id: chatId,
           ...(caption ? { caption, parse_mode: "HTML" } : {}),
@@ -1190,79 +1190,167 @@ Deno.serve(async (req) => {
         return await r.json();
       };
 
-      for (const u of (users || [])) {
+      // Envoi à UN utilisateur (texte / mono média / multi médias)
+      const sendOne = async (chatId: number): Promise<boolean> => {
         try {
           if (mediaItems.length === 0) {
-            // Text only
             const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                chat_id: u.chat_id,
+                chat_id: chatId,
                 text: broadcastText.trim(),
                 parse_mode: "HTML",
                 ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
               }),
             });
             const tgResult = await tgRes.json();
-            if (tgResult.ok) sent++;
-            else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
-          } else if (mediaItems.length === 1) {
-            // Single media: caption + buttons in same message
-            const m = mediaItems[0];
-            const tgResult = await sendSingleMedia(u.chat_id, m, broadcastText.trim(), replyMarkup);
-            if (tgResult.ok) {
-              sent++;
-              if (tgResult.result) captureFileIds([tgResult.result]);
-            } else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
-          } else {
-            // Multi media. Strategy:
-            //  - If buttons: send the media album WITHOUT caption, then send a final
-            //    sendMessage with the text + buttons together (no orphan emoji).
-            //  - If no buttons: keep caption on the first media item.
-            const includeCaptionInAlbum = !replyMarkup;
-            const mediaPayload = mediaItems.map((m, idx) => {
-              const item: any = { type: m.type, media: refOf(m) };
-              if (includeCaptionInAlbum && idx === 0) {
-                item.caption = broadcastText.trim();
-                item.parse_mode = "HTML";
-              }
-              return item;
-            });
-            const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMediaGroup`, {
+            return !!tgResult.ok;
+          }
+          if (mediaItems.length === 1) {
+            const tgResult = await sendSingleMedia(chatId, mediaItems[0], broadcastText.trim(), replyMarkup);
+            if (tgResult.ok && tgResult.result) captureFileIds([tgResult.result]);
+            return !!tgResult.ok;
+          }
+          const includeCaptionInAlbum = !replyMarkup;
+          const mediaPayload = mediaItems.map((m, idx) => {
+            const item: any = { type: m.type, media: refOf(m) };
+            if (includeCaptionInAlbum && idx === 0) {
+              item.caption = broadcastText.trim();
+              item.parse_mode = "HTML";
+            }
+            return item;
+          });
+          const tgRes = await fetch(`https://api.telegram.org/bot${botTk}/sendMediaGroup`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: chatId, media: mediaPayload }),
+          });
+          const tgResult = await tgRes.json();
+          if (tgResult.ok && Array.isArray(tgResult.result)) captureFileIds(tgResult.result);
+          if (tgResult.ok && replyMarkup) {
+            await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: u.chat_id, media: mediaPayload }),
+              body: JSON.stringify({
+                chat_id: chatId,
+                text: broadcastText.trim(),
+                parse_mode: "HTML",
+                reply_markup: replyMarkup,
+              }),
             });
-            const tgResult = await tgRes.json();
-            if (tgResult.ok) {
-              sent++;
-              if (Array.isArray(tgResult.result)) captureFileIds(tgResult.result);
-              if (replyMarkup) {
-                // Final message: full text + buttons attached together.
-                await fetch(`https://api.telegram.org/bot${botTk}/sendMessage`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    chat_id: u.chat_id,
-                    text: broadcastText.trim(),
-                    parse_mode: "HTML",
-                    reply_markup: replyMarkup,
-                  }),
-                });
-              }
-            } else { failed++; console.error(`Broadcast failed for ${u.chat_id}:`, tgResult); }
           }
+          return !!tgResult.ok;
         } catch (e) {
-          failed++;
-          console.error(`Broadcast error for ${u.chat_id}:`, e);
+          console.error(`Broadcast error for ${chatId}:`, e);
+          return false;
         }
+      };
+
+      // Crée le job en DB
+      const { data: jobRow, error: jobErr } = await supabase
+        .from("telegram_broadcast_jobs")
+        .insert({ bot_target: botTarget, total: users.length, status: "running" })
+        .select("id")
+        .single();
+      if (jobErr) throw jobErr;
+      const jobId = jobRow.id as string;
+
+      // Traitement en tâche de fond : continue même si le client ferme l'onglet.
+      // Limite Telegram globale : ~30 msg/s. On vise 25/s avec concurrence 25/seconde.
+      const processBroadcast = async () => {
+        const RATE_PER_SEC = 25;
+        let sent = 0;
+        let failed = 0;
+        let cursor = 0;
+        let lastDbFlush = Date.now();
+
+        while (cursor < users.length) {
+          const tickStart = Date.now();
+          const batch = users.slice(cursor, cursor + RATE_PER_SEC);
+          cursor += batch.length;
+
+          const results = await Promise.all(batch.map((u) => sendOne(u.chat_id)));
+          for (const ok of results) ok ? sent++ : failed++;
+
+          // Flush progress en DB au max toutes les 2s
+          if (Date.now() - lastDbFlush > 2000 || cursor >= users.length) {
+            await supabase
+              .from("telegram_broadcast_jobs")
+              .update({ sent, failed, updated_at: new Date().toISOString() })
+              .eq("id", jobId);
+            lastDbFlush = Date.now();
+          }
+
+          // Respect du rate global : si le tick a duré < 1s, on attend le reste
+          const elapsed = Date.now() - tickStart;
+          if (cursor < users.length && elapsed < 1000) {
+            await new Promise((r) => setTimeout(r, 1000 - elapsed));
+          }
+        }
+
+        await supabase
+          .from("telegram_broadcast_jobs")
+          .update({
+            sent,
+            failed,
+            status: "completed",
+            finished_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", jobId);
+      };
+
+      // Détache l'exécution : la réponse HTTP part immédiatement
+      // mais l'edge runtime continue le traitement en arrière-plan.
+      try {
+        // @ts-ignore - EdgeRuntime est disponible dans Supabase Edge Functions
+        EdgeRuntime.waitUntil(
+          processBroadcast().catch(async (err) => {
+            console.error("Broadcast background error:", err);
+            await supabase
+              .from("telegram_broadcast_jobs")
+              .update({
+                status: "failed",
+                error: String(err?.message || err),
+                finished_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", jobId);
+          }),
+        );
+      } catch {
+        // Fallback : si EdgeRuntime indisponible, traite quand même (bloquant)
+        await processBroadcast();
       }
 
       return new Response(
-        JSON.stringify({ success: true, sent, failed, total: (users || []).length }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: true, job_id: jobId, total: users.length, queued: true }),
+        { status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
+    }
+
+    if (action === "broadcast_status") {
+      const jobId = body.job_id;
+      if (!jobId) {
+        return new Response(JSON.stringify({ error: "job_id manquant" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: job, error: jErr } = await supabase
+        .from("telegram_broadcast_jobs")
+        .select("*")
+        .eq("id", jobId)
+        .maybeSingle();
+      if (jErr) throw jErr;
+      if (!job) {
+        return new Response(JSON.stringify({ error: "Job introuvable" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true, job }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (action === "list_groups") {
