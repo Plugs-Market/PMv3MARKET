@@ -85,8 +85,85 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
-  const [showTemplates, setShowTemplates] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<"compose" | "drafts" | "history">("compose");
+
+  // Historique des annonces envoyées
+  interface BroadcastJob {
+    id: string;
+    bot_target: string;
+    total: number;
+    sent: number;
+    failed: number;
+    status: string;
+    error: string | null;
+    message_text: string | null;
+    buttons: any[] | null;
+    media_count: number;
+    created_at: string;
+    finished_at: string | null;
+  }
+  const [history, setHistory] = useState<BroadcastJob[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+
+  const fetchHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "list_broadcast_jobs", session_token: token, limit: 100 },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur de chargement de l'historique");
+        return;
+      }
+      setHistory(data?.jobs || []);
+    } catch {
+      toast.error("Erreur de connexion");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleDeleteHistory = async (jobId: string) => {
+    if (!confirm("Supprimer cette annonce de l'historique ?")) return;
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        body: { action: "delete_broadcast_job", session_token: token, job_id: jobId },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || "Erreur de suppression");
+        return;
+      }
+      setHistory((prev) => prev.filter((j) => j.id !== jobId));
+      toast.success("Annonce retirée de l'historique");
+    } catch {
+      toast.error("Erreur de connexion");
+    }
+  };
+
+  const handleReuseHistory = (job: BroadcastJob) => {
+    setMessage(job.message_text || "");
+    const btns = Array.isArray(job.buttons) ? job.buttons : [];
+    setButtons(btns.map((b: any, i: number) => ({
+      text: b.text || "",
+      url: b.url || "",
+      type: (b.type === "web_app" ? "web_app" : "url") as "url" | "web_app",
+      row: typeof b.row === "number" ? b.row : i,
+    })));
+    setActiveTab("compose");
+    toast.success("Contenu chargé dans le composeur");
+  };
+
+  const formatJobDate = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
   const [savingTemplate, setSavingTemplate] = useState(false);
 
   const [mainBotAvailable, setMainBotAvailable] = useState(false);
