@@ -3584,11 +3584,14 @@ export type Database = {
       telegram_broadcast_jobs: {
         Row: {
           bot_target: string
+          buttons: Json | null
           created_at: string
           error: string | null
           failed: number
           finished_at: string | null
           id: string
+          media_count: number
+          message_text: string | null
           sent: number
           status: string
           total: number
@@ -3596,11 +3599,14 @@ export type Database = {
         }
         Insert: {
           bot_target?: string
+          buttons?: Json | null
           created_at?: string
           error?: string | null
           failed?: number
           finished_at?: string | null
           id?: string
+          media_count?: number
+          message_text?: string | null
           sent?: number
           status?: string
           total?: number
@@ -3608,11 +3614,14 @@ export type Database = {
         }
         Update: {
           bot_target?: string
+          buttons?: Json | null
           created_at?: string
           error?: string | null
           failed?: number
           finished_at?: string | null
           id?: string
+          media_count?: number
+          message_text?: string | null
           sent?: number
           status?: string
           total?: number
