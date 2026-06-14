@@ -794,6 +794,59 @@ const CartPage = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Dynamic MEET-UP / LIVRAISON forms */}
+              {meetupForms.map((mf) => (
+                <div key={mf.product_type} className="mt-2 p-4 rounded-xl bg-card border border-border space-y-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <FileText size={16} className="text-primary" />
+                    <span className="text-sm font-semibold text-foreground">
+                      {mf.title?.trim() || `Formulaire ${mf.product_type}`}
+                    </span>
+                    <span className="text-[10px] uppercase font-bold text-primary tracking-wide ml-auto">
+                      {mf.product_type}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {mf.form_fields.map((field) => (
+                      <div key={field.id}>
+                        <Label htmlFor={`mf-${mf.product_type}-${field.id}`} className="text-xs text-muted-foreground">
+                          {field.label}{field.required && " *"}
+                        </Label>
+                        {field.type === "textarea" ? (
+                          <Textarea
+                            id={`mf-${mf.product_type}-${field.id}`}
+                            placeholder={field.placeholder}
+                            value={meetupFormValues[mf.product_type]?.[field.id] || ""}
+                            onChange={(e) => setMeetupFormValues((v) => ({
+                              ...v,
+                              [mf.product_type]: { ...(v[mf.product_type] || {}), [field.id]: e.target.value },
+                            }))}
+                            className="mt-1"
+                            rows={3}
+                          />
+                        ) : (
+                          <Input
+                            id={`mf-${mf.product_type}-${field.id}`}
+                            type={field.type}
+                            placeholder={field.placeholder}
+                            value={meetupFormValues[mf.product_type]?.[field.id] || ""}
+                            onChange={(e) => setMeetupFormValues((v) => ({
+                              ...v,
+                              [mf.product_type]: { ...(v[mf.product_type] || {}), [field.id]: e.target.value },
+                            }))}
+                            className="mt-1"
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {!meetupFormsFilled && (
+                    <p className="text-xs text-destructive">Veuillez remplir les champs requis avant de contacter le vendeur.</p>
+                  )}
+                </div>
+              ))}
+
               {contactLinks.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {contactLinks.map((link) => (
@@ -801,7 +854,14 @@ const CartPage = () => {
                       key={link.id || link.label}
                       className="w-full gap-2"
                       size="lg"
-                      onClick={() => handleContactOrder(link)}
+                      disabled={!meetupFormsFilled}
+                      onClick={() => {
+                        if (!meetupFormsFilled) {
+                          toast.error("Veuillez remplir le formulaire avant de contacter le vendeur");
+                          return;
+                        }
+                        handleContactOrder(link);
+                      }}
                     >
                       <Send size={16} />
                       <span className="truncate">{link.label}</span>
@@ -814,7 +874,7 @@ const CartPage = () => {
                   className="w-full gap-2 mt-2"
                   size="lg"
                   variant="outline"
-                  disabled={checkingOut}
+                  disabled={checkingOut || !meetupFormsFilled}
                   onClick={handleMeetupCheckout}
                 >
                   {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
