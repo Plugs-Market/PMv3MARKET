@@ -575,6 +575,32 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         </CardContent>
       </Card>
 
+      {/* Live progress (background job) */}
+      {progress && progress.status === "running" && (
+        <Card className="mb-4 bg-card card-neon-border">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold flex items-center gap-2">
+                <RefreshCw size={14} className="animate-spin text-primary" />
+                Envoi en cours…
+              </span>
+              <span className="text-muted-foreground text-xs">
+                {progress.sent + progress.failed} / {progress.total}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-secondary overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${progress.total > 0 ? Math.round(((progress.sent + progress.failed) / progress.total) * 100) : 0}%` }}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              L'envoi continue même si vous fermez l'onglet. Revenez ici à tout moment pour suivre la progression.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Result */}
       {result && (
         <Card className="mb-4 bg-card card-neon-border">
