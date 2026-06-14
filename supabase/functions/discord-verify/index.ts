@@ -444,6 +444,8 @@ Deno.serve(async (req) => {
       if (!rr.ok && rr.status !== 204) errorMessage = `Role partiel: ${rr.body?.message || rr.status}`;
     }
 
+    const rawIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+    const ipEncrypted = rawIp ? await encrypt(rawIp) : null;
     await supabase.from("discord_verification_uses").insert({
       verified_user_id: verifiedId,
       link_id: link.id,
@@ -453,7 +455,7 @@ Deno.serve(async (req) => {
       role_name: link.role_name,
       success,
       error_message: errorMessage,
-      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+      ip_encrypted: ipEncrypted,
     });
 
     // Send log embed if a log channel is configured
