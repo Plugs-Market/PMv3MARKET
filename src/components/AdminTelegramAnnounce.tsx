@@ -286,6 +286,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
     setSending(true);
     setResult(null);
+    setProgress(null);
 
     try {
       const token = localStorage.getItem("plugs_market_token");
@@ -306,14 +307,24 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
 
       if (error || data?.error) {
         toast.error(data?.error || "Erreur lors de l'envoi");
+        setSending(false);
         return;
       }
 
-      setResult({ sent: data.sent || 0, failed: data.failed || 0 });
-      toast.success(`Annonce envoyée à ${data.sent} utilisateur${data.sent > 1 ? "s" : ""}`);
+      const jobId = data?.job_id;
+      const total = data?.total || 0;
+      if (jobId) {
+        localStorage.setItem(ACTIVE_JOB_KEY, jobId);
+        setProgress({ jobId, total, sent: 0, failed: 0, status: "running" });
+        toast.success(`Envoi lancé en arrière-plan vers ${total} utilisateurs — vous pouvez fermer l'onglet.`);
+        pollJob(jobId);
+      } else {
+        // Fallback compat ancienne réponse
+        setResult({ sent: data.sent || 0, failed: data.failed || 0 });
+        setSending(false);
+      }
     } catch {
       toast.error("Erreur de connexion");
-    } finally {
       setSending(false);
     }
   };
