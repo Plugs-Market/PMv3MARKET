@@ -398,6 +398,13 @@ const CartPage = () => {
 
   const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
 
+  // MEET-UP / LIVRAISON forms: every required field across active forms must be filled
+  const meetupFormsFilled = meetupForms.every((mf) =>
+    mf.form_fields
+      .filter((f) => f.required)
+      .every((f) => (meetupFormValues[mf.product_type]?.[f.id] || "").trim().length > 0)
+  );
+
   const handleValidateCoupon = async () => {
     if (!couponCode.trim()) return;
     setValidatingCoupon(true);
