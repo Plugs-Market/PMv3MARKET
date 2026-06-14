@@ -722,7 +722,7 @@ const CartPage = () => {
                 <div className="flex items-start gap-2">
                   <Send size={16} className="text-primary shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-primary">Commande MEET-UP</p>
+                    <p className="text-sm font-semibold text-primary">MEET-UP / LIVRAISON</p>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                       {contactLinks.length > 0
                         ? (meetupTicketEnabled
