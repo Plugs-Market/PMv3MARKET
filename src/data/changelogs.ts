@@ -31,6 +31,29 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.99.2",
+    date: "2026-06-14",
+    title: "Annonces Telegram — Onglets Composer / Brouillons / Historique",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 📣 ANNONCES TELEGRAM ━━━━━━━━━━",
+      "Nouvelle organisation en 3 onglets : Composer, Brouillons, Historique.",
+      "Les brouillons sauvegardés ont maintenant leur propre onglet, plus facile d'accès.",
+      "Nouvel onglet Historique avec la liste complète des annonces envoyées : date, bot utilisé, message, boutons, médias et résultats (envoyés / échecs / taux de réussite).",
+      "Possibilité de réutiliser une ancienne annonce en un clic pour la renvoyer.",
+      "Possibilité de supprimer une entrée de l'historique.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-telegram/index.ts",
+        "src/components/AdminTelegramAnnounce.tsx",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.99.1",
     date: "2026-06-14",
     title: "Annonces Telegram — envoi à TOUS, plus rapide et en arrière-plan",
