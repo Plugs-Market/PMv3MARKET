@@ -15,7 +15,7 @@ interface Review {
   is_anonymous: boolean;
   username: string | null;
   created_at: string;
-  user_id: string;
+  is_mine?: boolean;
 }
 
 function StarRating({ value, onChange, readonly = false }: { value: number; onChange?: (v: number) => void; readonly?: boolean }) {
@@ -71,7 +71,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [canReview, setCanReview] = useState(false);
 
-  const hasReviewed = reviews.some((r) => r.user_id === user?.id);
+  const hasReviewed = reviews.some((r) => r.is_mine);
 
   const fetchReviews = useCallback(async () => {
     try {
@@ -260,7 +260,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <StarRating value={review.rating} readonly />
-                  {review.user_id === user?.id && (
+                  {review.is_mine && (
                     <button onClick={() => handleDelete(review.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                       <Trash2 size={14} />
                     </button>

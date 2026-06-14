@@ -209,6 +209,23 @@ Deno.serve(async (req) => {
     if (action === "get_reviews") {
       if (!product_id) return json({ error: "product_id requis" }, 400);
 
+      // Resolve current session (if any) to know who the requester is
+      let currentUserId: string | null = null;
+      if (session_token) {
+        const tokenBytes2 = new TextEncoder().encode(session_token);
+        const hashBuffer2 = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes2);
+        const tokenHash2 = Array.from(new Uint8Array(hashBuffer2))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const { data: sess } = await supabase
+          .from("session_tokens")
+          .select("user_id, expires_at")
+          .eq("token_hash", tokenHash2)
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        if (sess) currentUserId = sess.user_id;
+      }
+
       const { data: reviews, error } = await supabase
         .from("product_reviews")
         .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
@@ -240,6 +257,7 @@ Deno.serve(async (req) => {
           const tg = r.telegram_username ? `@${r.telegram_username}` : (r.telegram_first_name || "Utilisateur Telegram");
           username = `${tg} (Telegram)`;
         } else username = usernameMap[r.user_id] || "Utilisateur";
+        const isMine = !!(currentUserId && r.user_id && r.user_id === currentUserId);
         return {
           id: r.id,
           rating: r.rating,
@@ -248,28 +266,11 @@ Deno.serve(async (req) => {
           username,
           source: r.source,
           created_at: r.created_at,
-          user_id: r.user_id,
+          is_mine: isMine,
         };
       });
 
-      // Any logged-in user can submit a review (subject to admin approval)
-      let canReview = false;
-      if (session_token) {
-        const tokenBytes2 = new TextEncoder().encode(session_token);
-        const hashBuffer2 = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes2);
-        const tokenHash2 = Array.from(new Uint8Array(hashBuffer2))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-        const { data: sess } = await supabase
-          .from("session_tokens")
-          .select("user_id, expires_at")
-          .eq("token_hash", tokenHash2)
-          .gt("expires_at", new Date().toISOString())
-          .maybeSingle();
-        if (sess) canReview = true;
-      }
-
-      return json({ success: true, reviews: formatted, can_review: canReview });
+      return json({ success: true, reviews: formatted, can_review: !!currentUserId });
     }
 
     // ADD REVIEW — requires auth
