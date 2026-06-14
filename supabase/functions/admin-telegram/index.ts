@@ -1247,10 +1247,17 @@ Deno.serve(async (req) => {
         }
       };
 
-      // Crée le job en DB
+      // Crée le job en DB (avec historique : message, boutons, nb médias)
       const { data: jobRow, error: jobErr } = await supabase
         .from("telegram_broadcast_jobs")
-        .insert({ bot_target: botTarget, total: users.length, status: "running" })
+        .insert({
+          bot_target: botTarget,
+          total: users.length,
+          status: "running",
+          message_text: broadcastText.trim(),
+          buttons: broadcastButtons || [],
+          media_count: mediaItems.length,
+        })
         .select("id")
         .single();
       if (jobErr) throw jobErr;
