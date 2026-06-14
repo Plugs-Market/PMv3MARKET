@@ -194,13 +194,16 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Mutual exclusion: cart cannot mix MEET-UP and ENVOIE POSTAL items
+      // Mutual exclusion: cart cannot mix MEET-UP/LIVRAISON with ENVOIE POSTAL
       {
+        const isMeetupLike = (t: string) => t === "MEET-UP" || t === "LIVRAISON";
         const incomingType = (selected_product_type
-          || productTypes.find((t: string) => t === "MEET-UP" || t === "ENVOIE POSTAL")
+          || productTypes.find((t: string) => isMeetupLike(t) || t === "ENVOIE POSTAL")
           || productTypes[0]
           || "");
-        if (incomingType === "MEET-UP" || incomingType === "ENVOIE POSTAL") {
+        const incomingIsMeetup = isMeetupLike(incomingType);
+        const incomingIsPostal = incomingType === "ENVOIE POSTAL";
+        if (incomingIsMeetup || incomingIsPostal) {
           const { data: currentCart } = await supabase
             .from("cart_items")
             .select("product_id, selected_product_type")
@@ -211,19 +214,18 @@ Deno.serve(async (req) => {
               .from("products").select("id, product_type").in("id", otherIds);
             const ptMap: Record<string, string> = {};
             for (const p of otherProducts || []) ptMap[p.id] = p.product_type || "";
-            const opposite = incomingType === "MEET-UP" ? "ENVOIE POSTAL" : "MEET-UP";
             const hasOpposite = currentCart.some((c: any) => {
               const eff = c.selected_product_type
                 || (ptMap[c.product_id] || "").split(",").map((s: string) => s.trim()).filter(Boolean)[0]
                 || "";
-              return eff === opposite;
+              return incomingIsMeetup ? eff === "ENVOIE POSTAL" : isMeetupLike(eff);
             });
             if (hasOpposite) {
               return new Response(JSON.stringify({
                 success: false,
-                error: incomingType === "MEET-UP"
-                  ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter un produit MEET-UP."
-                  : "Votre panier contient déjà des produits MEET-UP. Videz-le pour ajouter un produit en envoi postal.",
+                error: incomingIsMeetup
+                  ? "Votre panier contient déjà des produits en envoi postal. Videz-le pour ajouter ce produit."
+                  : "Votre panier contient déjà des produits MEET-UP / LIVRAISON. Videz-le pour ajouter un produit en envoi postal.",
               }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }
           }
@@ -888,9 +890,12 @@ Deno.serve(async (req) => {
         return types[0] || "";
       };
 
-      const allMeetup = cartItems.every((i: any) => itemEffectiveType(i) === "MEET-UP");
+      const allMeetup = cartItems.every((i: any) => {
+        const eff = itemEffectiveType(i);
+        return eff === "MEET-UP" || eff === "LIVRAISON";
+      });
       if (!allMeetup) {
-        return new Response(JSON.stringify({ success: false, error: "Cette validation est réservée aux produits MEET-UP" }), {
+        return new Response(JSON.stringify({ success: false, error: "Cette validation est réservée aux produits MEET-UP / LIVRAISON" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
