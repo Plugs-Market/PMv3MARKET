@@ -3581,6 +3581,45 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_broadcast_jobs: {
+        Row: {
+          bot_target: string
+          created_at: string
+          error: string | null
+          failed: number
+          finished_at: string | null
+          id: string
+          sent: number
+          status: string
+          total: number
+          updated_at: string
+        }
+        Insert: {
+          bot_target?: string
+          created_at?: string
+          error?: string | null
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          sent?: number
+          status?: string
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          bot_target?: string
+          created_at?: string
+          error?: string | null
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          sent?: number
+          status?: string
+          total?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_captcha: {
         Row: {
           chat_id: number
