@@ -71,7 +71,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [canReview, setCanReview] = useState(false);
 
-  const hasReviewed = reviews.some((r) => r.user_id === user?.id);
+  const hasReviewed = reviews.some((r) => r.is_mine);
 
   const fetchReviews = useCallback(async () => {
     try {
