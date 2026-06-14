@@ -123,8 +123,19 @@ const CartPage = () => {
       const variant = it.variant_label ? `${it.variant_label} × ${it.quantity}` : `× ${it.quantity}`;
       return `${header}\n${variant} - ${(it.price * it.quantity).toFixed(2)} €`;
     });
+    const meetupLikeTypes = Array.from(
+      new Set(
+        items
+          .map((it) => effectiveType(it))
+          .filter((t): t is string => isMeetupLikeType(t)),
+      ),
+    );
+    const orderLabel =
+      meetupLikeTypes.length === 1
+        ? `${meetupLikeTypes[0]} COMMANDE`
+        : `MEET-UP / LIVRAISON COMMANDE`;
     const message =
-      `🛍️ MEET-UP COMMANDE 🛍️\n\n` +
+      `🛍️ ${orderLabel} 🛍️\n\n` +
       `${itemBlocks.join("\n\n")}\n\n` +
       `Total : ${totalSum.toFixed(2)}€`;
 
