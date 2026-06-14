@@ -2532,6 +2532,55 @@ Deno.serve(async (req) => {
     }
 
 
+    // ===== Formulaires de commande MEET-UP / LIVRAISON =====
+    if (action === "list_meetup_order_forms") {
+      const { data, error } = await supabase
+        .from("meetup_order_forms")
+        .select("product_type, title, form_fields, is_active, updated_at");
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true, forms: data || [] }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "upsert_meetup_order_form") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const product_type = (body.product_type || "").toString().trim().toUpperCase();
+      if (!["MEET-UP", "LIVRAISON"].includes(product_type)) {
+        return new Response(JSON.stringify({ error: "Type invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const title = (body.title || "").toString();
+      const is_active = body.is_active === undefined ? true : Boolean(body.is_active);
+      const raw_fields = Array.isArray(body.form_fields) ? body.form_fields : [];
+      const ALLOWED_TYPES = ["text", "email", "tel", "number", "textarea"];
+      const form_fields = raw_fields
+        .filter((f: any) => f && typeof f === "object")
+        .map((f: any) => ({
+          id: String(f.id || crypto.randomUUID()),
+          label: String(f.label || "").slice(0, 200),
+          placeholder: String(f.placeholder || "").slice(0, 200),
+          type: ALLOWED_TYPES.includes(String(f.type)) ? String(f.type) : "text",
+          required: Boolean(f.required),
+        }))
+        .filter((f: any) => f.label.trim().length > 0);
+      const { error } = await supabase
+        .from("meetup_order_forms")
+        .upsert({ product_type, title, form_fields, is_active, updated_at: new Date().toISOString() }, { onConflict: "product_type" });
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "delete_meetup_order_form") {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) return new Response(JSON.stringify({ error: "Non autorisé" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const product_type = (body.product_type || "").toString().trim().toUpperCase();
+      if (!["MEET-UP", "LIVRAISON"].includes(product_type)) {
+        return new Response(JSON.stringify({ error: "Type invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { error } = await supabase.from("meetup_order_forms").delete().eq("product_type", product_type);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
 
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),

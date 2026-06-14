@@ -66,6 +66,12 @@ const CartPage = () => {
   type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [meetupTicketEnabled, setMeetupTicketEnabled] = useState(true);
+
+  // Custom order forms per meetup-like product type (MEET-UP / LIVRAISON)
+  type MeetupForm = { product_type: string; title: string; form_fields: FormField[]; is_active: boolean };
+  const [meetupForms, setMeetupForms] = useState<MeetupForm[]>([]);
+  const [meetupFormValues, setMeetupFormValues] = useState<Record<string, Record<string, string>>>({});
+
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
@@ -73,20 +79,32 @@ const CartPage = () => {
     })();
   }, []);
   useEffect(() => {
-    if (!isMeetupOnly) { setContactLinks([]); return; }
+    if (!isMeetupOnly) { setContactLinks([]); setMeetupForms([]); return; }
     const meetupCatIds = Array.from(new Set(
       items
         .filter((it) => isMeetupLikeType(effectiveType(it)))
         .flatMap((it) => it.category_ids || [])
     ));
-    if (meetupCatIds.length === 0) { setContactLinks([]); return; }
+    const typesInCart = Array.from(new Set(
+      items.map((it) => effectiveType(it)).filter((t): t is string => isMeetupLikeType(t))
+    ));
     (async () => {
-      const { data } = await supabase
-        .from("telegram_contact_links")
-        .select("id, label, telegram_url, category_ids, platform, sort_order")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true });
-      const matches = (data || []).filter((l: any) =>
+      const linksPromise = meetupCatIds.length > 0
+        ? supabase
+            .from("telegram_contact_links")
+            .select("id, label, telegram_url, category_ids, platform, sort_order")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true })
+        : Promise.resolve({ data: [] as any[] });
+      const formsPromise = typesInCart.length > 0
+        ? supabase
+            .from("meetup_order_forms")
+            .select("product_type, title, form_fields, is_active")
+            .in("product_type", typesInCart)
+            .eq("is_active", true)
+        : Promise.resolve({ data: [] as any[] });
+      const [{ data: linksData }, { data: formsData }] = await Promise.all([linksPromise, formsPromise]);
+      const matches = (linksData || []).filter((l: any) =>
         Array.isArray(l.category_ids) && l.category_ids.some((cid: string) => meetupCatIds.includes(cid))
       ).map((l: any) => ({
         id: l.id,
@@ -95,6 +113,15 @@ const CartPage = () => {
         platform: (l.platform as string) || "telegram",
       }));
       setContactLinks(matches);
+      const forms = (formsData || [])
+        .filter((f: any) => Array.isArray(f.form_fields) && f.form_fields.length > 0)
+        .map((f: any) => ({
+          product_type: f.product_type,
+          title: f.title || "",
+          form_fields: f.form_fields,
+          is_active: f.is_active !== false,
+        }));
+      setMeetupForms(forms);
     })();
   }, [isMeetupOnly, items]);
 
@@ -134,9 +161,23 @@ const CartPage = () => {
       meetupLikeTypes.length === 1
         ? `${meetupLikeTypes[0]} COMMANDE`
         : `MEET-UP / LIVRAISON COMMANDE`;
+    const formBlocks = meetupForms.map((mf) => {
+      const lines = mf.form_fields
+        .map((f) => {
+          const v = (meetupFormValues[mf.product_type]?.[f.id] || "").trim();
+          if (!v) return null;
+          return `${f.label} : ${v}`;
+        })
+        .filter(Boolean);
+      if (lines.length === 0) return null;
+      const header = mf.title?.trim() || `Formulaire ${mf.product_type}`;
+      return `📝 ${header}\n${lines.join("\n")}`;
+    }).filter(Boolean) as string[];
+
     const message =
       `🛍️ ${orderLabel} 🛍️\n\n` +
       `${itemBlocks.join("\n\n")}\n\n` +
+      (formBlocks.length > 0 ? `${formBlocks.join("\n\n")}\n\n` : ``) +
       `Total : ${totalSum.toFixed(2)}€`;
 
     const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
@@ -356,6 +397,13 @@ const CartPage = () => {
     .every(f => (formValues[f.id] || "").trim().length > 0);
 
   const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
+
+  // MEET-UP / LIVRAISON forms: every required field across active forms must be filled
+  const meetupFormsFilled = meetupForms.every((mf) =>
+    mf.form_fields
+      .filter((f) => f.required)
+      .every((f) => (meetupFormValues[mf.product_type]?.[f.id] || "").trim().length > 0)
+  );
 
   const handleValidateCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -746,6 +794,59 @@ const CartPage = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Dynamic MEET-UP / LIVRAISON forms */}
+              {meetupForms.map((mf) => (
+                <div key={mf.product_type} className="mt-2 p-4 rounded-xl bg-card border border-border space-y-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <FileText size={16} className="text-primary" />
+                    <span className="text-sm font-semibold text-foreground">
+                      {mf.title?.trim() || `Formulaire ${mf.product_type}`}
+                    </span>
+                    <span className="text-[10px] uppercase font-bold text-primary tracking-wide ml-auto">
+                      {mf.product_type}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {mf.form_fields.map((field) => (
+                      <div key={field.id}>
+                        <Label htmlFor={`mf-${mf.product_type}-${field.id}`} className="text-xs text-muted-foreground">
+                          {field.label}{field.required && " *"}
+                        </Label>
+                        {field.type === "textarea" ? (
+                          <Textarea
+                            id={`mf-${mf.product_type}-${field.id}`}
+                            placeholder={field.placeholder}
+                            value={meetupFormValues[mf.product_type]?.[field.id] || ""}
+                            onChange={(e) => setMeetupFormValues((v) => ({
+                              ...v,
+                              [mf.product_type]: { ...(v[mf.product_type] || {}), [field.id]: e.target.value },
+                            }))}
+                            className="mt-1"
+                            rows={3}
+                          />
+                        ) : (
+                          <Input
+                            id={`mf-${mf.product_type}-${field.id}`}
+                            type={field.type}
+                            placeholder={field.placeholder}
+                            value={meetupFormValues[mf.product_type]?.[field.id] || ""}
+                            onChange={(e) => setMeetupFormValues((v) => ({
+                              ...v,
+                              [mf.product_type]: { ...(v[mf.product_type] || {}), [field.id]: e.target.value },
+                            }))}
+                            className="mt-1"
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {!meetupFormsFilled && (
+                    <p className="text-xs text-destructive">Veuillez remplir les champs requis avant de contacter le vendeur.</p>
+                  )}
+                </div>
+              ))}
+
               {contactLinks.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {contactLinks.map((link) => (
@@ -753,7 +854,14 @@ const CartPage = () => {
                       key={link.id || link.label}
                       className="w-full gap-2"
                       size="lg"
-                      onClick={() => handleContactOrder(link)}
+                      disabled={!meetupFormsFilled}
+                      onClick={() => {
+                        if (!meetupFormsFilled) {
+                          toast.error("Veuillez remplir le formulaire avant de contacter le vendeur");
+                          return;
+                        }
+                        handleContactOrder(link);
+                      }}
                     >
                       <Send size={16} />
                       <span className="truncate">{link.label}</span>
@@ -766,7 +874,7 @@ const CartPage = () => {
                   className="w-full gap-2 mt-2"
                   size="lg"
                   variant="outline"
-                  disabled={checkingOut}
+                  disabled={checkingOut || !meetupFormsFilled}
                   onClick={handleMeetupCheckout}
                 >
                   {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}

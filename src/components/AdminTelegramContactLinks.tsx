@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Link2, Plus, Trash2, Save, Loader2 } from "lucide-react";
+import { ArrowLeft, Link2, Plus, Trash2, Save, Loader2, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import AdminMeetupOrderFormDialog from "@/components/AdminMeetupOrderFormDialog";
 
 type Platform = "telegram" | "potato" | "signal" | "session" | "whatsapp";
 
@@ -51,6 +52,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
   const [saving, setSaving] = useState(false);
   const [ticketEnabled, setTicketEnabled] = useState(true);
   const [savingTicket, setSavingTicket] = useState(false);
+  const [formDialog, setFormDialog] = useState<"MEET-UP" | "LIVRAISON" | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -174,6 +176,35 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
             onCheckedChange={toggleTicketEnabled}
           />
         </div>
+      )}
+
+      {!editing && (
+        <div className="mb-4 p-3 rounded-xl bg-card border border-border space-y-2">
+          <div>
+            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <FileText size={14} className="text-primary" /> Formulaires de commande
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Créez un formulaire personnalisé qui sera affiché au client avant les boutons de contact. Le client devra le remplir avant de pouvoir vous contacter, et les réponses seront ajoutées au message copié.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setFormDialog("MEET-UP")}>
+              <FileText size={12} /> Formulaire MEET-UP
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setFormDialog("LIVRAISON")}>
+              <FileText size={12} /> Formulaire LIVRAISON
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {formDialog && (
+        <AdminMeetupOrderFormDialog
+          open={!!formDialog}
+          productType={formDialog}
+          onClose={() => setFormDialog(null)}
+        />
       )}
 
 
