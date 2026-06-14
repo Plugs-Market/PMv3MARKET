@@ -40,7 +40,11 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-[1200] h-24 px-4 pt-4 pointer-events-auto">
-      <div className="max-w-xs mx-auto rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-6 bottom-0 bg-gradient-to-b from-transparent via-background/80 to-background"
+      />
+      <div className="relative max-w-xs mx-auto rounded-full bg-card/85 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
