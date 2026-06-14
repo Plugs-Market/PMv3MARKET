@@ -2490,6 +2490,30 @@ export type Database = {
         }
         Relationships: []
       }
+      meetup_order_forms: {
+        Row: {
+          form_fields: Json
+          is_active: boolean
+          product_type: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          form_fields?: Json
+          is_active?: boolean
+          product_type: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          form_fields?: Json
+          is_active?: boolean
+          product_type?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string
