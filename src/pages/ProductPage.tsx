@@ -154,7 +154,8 @@ const ProductPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-4 py-3 flex items-center justify-between">
+      <div aria-hidden className="fixed inset-x-0 top-0 z-[1099] h-[env(safe-area-inset-top)] bg-background/85 backdrop-blur-xl pointer-events-none" />
+      <div className="sticky top-0 z-[1100] bg-background/85 backdrop-blur-xl border-b border-border px-4 py-3 flex items-center justify-between" style={{ marginTop: 'calc(-1 * env(safe-area-inset-top))', paddingTop: 'calc(0.75rem + env(safe-area-inset-top))' }}>
         <div className="flex items-center gap-3 min-w-0">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
             <ArrowLeft size={20} />
