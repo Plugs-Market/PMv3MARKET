@@ -243,7 +243,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     setMessage(t.message);
     // Backward-compat: anciens modèles sans `row` -> chaque bouton sur sa propre ligne
     setButtons((t.buttons || []).map((b, i) => ({ ...b, row: typeof b.row === "number" ? b.row : i })));
-    setShowTemplates(false);
+    setActiveTab("compose");
     toast.success(`Modèle "${t.name}" chargé`);
   };
 
