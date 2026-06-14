@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
       }
       const userMap = new Map(users.map((u) => [u.id, u]));
       const leaderboard = top.map(([id, count]) => ({
-        user_id: id,
+        is_me: id === session.user_id,
         username: userMap.get(id)?.username ?? "Anonyme",
         avatar_url: userMap.get(id)?.avatar_url ?? null,
         count,
