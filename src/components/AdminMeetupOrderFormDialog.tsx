@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, FileText, Loader2, Save } from "lucide-react";
+import { Plus, Trash2, FileText, Loader2, Save, ArrowUp, ArrowDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -68,6 +68,15 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
     setFields((f) => f.map((ff) => (ff.id === id ? { ...ff, ...patch } : ff)));
 
   const removeField = (id: string) => setFields((f) => f.filter((ff) => ff.id !== id));
+
+  const moveField = (index: number, dir: -1 | 1) =>
+    setFields((f) => {
+      const next = [...f];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return f;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
 
   const save = async () => {
     setSaving(true);
@@ -148,9 +157,31 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {fields.map((f) => (
+                  {fields.map((f, idx) => (
                     <div key={f.id} className="p-3 rounded-lg bg-secondary/50 border border-border space-y-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <div className="flex flex-col gap-0.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-6"
+                            disabled={idx === 0}
+                            onClick={() => moveField(idx, -1)}
+                          >
+                            <ArrowUp size={12} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-6"
+                            disabled={idx === fields.length - 1}
+                            onClick={() => moveField(idx, 1)}
+                          >
+                            <ArrowDown size={12} />
+                          </Button>
+                        </div>
                         <Input
                           value={f.label}
                           onChange={(e) => updateField(f.id, { label: e.target.value })}
@@ -170,7 +201,7 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
                       <div className="flex items-center gap-2">
                         <Select value={f.type} onValueChange={(v) => updateField(f.id, { type: v as FormField["type"] })}>
                           <SelectTrigger className="h-8 text-xs flex-1"><SelectValue /></SelectTrigger>
-                          <SelectContent>
+                          <SelectContent position="popper" className="z-[80]">
                             {FIELD_TYPES.map((t) => (
                               <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                             ))}
