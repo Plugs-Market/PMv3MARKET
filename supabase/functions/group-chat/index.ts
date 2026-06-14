@@ -1049,21 +1049,88 @@ Deno.serve(async (req) => {
         }
         return undefined;
       };
+      const isPrivateIp = (ip: string): boolean => {
+        if (!ip) return true;
+        // IPv6
+        if (ip.includes(":")) {
+          const lo = ip.toLowerCase();
+          if (lo === "::1" || lo === "::" ) return true;
+          if (lo.startsWith("fc") || lo.startsWith("fd")) return true; // ULA
+          if (lo.startsWith("fe80")) return true; // link-local
+          if (lo.startsWith("::ffff:")) return isPrivateIp(lo.slice(7));
+          return false;
+        }
+        const p = ip.split(".").map((n) => parseInt(n, 10));
+        if (p.length !== 4 || p.some((n) => isNaN(n) || n < 0 || n > 255)) return true;
+        const [a, b] = p;
+        if (a === 10) return true;
+        if (a === 127) return true;
+        if (a === 0) return true;
+        if (a === 169 && b === 254) return true; // link-local + cloud metadata 169.254.169.254
+        if (a === 172 && b >= 16 && b <= 31) return true;
+        if (a === 192 && b === 168) return true;
+        if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+        if (a >= 224) return true; // multicast / reserved
+        return false;
+      };
+      const isSafeUrl = async (u: string): Promise<boolean> => {
+        let parsed: URL;
+        try { parsed = new URL(u); } catch { return false; }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+        const host = parsed.hostname.replace(/^\[|\]$/g, "");
+        const blockedHosts = new Set(["localhost", "ip6-localhost", "ip6-loopback", "metadata.google.internal", "metadata"]);
+        if (blockedHosts.has(host.toLowerCase())) return false;
+        // If literal IP
+        if (/^[0-9.]+$/.test(host) || host.includes(":")) {
+          return !isPrivateIp(host);
+        }
+        try {
+          const [a, aaaa] = await Promise.all([
+            Deno.resolveDns(host, "A").catch(() => [] as string[]),
+            Deno.resolveDns(host, "AAAA").catch(() => [] as string[]),
+          ]);
+          const ips = [...a, ...aaaa];
+          if (ips.length === 0) return false;
+          return ips.every((ip) => !isPrivateIp(ip));
+        } catch {
+          return false;
+        }
+      };
+
       await Promise.all(TO_FETCH.map(async (it) => {
         try {
+          if (!(await isSafeUrl(it.url))) return;
           const ctrl = new AbortController();
           const t = setTimeout(() => ctrl.abort(), 4000);
           const res = await fetch(it.url, {
-            redirect: "follow",
+            redirect: "manual",
             signal: ctrl.signal,
             headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
           });
           clearTimeout(t);
-          if (!res.ok) return;
-          const ct = res.headers.get("content-type") || "";
+          // Manually follow up to 3 safe redirects
+          let response = res;
+          let hops = 0;
+          while (response.status >= 300 && response.status < 400 && hops < 3) {
+            const loc = response.headers.get("location");
+            if (!loc) break;
+            const next = new URL(loc, it.url).toString();
+            if (!(await isSafeUrl(next))) { try { await response.body?.cancel(); } catch {} return; }
+            const ctrl2 = new AbortController();
+            const t2 = setTimeout(() => ctrl2.abort(), 4000);
+            try { await response.body?.cancel(); } catch {}
+            response = await fetch(next, {
+              redirect: "manual",
+              signal: ctrl2.signal,
+              headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
+            });
+            clearTimeout(t2);
+            hops++;
+          }
+          if (!response.ok) return;
+          const ct = response.headers.get("content-type") || "";
           if (!ct.includes("text/html")) return;
-          const buf = await res.arrayBuffer();
-          // Lire ~200 Ko max pour limiter la mémoire
+          const buf = await response.arrayBuffer();
           const html = new TextDecoder("utf-8", { fatal: false }).decode(buf.slice(0, 200_000));
           const title = pickMeta(html, ["og:title", "twitter:title"]) || (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim());
           const description = pickMeta(html, ["og:description", "twitter:description", "description"]);
