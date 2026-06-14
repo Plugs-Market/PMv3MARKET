@@ -44,9 +44,13 @@ export const changelogs: ChangelogEntry[] = [
       "Possibilité de supprimer une entrée de l'historique.",
     ],
     files: {
+      created: [
+        "supabase/migrations/20260614105242_09c10598-7ddd-40ff-b24d-571b5bbf4a21.sql",
+      ],
       modified: [
         "supabase/functions/admin-telegram/index.ts",
         "src/components/AdminTelegramAnnounce.tsx",
+        "src/integrations/supabase/types.ts",
       ],
     },
   },
@@ -67,12 +71,13 @@ export const changelogs: ChangelogEntry[] = [
       "Si vous rouvrez la page pendant un envoi, le suivi reprend automatiquement.",
     ],
     files: {
+      created: [
+        "supabase/migrations/20260614104650_db0c03a9-aeae-470c-87ae-8c63585533be.sql",
+      ],
       modified: [
         "supabase/functions/admin-telegram/index.ts",
         "src/components/AdminTelegramAnnounce.tsx",
-      ],
-      created: [
-        "Nouvelle table de suivi des envois en arrière-plan",
+        "src/integrations/supabase/types.ts",
       ],
     },
   },
