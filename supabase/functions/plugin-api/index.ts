@@ -276,7 +276,11 @@ Deno.serve(async (req) => {
       const { webhook_id, url, event_name, secret, is_active } = body;
       if (!webhook_id) return json({ success: false, error: "ID requis" }, 400);
       const updates: Record<string, unknown> = {};
-      if (url !== undefined) updates.url = url;
+      if (url !== undefined) {
+        const urlCheck = await isSafeWebhookUrl(String(url));
+        if (!urlCheck.ok) return json({ success: false, error: `URL refusée: ${urlCheck.reason}` }, 400);
+        updates.url = url;
+      }
       if (event_name !== undefined) updates.event_name = event_name;
       if (secret !== undefined) updates.secret = secret;
       if (is_active !== undefined) updates.is_active = is_active;
