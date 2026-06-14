@@ -31,6 +31,38 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.99.3",
+    date: "2026-06-14",
+    title: "Renforcement de la sécurité & protection des données",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔐 DONNÉES SENSIBLES ━━━━━━━━━━",
+      "Les adresses IP des utilisateurs sont désormais chiffrées dans l'historique de vérification Discord, comme partout ailleurs dans l'application.",
+      "Les identifiants internes ne sont plus visibles dans le classement des parrainages — seuls les pseudos publics apparaissent.",
+      "━━━━━━━━━━ 🛡️ PROTECTION CONTRE LES REQUÊTES MALVEILLANTES ━━━━━━━━━━",
+      "Les liens partagés dans le chat sont désormais filtrés : impossible d'obtenir des informations cachées depuis des adresses internes ou privées.",
+      "Les webhooks réservés aux administrateurs sont protégés : seuls les URLs publiques et sûres sont acceptées, avec blocage automatique des adresses locales ou internes.",
+      "━━━━━━━━━━ 🔧 OUTILS ADMIN SÉCURISÉS ━━━━━━━━━━",
+      "L'outil de géolocalisation d'adresses IP (réservé aux administrateurs) nécessite désormais une connexion stricte : seuls les requêtes POST authentifiées sont acceptées.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260614111348_e8184ff5-b0c4-4c10-8247-a9b03b11a77f.sql",
+      ],
+      modified: [
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/discord-verify/index.ts",
+        "src/pages/ReferralsPage.tsx",
+        "supabase/functions/group-chat/index.ts",
+        "supabase/functions/user-referral/index.ts",
+        "src/components/IpLookupDialog.tsx",
+        "supabase/functions/ip-lookup/index.ts",
+        "supabase/functions/plugin-api/index.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.99.2",
     date: "2026-06-14",
     title: "Annonces Telegram — Onglets Composer / Brouillons / Historique",
