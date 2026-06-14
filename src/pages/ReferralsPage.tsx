@@ -62,7 +62,7 @@ function getTier(count: number) {
 }
 
 type LeaderboardEntry = {
-  user_id: string;
+  is_me?: boolean;
   username: string;
   avatar_url: string | null;
   count: number;
