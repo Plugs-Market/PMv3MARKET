@@ -62,7 +62,7 @@ function getTier(count: number) {
 }
 
 type LeaderboardEntry = {
-  user_id: string;
+  is_me?: boolean;
   username: string;
   avatar_url: string | null;
   count: number;
@@ -337,7 +337,7 @@ const ReferralsPage = () => {
                   const initials = entry.username.slice(0, 2).toUpperCase();
                   return (
                     <div
-                      key={entry.user_id}
+                      key={`${i}-${entry.username}`}
                       className="flex items-center gap-3 rounded-xl bg-background/40 border border-primary/10 px-3 py-2.5"
                     >
                       <span className={`w-6 text-center font-bold text-sm ${rankClass}`}>
