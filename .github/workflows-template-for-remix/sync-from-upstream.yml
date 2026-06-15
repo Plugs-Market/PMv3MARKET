@@ -202,21 +202,23 @@ jobs:
             echo "- Garde les fichiers protégés du remix : branding, produits, assets, client backend, .env."
             echo "- Crée cette Pull Request seulement si Git voit de vrais changements."
             echo ""
-            echo "### ⚠️ Actions manuelles requises après merge"
+            echo "### ✅ Migrations SQL incluses dans cette update"
             echo ""
-            echo "**1. Migrations SQL à appliquer** (Lovable Cloud ne les rejoue PAS toujours automatiquement)"
-            echo "Si la liste ci-dessous n'est pas vide, ouvre le projet remix dans Lovable et demande à l'IA :"
-            echo "> \"Applique toutes les migrations SQL en attente dans supabase/migrations/\""
+            echo "Les fichiers SQL sont copiés dans la PR. Après le merge sur main, ce workflow relance automatiquement le job \`apply-migrations\` si le secret \`SUPABASE_DB_URL\` existe dans le repo remix."
             echo ""
             echo "Nouvelles migrations détectées :"
             echo '```'
             echo "$NEW_MIGRATIONS"
             echo '```'
             echo ""
-            echo "**2. Edge Functions modifiées** (redéploiement automatique via Lovable Cloud, vérifie les logs si problème)"
+            echo "### ⚠️ Vérifications après merge"
+            echo ""
+            echo "**1. Edge Functions modifiées** (redéploiement automatique via Lovable Cloud, vérifie les logs si problème)"
             echo '```'
             echo "$CHANGED_FUNCTIONS"
             echo '```'
+            echo ""
+            echo "**2. Secret backend GitHub** : si le job \`apply-migrations\` indique que \`SUPABASE_DB_URL\` est absent, ajoute ce secret une seule fois dans le repo remix puis relance le workflow."
             echo ""
             echo "**3. Secrets / connecteurs** : vérifie que les nouveaux secrets éventuels (TELEGRAM_BOT_TOKEN, BTCPay, etc.) sont bien définis côté remix."
             echo ""
@@ -229,4 +231,61 @@ jobs:
             --body-file /tmp/pr-body.md \
             --base "$UPSTREAM_BRANCH" \
             --head "${{ steps.source_ref.outputs.branch }}"
+
+  apply-migrations:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout remix
+        uses: actions/checkout@v4
+
+      - name: Installer psql
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Appliquer les migrations SQL du dépôt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "❌ Secret SUPABASE_DB_URL absent dans le repo REMIX."
+            echo "➡️ Ajoute-le une seule fois dans GitHub Actions secrets pour que les migrations SQL soient appliquées automatiquement après chaque update."
+            exit 1
+          fi
+
+          if [ ! -d "supabase/migrations" ]; then
+            echo "ℹ️ Aucune migration SQL dans ce dépôt."
+            exit 0
+          fi
+
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create schema if not exists supabase_migrations;
+          create table if not exists supabase_migrations.schema_migrations (
+            version text primary key,
+            statements text[],
+            name text
+          );
+SQL
+
+          for file in $(ls supabase/migrations/*.sql 2>/dev/null | sort); do
+            base=$(basename "$file" .sql)
+            version=$(printf "%s" "$base" | sed -E 's/^([0-9]+).*/\1/')
+            name=$(printf "%s" "$base" | sed -E 's/^[0-9]+_?//')
+
+            if psql "$SUPABASE_DB_URL" -tAc "select 1 from supabase_migrations.schema_migrations where version = '$version'" | grep -q 1; then
+              echo "⏭️ Migration déjà appliquée : $base"
+              continue
+            fi
+
+            echo "▶️ Application migration : $base"
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f "$file"
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+              -c "insert into supabase_migrations.schema_migrations(version, statements, name) values ('$version', array[]::text[], '$name') on conflict (version) do nothing;"
+          done
+
+          echo "✅ Toutes les migrations SQL du dépôt sont appliquées."
 
