@@ -11,13 +11,14 @@ name: 🔄 Update remix depuis Plugs Market v2
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo remix
 # (Settings → Secrets and variables → Actions → Repository secrets) :
 #   - UPSTREAM_TOKEN          (classic PAT scope `repo`, accès source + remix)
-#   - SUPABASE_DB_URL         (URL postgres du projet Lovable Cloud du remix —
-#                              pour appliquer les migrations SQL automatiquement)
+#
+# ℹ️ Les migrations SQL doivent être appliquées manuellement côté Lovable Cloud
+#    après chaque merge (Database → Migrations). Lovable Cloud ne fournit pas
+#    de SUPABASE_DB_URL pour les projets remix.
 #
 # ℹ️ Les edge functions sont redéployées automatiquement par Lovable Cloud
 #    via sa sync GitHub native dès que les fichiers `supabase/functions/**`
-#    changent sur `main`. Aucun token Supabase (ACCESS_TOKEN / PROJECT_REF)
-#    n'est nécessaire dans ce workflow.
+#    changent sur `main`. Aucun token Supabase n'est nécessaire.
 
 on:
   workflow_dispatch:
