@@ -31,6 +31,38 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.99.4",
+    date: "2026-06-15",
+    title: "Fiabilisation du workflow de synchronisation Remix",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔄 SYNC REMIX — WORKFLOW GITHUB ━━━━━━━━━━",
+      "Le workflow `sync-from-upstream` copie désormais l'intégralité du code (frontend, edge functions, migrations SQL, configuration) à chaque mise à jour — plus aucun oubli côté Telegram ou autres fonctionnalités.",
+      "Les migrations SQL et les edge functions sont systématiquement incluses dans la PR de synchronisation.",
+      "━━━━━━━━━━ 🧹 SIMPLIFICATION DES SECRETS ━━━━━━━━━━",
+      "Suppression du job `deploy-functions` : les edge functions sont redéployées automatiquement par Lovable Cloud via sa sync GitHub native dès qu'un fichier change sur `main`.",
+      "Suppression du job `apply-migrations` : `SUPABASE_DB_URL` n'est pas exposé sur Lovable Cloud pour des raisons de sécurité.",
+      "Plus qu'un seul secret requis pour la sync : `UPSTREAM_TOKEN` (token GitHub avec accès au repo source).",
+      "━━━━━━━━━━ 📋 PROCESSUS POUR LES REMIX ━━━━━━━━━━",
+      "1. Le workflow crée une PR avec tout le code mis à jour.",
+      "2. Après merge sur `main`, appliquer les migrations SQL manuellement via Lovable Cloud (Database → Migrations).",
+      "3. Les edge functions se redéploient automatiquement.",
+      "━━━━━━━━━━ 📝 DOCUMENTATION ━━━━━━━━━━",
+      "Mise à jour de `REMIX_SYNC.md` et du composant `AdminSyncTemplate` pour refléter le nouveau processus simplifié.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/components/AdminTelegramAnnounce.tsx",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+
+
+  {
     version: "2.99.3",
     date: "2026-06-14",
     title: "Renforcement de la sécurité & protection des données",
