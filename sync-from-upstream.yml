@@ -27,13 +27,6 @@ on:
         description: "Version source à copier : main ou tag ex v2.94.2"
         required: true
         default: "main"
-  push:
-    branches:
-      - main
-    paths:
-      - "supabase/migrations/**"
-      - "supabase/functions/**"
-      - "supabase/config.toml"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
@@ -42,7 +35,6 @@ env:
 
 jobs:
   update-remix:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
