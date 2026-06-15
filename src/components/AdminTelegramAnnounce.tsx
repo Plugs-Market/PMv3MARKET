@@ -507,7 +507,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
                   <p className="opacity-90">
                     La table <code className="font-mono">telegram_broadcast_jobs</code> n'existe pas encore sur ce projet.
                     L'envoi d'annonces fonctionne, mais l'historique et le suivi de progression sont désactivés.
-                    Mets à jour le workflow Sync Remix dans ce dépôt puis relance l'update GitHub : les migrations SQL seront appliquées automatiquement après le merge si le secret GitHub <code className="font-mono">SUPABASE_DB_URL</code> est configuré.
+                    Mets à jour le workflow Sync Remix dans ce dépôt puis relance l'update GitHub : les fichiers SQL sont maintenant inclus dans les PR de mise à jour, avec vérification automatique après merge.
                   </p>
                 </div>
               )}
