@@ -151,46 +151,46 @@ jobs:
           # section [functions.xxx] de la source (verify_jwt, import_map, etc.)
           if [ -f /tmp/plugsmarket-source/supabase/config.toml ]; then
             python3 - <<'PY'
-import re, pathlib
-src = pathlib.Path('/tmp/plugsmarket-source/supabase/config.toml').read_text()
-dst_path = pathlib.Path('supabase/config.toml')
-dst = dst_path.read_text() if dst_path.exists() else ''
-
-def sections(text):
-    out = {}
-    current = None
-    buf = []
-    for line in text.splitlines():
-        m = re.match(r'^\s*\[([^\]]+)\]\s*$', line)
-        if m:
-            if current is not None:
-                out[current] = '\n'.join(buf).rstrip()
-            current = m.group(1)
-            buf = [line]
-        else:
-            if current is None:
-                out.setdefault('__header__', []).append(line) if False else None
-            else:
-                buf.append(line)
-    if current is not None:
-        out[current] = '\n'.join(buf).rstrip()
-    return out
-
-src_secs = sections(src)
-dst_secs = sections(dst)
-
-added = []
-for name, body in src_secs.items():
-    if name.startswith('functions.') and name not in dst_secs:
-        dst = dst.rstrip() + '\n\n' + body + '\n'
-        added.append(name)
-
-if added:
-    dst_path.write_text(dst)
-    print('⚙️ Nouvelles sections config.toml ajoutées :', ', '.join(added))
-else:
-    print('ℹ️ Aucune nouvelle section [functions.*] à fusionner.')
-PY
+          import re, pathlib
+          src = pathlib.Path('/tmp/plugsmarket-source/supabase/config.toml').read_text()
+          dst_path = pathlib.Path('supabase/config.toml')
+          dst = dst_path.read_text() if dst_path.exists() else ''
+          
+          def sections(text):
+              out = {}
+              current = None
+              buf = []
+              for line in text.splitlines():
+                  m = re.match(r'^\s*\[([^\]]+)\]\s*$', line)
+                  if m:
+                      if current is not None:
+                          out[current] = '\n'.join(buf).rstrip()
+                      current = m.group(1)
+                      buf = [line]
+                  else:
+                      if current is None:
+                          out.setdefault('__header__', []).append(line) if False else None
+                      else:
+                          buf.append(line)
+              if current is not None:
+                  out[current] = '\n'.join(buf).rstrip()
+              return out
+          
+          src_secs = sections(src)
+          dst_secs = sections(dst)
+          
+          added = []
+          for name, body in src_secs.items():
+              if name.startswith('functions.') and name not in dst_secs:
+                  dst = dst.rstrip() + '\n\n' + body + '\n'
+                  added.append(name)
+          
+          if added:
+              dst_path.write_text(dst)
+              print('⚙️ Nouvelles sections config.toml ajoutées :', ', '.join(added))
+          else:
+              print('ℹ️ Aucune nouvelle section [functions.*] à fusionner.')
+          PY
           fi
 
           git add -A
