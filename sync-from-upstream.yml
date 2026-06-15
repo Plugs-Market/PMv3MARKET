@@ -18,7 +18,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2-622db33e.git"
+  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2.git"
   UPSTREAM_BRANCH: "main"
 
 jobs:
@@ -146,6 +146,21 @@ jobs:
             echo "✅ Différences trouvées : une Pull Request va être créée."
           fi
 
+      - name: Détecter nouvelles migrations SQL et edge functions
+        id: detect
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          NEW_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'supabase/migrations/*.sql' || true)
+          CHANGED_FUNCTIONS=$(git diff --cached --name-only -- 'supabase/functions/**' | awk -F/ '{print $3}' | sort -u | grep -v '^$' || true)
+          {
+            echo "new_migrations<<EOF"
+            echo "${NEW_MIGRATIONS:-(aucune)}"
+            echo "EOF"
+            echo "changed_functions<<EOF"
+            echo "${CHANGED_FUNCTIONS:-(aucune)}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Commit update
         if: steps.diff.outputs.has_changes == 'true'
         run: |
@@ -163,21 +178,39 @@ jobs:
         if: steps.diff.outputs.has_changes == 'true'
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+          NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
+          CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
         run: |
-          cat > /tmp/pr-body.md <<'EOF'
-          Mise à jour automatique du remix depuis Plugs Market v2.
-
-          Version source copiée : `${{ steps.source_ref.outputs.ref }}`
-
-          ### Ce que fait ce workflow
-          - Copie le code source dans le remix.
-          - Garde les fichiers protégés du remix : branding, produits, assets, client backend, .env.
-          - Crée cette Pull Request seulement si Git voit de vrais changements.
-
-          ### Après merge
-          - Attends la synchronisation Lovable/GitHub.
-          - Vérifie le preview du remix.
-          EOF
+          {
+            echo "Mise à jour automatique du remix depuis Plugs Market v2."
+            echo ""
+            echo "Version source copiée : \`${{ steps.source_ref.outputs.ref }}\`"
+            echo ""
+            echo "### Ce que fait ce workflow"
+            echo "- Copie le code source dans le remix."
+            echo "- Garde les fichiers protégés du remix : branding, produits, assets, client backend, .env."
+            echo "- Crée cette Pull Request seulement si Git voit de vrais changements."
+            echo ""
+            echo "### ⚠️ Actions manuelles requises après merge"
+            echo ""
+            echo "**1. Migrations SQL à appliquer** (Lovable Cloud ne les rejoue PAS toujours automatiquement)"
+            echo "Si la liste ci-dessous n'est pas vide, ouvre le projet remix dans Lovable et demande à l'IA :"
+            echo "> \"Applique toutes les migrations SQL en attente dans supabase/migrations/\""
+            echo ""
+            echo "Nouvelles migrations détectées :"
+            echo '```'
+            echo "$NEW_MIGRATIONS"
+            echo '```'
+            echo ""
+            echo "**2. Edge Functions modifiées** (redéploiement automatique via Lovable Cloud, vérifie les logs si problème)"
+            echo '```'
+            echo "$CHANGED_FUNCTIONS"
+            echo '```'
+            echo ""
+            echo "**3. Secrets / connecteurs** : vérifie que les nouveaux secrets éventuels (TELEGRAM_BOT_TOKEN, BTCPay, etc.) sont bien définis côté remix."
+            echo ""
+            echo "**4. Vérifie le preview** du remix avant de valider en production."
+          } > /tmp/pr-body.md
 
           gh pr create \
             --repo "$GITHUB_REPOSITORY" \
@@ -185,3 +218,4 @@ jobs:
             --body-file /tmp/pr-body.md \
             --base "$UPSTREAM_BRANCH" \
             --head "${{ steps.source_ref.outputs.branch }}"
+
