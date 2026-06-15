@@ -36,7 +36,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
 
       <div className="glass-card rounded-xl p-4 mb-4 space-y-3">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Mode débutant : le workflow copie la dernière version source vers le remix et crée une Pull Request dès qu'une vraie différence existe.
+          Mode débutant : le workflow copie la dernière version source vers le remix, met aussi à jour le workflow GitHub du remix, crée une Pull Request et inclut les migrations SQL dans l'update.
         </p>
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
           <li>Copie le code ci-dessous</li>

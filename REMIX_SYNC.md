@@ -59,7 +59,7 @@ git add -A && git cherry-pick --continue
 Push GitHub → Lovable Cloud du remix sync automatiquement.
 - ✅ Frontend `src/**`
 - ✅ Edge functions `supabase/functions/**` (redéploiement auto)
-- ⚠️ Migrations SQL `supabase/migrations/**` : les fichiers sont copiés mais **Lovable Cloud ne les rejoue PAS toujours automatiquement** sur le remix. Après merge, ouvre le remix dans Lovable et demande à l'IA : « Applique toutes les migrations SQL en attente dans `supabase/migrations/` ». Sans ça, les nouvelles tables (ex. `telegram_broadcast_jobs`) n'existent pas et les features liées sont dégradées (l'app reste fonctionnelle mais affiche un avertissement « Migrations SQL non appliquées »).
+- ✅ Migrations SQL `supabase/migrations/**` : les fichiers sont copiés dans la PR, puis le workflow GitHub lance automatiquement `apply-migrations` après merge sur `main` si le secret GitHub `SUPABASE_DB_URL` existe dans le repo remix. À configurer une seule fois par repo remix.
 - ✅ `supabase/config.toml` (déclarations de fonctions, `verify_jwt`)
 
 ### Ce que GitHub NE sync PAS (à faire manuellement après push)
