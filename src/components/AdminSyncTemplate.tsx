@@ -36,14 +36,14 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
 
       <div className="glass-card rounded-xl p-4 mb-4 space-y-3">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Le workflow copie la dernière version source dans le remix, met à jour le workflow GitHub du remix lui-même, crée une Pull Request. Après merge sur <b>main</b>, il <b>applique automatiquement les migrations SQL</b> ET <b>redéploie automatiquement toutes les edge functions</b>. Les nouvelles sections <code>[functions.xxx]</code> de <code>supabase/config.toml</code> sont fusionnées sans toucher au <code>project_id</code>.
+          Le workflow copie la dernière version source dans le remix, met à jour le workflow GitHub du remix lui-même, crée une Pull Request. Après merge sur <b>main</b>, il <b>applique automatiquement les migrations SQL</b>. Les <b>edge functions</b> sont redéployées automatiquement par <b>Lovable Cloud</b> via sa sync GitHub native. Les nouvelles sections <code>[functions.xxx]</code> de <code>supabase/config.toml</code> sont fusionnées sans toucher au <code>project_id</code>.
         </p>
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
           <li>Copie le code ci-dessous</li>
           <li>Dans le repo GitHub du remix : <b>.github/workflows/sync-from-upstream.yml</b></li>
           <li>Remplace tout l'ancien contenu par ce nouveau code</li>
           <li>Commit sur <b>main</b></li>
-          <li>Ajoute UNE SEULE FOIS les 4 secrets GitHub Actions du repo remix : <b>UPSTREAM_TOKEN</b>, <b>SUPABASE_DB_URL</b>, <b>SUPABASE_ACCESS_TOKEN</b>, <b>SUPABASE_PROJECT_REF</b></li>
+          <li>Ajoute UNE SEULE FOIS 2 secrets GitHub Actions du repo remix : <b>UPSTREAM_TOKEN</b> et <b>SUPABASE_DB_URL</b></li>
           <li>Actions → Update remix depuis Plugs Market v2 → Run workflow (laisse <b>main</b> ou mets un tag <b>v2.94.2</b>)</li>
           <li>Après merge de la PR : la PR liste les nouveaux secrets/buckets à créer manuellement (Cloud → Secrets / Storage)</li>
         </ol>
