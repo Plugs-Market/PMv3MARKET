@@ -295,20 +295,21 @@ PY
             echo ""
             echo "Quand cette PR sera mergée, le workflow se relance sur \`push\` et exécute :"
             echo "- ✅ **Migrations SQL** appliquées via \`psql\` (job \`apply-migrations\`)"
-            echo "- ✅ **Edge functions** redéployées via Supabase CLI (job \`deploy-functions\`)"
             echo "- ✅ **config.toml** fusionné : les nouvelles sections \`[functions.xxx]\` du source sont ajoutées"
+            echo "- ✅ **Edge functions** redéployées automatiquement par **Lovable Cloud** via sa sync GitHub native (dès que \`supabase/functions/**\` change sur \`main\`)"
             echo ""
-            echo "Pré-requis (secrets GitHub à ajouter UNE SEULE FOIS dans ce repo remix) :"
-            echo "- \`SUPABASE_DB_URL\` (pour les migrations)"
-            echo "- \`SUPABASE_ACCESS_TOKEN\` (pour déployer les functions)"
-            echo "- \`SUPABASE_PROJECT_REF\` (ref du projet Lovable Cloud du remix)"
+            echo "Pré-requis (secret GitHub à ajouter UNE SEULE FOIS dans ce repo remix) :"
+            echo "- \`SUPABASE_DB_URL\` — pour les migrations SQL"
+            echo ""
+            echo "ℹ️ Aucun \`SUPABASE_ACCESS_TOKEN\` ni \`SUPABASE_PROJECT_REF\` n'est nécessaire :"
+            echo "le redéploiement des edge functions est géré côté Lovable Cloud."
             echo ""
             echo "### 📜 Nouvelles migrations SQL détectées"
             echo '```'
             echo "$NEW_MIGRATIONS"
             echo '```'
             echo ""
-            echo "### ⚡ Edge Functions modifiées (redéploiement auto)"
+            echo "### ⚡ Edge Functions modifiées (redéploiement auto par Lovable Cloud)"
             echo '```'
             echo "$CHANGED_FUNCTIONS"
             echo '```'
@@ -328,9 +329,9 @@ PY
             echo '```'
             echo ""
             echo "### 🔎 Après merge, vérifie"
-            echo "1. Onglet **Actions** du repo remix : jobs \`apply-migrations\` et \`deploy-functions\` au vert."
-            echo "2. **Preview** du remix : feature visible et fonctionnelle."
-            echo "3. **Logs edge functions** côté Lovable Cloud si une feature backend ne répond pas."
+            echo "1. Onglet **Actions** du repo remix : job \`apply-migrations\` au vert."
+            echo "2. Côté **Lovable Cloud** du remix : edge functions redéployées (logs functions)."
+            echo "3. **Preview** du remix : feature visible et fonctionnelle."
           } > /tmp/pr-body.md
 
           gh pr create \
