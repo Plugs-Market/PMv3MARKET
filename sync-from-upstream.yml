@@ -342,64 +342,8 @@ PY
             --base "$UPSTREAM_BRANCH" \
             --head "${{ steps.source_ref.outputs.branch }}"
 
-  apply-migrations:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout remix
-        uses: actions/checkout@v4
-
-      - name: Installer psql
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
-
-      - name: Appliquer les migrations SQL du dépôt
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "❌ Secret SUPABASE_DB_URL absent dans le repo REMIX."
-            echo "➡️ Ajoute-le une seule fois dans GitHub Actions secrets pour que les migrations SQL soient appliquées automatiquement après chaque update."
-            exit 1
-          fi
-
-          if [ ! -d "supabase/migrations" ]; then
-            echo "ℹ️ Aucune migration SQL dans ce dépôt."
-            exit 0
-          fi
-
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          create schema if not exists supabase_migrations;
-          create table if not exists supabase_migrations.schema_migrations (
-            version text primary key,
-            statements text[],
-            name text
-          );
-SQL
-
-          for file in $(ls supabase/migrations/*.sql 2>/dev/null | sort); do
-            base=$(basename "$file" .sql)
-            version=$(printf "%s" "$base" | sed -E 's/^([0-9]+).*/\1/')
-            name=$(printf "%s" "$base" | sed -E 's/^[0-9]+_?//')
-
-            if psql "$SUPABASE_DB_URL" -tAc "select 1 from supabase_migrations.schema_migrations where version = '$version'" | grep -q 1; then
-              echo "⏭️ Migration déjà appliquée : $base"
-              continue
-            fi
-
-            echo "▶️ Application migration : $base"
-            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f "$file"
-            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
-              -c "insert into supabase_migrations.schema_migrations(version, statements, name) values ('$version', array[]::text[], '$name') on conflict (version) do nothing;"
-          done
-
-          echo "✅ Toutes les migrations SQL du dépôt sont appliquées."
-
-# ℹ️ Pas de job `deploy-functions` ici : Lovable Cloud redéploie automatiquement
-#    les edge functions via sa sync GitHub native dès qu'un fichier
-#    `supabase/functions/**` change sur `main`. Vérifie côté Cloud → Functions
-#    si une function ne semble pas mise à jour après merge.
+# ℹ️ Pas de job `apply-migrations` ici : Lovable Cloud ne fournit pas de
+#    SUPABASE_DB_URL pour les projets remix. Les migrations SQL doivent être
+#    appliquées manuellement via l'UI Lovable Cloud (Database → Migrations)
+#    après chaque merge. Les edge functions sont redéployées automatiquement
+#    par Lovable Cloud dès qu'un fichier `supabase/functions/**` change sur `main`.
