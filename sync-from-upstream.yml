@@ -330,8 +330,8 @@ PY
             echo '```'
             echo ""
             echo "### 🔎 Après merge, vérifie"
-            echo "1. Onglet **Actions** du repo remix : job \`apply-migrations\` au vert."
-            echo "2. Côté **Lovable Cloud** du remix : edge functions redéployées (logs functions)."
+            echo "1. **Lovable Cloud** du remix : applique les migrations SQL (Database → Migrations)."
+            echo "2. **Lovable Cloud** du remix : edge functions redéployées (logs functions)."
             echo "3. **Preview** du remix : feature visible et fonctionnelle."
           } > /tmp/pr-body.md
 
