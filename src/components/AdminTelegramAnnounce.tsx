@@ -108,6 +108,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [history, setHistory] = useState<BroadcastJob[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+  const [historySchemaMissing, setHistorySchemaMissing] = useState(false);
 
   const fetchHistory = async () => {
     setLoadingHistory(true);
@@ -121,12 +122,14 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         return;
       }
       setHistory(data?.jobs || []);
+      setHistorySchemaMissing(!!data?.schema_missing);
     } catch {
       toast.error("Erreur de connexion");
     } finally {
       setLoadingHistory(false);
     }
   };
+
 
   const handleDeleteHistory = async (jobId: string) => {
     if (!confirm("Supprimer cette annonce de l'historique ?")) return;
