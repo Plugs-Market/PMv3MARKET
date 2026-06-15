@@ -1353,6 +1353,10 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Helper : reconnaît une erreur Postgres "relation does not exist".
+    const isMissingTable = (e: any) =>
+      !!e && (e.code === "42P01" || /telegram_broadcast_jobs/.test(String(e.message || "")));
+
     if (action === "broadcast_status") {
       const jobId = body.job_id;
       if (!jobId) {
@@ -1365,7 +1369,14 @@ Deno.serve(async (req) => {
         .select("*")
         .eq("id", jobId)
         .maybeSingle();
-      if (jErr) throw jErr;
+      if (jErr) {
+        if (isMissingTable(jErr)) {
+          return new Response(JSON.stringify({ success: true, job: null, schema_missing: true }), {
+            status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw jErr;
+      }
       if (!job) {
         return new Response(JSON.stringify({ error: "Job introuvable" }), {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -1382,7 +1393,17 @@ Deno.serve(async (req) => {
         .select("id, bot_target, total, sent, failed, status, error, message_text, buttons, media_count, created_at, finished_at, updated_at")
         .order("created_at", { ascending: false })
         .limit(limit);
-      if (lbErr) throw lbErr;
+      if (lbErr) {
+        if (isMissingTable(lbErr)) {
+          return new Response(JSON.stringify({
+            success: true,
+            jobs: [],
+            schema_missing: true,
+            warning: "Table telegram_broadcast_jobs absente. Appliquez les migrations SQL du remix pour activer l'historique.",
+          }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        throw lbErr;
+      }
       return new Response(JSON.stringify({ success: true, jobs: jobs || [] }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -1399,8 +1420,8 @@ Deno.serve(async (req) => {
         .from("telegram_broadcast_jobs")
         .delete()
         .eq("id", jobId);
-      if (delErr) throw delErr;
-      return new Response(JSON.stringify({ success: true }), {
+      if (delErr && !isMissingTable(delErr)) throw delErr;
+      return new Response(JSON.stringify({ success: true, schema_missing: delErr ? true : undefined }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
