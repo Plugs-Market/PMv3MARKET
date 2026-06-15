@@ -137,6 +137,9 @@ jobs:
             --exclude='.env' \
             /tmp/plugsmarket-source/ ./
 
+          mkdir -p .github/workflows
+          cp /tmp/plugsmarket-source/sync-from-upstream.yml .github/workflows/sync-from-upstream.yml
+
           git add -A
           echo "━━━━━━━━━━ Fichiers modifiés détectés ━━━━━━━━━━"
           git status --short || true
