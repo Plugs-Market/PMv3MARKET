@@ -11,9 +11,13 @@ name: 🔄 Update remix depuis Plugs Market v2
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo remix
 # (Settings → Secrets and variables → Actions → Repository secrets) :
 #   - UPSTREAM_TOKEN          (classic PAT scope `repo`, accès source + remix)
-#   - SUPABASE_DB_URL         (URL postgres du projet Lovable Cloud du remix)
-#   - SUPABASE_ACCESS_TOKEN   (token CLI pour déployer les edge functions)
-#   - SUPABASE_PROJECT_REF    (ref du projet Lovable Cloud du remix, ex: abcd1234)
+#   - SUPABASE_DB_URL         (URL postgres du projet Lovable Cloud du remix —
+#                              pour appliquer les migrations SQL automatiquement)
+#
+# ℹ️ Les edge functions sont redéployées automatiquement par Lovable Cloud
+#    via sa sync GitHub native dès que les fichiers `supabase/functions/**`
+#    changent sur `main`. Aucun token Supabase (ACCESS_TOKEN / PROJECT_REF)
+#    n'est nécessaire dans ce workflow.
 
 on:
   workflow_dispatch:
@@ -291,20 +295,21 @@ PY
             echo ""
             echo "Quand cette PR sera mergée, le workflow se relance sur \`push\` et exécute :"
             echo "- ✅ **Migrations SQL** appliquées via \`psql\` (job \`apply-migrations\`)"
-            echo "- ✅ **Edge functions** redéployées via Supabase CLI (job \`deploy-functions\`)"
             echo "- ✅ **config.toml** fusionné : les nouvelles sections \`[functions.xxx]\` du source sont ajoutées"
+            echo "- ✅ **Edge functions** redéployées automatiquement par **Lovable Cloud** via sa sync GitHub native (dès que \`supabase/functions/**\` change sur \`main\`)"
             echo ""
-            echo "Pré-requis (secrets GitHub à ajouter UNE SEULE FOIS dans ce repo remix) :"
-            echo "- \`SUPABASE_DB_URL\` (pour les migrations)"
-            echo "- \`SUPABASE_ACCESS_TOKEN\` (pour déployer les functions)"
-            echo "- \`SUPABASE_PROJECT_REF\` (ref du projet Lovable Cloud du remix)"
+            echo "Pré-requis (secret GitHub à ajouter UNE SEULE FOIS dans ce repo remix) :"
+            echo "- \`SUPABASE_DB_URL\` — pour les migrations SQL"
+            echo ""
+            echo "ℹ️ Aucun \`SUPABASE_ACCESS_TOKEN\` ni \`SUPABASE_PROJECT_REF\` n'est nécessaire :"
+            echo "le redéploiement des edge functions est géré côté Lovable Cloud."
             echo ""
             echo "### 📜 Nouvelles migrations SQL détectées"
             echo '```'
             echo "$NEW_MIGRATIONS"
             echo '```'
             echo ""
-            echo "### ⚡ Edge Functions modifiées (redéploiement auto)"
+            echo "### ⚡ Edge Functions modifiées (redéploiement auto par Lovable Cloud)"
             echo '```'
             echo "$CHANGED_FUNCTIONS"
             echo '```'
@@ -324,9 +329,9 @@ PY
             echo '```'
             echo ""
             echo "### 🔎 Après merge, vérifie"
-            echo "1. Onglet **Actions** du repo remix : jobs \`apply-migrations\` et \`deploy-functions\` au vert."
-            echo "2. **Preview** du remix : feature visible et fonctionnelle."
-            echo "3. **Logs edge functions** côté Lovable Cloud si une feature backend ne répond pas."
+            echo "1. Onglet **Actions** du repo remix : job \`apply-migrations\` au vert."
+            echo "2. Côté **Lovable Cloud** du remix : edge functions redéployées (logs functions)."
+            echo "3. **Preview** du remix : feature visible et fonctionnelle."
           } > /tmp/pr-body.md
 
           gh pr create \
@@ -393,60 +398,7 @@ SQL
 
           echo "✅ Toutes les migrations SQL du dépôt sont appliquées."
 
-  deploy-functions:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    needs: apply-migrations
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout remix
-        uses: actions/checkout@v4
-
-      - name: Installer Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
-      - name: Déployer toutes les edge functions
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
-            echo "⚠️ SUPABASE_ACCESS_TOKEN ou SUPABASE_PROJECT_REF absent : redéploiement edge functions SKIPPÉ."
-            echo "➡️ Ajoute ces 2 secrets une seule fois dans GitHub Actions du repo remix pour activer le redéploiement auto."
-            echo "ℹ️ Lovable Cloud peut aussi redéployer automatiquement via la sync GitHub native — vérifie les logs côté Cloud."
-            exit 0
-          fi
-
-          if [ ! -d "supabase/functions" ]; then
-            echo "ℹ️ Aucune edge function dans ce dépôt."
-            exit 0
-          fi
-
-          # Liste des fonctions (exclut _shared)
-          FUNCTIONS=$(ls -1 supabase/functions 2>/dev/null | grep -v '^_' || true)
-          if [ -z "$FUNCTIONS" ]; then
-            echo "ℹ️ Aucune edge function à déployer."
-            exit 0
-          fi
-
-          FAIL=0
-          while IFS= read -r fn; do
-            [ -z "$fn" ] && continue
-            echo "▶️ Déploiement de la function : $fn"
-            if ! supabase functions deploy "$fn" \
-                --project-ref "$SUPABASE_PROJECT_REF" \
-                --no-verify-jwt 2>&1; then
-              echo "❌ Échec déploiement : $fn"
-              FAIL=1
-            fi
-          done <<< "$FUNCTIONS"
-
-          if [ "$FAIL" = "1" ]; then
-            echo "⚠️ Certaines functions ont échoué — vérifie les logs ci-dessus."
-            exit 1
-          fi
-          echo "✅ Toutes les edge functions ont été redéployées."
+# ℹ️ Pas de job `deploy-functions` ici : Lovable Cloud redéploie automatiquement
+#    les edge functions via sa sync GitHub native dès qu'un fichier
+#    `supabase/functions/**` change sur `main`. Vérifie côté Cloud → Functions
+#    si une function ne semble pas mise à jour après merge.
