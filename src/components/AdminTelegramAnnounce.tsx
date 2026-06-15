@@ -108,6 +108,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const [history, setHistory] = useState<BroadcastJob[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+  const [historySchemaMissing, setHistorySchemaMissing] = useState(false);
 
   const fetchHistory = async () => {
     setLoadingHistory(true);
@@ -121,12 +122,14 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         return;
       }
       setHistory(data?.jobs || []);
+      setHistorySchemaMissing(!!data?.schema_missing);
     } catch {
       toast.error("Erreur de connexion");
     } finally {
       setLoadingHistory(false);
     }
   };
+
 
   const handleDeleteHistory = async (jobId: string) => {
     if (!confirm("Supprimer cette annonce de l'historique ?")) return;
@@ -498,6 +501,16 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
               </div>
             </CardHeader>
             <CardContent className="pt-0 space-y-2">
+              {historySchemaMissing && (
+                <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 text-xs text-yellow-200">
+                  <p className="font-semibold mb-1">⚠️ Migrations SQL non appliquées</p>
+                  <p className="opacity-90">
+                    La table <code className="font-mono">telegram_broadcast_jobs</code> n'existe pas encore sur ce projet.
+                    L'envoi d'annonces fonctionne, mais l'historique et le suivi de progression sont désactivés.
+                    Demandez à l'IA d'<em>« appliquer les migrations SQL en attente »</em> pour activer ces fonctionnalités.
+                  </p>
+                </div>
+              )}
               {loadingHistory ? (
                 <p className="text-xs text-muted-foreground text-center py-6 flex items-center justify-center gap-2">
                   <RefreshCw size={12} className="animate-spin" /> Chargement…

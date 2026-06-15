@@ -1248,6 +1248,8 @@ Deno.serve(async (req) => {
       };
 
       // Crée le job en DB (avec historique : message, boutons, nb médias)
+      // Si la table n'existe pas encore sur ce remix (migration non appliquée),
+      // on continue sans persistance plutôt que de planter tout le broadcast.
       const { data: jobRow, error: jobErr } = await supabase
         .from("telegram_broadcast_jobs")
         .insert({
@@ -1260,8 +1262,9 @@ Deno.serve(async (req) => {
         })
         .select("id")
         .single();
-      if (jobErr) throw jobErr;
-      const jobId = jobRow.id as string;
+      const schemaMissing = !!jobErr && ((jobErr as any).code === "42P01" || /telegram_broadcast_jobs/.test(String(jobErr.message || "")));
+      if (jobErr && !schemaMissing) throw jobErr;
+      const jobId: string | null = schemaMissing ? null : (jobRow?.id as string);
 
       // Traitement en tâche de fond : continue même si le client ferme l'onglet.
       // Limite Telegram globale : ~30 msg/s. On vise 25/s avec concurrence 25/seconde.
@@ -1281,7 +1284,7 @@ Deno.serve(async (req) => {
           for (const ok of results) ok ? sent++ : failed++;
 
           // Flush progress en DB au max toutes les 2s
-          if (Date.now() - lastDbFlush > 2000 || cursor >= users.length) {
+          if (jobId && (Date.now() - lastDbFlush > 2000 || cursor >= users.length)) {
             await supabase
               .from("telegram_broadcast_jobs")
               .update({ sent, failed, updated_at: new Date().toISOString() })
@@ -1296,16 +1299,18 @@ Deno.serve(async (req) => {
           }
         }
 
-        await supabase
-          .from("telegram_broadcast_jobs")
-          .update({
-            sent,
-            failed,
-            status: "completed",
-            finished_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", jobId);
+        if (jobId) {
+          await supabase
+            .from("telegram_broadcast_jobs")
+            .update({
+              sent,
+              failed,
+              status: "completed",
+              finished_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", jobId);
+        }
       };
 
       // Détache l'exécution : la réponse HTTP part immédiatement
@@ -1315,15 +1320,17 @@ Deno.serve(async (req) => {
         EdgeRuntime.waitUntil(
           processBroadcast().catch(async (err) => {
             console.error("Broadcast background error:", err);
-            await supabase
-              .from("telegram_broadcast_jobs")
-              .update({
-                status: "failed",
-                error: String(err?.message || err),
-                finished_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", jobId);
+            if (jobId) {
+              await supabase
+                .from("telegram_broadcast_jobs")
+                .update({
+                  status: "failed",
+                  error: String(err?.message || err),
+                  finished_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", jobId);
+            }
           }),
         );
       } catch {
@@ -1332,10 +1339,23 @@ Deno.serve(async (req) => {
       }
 
       return new Response(
-        JSON.stringify({ success: true, job_id: jobId, total: users.length, queued: true }),
+        JSON.stringify({
+          success: true,
+          job_id: jobId,
+          total: users.length,
+          queued: true,
+          schema_missing: schemaMissing || undefined,
+          warning: schemaMissing
+            ? "Table telegram_broadcast_jobs absente sur ce projet. L'envoi fonctionne mais sans historique ni suivi de progression. Appliquez les migrations SQL pour activer l'historique."
+            : undefined,
+        }),
         { status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
+
+    // Helper : reconnaît une erreur Postgres "relation does not exist".
+    const isMissingTable = (e: any) =>
+      !!e && (e.code === "42P01" || /telegram_broadcast_jobs/.test(String(e.message || "")));
 
     if (action === "broadcast_status") {
       const jobId = body.job_id;
@@ -1349,7 +1369,14 @@ Deno.serve(async (req) => {
         .select("*")
         .eq("id", jobId)
         .maybeSingle();
-      if (jErr) throw jErr;
+      if (jErr) {
+        if (isMissingTable(jErr)) {
+          return new Response(JSON.stringify({ success: true, job: null, schema_missing: true }), {
+            status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw jErr;
+      }
       if (!job) {
         return new Response(JSON.stringify({ error: "Job introuvable" }), {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -1366,7 +1393,17 @@ Deno.serve(async (req) => {
         .select("id, bot_target, total, sent, failed, status, error, message_text, buttons, media_count, created_at, finished_at, updated_at")
         .order("created_at", { ascending: false })
         .limit(limit);
-      if (lbErr) throw lbErr;
+      if (lbErr) {
+        if (isMissingTable(lbErr)) {
+          return new Response(JSON.stringify({
+            success: true,
+            jobs: [],
+            schema_missing: true,
+            warning: "Table telegram_broadcast_jobs absente. Appliquez les migrations SQL du remix pour activer l'historique.",
+          }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        throw lbErr;
+      }
       return new Response(JSON.stringify({ success: true, jobs: jobs || [] }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -1383,8 +1420,8 @@ Deno.serve(async (req) => {
         .from("telegram_broadcast_jobs")
         .delete()
         .eq("id", jobId);
-      if (delErr) throw delErr;
-      return new Response(JSON.stringify({ success: true }), {
+      if (delErr && !isMissingTable(delErr)) throw delErr;
+      return new Response(JSON.stringify({ success: true, schema_missing: delErr ? true : undefined }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
