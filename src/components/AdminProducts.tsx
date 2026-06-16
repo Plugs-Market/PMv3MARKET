@@ -16,6 +16,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
+  const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
 
   if (user?.grade !== "Admin") return null;
 
@@ -64,24 +65,28 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     return <AdminStocks onBack={goBackToHome} />;
   }
 
+  const hideHeader = activeSection === "products" && productFormActive !== null;
+
   return (
     <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Store className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">
-          {activeSection === "products" && "Produits"}
-          {activeSection === "categories" && "Menus"}
-          {activeSection === "reviews" && "Avis"}
-        </h2>
-      </div>
+      {!hideHeader && (
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Store className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">
+            {activeSection === "products" && "Produits"}
+            {activeSection === "categories" && "Menus"}
+            {activeSection === "reviews" && "Avis"}
+          </h2>
+        </div>
+      )}
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "products" ? (
-        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} />
+        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} onFormStateChange={setProductFormActive} />
       ) : activeSection === "categories" ? (
         <CategoriesSection
           categories={categories}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { DBProduct, DBCategory, DBProductVariant, PRODUCT_TYPES } from "@/hooks/useShopData";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -19,7 +19,9 @@ import { FolderOpen } from "lucide-react";
 interface Props {
   products: DBProduct[];
   categories: DBCategory[];
-  onRefetch: () => void;}
+  onRefetch: () => void;
+  onFormStateChange?: (state: null | { mode: "add" | "edit"; productName?: string }) => void;
+}
 
 interface VariantForm {
   label: string;
@@ -71,7 +73,7 @@ const emptyForm: ProductForm = {
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
 
-const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
+const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChange }: Props) => {
   const [showModal, setShowModal] = useState(false);
   const [editProduct, setEditProduct] = useState<DBProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
@@ -149,14 +151,36 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
     return data;
   };
 
+  const pendingScrollIdRef = useRef<string | null>(null);
+
+  const enterForm = (mode: "add" | "edit", name?: string) => {
+    setShowModal(true);
+    onFormStateChange?.({ mode, productName: name });
+  };
+
+  const exitForm = () => {
+    setShowModal(false);
+    onFormStateChange?.(null);
+    // Restore scroll to the previously edited product (if any) after the list re-renders
+    requestAnimationFrame(() => {
+      const id = pendingScrollIdRef.current;
+      if (!id) return;
+      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      pendingScrollIdRef.current = null;
+    });
+  };
+
   const openAdd = () => {
     setEditProduct(null);
     setForm(emptyForm);
-    setShowModal(true);
+    pendingScrollIdRef.current = null;
+    enterForm("add");
   };
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
+    pendingScrollIdRef.current = p.id;
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
@@ -186,8 +210,9 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
       is_pinned: !!p.is_pinned,
       stats_public: !!p.stats_public,
     });
-    setShowModal(true);
+    enterForm("edit", p.name);
   };
+
 
   const uploadOneImage = async (file: File): Promise<string | null> => {
     if (file.size > 10 * 1024 * 1024) {
@@ -457,13 +482,15 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
     if (editProduct) {
       await callAdmin("update_product", { id: editProduct.id, ...payload });
+      pendingScrollIdRef.current = editProduct.id;
       toast.success("Produit modifié");
     } else {
       await callAdmin("add_product", payload);
       toast.success("Produit ajouté");
     }
-    setShowModal(false);
+    exitForm();
     onRefetch();
+
     } finally {
       setSaving(false);
     }
@@ -723,11 +750,11 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
       {showModal && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-1 px-1 py-2 border-b border-border">
-            <Button variant="ghost" size="icon" onClick={() => setShowModal(false)} className="h-9 w-9 shrink-0">
-              <ArrowLeft size={18} />
+          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-4 px-4 py-3 mb-2 border-b border-border">
+            <Button variant="ghost" size="icon" onClick={exitForm} className="shrink-0">
+              <ArrowLeft size={20} />
             </Button>
-            <h2 className="text-base font-semibold flex-1 truncate">
+            <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
               {editProduct ? "Modifier le produit" : "Nouveau produit"}
             </h2>
           </div>
@@ -1294,7 +1321,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           </div>
           <div className="flex flex-col gap-2 sticky bottom-24 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
             <div className="flex gap-2 w-full">
-              <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
+              <Button variant="outline" onClick={exitForm} className="flex-1">
                 Annuler
               </Button>
               <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
@@ -1344,6 +1371,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           <div
             key={p.id}
             data-drag-item
+            data-product-id={p.id}
             onDragOver={(e) => handleDragOver(e, i)}
             onDrop={() => handleDrop(i)}
             onDragEnd={handleDragEnd}
