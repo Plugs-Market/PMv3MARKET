@@ -1297,6 +1297,15 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         </DialogContent>
       </Dialog>
 
+      <MediaLibraryPicker
+        open={libPickerOpen !== null}
+        onClose={() => setLibPickerOpen(null)}
+        accept={libPickerOpen ?? "all"}
+        multiple
+        max={10}
+        onSelect={handleLibrarySelect}
+      />
+
       <ProductStatsDialog
         open={showStats}
         onOpenChange={(v) => { setShowStats(v); if (!v) setStatsData(null); }}
