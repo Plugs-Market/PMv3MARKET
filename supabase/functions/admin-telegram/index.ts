@@ -163,6 +163,7 @@ Deno.serve(async (req) => {
         image_file: formData.get("image_file") as File | null,
         subscription_image_file: formData.get("subscription_image_file") as File | null,
         media_files: formData.getAll("media_files").filter((f) => f instanceof File) as File[],
+        library_media: formData.get("library_media") ? JSON.parse(formData.get("library_media") as string) : undefined,
         bot_target: formData.get("bot_target") as string | null,
         remove_image: formData.get("remove_image") === "true",
         remove_subscription_image: formData.get("remove_subscription_image") === "true",
@@ -1072,8 +1073,59 @@ Deno.serve(async (req) => {
       // For videos, also keep the original File so we can send them as multipart upload to
       // Telegram (sendVideo by URL is unreliable: Telegram has strict size/timeout limits
       // when downloading from a public URL, and often the video never reaches users).
-      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string; file?: File };
+      type MediaItem = {
+        type: "photo" | "video";
+        url: string;
+        file_id?: string;
+        file?: File;
+        bucket?: string;
+        path?: string;
+      };
       const mediaItems: MediaItem[] = [];
+
+      // ---- 1) Médias issus de la bibliothèque (réutilisation file_id) ----
+      // Hash du token bot pour la clé de cache (ne stocke JAMAIS le token brut).
+      const botTokenHash = await hashTokenSHA256(botTk);
+      const libraryMediaInput: Array<{ bucket: string; path: string; type: string; url: string }> =
+        Array.isArray(body.library_media) ? body.library_media : [];
+      if (libraryMediaInput.length > 0) {
+        const keys = libraryMediaInput.map((m) => ({ bucket: m.bucket, path: m.path }));
+        // Récupère tous les file_id déjà connus pour ce bot et ces (bucket,path)
+        const { data: cached } = await supabase
+          .from("telegram_media_file_ids")
+          .select("bucket, path, media_type, file_id")
+          .eq("bot_token_hash", botTokenHash)
+          .in("bucket", Array.from(new Set(keys.map((k) => k.bucket))))
+          .in("path", Array.from(new Set(keys.map((k) => k.path))));
+        const cacheMap = new Map<string, string>();
+        for (const r of cached || []) cacheMap.set(`${r.bucket}::${r.path}::${r.media_type}`, r.file_id);
+
+        for (const m of libraryMediaInput.slice(0, 9)) {
+          const type: "photo" | "video" = m.type === "video" ? "video" : "photo";
+          const cachedId = cacheMap.get(`${m.bucket}::${m.path}::${type}`);
+          mediaItems.push({
+            type,
+            url: m.url,
+            bucket: m.bucket,
+            path: m.path,
+            file_id: cachedId,
+          });
+        }
+      }
+
+      // ---- 2) Médias uploadés depuis l'appareil ----
+      const incomingMedia: File[] = [];
+      if (Array.isArray(body.media_files)) {
+        for (const f of body.media_files) {
+          if (f instanceof File) incomingMedia.push(f);
+        }
+      }
+      if (incomingMedia.length === 0 && body.image_file instanceof File && mediaItems.length === 0) {
+        incomingMedia.push(body.image_file as File);
+      }
+      const remainingSlots = Math.max(0, 9 - mediaItems.length);
+      const mediaFiles = incomingMedia.slice(0, remainingSlots);
+
       for (const file of mediaFiles) {
         const ext = (file.name.split(".").pop() || "bin").toLowerCase();
         const fileName = `broadcast_${Date.now()}_${mediaItems.length}.${ext}`;
@@ -1083,7 +1135,13 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
-        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl, file: isVideo ? file : undefined });
+        mediaItems.push({
+          type: isVideo ? "video" : "photo",
+          url: pubUrl.publicUrl,
+          file: isVideo ? file : undefined,
+          bucket: "telegram-images",
+          path: fileName,
+        });
       }
 
       // Build inline keyboard — boutons groupés par `row` (compat: si pas de row -> 1 par ligne)
@@ -1145,16 +1203,45 @@ Deno.serve(async (req) => {
         return true;
       });
 
+      const newlyCaptured = new Set<number>();
       const captureFileIds = (results: any[]) => {
         for (let i = 0; i < results.length && i < mediaItems.length; i++) {
           const m = results[i];
           if (mediaItems[i].file_id) continue;
           if (m?.photo && Array.isArray(m.photo) && m.photo.length > 0) {
             mediaItems[i].file_id = m.photo[m.photo.length - 1].file_id;
+            newlyCaptured.add(i);
           } else if (m?.video?.file_id) {
             mediaItems[i].file_id = m.video.file_id;
+            newlyCaptured.add(i);
           }
         }
+      };
+
+      // Persiste les file_id capturés pour réutilisation lors d'envois ultérieurs.
+      // N'enregistre QUE les médias provenant de la bibliothèque (bucket+path stables),
+      // pas les uploads jetables "broadcast_<timestamp>" qui ne seront jamais réutilisés.
+      const persistCapturedFileIds = async () => {
+        if (newlyCaptured.size === 0) return;
+        const rows: any[] = [];
+        for (const idx of newlyCaptured) {
+          const m = mediaItems[idx];
+          if (!m.file_id || !m.bucket || !m.path) continue;
+          if (m.path.startsWith("broadcast_")) continue;
+          rows.push({
+            bot_token_hash: botTokenHash,
+            bucket: m.bucket,
+            path: m.path,
+            media_type: m.type,
+            file_id: m.file_id,
+          });
+        }
+        if (rows.length === 0) return;
+        const { error } = await supabase
+          .from("telegram_media_file_ids")
+          .upsert(rows, { onConflict: "bot_token_hash,bucket,path,media_type" });
+        if (error) console.warn("[file_id cache] upsert failed:", error.message);
+        newlyCaptured.clear();
       };
 
       const refOf = (m: MediaItem) => m.file_id || m.url;
@@ -1282,6 +1369,10 @@ Deno.serve(async (req) => {
 
           const results = await Promise.all(batch.map((u) => sendOne(u.chat_id)));
           for (const ok of results) ok ? sent++ : failed++;
+
+          // Dès qu'on a capturé un file_id (généralement après le tout 1er envoi),
+          // on le persiste pour les broadcasts suivants → plus aucun re-upload.
+          await persistCapturedFileIds();
 
           // Flush progress en DB au max toutes les 2s
           if (jobId && (Date.now() - lastDbFlush > 2000 || cursor >= users.length)) {

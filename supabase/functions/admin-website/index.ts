@@ -139,8 +139,10 @@ Deno.serve(async (req) => {
 
       if (action === "upload_banner_video") {
         const allowedVideo = ["video/mp4", "video/webm"];
-        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté. MP4 ou WebM uniquement (les .MOV explosent la bande passante)." }, 400);
-        if (file.size > 10 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 10 Mo). Compressez-la avant upload (720p, H.264, CRF 28)." }, 400);
+        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté. MP4 ou WebM uniquement." }, 400);
+        // La compression est faite côté client en amont (transparente).
+        // On laisse 20 Mo de marge pour les vidéos longues compressées.
+        if (file.size > 20 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse après compression (max 20 Mo). Raccourcissez-la." }, 400);
 
         const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
         const fileName = `banner_video_${Date.now()}.${ext}`;
@@ -360,6 +362,29 @@ Deno.serve(async (req) => {
       }
 
       return json({ success: true });
+    }
+
+    if (action === "set_banner_url") {
+      // Choisi via la bibliothèque admin : on enregistre simplement l'URL publique.
+      const { url } = body;
+      if (!url || typeof url !== "string") return json({ success: false, error: "URL requise" }, 400);
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_url: url, updated_at: updatedAt }).eq("id", 1);
+      return json({ success: true, banner_url: url, updated_at: updatedAt });
+    }
+
+    if (action === "add_banner_video_url") {
+      const { url } = body;
+      if (!url || typeof url !== "string") return json({ success: false, error: "URL requise" }, 400);
+      const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
+      const currentVideos: string[] = (current as any)?.banner_videos || [];
+      if (currentVideos.includes(url)) {
+        return json({ success: true, banner_videos: currentVideos, updated_at: new Date().toISOString() });
+      }
+      const next = [...currentVideos, url];
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_videos: next, updated_at: updatedAt }).eq("id", 1);
+      return json({ success: true, banner_videos: next, updated_at: updatedAt });
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);

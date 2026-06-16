@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,8 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { scrollToPageTop } from "@/lib/scroll";
 import { compressImage } from "@/lib/imageCompression";
+import { compressVideo } from "@/lib/videoCompression";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 
 
 interface IconPreset {
@@ -63,6 +65,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const pwaIconInputRef = useRef<HTMLInputElement>(null);
+  const [pickerOpen, setPickerOpen] = useState<null | "banner" | "banner_video">(null);
 
   // Social links state
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
@@ -199,13 +202,25 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploading(false); }
   };
 
-  const handleVideoUpload = async (file: File) => {
+  const handleVideoUpload = async (rawFile: File) => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
-    const allowed = ["video/mp4", "video/webm"];
-    if (!allowed.includes(file.type)) { toast.error("Format non supporté (MP4, WebM)"); return; }
-    if (file.size > 10 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 10 Mo)"); return; }
+    const allowed = ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska"];
+    const isOk = allowed.includes(rawFile.type) || /\.(mp4|webm|mov|mkv)$/i.test(rawFile.name);
+    if (!isOk) { toast.error("Format non supporté (MP4, WebM, MOV)"); return; }
+    if (rawFile.size > 200 * 1024 * 1024) { toast.error("Fichier source trop volumineux (max 200 Mo avant compression)"); return; }
 
     setUploadingVideo(true);
+    const t = toast.loading("Compression vidéo en cours…");
+    let file: File;
+    try {
+      file = await compressVideo(rawFile, { maxWidth: 1280, videoBitsPerSecond: 1_200_000 });
+      const ratio = file.size > 0 ? Math.round((1 - file.size / rawFile.size) * 100) : 0;
+      toast.success(`Vidéo prête (${(file.size / 1024 / 1024).toFixed(1)} Mo${ratio > 0 ? `, -${ratio}%` : ""})`, { id: t });
+    } catch {
+      file = rawFile;
+      toast.dismiss(t);
+    }
+
     try {
       const formData = new FormData();
       formData.append("action", "upload_banner_video");
@@ -227,6 +242,36 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     } catch { toast.error("Erreur réseau"); }
     finally { setUploadingVideo(false); }
   };
+
+  const handlePickFromLibrary = async (items: MediaLibraryItem[]) => {
+    if (!sessionToken || items.length === 0) return;
+    const target = pickerOpen;
+    if (target === "banner") {
+      const img = items.find((i) => i.type === "image");
+      if (!img) { toast.error("Aucune image sélectionnée"); return; }
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "set_banner_url", session_token: sessionToken, url: img.url },
+      });
+      if (!error && data?.success) {
+        setBannerUrl(img.url);
+        updateSiteSettingsCache({ banner_url: img.url, updated_at: data.updated_at });
+        toast.success("Bannière mise à jour depuis la bibliothèque");
+      } else toast.error(data?.error || "Erreur");
+    } else if (target === "banner_video") {
+      let last: string[] = bannerVideos;
+      for (const it of items.filter((i) => i.type === "video")) {
+        const { data, error } = await supabase.functions.invoke("admin-website", {
+          body: { action: "add_banner_video_url", session_token: sessionToken, url: it.url },
+        });
+        if (!error && data?.success) last = data.banner_videos || last;
+      }
+      setBannerVideos(last);
+      updateSiteSettingsCache({ banner_videos: last, updated_at: new Date().toISOString() });
+      toast.success("Vidéos ajoutées depuis la bibliothèque");
+    }
+  };
+
+
 
   const handleRemoveVideo = async (url: string) => {
     if (!sessionToken) return;
@@ -497,12 +542,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleUpload(file); e.target.value = ""; }} />
 
               {!bannerUrl ? (
-                <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}
-                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
-                  {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
-                    <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
-                  )}
-                </button>
+                <div className="space-y-2">
+                  <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}
+                    className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
+                    {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
+                      <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
+                    )}
+                  </button>
+                  <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setPickerOpen("banner")}>
+                    <FolderOpen size={14} /> Choisir depuis la bibliothèque
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-3">
                   <div className="relative rounded-lg overflow-hidden border border-border">
@@ -512,9 +562,12 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                       <span className="text-white/70 text-[10px] tracking-widest uppercase">{siteSlogan || "SLOGAN"}</span>
                     </div>
                   </div>
-                                      <div className="flex gap-2">
+                                      <div className="flex gap-2 flex-wrap">
                       <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                         {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
+                      </Button>
+                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen("banner")} disabled={uploading}>
+                        <FolderOpen size={14} /> Bibliothèque
                       </Button>
                       <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleRemoveBanner} disabled={uploading}>
                         <X size={14} /> Supprimer
@@ -534,7 +587,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 Ajoutez une ou plusieurs vidéos qui défileront en boucle dans l'en-tête. Si plusieurs vidéos sont présentes, elles s'enchaîneront automatiquement. Les vidéos prennent le pas sur l'image de bannière.
               </p>
 
-              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden"
+              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" className="hidden"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleVideoUpload(file); e.target.value = ""; }} />
 
               {bannerVideos.length > 0 && (
@@ -556,12 +609,20 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 </div>
               )}
 
-              <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
-                className="w-full h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
-                {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
-                  <><Upload size={18} /><span className="text-xs">Ajouter une vidéo</span><span className="text-[10px]">MP4, WebM · Max 10 Mo</span></>
-                )}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
+                  className="h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                  {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
+                    <><Upload size={18} /><span className="text-xs">Uploader</span><span className="text-[10px]">Compression auto</span></>
+                  )}
+                </button>
+                <button type="button" disabled={uploadingVideo} onClick={() => setPickerOpen("banner_video")}
+                  className="h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                  <FolderOpen size={18} />
+                  <span className="text-xs">Bibliothèque</span>
+                  <span className="text-[10px]">Réutiliser une vidéo</span>
+                </button>
+              </div>
             </div>
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
@@ -865,6 +926,15 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       ) : (
         <AdminFAQ onBack={goBackToHome} embedded />
       )}
+
+      <MediaLibraryPicker
+        open={pickerOpen !== null}
+        onClose={() => setPickerOpen(null)}
+        accept={pickerOpen === "banner_video" ? "video" : pickerOpen === "banner" ? "image" : "all"}
+        multiple={pickerOpen === "banner_video"}
+        max={pickerOpen === "banner_video" ? 5 : 1}
+        onSelect={handlePickFromLibrary}
+      />
     </div>
   );
 };
