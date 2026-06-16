@@ -750,11 +750,11 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
       {showModal && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-1 px-1 py-2 border-b border-border">
-            <Button variant="ghost" size="icon" onClick={exitForm} className="h-9 w-9 shrink-0">
-              <ArrowLeft size={18} />
+          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-4 px-4 py-3 mb-2 border-b border-border">
+            <Button variant="ghost" size="icon" onClick={exitForm} className="shrink-0">
+              <ArrowLeft size={20} />
             </Button>
-            <h2 className="text-base font-semibold flex-1 truncate">
+            <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
               {editProduct ? "Modifier le produit" : "Nouveau produit"}
             </h2>
           </div>
