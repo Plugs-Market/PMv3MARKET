@@ -619,7 +619,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             const premiumLabel = u.premium_type && PREMIUM_LABELS[u.premium_type];
             const ua = parseUserAgent(u.last_user_agent);
             return (
-              <Card key={u.id} className="bg-card card-neon-border overflow-hidden">
+              <Card key={u.id} className={`bg-card card-neon-border overflow-hidden ${u.is_banned ? "border-destructive/40 opacity-90" : ""}`}>
                 {bannerUrl ? (
                   <div className="h-20 w-full bg-cover bg-center" style={{ backgroundImage: `url(${bannerUrl})` }} aria-hidden="true" />
                 ) : accentHex ? (
