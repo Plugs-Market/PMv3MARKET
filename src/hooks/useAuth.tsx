@@ -69,6 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Nettoie l'URL pour ne pas laisser fuiter le token.
         const cleanUrl = window.location.pathname + window.location.search;
         window.history.replaceState(null, "", cleanUrl);
+      } else {
+        const e = hash.match(/discord_login_error=([^&]+)/i);
+        if (e && e[1]) {
+          const msg = decodeURIComponent(e[1]);
+          const cleanUrl = window.location.pathname + window.location.search;
+          window.history.replaceState(null, "", cleanUrl);
+          import("sonner").then(({ toast }) => toast.error(msg)).catch(() => {});
+        }
       }
     } catch {}
 
