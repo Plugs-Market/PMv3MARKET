@@ -847,7 +847,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </TabsContent>
