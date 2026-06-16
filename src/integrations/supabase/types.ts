@@ -1939,12 +1939,16 @@ export type Database = {
           access_token_encrypted: string | null
           app_user_id: string | null
           avatar: string | null
+          ban_reason: string | null
+          ban_until: string | null
+          banned_at: string | null
           discord_global_name: string | null
           discord_id: string
           discord_username: string | null
           email: string | null
           first_verified_at: string
           id: string
+          is_banned: boolean
           last_accept_language: string | null
           last_country: string | null
           last_ip: string | null
@@ -1959,12 +1963,16 @@ export type Database = {
           access_token_encrypted?: string | null
           app_user_id?: string | null
           avatar?: string | null
+          ban_reason?: string | null
+          ban_until?: string | null
+          banned_at?: string | null
           discord_global_name?: string | null
           discord_id: string
           discord_username?: string | null
           email?: string | null
           first_verified_at?: string
           id?: string
+          is_banned?: boolean
           last_accept_language?: string | null
           last_country?: string | null
           last_ip?: string | null
@@ -1979,12 +1987,16 @@ export type Database = {
           access_token_encrypted?: string | null
           app_user_id?: string | null
           avatar?: string | null
+          ban_reason?: string | null
+          ban_until?: string | null
+          banned_at?: string | null
           discord_global_name?: string | null
           discord_id?: string
           discord_username?: string | null
           email?: string | null
           first_verified_at?: string
           id?: string
+          is_banned?: boolean
           last_accept_language?: string | null
           last_country?: string | null
           last_ip?: string | null
