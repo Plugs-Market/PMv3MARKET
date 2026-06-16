@@ -314,6 +314,10 @@ Deno.serve(async (req) => {
   if (req.method === "GET" && (qsAction === "start" || qsAction === "callback" || qsAction === "login_start")) {
     const config = await loadConfig(supabase);
     if (!config?.clientId || !config?.clientSecret || !config?.botToken) {
+      const isLoginFlow = qsAction === "login_start" || (qsAction === "callback" && url.searchParams.get("state") === "LOGIN");
+      if (isLoginFlow) {
+        return Response.redirect(`${SITE_BASE_URL}/#discord_login_error=${encodeURIComponent("Connexion Discord indisponible : configuration manquante.")}`, 302);
+      }
       return htmlPage("Configuration manquante", "Le bot Discord ou l'OAuth2 n'est pas configuré.", false);
     }
 
