@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen } from "lucide-react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen, Globe, Monitor } from "lucide-react";
 import MediaLibraryPicker from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { parseUserAgent } from "@/lib/userAgent";
 
 interface Props { onBack: () => void; }
 
@@ -42,6 +43,17 @@ type VerifiedUser = {
   email: string | null; first_verified_at: string; last_verified_at: string;
   token_expires_at: string | null; has_refresh: boolean; joins_count: number;
   verified_guilds?: VerifiedGuild[];
+  banner?: string | null;
+  accent_color?: number | null;
+  public_flags?: number | null;
+  premium_type?: number | null;
+  bot?: boolean | null;
+  system?: boolean | null;
+  last_ip?: string | null;
+  last_ip_at?: string | null;
+  last_user_agent?: string | null;
+  last_accept_language?: string | null;
+  last_country?: string | null;
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
@@ -49,11 +61,45 @@ type Use = {
   success: boolean; error_message: string | null; joined_at: string;
 };
 
+const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
+  { bit: 1 << 0, label: "Discord Staff", emoji: "🛡️" },
+  { bit: 1 << 1, label: "Partner", emoji: "🤝" },
+  { bit: 1 << 2, label: "HypeSquad Events", emoji: "🎉" },
+  { bit: 1 << 3, label: "Bug Hunter 1", emoji: "🐛" },
+  { bit: 1 << 6, label: "HypeSquad Bravery", emoji: "💜" },
+  { bit: 1 << 7, label: "HypeSquad Brilliance", emoji: "🧡" },
+  { bit: 1 << 8, label: "HypeSquad Balance", emoji: "💚" },
+  { bit: 1 << 9, label: "Early Supporter", emoji: "⭐" },
+  { bit: 1 << 14, label: "Bug Hunter 2", emoji: "🐞" },
+  { bit: 1 << 16, label: "Verified Bot", emoji: "✅" },
+  { bit: 1 << 17, label: "Early Verified Dev", emoji: "🛠️" },
+  { bit: 1 << 18, label: "Moderator Alumni", emoji: "🛡️" },
+  { bit: 1 << 22, label: "Active Developer", emoji: "⚙️" },
+];
+const PREMIUM_LABELS: Record<number, string> = { 1: "Nitro Classic", 2: "Nitro", 3: "Nitro Basic" };
+const snowflakeToDate = (id: string): Date | null => {
+  try { return new Date(Number((BigInt(id) >> 22n)) + 1420070400000); } catch { return null; }
+};
+const buildDiscordAvatarUrl = (raw: string | null, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/avatars/${discordId}/${raw}.${ext}?size=128`;
+};
+const buildDiscordBannerUrl = (raw: string | null | undefined, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/banners/${discordId}/${raw}.${ext}?size=600`;
+};
+const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
+
 const formatDate = (iso: string | null) => {
   if (!iso) return "—";
   try { return new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
   catch { return "—"; }
 };
+
 
 const AdminDiscordUsers = ({ onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
@@ -499,53 +545,163 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             </Card>
           )}
 
-          {filteredUsers.map((u) => (
-            <Card key={u.id} className="bg-card card-neon-border">
-              <CardContent className="p-3">
-                <div className="flex items-center gap-3">
-                  {u.avatar ? <img src={u.avatar} alt="" className="w-10 h-10 rounded-full" /> : <div className="w-10 h-10 rounded-full bg-muted" />}
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">{u.discord_global_name || u.discord_username}</div>
-                    <div className="text-xs text-muted-foreground truncate">@{u.discord_username} • {u.joins_count} serveur(s)</div>
-                    <div className="text-[10px] text-muted-foreground">Vérifié : {formatDate(u.last_verified_at)}</div>
+          {filteredUsers.map((u) => {
+            const displayName = u.discord_global_name || u.discord_username || u.discord_id;
+            const avatarUrl = buildDiscordAvatarUrl(u.avatar, u.discord_id);
+            const bannerUrl = buildDiscordBannerUrl(u.banner, u.discord_id);
+            const accentHex = typeof u.accent_color === "number"
+              ? `#${u.accent_color.toString(16).padStart(6, "0")}`
+              : null;
+            const createdAt = snowflakeToDate(u.discord_id);
+            const ageYears = createdAt ? ((Date.now() - createdAt.getTime()) / (365.25 * 24 * 3600 * 1000)) : null;
+            const badges = typeof u.public_flags === "number"
+              ? Array.from(new Map(DISCORD_BADGES.filter((b) => (u.public_flags! & b.bit) !== 0).map((b) => [b.label, b])).values())
+              : [];
+            const premiumLabel = u.premium_type && PREMIUM_LABELS[u.premium_type];
+            const ua = parseUserAgent(u.last_user_agent);
+            return (
+              <Card key={u.id} className="bg-card card-neon-border overflow-hidden">
+                {bannerUrl ? (
+                  <div className="h-20 w-full bg-cover bg-center" style={{ backgroundImage: `url(${bannerUrl})` }} aria-hidden="true" />
+                ) : accentHex ? (
+                  <div className="h-12 w-full" style={{ backgroundColor: accentHex }} aria-hidden="true" />
+                ) : null}
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        className="w-12 h-12 rounded-full shrink-0 border-2 border-card -mt-8 bg-card object-cover"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full shrink-0 bg-secondary border-2 border-card -mt-8 flex items-center justify-center text-muted-foreground">?</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-foreground truncate flex items-center gap-1.5 flex-wrap">
+                        {displayName}
+                        {u.bot && <span className="px-1 py-0.5 rounded bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
+                        {premiumLabel && <span className="px-1 py-0.5 rounded bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
+                      </p>
+                      {u.discord_username && (
+                        <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
+                      )}
+                      <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {u.discord_id}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                        {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                {u.verified_guilds && u.verified_guilds.length > 0 && (
-                  <div className="mt-3">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Vérifié sur</div>
-                    <div className="flex flex-wrap gap-1">
-                      {u.verified_guilds.map((g) => (
-                        <span
-                          key={`v-${g.guild_id}`}
-                          className={
-                            g.present === null
-                              ? "text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border"
-                              : g.present
-                              ? "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                              : "text-[10px] px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30"
-                          }
-                          title={g.present === null ? "Vérification en cours" : g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
-                        >
-                          {g.guild_name || g.guild_id}
+
+                  {badges.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {badges.map((b) => (
+                        <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
+                          <span aria-hidden="true">{b.emoji}</span>{b.label}
                         </span>
                       ))}
                     </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
+                    <div className="col-span-2">
+                      <span className="block text-[10px] uppercase tracking-wider opacity-60">Compte créé le</span>
+                      <span className="text-foreground/90">{createdAt ? formatDate(createdAt.toISOString()) : "—"}{ageYears !== null && ` • ${ageYears.toFixed(1)} ans`}</span>
+                    </div>
+                    <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Email</span><span className="truncate block">{u.email || "—"}</span></div>
+                    <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Serveurs</span><span>{u.verified_guilds?.length ?? 0}</span></div>
+                    <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Première vérif.</span><span>{formatDate(u.first_verified_at)}</span></div>
+                    <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernière vérif.</span><span>{formatDate(u.last_verified_at)}</span></div>
+                    {accentHex && (
+                      <div className="col-span-2 flex items-center gap-2">
+                        <span className="text-[10px] uppercase tracking-wider opacity-60">Couleur</span>
+                        <span className="inline-block w-4 h-4 rounded border border-border" style={{ backgroundColor: accentHex }} />
+                        <span className="font-mono text-foreground/80">{accentHex}</span>
+                      </div>
+                    )}
                   </div>
-                )}
-                <div className="flex gap-2 mt-3">
-                  <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
-                    <UserCheck size={14} /> Réinjecter
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => openHistory(u)}>
-                    <History size={14} /> Historique
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => deleteUser(u)} className="ml-auto">
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+
+                  <div className="mt-3 pt-3 border-t border-border py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Globe size={12} className="text-primary shrink-0" />
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                      {u.last_ip ? (
+                        <>
+                          <span
+                            className="font-mono text-foreground truncate"
+                            title={u.last_ip_at ? new Date(u.last_ip_at).toLocaleString("fr-FR") : undefined}
+                          >
+                            {u.last_ip}
+                          </span>
+                          {u.last_country && (
+                            <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
+                              {u.last_country}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="font-mono text-muted-foreground">—</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 pl-[18px]">
+                      <Monitor size={11} className="text-muted-foreground shrink-0" />
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                      <span className="text-foreground/80 truncate" title={u.last_user_agent || ""}>
+                        {ua?.label || "—"}
+                      </span>
+                    </div>
+                    {u.last_accept_language && (
+                      <div className="flex items-center gap-2 pl-[18px]">
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Langue</span>
+                        <span className="text-foreground/80 truncate font-mono">{u.last_accept_language.split(",")[0]}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {u.verified_guilds && u.verified_guilds.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Vérifié sur</div>
+                      <div className="flex flex-wrap gap-1">
+                        {u.verified_guilds.map((g) => (
+                          <span
+                            key={`v-${g.guild_id}`}
+                            className={
+                              g.present === null
+                                ? "text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border"
+                                : g.present
+                                ? "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                : "text-[10px] px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30"
+                            }
+                            title={g.present === null ? "Vérification en cours" : g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
+                          >
+                            {g.guild_name || g.guild_id}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 mt-3">
+                    <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
+                      <UserCheck size={14} /> Réinjecter
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => openHistory(u)}>
+                      <History size={14} /> Historique
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => deleteUser(u)} className="ml-auto">
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+
         </TabsContent>
       </Tabs>
 
