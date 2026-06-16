@@ -2176,7 +2176,6 @@ const GroupChatPage = () => {
               maxLength={2000}
               rows={3}
               className="w-full resize-none bg-background/60 border border-border/50 rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
-              autoFocus
             />
             <div className="flex gap-2 mt-3 justify-end">
               <Button variant="ghost" size="sm" onClick={() => setEditingMsg(null)} className="rounded-full">

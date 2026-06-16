@@ -178,7 +178,6 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nom du menu..."
-              autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newName.trim()) {
                   onAdd(newName);
@@ -215,7 +214,6 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               value={newSubName}
               onChange={(e) => setNewSubName(e.target.value)}
               placeholder="Nom de la sous-catégorie..."
-              autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newSubName.trim() && showAddSubModal) {
                   onAddSub(showAddSubModal, newSubName);
@@ -279,7 +277,6 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                       if (e.key === "Escape") setEditingId(null);
                     }}
                     className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
-                    autoFocus
                   />
                 ) : (
                   <>
@@ -466,7 +463,6 @@ const FarmsSection = ({ farms, onAdd, onRename, onDelete }: FarmsSectionProps) =
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nom de la catégorie..."
-              autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newName.trim()) {
                   onAdd(newName);
@@ -504,7 +500,6 @@ const FarmsSection = ({ farms, onAdd, onRename, onDelete }: FarmsSectionProps) =
                   if (e.key === "Escape") setEditingId(null);
                 }}
                 className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none mr-2"
-                autoFocus
               />
             ) : (
               <span className="text-sm font-medium text-foreground">{farm.name}</span>

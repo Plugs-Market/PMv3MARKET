@@ -764,7 +764,6 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="Nom du produit..."
-              autoFocus
              
             />
             <Textarea
