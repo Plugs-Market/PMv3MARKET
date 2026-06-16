@@ -219,15 +219,18 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         Reprendre le paiement ({order.payment_method.toUpperCase()})
                       </Button>
                     )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full gap-2"
-                      onClick={() => setTicketOrderId(order.id)}
-                    >
-                      <MessageCircle size={16} />
-                      {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
-                    </Button>
+                    {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
+                    {(order.ticket || order.status !== "en_attente") && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full gap-2"
+                        onClick={() => setTicketOrderId(order.id)}
+                      >
+                        <MessageCircle size={16} />
+                        {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}

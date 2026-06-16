@@ -137,11 +137,16 @@ Deno.serve(async (req) => {
       // Verify order belongs to user
       const { data: order } = await supabase
         .from("orders")
-        .select("id, user_id")
+        .select("id, user_id, status")
         .eq("id", order_id)
         .maybeSingle();
 
       if (!order || order.user_id !== user.id) return json({ success: false, error: "Commande introuvable" });
+
+      // Block ticket creation for unpaid orders (still in payment flow).
+      if (order.status === "en_attente") {
+        return json({ success: false, error: "Cette commande n'est pas encore payée. Finalisez le paiement avant d'ouvrir un ticket." });
+      }
 
       // Check if ticket already exists
       const { data: existing } = await supabase
