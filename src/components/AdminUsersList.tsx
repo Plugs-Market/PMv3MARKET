@@ -14,6 +14,25 @@ import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
 
+const DiscordIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M20.317 4.369A19.79 19.79 0 0 0 16.558 3a.07.07 0 0 0-.074.035c-.211.375-.444.864-.608 1.249a18.36 18.36 0 0 0-5.756 0A12.51 12.51 0 0 0 9.5 3.035.07.07 0 0 0 9.426 3 19.74 19.74 0 0 0 5.668 4.369a.06.06 0 0 0-.03.024C2.78 8.602 1.965 12.728 2.36 16.802a.08.08 0 0 0 .031.055 19.9 19.9 0 0 0 5.995 3.03.07.07 0 0 0 .076-.027c.462-.63.873-1.295 1.225-1.994a.07.07 0 0 0-.04-.098 13.12 13.12 0 0 1-1.872-.892.07.07 0 0 1-.008-.118c.126-.094.252-.192.372-.291a.07.07 0 0 1 .074-.01c3.927 1.793 8.18 1.793 12.061 0a.07.07 0 0 1 .075.01c.12.099.246.197.373.291a.07.07 0 0 1-.006.118c-.598.348-1.22.642-1.873.891a.07.07 0 0 0-.04.099c.36.698.772 1.363 1.225 1.993a.07.07 0 0 0 .076.028 19.84 19.84 0 0 0 6.002-3.03.08.08 0 0 0 .032-.054c.5-4.78-.838-8.872-3.548-12.41a.05.05 0 0 0-.028-.024ZM8.02 14.331c-1.183 0-2.157-1.085-2.157-2.418 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.955 2.418-2.157 2.418Zm7.974 0c-1.183 0-2.157-1.085-2.157-2.418 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.946 2.418-2.157 2.418Z"/>
+  </svg>
+);
+
+interface DiscordVerifiedUser {
+  id: string;
+  discord_id: string;
+  discord_username: string | null;
+  discord_global_name: string | null;
+  avatar: string | null;
+  email: string | null;
+  first_verified_at: string;
+  last_verified_at: string;
+  joins_count: number;
+  verified_guilds?: { guild_id: string; guild_name: string | null }[];
+}
+
 interface AdminUser {
   id: string;
   username: string;
