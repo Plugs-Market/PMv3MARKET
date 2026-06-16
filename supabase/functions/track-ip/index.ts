@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
     // Site user via session token
     let resolvedUserId: string | null = null;
     if (sessionToken) {
-      const tokenHash = await hashTokenSHA256(sessionToken);
+      const tokenHash = await hashSessionToken(sessionToken);
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
