@@ -13,6 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/imageCompression";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import { FolderOpen } from "lucide-react";
 
 interface Props {
   products: DBProduct[];
@@ -101,6 +103,28 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
   const [showStats, setShowStats] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsData, setStatsData] = useState<any | null>(null);
+  const [libPickerOpen, setLibPickerOpen] = useState<null | "image" | "video">(null);
+
+  const handleLibrarySelect = useCallback((items: MediaLibraryItem[]) => {
+    if (items.length === 0) return;
+    setForm((f) => {
+      const next = { ...f };
+      for (const it of items) {
+        if (it.type === "image") {
+          if (next.image_urls.length >= 10) break;
+          next.image_urls = [...next.image_urls, it.url];
+          next.image_group_ids = [...next.image_group_ids, ""];
+          if (!next.image_url) next.image_url = it.url;
+        } else if (it.type === "video") {
+          if (next.video_urls.length >= 10) break;
+          next.video_urls = [...next.video_urls, it.url];
+          next.video_group_ids = [...next.video_group_ids, ""];
+        }
+      }
+      return next;
+    });
+    toast.success(`${items.length} média(s) ajouté(s) depuis la bibliothèque`);
+  }, []);
   const touchStartY = useRef<number>(0);
   const touchCurrentItem = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -1137,18 +1161,27 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                   <Progress value={imageProgress} className="h-2" />
                 </div>
               ) : (
-                <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
-                  <ImageIcon size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Ajouter des images (multi-upload, max 10 Mo chacune)</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={handleImageUpload}
-                    disabled={uploading}
-                  />
-                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
+                    <ImageIcon size={16} className="text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Ajouter des images (max 10 Mo)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleImageUpload}
+                      disabled={uploading}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLibPickerOpen("image")}
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-primary/30 text-primary hover:bg-primary/10 transition-colors text-sm"
+                  >
+                    <FolderOpen size={16} /> Bibliothèque
+                  </button>
+                </div>
               )}
             </div>
 
@@ -1216,18 +1249,27 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                   <Progress value={videoProgress} className="h-2" />
                 </div>
               ) : (
-                <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
-                  <Video size={16} className="text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Ajouter des vidéos (multi-upload, max 1 Go chacune)</span>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    multiple
-                    className="hidden"
-                    onChange={handleVideoUpload}
-                    disabled={uploadingVideo}
-                  />
-                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
+                    <Video size={16} className="text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Ajouter des vidéos (max 1 Go)</span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleVideoUpload}
+                      disabled={uploadingVideo}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLibPickerOpen("video")}
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-primary/30 text-primary hover:bg-primary/10 transition-colors text-sm"
+                  >
+                    <FolderOpen size={16} /> Bibliothèque
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1254,6 +1296,15 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MediaLibraryPicker
+        open={libPickerOpen !== null}
+        onClose={() => setLibPickerOpen(null)}
+        accept={libPickerOpen ?? "all"}
+        multiple
+        max={10}
+        onSelect={handleLibrarySelect}
+      />
 
       <ProductStatsDialog
         open={showStats}

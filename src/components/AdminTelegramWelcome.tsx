@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket, FolderOpen } from "lucide-react";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,6 +120,20 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [subImageFile, setSubImageFile] = useState<File | null>(null);
   const [subImagePreview, setSubImagePreview] = useState<string>("");
+  const [libTarget, setLibTarget] = useState<null | "welcome" | "subscription">(null);
+
+  const pickFromLibrary = (items: MediaLibraryItem[]) => {
+    const it = items[0];
+    if (!it) return;
+    if (libTarget === "welcome") {
+      setImagePreview(it.url);
+      setConfig((prev) => ({ ...prev, image_url: it.url }));
+    } else if (libTarget === "subscription") {
+      setSubImagePreview(it.url);
+      setConfig((prev) => ({ ...prev, subscription_image_url: it.url }));
+    }
+    toast.success("Image sélectionnée depuis la bibliothèque");
+  };
   const subFileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const captchaTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -679,12 +694,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             ) : (
               <p className="text-xs text-muted-foreground">Aucune image configurée</p>
             )}
-            {!false && imagePreview && (
-              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full text-xs">
-                <Upload size={12} />
-                Changer l'image
+            <div className="flex gap-2">
+              {!false && imagePreview && (
+                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="flex-1 text-xs">
+                  <Upload size={12} /> Changer
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setLibTarget("welcome")} className="flex-1 text-xs border-primary/30 text-primary hover:bg-primary/10">
+                <FolderOpen size={12} /> Bibliothèque
               </Button>
-            )}
+            </div>
           </div>
 
           {/* Message with template tags */}
@@ -1233,12 +1252,16 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     <span className="text-xs opacity-60">JPG, PNG, WEBP • Max 5 Mo</span>
                   </button>
                 )}
-                {subImagePreview && (
-                  <Button variant="outline" size="sm" onClick={() => subFileInputRef.current?.click()} className="w-full text-xs">
-                    <Upload size={12} />
-                    Changer l'image
+                <div className="flex gap-2">
+                  {subImagePreview && (
+                    <Button variant="outline" size="sm" onClick={() => subFileInputRef.current?.click()} className="flex-1 text-xs">
+                      <Upload size={12} /> Changer
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => setLibTarget("subscription")} className="flex-1 text-xs border-primary/30 text-primary hover:bg-primary/10">
+                    <FolderOpen size={12} /> Bibliothèque
                   </Button>
-                )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   Optionnel — affichée en haut du message de vérification (envoyé via sendPhoto).
                 </p>
@@ -1426,6 +1449,14 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
           </CardContent>
         </Card>
       )}
+
+      <MediaLibraryPicker
+        open={libTarget !== null}
+        onClose={() => setLibTarget(null)}
+        accept="image"
+        multiple={false}
+        onSelect={pickFromLibrary}
+      />
 
     </div>
   );

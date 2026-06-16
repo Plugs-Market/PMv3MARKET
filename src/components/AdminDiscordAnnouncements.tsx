@@ -3,8 +3,9 @@ import {
   ArrowLeft, Megaphone, Plus, Send, Save, Trash2, Copy, Play, Pause,
   ChevronDown, ChevronUp, History, X, Loader2, Link2, Upload, Image as ImageIcon,
   User as UserIcon, Palette, Type as TypeIcon, AlignLeft, ListTree, Hash, Clock, MousePointerClick, Target,
-  ArrowUp, ArrowDown, Rows3, ExternalLink,
+  ArrowUp, ArrowDown, Rows3, ExternalLink, FolderOpen,
 } from "lucide-react";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -772,6 +773,7 @@ const ImagePicker = ({
 }: { value: string; onChange: (v: string) => void; placeholder: string; sessionToken: string | null; compact?: boolean }) => {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [libOpen, setLibOpen] = useState(false);
   const handle = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) { toast.error("Image trop lourde (max 8 Mo)"); return; }
@@ -787,14 +789,24 @@ const ImagePicker = ({
     <div className={`flex gap-2 ${compact ? "items-center" : "items-start"}`}>
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
       <input ref={ref} type="file" accept="image/*" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
-      <Button type="button" size="icon" variant="outline" className="shrink-0" disabled={busy} onClick={() => ref.current?.click()}>
+      <Button type="button" size="icon" variant="outline" className="shrink-0" disabled={busy} onClick={() => ref.current?.click()} title="Uploader">
         {busy ? <Loader2 className="animate-spin" size={14} /> : <Upload size={14} />}
+      </Button>
+      <Button type="button" size="icon" variant="outline" className="shrink-0 border-primary/30 text-primary hover:bg-primary/10" onClick={() => setLibOpen(true)} title="Bibliothèque">
+        <FolderOpen size={14} />
       </Button>
       {value && (
         <Button type="button" size="icon" variant="ghost" className="shrink-0 text-destructive" onClick={() => onChange("")}>
           <X size={14} />
         </Button>
       )}
+      <MediaLibraryPicker
+        open={libOpen}
+        onClose={() => setLibOpen(false)}
+        accept="image"
+        multiple={false}
+        onSelect={(items) => { const it = items[0]; if (it) { onChange(it.url); toast.success("Image sélectionnée"); } }}
+      />
     </div>
   );
 };
