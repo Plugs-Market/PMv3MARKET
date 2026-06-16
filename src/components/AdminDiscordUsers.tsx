@@ -96,6 +96,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [publishChannel, setPublishChannel] = useState("");
   const [publishChannels, setPublishChannels] = useState<Channel[]>([]);
   const [publishEmbed, setPublishEmbed] = useState<EmbedConfig>({});
+  const [libField, setLibField] = useState<null | "thumbnail_url" | "image_url">(null);
   const [publishSending, setPublishSending] = useState(false);
   const [publishSaving, setPublishSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState<"thumbnail_url" | "image_url" | null>(null);
@@ -803,6 +804,13 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                         {publishEmbed[field] ? "Remplacer" : "Choisir une image"}
                       </span>
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => setLibField(field)}
+                      className="inline-flex items-center justify-center gap-1 text-xs px-3 py-2 border border-primary/30 text-primary rounded hover:bg-primary/10"
+                    >
+                      <FolderOpen size={12} /> Bibliothèque
+                    </button>
                   </div>
                   <Input className="text-xs" value={publishEmbed[field] || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, [field]: e.target.value })} placeholder="ou collez une URL https://..." />
                 </div>
