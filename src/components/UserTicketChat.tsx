@@ -214,7 +214,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   if (loading) {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       </div>
     );

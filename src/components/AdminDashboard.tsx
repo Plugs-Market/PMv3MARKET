@@ -53,7 +53,7 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
   ];
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Shield className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text">Dashboard Admin</h2>

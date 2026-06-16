@@ -247,7 +247,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
   if (view === "job" && activeJobId) {
     const pct = job && job.total > 0 ? Math.round((job.processed / job.total) * 100) : 0;
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={() => { stopRef.current = true; setView("home"); loadJobs(); }}><ArrowLeft size={20} /></Button>
           <UserPlus className="text-primary" size={22} />
@@ -340,7 +340,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
 
   if (view === "history") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={() => setView("home")}><ArrowLeft size={20} /></Button>
           <History className="text-primary" size={22} />
@@ -380,7 +380,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     const absent = preview?.filter((u) => !u.present) || [];
     const present = preview?.filter((u) => u.present) || [];
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={() => setView("home")}><ArrowLeft size={20} /></Button>
           <UserPlus className="text-primary" size={22} />
@@ -506,7 +506,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
 
   // home
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft size={20} /></Button>
         <UserPlus className="text-primary" size={22} />

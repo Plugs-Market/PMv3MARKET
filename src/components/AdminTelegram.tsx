@@ -55,7 +55,7 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   }
   if (activeSection === "welcome") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={goHome} className="shrink-0">
             <ArrowLeft size={20} />
@@ -69,7 +69,7 @@ const AdminTelegram = ({ onBack, embedded = false }: AdminTelegramProps) => {
   }
 
   return (
-    <div className={embedded ? "" : "px-4 py-6 pb-28 max-w-2xl mx-auto"}>
+    <div className={embedded ? "" : "px-4 py-6 pb-12 max-w-2xl mx-auto"}>
       {!embedded && (
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">

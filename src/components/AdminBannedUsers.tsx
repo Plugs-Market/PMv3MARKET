@@ -197,7 +197,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <button onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft size={20} />

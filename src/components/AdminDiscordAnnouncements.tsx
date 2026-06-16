@@ -333,7 +333,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   // ===== LIST VIEW =====
   if (view === "list") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-3xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-3xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
           <Megaphone className="text-primary" size={24} />
@@ -477,7 +477,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
     `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-6xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={() => { setView("list"); load(); }} className="shrink-0"><ArrowLeft size={20} /></Button>
         <Megaphone className="text-primary" size={24} />

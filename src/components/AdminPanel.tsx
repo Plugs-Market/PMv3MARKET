@@ -34,7 +34,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
 
   if (user?.grade !== "Admin") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto text-center">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto text-center">
         <p className="text-destructive font-semibold">Accès refusé</p>
       </div>
     );
