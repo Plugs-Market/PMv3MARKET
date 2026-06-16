@@ -55,10 +55,15 @@ const HeroBanner = () => {
   const [bufferVideos, setBufferVideos] = useState<[number, number]>([0, -1]);
   const [visibleBuffer, setVisibleBuffer] = useState(0);
   const [bufferReady, setBufferReady] = useState([false, false]);
+  // Cost optimization: only mount the second <video> element shortly before
+  // the crossfade is needed. Avoids downloading 2 clips on every page load.
+  const [hiddenMounted, setHiddenMounted] = useState(false);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
   const autoplayRetryTimersRef = useRef<number[]>([]);
   const autoplayFrameRef = useRef<number | null>(null);
+
+
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -160,13 +165,16 @@ const HeroBanner = () => {
       setBufferVideos(videos.length > 1 ? [0, 1] : [0, 0]);
       setVisibleBuffer(0);
       setBufferReady([false, false]);
+      setHiddenMounted(false);
       setVideoFailed(false);
     } else {
       setBufferVideos([0, -1]);
       setVisibleBuffer(0);
       setBufferReady([false, false]);
+      setHiddenMounted(false);
     }
   }, [videosKey]);
+
 
   const hasVideo = videos.length > 0;
 
@@ -266,10 +274,18 @@ const HeroBanner = () => {
   };
 
   const handleTimeUpdate = (bufIdx: number) => {
-    if (bufIdx !== visibleBuffer || swapArmedRef.current) return;
+    if (bufIdx !== visibleBuffer) return;
     const video = bufferRefs.current[bufIdx];
     if (!video || !video.duration || !isFinite(video.duration)) return;
     const remaining = video.duration - video.currentTime;
+
+    // Mount the hidden buffer ~6s before the swap to give it time to preload,
+    // but avoid downloading it during the entire playback (egress savings).
+    if (!hiddenMounted && remaining <= 6) {
+      setHiddenMounted(true);
+    }
+
+    if (swapArmedRef.current) return;
     if (remaining > CROSSFADE_LEAD_TIME) return;
 
     const hiddenBuf = 1 - bufIdx;
@@ -302,6 +318,7 @@ const HeroBanner = () => {
       });
     }
   };
+
 
   const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
 
@@ -361,6 +378,8 @@ const HeroBanner = () => {
         const url = getBufferUrl(bufIdx);
         if (!url) return null;
         const isVisible = bufIdx === visibleBuffer;
+        // Egress optimization: only mount the hidden <video> shortly before swap.
+        if (!isVisible && !hiddenMounted) return null;
         return (
           <video
             key={`hero-vid-${bufIdx}`}
@@ -373,8 +392,9 @@ const HeroBanner = () => {
             muted
             playsInline
             autoPlay
-            preload="auto"
+            preload={isVisible ? "auto" : "metadata"}
             loop={false}
+
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
