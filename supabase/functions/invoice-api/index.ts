@@ -351,29 +351,31 @@ Deno.serve(async (req) => {
               const blockHeight = tx.status?.block_height || 0;
               const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
               if (confirmations >= 1) {
+                const expectedFullSats = Math.round(parseFloat(pending.btc_amount) * 1e8);
+                if (pending.pending_order_id && receivedSats < expectedFullSats) {
+                  await supabase.from("invoices").update({ txid: tx.txid, confirmations }).eq("id", pending.id);
+                  break;
+                }
                 const btcEurRate = await getBtcEurRate();
-                const eurReceived = parseFloat(((receivedSats / 1e8) * btcEurRate).toFixed(2));
-                if (pending.pending_order_id) {
-                  const expectedFullSats = Math.round(parseFloat(pending.btc_amount) * 1e8);
-                  if (receivedSats >= expectedFullSats) {
-                    await supabase.from("orders").update({ status: "payee" }).eq("id", pending.pending_order_id);
-                    await supabase.from("invoices").update({
-                      status: "confirmed", txid: tx.txid, confirmations,
-                      confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-                    }).eq("id", pending.id);
-                    notifyUser(supabase, user.id, "order_paid" as any, {
-                      amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
-                    });
-                  }
-                } else {
-                  const newBalance = Number(user.balance_eur) + eurReceived;
-                  await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
-                  await supabase.from("invoices").update({
-                    status: "confirmed", txid: tx.txid, confirmations,
-                    confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-                  }).eq("id", pending.id);
+                const eurReceived = pending.pending_order_id
+                  ? Number(pending.amount_eur)
+                  : parseFloat(((receivedSats / 1e8) * btcEurRate).toFixed(2));
+                const { data: rpcRes } = await supabase.rpc("confirm_btc_invoice", {
+                  p_invoice_id: pending.id,
+                  p_txid: tx.txid,
+                  p_confirmations: confirmations,
+                  p_amount_eur: eurReceived,
+                });
+                const result = (rpcRes as any)?.result;
+                if (result === "wallet_credited") {
                   notifyUser(supabase, user.id, "wallet_credited", {
-                    amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
+                    amount: eurReceived.toFixed(2),
+                    new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                  });
+                } else if (result === "order_paid") {
+                  notifyUser(supabase, user.id, "order_paid" as any, {
+                    amount: eurReceived.toFixed(2),
+                    order_id: pending.pending_order_id,
                   });
                 }
                 return jsonRes({ success: true, invoice: null });
@@ -381,6 +383,7 @@ Deno.serve(async (req) => {
                 await supabase.from("invoices").update({ txid: tx.txid, confirmations }).eq("id", pending.id);
               }
               break;
+
             }
           }
         }
