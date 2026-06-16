@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp, ArrowLeft } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import ProductStatsDialog from "@/components/ProductStatsDialog";
@@ -692,6 +692,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
   return (
     <div className="space-y-4">
+      {!showModal && (<>
+
       <div className="flex items-center gap-2">
         <Input
           value={searchQuery}
@@ -717,16 +719,20 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
         </Button>
-      
+      </>)}
 
-      <Dialog open={showModal} onOpenChange={setShowModal}>
-        <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {false ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
-            </DialogTitle>
-          </DialogHeader>
+      {showModal && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-1 px-1 py-2 border-b border-border">
+            <Button variant="ghost" size="icon" onClick={() => setShowModal(false)} className="h-9 w-9 shrink-0">
+              <ArrowLeft size={18} />
+            </Button>
+            <h2 className="text-base font-semibold flex-1 truncate">
+              {editProduct ? "Modifier le produit" : "Nouveau produit"}
+            </h2>
+          </div>
           <div className="space-y-4 py-2">
+
             <Input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -1273,8 +1279,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               )}
             </div>
           </div>
-          <DialogFooter className="flex-col gap-2">
-            {!false && editProduct && (
+          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
+            {editProduct && (
               <Button
                 type="button"
                 variant="outline"
@@ -1287,15 +1293,16 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             )}
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
-                {false ? "Fermer" : "Annuler"}
+                Annuler
               </Button>
-                              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
-                  {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
-                </Button>
+              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+              </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </div>
+      )}
+
 
       <MediaLibraryPicker
         open={libPickerOpen !== null}
@@ -1329,7 +1336,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         />
       )}
 
-      <div className="space-y-2" ref={listRef}>
+      {!showModal && (<div className="space-y-2" ref={listRef}>
         {filteredProducts.map((p, i) => (
           <div
             key={p.id}
@@ -1384,7 +1391,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         {filteredProducts.length === 0 && (
           <p className="text-muted-foreground text-center text-sm py-8">{searchQuery ? "Aucun résultat" : "Aucun produit"}</p>
         )}
-      </div>
+      </div>)}
     </div>
   );
 };
