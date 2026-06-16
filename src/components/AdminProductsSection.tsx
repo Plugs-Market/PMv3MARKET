@@ -1336,7 +1336,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         />
       )}
 
-      <div className="space-y-2" ref={listRef}>
+      {!showModal && (<div className="space-y-2" ref={listRef}>
         {filteredProducts.map((p, i) => (
           <div
             key={p.id}
