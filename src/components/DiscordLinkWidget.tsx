@@ -33,16 +33,31 @@ const DiscordLinkWidget = () => {
   }, [token]);
 
   useEffect(() => {
-    refresh();
-    // Si on revient d'un callback OAuth, on rafraîchit
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("discord_linked") === "1") {
-      toast.success("Compte Discord lié avec succès");
-      // Nettoyer l'URL
-      const url = new URL(window.location.href);
-      url.searchParams.delete("discord_linked");
-      window.history.replaceState({}, "", url.toString());
-    }
-  }, [refresh]);
+    if (typeof window === "undefined") { refresh(); return; }
+    const params = new URLSearchParams(window.location.search);
+    const finalizeId = params.get("finalize_discord_link");
+    const cleanUrl = () => {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("finalize_discord_link");
+      u.searchParams.delete("discord_linked");
+      window.history.replaceState({}, "", u.toString());
+    };
+    (async () => {
+      if (finalizeId && token) {
+        const { data } = await supabase.functions.invoke("discord-verify", {
+          body: { action: "link_account_finalize", session_token: token, intent_id: finalizeId },
+        });
+        if (data?.success) toast.success("Compte Discord lié avec succès");
+        else toast.error(data?.error || "Liaison Discord impossible");
+        cleanUrl();
+      } else if (params.get("discord_linked") === "1") {
+        toast.success("Compte Discord lié avec succès");
+        cleanUrl();
+      }
+      refresh();
+    })();
+  }, [refresh, token]);
+
 
   const handleLink = async () => {
     if (!token) return;

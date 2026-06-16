@@ -1192,6 +1192,10 @@ export type Database = {
           expires_at: string
           id: string
           link_id: string | null
+          pending_at: string | null
+          pending_discord_id: string | null
+          pending_payload: Json | null
+          session_token_hash: string | null
         }
         Insert: {
           app_user_id: string
@@ -1200,6 +1204,10 @@ export type Database = {
           expires_at?: string
           id?: string
           link_id?: string | null
+          pending_at?: string | null
+          pending_discord_id?: string | null
+          pending_payload?: Json | null
+          session_token_hash?: string | null
         }
         Update: {
           app_user_id?: string
@@ -1208,6 +1216,10 @@ export type Database = {
           expires_at?: string
           id?: string
           link_id?: string | null
+          pending_at?: string | null
+          pending_discord_id?: string | null
+          pending_payload?: Json | null
+          session_token_hash?: string | null
         }
         Relationships: []
       }
