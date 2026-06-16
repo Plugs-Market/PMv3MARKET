@@ -11,15 +11,14 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 async function sha256(s: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(s);
 }
 
 async function authenticateAdmin(supabase: any, sessionToken: string) {
   if (typeof sessionToken !== "string" || sessionToken.length < 10) return null;
   const tokenHash = await sha256(sessionToken);
   const { data: session } = await supabase
-    .from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+    .from("session_tokens").select("user_id, expires_at").in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)]).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   const { data: user } = await supabase.from("app_users").select("id, grade, grades").eq("id", session.user_id).maybeSingle();
   if (!user) return null;
