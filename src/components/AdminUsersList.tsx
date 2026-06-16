@@ -469,16 +469,23 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </button>
       </div>
 
-      <Tabs defaultValue="site" className="w-full">
+      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
         <TabsList className="w-full mb-4">
-          <TabsTrigger value="site" className="flex-1 text-xs gap-1.5">
-            <Users size={14} /> Site ({totalSiteUsers})
+          <TabsTrigger value="site" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
+            <Users size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalSiteUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
-            <MessageSquare size={14} /> Telegram ({totalTgUsers})
+          <TabsTrigger value="telegram" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
+            <MessageSquare size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalTgUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 text-xs gap-1.5">
-            <Eye size={14} /> Visiteurs ({totalVisitors})
+          <TabsTrigger value="discord" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
+            <DiscordIcon size={16} />
+            <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
+          </TabsTrigger>
+          <TabsTrigger value="visitors" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
+            <Eye size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
         </TabsList>
 
