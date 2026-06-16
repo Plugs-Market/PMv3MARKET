@@ -33,7 +33,7 @@ async function getHmacKey(): Promise<CryptoKey> {
   if (_hmacKey) return _hmacKey;
   _hmacKey = await crypto.subtle.importKey(
     "raw",
-    ENC.encode(getSecret()),
+    ENC.encode(getSecret()).buffer as ArrayBuffer,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -46,7 +46,7 @@ async function getAesKey(): Promise<CryptoKey> {
   const raw = await deriveAesRawKey();
   _aesKey = await crypto.subtle.importKey(
     "raw",
-    raw,
+    raw.buffer as ArrayBuffer,
     { name: "AES-GCM" },
     false,
     ["encrypt", "decrypt"],
