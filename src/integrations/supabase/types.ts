@@ -1223,6 +1223,21 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_login_states: {
+        Row: {
+          created_at: string
+          state: string
+        }
+        Insert: {
+          created_at?: string
+          state: string
+        }
+        Update: {
+          created_at?: string
+          state?: string
+        }
+        Relationships: []
+      }
       discord_member_event_runs: {
         Row: {
           channel_id: string | null
