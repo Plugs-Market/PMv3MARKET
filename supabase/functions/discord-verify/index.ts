@@ -651,13 +651,94 @@ Deno.serve(async (req) => {
         return json({ success: true });
       }
 
+      if (action === "link_account_finalize") {
+        const intentId = typeof payload?.intent_id === "string" ? payload.intent_id : "";
+        if (!intentId) return json({ error: "intent_id requis" }, 400);
+        const { data: intent } = await supabase
+          .from("discord_link_intents")
+          .select("*")
+          .eq("id", intentId)
+          .maybeSingle();
+        if (!intent) return json({ error: "Intent introuvable" }, 404);
+        if (intent.consumed_at) return json({ error: "Déjà consommé" }, 400);
+        if (new Date(intent.expires_at as string) < new Date()) return json({ error: "Expiré" }, 400);
+        // SECURITY: la finalisation doit venir de la même session que celle qui a démarré le lien.
+        if (intent.app_user_id !== appUserId) return json({ error: "Session différente de l'initiateur" }, 403);
+        if (intent.session_token_hash && intent.session_token_hash !== tokenHash) {
+          return json({ error: "Session différente de l'initiateur" }, 403);
+        }
+        if (!intent.pending_discord_id || !intent.pending_payload) {
+          return json({ error: "OAuth Discord non complété" }, 400);
+        }
+        const p = intent.pending_payload as any;
+        // Re-check unicité au moment de la finalisation
+        const { data: existingDiscord } = await supabase
+          .from("discord_verified_users")
+          .select("id, app_user_id")
+          .eq("discord_id", intent.pending_discord_id)
+          .maybeSingle();
+        if (existingDiscord && existingDiscord.app_user_id && existingDiscord.app_user_id !== appUserId) {
+          return json({ error: "Ce compte Discord est déjà associé à un autre utilisateur" }, 409);
+        }
+        const nowIso = new Date().toISOString();
+        const enc = {
+          access_token_encrypted: p.access_token,
+          refresh_token_encrypted: p.refresh_token,
+          token_expires_at: p.token_expires_at,
+        };
+        if (existingDiscord) {
+          await supabase.from("discord_verified_users").update({
+            discord_username: p.discord_username,
+            discord_global_name: p.discord_global_name,
+            avatar: p.avatar,
+            email: p.email,
+            ...enc,
+            scopes: "identify guilds.join",
+            last_verified_at: nowIso,
+            app_user_id: appUserId,
+          }).eq("id", existingDiscord.id);
+        } else {
+          await supabase.from("discord_verified_users").insert({
+            discord_id: intent.pending_discord_id,
+            discord_username: p.discord_username,
+            discord_global_name: p.discord_global_name,
+            avatar: p.avatar,
+            email: p.email,
+            ...enc,
+            scopes: "identify guilds.join",
+            app_user_id: appUserId,
+          });
+        }
+        // Si l'intent était associé à un vérificateur/lien, on essaye d'ajouter le rôle/serveur
+        if (intent.link_id) {
+          try {
+            const cfgF = await loadConfig(supabase);
+            if (cfgF?.botToken) {
+              const { data: vLink } = await supabase
+                .from("discord_verification_links")
+                .select("*")
+                .eq("id", intent.link_id)
+                .maybeSingle();
+              if (vLink && vLink.is_active) {
+                const accessPlain = await decrypt(p.access_token).catch(() => null);
+                const roleIds = vLink.role_id ? [vLink.role_id as string] : [];
+                if (accessPlain) {
+                  await addMemberToGuild(cfgF.botToken, vLink.guild_id as string, intent.pending_discord_id as string, accessPlain, roleIds).catch(() => {});
+                  if (vLink.role_id) await tryAssignRole(cfgF.botToken, vLink.guild_id as string, intent.pending_discord_id as string, vLink.role_id as string).catch(() => {});
+                }
+              }
+            }
+          } catch {}
+        }
+        await supabase.from("discord_link_intents").update({ consumed_at: nowIso, pending_payload: null }).eq("id", intent.id);
+        return json({ success: true });
+      }
+
       // link_account_start
       const cfg = await loadConfig(supabase);
       if (!cfg?.clientId || !cfg?.clientSecret) {
         return json({ error: "OAuth Discord non configuré" }, 400);
       }
-      // Empêcher si Discord déjà lié à un autre utilisateur
-      // (la contrainte d'unicité protège côté DB, on prévient juste l'utilisateur)
 
       // Choisir un lien marqué « vérificateur de connexion » (le 1er actif)
       const { data: verifierLink } = await supabase
@@ -669,10 +750,10 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
 
-      // Créer l'intent (15 min)
+      // Créer l'intent (15 min) — borné à la session courante (anti-vol d'URL OAuth)
       const { data: intent, error: intErr } = await supabase
         .from("discord_link_intents")
-        .insert({ app_user_id: appUserId, link_id: verifierLink?.id || null })
+        .insert({ app_user_id: appUserId, link_id: verifierLink?.id || null, session_token_hash: tokenHash })
         .select("id")
         .single();
       if (intErr || !intent) return json({ error: intErr?.message || "Erreur création intent" }, 500);
@@ -687,6 +768,7 @@ Deno.serve(async (req) => {
       oauthUrl.searchParams.set("prompt", "consent");
       return json({ url: oauthUrl.toString() });
     }
+
 
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Non autorisé" }, 401);
