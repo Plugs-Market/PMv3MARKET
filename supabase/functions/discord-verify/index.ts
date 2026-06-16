@@ -614,10 +614,11 @@ Deno.serve(async (req) => {
     }
 
     // ===== USER-FACING (authenticated user, not admin) =====
-    if (action === "link_account_start" || action === "get_link_status" || action === "unlink_account") {
+    if (action === "link_account_start" || action === "get_link_status" || action === "unlink_account" || action === "link_account_finalize") {
       const sToken = typeof session_token === "string" ? session_token : "";
       if (!sToken) return json({ error: "Session requise" }, 401);
       const tokenHash = await sha256Hex(sToken);
+
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
