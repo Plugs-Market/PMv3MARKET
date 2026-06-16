@@ -970,6 +970,53 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         </DialogContent>
       </Dialog>
 
+      {/* Ban dialog */}
+      <Dialog open={!!banningUser} onOpenChange={(o) => !o && setBanningUser(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Ban size={16} /> Bannir {banningUser?.discord_global_name || banningUser?.discord_username || banningUser?.discord_id}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded p-2">
+              Cet utilisateur sera banni de <strong>tous les serveurs Discord</strong> où votre bot est présent et dispose de la permission « Bannir des membres ».
+              Si son compte Discord est lié à un compte du site, le compte du site et son éventuel profil Telegram seront aussi bannis (multi-ban).
+            </p>
+            <div>
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea
+                placeholder="Optionnel"
+                value={banReason}
+                onChange={(e) => setBanReason(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Durée</Label>
+              <Select value={banDuration} onValueChange={setBanDuration}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent className="z-[1400] bg-popover">
+                  <SelectItem value="1">1 heure</SelectItem>
+                  <SelectItem value="24">24 heures</SelectItem>
+                  <SelectItem value="168">7 jours</SelectItem>
+                  <SelectItem value="720">30 jours</SelectItem>
+                  <SelectItem value="permanent">Permanent</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setBanningUser(null)}>Annuler</Button>
+            <Button variant="destructive" onClick={handleBan} disabled={banLoading}>
+              {banLoading ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />}
+              Confirmer le ban
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
       {/* Publish embed dialog */}
       <Dialog open={!!publishLink} onOpenChange={(o) => !o && setPublishLink(null)}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
