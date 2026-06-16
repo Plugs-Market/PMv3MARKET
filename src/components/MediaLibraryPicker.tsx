@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, ImageIcon, Video, Check, Search } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, ImageIcon, Video, Check, Search, FolderOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,12 @@ export interface MediaLibraryItem {
   name: string;
   url: string;
   type: "image" | "video";
+}
+
+interface Album {
+  id: string;
+  name: string;
+  count: number;
 }
 
 interface Props {
@@ -31,6 +38,7 @@ interface Props {
 /**
  * Sélecteur de médias depuis la bibliothèque admin (Edge function `admin-media`).
  * L'accès est protégé serveur-side (admin / demo admin uniquement).
+ * UI unifiée : tabs type + filtre album + recherche dans toutes les pages admin.
  */
 export default function MediaLibraryPicker({
   open,
@@ -42,30 +50,64 @@ export default function MediaLibraryPicker({
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
+  const [albums, setAlbums] = useState<Album[]>([]);
+  /** Map "bucket::path" -> Set<album_id> */
+  const [itemAlbums, setItemAlbums] = useState<Record<string, Set<string>>>({});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "image" | "video">(accept === "all" ? "all" : accept);
+  const [albumFilter, setAlbumFilter] = useState<string>("all");
   const [picked, setPicked] = useState<Record<string, MediaLibraryItem>>({});
 
   useEffect(() => {
     if (!open) return;
     setPicked({});
+    setAlbumFilter("all");
+    setSearch("");
     setLoading(true);
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
       if (!token) { toast.error("Non authentifié"); setLoading(false); onClose(); return; }
       try {
-        const { data, error } = await supabase.functions.invoke("admin-media", {
-          body: { action: "list_all", session_token: token },
-        });
-        if (error || !data?.success) {
-          toast.error(data?.error || "Bibliothèque indisponible");
+        const [mediaRes, albumsRes] = await Promise.all([
+          supabase.functions.invoke("admin-media", { body: { action: "list_all", session_token: token } }),
+          supabase.functions.invoke("admin-media", { body: { action: "list_albums", session_token: token } }),
+        ]);
+        if (mediaRes.error || !mediaRes.data?.success) {
+          toast.error(mediaRes.data?.error || "Bibliothèque indisponible");
           onClose();
           return;
         }
-        const all: MediaLibraryItem[] = (data.items || []).map((it: any) => ({
+        const all: MediaLibraryItem[] = (mediaRes.data.items || []).map((it: any) => ({
           bucket: it.bucket, path: it.path, name: it.name, url: it.url, type: it.type,
         }));
         setItems(all);
+
+        if (albumsRes.data?.success && Array.isArray(albumsRes.data.albums)) {
+          const albs: Album[] = albumsRes.data.albums.map((a: any) => ({
+            id: a.id, name: a.name, count: a.count || 0,
+          }));
+          setAlbums(albs);
+
+          // Récupère le mapping items <-> albums (en parallèle pour chaque album).
+          const entries = await Promise.all(
+            albs.map(async (a) => {
+              const r = await supabase.functions.invoke("admin-media", {
+                body: { action: "list_album_items", session_token: token, album_id: a.id },
+              });
+              const list = (r.data?.items || []) as Array<{ bucket: string; path: string }>;
+              return [a.id, list] as const;
+            })
+          );
+          const map: Record<string, Set<string>> = {};
+          for (const [albumId, list] of entries) {
+            for (const it of list) {
+              const k = `${it.bucket}::${it.path}`;
+              if (!map[k]) map[k] = new Set();
+              map[k].add(albumId);
+            }
+          }
+          setItemAlbums(map);
+        }
       } catch {
         toast.error("Erreur réseau");
         onClose();
@@ -73,16 +115,24 @@ export default function MediaLibraryPicker({
     })();
   }, [open]);
 
+  const key = (i: MediaLibraryItem) => `${i.bucket}::${i.path}`;
+
   const filtered = useMemo(() => {
     let arr = items;
     if (accept !== "all") arr = arr.filter((i) => i.type === accept);
     if (filter !== "all") arr = arr.filter((i) => i.type === filter);
+    if (albumFilter !== "all") {
+      if (albumFilter === "__none__") {
+        arr = arr.filter((i) => !itemAlbums[key(i)]);
+      } else {
+        arr = arr.filter((i) => itemAlbums[key(i)]?.has(albumFilter));
+      }
+    }
     const q = search.trim().toLowerCase();
     if (q) arr = arr.filter((i) => i.name.toLowerCase().includes(q) || i.path.toLowerCase().includes(q));
     return arr;
-  }, [items, accept, filter, search]);
+  }, [items, accept, filter, albumFilter, itemAlbums, search]);
 
-  const key = (i: MediaLibraryItem) => `${i.bucket}::${i.path}`;
   const isPicked = (i: MediaLibraryItem) => !!picked[key(i)];
   const pickedCount = Object.keys(picked).length;
 
@@ -124,20 +174,39 @@ export default function MediaLibraryPicker({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-2">
+          <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher…" className="pl-9" />
           </div>
-          {accept === "all" && (
-            <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
-              <TabsList>
-                <TabsTrigger value="all">Tout</TabsTrigger>
-                <TabsTrigger value="image"><ImageIcon size={14} className="mr-1" />Images</TabsTrigger>
-                <TabsTrigger value="video"><Video size={14} className="mr-1" />Vidéos</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            {accept === "all" && (
+              <Tabs value={filter} onValueChange={(v) => setFilter(v as any)} className="shrink-0">
+                <TabsList>
+                  <TabsTrigger value="all">Tout</TabsTrigger>
+                  <TabsTrigger value="image"><ImageIcon size={14} className="mr-1" />Images</TabsTrigger>
+                  <TabsTrigger value="video"><Video size={14} className="mr-1" />Vidéos</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+
+            <Select value={albumFilter} onValueChange={setAlbumFilter}>
+              <SelectTrigger className="flex-1 sm:max-w-[260px]">
+                <FolderOpen size={14} className="mr-1 shrink-0" />
+                <SelectValue placeholder="Tous les albums" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les albums</SelectItem>
+                <SelectItem value="__none__">Sans album</SelectItem>
+                {albums.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name} ({a.count})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto -mx-2 px-2">
