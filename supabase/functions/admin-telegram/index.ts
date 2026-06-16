@@ -163,6 +163,7 @@ Deno.serve(async (req) => {
         image_file: formData.get("image_file") as File | null,
         subscription_image_file: formData.get("subscription_image_file") as File | null,
         media_files: formData.getAll("media_files").filter((f) => f instanceof File) as File[],
+        library_media: formData.get("library_media") ? JSON.parse(formData.get("library_media") as string) : undefined,
         bot_target: formData.get("bot_target") as string | null,
         remove_image: formData.get("remove_image") === "true",
         remove_subscription_image: formData.get("remove_subscription_image") === "true",
