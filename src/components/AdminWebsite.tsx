@@ -65,6 +65,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const pwaIconInputRef = useRef<HTMLInputElement>(null);
+  const [pickerOpen, setPickerOpen] = useState<null | "banner" | "banner_video">(null);
 
   // Social links state
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
