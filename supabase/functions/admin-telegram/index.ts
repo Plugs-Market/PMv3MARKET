@@ -1203,16 +1203,45 @@ Deno.serve(async (req) => {
         return true;
       });
 
+      const newlyCaptured = new Set<number>();
       const captureFileIds = (results: any[]) => {
         for (let i = 0; i < results.length && i < mediaItems.length; i++) {
           const m = results[i];
           if (mediaItems[i].file_id) continue;
           if (m?.photo && Array.isArray(m.photo) && m.photo.length > 0) {
             mediaItems[i].file_id = m.photo[m.photo.length - 1].file_id;
+            newlyCaptured.add(i);
           } else if (m?.video?.file_id) {
             mediaItems[i].file_id = m.video.file_id;
+            newlyCaptured.add(i);
           }
         }
+      };
+
+      // Persiste les file_id capturés pour réutilisation lors d'envois ultérieurs.
+      // N'enregistre QUE les médias provenant de la bibliothèque (bucket+path stables),
+      // pas les uploads jetables "broadcast_<timestamp>" qui ne seront jamais réutilisés.
+      const persistCapturedFileIds = async () => {
+        if (newlyCaptured.size === 0) return;
+        const rows: any[] = [];
+        for (const idx of newlyCaptured) {
+          const m = mediaItems[idx];
+          if (!m.file_id || !m.bucket || !m.path) continue;
+          if (m.path.startsWith("broadcast_")) continue;
+          rows.push({
+            bot_token_hash: botTokenHash,
+            bucket: m.bucket,
+            path: m.path,
+            media_type: m.type,
+            file_id: m.file_id,
+          });
+        }
+        if (rows.length === 0) return;
+        const { error } = await supabase
+          .from("telegram_media_file_ids")
+          .upsert(rows, { onConflict: "bot_token_hash,bucket,path,media_type" });
+        if (error) console.warn("[file_id cache] upsert failed:", error.message);
+        newlyCaptured.clear();
       };
 
       const refOf = (m: MediaItem) => m.file_id || m.url;
