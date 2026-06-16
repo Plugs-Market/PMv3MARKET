@@ -31,6 +31,46 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.8",
+    date: "2026-06-16",
+    title: "Admin — Onglet Discord, optimisations requêtes & enrichissement profils",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🧑‍💼 PAGE ADMIN CHANGELOGS ━━━━━━━━━━",
+      "Nouvelle page 'Changelogs' dans le panel admin listant l'historique des mises à jour du projet.",
+      "━━━━━━━━━━ 🧩 ONGLET DISCORD & ICÔNES UTILISATEURS ━━━━━━━━━━",
+      "Nouvel onglet Discord dans la liste des utilisateurs admin (entre Telegram et Visiteurs).",
+      "Liste des utilisateurs vérifiés via OAuth Discord avec leurs infos publiques enrichies.",
+      "Les titres texte des onglets (Utilisateur / Telegram / Discord / Visiteurs) sont remplacés par des icônes pour un design plus compact.",
+      "━━━━━━━━━━ 🐛 FIXES UI & LOGO TELEGRAM ━━━━━━━━━━",
+      "Correction du glitch d'overlay noir sur les onglets de la page utilisateurs (overflow-hidden + min-w-0).",
+      "Transitions de page plus fluides.",
+      "Logo Telegram remplacé par un SVG fidèle au logo officiel (avion en papier).",
+      "━━━━━━━━━━ 🚀 OPTIMISATIONS REQUÊTES & CHARGEMENT ━━━━━━━━━━",
+      "Compteur Discord affiché instantanément dès l'arrivée sur la page (chargement en parallèle au montage).",
+      "Double passe sur la liste Discord : affichage rapide (< 300 ms) avec skip_enrich, puis enrichissement en arrière-plan.",
+      "Edge function discord-verify optimisée : paramètre skip_enrich pour réponses instantanées, cache mémoire étendu à 30 min, timeout réduit à 1.5 s.",
+      "useMemo sur tous les filtres et compteurs d'IP — plus de recalculs inutiles à chaque render.",
+      "useCallback sur fetchDiscordVerified et formatDate pour stabiliser les dépendances.",
+      "━━━━━━━━━━ 🖼️ PROFILS DISCORD ENRICHI ━━━━━━━━━━",
+      "Correction du chargement des avatars Discord (détection URL complète vs hash, extension .gif/.png).",
+      "Affichage de la bannière Discord en haut de la carte utilisateur (ou bandeau couleur d'accent).",
+      "Badges Discord visibles (HypeSquad, Active Developer, Nitro…).",
+      "Date de création du compte calculée depuis le snowflake + ancienneté en années.",
+      "Affichage du type Nitro (Classic / Boost / Basic).",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "src/components/AdminChangelogs.tsx",
+        "supabase/functions/discord-verify/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.7",
     date: "2026-06-16",
     title: "Login — Mémorisation sécurisée des identifiants",
