@@ -56,24 +56,31 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
 
   const load = async () => {
     setLoading(true);
-    const token = localStorage.getItem("plugs_market_token");
-    const [{ data }, { data: shop }, { data: setting }] = await Promise.all([
-      supabase.functions.invoke("admin-telegram", {
-        body: { action: "list_contact_links", session_token: token },
-      }),
-      supabase.functions.invoke("admin-shop", {
-        body: { action: "get_public_shop_data" },
-      }),
-      supabase.functions.invoke("admin-telegram", {
-        body: { action: "get_meetup_ticket_setting", session_token: token },
-      }),
-    ]);
-    setLinks((data?.links || []).map((l: any) => ({ ...l, platform: (l.platform as Platform) || "telegram" })));
-    const cats = (shop?.categories || []).map((c: any) => ({ id: c.id, name: c.name }));
-    setCategories(cats);
-    setTicketEnabled(setting?.enabled !== false);
-    setLoading(false);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const [{ data }, { data: shop }, { data: setting }] = await Promise.all([
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "list_contact_links", session_token: token },
+        }),
+        supabase.functions.invoke("admin-shop", {
+          body: { action: "get_public_shop_data" },
+        }),
+        supabase.functions.invoke("admin-telegram", {
+          body: { action: "get_meetup_ticket_setting", session_token: token },
+        }),
+      ]);
+      setLinks((data?.links || []).map((l: any) => ({ ...l, platform: (l.platform as Platform) || "telegram" })));
+      const cats = (shop?.categories || []).map((c: any) => ({ id: c.id, name: c.name }));
+      setCategories(cats);
+      setTicketEnabled(setting?.enabled !== false);
+    } catch (e: any) {
+      console.error("AdminTelegramContactLinks load error:", e);
+      toast.error("Erreur de chargement");
+    } finally {
+      setLoading(false);
+    }
   };
+
 
   const toggleTicketEnabled = async (v: boolean) => {
     setSavingTicket(true);
