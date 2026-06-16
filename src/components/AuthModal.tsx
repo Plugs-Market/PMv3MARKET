@@ -13,6 +13,13 @@ import {
 } from "@/components/ui/dialog";
 import { LogIn, UserPlus, Key, Copy, Check, Eye, EyeOff, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  saveCredentials,
+  loadCredentials,
+  clearCredentials,
+  hasSavedCredentials,
+} from "@/lib/credentialsVault";
 
 type AuthView = "login" | "register-seed" | "register-details" | "recover";
 
@@ -47,6 +54,24 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+
+  // Pré-remplit les champs si des identifiants chiffrés sont présents
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      if (!hasSavedCredentials()) return;
+      const creds = await loadCredentials();
+      if (cancelled || !creds) return;
+      setUsername(creds.username);
+      setPassword(creds.password);
+      setRememberMe(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const reset = () => {
     setUsername("");
@@ -80,6 +105,11 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
     setLoading(false);
 
     if (result.success) {
+      if (rememberMe) {
+        await saveCredentials({ username, password });
+      } else {
+        clearCredentials();
+      }
       toast.success("Connecté avec succès !");
       handleOpenChange(false);
     } else {
@@ -207,6 +237,24 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
                   </button>
                 </div>
               </div>
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <Checkbox
+                  id="remember-me"
+                  checked={rememberMe}
+                  onCheckedChange={(v) => {
+                    const next = v === true;
+                    setRememberMe(next);
+                    if (!next) clearCredentials();
+                  }}
+                  className="mt-0.5"
+                />
+                <span className="text-sm text-muted-foreground leading-tight">
+                  Rester connecté sur cet appareil
+                  <span className="block text-xs text-muted-foreground/70">
+                    Identifiants chiffrés (AES-GCM) et stockés localement.
+                  </span>
+                </span>
+              </label>
               <Button onClick={handleLogin} disabled={loading} className="w-full">
                 {loading ? "Connexion..." : "Se connecter"}
               </Button>
