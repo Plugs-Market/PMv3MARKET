@@ -141,6 +141,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [historyUser, setHistoryUser] = useState<VerifiedUser | null>(null);
   const [historyUses, setHistoryUses] = useState<Use[]>([]);
 
+  // Ban
+  const [banningUser, setBanningUser] = useState<VerifiedUser | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDuration, setBanDuration] = useState("permanent");
+  const [banLoading, setBanLoading] = useState(false);
+  const [unbanLoading, setUnbanLoading] = useState<string | null>(null);
+
+
   // Publish embed dialog
   const [publishLink, setPublishLink] = useState<Link | null>(null);
   const [publishGuild, setPublishGuild] = useState("");
