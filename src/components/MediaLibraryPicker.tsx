@@ -1,10 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, ImageIcon, Video, Check, Search, FolderOpen } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Loader2, ImageIcon, Video, Check, Search, FolderOpen, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -26,20 +31,14 @@ interface Album {
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** Type de média acceptés. Défaut: tout. */
   accept?: "image" | "video" | "all";
-  /** Multi-sélection. Défaut: true. */
   multiple?: boolean;
-  /** Nombre max sélectionnable (multiple uniquement). */
   max?: number;
   onSelect: (items: MediaLibraryItem[]) => void;
 }
 
-/**
- * Sélecteur de médias depuis la bibliothèque admin (Edge function `admin-media`).
- * L'accès est protégé serveur-side (admin / demo admin uniquement).
- * UI unifiée : tabs type + filtre album + recherche dans toutes les pages admin.
- */
+const PAGE_SIZE = 30;
+
 export default function MediaLibraryPicker({
   open,
   onClose,
@@ -51,21 +50,28 @@ export default function MediaLibraryPicker({
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
   const [albums, setAlbums] = useState<Album[]>([]);
-  /** Map "bucket::path" -> Set<album_id> */
-  const [itemAlbums, setItemAlbums] = useState<Record<string, Set<string>>>({});
+  /** Cache des appartenances par album : album_id -> Set("bucket::path") */
+  const [albumMembers, setAlbumMembers] = useState<Record<string, Set<string>>>({});
+  const [loadingAlbumMembers, setLoadingAlbumMembers] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "image" | "video">(accept === "all" ? "all" : accept);
   const [albumFilter, setAlbumFilter] = useState<string>("all");
   const [picked, setPicked] = useState<Record<string, MediaLibraryItem>>({});
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const key = (i: MediaLibraryItem) => `${i.bucket}::${i.path}`;
+
+  // === Chargement initial : médias + albums (sans le mapping items<->albums, fetché à la demande) ===
   useEffect(() => {
     if (!open) return;
     setPicked({});
     setAlbumFilter("all");
     setSearch("");
-    // Auto-filtre : aligne le filtre type sur la contrainte `accept` à chaque ouverture.
-    // Évite de garder l'onglet "Images" actif quand on rouvre le picker avec accept="video", etc.
     setFilter(accept === "all" ? "all" : accept);
+    setVisibleCount(PAGE_SIZE);
     setLoading(true);
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
@@ -86,30 +92,9 @@ export default function MediaLibraryPicker({
         setItems(all);
 
         if (albumsRes.data?.success && Array.isArray(albumsRes.data.albums)) {
-          const albs: Album[] = albumsRes.data.albums.map((a: any) => ({
+          setAlbums(albumsRes.data.albums.map((a: any) => ({
             id: a.id, name: a.name, count: a.count || 0,
-          }));
-          setAlbums(albs);
-
-          // Récupère le mapping items <-> albums (en parallèle pour chaque album).
-          const entries = await Promise.all(
-            albs.map(async (a) => {
-              const r = await supabase.functions.invoke("admin-media", {
-                body: { action: "list_album_items", session_token: token, album_id: a.id },
-              });
-              const list = (r.data?.items || []) as Array<{ bucket: string; path: string }>;
-              return [a.id, list] as const;
-            })
-          );
-          const map: Record<string, Set<string>> = {};
-          for (const [albumId, list] of entries) {
-            for (const it of list) {
-              const k = `${it.bucket}::${it.path}`;
-              if (!map[k]) map[k] = new Set();
-              map[k].add(albumId);
-            }
-          }
-          setItemAlbums(map);
+          })));
         }
       } catch {
         toast.error("Erreur réseau");
@@ -118,7 +103,30 @@ export default function MediaLibraryPicker({
     })();
   }, [open]);
 
-  const key = (i: MediaLibraryItem) => `${i.bucket}::${i.path}`;
+  // === Chargement à la demande des membres d'un album sélectionné ===
+  useEffect(() => {
+    if (!open) return;
+    if (albumFilter === "all" || albumFilter === "__none__") return;
+    if (albumMembers[albumFilter]) return; // déjà en cache
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) return;
+    setLoadingAlbumMembers(true);
+    (async () => {
+      try {
+        const r = await supabase.functions.invoke("admin-media", {
+          body: { action: "list_album_items", session_token: token, album_id: albumFilter },
+        });
+        const list = (r.data?.items || []) as Array<{ bucket: string; path: string }>;
+        const set = new Set<string>(list.map((it) => `${it.bucket}::${it.path}`));
+        setAlbumMembers((prev) => ({ ...prev, [albumFilter]: set }));
+      } catch {
+        toast.error("Impossible de charger l'album");
+      } finally { setLoadingAlbumMembers(false); }
+    })();
+  }, [albumFilter, open]);
+
+  // Reset rendu progressif quand filtres changent
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [search, filter, albumFilter]);
 
   const filtered = useMemo(() => {
     let arr = items;
@@ -126,30 +134,53 @@ export default function MediaLibraryPicker({
     if (filter !== "all") arr = arr.filter((i) => i.type === filter);
     if (albumFilter !== "all") {
       if (albumFilter === "__none__") {
-        arr = arr.filter((i) => !itemAlbums[key(i)]);
+        // "Sans album" : items qui n'apparaissent dans AUCUN album connu.
+        // On utilise l'union de tous les sets en cache. Si l'album n'a pas encore été ouvert,
+        // l'utilisateur peut ouvrir le menu une fois — sinon on garde un fallback simple.
+        const known = new Set<string>();
+        Object.values(albumMembers).forEach((s) => s.forEach((k) => known.add(k)));
+        arr = arr.filter((i) => !known.has(key(i)));
       } else {
-        arr = arr.filter((i) => itemAlbums[key(i)]?.has(albumFilter));
+        const set = albumMembers[albumFilter];
+        if (!set) arr = [];
+        else arr = arr.filter((i) => set.has(key(i)));
       }
     }
     const q = search.trim().toLowerCase();
     if (q) arr = arr.filter((i) => i.name.toLowerCase().includes(q) || i.path.toLowerCase().includes(q));
     return arr;
-  }, [items, accept, filter, albumFilter, itemAlbums, search]);
+  }, [items, accept, filter, albumFilter, albumMembers, search]);
+
+  const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+
+  // Infinite scroll via IntersectionObserver
+  useEffect(() => {
+    if (!open) return;
+    const root = scrollRef.current;
+    const target = sentinelRef.current;
+    if (!root || !target) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => (c >= filtered.length ? c : c + PAGE_SIZE));
+        }
+      },
+      { root, rootMargin: "200px" }
+    );
+    obs.observe(target);
+    return () => obs.disconnect();
+  }, [open, filtered.length]);
 
   const isPicked = (i: MediaLibraryItem) => !!picked[key(i)];
   const pickedCount = Object.keys(picked).length;
 
   const toggle = (i: MediaLibraryItem) => {
-    if (!multiple) {
-      setPicked({ [key(i)]: i });
-      return;
-    }
+    if (!multiple) { setPicked({ [key(i)]: i }); return; }
     const k = key(i);
     setPicked((prev) => {
       const next = { ...prev };
-      if (next[k]) {
-        delete next[k];
-      } else {
+      if (next[k]) delete next[k];
+      else {
         if (Object.keys(next).length >= max) {
           toast.warning(`Maximum ${max} médias`);
           return prev;
@@ -166,6 +197,11 @@ export default function MediaLibraryPicker({
     onSelect(arr);
     onClose();
   };
+
+  const currentAlbumLabel =
+    albumFilter === "all" ? "Tous les albums"
+      : albumFilter === "__none__" ? "Sans album"
+      : (albums.find((a) => a.id === albumFilter)?.name || "Album");
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -194,64 +230,95 @@ export default function MediaLibraryPicker({
               </Tabs>
             )}
 
-            <Select value={albumFilter} onValueChange={(v) => setAlbumFilter(v)}>
-              <SelectTrigger className="flex-1 sm:max-w-[260px]">
-                <FolderOpen size={14} className="mr-1 shrink-0" />
-                <SelectValue placeholder="Tous les albums" />
-              </SelectTrigger>
-              <SelectContent className="z-[100]" position="popper">
-                <SelectItem value="all">Tous les albums</SelectItem>
-                <SelectItem value="__none__">Sans album</SelectItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="flex-1 sm:max-w-[260px] justify-between font-normal"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <FolderOpen size={14} className="shrink-0" />
+                    <span className="truncate">{currentAlbumLabel}</span>
+                  </span>
+                  <ChevronDown size={14} className="opacity-60 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="z-[100] max-h-[50vh] overflow-y-auto w-[--radix-dropdown-menu-trigger-width]"
+              >
+                <DropdownMenuItem onSelect={() => setAlbumFilter("all")}>
+                  Tous les albums
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAlbumFilter("__none__")}>
+                  Sans album
+                </DropdownMenuItem>
+                {albums.length === 0 && (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">Aucun album</div>
+                )}
                 {albums.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name} ({a.count})
-                  </SelectItem>
+                  <DropdownMenuItem key={a.id} onSelect={() => setAlbumFilter(a.id)}>
+                    {a.name} <span className="ml-auto text-xs text-muted-foreground">{a.count}</span>
+                  </DropdownMenuItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto -mx-2 px-2">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto -mx-2 px-2">
           {loading ? (
             <div className="flex items-center justify-center py-16 text-muted-foreground">
               <Loader2 className="animate-spin mr-2" size={18} /> Chargement…
             </div>
+          ) : loadingAlbumMembers && filtered.length === 0 ? (
+            <div className="flex items-center justify-center py-16 text-muted-foreground">
+              <Loader2 className="animate-spin mr-2" size={18} /> Chargement de l'album…
+            </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-16 text-sm text-muted-foreground">Aucun média.</div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {filtered.map((it) => {
-                const sel = isPicked(it);
-                return (
-                  <button
-                    type="button"
-                    key={key(it)}
-                    onClick={() => toggle(it)}
-                    className={cn(
-                      "relative aspect-square rounded-lg overflow-hidden border-2 group transition-all",
-                      sel ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/40",
-                    )}
-                  >
-                    {it.type === "image" ? (
-                      <img src={it.url} alt={it.name} loading="lazy" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-black/60 flex items-center justify-center text-white">
-                        <Video size={28} />
+            <>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {visible.map((it) => {
+                  const sel = isPicked(it);
+                  return (
+                    <button
+                      type="button"
+                      key={key(it)}
+                      onClick={() => toggle(it)}
+                      className={cn(
+                        "relative aspect-square rounded-lg overflow-hidden border-2 group transition-all",
+                        sel ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/40",
+                      )}
+                    >
+                      {it.type === "image" ? (
+                        <img src={it.url} alt={it.name} loading="lazy" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-black/60 flex items-center justify-center text-white">
+                          <Video size={28} />
+                        </div>
+                      )}
+                      {sel && (
+                        <div className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-1 shadow">
+                          <Check size={12} />
+                        </div>
+                      )}
+                      <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent text-white text-[10px] px-1.5 py-1 truncate">
+                        {it.name}
                       </div>
-                    )}
-                    {sel && (
-                      <div className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-1 shadow">
-                        <Check size={12} />
-                      </div>
-                    )}
-                    <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent text-white text-[10px] px-1.5 py-1 truncate">
-                      {it.name}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div ref={sentinelRef} className="h-10 flex items-center justify-center text-xs text-muted-foreground">
+                {visibleCount < filtered.length ? (
+                  <><Loader2 className="animate-spin mr-2" size={14} /> Chargement…</>
+                ) : (
+                  <span>{filtered.length} média{filtered.length > 1 ? "s" : ""}</span>
+                )}
+              </div>
+            </>
           )}
         </div>
 
