@@ -569,6 +569,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     for (const u of tgUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
   }, [tgUsers]);
+  const discordIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of discordUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, [discordUsers]);
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
 
