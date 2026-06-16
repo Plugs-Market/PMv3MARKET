@@ -230,7 +230,7 @@ export default function MediaLibraryPicker({
               </Tabs>
             )}
 
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
@@ -245,7 +245,8 @@ export default function MediaLibraryPicker({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
-                className="z-[100] max-h-[50vh] overflow-y-auto w-[--radix-dropdown-menu-trigger-width]"
+                sideOffset={6}
+                className="z-[1400] max-h-[50vh] overflow-y-auto bg-popover w-[--radix-dropdown-menu-trigger-width]"
               >
                 <DropdownMenuItem onSelect={() => setAlbumFilter("all")}>
                   Tous les albums
