@@ -37,7 +37,52 @@ interface DiscordVerifiedUser {
   last_verified_at: string;
   joins_count: number;
   verified_guilds?: { guild_id: string; guild_name: string | null }[];
+  // Enrichissement via API Discord publique
+  banner?: string | null;
+  accent_color?: number | null;
+  public_flags?: number | null;
+  premium_type?: number | null;
+  bot?: boolean | null;
+  system?: boolean | null;
+  avatar_decoration_url?: string | null;
 }
+
+// Discord public badges (from public_flags bitfield)
+const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
+  { bit: 1 << 0, label: "Discord Staff", emoji: "🛡️" },
+  { bit: 1 << 1, label: "Partner", emoji: "🤝" },
+  { bit: 1 << 2, label: "HypeSquad Events", emoji: "🎉" },
+  { bit: 1 << 3, label: "Bug Hunter Lvl 1", emoji: "🐛" },
+  { bit: 1 << 6, label: "HypeSquad Bravery", emoji: "🦁" },
+  { bit: 1 << 7, label: "HypeSquad Brilliance", emoji: "💎" },
+  { bit: 1 << 8, label: "HypeSquad Balance", emoji: "⚖️" },
+  { bit: 1 << 9, label: "Early Supporter", emoji: "🌟" },
+  { bit: 1 << 14, label: "Bug Hunter Lvl 2", emoji: "🐞" },
+  { bit: 1 << 16, label: "Verified Bot Dev", emoji: "✅" },
+  { bit: 1 << 17, label: "Moderator Alumni", emoji: "🎖️" },
+  { bit: 1 << 18, label: "Active Developer", emoji: "🛠️" },
+  { bit: 1 << 22, label: "Active Developer", emoji: "🛠️" },
+];
+const PREMIUM_LABELS: Record<number, string> = { 1: "Nitro Classic", 2: "Nitro", 3: "Nitro Basic" };
+
+// Date de création du compte Discord à partir du snowflake
+const DISCORD_EPOCH = 1420070400000n;
+const snowflakeToDate = (id: string): Date | null => {
+  try { return new Date(Number((BigInt(id) >> 22n) + DISCORD_EPOCH)); } catch { return null; }
+};
+
+const buildDiscordAvatarUrl = (raw: string | null, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/avatars/${discordId}/${raw}.${ext}?size=128`;
+};
+const buildDiscordBannerUrl = (raw: string | null | undefined, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/banners/${discordId}/${raw}.${ext}?size=600`;
+};
 
 interface AdminUser {
   id: string;
