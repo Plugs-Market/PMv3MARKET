@@ -139,8 +139,10 @@ Deno.serve(async (req) => {
 
       if (action === "upload_banner_video") {
         const allowedVideo = ["video/mp4", "video/webm"];
-        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté. MP4 ou WebM uniquement (les .MOV explosent la bande passante)." }, 400);
-        if (file.size > 10 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse (max 10 Mo). Compressez-la avant upload (720p, H.264, CRF 28)." }, 400);
+        if (!allowedVideo.includes(file.type)) return json({ success: false, error: "Format vidéo non supporté. MP4 ou WebM uniquement." }, 400);
+        // La compression est faite côté client en amont (transparente).
+        // On laisse 20 Mo de marge pour les vidéos longues compressées.
+        if (file.size > 20 * 1024 * 1024) return json({ success: false, error: "Vidéo trop volumineuse après compression (max 20 Mo). Raccourcissez-la." }, 400);
 
         const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
         const fileName = `banner_video_${Date.now()}.${ext}`;
