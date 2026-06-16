@@ -802,7 +802,7 @@ Deno.serve(async (req) => {
         fail_count: stats[l.id]?.fail || 0,
         unique_users_count: stats[l.id]?.users.size || 0,
       }));
-      return json({ links: enriched, redirect_uri: `${FUNCTION_BASE}?action=callback` });
+      return json({ links: enriched, redirect_uri: `${FUNCTION_BASE}?action=callback`, site_base_url: SITE_BASE_URL });
     }
 
     if (action === "create_link") {

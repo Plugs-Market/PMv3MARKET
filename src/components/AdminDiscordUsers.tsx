@@ -106,6 +106,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [tab, setTab] = useState<"links" | "users">("links");
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [redirectUri, setRedirectUri] = useState<string>("");
+  const [siteBaseUrl, setSiteBaseUrl] = useState<string>("");
 
   // Links
   const [links, setLinks] = useState<Link[]>([]);
@@ -184,6 +185,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
       if (data?.error) { toast.error(data.error); return; }
       setLinks(data?.links || []);
       if (data?.redirect_uri) setRedirectUri(data.redirect_uri);
+      if (data?.site_base_url) setSiteBaseUrl(data.site_base_url);
     } finally { setLoadingLinks(false); }
   };
 
@@ -388,7 +390,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     loadLinks();
   };
 
-  const publicUrl = (token: string) => `${window.location.origin}/discord-verify/${token}`;
+  const publicUrl = (token: string) => `${(siteBaseUrl || window.location.origin).replace(/\/+$/, "")}/discord-verify/${token}`;
 
   const copy = (text: string) => {
     navigator.clipboard.writeText(text);
