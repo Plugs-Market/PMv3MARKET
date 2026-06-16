@@ -385,6 +385,12 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       for (const f of mediaFiles) {
         formData.append("media_files", f);
       }
+      if (libraryMedia.length > 0) {
+        formData.append(
+          "library_media",
+          JSON.stringify(libraryMedia.map((m) => ({ bucket: m.bucket, path: m.path, type: m.type, url: m.url }))),
+        );
+      }
 
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: formData,
