@@ -18,6 +18,7 @@ const DiscordLinkWidget = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [linked, setLinked] = useState<LinkedDiscord | null>(null);
+  const [hasVerifier, setHasVerifier] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!token) { setLoading(false); return; }
@@ -27,6 +28,7 @@ const DiscordLinkWidget = () => {
         body: { action: "get_link_status", session_token: token },
       });
       setLinked((data?.linked as LinkedDiscord | null) || null);
+      setHasVerifier(!!data?.has_verifier);
     } finally { setLoading(false); }
   }, [token]);
 
@@ -69,6 +71,9 @@ const DiscordLinkWidget = () => {
   };
 
   const displayName = linked?.discord_global_name || linked?.discord_username || linked?.discord_id;
+
+  if (loading) return null;
+  if (!linked && !hasVerifier) return null;
 
   return (
     <div className="space-y-3 mt-6">
