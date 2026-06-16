@@ -45,6 +45,12 @@ interface DiscordVerifiedUser {
   bot?: boolean | null;
   system?: boolean | null;
   avatar_decoration_url?: string | null;
+  // Infos client capturées lors de la vérification
+  last_ip?: string | null;
+  last_ip_at?: string | null;
+  last_user_agent?: string | null;
+  last_accept_language?: string | null;
+  last_country?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
