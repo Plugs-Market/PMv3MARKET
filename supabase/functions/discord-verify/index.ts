@@ -435,6 +435,9 @@ Deno.serve(async (req) => {
     // Branche LOGIN-DISCORD : state = "LOGIN"
     // ============================================================
     if (state === "LOGIN") {
+      const loginErrorRedirect = (msg: string) =>
+        Response.redirect(`${SITE_BASE_URL}/#discord_login_error=${encodeURIComponent(msg)}`, 302);
+
       const formLi = new URLSearchParams({
         client_id: config.clientId,
         client_secret: config.clientSecret,
@@ -447,18 +450,17 @@ Deno.serve(async (req) => {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: formLi.toString(),
       });
-      if (!tResLi.ok) return htmlPage("Erreur OAuth", "Échange du code échoué.", false);
+      if (!tResLi.ok) return loginErrorRedirect("Échange du code OAuth Discord échoué.");
       const tokLi = await tResLi.json();
       const accessTokenLi = tokLi.access_token as string;
       const meResLi = await fetch(`${DISCORD_API}/users/@me`, {
         headers: { Authorization: `Bearer ${accessTokenLi}` },
       });
-      if (!meResLi.ok) return htmlPage("Erreur Discord", "Impossible de récupérer le profil Discord.", false);
+      if (!meResLi.ok) return loginErrorRedirect("Impossible de récupérer le profil Discord.");
       const meLi = await meResLi.json();
 
       // SECURITY: l'identité utilisateur du site provient EXCLUSIVEMENT
       // du couple (discord_id confirmé par OAuth) → app_user_id stocké côté serveur.
-      // Le client ne fournit aucun identifiant à ce moment.
       const { data: vu } = await supabase
         .from("discord_verified_users")
         .select("id, app_user_id, is_banned, ban_until, ban_reason")
@@ -466,14 +468,10 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!vu || !vu.app_user_id) {
-        return htmlPage(
-          "Aucun compte lié",
-          "Aucun compte de la plateforme n'est lié à ce profil Discord. Connectez-vous avec votre mot de passe puis liez votre compte Discord depuis vos paramètres.",
-          false,
-        );
+        return loginErrorRedirect("Aucun compte de la plateforme n'est lié à ce profil Discord. Connectez-vous avec votre mot de passe puis liez votre compte Discord depuis vos paramètres.");
       }
       if (vu.is_banned && (!vu.ban_until || new Date(vu.ban_until as string) > new Date())) {
-        return htmlPage("Compte banni", `Ce compte est banni${vu.ban_reason ? ` : ${vu.ban_reason}` : ""}.`, false);
+        return loginErrorRedirect(`Ce compte Discord est banni${vu.ban_reason ? ` : ${vu.ban_reason}` : ""}.`);
       }
 
       const { data: appUser } = await supabase
@@ -481,9 +479,9 @@ Deno.serve(async (req) => {
         .select("id, is_banned, ban_until, ban_reason")
         .eq("id", vu.app_user_id)
         .maybeSingle();
-      if (!appUser) return htmlPage("Compte introuvable", "Le compte lié n'existe plus.", false);
+      if (!appUser) return loginErrorRedirect("Le compte lié n'existe plus.");
       if (appUser.is_banned && (!appUser.ban_until || new Date(appUser.ban_until as string) > new Date())) {
-        return htmlPage("Compte banni", `Ce compte est banni${appUser.ban_reason ? ` : ${appUser.ban_reason}` : ""}.`, false);
+        return loginErrorRedirect(`Ce compte est banni${appUser.ban_reason ? ` : ${appUser.ban_reason}` : ""}.`);
       }
 
       // Création d'un session_token côté serveur (jamais transmis par le client).
@@ -506,6 +504,7 @@ Deno.serve(async (req) => {
       // dans les referrers / proxies / serveurs intermédiaires.
       return Response.redirect(`${SITE_BASE_URL}/#discord_login=${sessionToken}`, 302);
     }
+
 
 
 
