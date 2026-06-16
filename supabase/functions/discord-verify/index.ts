@@ -340,6 +340,16 @@ Deno.serve(async (req) => {
       return Response.redirect(oauthUrl.toString(), 302);
     }
 
+    if (qsAction === "login_start") {
+      const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
+      oauthUrl.searchParams.set("client_id", config.clientId);
+      oauthUrl.searchParams.set("redirect_uri", redirectUri);
+      oauthUrl.searchParams.set("response_type", "code");
+      oauthUrl.searchParams.set("scope", "identify");
+      oauthUrl.searchParams.set("state", "LOGIN");
+      oauthUrl.searchParams.set("prompt", "none");
+      return Response.redirect(oauthUrl.toString(), 302);
+
     // callback
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
