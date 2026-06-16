@@ -63,6 +63,9 @@ export default function MediaLibraryPicker({
     setPicked({});
     setAlbumFilter("all");
     setSearch("");
+    // Auto-filtre : aligne le filtre type sur la contrainte `accept` à chaque ouverture.
+    // Évite de garder l'onglet "Images" actif quand on rouvre le picker avec accept="video", etc.
+    setFilter(accept === "all" ? "all" : accept);
     setLoading(true);
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
