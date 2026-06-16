@@ -20,6 +20,12 @@ const DiscordIcon = ({ size = 16, className }: { size?: number; className?: stri
   </svg>
 );
 
+const TelegramIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M21.944 4.302c-.27-.227-.694-.26-1.137-.087h-.001c-.466.182-19.587 8.27-20.365 8.601-.142.05-1.378.516-1.25 1.541.114.918 1.107 1.298 1.228 1.342l4.862 1.663c.323 1.072 1.512 5.024 1.775 5.873.164.531.43 1.227 1.317 1.227.155 0 .322-.022.5-.072.605-.166 1.236-.728 1.555-1.026l3.044-2.823 4.769 3.713.115.07c.319.142.624.213.913.213.222 0 .425-.042.608-.126.622-.286.851-.882.875-.95l3.589-18.658c.146-.66-.055-1.227-.404-1.501Zm-13.218 13.06-1.673 4.366c-.04.106-.087.197-.142.272l-1.748-5.798 13.405-9.93-9.842 11.09Z"/>
+  </svg>
+);
+
 interface DiscordVerifiedUser {
   id: string;
   discord_id: string;
@@ -451,6 +457,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchTgUsers();
     fetchVisitors();
     fetchBannedVisitors();
+    setDiscordLoadedOnce(true);
+    fetchDiscordVerified();
   }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) =>
@@ -513,20 +521,20 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       </div>
 
       <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
-        <TabsList className="w-full mb-4">
-          <TabsTrigger value="site" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
+        <TabsList className="w-full mb-4 overflow-hidden">
+          <TabsTrigger value="site" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
             <Users size={16} />
             <span className="text-[10px] font-bold leading-none">{totalSiteUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
-            <MessageSquare size={16} />
+          <TabsTrigger value="telegram" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
+            <TelegramIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{totalTgUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="discord" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
+          <TabsTrigger value="discord" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
             <DiscordIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
+          <TabsTrigger value="visitors" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
             <Eye size={16} />
             <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
