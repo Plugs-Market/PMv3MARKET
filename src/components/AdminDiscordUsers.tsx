@@ -750,13 +750,38 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     </div>
                   )}
 
-                  <div className="flex gap-2 mt-3">
+                  {u.is_banned && (
+                    <div className="mt-3 p-2 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-0.5">
+                      {u.ban_reason && (
+                        <div><span className="text-muted-foreground">Raison : </span>{u.ban_reason}</div>
+                      )}
+                      <div>
+                        <span className="text-muted-foreground">Jusqu'au : </span>
+                        {u.ban_until ? formatDate(u.ban_until) : "Permanent"}
+                      </div>
+                      {u.banned_at && (
+                        <div><span className="text-muted-foreground">Banni le : </span>{formatDate(u.banned_at)}</div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 mt-3">
                     <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
                       <UserCheck size={14} /> Réinjecter
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => openHistory(u)}>
                       <History size={14} /> Historique
                     </Button>
+                    {u.is_banned ? (
+                      <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10" disabled={unbanLoading === u.id} onClick={() => handleUnban(u)}>
+                        {unbanLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                        Débannir
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => { setBanningUser(u); setBanReason(""); setBanDuration("permanent"); }}>
+                        <Ban size={14} /> Bannir
+                      </Button>
+                    )}
                     <Button size="sm" variant="destructive" onClick={() => deleteUser(u)} className="ml-auto">
                       <Trash2 size={14} />
                     </Button>
