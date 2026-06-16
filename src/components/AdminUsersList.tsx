@@ -661,14 +661,15 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
             <div className="space-y-3">
-              {filteredSite.map((u) => (
+              {filteredSite.map((u) => {
+                const dLink = discordLinkByAppUserId.get(u.id);
+                return (
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate">{u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
@@ -682,6 +683,36 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         );
                       })}
                     </div>
+                  </div>
+
+                  {/* Comptes liés Discord / Telegram */}
+                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                    {dLink ? (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#5865F2]/15 border border-[#5865F2]/40 text-[11px] text-foreground max-w-full">
+                        {dLink.avatar
+                          ? <img src={dLink.avatar} alt="" className="w-4 h-4 rounded-full" />
+                          : <span className="w-4 h-4 rounded-full bg-[#5865F2]/40" />}
+                        <span className="font-semibold text-[#a5b3ff]">Discord</span>
+                        <span className="truncate max-w-[140px]">{dLink.discord_global_name || dLink.discord_username || dLink.discord_id}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary/40 border border-border text-[10px] text-muted-foreground">
+                        <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
+                        Discord non lié
+                      </span>
+                    )}
+                    {u.telegram_id ? (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-sky-500/15 border border-sky-500/40 text-[11px] text-foreground">
+                        <Send size={11} className="text-sky-400" />
+                        <span className="font-semibold text-sky-300">Telegram</span>
+                        <span className="font-mono">{hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary/40 border border-border text-[10px] text-muted-foreground">
+                        <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
+                        Telegram non lié
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-secondary/50">
