@@ -310,8 +310,8 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const qsAction = url.searchParams.get("action");
 
-  // --- PUBLIC GET endpoints (start & callback) ---
-  if (req.method === "GET" && (qsAction === "start" || qsAction === "callback")) {
+  // --- PUBLIC GET endpoints (start & callback & login_start) ---
+  if (req.method === "GET" && (qsAction === "start" || qsAction === "callback" || qsAction === "login_start")) {
     const config = await loadConfig(supabase);
     if (!config?.clientId || !config?.clientSecret || !config?.botToken) {
       return htmlPage("Configuration manquante", "Le bot Discord ou l'OAuth2 n'est pas configuré.", false);
