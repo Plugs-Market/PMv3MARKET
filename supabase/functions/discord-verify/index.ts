@@ -1019,6 +1019,126 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // === Multi-ban : Discord ↔ site ↔ Telegram ===
+    if (action === "ban_discord_user" || action === "unban_discord_user") {
+      const isBan = action === "ban_discord_user";
+      const { id, reason, duration_hours } = payload;
+      if (!id) return json({ error: "id requis" }, 400);
+
+      const { data: vu } = await supabase
+        .from("discord_verified_users")
+        .select("id, discord_id, app_user_id, discord_username, discord_global_name")
+        .eq("id", id)
+        .maybeSingle();
+      if (!vu) return json({ error: "Utilisateur introuvable" }, 404);
+
+      const banUntil = isBan && duration_hours
+        ? new Date(Date.now() + Number(duration_hours) * 3600000).toISOString()
+        : null;
+      const banReason = isBan && typeof reason === "string" && reason.trim() ? reason.trim() : null;
+
+      // 1) Met à jour le statut local Discord
+      const patch = isBan
+        ? { is_banned: true, ban_reason: banReason, ban_until: banUntil, banned_at: new Date().toISOString() }
+        : { is_banned: false, ban_reason: null, ban_until: null, banned_at: null };
+      await supabase.from("discord_verified_users").update(patch).eq("id", id);
+
+      // 2) Propage à TOUS les serveurs où le bot est présent
+      const config = await loadConfig(supabase);
+      const guildsResult: { guild_id: string; guild_name: string | null; ok: boolean; error?: string }[] = [];
+      if (config?.botToken) {
+        const gRes = await discordBot(`/users/@me/guilds`, config.botToken);
+        const botGuilds: { id: string; name?: string }[] = Array.isArray(gRes.body) ? gRes.body : [];
+        const reasonHeader = (banReason || (isBan ? "Banni depuis le panel admin" : "Débanni depuis le panel admin")).slice(0, 480);
+        for (const g of botGuilds) {
+          try {
+            const r = isBan
+              ? await discordBot(`/guilds/${g.id}/bans/${vu.discord_id}`, config.botToken, {
+                  method: "PUT",
+                  headers: { "X-Audit-Log-Reason": encodeURIComponent(reasonHeader) },
+                  body: JSON.stringify({ delete_message_seconds: 0 }),
+                })
+              : await discordBot(`/guilds/${g.id}/bans/${vu.discord_id}`, config.botToken, {
+                  method: "DELETE",
+                  headers: { "X-Audit-Log-Reason": encodeURIComponent(reasonHeader) },
+                });
+            guildsResult.push({
+              guild_id: g.id,
+              guild_name: g.name || null,
+              ok: r.ok || r.status === 204 || (!isBan && r.status === 404),
+              error: r.ok || r.status === 204 ? undefined : (r.body?.message || `HTTP ${r.status}`),
+            });
+          } catch (e) {
+            guildsResult.push({ guild_id: g.id, guild_name: g.name || null, ok: false, error: String(e) });
+          }
+        }
+      }
+
+      // 3) Propage au compte website + Telegram lié
+      const propagation = { app_user: false, telegram: false };
+      if (vu.app_user_id) {
+        const { data: appUser } = await supabase
+          .from("app_users")
+          .select("id, grade, telegram_id")
+          .eq("id", vu.app_user_id)
+          .maybeSingle();
+        if (appUser && appUser.grade !== "Admin") {
+          if (isBan) {
+            await supabase
+              .from("app_users")
+              .update({
+                is_banned: true,
+                banned_at: new Date().toISOString(),
+                ban_until: banUntil,
+                ban_reason: banReason
+                  ? `${banReason} (lié Discord ${vu.discord_username || vu.discord_id})`
+                  : `Banni via Discord ${vu.discord_username || vu.discord_id}`,
+              })
+              .eq("id", appUser.id);
+            await supabase.from("session_tokens").delete().eq("user_id", appUser.id);
+          } else {
+            await supabase
+              .from("app_users")
+              .update({ is_banned: false, banned_at: null, ban_until: null, ban_reason: null })
+              .eq("id", appUser.id);
+          }
+          propagation.app_user = true;
+
+          // Propagation Telegram via admin-telegram (réutilise purge + notif)
+          if (appUser.telegram_id) {
+            try {
+              const authHeader = req.headers.get("authorization") || "";
+              const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/admin-telegram`;
+              await fetch(url, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": authHeader,
+                  "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "",
+                },
+                body: JSON.stringify({
+                  action: isBan ? "ban_telegram_user" : "unban_telegram_user",
+                  chat_id: appUser.telegram_id,
+                  session_token: sessionToken,
+                  reason: banReason
+                    ? `${banReason} (lié Discord ${vu.discord_username || vu.discord_id})`
+                    : `Banni via Discord ${vu.discord_username || vu.discord_id}`,
+                  duration_hours: isBan ? (duration_hours ?? null) : undefined,
+                }),
+              });
+              propagation.telegram = true;
+            } catch (e) {
+              console.error("ban_discord_user → telegram propagation error:", e);
+            }
+          }
+        }
+      }
+
+      return json({ success: true, guilds: guildsResult, propagation });
+    }
+
+
+
     if (action === "rejoin") {
       const { verified_user_id, guild_id, guild_name, role_id, role_name } = payload;
       if (!verified_user_id || !guild_id) return json({ error: "Paramètres manquants" }, 400);
