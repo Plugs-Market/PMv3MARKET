@@ -916,6 +916,15 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
       </Button>
         </TabsContent>
       </Tabs>
+
+      <MediaLibraryPicker
+        open={libraryPickerOpen}
+        onClose={() => setLibraryPickerOpen(false)}
+        accept="all"
+        multiple
+        max={MAX_MEDIA - mediaFiles.length - libraryMedia.length}
+        onSelect={(items) => setLibraryMedia((prev) => [...prev, ...items].slice(0, MAX_MEDIA))}
+      />
     </div>
   );
 };
