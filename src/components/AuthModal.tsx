@@ -250,9 +250,6 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
                 />
                 <span className="text-sm text-muted-foreground leading-tight">
                   Rester connecté sur cet appareil
-                  <span className="block text-xs text-muted-foreground/70">
-                    Identifiants chiffrés (AES-GCM) et stockés localement.
-                  </span>
                 </span>
               </label>
               <Button onClick={handleLogin} disabled={loading} className="w-full">
