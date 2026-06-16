@@ -612,6 +612,44 @@ Deno.serve(async (req) => {
         if (!userGuilds[vid]) userGuilds[vid] = new Map();
         if (row.guild_id) userGuilds[vid].set(row.guild_id as string, (row.guild_name as string | null) ?? null);
       }
+
+      // Enrichissement via Discord Bot API (banner, accent_color, public_flags, premium_type)
+      // En parallèle avec timeout court ; cache en mémoire pour économiser les appels.
+      const config = await loadConfig(supabase);
+      type Enrich = { avatar?: string | null; banner?: string | null; accent_color?: number | null; public_flags?: number | null; premium_type?: number | null; global_name?: string | null; username?: string | null; bot?: boolean | null; system?: boolean | null };
+      const enrichMap = new Map<string, Enrich>();
+      if (config?.botToken) {
+        const cache: Map<string, { at: number; data: Enrich }> = (globalThis as any).__dcUserCache || ((globalThis as any).__dcUserCache = new Map());
+        const TTL = 5 * 60 * 1000;
+        await Promise.all(users.map(async (vu) => {
+          const did = vu.discord_id as string;
+          const c = cache.get(did);
+          if (c && Date.now() - c.at < TTL) { enrichMap.set(did, c.data); return; }
+          try {
+            const r = await Promise.race([
+              discordBot(`/users/${did}`, config.botToken!),
+              new Promise<any>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1800)),
+            ]);
+            if (r?.ok && r.body) {
+              const b = r.body;
+              const data: Enrich = {
+                avatar: b.avatar ?? null,
+                banner: b.banner ?? null,
+                accent_color: typeof b.accent_color === "number" ? b.accent_color : null,
+                public_flags: typeof b.public_flags === "number" ? b.public_flags : null,
+                premium_type: typeof b.premium_type === "number" ? b.premium_type : null,
+                global_name: b.global_name ?? null,
+                username: b.username ?? null,
+                bot: !!b.bot,
+                system: !!b.system,
+              };
+              cache.set(did, { at: Date.now(), data });
+              enrichMap.set(did, data);
+            }
+          } catch { /* timeout / network - garde valeurs DB */ }
+        }));
+      }
+
       const enriched = users.map((u) => {
         const guildsMap = userGuilds[u.id as string] || new Map();
         const verified_guilds = Array.from(guildsMap.entries()).map(([gid, gname]) => ({
@@ -619,12 +657,24 @@ Deno.serve(async (req) => {
           guild_name: gname,
           present: null,
         }));
+        const e = enrichMap.get(u.discord_id as string) || {};
+        // Si l'API publique a renvoyé un avatar/username plus récent, on l'utilise.
         return {
           ...u,
           refresh_token_encrypted: undefined,
           has_refresh: !!u.refresh_token_encrypted,
           joins_count: uses[u.id as string] || 0,
           verified_guilds,
+          // hash d'avatar (le client construit l'URL) ; fallback sur valeur DB
+          avatar: e.avatar ?? u.avatar,
+          discord_username: e.username ?? u.discord_username,
+          discord_global_name: e.global_name ?? u.discord_global_name,
+          banner: e.banner ?? null,
+          accent_color: e.accent_color ?? null,
+          public_flags: e.public_flags ?? null,
+          premium_type: e.premium_type ?? null,
+          bot: e.bot ?? null,
+          system: e.system ?? null,
         };
       });
       return json({ users: enriched });
