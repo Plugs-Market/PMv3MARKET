@@ -111,12 +111,12 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [links, setLinks] = useState<Link[]>([]);
   const [loadingLinks, setLoadingLinks] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+  const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_login_verifier: false });
   const [rolesForCreate, setRolesForCreate] = useState<Role[]>([]);
 
   // Edit link
   const [editingLink, setEditingLink] = useState<Link | null>(null);
-  const [editForm, setEditForm] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_active: true });
+  const [editForm, setEditForm] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_active: true, is_login_verifier: false });
   const [rolesForEdit, setRolesForEdit] = useState<Role[]>([]);
   const [editSaving, setEditSaving] = useState(false);
 
@@ -258,6 +258,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
       max_uses: l.max_uses != null ? String(l.max_uses) : "",
       expires_at: l.expires_at ? new Date(l.expires_at).toISOString().slice(0, 16) : "",
       is_active: l.is_active,
+      is_login_verifier: !!(l as any).is_login_verifier,
     });
   };
 
@@ -280,6 +281,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
           max_uses: editForm.max_uses ? Number(editForm.max_uses) : null,
           expires_at: editForm.expires_at ? new Date(editForm.expires_at).toISOString() : null,
           is_active: editForm.is_active,
+          is_login_verifier: editForm.is_login_verifier,
         },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -361,12 +363,13 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         role_name: role?.name || null,
         max_uses: newLink.max_uses ? Number(newLink.max_uses) : null,
         expires_at: newLink.expires_at ? new Date(newLink.expires_at).toISOString() : null,
+        is_login_verifier: newLink.is_login_verifier,
       },
     });
     if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
     toast.success("Lien créé");
     setCreating(false);
-    setNewLink({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+    setNewLink({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_login_verifier: false });
     loadLinks();
   };
 
@@ -744,6 +747,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <Input type="datetime-local" value={newLink.expires_at} onChange={(e) => setNewLink({ ...newLink, expires_at: e.target.value })} />
               </div>
             </div>
+          </div>
+            <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
+              <input type="checkbox" checked={newLink.is_login_verifier} onChange={(e) => setNewLink({ ...newLink, is_login_verifier: e.target.checked })} className="mt-0.5" />
+              <span>
+                <span className="font-semibold text-foreground">Lien de vérification de connexion application</span>
+                <span className="block text-[11px] text-muted-foreground">Si activé, ce lien sera utilisé par le widget « Lier mon Discord » des paramètres utilisateur (le 1er actif est sélectionné).</span>
+              </span>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCreating(false)}>Annuler</Button>

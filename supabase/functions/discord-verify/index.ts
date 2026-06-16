@@ -345,6 +345,151 @@ Deno.serve(async (req) => {
     const state = url.searchParams.get("state");
     if (!code || !state) return htmlPage("Requête invalide", "Paramètres manquants.", false);
 
+    // ============================================================
+    // Branche LINK-ACCOUNT : state = "L:<intentId>"
+    // ============================================================
+    if (state.startsWith("L:")) {
+      const intentId = state.slice(2);
+      const { data: intent } = await supabase
+        .from("discord_link_intents")
+        .select("*")
+        .eq("id", intentId)
+        .maybeSingle();
+      if (!intent) return htmlPage("Lien expiré", "La demande de liaison est introuvable.", false);
+      if (intent.consumed_at) return htmlPage("Déjà utilisé", "Cette demande de liaison a déjà été consommée.", false);
+      if (new Date(intent.expires_at as string) < new Date()) return htmlPage("Lien expiré", "La demande de liaison a expiré (15 min).", false);
+
+      const formL = new URLSearchParams({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+      });
+      const tRes = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formL.toString(),
+      });
+      if (!tRes.ok) return htmlPage("Erreur OAuth", "Échange du code échoué.", false);
+      const tok0 = await tRes.json();
+      const accessTokenL = tok0.access_token as string;
+      const refreshTokenL = tok0.refresh_token as string;
+      const expiresInL = Number(tok0.expires_in || 0);
+
+      const meResL = await fetch(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${accessTokenL}` },
+      });
+      if (!meResL.ok) return htmlPage("Erreur Discord", "Impossible de récupérer le profil.", false);
+      const meL = await meResL.json();
+      const avatarL = meL.avatar
+        ? `https://cdn.discordapp.com/avatars/${meL.id}/${meL.avatar}.png`
+        : `https://cdn.discordapp.com/embed/avatars/${(BigInt(meL.id) >> 22n) % 6n}.png`;
+
+      const { data: existingDiscord } = await supabase
+        .from("discord_verified_users")
+        .select("id, app_user_id")
+        .eq("discord_id", meL.id)
+        .maybeSingle();
+      if (existingDiscord && existingDiscord.app_user_id && existingDiscord.app_user_id !== intent.app_user_id) {
+        return htmlPage("Compte Discord déjà lié", "Ce compte Discord est déjà associé à un autre utilisateur de la plateforme.", false);
+      }
+      const { data: existingForUser } = await supabase
+        .from("discord_verified_users")
+        .select("id, discord_id")
+        .eq("app_user_id", intent.app_user_id)
+        .maybeSingle();
+      if (existingForUser && existingForUser.discord_id !== meL.id) {
+        return htmlPage("Compte déjà lié", "Votre compte est déjà lié à un autre profil Discord. Déliez-le d'abord depuis les paramètres.", false);
+      }
+
+      const rawIpL = req.headers.get("cf-connecting-ip")
+        || req.headers.get("x-real-ip")
+        || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+        || null;
+      const userAgentL = req.headers.get("user-agent") || null;
+      const acceptLanguageL = req.headers.get("accept-language") || null;
+      const countryL = req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || null;
+      const nowIsoL = new Date().toISOString();
+
+      const encL = {
+        access_token_encrypted: await encrypt(accessTokenL),
+        refresh_token_encrypted: refreshTokenL ? await encrypt(refreshTokenL) : null,
+        token_expires_at: expiresInL ? new Date(Date.now() + expiresInL * 1000).toISOString() : null,
+      };
+
+      let verifiedIdL: string;
+      if (existingDiscord) {
+        await supabase.from("discord_verified_users").update({
+          discord_username: meL.username,
+          discord_global_name: meL.global_name || null,
+          avatar: avatarL,
+          email: meL.email || null,
+          ...encL,
+          scopes: "identify guilds.join",
+          last_verified_at: nowIsoL,
+          app_user_id: intent.app_user_id,
+          last_ip: rawIpL,
+          last_ip_at: rawIpL ? nowIsoL : null,
+          last_user_agent: userAgentL,
+          last_accept_language: acceptLanguageL,
+          last_country: countryL,
+        }).eq("id", existingDiscord.id);
+        verifiedIdL = existingDiscord.id as string;
+      } else {
+        const { data: insL } = await supabase.from("discord_verified_users").insert({
+          discord_id: meL.id,
+          discord_username: meL.username,
+          discord_global_name: meL.global_name || null,
+          avatar: avatarL,
+          email: meL.email || null,
+          ...encL,
+          scopes: "identify guilds.join",
+          app_user_id: intent.app_user_id,
+          last_ip: rawIpL,
+          last_ip_at: rawIpL ? nowIsoL : null,
+          last_user_agent: userAgentL,
+          last_accept_language: acceptLanguageL,
+          last_country: countryL,
+        }).select("id").single();
+        verifiedIdL = insL!.id as string;
+      }
+
+      if (intent.link_id) {
+        const { data: vLink } = await supabase
+          .from("discord_verification_links")
+          .select("*")
+          .eq("id", intent.link_id)
+          .maybeSingle();
+        if (vLink && vLink.is_active) {
+          const roleIdsL = vLink.role_id ? [vLink.role_id as string] : [];
+          await addMemberToGuild(config.botToken, vLink.guild_id as string, meL.id, accessTokenL, roleIdsL).catch(() => {});
+          if (vLink.role_id) await tryAssignRole(config.botToken, vLink.guild_id as string, meL.id, vLink.role_id as string).catch(() => {});
+          await supabase.from("discord_verification_uses").insert({
+            verified_user_id: verifiedIdL,
+            link_id: vLink.id,
+            guild_id: vLink.guild_id,
+            guild_name: vLink.guild_name,
+            role_id: vLink.role_id,
+            role_name: vLink.role_name,
+            success: true,
+            user_agent: userAgentL,
+            accept_language: acceptLanguageL,
+            country: countryL,
+          });
+          await supabase.from("discord_verification_links").update({
+            uses_count: (vLink.uses_count as number) + 1,
+            last_used_at: nowIsoL,
+          }).eq("id", vLink.id);
+        }
+      }
+
+      await supabase.from("discord_link_intents").update({ consumed_at: nowIsoL }).eq("id", intent.id);
+      return Response.redirect(`${SITE_BASE_URL}/?discord_linked=1`, 302);
+    }
+
+
+
     const { data: link } = await supabase
       .from("discord_verification_links")
       .select("*")
@@ -537,8 +682,79 @@ Deno.serve(async (req) => {
       return json({ continued: true });
     }
 
+    // ===== USER-FACING (authenticated user, not admin) =====
+    if (action === "link_account_start" || action === "get_link_status" || action === "unlink_account") {
+      const sToken = typeof session_token === "string" ? session_token : "";
+      if (!sToken) return json({ error: "Session requise" }, 401);
+      const tokenHash = await sha256Hex(sToken);
+      const { data: session } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (!session || new Date(session.expires_at as string) < new Date()) {
+        return json({ error: "Session invalide" }, 401);
+      }
+      const appUserId = session.user_id as string;
+
+      if (action === "get_link_status") {
+        const { data: linked } = await supabase
+          .from("discord_verified_users")
+          .select("id, discord_id, discord_username, discord_global_name, avatar, last_verified_at")
+          .eq("app_user_id", appUserId)
+          .maybeSingle();
+        return json({ linked: linked || null });
+      }
+
+      if (action === "unlink_account") {
+        await supabase
+          .from("discord_verified_users")
+          .update({ app_user_id: null })
+          .eq("app_user_id", appUserId);
+        return json({ success: true });
+      }
+
+      // link_account_start
+      const cfg = await loadConfig(supabase);
+      if (!cfg?.clientId || !cfg?.clientSecret) {
+        return json({ error: "OAuth Discord non configuré" }, 400);
+      }
+      // Empêcher si Discord déjà lié à un autre utilisateur
+      // (la contrainte d'unicité protège côté DB, on prévient juste l'utilisateur)
+
+      // Choisir un lien marqué « vérificateur de connexion » (le 1er actif)
+      const { data: verifierLink } = await supabase
+        .from("discord_verification_links")
+        .select("id")
+        .eq("is_login_verifier", true)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      // Créer l'intent (15 min)
+      const { data: intent, error: intErr } = await supabase
+        .from("discord_link_intents")
+        .insert({ app_user_id: appUserId, link_id: verifierLink?.id || null })
+        .select("id")
+        .single();
+      if (intErr || !intent) return json({ error: intErr?.message || "Erreur création intent" }, 500);
+
+      const redirectUri = `${FUNCTION_BASE}?action=callback`;
+      const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
+      oauthUrl.searchParams.set("client_id", cfg.clientId);
+      oauthUrl.searchParams.set("redirect_uri", redirectUri);
+      oauthUrl.searchParams.set("response_type", "code");
+      oauthUrl.searchParams.set("scope", "identify guilds.join");
+      oauthUrl.searchParams.set("state", `L:${intent.id}`);
+      oauthUrl.searchParams.set("prompt", "consent");
+      return json({ url: oauthUrl.toString() });
+    }
+
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Non autorisé" }, 401);
+
+
 
 
     if (action === "list_links") {
@@ -571,9 +787,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "create_link") {
-      const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at } = payload;
+      const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at, is_login_verifier } = payload;
       if (!guild_id) return json({ error: "guild_id requis" }, 400);
-      // Generate URL-safe token
       const bytes = crypto.getRandomValues(new Uint8Array(24));
       const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const { data, error } = await supabase.from("discord_verification_links").insert({
@@ -586,13 +801,14 @@ Deno.serve(async (req) => {
         max_uses: max_uses ?? null,
         expires_at: expires_at || null,
         created_by: admin.id,
+        is_login_verifier: !!is_login_verifier,
       }).select("*").single();
       if (error) return json({ error: error.message }, 400);
       return json({ link: data });
     }
 
     if (action === "update_link") {
-      const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name } = payload;
+      const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name, is_login_verifier } = payload;
       if (!id) return json({ error: "id requis" }, 400);
       const patch: Record<string, unknown> = {};
       if (is_active !== undefined) patch.is_active = is_active;
@@ -603,10 +819,12 @@ Deno.serve(async (req) => {
       if (role_name !== undefined) patch.role_name = role_name;
       if (guild_id !== undefined) patch.guild_id = guild_id;
       if (guild_name !== undefined) patch.guild_name = guild_name;
+      if (is_login_verifier !== undefined) patch.is_login_verifier = !!is_login_verifier;
       const { error } = await supabase.from("discord_verification_links").update(patch).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ success: true });
     }
+
 
     if (action === "delete_link") {
       const { id } = payload;
@@ -619,7 +837,7 @@ Deno.serve(async (req) => {
       const skipEnrich = payload?.skip_enrich === true;
       const { data: users } = await supabase
         .from("discord_verified_users")
-        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country, app_user_id")
         .order("last_verified_at", { ascending: false });
       if (!users || users.length === 0) return json({ users: [] });
       const ids = users.map((u) => u.id);
