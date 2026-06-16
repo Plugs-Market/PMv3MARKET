@@ -30,8 +30,42 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
-
   {
+    version: "2.100.11",
+    date: "2026-06-16",
+    title: "Sécurisation des liaisons Discord / Telegram & génération de liens via domaine principal",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔒 HARDENING LIAISON DISCORD (FLUX EN 2 ÉTAPES) ━━━━━━━━━━",
+      "Nouvelles colonnes sur discord_link_intents : session_token_hash, pending_discord_id et pending_payload pour sécuriser le flux OAuth.",
+      "link_account_start : enregistre désormais un hash du session_token utilisateur afin de lier l'intention à sa session spécifique.",
+      "Callback OAuth : ne lie plus le compte directement — les données Discord chiffrées sont stockées dans pending_payload puis une redirection vers /?finalize_discord_link=ID est effectuée.",
+      "link_account_finalize (nouveau) : vérifie que le session_token actuel correspond au hash initial avant validation définitive de la liaison, empêchant tout détournement d'URL.",
+      "DiscordLinkWidget : détecte le paramètre finalize_discord_link et appelle automatiquement l'action de finalisation.",
+      "━━━━━━━━━━ 🔒 SÉCURISATION LIAISON TELEGRAM ━━━━━━━━━━",
+      "Correction d'une faille où l'ID Telegram était envoyé en clair depuis le frontend.",
+      "Le widget envoie désormais le tg_init_data complet (signé par HMAC Telegram) au lieu de l'ID brut.",
+      "Le backend valide systématiquement la signature HMAC du initData pour extraire l'ID utilisateur réel, rendant le bypass impossible.",
+      "━━━━━━━━━━ 🌐 GÉNÉRATION DE LIENS VIA DOMAINE PRINCIPAL ━━━━━━━━━━",
+      "L'Edge Function discord-verify expose désormais site_base_url (issu du secret NAME_DOMAINE) dans la réponse de list_links.",
+      "AdminDiscordUsers : le lien public de vérification utilise le domaine principal (site_base_url) au lieu de window.location.origin, garantissant des URLs cohérentes quelle que soit l'origine de l'appel.",
+      "━━━━━━━━━━ 🛡️ GARANTIES DE SÉCURITÉ ━━━━━━━━━━",
+      "Authentification fiabilisée des deux côtés : validation de session liée (hash PBKDF2) pour Discord et validation HMAC (SHA-256) pour Telegram.",
+      "Il n'est plus possible de bypass l'ID d'un utilisateur ou de lier un profil tiers à un autre compte.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260616224608_6dd70e79-06c6-4253-a99f-3b6962410905.sql",
+      ],
+      modified: [
+        "src/components/DiscordLinkWidget.tsx",
+        "src/components/SettingsPage.tsx",
+        "src/components/AdminDiscordUsers.tsx",
+        "supabase/functions/discord-verify/index.ts",
+        "src/integrations/supabase/types.ts",
+      ],
+    },
+  },
     version: "2.100.10",
     date: "2026-06-16",
     title: "Discord — Widget liaison compte, visibilité admin & contrainte unique",
