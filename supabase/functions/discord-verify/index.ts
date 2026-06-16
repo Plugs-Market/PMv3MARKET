@@ -459,11 +459,32 @@ Deno.serve(async (req) => {
     }
 
     // ============================================================
-    // Branche LOGIN-DISCORD : state = "LOGIN"
+    // Branche LOGIN-DISCORD : state = "LOGIN:<nonce>"
     // ============================================================
-    if (state === "LOGIN") {
+    if (state.startsWith("LOGIN:") || state === "LOGIN") {
       const loginErrorRedirect = (msg: string) =>
         Response.redirect(`${SITE_BASE_URL}/#discord_login_error=${encodeURIComponent(msg)}`, 302);
+
+      // SECURITY: vérification du nonce anti-CSRF à usage unique. On exige
+      // strictement le format "LOGIN:<hex>" — l'ancien `state="LOGIN"` brut
+      // est désormais refusé (Login CSRF / Session Fixation).
+      const nonce = state.startsWith("LOGIN:") ? state.slice(6) : "";
+      if (!nonce || !/^[a-f0-9]{32,128}$/i.test(nonce)) {
+        return loginErrorRedirect("Requête de connexion Discord invalide.");
+      }
+      const { data: stateRow, error: stateErr } = await supabase
+        .from("discord_login_states")
+        .delete()
+        .eq("state", nonce)
+        .select("created_at")
+        .maybeSingle();
+      if (stateErr || !stateRow) {
+        return loginErrorRedirect("Lien de connexion Discord expiré ou déjà utilisé.");
+      }
+      if (new Date(stateRow.created_at as string).getTime() < Date.now() - 15 * 60 * 1000) {
+        return loginErrorRedirect("Lien de connexion Discord expiré, réessayez.");
+      }
+
 
       const formLi = new URLSearchParams({
         client_id: config.clientId,
