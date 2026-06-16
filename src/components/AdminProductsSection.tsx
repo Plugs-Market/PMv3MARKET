@@ -1426,6 +1426,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         {filteredProducts.length === 0 && (
           <p className="text-muted-foreground text-center text-sm py-8">{searchQuery ? "Aucun résultat" : "Aucun produit"}</p>
         )}
+
+        {/* Bloc de fond flouté en fin de page pour cacher le contenu derrière la barre flottante */}
+        <div className="h-16 bg-gradient-to-t from-background via-background to-background/60 backdrop-blur-xl" />
       </div>)}
     </div>
   );
