@@ -587,7 +587,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 Ajoutez une ou plusieurs vidéos qui défileront en boucle dans l'en-tête. Si plusieurs vidéos sont présentes, elles s'enchaîneront automatiquement. Les vidéos prennent le pas sur l'image de bannière.
               </p>
 
-              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden"
+              <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" className="hidden"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleVideoUpload(file); e.target.value = ""; }} />
 
               {bannerVideos.length > 0 && (
@@ -609,12 +609,20 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 </div>
               )}
 
-              <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
-                className="w-full h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
-                {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
-                  <><Upload size={18} /><span className="text-xs">Ajouter une vidéo</span><span className="text-[10px]">MP4, WebM · Max 10 Mo</span></>
-                )}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" disabled={uploadingVideo} onClick={() => videoInputRef.current?.click()}
+                  className="h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                  {uploadingVideo ? <Loader2 size={20} className="animate-spin text-primary" /> : (
+                    <><Upload size={18} /><span className="text-xs">Uploader</span><span className="text-[10px]">Compression auto</span></>
+                  )}
+                </button>
+                <button type="button" disabled={uploadingVideo} onClick={() => setPickerOpen("banner_video")}
+                  className="h-20 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-1 text-muted-foreground disabled:opacity-50">
+                  <FolderOpen size={18} />
+                  <span className="text-xs">Bibliothèque</span>
+                  <span className="text-[10px]">Réutiliser une vidéo</span>
+                </button>
+              </div>
             </div>
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
