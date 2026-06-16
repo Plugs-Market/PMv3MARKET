@@ -386,6 +386,7 @@ Deno.serve(async (req) => {
         ? `https://cdn.discordapp.com/avatars/${meL.id}/${meL.avatar}.png`
         : `https://cdn.discordapp.com/embed/avatars/${(BigInt(meL.id) >> 22n) % 6n}.png`;
 
+      // Vérif unicité : un Discord déjà lié à un autre utilisateur app
       const { data: existingDiscord } = await supabase
         .from("discord_verified_users")
         .select("id, app_user_id")
@@ -394,99 +395,29 @@ Deno.serve(async (req) => {
       if (existingDiscord && existingDiscord.app_user_id && existingDiscord.app_user_id !== intent.app_user_id) {
         return htmlPage("Compte Discord déjà lié", "Ce compte Discord est déjà associé à un autre utilisateur de la plateforme.", false);
       }
-      const { data: existingForUser } = await supabase
-        .from("discord_verified_users")
-        .select("id, discord_id")
-        .eq("app_user_id", intent.app_user_id)
-        .maybeSingle();
-      if (existingForUser && existingForUser.discord_id !== meL.id) {
-        return htmlPage("Compte déjà lié", "Votre compte est déjà lié à un autre profil Discord. Déliez-le d'abord depuis les paramètres.", false);
-      }
 
-      const rawIpL = req.headers.get("cf-connecting-ip")
-        || req.headers.get("x-real-ip")
-        || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-        || null;
-      const userAgentL = req.headers.get("user-agent") || null;
-      const acceptLanguageL = req.headers.get("accept-language") || null;
-      const countryL = req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || null;
-      const nowIsoL = new Date().toISOString();
-
-      const encL = {
-        access_token_encrypted: await encrypt(accessTokenL),
-        refresh_token_encrypted: refreshTokenL ? await encrypt(refreshTokenL) : null,
+      // SECURITY: ne PAS lier ici. On stocke un payload « pending » sur l'intent
+      // et on renvoie l'utilisateur vers l'app pour qu'il finalise depuis sa session.
+      // Empêche un attaquant qui aurait intercepté l'URL OAuth de finaliser sans
+      // posséder le session_token de la victime.
+      const encPending = {
+        access_token: await encrypt(accessTokenL),
+        refresh_token: refreshTokenL ? await encrypt(refreshTokenL) : null,
         token_expires_at: expiresInL ? new Date(Date.now() + expiresInL * 1000).toISOString() : null,
+        discord_username: meL.username,
+        discord_global_name: meL.global_name || null,
+        avatar: avatarL,
+        email: meL.email || null,
       };
+      await supabase.from("discord_link_intents").update({
+        pending_discord_id: String(meL.id),
+        pending_payload: encPending,
+        pending_at: new Date().toISOString(),
+      }).eq("id", intent.id);
 
-      let verifiedIdL: string;
-      if (existingDiscord) {
-        await supabase.from("discord_verified_users").update({
-          discord_username: meL.username,
-          discord_global_name: meL.global_name || null,
-          avatar: avatarL,
-          email: meL.email || null,
-          ...encL,
-          scopes: "identify guilds.join",
-          last_verified_at: nowIsoL,
-          app_user_id: intent.app_user_id,
-          last_ip: rawIpL,
-          last_ip_at: rawIpL ? nowIsoL : null,
-          last_user_agent: userAgentL,
-          last_accept_language: acceptLanguageL,
-          last_country: countryL,
-        }).eq("id", existingDiscord.id);
-        verifiedIdL = existingDiscord.id as string;
-      } else {
-        const { data: insL } = await supabase.from("discord_verified_users").insert({
-          discord_id: meL.id,
-          discord_username: meL.username,
-          discord_global_name: meL.global_name || null,
-          avatar: avatarL,
-          email: meL.email || null,
-          ...encL,
-          scopes: "identify guilds.join",
-          app_user_id: intent.app_user_id,
-          last_ip: rawIpL,
-          last_ip_at: rawIpL ? nowIsoL : null,
-          last_user_agent: userAgentL,
-          last_accept_language: acceptLanguageL,
-          last_country: countryL,
-        }).select("id").single();
-        verifiedIdL = insL!.id as string;
-      }
-
-      if (intent.link_id) {
-        const { data: vLink } = await supabase
-          .from("discord_verification_links")
-          .select("*")
-          .eq("id", intent.link_id)
-          .maybeSingle();
-        if (vLink && vLink.is_active) {
-          const roleIdsL = vLink.role_id ? [vLink.role_id as string] : [];
-          await addMemberToGuild(config.botToken, vLink.guild_id as string, meL.id, accessTokenL, roleIdsL).catch(() => {});
-          if (vLink.role_id) await tryAssignRole(config.botToken, vLink.guild_id as string, meL.id, vLink.role_id as string).catch(() => {});
-          await supabase.from("discord_verification_uses").insert({
-            verified_user_id: verifiedIdL,
-            link_id: vLink.id,
-            guild_id: vLink.guild_id,
-            guild_name: vLink.guild_name,
-            role_id: vLink.role_id,
-            role_name: vLink.role_name,
-            success: true,
-            user_agent: userAgentL,
-            accept_language: acceptLanguageL,
-            country: countryL,
-          });
-          await supabase.from("discord_verification_links").update({
-            uses_count: (vLink.uses_count as number) + 1,
-            last_used_at: nowIsoL,
-          }).eq("id", vLink.id);
-        }
-      }
-
-      await supabase.from("discord_link_intents").update({ consumed_at: nowIsoL }).eq("id", intent.id);
-      return Response.redirect(`${SITE_BASE_URL}/?discord_linked=1`, 302);
+      return Response.redirect(`${SITE_BASE_URL}/?finalize_discord_link=${intent.id}`, 302);
     }
+
 
 
 
