@@ -364,6 +364,29 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "set_banner_url") {
+      // Choisi via la bibliothèque admin : on enregistre simplement l'URL publique.
+      const { url } = body;
+      if (!url || typeof url !== "string") return json({ success: false, error: "URL requise" }, 400);
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_url: url, updated_at: updatedAt }).eq("id", 1);
+      return json({ success: true, banner_url: url, updated_at: updatedAt });
+    }
+
+    if (action === "add_banner_video_url") {
+      const { url } = body;
+      if (!url || typeof url !== "string") return json({ success: false, error: "URL requise" }, 400);
+      const { data: current } = await supabase.from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
+      const currentVideos: string[] = (current as any)?.banner_videos || [];
+      if (currentVideos.includes(url)) {
+        return json({ success: true, banner_videos: currentVideos, updated_at: new Date().toISOString() });
+      }
+      const next = [...currentVideos, url];
+      const updatedAt = new Date().toISOString();
+      await supabase.from("site_settings").update({ banner_videos: next, updated_at: updatedAt }).eq("id", 1);
+      return json({ success: true, banner_videos: next, updated_at: updatedAt });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ success: false, error: e.message }, 500);
