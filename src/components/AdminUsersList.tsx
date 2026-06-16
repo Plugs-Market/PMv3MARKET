@@ -51,6 +51,7 @@ interface DiscordVerifiedUser {
   last_user_agent?: string | null;
   last_accept_language?: string | null;
   last_country?: string | null;
+  app_user_id?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
