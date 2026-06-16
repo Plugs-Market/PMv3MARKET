@@ -151,14 +151,36 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return data;
   };
 
+  const pendingScrollIdRef = useRef<string | null>(null);
+
+  const enterForm = (mode: "add" | "edit", name?: string) => {
+    setShowModal(true);
+    onFormStateChange?.({ mode, productName: name });
+  };
+
+  const exitForm = () => {
+    setShowModal(false);
+    onFormStateChange?.(null);
+    // Restore scroll to the previously edited product (if any) after the list re-renders
+    requestAnimationFrame(() => {
+      const id = pendingScrollIdRef.current;
+      if (!id) return;
+      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      pendingScrollIdRef.current = null;
+    });
+  };
+
   const openAdd = () => {
     setEditProduct(null);
     setForm(emptyForm);
-    setShowModal(true);
+    pendingScrollIdRef.current = null;
+    enterForm("add");
   };
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
+    pendingScrollIdRef.current = p.id;
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
@@ -188,8 +210,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       is_pinned: !!p.is_pinned,
       stats_public: !!p.stats_public,
     });
-    setShowModal(true);
+    enterForm("edit", p.name);
   };
+
 
   const uploadOneImage = async (file: File): Promise<string | null> => {
     if (file.size > 10 * 1024 * 1024) {
