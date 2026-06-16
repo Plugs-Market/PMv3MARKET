@@ -692,6 +692,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
 
   return (
     <div className="space-y-4">
+      {!showModal && (<>
+
       <div className="flex items-center gap-2">
         <Input
           value={searchQuery}
