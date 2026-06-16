@@ -79,8 +79,9 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
     setLoadingBalance(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-wallet", {
-        body: { action: "get_balance", session_token: getToken() },
+        body: { action: "get_balance", session_token: getToken(), force_refresh: true },
       });
+
       if (!error && data?.success) {
         setBalance(data.balance);
       } else {
