@@ -3904,6 +3904,39 @@ export type Database = {
           },
         ]
       }
+      telegram_media_file_ids: {
+        Row: {
+          bot_token_hash: string
+          bucket: string
+          created_at: string
+          file_id: string
+          id: string
+          media_type: string
+          path: string
+          updated_at: string
+        }
+        Insert: {
+          bot_token_hash: string
+          bucket: string
+          created_at?: string
+          file_id: string
+          id?: string
+          media_type: string
+          path: string
+          updated_at?: string
+        }
+        Update: {
+          bot_token_hash?: string
+          bucket?: string
+          created_at?: string
+          file_id?: string
+          id?: string
+          media_type?: string
+          path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_review_sessions: {
         Row: {
           chat_id: number
