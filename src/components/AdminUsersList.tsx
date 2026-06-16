@@ -37,7 +37,52 @@ interface DiscordVerifiedUser {
   last_verified_at: string;
   joins_count: number;
   verified_guilds?: { guild_id: string; guild_name: string | null }[];
+  // Enrichissement via API Discord publique
+  banner?: string | null;
+  accent_color?: number | null;
+  public_flags?: number | null;
+  premium_type?: number | null;
+  bot?: boolean | null;
+  system?: boolean | null;
+  avatar_decoration_url?: string | null;
 }
+
+// Discord public badges (from public_flags bitfield)
+const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
+  { bit: 1 << 0, label: "Discord Staff", emoji: "🛡️" },
+  { bit: 1 << 1, label: "Partner", emoji: "🤝" },
+  { bit: 1 << 2, label: "HypeSquad Events", emoji: "🎉" },
+  { bit: 1 << 3, label: "Bug Hunter Lvl 1", emoji: "🐛" },
+  { bit: 1 << 6, label: "HypeSquad Bravery", emoji: "🦁" },
+  { bit: 1 << 7, label: "HypeSquad Brilliance", emoji: "💎" },
+  { bit: 1 << 8, label: "HypeSquad Balance", emoji: "⚖️" },
+  { bit: 1 << 9, label: "Early Supporter", emoji: "🌟" },
+  { bit: 1 << 14, label: "Bug Hunter Lvl 2", emoji: "🐞" },
+  { bit: 1 << 16, label: "Verified Bot Dev", emoji: "✅" },
+  { bit: 1 << 17, label: "Moderator Alumni", emoji: "🎖️" },
+  { bit: 1 << 18, label: "Active Developer", emoji: "🛠️" },
+  { bit: 1 << 22, label: "Active Developer", emoji: "🛠️" },
+];
+const PREMIUM_LABELS: Record<number, string> = { 1: "Nitro Classic", 2: "Nitro", 3: "Nitro Basic" };
+
+// Date de création du compte Discord à partir du snowflake
+const DISCORD_EPOCH = 1420070400000n;
+const snowflakeToDate = (id: string): Date | null => {
+  try { return new Date(Number((BigInt(id) >> 22n) + DISCORD_EPOCH)); } catch { return null; }
+};
+
+const buildDiscordAvatarUrl = (raw: string | null, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/avatars/${discordId}/${raw}.${ext}?size=128`;
+};
+const buildDiscordBannerUrl = (raw: string | null | undefined, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/banners/${discordId}/${raw}.${ext}?size=600`;
+};
 
 interface AdminUser {
   id: string;
@@ -911,26 +956,48 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <div className="space-y-3">
               {filteredDiscord.map((u) => {
                 const displayName = u.discord_global_name || u.discord_username || u.discord_id;
-                const avatarUrl = u.avatar
-                  ? `https://cdn.discordapp.com/avatars/${u.discord_id}/${u.avatar}.png?size=64`
+                const avatarUrl = buildDiscordAvatarUrl(u.avatar, u.discord_id);
+                const bannerUrl = buildDiscordBannerUrl(u.banner, u.discord_id);
+                const accentHex = typeof u.accent_color === "number"
+                  ? `#${u.accent_color.toString(16).padStart(6, "0")}`
                   : null;
+                const createdAt = snowflakeToDate(u.discord_id);
+                const ageYears = createdAt ? ((Date.now() - createdAt.getTime()) / (365.25 * 24 * 3600 * 1000)) : null;
+                const badges = typeof u.public_flags === "number"
+                  ? Array.from(new Map(DISCORD_BADGES.filter((b) => (u.public_flags! & b.bit) !== 0).map((b) => [b.label, b])).values())
+                  : [];
+                const premiumLabel = u.premium_type && PREMIUM_LABELS[u.premium_type];
                 return (
-                  <Card key={u.id} className="bg-card card-neon-border">
+                  <Card key={u.id} className="bg-card card-neon-border overflow-hidden">
+                    {bannerUrl ? (
+                      <div className="h-20 w-full bg-cover bg-center" style={{ backgroundImage: `url(${bannerUrl})` }} aria-hidden="true" />
+                    ) : accentHex ? (
+                      <div className="h-12 w-full" style={{ backgroundColor: accentHex }} aria-hidden="true" />
+                    ) : null}
                     <CardContent className="p-4">
                       <div className="flex items-start gap-3">
                         {avatarUrl ? (
-                          <img src={avatarUrl} alt={displayName} className="w-10 h-10 rounded-full shrink-0 border border-border" loading="lazy" />
+                          <img
+                            src={avatarUrl}
+                            alt={displayName}
+                            className="w-12 h-12 rounded-full shrink-0 border-2 border-card -mt-8 bg-card object-cover"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                          />
                         ) : (
-                          <div className="w-10 h-10 rounded-full shrink-0 bg-secondary border border-border flex items-center justify-center">
-                            <DiscordIcon size={18} className="text-muted-foreground" />
+                          <div className="w-12 h-12 rounded-full shrink-0 bg-secondary border-2 border-card -mt-8 flex items-center justify-center">
+                            <DiscordIcon size={20} className="text-muted-foreground" />
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-foreground truncate flex items-center gap-2">
+                          <p className="font-semibold text-foreground truncate flex items-center gap-1.5 flex-wrap">
                             {displayName}
                             <DiscordIcon size={12} className="text-[#5865F2] shrink-0" />
+                            {u.bot && <span className="px-1 py-0.5 rounded bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
+                            {premiumLabel && <span className="px-1 py-0.5 rounded bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
                           </p>
-                          {u.discord_username && u.discord_global_name && (
+                          {u.discord_username && (
                             <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
                           )}
                           <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {hideSensitive ? "••••" : u.discord_id}</p>
@@ -942,11 +1009,32 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </div>
                       </div>
 
+                      {badges.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1">
+                          {badges.map((b) => (
+                            <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
+                              <span aria-hidden="true">{b.emoji}</span>{b.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
+                        <div className="col-span-2">
+                          <span className="block text-[10px] uppercase tracking-wider opacity-60">Compte créé le</span>
+                          <span className="text-foreground/90">{createdAt ? formatDate(createdAt.toISOString()) : "—"}{ageYears !== null && ` • ${ageYears.toFixed(1)} ans`}</span>
+                        </div>
                         <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Email</span><span className="truncate block">{hideSensitive ? "••••" : (u.email || "—")}</span></div>
                         <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Serveurs</span><span>{u.verified_guilds?.length ?? 0}</span></div>
                         <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Première vérif.</span><span>{formatDate(u.first_verified_at)}</span></div>
                         <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernière vérif.</span><span>{formatDate(u.last_verified_at)}</span></div>
+                        {accentHex && (
+                          <div className="col-span-2 flex items-center gap-2">
+                            <span className="text-[10px] uppercase tracking-wider opacity-60">Couleur</span>
+                            <span className="inline-block w-4 h-4 rounded border border-border" style={{ backgroundColor: accentHex }} />
+                            <span className="font-mono text-foreground/80">{accentHex}</span>
+                          </div>
+                        )}
                       </div>
 
                       {u.verified_guilds && u.verified_guilds.length > 0 && (
