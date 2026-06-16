@@ -16,6 +16,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
+  const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
 
   if (user?.grade !== "Admin") return null;
 
