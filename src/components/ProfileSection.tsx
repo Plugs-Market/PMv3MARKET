@@ -55,7 +55,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   if (authLoading) {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       </div>
@@ -64,7 +64,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   if (!appUser) {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>
         <div className="flex flex-col items-center gap-6 py-12">
           <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
@@ -107,7 +107,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   };
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>
         <button

@@ -58,7 +58,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   if (activeSection === "home") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
             <ArrowLeft size={20} />
@@ -73,7 +73,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   if (activeSection === "settings") {
     return (
-      <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
             <ArrowLeft size={20} />
@@ -95,7 +95,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   }
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={goBackToSettings} className="shrink-0">
           <ArrowLeft size={20} />
