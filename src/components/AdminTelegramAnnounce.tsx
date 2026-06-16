@@ -640,48 +640,62 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         <CardContent className="space-y-4">
           {/* Media Upload (photos / vidéos, jusqu'à 9) */}
           <div className="space-y-2">
-            <Label>Médias (optionnel — {mediaPreviews.length}/{MAX_MEDIA})</Label>
-            {mediaPreviews.length > 0 && (
+            <Label>Médias (optionnel — {mediaPreviews.length + libraryMedia.length}/{MAX_MEDIA})</Label>
+            {(mediaPreviews.length > 0 || libraryMedia.length > 0) && (
               <div className="grid grid-cols-3 gap-2">
                 {mediaPreviews.map((m, i) => (
-                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-secondary/40">
+                  <div key={`up-${i}`} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-secondary/40">
                     {m.type === "video" ? (
                       <video src={m.url} className="w-full h-full object-cover" muted />
                     ) : (
                       <img src={m.url} alt={`Aperçu ${i + 1}`} className="w-full h-full object-cover" />
                     )}
-                    <button
-                      type="button"
-                      onClick={() => removeMedia(i)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                    >
+                    <button type="button" onClick={() => removeMedia(i)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+                {libraryMedia.map((m, i) => (
+                  <div key={`lib-${i}`} className="relative aspect-square rounded-lg overflow-hidden border border-primary/40 bg-secondary/40">
+                    {m.type === "video" ? (
+                      <div className="w-full h-full bg-black/60 flex items-center justify-center text-white"><Video size={26} /></div>
+                    ) : (
+                      <img src={m.url} alt={m.name} className="w-full h-full object-cover" />
+                    )}
+                    <span className="absolute bottom-0 left-0 text-[9px] bg-primary/80 text-primary-foreground px-1.5 py-0.5 rounded-tr-md">Bibliothèque</span>
+                    <button type="button"
+                      onClick={() => setLibraryMedia((prev) => prev.filter((_, idx) => idx !== i))}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
                       <X size={12} />
                     </button>
                   </div>
                 ))}
               </div>
             )}
-            {mediaPreviews.length < MAX_MEDIA && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
-              >
-                <ImagePlus size={22} />
-                <span className="text-xs font-medium">
-                  Ajouter photos / vidéos ({MAX_MEDIA - mediaPreviews.length} restant{MAX_MEDIA - mediaPreviews.length > 1 ? "s" : ""})
-                </span>
-              </button>
+            {(mediaPreviews.length + libraryMedia.length) < MAX_MEDIA && (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => fileInputRef.current?.click()}
+                  className="h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-primary transition-colors">
+                  <ImagePlus size={20} />
+                  <span className="text-[11px] font-medium">Depuis l'appareil</span>
+                  <span className="text-[9px]">{MAX_MEDIA - mediaPreviews.length - libraryMedia.length} restant{MAX_MEDIA - mediaPreviews.length - libraryMedia.length > 1 ? "s" : ""}</span>
+                </button>
+                <button type="button" onClick={() => setLibraryPickerOpen(true)}
+                  className="h-24 rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-primary transition-colors">
+                  <FolderOpen size={20} />
+                  <span className="text-[11px] font-medium">Bibliothèque</span>
+                  <span className="text-[9px]">Réutilise un file_id</span>
+                </button>
+              </div>
             )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/*"
-              multiple
-              onChange={handleMediaSelect}
-              className="hidden"
-            />
-            {mediaPreviews.length > 1 && (
+            <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple onChange={handleMediaSelect} className="hidden" />
+            {libraryMedia.length > 0 && (
+              <p className="text-[10px] text-primary/90">
+                ⚡ Médias de la bibliothèque : Telegram réutilise le file_id existant → aucun re-upload, egress économisé.
+              </p>
+            )}
+            {(mediaPreviews.length + libraryMedia.length) > 1 && (
               <p className="text-[10px] text-muted-foreground">
                 Astuce : avec plusieurs médias, les boutons sont envoyés dans un message complémentaire (limitation Telegram).
               </p>
