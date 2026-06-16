@@ -1279,8 +1279,8 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               )}
             </div>
           </div>
-          <DialogFooter className="flex-col gap-2">
-            {!false && editProduct && (
+          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
+            {editProduct && (
               <Button
                 type="button"
                 variant="outline"
@@ -1293,15 +1293,16 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
             )}
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
-                {false ? "Fermer" : "Annuler"}
+                Annuler
               </Button>
-                              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
-                  {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
-                </Button>
+              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+                {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
+              </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </div>
+      )}
+
 
       <MediaLibraryPicker
         open={libPickerOpen !== null}
