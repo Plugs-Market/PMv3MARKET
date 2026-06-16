@@ -1391,7 +1391,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         {filteredProducts.length === 0 && (
           <p className="text-muted-foreground text-center text-sm py-8">{searchQuery ? "Aucun résultat" : "Aucun produit"}</p>
         )}
-      </div>
+      </div>)}
     </div>
   );
 };
