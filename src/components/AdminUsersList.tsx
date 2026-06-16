@@ -525,35 +525,47 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchDiscordVerified();
   }, [token, user?.grade]);
 
-  const filteredSite = users.filter((u) =>
-    u.username.toLowerCase().includes(searchSite.toLowerCase()) ||
-    (u.last_ip || "").toLowerCase().includes(searchSite.toLowerCase())
-  );
-  const filteredTg = tgUsers.filter((u) => {
+  const filteredSite = useMemo(() => {
+    const q = searchSite.toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      u.username.toLowerCase().includes(q) || (u.last_ip || "").toLowerCase().includes(q)
+    );
+  }, [users, searchSite]);
+  const filteredTg = useMemo(() => {
     const q = searchTg.toLowerCase();
-    return (u.username || "").toLowerCase().includes(q) || (u.first_name || "").toLowerCase().includes(q) || (u.last_name || "").toLowerCase().includes(q) || String(u.chat_id).includes(q) || (u.last_ip || "").toLowerCase().includes(q);
-  });
-  const filteredVisitors = visitors.filter((v) => {
+    if (!q) return tgUsers;
+    return tgUsers.filter((u) =>
+      (u.username || "").toLowerCase().includes(q) ||
+      (u.first_name || "").toLowerCase().includes(q) ||
+      (u.last_name || "").toLowerCase().includes(q) ||
+      String(u.chat_id).includes(q) ||
+      (u.last_ip || "").toLowerCase().includes(q)
+    );
+  }, [tgUsers, searchTg]);
+  const filteredVisitors = useMemo(() => {
     const q = searchVisitors.toLowerCase();
-    if (!q) return true;
-    return (
+    if (!q) return visitors;
+    return visitors.filter((v) =>
       (v.last_ip || "").toLowerCase().includes(q) ||
       v.visitor_id.toLowerCase().includes(q) ||
       (v.display_label || "").toLowerCase().includes(q)
     );
-  });
+  }, [visitors, searchVisitors]);
 
-
-  const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
-    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+  const siteIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of users) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
-  }, {});
-  const tgIpCounts = tgUsers.reduce<Record<string, number>>((acc, u) => {
-    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+  }, [users]);
+  const tgIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of tgUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
-  }, {});
+  }, [tgUsers]);
 
-  const formatDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
+
 
 
   return (
