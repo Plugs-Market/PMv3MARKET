@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FileText, Bot, ArrowUp, ArrowDown, Rows3, History, CheckCircle2, XCircle, Loader2, Hash, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Megaphone, ImagePlus, X, Plus, Trash2, Send, RefreshCw, Link2, AppWindow, Save, FileText, Bot, ArrowUp, ArrowDown, Rows3, History, CheckCircle2, XCircle, Loader2, Hash, Image as ImageIcon, FolderOpen, Video } from "lucide-react";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
