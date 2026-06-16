@@ -703,7 +703,12 @@ Deno.serve(async (req) => {
           .select("id, discord_id, discord_username, discord_global_name, avatar, last_verified_at")
           .eq("app_user_id", appUserId)
           .maybeSingle();
-        return json({ linked: linked || null });
+        const { count } = await supabase
+          .from("discord_verification_links")
+          .select("id", { count: "exact", head: true })
+          .eq("is_login_verifier", true)
+          .eq("is_active", true);
+        return json({ linked: linked || null, has_verifier: (count || 0) > 0 });
       }
 
       if (action === "unlink_account") {
