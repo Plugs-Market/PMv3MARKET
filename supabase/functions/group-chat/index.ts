@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 // CORS dynamique : reflète l'origine de la requête pour supporter automatiquement
 // tous les domaines (preview Lovable, lovableproject.com, domaines custom, remix).
@@ -166,11 +167,9 @@ async function deleteMessageStorage(
 /* ── Auth helper ── */
 async function authenticateUser(supabase: ReturnType<typeof createClient>, sessionToken: string) {
   if (!isString(sessionToken) || sessionToken.length < 10 || sessionToken.length > 512) return null;
-  const tokenHash = Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionToken)))
-  ).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const tokenHash = await hashSessionToken(sessionToken);
 
-  const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+  const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)]).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
 
   const { data: user } = await supabase.from("app_users").select("id, username, grade, grades").eq("id", session.user_id).maybeSingle();

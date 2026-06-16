@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
@@ -17,8 +18,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 async function sha256Hex(value: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 async function getKey(): Promise<CryptoKey> {
@@ -52,7 +52,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token_hash", tokenHash)
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(sToken)])
     .maybeSingle();
   if (!session || new Date(session.expires_at as string) < new Date()) return null;
   const { data: user } = await supabase
@@ -714,7 +714,7 @@ Deno.serve(async (req) => {
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sToken)])
         .maybeSingle();
       if (!session || new Date(session.expires_at as string) < new Date()) {
         return json({ error: "Session invalide" }, 401);

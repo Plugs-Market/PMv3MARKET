@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -212,15 +213,11 @@ Deno.serve(async (req) => {
       // Resolve current session (if any) to know who the requester is
       let currentUserId: string | null = null;
       if (session_token) {
-        const tokenBytes2 = new TextEncoder().encode(session_token);
-        const hashBuffer2 = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes2);
-        const tokenHash2 = Array.from(new Uint8Array(hashBuffer2))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
+        const tokenHash2 = await hashSessionToken(session_token);
         const { data: sess } = await supabase
           .from("session_tokens")
           .select("user_id, expires_at")
-          .eq("token_hash", tokenHash2)
+          .in("token_hash", [tokenHash2, await legacySessionTokenHash(session_token)])
           .gt("expires_at", new Date().toISOString())
           .maybeSingle();
         if (sess) currentUserId = sess.user_id;
@@ -279,16 +276,12 @@ Deno.serve(async (req) => {
 
       // Validate session
       const crypto = globalThis.crypto;
-      const tokenBytes = new TextEncoder().encode(session_token);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", tokenBytes);
-      const tokenHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const tokenHash = await hashSessionToken(session_token);
 
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)])
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
 
@@ -450,16 +443,12 @@ Deno.serve(async (req) => {
       if (!session_token) return json({ error: "Non authentifié" }, 401);
 
       const crypto = globalThis.crypto;
-      const tokenBytes = new TextEncoder().encode(session_token);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", tokenBytes);
-      const tokenHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const tokenHash = await hashSessionToken(session_token);
 
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)])
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
 
@@ -483,16 +472,12 @@ Deno.serve(async (req) => {
     if (action === "admin_list_reviews") {
       if (!session_token) return json({ error: "Non authentifié" }, 401);
 
-      const tokenBytes = new TextEncoder().encode(session_token);
-      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
-      const tokenHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const tokenHash = await hashSessionToken(session_token);
 
       const { data: sess } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)])
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
       if (!sess) return json({ error: "Session invalide" }, 401);
@@ -563,16 +548,12 @@ Deno.serve(async (req) => {
       const rid = review_id || product_id;
       if (!rid) return json({ error: "review_id requis" }, 400);
 
-      const tokenBytes = new TextEncoder().encode(session_token);
-      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
-      const tokenHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const tokenHash = await hashSessionToken(session_token);
 
       const { data: sess } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)])
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
       if (!sess) return json({ error: "Session invalide" }, 401);
@@ -601,16 +582,12 @@ Deno.serve(async (req) => {
       const rid = review_id || product_id;
       if (!rid) return json({ error: "review_id requis" }, 400);
 
-      const tokenBytes = new TextEncoder().encode(session_token);
-      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", tokenBytes);
-      const tokenHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      const tokenHash = await hashSessionToken(session_token);
 
       const { data: sess } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)])
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
       if (!sess) return json({ error: "Session invalide" }, 401);

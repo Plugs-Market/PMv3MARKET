@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,16 +9,14 @@ const corsHeaders = {
 
 // --- Auth helpers (same pattern as other functions) ---
 async function hashSHA256(value: string): Promise<string> {
-  const data = new TextEncoder().encode(value);
-  const buf = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
   if (!token) return null;
   const tokenHash = await hashSHA256(token);
   const { data: session } = await supabase
-    .from("session_tokens").select("user_id, expires_at").eq("token_hash", tokenHash).maybeSingle();
+    .from("session_tokens").select("user_id, expires_at").in("token_hash", [tokenHash, await legacySessionTokenHash(token)]).maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   const { data: user } = await supabase
     .from("app_users").select("id, username, grade").eq("id", session.user_id).maybeSingle();

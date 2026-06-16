@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
 
@@ -72,11 +73,7 @@ async function decryptAES(encrypted: string): Promise<string> {
 
 // --- Auth helpers ---
 async function hashTokenSHA256(value: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
@@ -85,7 +82,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token_hash", tokenHash)
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
     .maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   const { data: user } = await supabase
@@ -103,7 +100,7 @@ async function validateSession(supabase: ReturnType<typeof createClient>, token:
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token_hash", tokenHash)
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
     .maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   return session;

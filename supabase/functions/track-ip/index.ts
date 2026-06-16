@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -172,11 +173,11 @@ Deno.serve(async (req) => {
     // Site user via session token
     let resolvedUserId: string | null = null;
     if (sessionToken) {
-      const tokenHash = await hashTokenSHA256(sessionToken);
+      const tokenHash = await hashSessionToken(sessionToken);
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
         .maybeSingle();
 
       if (session && new Date(session.expires_at) > new Date()) {

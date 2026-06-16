@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -68,11 +69,7 @@ async function encryptWith(key: CryptoKey, plaintext: string): Promise<string> {
 }
 
 async function hashTokenSHA256(value: string): Promise<string> {
-  const data = new TextEncoder().encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  return await hashSessionToken(value);
 }
 
 async function verifyAdmin(supabase: any, token: string) {
@@ -80,7 +77,7 @@ async function verifyAdmin(supabase: any, token: string) {
   const tokenHash = await hashTokenSHA256(token);
   const { data: sessions } = await supabase
     .from("session_tokens").select("user_id")
-    .eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).limit(1);
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)]).gt("expires_at", new Date().toISOString()).limit(1);
   if (!sessions?.length) return null;
   const { data: user } = await supabase
     .from("app_users").select("grade").eq("id", sessions[0].user_id).single();

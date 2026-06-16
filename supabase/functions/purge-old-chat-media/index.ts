@@ -5,6 +5,7 @@
 // Supprime fichiers du bucket chat-images ET lignes group_messages associées.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const DEFAULT_RETENTION_DAYS = 90;
 const BATCH = 200;
@@ -70,10 +71,7 @@ function extractStoragePath(publicUrl: string): string | null {
 }
 
 async function hashTokenSHA256(value: string): Promise<string> {
-  const data = new TextEncoder().encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 async function verifyAdmin(supabase: any, token: string): Promise<boolean> {
@@ -81,7 +79,7 @@ async function verifyAdmin(supabase: any, token: string): Promise<boolean> {
   const tokenHash = await hashTokenSHA256(token);
   const { data: sessions } = await supabase
     .from("session_tokens").select("user_id")
-    .eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).limit(1);
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)]).gt("expires_at", new Date().toISOString()).limit(1);
   if (!sessions?.length) return false;
   const { data: user } = await supabase
     .from("app_users").select("grade").eq("id", sessions[0].user_id).single();

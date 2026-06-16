@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,16 +14,12 @@ function json(data: unknown, status = 200) {
 }
 
 async function verifyAdmin(supabase: any, sessionToken: string) {
-  const data = new TextEncoder().encode(sessionToken);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const tokenHash = Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  const tokenHash = await hashSessionToken(sessionToken);
 
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token_hash", tokenHash)
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
 
