@@ -443,9 +443,12 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
                     if (!token) return;
                     setTgBusy(true);
                     try {
+                      const initData = (window as any)?.Telegram?.WebApp?.initData || "";
+                      if (!initData) { toast.error("Ouvrez l'app depuis Telegram pour vous lier"); setTgBusy(false); return; }
                       const { data } = await supabase.functions.invoke("auth-login", {
-                        body: { action: "link_telegram", session_token: token, telegram_id: tgUser.id },
+                        body: { action: "link_telegram", session_token: token, tg_init_data: initData },
                       });
+
                       if (data?.success) {
                         toast.success("Compte Telegram lié avec succès");
                         const { data: prof } = await supabase.functions.invoke("auth-login", {
