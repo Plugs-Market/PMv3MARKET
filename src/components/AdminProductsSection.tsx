@@ -1319,7 +1319,11 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               </div>
             )}
           </div>
-          <div className="flex flex-col gap-2 sticky bottom-0 -mx-4 px-4 pt-4 pb-12 border-t border-primary/20 z-50 bg-gradient-to-t from-background via-background/98 to-background/80 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_-16px_48px_rgba(0,0,0,0.6),0_-4px_16px_rgba(0,0,0,0.4)]">
+
+          {/* Bloc de fond flouté en fin de page pour cacher le contenu derrière la barre flottante */}
+          <div className="h-12 bg-gradient-to-t from-background via-background to-background/60 backdrop-blur-xl" />
+
+          <div className="flex flex-col gap-2 sticky bottom-0 -mx-4 px-4 pt-4 pb-12 border-t border-primary/20 z-[60] bg-background shadow-[0_-16px_48px_rgba(0,0,0,0.6),0_-4px_16px_rgba(0,0,0,0.4)]">
             <div className="flex gap-2 w-full max-w-xs mx-auto">
               <Button variant="outline" onClick={exitForm} className="flex-1 shadow-lg shadow-black/30">
                 Annuler
