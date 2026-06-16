@@ -346,15 +346,37 @@ Deno.serve(async (req) => {
     }
 
     if (qsAction === "login_start") {
+      // SECURITY: nonce aléatoire à usage unique stocké côté serveur pour
+      // empêcher les attaques de Login CSRF / Session Fixation. Sans ce
+      // nonce, un attaquant pourrait faire ouvrir à la victime une URL de
+      // callback contenant SON propre `code` Discord et obtenir la connexion
+      // de la victime sur SON compte applicatif.
+      const nonceBytes = new Uint8Array(32);
+      crypto.getRandomValues(nonceBytes);
+      const nonce = Array.from(nonceBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      await supabase.from("discord_login_states").delete().lt(
+        "created_at",
+        new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+      );
+      const { error: insErr } = await supabase
+        .from("discord_login_states")
+        .insert({ state: nonce });
+      if (insErr) {
+        return Response.redirect(
+          `${SITE_BASE_URL}/#discord_login_error=${encodeURIComponent("Initialisation de la connexion Discord impossible.")}`,
+          302,
+        );
+      }
       const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
       oauthUrl.searchParams.set("client_id", config.clientId);
       oauthUrl.searchParams.set("redirect_uri", redirectUri);
       oauthUrl.searchParams.set("response_type", "code");
       oauthUrl.searchParams.set("scope", "identify");
-      oauthUrl.searchParams.set("state", "LOGIN");
+      oauthUrl.searchParams.set("state", `LOGIN:${nonce}`);
       oauthUrl.searchParams.set("prompt", "none");
       return Response.redirect(oauthUrl.toString(), 302);
     }
+
 
 
 
