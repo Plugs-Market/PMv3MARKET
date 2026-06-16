@@ -43,14 +43,14 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   const shopWidgets: WidgetItem[] = [
     { id: "products", label: "Produits", description: "Gérer les produits, menus et stocks", icon: Package, onClick: () => onNavigate?.("products") },
     { id: "support", label: "Service Client", description: "Commandes & tickets clients", icon: Headset, onClick: () => onNavigate?.("support") },
-    { id: "contacts", label: "Liens de contact", description: "Commander via — liens par catégorie", icon: Link2, onClick: () => goToSection("contacts") },
-    { id: "settings", label: "Paramètres", description: "Shipping, coupons, modes de paiement", icon: Settings, onClick: () => goToSection("settings") },
+    { id: "settings", label: "Paramètres", description: "Shipping, coupons, modes de paiement, liens de contact", icon: Settings, onClick: () => goToSection("settings") },
   ];
 
   const settingsWidgets: WidgetItem[] = [
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
+    { id: "contacts", label: "Liens de contact", description: "Commander via — liens par catégorie", icon: Link2, onClick: () => goToSection("contacts") },
   ];
 
   const goBackToHome = () => goToSection("home");
@@ -91,7 +91,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   }
 
   if (activeSection === "contacts") {
-    return <AdminTelegramContactLinks onBack={goBackToHome} />;
+    return <AdminTelegramContactLinks onBack={goBackToSettings} />;
   }
 
   return (
