@@ -1319,12 +1319,12 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               </div>
             )}
           </div>
-          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/80 backdrop-blur-xl -mx-4 px-4 pt-3 pb-28 border-t border-border shadow-[0_-8px_24px_rgba(0,0,0,0.4)]">
+          <div className="flex flex-col gap-2 sticky bottom-0 -mx-4 px-4 pt-4 pb-20 border-t border-primary/20 z-50 bg-gradient-to-t from-background via-background/98 to-background/80 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_-16px_48px_rgba(0,0,0,0.6),0_-4px_16px_rgba(0,0,0,0.4)]">
             <div className="flex gap-2 w-full">
-              <Button variant="outline" onClick={exitForm} className="flex-1">
+              <Button variant="outline" onClick={exitForm} className="flex-1 shadow-lg shadow-black/30">
                 Annuler
               </Button>
-              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
+              <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1 shadow-lg shadow-primary/30">
                 {saving ? "En cours..." : editProduct ? "Enregistrer" : "Créer"}
               </Button>
             </div>
