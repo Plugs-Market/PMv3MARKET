@@ -471,6 +471,9 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
         </div>
       </div>
 
+      <DiscordLinkWidget />
+
+
       {/* Username change dialog */}
       <Dialog open={showUsernameDialog} onOpenChange={setShowUsernameDialog}>
         <DialogContent className="bg-card border-primary/20 max-w-sm">
