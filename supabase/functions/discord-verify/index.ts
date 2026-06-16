@@ -52,7 +52,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .in("token_hash", [tokenHash, await legacySessionTokenHash(sToken)])
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
     .maybeSingle();
   if (!session || new Date(session.expires_at as string) < new Date()) return null;
   const { data: user } = await supabase
