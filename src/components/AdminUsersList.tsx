@@ -345,7 +345,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     }
   };
 
-  const token = localStorage.getItem("plugs_market_token");
 
   // ---- Site Users ----
   const fetchUsers = async () => {
