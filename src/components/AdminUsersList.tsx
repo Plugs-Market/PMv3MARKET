@@ -531,7 +531,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     {editingBalance === u.id ? (
                       <div className="flex items-center gap-2 flex-1">
                         <input type="number" step="0.01" min="0" value={balanceValue} onChange={(e) => setBalanceValue(e.target.value)}
-                          className="flex-1 px-2 py-1 rounded bg-background border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary [font-size:16px_!important]" autoFocus />
+                          className="flex-1 px-2 py-1 rounded bg-background border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary [font-size:16px_!important]" />
                         <span className="text-xs text-muted-foreground">€</span>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={() => updateBalance(u.id)}><Check size={14} /></Button>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingBalance(null)}><X size={14} /></Button>

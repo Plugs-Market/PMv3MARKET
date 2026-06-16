@@ -501,7 +501,7 @@ const AdminMedia = ({ onBack }: Props) => {
         <DialogContent>
           <DialogHeader><DialogTitle>Nouvel album</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <Input placeholder="Nom de l'album" value={newAlbumName} onChange={(e) => setNewAlbumName(e.target.value)} autoFocus />
+            <Input placeholder="Nom de l'album" value={newAlbumName} onChange={(e) => setNewAlbumName(e.target.value)} />
             <Textarea placeholder="Description (optionnel)" value={newAlbumDesc} onChange={(e) => setNewAlbumDesc(e.target.value)} rows={3} />
           </div>
           <DialogFooter>
