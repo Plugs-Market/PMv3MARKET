@@ -1371,6 +1371,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           <div
             key={p.id}
             data-drag-item
+            data-product-id={p.id}
             onDragOver={(e) => handleDragOver(e, i)}
             onDrop={() => handleDrop(i)}
             onDragEnd={handleDragEnd}
