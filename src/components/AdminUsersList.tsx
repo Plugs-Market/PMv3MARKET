@@ -14,6 +14,25 @@ import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
 
+const DiscordIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M20.317 4.369A19.79 19.79 0 0 0 16.558 3a.07.07 0 0 0-.074.035c-.211.375-.444.864-.608 1.249a18.36 18.36 0 0 0-5.756 0A12.51 12.51 0 0 0 9.5 3.035.07.07 0 0 0 9.426 3 19.74 19.74 0 0 0 5.668 4.369a.06.06 0 0 0-.03.024C2.78 8.602 1.965 12.728 2.36 16.802a.08.08 0 0 0 .031.055 19.9 19.9 0 0 0 5.995 3.03.07.07 0 0 0 .076-.027c.462-.63.873-1.295 1.225-1.994a.07.07 0 0 0-.04-.098 13.12 13.12 0 0 1-1.872-.892.07.07 0 0 1-.008-.118c.126-.094.252-.192.372-.291a.07.07 0 0 1 .074-.01c3.927 1.793 8.18 1.793 12.061 0a.07.07 0 0 1 .075.01c.12.099.246.197.373.291a.07.07 0 0 1-.006.118c-.598.348-1.22.642-1.873.891a.07.07 0 0 0-.04.099c.36.698.772 1.363 1.225 1.993a.07.07 0 0 0 .076.028 19.84 19.84 0 0 0 6.002-3.03.08.08 0 0 0 .032-.054c.5-4.78-.838-8.872-3.548-12.41a.05.05 0 0 0-.028-.024ZM8.02 14.331c-1.183 0-2.157-1.085-2.157-2.418 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.955 2.418-2.157 2.418Zm7.974 0c-1.183 0-2.157-1.085-2.157-2.418 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.333-.946 2.418-2.157 2.418Z"/>
+  </svg>
+);
+
+interface DiscordVerifiedUser {
+  id: string;
+  discord_id: string;
+  discord_username: string | null;
+  discord_global_name: string | null;
+  avatar: string | null;
+  email: string | null;
+  first_verified_at: string;
+  last_verified_at: string;
+  joins_count: number;
+  verified_guilds?: { guild_id: string; guild_name: string | null }[];
+}
+
 interface AdminUser {
   id: string;
   username: string;
@@ -187,6 +206,30 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingVisitors, setLoadingVisitors] = useState(true);
   const [searchVisitors, setSearchVisitors] = useState("");
   const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
+
+  // Discord verified users
+  const [discordUsers, setDiscordUsers] = useState<DiscordVerifiedUser[]>([]);
+  const [loadingDiscord, setLoadingDiscord] = useState(false);
+  const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
+  const [searchDiscord, setSearchDiscord] = useState("");
+  const fetchDiscordVerified = async () => {
+    setLoadingDiscord(true);
+    try {
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_verified", session_token: token },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setDiscordUsers(data?.users || []);
+    } catch { toast.error("Erreur de connexion"); } finally { setLoadingDiscord(false); }
+  };
+  const filteredDiscord = discordUsers.filter((u) => {
+    const q = searchDiscord.toLowerCase();
+    if (!q) return true;
+    return (u.discord_username || "").toLowerCase().includes(q)
+      || (u.discord_global_name || "").toLowerCase().includes(q)
+      || u.discord_id.includes(q)
+      || (u.email || "").toLowerCase().includes(q);
+  });
 
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
@@ -469,16 +512,23 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </button>
       </div>
 
-      <Tabs defaultValue="site" className="w-full">
+      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
         <TabsList className="w-full mb-4">
-          <TabsTrigger value="site" className="flex-1 text-xs gap-1.5">
-            <Users size={14} /> Site ({totalSiteUsers})
+          <TabsTrigger value="site" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
+            <Users size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalSiteUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram" className="flex-1 text-xs gap-1.5">
-            <MessageSquare size={14} /> Telegram ({totalTgUsers})
+          <TabsTrigger value="telegram" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
+            <MessageSquare size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalTgUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 text-xs gap-1.5">
-            <Eye size={14} /> Visiteurs ({totalVisitors})
+          <TabsTrigger value="discord" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
+            <DiscordIcon size={16} />
+            <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
+          </TabsTrigger>
+          <TabsTrigger value="visitors" className="flex-1 text-xs flex-col gap-0.5 py-2" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
+            <Eye size={16} />
+            <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -815,6 +865,95 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   </CardContent>
                 </Card>
               ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ===== DISCORD VERIFIED USERS TAB ===== */}
+        <TabsContent value="discord">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Rechercher par nom, ID Discord ou email..."
+                value={searchDiscord}
+                onChange={(e) => setSearchDiscord(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <Button variant="ghost" size="icon" onClick={fetchDiscordVerified} disabled={loadingDiscord} className="shrink-0">
+              <RefreshCw size={18} className={loadingDiscord ? "animate-spin" : ""} />
+            </Button>
+          </div>
+
+          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
+            <p className="text-sm text-primary font-medium">
+              {filteredDiscord.length} utilisateur{filteredDiscord.length > 1 ? "s" : ""} Discord vérifié{filteredDiscord.length > 1 ? "s" : ""}
+              {searchDiscord && ` trouvé${filteredDiscord.length > 1 ? "s" : ""}`}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">Utilisateurs ayant validé un lien OAuth Discord créé dans le panel admin.</p>
+          </div>
+
+          {loadingDiscord ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : filteredDiscord.length === 0 ? (
+            <p className="text-muted-foreground text-center py-12">Aucun utilisateur Discord vérifié</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredDiscord.map((u) => {
+                const displayName = u.discord_global_name || u.discord_username || u.discord_id;
+                const avatarUrl = u.avatar
+                  ? `https://cdn.discordapp.com/avatars/${u.discord_id}/${u.avatar}.png?size=64`
+                  : null;
+                return (
+                  <Card key={u.id} className="bg-card card-neon-border">
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3">
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt={displayName} className="w-10 h-10 rounded-full shrink-0 border border-border" loading="lazy" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full shrink-0 bg-secondary border border-border flex items-center justify-center">
+                            <DiscordIcon size={18} className="text-muted-foreground" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground truncate flex items-center gap-2">
+                            {displayName}
+                            <DiscordIcon size={12} className="text-[#5865F2] shrink-0" />
+                          </p>
+                          {u.discord_username && u.discord_global_name && (
+                            <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
+                          )}
+                          <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {hideSensitive ? "••••" : u.discord_id}</p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Email</span><span className="truncate block">{hideSensitive ? "••••" : (u.email || "—")}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Serveurs</span><span>{u.verified_guilds?.length ?? 0}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Première vérif.</span><span>{formatDate(u.first_verified_at)}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernière vérif.</span><span>{formatDate(u.last_verified_at)}</span></div>
+                      </div>
+
+                      {u.verified_guilds && u.verified_guilds.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-border flex flex-wrap gap-1.5">
+                          {u.verified_guilds.map((g) => (
+                            <span key={g.guild_id} className="px-2 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium">
+                              {g.guild_name || g.guild_id}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </TabsContent>
