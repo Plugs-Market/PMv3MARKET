@@ -1319,7 +1319,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               </div>
             )}
           </div>
-          <div className="flex flex-col gap-2 sticky bottom-24 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
+          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/80 backdrop-blur-xl -mx-4 px-4 pt-3 pb-28 border-t border-border shadow-[0_-8px_24px_rgba(0,0,0,0.4)]">
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={exitForm} className="flex-1">
                 Annuler
