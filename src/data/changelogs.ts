@@ -31,6 +31,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.3",
+    date: "2026-06-16",
+    title: "Hero Banner — Vidéo & image intégrées nativement (CDN)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎬 MÉDIAS THÈME EN NATIF ━━━━━━━━━━",
+      "La vidéo et l'image de la bannière hero sont désormais empaquetées dans le code via le CDN Lovable (assets immuables).",
+      "Plus de téléchargement depuis Supabase Storage à chaque visite : cache CDN global agressif, chargement instantané.",
+      "Économie d'egress Cloud : la vidéo (~2.7 MB) et l'image (~380 KB) ne consomment plus de bande passante Storage.",
+      "Override admin conservé : si banner_url ou banner_videos sont définis en base, ils prennent le dessus sur les valeurs natives.",
+      "Pour changer les médias par défaut du thème : remplacer les assets, puis cliquer « Mettre à jour » dans Publier sur Lovable.",
+    ],
+    files: {
+      created: [
+        "src/assets/hero-banner.mp4.asset.json",
+        "src/assets/hero-banner.jpg.asset.json",
+      ],
+      modified: [
+        "src/components/HeroBanner.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.2",
     date: "2026-06-16",
     title: "UI Admin — Espacement optimisé, flou & boutons adaptatifs",
