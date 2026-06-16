@@ -1073,8 +1073,59 @@ Deno.serve(async (req) => {
       // For videos, also keep the original File so we can send them as multipart upload to
       // Telegram (sendVideo by URL is unreliable: Telegram has strict size/timeout limits
       // when downloading from a public URL, and often the video never reaches users).
-      type MediaItem = { type: "photo" | "video"; url: string; file_id?: string; file?: File };
+      type MediaItem = {
+        type: "photo" | "video";
+        url: string;
+        file_id?: string;
+        file?: File;
+        bucket?: string;
+        path?: string;
+      };
       const mediaItems: MediaItem[] = [];
+
+      // ---- 1) Médias issus de la bibliothèque (réutilisation file_id) ----
+      // Hash du token bot pour la clé de cache (ne stocke JAMAIS le token brut).
+      const botTokenHash = await sha256(botTk);
+      const libraryMediaInput: Array<{ bucket: string; path: string; type: string; url: string }> =
+        Array.isArray(body.library_media) ? body.library_media : [];
+      if (libraryMediaInput.length > 0) {
+        const keys = libraryMediaInput.map((m) => ({ bucket: m.bucket, path: m.path }));
+        // Récupère tous les file_id déjà connus pour ce bot et ces (bucket,path)
+        const { data: cached } = await supabase
+          .from("telegram_media_file_ids")
+          .select("bucket, path, media_type, file_id")
+          .eq("bot_token_hash", botTokenHash)
+          .in("bucket", Array.from(new Set(keys.map((k) => k.bucket))))
+          .in("path", Array.from(new Set(keys.map((k) => k.path))));
+        const cacheMap = new Map<string, string>();
+        for (const r of cached || []) cacheMap.set(`${r.bucket}::${r.path}::${r.media_type}`, r.file_id);
+
+        for (const m of libraryMediaInput.slice(0, 9)) {
+          const type: "photo" | "video" = m.type === "video" ? "video" : "photo";
+          const cachedId = cacheMap.get(`${m.bucket}::${m.path}::${type}`);
+          mediaItems.push({
+            type,
+            url: m.url,
+            bucket: m.bucket,
+            path: m.path,
+            file_id: cachedId,
+          });
+        }
+      }
+
+      // ---- 2) Médias uploadés depuis l'appareil ----
+      const incomingMedia: File[] = [];
+      if (Array.isArray(body.media_files)) {
+        for (const f of body.media_files) {
+          if (f instanceof File) incomingMedia.push(f);
+        }
+      }
+      if (incomingMedia.length === 0 && body.image_file instanceof File && mediaItems.length === 0) {
+        incomingMedia.push(body.image_file as File);
+      }
+      const remainingSlots = Math.max(0, 9 - mediaItems.length);
+      const mediaFiles = incomingMedia.slice(0, remainingSlots);
+
       for (const file of mediaFiles) {
         const ext = (file.name.split(".").pop() || "bin").toLowerCase();
         const fileName = `broadcast_${Date.now()}_${mediaItems.length}.${ext}`;
@@ -1084,7 +1135,13 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
-        mediaItems.push({ type: isVideo ? "video" : "photo", url: pubUrl.publicUrl, file: isVideo ? file : undefined });
+        mediaItems.push({
+          type: isVideo ? "video" : "photo",
+          url: pubUrl.publicUrl,
+          file: isVideo ? file : undefined,
+          bucket: "telegram-images",
+          path: fileName,
+        });
       }
 
       // Build inline keyboard — boutons groupés par `row` (compat: si pas de row -> 1 par ligne)
