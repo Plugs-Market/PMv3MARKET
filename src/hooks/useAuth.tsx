@@ -58,6 +58,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // SECURITY: si on revient d'un login Discord OAuth, le session_token a été
+    // émis serveur et transmis via le fragment (#) — jamais loggé côté serveur.
+    try {
+      const hash = window.location.hash || "";
+      const m = hash.match(/discord_login=([a-f0-9]{32,})/i);
+      if (m && m[1]) {
+        localStorage.setItem("plugs_market_token", m[1]);
+        localStorage.removeItem("plugs_market_user");
+        // Nettoie l'URL pour ne pas laisser fuiter le token.
+        const cleanUrl = window.location.pathname + window.location.search;
+        window.history.replaceState(null, "", cleanUrl);
+      }
+    } catch {}
+
     const stored = localStorage.getItem("plugs_market_user");
     if (stored) {
       try { setUser(JSON.parse(stored)); } catch {}

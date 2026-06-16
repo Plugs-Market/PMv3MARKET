@@ -310,8 +310,8 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const qsAction = url.searchParams.get("action");
 
-  // --- PUBLIC GET endpoints (start & callback) ---
-  if (req.method === "GET" && (qsAction === "start" || qsAction === "callback")) {
+  // --- PUBLIC GET endpoints (start & callback & login_start) ---
+  if (req.method === "GET" && (qsAction === "start" || qsAction === "callback" || qsAction === "login_start")) {
     const config = await loadConfig(supabase);
     if (!config?.clientId || !config?.clientSecret || !config?.botToken) {
       return htmlPage("Configuration manquante", "Le bot Discord ou l'OAuth2 n'est pas configuré.", false);
@@ -339,6 +339,19 @@ Deno.serve(async (req) => {
       oauthUrl.searchParams.set("prompt", "consent");
       return Response.redirect(oauthUrl.toString(), 302);
     }
+
+    if (qsAction === "login_start") {
+      const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
+      oauthUrl.searchParams.set("client_id", config.clientId);
+      oauthUrl.searchParams.set("redirect_uri", redirectUri);
+      oauthUrl.searchParams.set("response_type", "code");
+      oauthUrl.searchParams.set("scope", "identify");
+      oauthUrl.searchParams.set("state", "LOGIN");
+      oauthUrl.searchParams.set("prompt", "none");
+      return Response.redirect(oauthUrl.toString(), 302);
+    }
+
+
 
     // callback
     const code = url.searchParams.get("code");
@@ -417,6 +430,85 @@ Deno.serve(async (req) => {
 
       return Response.redirect(`${SITE_BASE_URL}/?finalize_discord_link=${intent.id}`, 302);
     }
+
+    // ============================================================
+    // Branche LOGIN-DISCORD : state = "LOGIN"
+    // ============================================================
+    if (state === "LOGIN") {
+      const formLi = new URLSearchParams({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+      });
+      const tResLi = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formLi.toString(),
+      });
+      if (!tResLi.ok) return htmlPage("Erreur OAuth", "Échange du code échoué.", false);
+      const tokLi = await tResLi.json();
+      const accessTokenLi = tokLi.access_token as string;
+      const meResLi = await fetch(`${DISCORD_API}/users/@me`, {
+        headers: { Authorization: `Bearer ${accessTokenLi}` },
+      });
+      if (!meResLi.ok) return htmlPage("Erreur Discord", "Impossible de récupérer le profil Discord.", false);
+      const meLi = await meResLi.json();
+
+      // SECURITY: l'identité utilisateur du site provient EXCLUSIVEMENT
+      // du couple (discord_id confirmé par OAuth) → app_user_id stocké côté serveur.
+      // Le client ne fournit aucun identifiant à ce moment.
+      const { data: vu } = await supabase
+        .from("discord_verified_users")
+        .select("id, app_user_id, is_banned, ban_until, ban_reason")
+        .eq("discord_id", meLi.id)
+        .maybeSingle();
+
+      if (!vu || !vu.app_user_id) {
+        return htmlPage(
+          "Aucun compte lié",
+          "Aucun compte de la plateforme n'est lié à ce profil Discord. Connectez-vous avec votre mot de passe puis liez votre compte Discord depuis vos paramètres.",
+          false,
+        );
+      }
+      if (vu.is_banned && (!vu.ban_until || new Date(vu.ban_until as string) > new Date())) {
+        return htmlPage("Compte banni", `Ce compte est banni${vu.ban_reason ? ` : ${vu.ban_reason}` : ""}.`, false);
+      }
+
+      const { data: appUser } = await supabase
+        .from("app_users")
+        .select("id, is_banned, ban_until, ban_reason")
+        .eq("id", vu.app_user_id)
+        .maybeSingle();
+      if (!appUser) return htmlPage("Compte introuvable", "Le compte lié n'existe plus.", false);
+      if (appUser.is_banned && (!appUser.ban_until || new Date(appUser.ban_until as string) > new Date())) {
+        return htmlPage("Compte banni", `Ce compte est banni${appUser.ban_reason ? ` : ${appUser.ban_reason}` : ""}.`, false);
+      }
+
+      // Création d'un session_token côté serveur (jamais transmis par le client).
+      const rand = new Uint8Array(32);
+      crypto.getRandomValues(rand);
+      const sessionToken = Array.from(rand).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const tokenHash = await sha256Hex(sessionToken);
+      await supabase.from("session_tokens").insert({
+        user_id: appUser.id,
+        token_hash: tokenHash,
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+
+      // Track last verification
+      await supabase.from("discord_verified_users").update({
+        last_verified_at: new Date().toISOString(),
+      }).eq("id", vu.id);
+
+      // Le token est transmis via le fragment (#) afin de ne PAS être loggé
+      // dans les referrers / proxies / serveurs intermédiaires.
+      return Response.redirect(`${SITE_BASE_URL}/#discord_login=${sessionToken}`, 302);
+    }
+
+
+
 
 
 
