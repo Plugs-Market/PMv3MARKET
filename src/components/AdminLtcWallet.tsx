@@ -63,7 +63,7 @@ const AdminLtcWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   const fetchBalance = async () => {
     setLoadingBalance(true);
     try {
-      const { data } = await invoke("get_balance");
+      const { data } = await invoke("get_balance", { force_refresh: true });
       if (data?.success) setBalance(data.balance);
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur"); }
@@ -133,7 +133,7 @@ const AdminLtcWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   const handleListTransactions = async () => {
     setLoadingTxs(true);
     try {
-      const { data } = await invoke("list_transactions");
+      const { data } = await invoke("list_transactions", { force_refresh: true });
       if (data?.success) { setTransactions(data.transactions || []); setTipHeight(data.tip_height || 0); setShowTransactions(true); }
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur"); }
