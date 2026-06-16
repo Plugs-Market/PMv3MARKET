@@ -682,8 +682,79 @@ Deno.serve(async (req) => {
       return json({ continued: true });
     }
 
+    // ===== USER-FACING (authenticated user, not admin) =====
+    if (action === "link_account_start" || action === "get_link_status" || action === "unlink_account") {
+      const sToken = typeof session_token === "string" ? session_token : "";
+      if (!sToken) return json({ error: "Session requise" }, 401);
+      const tokenHash = await sha256Hex(sToken);
+      const { data: session } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      if (!session || new Date(session.expires_at as string) < new Date()) {
+        return json({ error: "Session invalide" }, 401);
+      }
+      const appUserId = session.user_id as string;
+
+      if (action === "get_link_status") {
+        const { data: linked } = await supabase
+          .from("discord_verified_users")
+          .select("id, discord_id, discord_username, discord_global_name, avatar, last_verified_at")
+          .eq("app_user_id", appUserId)
+          .maybeSingle();
+        return json({ linked: linked || null });
+      }
+
+      if (action === "unlink_account") {
+        await supabase
+          .from("discord_verified_users")
+          .update({ app_user_id: null })
+          .eq("app_user_id", appUserId);
+        return json({ success: true });
+      }
+
+      // link_account_start
+      const cfg = await loadConfig(supabase);
+      if (!cfg?.clientId || !cfg?.clientSecret) {
+        return json({ error: "OAuth Discord non configuré" }, 400);
+      }
+      // Empêcher si Discord déjà lié à un autre utilisateur
+      // (la contrainte d'unicité protège côté DB, on prévient juste l'utilisateur)
+
+      // Choisir un lien marqué « vérificateur de connexion » (le 1er actif)
+      const { data: verifierLink } = await supabase
+        .from("discord_verification_links")
+        .select("id")
+        .eq("is_login_verifier", true)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      // Créer l'intent (15 min)
+      const { data: intent, error: intErr } = await supabase
+        .from("discord_link_intents")
+        .insert({ app_user_id: appUserId, link_id: verifierLink?.id || null })
+        .select("id")
+        .single();
+      if (intErr || !intent) return json({ error: intErr?.message || "Erreur création intent" }, 500);
+
+      const redirectUri = `${FUNCTION_BASE}?action=callback`;
+      const oauthUrl = new URL("https://discord.com/api/oauth2/authorize");
+      oauthUrl.searchParams.set("client_id", cfg.clientId);
+      oauthUrl.searchParams.set("redirect_uri", redirectUri);
+      oauthUrl.searchParams.set("response_type", "code");
+      oauthUrl.searchParams.set("scope", "identify guilds.join");
+      oauthUrl.searchParams.set("state", `L:${intent.id}`);
+      oauthUrl.searchParams.set("prompt", "consent");
+      return json({ url: oauthUrl.toString() });
+    }
+
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Non autorisé" }, 401);
+
+
 
 
     if (action === "list_links") {
