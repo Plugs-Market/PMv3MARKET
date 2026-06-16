@@ -31,6 +31,30 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.1",
+    date: "2026-06-16",
+    title: "Corrections MediaLibrary — chargement progressif & filtres",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 📚 BIBLIOTHÈQUE MÉDIA — CHARGEMENT PROGRESSIF ━━━━━━━━━━",
+      "Le sélecteur de médias utilise désormais un chargement progressif par scroll infini (30 vignettes par lot) au lieu de charger l'intégralité de la bibliothèque d'un coup.",
+      "Ouverture quasi instantanée de la popup même avec des centaines de médias — plus d'attente au premier affichage.",
+      "Les éléments d'album sont chargés à la sélection du filtre uniquement, pas à l'ouverture.",
+      "━━━━━━━━━━ 🔧 FIX SÉLECTEUR D'ALBUM DANS LA POPUP ━━━━━━━━━━",
+      "Correction complète du filtre par album dans le sélecteur de médias : remplacement du composant Select standard par un DropdownMenu modal avec z-index élevé (z-[1400]) pour s'afficher correctement par-dessus le Dialog.",
+      "Le dropdown d'albums se ferme désormais proprement sans fermer la popup parente, y compris sur mobile.",
+      "━━━━━━━━━━ 🔘 FIX BOUTON 'APPLIQUER' DES FILTRES ━━━━━━━━━━",
+      "Le bouton 'Appliquer' des filtres de la boutique ne reste plus grisé après une sélection : la détection de changement prend désormais en compte l'ensemble des filtres actifs.",
+    ],
+    files: {
+      modified: [
+        "src/components/MediaLibraryPicker.tsx",
+        "src/components/ShopFilterSheet.tsx",
+      ],
+    },
+  },
+
+  {
     version: "2.100.0",
     date: "2026-06-16",
     title: "Bibliothèque média universelle, compression vidéo auto & réutilisation Telegram",
