@@ -31,6 +31,42 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.9",
+    date: "2026-06-16",
+    title: "Discord — Tracking IP/appareil et harmonisation des profils",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🌐 TRACKING IP & APPAREIL DISCORD ━━━━━━━━━━",
+      "Nouvelles colonnes sur discord_verified_users : last_ip, last_ip_at, last_user_agent, last_accept_language, last_country.",
+      "Nouvelles colonnes sur discord_verification_uses : user_agent, accept_language, country.",
+      "Edge function discord-verify enrichie : capture de l'IP (cf-connecting-ip / x-real-ip / x-forwarded-for), User-Agent, Accept-Language et pays (cf-ipcountry) lors de chaque vérification OAuth.",
+      "Les données de tracking sont stockées en clair dans verification_uses et mises à jour sur le profil vérifié à chaque nouvelle connexion.",
+      "━━━━━━━━━━ 👤 ENRICHISSEMENT CARTES DISCORD ADMIN ━━━━━━━━━━",
+      "Affichage de l'IP (masquée) avec bouton de recherche Whois et badge 'Users' si plusieurs comptes partagent la même IP.",
+      "Matériel déduit du User-Agent (OS, navigateur, appareil) affiché sur chaque carte.",
+      "Langue préférée extraite du header Accept-Language.",
+      "Bannière Discord affichée en haut de carte (ou bandeau couleur d'accent), badges publics visibles (HypeSquad, Active Developer, Nitro…).",
+      "Date de création du compte calculée depuis le snowflake avec ancienneté en années.",
+      "Type Nitro affiché (Classic / Boost / Basic).",
+      "━━━━━━━━━━ 🔄 HARMONISATION PAGE LIENS DISCORD ━━━━━━━━━━",
+      "La page de gestion des liens Discord (AdminDiscordUsers) utilise désormais le même modèle visuel et les mêmes informations enrichies que la liste globale des utilisateurs.",
+      "Unification complète de l'expérience entre l'onglet Discord de la liste utilisateurs et la page dédiée des liens de vérification.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260616215123_ca799f19-5cc7-42f5-b5bb-e761ac45a37f.sql",
+      ],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "src/components/AdminDiscordUsers.tsx",
+        "supabase/functions/discord-verify/index.ts",
+        "src/integrations/supabase/types.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.8",
     date: "2026-06-16",
     title: "Admin — Onglet Discord, optimisations requêtes & enrichissement profils",
