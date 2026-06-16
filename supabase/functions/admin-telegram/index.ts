@@ -1085,7 +1085,7 @@ Deno.serve(async (req) => {
 
       // ---- 1) Médias issus de la bibliothèque (réutilisation file_id) ----
       // Hash du token bot pour la clé de cache (ne stocke JAMAIS le token brut).
-      const botTokenHash = await sha256(botTk);
+      const botTokenHash = await hashTokenSHA256(botTk);
       const libraryMediaInput: Array<{ bucket: string; path: string; type: string; url: string }> =
         Array.isArray(body.library_media) ? body.library_media : [];
       if (libraryMediaInput.length > 0) {
