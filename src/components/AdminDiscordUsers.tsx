@@ -281,6 +281,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
           max_uses: editForm.max_uses ? Number(editForm.max_uses) : null,
           expires_at: editForm.expires_at ? new Date(editForm.expires_at).toISOString() : null,
           is_active: editForm.is_active,
+          is_login_verifier: editForm.is_login_verifier,
         },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
