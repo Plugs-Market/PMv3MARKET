@@ -363,6 +363,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         role_name: role?.name || null,
         max_uses: newLink.max_uses ? Number(newLink.max_uses) : null,
         expires_at: newLink.expires_at ? new Date(newLink.expires_at).toISOString() : null,
+        is_login_verifier: newLink.is_login_verifier,
       },
     });
     if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
