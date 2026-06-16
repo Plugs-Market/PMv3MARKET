@@ -1,9 +1,20 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
+import heroVideoAsset from "@/assets/hero-banner.mp4.asset.json";
+import heroBannerAsset from "@/assets/hero-banner.jpg.asset.json";
+
+// Default theme media bundled via Lovable CDN — served from cache, no DB hit.
+const DEFAULT_BANNER_URL = heroBannerAsset.url;
+const DEFAULT_BANNER_VIDEOS = [heroVideoAsset.url];
 
 const CACHE_KEY = "site_settings_cache";
-const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
+const EMPTY_SETTINGS: SiteSettings = {
+  site_title: "",
+  site_slogan: "",
+  banner_url: DEFAULT_BANNER_URL,
+  banner_videos: DEFAULT_BANNER_VIDEOS,
+};
 const CROSSFADE_DURATION = 1200;
 // Start crossfading this many seconds before the current clip ends so the
 // transition completes smoothly without ever showing the abrupt loop cut.
