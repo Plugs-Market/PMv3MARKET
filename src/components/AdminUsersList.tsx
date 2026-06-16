@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -258,29 +258,49 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [searchVisitors, setSearchVisitors] = useState("");
   const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
+  const token = localStorage.getItem("plugs_market_token");
+
   // Discord verified users
+
   const [discordUsers, setDiscordUsers] = useState<DiscordVerifiedUser[]>([]);
   const [loadingDiscord, setLoadingDiscord] = useState(false);
   const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
   const [searchDiscord, setSearchDiscord] = useState("");
-  const fetchDiscordVerified = async () => {
+  const fetchDiscordVerified = useCallback(async () => {
     setLoadingDiscord(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      // 1) Fast pass — sans appels à l'API publique Discord (instantané)
+      const fast = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_verified", session_token: token, skip_enrich: true },
+      });
+      if (fast.data?.error) { toast.error(fast.data.error); return; }
+      const baseUsers: DiscordVerifiedUser[] = fast.data?.users || [];
+      setDiscordUsers(baseUsers);
+      setLoadingDiscord(false);
+
+      // 2) Enrichissement en arrière-plan (fusion par discord_id)
+      const full = await supabase.functions.invoke("discord-verify", {
         body: { action: "list_verified", session_token: token },
       });
-      if (data?.error) { toast.error(data.error); return; }
-      setDiscordUsers(data?.users || []);
+      if (full.data?.users) {
+        const map = new Map<string, DiscordVerifiedUser>(
+          (full.data.users as DiscordVerifiedUser[]).map((u) => [u.discord_id, u])
+        );
+        setDiscordUsers((prev) => prev.map((u) => map.get(u.discord_id) ?? u));
+      }
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingDiscord(false); }
-  };
-  const filteredDiscord = discordUsers.filter((u) => {
+  }, [token]);
+  const filteredDiscord = useMemo(() => {
     const q = searchDiscord.toLowerCase();
-    if (!q) return true;
-    return (u.discord_username || "").toLowerCase().includes(q)
+    if (!q) return discordUsers;
+    return discordUsers.filter((u) =>
+      (u.discord_username || "").toLowerCase().includes(q)
       || (u.discord_global_name || "").toLowerCase().includes(q)
       || u.discord_id.includes(q)
-      || (u.email || "").toLowerCase().includes(q);
-  });
+      || (u.email || "").toLowerCase().includes(q)
+    );
+  }, [discordUsers, searchDiscord]);
+
 
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
@@ -325,7 +345,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     }
   };
 
-  const token = localStorage.getItem("plugs_market_token");
 
   // ---- Site Users ----
   const fetchUsers = async () => {
@@ -506,35 +525,47 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchDiscordVerified();
   }, [token, user?.grade]);
 
-  const filteredSite = users.filter((u) =>
-    u.username.toLowerCase().includes(searchSite.toLowerCase()) ||
-    (u.last_ip || "").toLowerCase().includes(searchSite.toLowerCase())
-  );
-  const filteredTg = tgUsers.filter((u) => {
+  const filteredSite = useMemo(() => {
+    const q = searchSite.toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      u.username.toLowerCase().includes(q) || (u.last_ip || "").toLowerCase().includes(q)
+    );
+  }, [users, searchSite]);
+  const filteredTg = useMemo(() => {
     const q = searchTg.toLowerCase();
-    return (u.username || "").toLowerCase().includes(q) || (u.first_name || "").toLowerCase().includes(q) || (u.last_name || "").toLowerCase().includes(q) || String(u.chat_id).includes(q) || (u.last_ip || "").toLowerCase().includes(q);
-  });
-  const filteredVisitors = visitors.filter((v) => {
+    if (!q) return tgUsers;
+    return tgUsers.filter((u) =>
+      (u.username || "").toLowerCase().includes(q) ||
+      (u.first_name || "").toLowerCase().includes(q) ||
+      (u.last_name || "").toLowerCase().includes(q) ||
+      String(u.chat_id).includes(q) ||
+      (u.last_ip || "").toLowerCase().includes(q)
+    );
+  }, [tgUsers, searchTg]);
+  const filteredVisitors = useMemo(() => {
     const q = searchVisitors.toLowerCase();
-    if (!q) return true;
-    return (
+    if (!q) return visitors;
+    return visitors.filter((v) =>
       (v.last_ip || "").toLowerCase().includes(q) ||
       v.visitor_id.toLowerCase().includes(q) ||
       (v.display_label || "").toLowerCase().includes(q)
     );
-  });
+  }, [visitors, searchVisitors]);
 
-
-  const siteIpCounts = users.reduce<Record<string, number>>((acc, u) => {
-    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+  const siteIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of users) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
-  }, {});
-  const tgIpCounts = tgUsers.reduce<Record<string, number>>((acc, u) => {
-    if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+  }, [users]);
+  const tgIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of tgUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
-  }, {});
+  }, [tgUsers]);
 
-  const formatDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
+
 
 
   return (
