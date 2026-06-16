@@ -367,7 +367,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
     toast.success("Lien créé");
     setCreating(false);
-    setNewLink({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+    setNewLink({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_login_verifier: false });
     loadLinks();
   };
 
