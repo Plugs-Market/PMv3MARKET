@@ -926,6 +926,15 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
       ) : (
         <AdminFAQ onBack={goBackToHome} embedded />
       )}
+
+      <MediaLibraryPicker
+        open={pickerOpen !== null}
+        onClose={() => setPickerOpen(null)}
+        accept={pickerOpen === "banner_video" ? "video" : pickerOpen === "banner" ? "image" : "all"}
+        multiple={pickerOpen === "banner_video"}
+        max={pickerOpen === "banner_video" ? 5 : 1}
+        onSelect={handlePickFromLibrary}
+      />
     </div>
   );
 };
