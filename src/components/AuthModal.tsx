@@ -237,6 +237,24 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
                   </button>
                 </div>
               </div>
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <Checkbox
+                  id="remember-me"
+                  checked={rememberMe}
+                  onCheckedChange={(v) => {
+                    const next = v === true;
+                    setRememberMe(next);
+                    if (!next) clearCredentials();
+                  }}
+                  className="mt-0.5"
+                />
+                <span className="text-sm text-muted-foreground leading-tight">
+                  Rester connecté sur cet appareil
+                  <span className="block text-xs text-muted-foreground/70">
+                    Identifiants chiffrés (AES-GCM) et stockés localement.
+                  </span>
+                </span>
+              </label>
               <Button onClick={handleLogin} disabled={loading} className="w-full">
                 {loading ? "Connexion..." : "Se connecter"}
               </Button>
