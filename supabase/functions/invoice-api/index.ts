@@ -262,80 +262,45 @@ Deno.serve(async (req) => {
             const confirmations = confirmed && tipHeight > 0 ? tipHeight - blockHeight + 1 : 0;
 
             if (confirmations >= 1) {
-              // Get current BTC/EUR rate for crediting
+              // Cart flow: require FULL payment in sats (no tolerance below expected).
+              const expectedFullSats = Math.round(parseFloat(invoice.btc_amount) * 1e8);
+              if (invoice.pending_order_id && receivedSats < expectedFullSats) {
+                return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
+              }
+
+              // Compute EUR credited at current rate (for recharge); for cart we still pass the order total.
               const btcEurRate = await getBtcEurRate();
               const actualBtcReceived = receivedSats / 1e8;
-              const eurReceived = parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
+              const eurReceived = invoice.pending_order_id
+                ? Number(invoice.amount_eur)
+                : parseFloat((actualBtcReceived * btcEurRate).toFixed(2));
 
-              if (invoice.pending_order_id) {
-                // CART CHECKOUT FLOW: require FULL payment (no tolerance) and verify
-                // it covers the invoice amount in EUR using the rate at invoice creation.
-                const expectedFullSats = Math.round(parseFloat(invoice.btc_amount) * 1e8);
-                if (receivedSats < expectedFullSats) {
-                  return jsonRes({ success: true, status: "underpaid", confirmations, received_sats: receivedSats, expected_sats: expectedFullSats });
-                }
+              // Atomic: confirm invoice + (credit user OR mark order paid) in one DB transaction.
+              const { data: rpcRes, error: rpcErr } = await supabase.rpc("confirm_btc_invoice", {
+                p_invoice_id: invoice.id,
+                p_txid: tx.txid,
+                p_confirmations: confirmations,
+                p_amount_eur: eurReceived,
+              });
+              if (rpcErr) return jsonRes({ success: false, error: rpcErr.message }, 500);
 
-                // Atomic claim: only the request that flips the status confirms the order.
-                const { data: claimed } = await supabase.from("invoices").update({
-                  status: "confirmed",
-                  txid: tx.txid,
-                  confirmations,
-                  confirmed_at: new Date().toISOString(),
-                  amount_eur: eurReceived,
-                })
-                  .eq("id", invoice.id)
-                  .in("status", ["pending", "detected"])
-                  .select("id");
-
-                if (!claimed || claimed.length === 0) {
-                  // Another concurrent request already confirmed this invoice.
-                  return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
-                }
-
-                await supabase.from("orders")
-                  .update({ status: "payee" })
-                  .eq("id", invoice.pending_order_id);
-
+              const result = (rpcRes as any)?.result;
+              if (result === "wallet_credited") {
+                notifyUser(supabase, user.id, "wallet_credited", {
+                  amount: eurReceived.toFixed(2),
+                  new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                });
+                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived });
+              }
+              if (result === "order_paid") {
                 notifyUser(supabase, user.id, "order_paid" as any, {
                   amount: eurReceived.toFixed(2),
                   order_id: invoice.pending_order_id,
                 });
-
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
-
-              // RECHARGE FLOW: atomically claim the invoice before crediting the balance.
-              const { data: claimedRecharge } = await supabase.from("invoices").update({
-                status: "confirmed",
-                txid: tx.txid,
-                confirmations,
-                confirmed_at: new Date().toISOString(),
-                amount_eur: eurReceived,
-              })
-                .eq("id", invoice.id)
-                .in("status", ["pending", "detected"])
-                .select("id");
-
-              if (!claimedRecharge || claimedRecharge.length === 0) {
-                // Another concurrent call already confirmed and credited this invoice.
-                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
-              }
-
-              // Re-read the latest balance to avoid stale-read overwrites.
-              const { data: freshUser } = await supabase
-                .from("app_users").select("balance_eur").eq("id", user.id).maybeSingle();
-              const currentBalance = Number(freshUser?.balance_eur ?? user.balance_eur);
-              const newBalance = currentBalance + eurReceived;
-              await supabase.from("app_users").update({
-                balance_eur: newBalance,
-              }).eq("id", user.id);
-
-              notifyUser(supabase, user.id, "wallet_credited", {
-                amount: eurReceived.toFixed(2),
-                new_balance: newBalance.toFixed(2),
-              });
-
-              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived });
+              // already_confirmed / invalid_state -> just report confirmed
+              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
             }
 
             await supabase.from("invoices").update({ txid: tx.txid, confirmations }).eq("id", invoice.id);
@@ -343,6 +308,7 @@ Deno.serve(async (req) => {
           }
         }
       } catch {}
+
 
       return jsonRes({ success: true, status: "pending", confirmations: 0 });
     }
