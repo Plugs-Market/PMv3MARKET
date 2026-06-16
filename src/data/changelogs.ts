@@ -66,6 +66,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
+  {
     version: "2.100.10",
     date: "2026-06-16",
     title: "Discord — Widget liaison compte, visibilité admin & contrainte unique",
