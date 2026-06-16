@@ -31,6 +31,36 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.12",
+    date: "2026-06-16",
+    title: "Système de multi-ban pour les utilisateurs Discord (site + Discord + Telegram)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔨 MULTI-BAN DISCORD ━━━━━━━━━━",
+      "Nouvelles colonnes sur discord_verified_users : is_banned, ban_reason, ban_until, banned_at pour tracer les bannissements.",
+      "Edge Function discord-verify enrichie des actions ban_discord_user et unban_discord_user accessibles aux administrateurs.",
+      "Lors d'un bannissement, le membre est automatiquement banni de tous les serveurs Discord où le bot est présent et possède la permission 'Manage Members'.",
+      "Si le profil Discord est lié à un compte utilisateur du site (app_user_id), le compte utilisateur est banni (suppression des session_tokens) et son éventuel profil Telegram lié est également banni via l'Edge Function admin-telegram.",
+      "━━━━━━━━━━ 🎛️ INTERFACE ADMIN ━━━━━━━━━━",
+      "AdminDiscordUsers : affichage d'un badge 'Banni' sur les cartes des utilisateurs bannis avec raison et date.",
+      "Boutons 'Bannir' et 'Débannir' sur chaque carte avec modale de confirmation.",
+      "Choix de la durée du ban : 1 heure, 24 heures, 7 jours, 30 jours ou Permanent.",
+      "Saisie libre de la raison du bannissement.",
+      "Synchronisation visuelle du statut banni / non banni sans rechargement de la page.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260616231034_8cf2f90f-9f9f-4aaa-81b5-2b6bc8866f95.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscordUsers.tsx",
+        "supabase/functions/discord-verify/index.ts",
+        "src/integrations/supabase/types.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.11",
     date: "2026-06-16",
     title: "Sécurisation des liaisons Discord / Telegram & génération de liens via domaine principal",
