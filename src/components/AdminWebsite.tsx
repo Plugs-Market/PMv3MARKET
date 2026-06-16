@@ -542,12 +542,17 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleUpload(file); e.target.value = ""; }} />
 
               {!bannerUrl ? (
-                <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}
-                  className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
-                  {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
-                    <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
-                  )}
-                </button>
+                <div className="space-y-2">
+                  <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}
+                    className="w-full h-32 rounded-lg border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50">
+                    {uploading ? <Loader2 size={24} className="animate-spin text-primary" /> : (
+                      <><Upload size={24} /><span className="text-xs">Cliquez pour uploader une image</span><span className="text-[10px]">JPG, PNG, WebP · Max 5 Mo</span></>
+                    )}
+                  </button>
+                  <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setPickerOpen("banner")}>
+                    <FolderOpen size={14} /> Choisir depuis la bibliothèque
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-3">
                   <div className="relative rounded-lg overflow-hidden border border-border">
