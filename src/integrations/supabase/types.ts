@@ -1184,6 +1184,33 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_link_intents: {
+        Row: {
+          app_user_id: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          link_id: string | null
+        }
+        Insert: {
+          app_user_id: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          link_id?: string | null
+        }
+        Update: {
+          app_user_id?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          link_id?: string | null
+        }
+        Relationships: []
+      }
       discord_member_event_runs: {
         Row: {
           channel_id: string | null
@@ -1782,6 +1809,7 @@ export type Database = {
           guild_name: string | null
           id: string
           is_active: boolean
+          is_login_verifier: boolean
           label: string | null
           last_used_at: string | null
           max_uses: number | null
@@ -1799,6 +1827,7 @@ export type Database = {
           guild_name?: string | null
           id?: string
           is_active?: boolean
+          is_login_verifier?: boolean
           label?: string | null
           last_used_at?: string | null
           max_uses?: number | null
@@ -1816,6 +1845,7 @@ export type Database = {
           guild_name?: string | null
           id?: string
           is_active?: boolean
+          is_login_verifier?: boolean
           label?: string | null
           last_used_at?: string | null
           max_uses?: number | null
