@@ -378,6 +378,8 @@ const HeroBanner = () => {
         const url = getBufferUrl(bufIdx);
         if (!url) return null;
         const isVisible = bufIdx === visibleBuffer;
+        // Egress optimization: only mount the hidden <video> shortly before swap.
+        if (!isVisible && !hiddenMounted) return null;
         return (
           <video
             key={`hero-vid-${bufIdx}`}
@@ -390,8 +392,9 @@ const HeroBanner = () => {
             muted
             playsInline
             autoPlay
-            preload="auto"
+            preload={isVisible ? "auto" : "metadata"}
             loop={false}
+
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
