@@ -1278,19 +1278,21 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
                 </div>
               )}
             </div>
-          </div>
-          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
             {editProduct && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/10"
-                onClick={() => setShowTelegramPublish(true)}
-              >
-                <Send size={16} />
-                Publier sur Telegram
-              </Button>
+              <div className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/10"
+                  onClick={() => setShowTelegramPublish(true)}
+                >
+                  <Send size={16} />
+                  Publier sur Telegram
+                </Button>
+              </div>
             )}
+          </div>
+          <div className="flex flex-col gap-2 sticky bottom-24 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
             <div className="flex gap-2 w-full">
               <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
                 Annuler
@@ -1300,6 +1302,7 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
               </Button>
             </div>
           </div>
+
         </div>
       )}
 
