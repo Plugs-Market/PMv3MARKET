@@ -4,6 +4,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2, HardDrive, ChevronRight } from "lucide-react";
 import StoragePage from "@/components/StoragePage";
+import DiscordLinkWidget from "@/components/DiscordLinkWidget";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -469,6 +470,9 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
           ) : null}
         </div>
       </div>
+
+      <DiscordLinkWidget />
+
 
       {/* Username change dialog */}
       <Dialog open={showUsernameDialog} onOpenChange={setShowUsernameDialog}>

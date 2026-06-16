@@ -814,6 +814,13 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <input type="checkbox" checked={editForm.is_active} onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })} />
               Lien actif
             </label>
+            <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
+              <input type="checkbox" checked={editForm.is_login_verifier} onChange={(e) => setEditForm({ ...editForm, is_login_verifier: e.target.checked })} className="mt-0.5" />
+              <span>
+                <span className="font-semibold text-foreground">Vérificateur de connexion application</span>
+                <span className="block text-[11px] text-muted-foreground">Si activé, ce lien sera utilisé par le widget « Lier mon Discord » dans les paramètres utilisateur.</span>
+              </span>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditingLink(null)}>Annuler</Button>

@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -51,6 +51,7 @@ interface DiscordVerifiedUser {
   last_user_agent?: string | null;
   last_accept_language?: string | null;
   last_country?: string | null;
+  app_user_id?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
@@ -357,14 +358,26 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!user) return;
     setLoadingSite(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "list_users", session_token: token },
-      });
+      const [usersRes, linksRes] = await Promise.all([
+        supabase.functions.invoke("admin-users", { body: { action: "list_users", session_token: token } }),
+        supabase.functions.invoke("discord-verify", { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
+      ]);
+      const { data, error } = usersRes;
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       setUsers(data.users);
       setTotalSiteUsers(data.totalCount ?? data.users.length);
+      // Pré-remplir discordUsers pour la carte site (map app_user_id -> discord)
+      if (linksRes.data?.users) {
+        setDiscordUsers((prev) => prev.length ? prev : (linksRes.data.users as DiscordVerifiedUser[]));
+      }
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
+
+  const discordLinkByAppUserId = useMemo(() => {
+    const m = new Map<string, DiscordVerifiedUser>();
+    for (const d of discordUsers) if (d.app_user_id) m.set(d.app_user_id, d);
+    return m;
+  }, [discordUsers]);
 
   const saveGrades = async (targetId: string) => {
     if (!user) return;
@@ -648,14 +661,15 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
             <div className="space-y-3">
-              {filteredSite.map((u) => (
+              {filteredSite.map((u) => {
+                const dLink = discordLinkByAppUserId.get(u.id);
+                return (
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate">{u.username}</p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(u.created_at).toLocaleDateString("fr-FR")}
-                        {u.telegram_id ? ` • TG: ${hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
@@ -669,6 +683,36 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         );
                       })}
                     </div>
+                  </div>
+
+                  {/* Comptes liés Discord / Telegram */}
+                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                    {dLink ? (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#5865F2]/15 border border-[#5865F2]/40 text-[11px] text-foreground max-w-full">
+                        {dLink.avatar
+                          ? <img src={dLink.avatar} alt="" className="w-4 h-4 rounded-full" />
+                          : <span className="w-4 h-4 rounded-full bg-[#5865F2]/40" />}
+                        <span className="font-semibold text-[#a5b3ff]">Discord</span>
+                        <span className="truncate max-w-[140px]">{dLink.discord_global_name || dLink.discord_username || dLink.discord_id}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary/40 border border-border text-[10px] text-muted-foreground">
+                        <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
+                        Discord non lié
+                      </span>
+                    )}
+                    {u.telegram_id ? (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-sky-500/15 border border-sky-500/40 text-[11px] text-foreground">
+                        <Send size={11} className="text-sky-400" />
+                        <span className="font-semibold text-sky-300">Telegram</span>
+                        <span className="font-mono">{hideSensitive ? maskNumber(u.telegram_id) : u.telegram_id}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary/40 border border-border text-[10px] text-muted-foreground">
+                        <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" />
+                        Telegram non lié
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-secondary/50">
@@ -803,7 +847,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </TabsContent>
