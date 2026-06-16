@@ -54,6 +54,24 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+
+  // Pré-remplit les champs si des identifiants chiffrés sont présents
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      if (!hasSavedCredentials()) return;
+      const creds = await loadCredentials();
+      if (cancelled || !creds) return;
+      setUsername(creds.username);
+      setPassword(creds.password);
+      setRememberMe(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const reset = () => {
     setUsername("");
