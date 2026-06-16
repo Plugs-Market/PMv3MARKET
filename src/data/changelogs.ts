@@ -31,6 +31,29 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.7",
+    date: "2026-06-16",
+    title: "Login — Mémorisation sécurisée des identifiants",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔐 COFFRE LOCAL POUR IDENTIFIANTS ━━━━━━━━━━",
+      "Nouvelle option « Rester connecté sur cet appareil » sur la popup de connexion.",
+      "Les identifiants (pseudo + mot de passe) sont chiffrés avec AES-GCM 256 bits via PBKDF2 (150 000 itérations) avant d'être stockés localement.",
+      "Au prochain retour sur le site, les champs sont automatiquement pré-remplis si l'utilisateur a coché l'option.",
+      "Les identifiants peuvent être effacés à tout moment en décochant la case.",
+    ],
+    files: {
+      created: [
+        "src/lib/credentialsVault.ts",
+      ],
+      modified: [
+        "src/components/AuthModal.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.6",
     date: "2026-06-16",
     title: "Liens de contact dans Paramètres & correction de la vérification MEET-UP",
