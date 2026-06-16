@@ -449,6 +449,48 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     loadUsers();
   };
 
+  const handleBan = async () => {
+    if (!banningUser) return;
+    setBanLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "ban_discord_user",
+          session_token: sessionToken,
+          id: banningUser.id,
+          reason: banReason || null,
+          duration_hours: banDuration === "permanent" ? null : parseInt(banDuration),
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const guildsOk = (data?.guilds || []).filter((g: any) => g.ok).length;
+      const guildsTotal = (data?.guilds || []).length;
+      const extra: string[] = [];
+      if (data?.propagation?.app_user) extra.push("compte site");
+      if (data?.propagation?.telegram) extra.push("Telegram");
+      toast.success(
+        `Banni de ${guildsOk}/${guildsTotal} serveur${guildsTotal > 1 ? "s" : ""}` +
+        (extra.length ? ` + ${extra.join(" + ")}` : "")
+      );
+      setBanningUser(null); setBanReason(""); setBanDuration("permanent");
+      loadUsers();
+    } finally { setBanLoading(false); }
+  };
+
+  const handleUnban = async (u: VerifiedUser) => {
+    if (!confirm(`Débannir ${u.discord_global_name || u.discord_username || u.discord_id} ?`)) return;
+    setUnbanLoading(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "unban_discord_user", session_token: sessionToken, id: u.id },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Utilisateur débanni");
+      loadUsers();
+    } finally { setUnbanLoading(null); }
+  };
+
+
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return users;
