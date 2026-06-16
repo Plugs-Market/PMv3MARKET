@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Save, Image, MessageSquare, ExternalLink, AppWindow, Upload, X, Code, ShieldCheck, UserCheck, ArrowUp, ArrowDown, Rows3, Star, Ticket, FolderOpen } from "lucide-react";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,6 +120,20 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [subImageFile, setSubImageFile] = useState<File | null>(null);
   const [subImagePreview, setSubImagePreview] = useState<string>("");
+  const [libTarget, setLibTarget] = useState<null | "welcome" | "subscription">(null);
+
+  const pickFromLibrary = (items: MediaLibraryItem[]) => {
+    const it = items[0];
+    if (!it) return;
+    if (libTarget === "welcome") {
+      setImagePreview(it.url);
+      setConfig((prev) => ({ ...prev, image_url: it.url }));
+    } else if (libTarget === "subscription") {
+      setSubImagePreview(it.url);
+      setConfig((prev) => ({ ...prev, subscription_image_url: it.url }));
+    }
+    toast.success("Image sélectionnée depuis la bibliothèque");
+  };
   const subFileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const captchaTextareaRef = useRef<HTMLTextAreaElement>(null);
