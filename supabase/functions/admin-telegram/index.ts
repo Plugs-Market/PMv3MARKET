@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
@@ -96,7 +97,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token_hash", tokenHash)
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
     .maybeSingle();
   if (!session || new Date(session.expires_at) < new Date()) return null;
   const { data: user } = await supabase

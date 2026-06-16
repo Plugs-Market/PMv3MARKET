@@ -1,5 +1,6 @@
 // Gestion admin des packs de stickers et emojis personnalisés.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

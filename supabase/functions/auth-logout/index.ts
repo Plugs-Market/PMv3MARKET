@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,11 +8,7 @@ const corsHeaders = {
 };
 
 async function hashTokenSHA256(value: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 Deno.serve(async (req) => {
@@ -35,7 +32,7 @@ Deno.serve(async (req) => {
     );
 
     const tokenHash = await hashTokenSHA256(session_token);
-    await supabase.from("session_tokens").delete().eq("token_hash", tokenHash);
+    await supabase.from("session_tokens").delete().in("token_hash", [tokenHash, await legacySessionTokenHash(session_token)]);
 
     return new Response(
       JSON.stringify({ success: true }),

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 import { verifyInitDataWithSupabase } from "../_shared/telegram-verify.ts";
 
@@ -9,11 +10,7 @@ const corsHeaders = {
 };
 
 async function hashTokenSHA256(value: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await hashSessionToken(value);
 }
 
 function generateSessionToken(): string {
@@ -156,7 +153,7 @@ Deno.serve(async (req) => {
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
         .maybeSingle();
 
       if (!session || new Date(session.expires_at) < new Date()) {
@@ -229,7 +226,7 @@ Deno.serve(async (req) => {
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
         .maybeSingle();
 
       if (!session || new Date(session.expires_at) < new Date()) {
@@ -293,7 +290,7 @@ Deno.serve(async (req) => {
       const { data: session } = await supabase
         .from("session_tokens")
         .select("user_id, expires_at")
-        .eq("token_hash", tokenHash)
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
         .maybeSingle();
       if (!session || new Date(session.expires_at) < new Date()) {
         return new Response(
