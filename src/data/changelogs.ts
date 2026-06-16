@@ -31,6 +31,30 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.6",
+    date: "2026-06-16",
+    title: "Liens de contact dans Paramètres & correction de la vérification MEET-UP",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔗 LIENS DE CONTACT DÉPLACÉS ━━━━━━━━━━",
+      "L'onglet « Liens de contact » a été déplacé de la Gestion Boutique vers la page Paramètres pour un accès plus intuitif.",
+      "Le bouton retour de la page Liens de contact redirige désormais vers Paramètres au lieu de la Gestion Boutique.",
+      "━━━━━━━━━━ 🔧 CORRECTION LIENS DE CONTACT & VÉRIFICATION MEET-UP ━━━━━━━━━━",
+      "Correction du bug qui empêchait d'afficher les liens de contact déjà enregistrés (Telegram, Signal, etc.).",
+      "Le switch « Créer le ticket de vérification » dans les liens de contact est de nouveau fonctionnel et peut être activé ou désactivé normalement.",
+      "Le chargement de la page ne reste plus bloqué en cas d'erreur réseau — l'interface se déverrouille automatiquement.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminShop.tsx",
+        "src/components/AdminTelegramContactLinks.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.5",
     date: "2026-06-16",
     title: "Tickets auto post-achat, vérification MEET-UP ciblée & sécurisation",
