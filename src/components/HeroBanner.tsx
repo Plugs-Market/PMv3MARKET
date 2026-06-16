@@ -63,8 +63,7 @@ const HeroBanner = () => {
   const autoplayRetryTimersRef = useRef<number[]>([]);
   const autoplayFrameRef = useRef<number | null>(null);
 
-  const autoplayRetryTimersRef = useRef<number[]>([]);
-  const autoplayFrameRef = useRef<number | null>(null);
+
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
