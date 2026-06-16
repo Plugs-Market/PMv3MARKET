@@ -877,7 +877,7 @@ Deno.serve(async (req) => {
       const skipEnrich = payload?.skip_enrich === true;
       const { data: users } = await supabase
         .from("discord_verified_users")
-        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country, app_user_id")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country, app_user_id, is_banned, ban_reason, ban_until, banned_at")
         .order("last_verified_at", { ascending: false });
       if (!users || users.length === 0) return json({ users: [] });
       const ids = users.map((u) => u.id);
