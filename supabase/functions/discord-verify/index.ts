@@ -794,6 +794,16 @@ Deno.serve(async (req) => {
     if (action === "create_link") {
       const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at, is_login_verifier } = payload;
       if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      if (is_login_verifier) {
+        const { data: existing } = await supabase
+          .from("discord_verification_links")
+          .select("id, label")
+          .eq("is_login_verifier", true)
+          .eq("is_active", true)
+          .limit(1)
+          .maybeSingle();
+        if (existing) return json({ error: `Un vérificateur de connexion est déjà actif : « ${existing.label || existing.id} ». Désactivez-le avant d'en activer un autre.` }, 400);
+      }
       const bytes = crypto.getRandomValues(new Uint8Array(24));
       const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const { data, error } = await supabase.from("discord_verification_links").insert({
@@ -815,6 +825,17 @@ Deno.serve(async (req) => {
     if (action === "update_link") {
       const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name, is_login_verifier } = payload;
       if (!id) return json({ error: "id requis" }, 400);
+      if (is_login_verifier === true) {
+        const { data: existing } = await supabase
+          .from("discord_verification_links")
+          .select("id, label")
+          .eq("is_login_verifier", true)
+          .eq("is_active", true)
+          .neq("id", id)
+          .limit(1)
+          .maybeSingle();
+        if (existing) return json({ error: `Un vérificateur de connexion est déjà actif : « ${existing.label || existing.id} ». Désactivez-le avant d'en activer un autre.` }, 400);
+      }
       const patch: Record<string, unknown> = {};
       if (is_active !== undefined) patch.is_active = is_active;
       if (label !== undefined) patch.label = label;
