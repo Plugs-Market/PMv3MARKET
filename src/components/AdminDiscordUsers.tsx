@@ -748,6 +748,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               </div>
             </div>
           </div>
+            <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
+              <input type="checkbox" checked={newLink.is_login_verifier} onChange={(e) => setNewLink({ ...newLink, is_login_verifier: e.target.checked })} className="mt-0.5" />
+              <span>
+                <span className="font-semibold text-foreground">Lien de vérification de connexion application</span>
+                <span className="block text-[11px] text-muted-foreground">Si activé, ce lien sera utilisé par le widget « Lier mon Discord » des paramètres utilisateur (le 1er actif est sélectionné).</span>
+              </span>
+            </label>
+          </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCreating(false)}>Annuler</Button>
             <Button onClick={handleCreate}>Créer</Button>
