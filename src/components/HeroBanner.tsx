@@ -1,9 +1,20 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
+import heroVideoAsset from "@/assets/hero-banner.mp4.asset.json";
+import heroBannerAsset from "@/assets/hero-banner.jpg.asset.json";
+
+// Default theme media bundled via Lovable CDN — served from cache, no DB hit.
+const DEFAULT_BANNER_URL = heroBannerAsset.url;
+const DEFAULT_BANNER_VIDEOS = [heroVideoAsset.url];
 
 const CACHE_KEY = "site_settings_cache";
-const EMPTY_SETTINGS: SiteSettings = { site_title: "", site_slogan: "", banner_url: null, banner_videos: [] };
+const EMPTY_SETTINGS: SiteSettings = {
+  site_title: "",
+  site_slogan: "",
+  banner_url: DEFAULT_BANNER_URL,
+  banner_videos: DEFAULT_BANNER_VIDEOS,
+};
 const CROSSFADE_DURATION = 1200;
 // Start crossfading this many seconds before the current clip ends so the
 // transition completes smoothly without ever showing the abrupt loop cut.
@@ -80,11 +91,12 @@ const HeroBanner = () => {
     let cancelled = false;
     const handle = (data: any) => {
       if (!data || cancelled) return false;
+      const dbVideos = Array.isArray(data.banner_videos) ? data.banner_videos.filter(Boolean) : [];
       const s: SiteSettings = {
         site_title: data.site_title ?? "",
         site_slogan: data.site_slogan ?? "",
-        banner_url: data.banner_url || null,
-        banner_videos: Array.isArray(data.banner_videos) ? data.banner_videos : [],
+        banner_url: data.banner_url || DEFAULT_BANNER_URL,
+        banner_videos: dbVideos.length > 0 ? dbVideos : DEFAULT_BANNER_VIDEOS,
         pwa_icon_url: data.pwa_icon_url || null,
         updated_at: data.updated_at || null,
       };
