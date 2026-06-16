@@ -19,7 +19,9 @@ import { FolderOpen } from "lucide-react";
 interface Props {
   products: DBProduct[];
   categories: DBCategory[];
-  onRefetch: () => void;}
+  onRefetch: () => void;
+  onFormStateChange?: (state: null | { mode: "add" | "edit"; productName?: string }) => void;
+}
 
 interface VariantForm {
   label: string;
