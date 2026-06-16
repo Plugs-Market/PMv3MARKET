@@ -72,6 +72,9 @@ const DiscordLinkWidget = () => {
 
   const displayName = linked?.discord_global_name || linked?.discord_username || linked?.discord_id;
 
+  if (loading) return null;
+  if (!linked && !hasVerifier) return null;
+
   return (
     <div className="space-y-3 mt-6">
       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">Discord</h3>
