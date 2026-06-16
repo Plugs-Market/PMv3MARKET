@@ -1119,7 +1119,7 @@ Deno.serve(async (req) => {
                 body: JSON.stringify({
                   action: isBan ? "ban_telegram_user" : "unban_telegram_user",
                   chat_id: appUser.telegram_id,
-                  session_token: sessionToken,
+                  session_token,
                   reason: banReason
                     ? `${banReason} (lié Discord ${vu.discord_username || vu.discord_id})`
                     : `Banni via Discord ${vu.discord_username || vu.discord_id}`,
