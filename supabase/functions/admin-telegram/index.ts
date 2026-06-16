@@ -1057,17 +1057,8 @@ Deno.serve(async (req) => {
 
       const botTk = await decrypt(tokenEncrypted);
 
-      // Collect media files (up to 9). Backward-compat: single image_file still supported.
-      const incomingMedia: File[] = [];
-      if (Array.isArray(body.media_files)) {
-        for (const f of body.media_files) {
-          if (f instanceof File) incomingMedia.push(f);
-        }
-      }
-      if (incomingMedia.length === 0 && body.image_file instanceof File) {
-        incomingMedia.push(body.image_file as File);
-      }
-      const mediaFiles = incomingMedia.slice(0, 9);
+
+
 
       // Upload each media to Storage and classify as photo/video.
       // For videos, also keep the original File so we can send them as multipart upload to
