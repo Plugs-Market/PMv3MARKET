@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,8 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { scrollToPageTop } from "@/lib/scroll";
 import { compressImage } from "@/lib/imageCompression";
+import { compressVideo } from "@/lib/videoCompression";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 
 
 interface IconPreset {
