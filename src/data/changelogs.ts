@@ -30,6 +30,45 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
+
+  {
+    version: "2.100.10",
+    date: "2026-06-16",
+    title: "Discord — Widget liaison compte, visibilité admin & contrainte unique",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔗 WIDGET LIAISON COMPTE DISCORD ━━━━━━━━━━",
+      "Nouveau composant DiscordLinkWidget sur la page Profil / Paramètres permettant de lier et délier son compte Discord via OAuth.",
+      "Le widget affiche l'avatar, le pseudo et l'ID Discord une fois le compte lié, avec un bouton de suppression de la liaison.",
+      "Gestion du retour OAuth avec nettoyage de l'URL et message de confirmation.",
+      "━━━━━━━━━━ 🎛️ VÉRIFICATEUR DE CONNEXION ━━━━━━━━━━",
+      "Nouveau toggle « Vérificateur de connexion » dans la popup d'édition / création de liens Discord admin.",
+      "Un seul lien actif peut être défini comme vérificateur de connexion à la fois — tentative d'activation d'un second bloquée avec message explicite indiquant quel lien désactiver.",
+      "Le widget utilisateur n'apparaît que si au moins un lien vérificateur est actif ; sinon il est masqué automatiquement.",
+      "Si aucun lien de vérification n'existe, le widget de liaison est entièrement absent de la page Paramètres.",
+      "━━━━━━━━━━ 👁️ VISIBILITÉ DES COMPTES LIÉS DANS L'ADMIN ━━━━━━━━━━",
+      "Dans la liste des utilisateurs admin (onglet Site), chaque carte affiche désormais un badge Discord avec avatar et pseudo si le profil est lié.",
+      "Badge Telegram visible également avec l'ID Telegram lorsqu'un compte est lié.",
+      "Chargement parallèle des données Discord via list_verified pour synchroniser les statuts de liaison sans surcharger les requêtes.",
+      "━━━━━━━━━━ 🐛 FIXES ━━━━━━━━━━",
+      "Correction des erreurs de balises JSX (DialogContent, Dialog) dans AdminDiscordUsers suite à l'ajout du toggle.",
+    ],
+    files: {
+      created: [
+        "src/components/DiscordLinkWidget.tsx",
+        "supabase/migrations/20260616221751_0f85fab1-5cf1-4f7f-9e2d-9d0ef6943fec.sql",
+      ],
+      modified: [
+        "src/components/AdminDiscordUsers.tsx",
+        "src/components/AdminUsersList.tsx",
+        "src/components/SettingsPage.tsx",
+        "src/components/DiscordLinkWidget.tsx",
+        "supabase/functions/discord-verify/index.ts",
+        "src/integrations/supabase/types.ts",
+      ],
+    },
+  },
+
   {
     version: "2.100.9",
     date: "2026-06-16",
