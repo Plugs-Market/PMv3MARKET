@@ -73,7 +73,7 @@ const emptyForm: ProductForm = {
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
 
-const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
+const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChange }: Props) => {
   const [showModal, setShowModal] = useState(false);
   const [editProduct, setEditProduct] = useState<DBProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
