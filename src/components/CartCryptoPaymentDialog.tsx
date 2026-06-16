@@ -195,10 +195,19 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                   </a>
                 )}
                 <Button
-                  onClick={() => { handleClose(); navigate("/?tab=contact&orders=1", { replace: true }); }}
+                  onClick={async () => {
+                    // Auto-create the support ticket for this order and open it directly.
+                    try {
+                      await supabase.functions.invoke("support-tickets", {
+                        body: { action: "create_ticket", session_token: getToken(), order_id: orderId },
+                      });
+                    } catch {}
+                    handleClose();
+                    navigate(`/?tab=contact&orders=1&ticket=${orderId}`, { replace: true });
+                  }}
                   className="w-full mt-2"
                 >
-                  Voir mes commandes
+                  Ouvrir mon ticket
                 </Button>
               </div>
             ) : paymentStatus === "expired" ? (
