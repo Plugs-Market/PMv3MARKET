@@ -54,9 +54,6 @@ export const changelogs: ChangelogEntry[] = [
       "Bénéfice : envois Telegram quasi instantanés sur les médias récurrents, réduction drastique de la consommation de bande passante côté Lovable Cloud.",
       "Cache associé au bot émetteur (hash du token) pour garantir la cohérence multi-bot.",
       "Stockage sécurisé : table verrouillée RLS deny-all, accessible uniquement par les edge functions de confiance.",
-      "━━━━━━━━━━ ☁️ SAUVEGARDES GOOGLE DRIVE ━━━━━━━━━━",
-      "Reconnexion du connecteur Google Drive après migration du projet vers un nouvel espace de travail.",
-      "Sauvegardes automatiques de la base de données et des médias à nouveau opérationnelles vers votre Drive.",
     ],
     files: {
       created: [
