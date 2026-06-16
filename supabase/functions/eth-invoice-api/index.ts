@@ -272,43 +272,43 @@ Deno.serve(async (req) => {
             const confirmations = tx.confirmations || 0;
 
             if (confirmations >= 1 && tx.status === "ok") {
+              const expectedFullWei = BigInt(Math.round(parseFloat(invoice.eth_amount) * 1e18));
+              if (invoice.pending_order_id && valueWei < expectedFullWei) {
+                return jsonRes({ success: true, status: "underpaid", confirmations });
+              }
               const ethEurRate = await getEthEurRate();
               const actualEthReceived = Number(valueWei) / 1e18;
-              const eurReceived = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
+              const eurReceived = invoice.pending_order_id
+                ? Number(invoice.amount_eur)
+                : parseFloat((actualEthReceived * ethEurRate).toFixed(2));
 
-              if (invoice.pending_order_id) {
-                const expectedFullWei = BigInt(Math.round(parseFloat(invoice.eth_amount) * 1e18));
-                if (valueWei < expectedFullWei) {
-                  return jsonRes({ success: true, status: "underpaid", confirmations });
-                }
-                await supabase.from("orders").update({ status: "payee" }).eq("id", invoice.pending_order_id);
-                await supabase.from("eth_invoices").update({
-                  status: "confirmed", txid: tx.hash, confirmations,
-                  confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-                }).eq("id", invoice.id);
+              const { data: rpcRes, error: rpcErr } = await supabase.rpc("confirm_eth_invoice", {
+                p_invoice_id: invoice.id,
+                p_txid: tx.hash,
+                p_confirmations: confirmations,
+                p_amount_eur: eurReceived,
+              });
+              if (rpcErr) return jsonRes({ success: false, error: rpcErr.message }, 500);
+              const result = (rpcRes as any)?.result;
+              if (result === "wallet_credited") {
+                notifyUser(supabase, user.id, "wallet_credited", {
+                  amount: eurReceived.toFixed(2),
+                  new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                });
+                return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived });
+              }
+              if (result === "order_paid") {
                 notifyUser(supabase, user.id, "order_paid" as any, {
                   amount: eurReceived.toFixed(2), order_id: invoice.pending_order_id,
                 });
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
-
-              const newBalance = user.balance_eur + eurReceived;
-              await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
-
-              await supabase.from("eth_invoices").update({
-                status: "confirmed", txid: tx.hash, confirmations,
-                confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-              }).eq("id", invoice.id);
-
-              notifyUser(supabase, user.id, "wallet_credited", {
-                amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
-              });
-
-              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived });
+              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash });
             }
 
             await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", invoice.id);
             return jsonRes({ success: true, status: "detected", confirmations, txid: tx.hash });
+
           }
         }
       } catch {}
@@ -348,30 +348,31 @@ Deno.serve(async (req) => {
             if (valueWei >= expectedWei - tolerance) {
               const confirmations = tx.confirmations || 0;
               if (confirmations >= 1 && tx.status === "ok") {
+                const expectedFullWei = BigInt(Math.round(parseFloat(pending.eth_amount) * 1e18));
+                if (pending.pending_order_id && valueWei < expectedFullWei) {
+                  await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id);
+                  break;
+                }
                 const ethEurRate = await getEthEurRate();
                 const actualEthReceived = Number(valueWei) / 1e18;
-                const eurReceived = parseFloat((actualEthReceived * ethEurRate).toFixed(2));
-                if (pending.pending_order_id) {
-                  const expectedFullWei = BigInt(Math.round(parseFloat(pending.eth_amount) * 1e18));
-                  if (valueWei >= expectedFullWei) {
-                    await supabase.from("orders").update({ status: "payee" }).eq("id", pending.pending_order_id);
-                    await supabase.from("eth_invoices").update({
-                      status: "confirmed", txid: tx.hash, confirmations,
-                      confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-                    }).eq("id", pending.id);
-                    notifyUser(supabase, user.id, "order_paid" as any, {
-                      amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
-                    });
-                  }
-                } else {
-                  const newBalance = Number(user.balance_eur) + eurReceived;
-                  await supabase.from("app_users").update({ balance_eur: newBalance }).eq("id", user.id);
-                  await supabase.from("eth_invoices").update({
-                    status: "confirmed", txid: tx.hash, confirmations,
-                    confirmed_at: new Date().toISOString(), amount_eur: eurReceived,
-                  }).eq("id", pending.id);
+                const eurReceived = pending.pending_order_id
+                  ? Number(pending.amount_eur)
+                  : parseFloat((actualEthReceived * ethEurRate).toFixed(2));
+                const { data: rpcRes } = await supabase.rpc("confirm_eth_invoice", {
+                  p_invoice_id: pending.id,
+                  p_txid: tx.hash,
+                  p_confirmations: confirmations,
+                  p_amount_eur: eurReceived,
+                });
+                const result = (rpcRes as any)?.result;
+                if (result === "wallet_credited") {
                   notifyUser(supabase, user.id, "wallet_credited", {
-                    amount: eurReceived.toFixed(2), new_balance: newBalance.toFixed(2),
+                    amount: eurReceived.toFixed(2),
+                    new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                  });
+                } else if (result === "order_paid") {
+                  notifyUser(supabase, user.id, "order_paid" as any, {
+                    amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
                   });
                 }
                 return jsonRes({ success: true, invoice: null });
@@ -380,6 +381,7 @@ Deno.serve(async (req) => {
               }
               break;
             }
+
           }
         }
       } catch {}

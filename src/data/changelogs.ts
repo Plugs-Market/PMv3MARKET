@@ -31,6 +31,41 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.4",
+    date: "2026-06-16",
+    title: "Paiements crypto — Fiabilisation atomique BTC / ETH / LTC",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 💰 CONFIRMATION ATOMIQUE ━━━━━━━━━━",
+      "Création de 3 fonctions SQL SECURITY DEFINER (confirm_btc_invoice, confirm_eth_invoice, confirm_ltc_invoice) qui confirment la facture ET créditent le solde (ou marquent la commande payée) dans une seule et même transaction Postgres avec verrou ligne (FOR UPDATE).",
+      "Plus aucun risque qu'une facture passe en « confirmée » sans que le solde EUR du portefeuille utilisateur soit incrémenté : si l'un échoue, tout est annulé.",
+      "Idempotence garantie : les appels répétés (polling + get_pending) ne créditent jamais le solde deux fois — un statut 'confirmed' renvoie immédiatement 'already_confirmed'.",
+      "Suppression de la lecture obsolète de balance_eur (qui pouvait écraser un solde plus récent) : l'incrément est désormais fait directement en SQL (balance_eur = balance_eur + montant).",
+      "━━━━━━━━━━ 📡 WALLET ADMIN TEMPS RÉEL ━━━━━━━━━━",
+      "Cache isolate du solde et des transactions admin réduit de 30s à 10s pour BTC, ETH et LTC.",
+      "Les composants AdminWallet / AdminEthWallet / AdminLtcWallet envoient désormais force_refresh: true à chaque chargement pour afficher le solde scanné le plus récent.",
+      "━━━━━━━━━━ 🔁 PORTÉE ━━━━━━━━━━",
+      "Correctifs appliqués aux 3 cryptos : Bitcoin, Ethereum, Litecoin — même architecture, même garanties.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/invoice-api/index.ts",
+        "supabase/functions/eth-invoice-api/index.ts",
+        "supabase/functions/ltc-invoice-api/index.ts",
+        "supabase/functions/admin-wallet/index.ts",
+        "supabase/functions/admin-eth-wallet/index.ts",
+        "supabase/functions/admin-ltc-wallet/index.ts",
+        "src/components/AdminWallet.tsx",
+        "src/components/AdminEthWallet.tsx",
+        "src/components/AdminLtcWallet.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.100.3",
     date: "2026-06-16",
     title: "Hero Banner — Vidéo & image intégrées nativement (CDN)",

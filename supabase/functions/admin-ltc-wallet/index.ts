@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
     if (action === "list_transactions") {
       const force = !!body.force_refresh;
       const now = Date.now();
-      if (!force && _txCache && now - _txCache.ts < 30_000) {
+      if (!force && _txCache && now - _txCache.ts < 10_000) {
         return jsonRes({ success: true, ..._txCache.data, cached: true });
       }
 
@@ -413,7 +413,7 @@ Deno.serve(async (req) => {
     if (action === "get_balance") {
       const force = !!body.force_refresh;
       const now = Date.now();
-      if (!force && _balanceCache && now - _balanceCache.ts < 30_000) {
+      if (!force && _balanceCache && now - _balanceCache.ts < 10_000) {
         return jsonRes({ success: true, balance: { ..._balanceCache.data, cached: true } });
       }
 

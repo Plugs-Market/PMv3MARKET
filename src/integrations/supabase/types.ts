@@ -4241,6 +4241,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_btc_invoice: {
+        Args: {
+          p_amount_eur: number
+          p_confirmations: number
+          p_invoice_id: string
+          p_txid: string
+        }
+        Returns: Json
+      }
+      confirm_eth_invoice: {
+        Args: {
+          p_amount_eur: number
+          p_confirmations: number
+          p_invoice_id: string
+          p_txid: string
+        }
+        Returns: Json
+      }
+      confirm_ltc_invoice: {
+        Args: {
+          p_amount_eur: number
+          p_confirmations: number
+          p_invoice_id: string
+          p_txid: string
+        }
+        Returns: Json
+      }
       track_telegram_interaction: {
         Args: {
           p_chat_id: number
