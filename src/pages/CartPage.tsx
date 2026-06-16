@@ -494,6 +494,21 @@ const CartPage = () => {
 
       const method = data.payment_method as CheckoutMethod;
 
+      const goToOrderTicket = async (orderId: string) => {
+        // Auto-create a ticket for this order and redirect into it.
+        // All checkout product types (SERVICES / ENVOIE POSTAL / MEET-UP / LIVRAISON) use the ticket system.
+        try {
+          const { data: t } = await invokeWithRetry("support-tickets", {
+            body: { action: "create_ticket", token, order_id: orderId },
+          });
+          if (t?.success) {
+            navigate(`/?tab=contact&orders=1&ticket=${orderId}`, { replace: true });
+            return;
+          }
+        } catch {}
+        navigate(`/?tab=contact&orders=1&ticket=${orderId}`, { replace: true });
+      };
+
       if (method === "balance") {
         toast.success("Commande validée ! 🎉");
         const stored = localStorage.getItem("plugs_market_user");
@@ -506,11 +521,11 @@ const CartPage = () => {
           } catch {}
         }
         refreshCart();
-        navigate("/?tab=contact&orders=1", { replace: true });
+        await goToOrderTicket(data.order_id);
       } else if (method === "pcs") {
         toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
         refreshCart();
-        navigate("/?tab=contact&orders=1", { replace: true });
+        await goToOrderTicket(data.order_id);
       } else {
         refreshCart();
         setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
