@@ -719,16 +719,20 @@ const AdminProductsSection = ({ products, categories, onRefetch }: Props) => {
         <Button className="w-full gap-2" onClick={openAdd}>
           <Plus size={16} /> Ajouter un produit
         </Button>
-      
+      </>)}
 
-      <Dialog open={showModal} onOpenChange={setShowModal}>
-        <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {false ? "Détails du produit" : editProduct ? "Modifier le produit" : "Nouveau produit"}
-            </DialogTitle>
-          </DialogHeader>
+      {showModal && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-1 px-1 py-2 border-b border-border">
+            <Button variant="ghost" size="icon" onClick={() => setShowModal(false)} className="h-9 w-9 shrink-0">
+              <ArrowLeft size={18} />
+            </Button>
+            <h2 className="text-base font-semibold flex-1 truncate">
+              {editProduct ? "Modifier le produit" : "Nouveau produit"}
+            </h2>
+          </div>
           <div className="space-y-4 py-2">
+
             <Input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
