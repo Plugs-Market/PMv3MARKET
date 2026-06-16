@@ -1450,10 +1450,6 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         </Card>
       )}
 
-    </div>
-  );
-};
-
       <MediaLibraryPicker
         open={libTarget !== null}
         onClose={() => setLibTarget(null)}
