@@ -747,7 +747,6 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <Input type="datetime-local" value={newLink.expires_at} onChange={(e) => setNewLink({ ...newLink, expires_at: e.target.value })} />
               </div>
             </div>
-          </div>
             <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
               <input type="checkbox" checked={newLink.is_login_verifier} onChange={(e) => setNewLink({ ...newLink, is_login_verifier: e.target.checked })} className="mt-0.5" />
               <span>
