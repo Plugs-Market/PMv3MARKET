@@ -194,12 +194,12 @@ export default function MediaLibraryPicker({
               </Tabs>
             )}
 
-            <Select value={albumFilter} onValueChange={setAlbumFilter}>
+            <Select value={albumFilter} onValueChange={(v) => setAlbumFilter(v)}>
               <SelectTrigger className="flex-1 sm:max-w-[260px]">
                 <FolderOpen size={14} className="mr-1 shrink-0" />
                 <SelectValue placeholder="Tous les albums" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="z-[100]" position="popper">
                 <SelectItem value="all">Tous les albums</SelectItem>
                 <SelectItem value="__none__">Sans album</SelectItem>
                 {albums.map((a) => (
