@@ -457,6 +457,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchTgUsers();
     fetchVisitors();
     fetchBannedVisitors();
+    setDiscordLoadedOnce(true);
+    fetchDiscordVerified();
   }, [token, user?.grade]);
 
   const filteredSite = users.filter((u) =>
