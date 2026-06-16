@@ -277,7 +277,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    const remaining = MAX_MEDIA - mediaFiles.length;
+    const remaining = MAX_MEDIA - mediaFiles.length - libraryMedia.length;
     if (remaining <= 0) {
       toast.error(`Maximum ${MAX_MEDIA} médias`);
       if (fileInputRef.current) fileInputRef.current.value = "";
