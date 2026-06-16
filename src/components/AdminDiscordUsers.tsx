@@ -111,12 +111,12 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const [links, setLinks] = useState<Link[]>([]);
   const [loadingLinks, setLoadingLinks] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "" });
+  const [newLink, setNewLink] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_login_verifier: false });
   const [rolesForCreate, setRolesForCreate] = useState<Role[]>([]);
 
   // Edit link
   const [editingLink, setEditingLink] = useState<Link | null>(null);
-  const [editForm, setEditForm] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_active: true });
+  const [editForm, setEditForm] = useState({ label: "", guild_id: "", role_id: "none", max_uses: "", expires_at: "", is_active: true, is_login_verifier: false });
   const [rolesForEdit, setRolesForEdit] = useState<Role[]>([]);
   const [editSaving, setEditSaving] = useState(false);
 
