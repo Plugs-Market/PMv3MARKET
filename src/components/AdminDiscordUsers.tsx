@@ -258,6 +258,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
       max_uses: l.max_uses != null ? String(l.max_uses) : "",
       expires_at: l.expires_at ? new Date(l.expires_at).toISOString().slice(0, 16) : "",
       is_active: l.is_active,
+      is_login_verifier: !!(l as any).is_login_verifier,
     });
   };
 
