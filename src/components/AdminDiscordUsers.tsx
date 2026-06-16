@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen } from "lucide-react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen, Globe, Monitor } from "lucide-react";
 import MediaLibraryPicker from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { parseUserAgent } from "@/lib/userAgent";
 
 interface Props { onBack: () => void; }
 
@@ -42,6 +43,17 @@ type VerifiedUser = {
   email: string | null; first_verified_at: string; last_verified_at: string;
   token_expires_at: string | null; has_refresh: boolean; joins_count: number;
   verified_guilds?: VerifiedGuild[];
+  banner?: string | null;
+  accent_color?: number | null;
+  public_flags?: number | null;
+  premium_type?: number | null;
+  bot?: boolean | null;
+  system?: boolean | null;
+  last_ip?: string | null;
+  last_ip_at?: string | null;
+  last_user_agent?: string | null;
+  last_accept_language?: string | null;
+  last_country?: string | null;
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
@@ -49,11 +61,45 @@ type Use = {
   success: boolean; error_message: string | null; joined_at: string;
 };
 
+const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
+  { bit: 1 << 0, label: "Discord Staff", emoji: "🛡️" },
+  { bit: 1 << 1, label: "Partner", emoji: "🤝" },
+  { bit: 1 << 2, label: "HypeSquad Events", emoji: "🎉" },
+  { bit: 1 << 3, label: "Bug Hunter 1", emoji: "🐛" },
+  { bit: 1 << 6, label: "HypeSquad Bravery", emoji: "💜" },
+  { bit: 1 << 7, label: "HypeSquad Brilliance", emoji: "🧡" },
+  { bit: 1 << 8, label: "HypeSquad Balance", emoji: "💚" },
+  { bit: 1 << 9, label: "Early Supporter", emoji: "⭐" },
+  { bit: 1 << 14, label: "Bug Hunter 2", emoji: "🐞" },
+  { bit: 1 << 16, label: "Verified Bot", emoji: "✅" },
+  { bit: 1 << 17, label: "Early Verified Dev", emoji: "🛠️" },
+  { bit: 1 << 18, label: "Moderator Alumni", emoji: "🛡️" },
+  { bit: 1 << 22, label: "Active Developer", emoji: "⚙️" },
+];
+const PREMIUM_LABELS: Record<number, string> = { 1: "Nitro Classic", 2: "Nitro", 3: "Nitro Basic" };
+const snowflakeToDate = (id: string): Date | null => {
+  try { return new Date(Number((BigInt(id) >> 22n)) + 1420070400000); } catch { return null; }
+};
+const buildDiscordAvatarUrl = (raw: string | null, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/avatars/${discordId}/${raw}.${ext}?size=128`;
+};
+const buildDiscordBannerUrl = (raw: string | null | undefined, discordId: string): string | null => {
+  if (!raw) return null;
+  if (raw.startsWith("http")) return raw;
+  const ext = raw.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/banners/${discordId}/${raw}.${ext}?size=600`;
+};
+const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
+
 const formatDate = (iso: string | null) => {
   if (!iso) return "—";
   try { return new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
   catch { return "—"; }
 };
+
 
 const AdminDiscordUsers = ({ onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
