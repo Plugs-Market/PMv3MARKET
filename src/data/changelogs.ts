@@ -42,6 +42,9 @@ export const changelogs: ChangelogEntry[] = [
       "Économie d'egress Cloud : la vidéo (~2.7 MB) et l'image (~380 KB) ne consomment plus de bande passante Storage.",
       "Override admin conservé : si banner_url ou banner_videos sont définis en base, ils prennent le dessus sur les valeurs natives.",
       "Pour changer les médias par défaut du thème : remplacer les assets, puis cliquer « Mettre à jour » dans Publier sur Lovable.",
+      "━━━━━━━━━━ ⌨️ FORMULAIRES MOBILE ━━━━━━━━━━",
+      "Suppression de tous les autoFocus sur les inputs du site (utilisateur & admin) pour empêcher l'ouverture automatique du clavier sur mobile.",
+      "Le clavier ne s'affiche désormais que lors d'un tap explicite dans un champ de saisie.",
     ],
     files: {
       created: [
@@ -51,6 +54,14 @@ export const changelogs: ChangelogEntry[] = [
       modified: [
         "src/components/HeroBanner.tsx",
         "src/data/changelogs.ts",
+        "src/components/AdminFAQ.tsx",
+        "src/components/AdminMedia.tsx",
+        "src/components/AdminProductsSection.tsx",
+        "src/components/AdminShipping.tsx",
+        "src/components/AdminShop.tsx",
+        "src/components/AdminStocks.tsx",
+        "src/components/AdminUsersList.tsx",
+        "src/pages/GroupChatPage.tsx",
       ],
     },
   },
