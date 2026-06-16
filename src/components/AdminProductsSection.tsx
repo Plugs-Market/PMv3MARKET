@@ -1321,7 +1321,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           </div>
           <div className="flex flex-col gap-2 sticky bottom-24 bg-background/95 backdrop-blur -mx-1 px-1 pt-3 pb-2 border-t border-border">
             <div className="flex gap-2 w-full">
-              <Button variant="outline" onClick={() => setShowModal(false)} className="flex-1">
+              <Button variant="outline" onClick={exitForm} className="flex-1">
                 Annuler
               </Button>
               <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1">
