@@ -158,7 +158,6 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="La question..."
-                autoFocus
                
               />
             </div>

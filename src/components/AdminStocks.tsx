@@ -774,7 +774,6 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                   value={moveQty}
                   onChange={(e) => setMoveQty(e.target.value)}
                   placeholder={moveCtx.unit === "g" ? "ex: 50" : "ex: 10"}
-                  autoFocus
                 />
               </div>
 
