@@ -31,6 +31,55 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.0",
+    date: "2026-06-16",
+    title: "Bibliothèque média universelle, compression vidéo auto & réutilisation Telegram",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🎬 COMPRESSION VIDÉO AUTOMATIQUE ━━━━━━━━━━",
+      "Toutes les vidéos uploadées depuis le panel admin (bannière du site, produits, annonces Telegram) sont désormais compressées automatiquement dans le navigateur avant l'envoi.",
+      "Compression transparente : aucune action manuelle requise, gain typique de 40 à 80% sur la taille des fichiers.",
+      "Limite de 200 Mo en source acceptée, sortie cible 1280px / 1.2 Mbps pour un excellent rapport qualité-poids.",
+      "Tolérance aux pannes : si la compression échoue, le fichier original est envoyé sans interrompre l'upload.",
+      "━━━━━━━━━━ 📚 BIBLIOTHÈQUE MÉDIA UNIVERSELLE ━━━━━━━━━━",
+      "Nouveau sélecteur de médias accessible partout dans le panel admin via un bouton « Bibliothèque » à côté de chaque champ d'upload.",
+      "Réutilisez n'importe quel média déjà uploadé (photos & vidéos) au lieu de l'envoyer à nouveau — économies de bande passante et de temps significatives.",
+      "Intégration sur : fiches produits (images & vidéos), bannière & vidéos d'arrière-plan du site, message d'accueil Telegram, image de vérification d'abonnement, embeds Discord (annonces & vérification), composer d'annonces Telegram multi-médias.",
+      "Filtre par album : retrouvez vos médias organisés dans la bibliothèque admin directement depuis le sélecteur, avec option « Sans album ».",
+      "Recherche instantanée par nom de fichier et onglets type (Tout / Images / Vidéos) lorsque pertinent.",
+      "Auto-filtre intelligent : la popup s'ouvre déjà filtrée sur le type attendu (photos seulement pour un champ photo, vidéos seulement pour un champ vidéo).",
+      "Accès strictement réservé aux administrateurs et démos admin authentifiés — vérification côté serveur sur chaque requête.",
+      "━━━━━━━━━━ ⚡ RÉUTILISATION FILE_ID TELEGRAM ━━━━━━━━━━",
+      "Nouveau cache de file_id Telegram : lorsqu'une même photo ou vidéo est ré-envoyée via Telegram, le bot réutilise l'identifiant déjà connu au lieu de re-télécharger le fichier.",
+      "Bénéfice : envois Telegram quasi instantanés sur les médias récurrents, réduction drastique de la consommation de bande passante côté Lovable Cloud.",
+      "Cache associé au bot émetteur (hash du token) pour garantir la cohérence multi-bot.",
+      "Stockage sécurisé : table verrouillée RLS deny-all, accessible uniquement par les edge functions de confiance.",
+      "━━━━━━━━━━ ☁️ SAUVEGARDES GOOGLE DRIVE ━━━━━━━━━━",
+      "Reconnexion du connecteur Google Drive après migration du projet vers un nouvel espace de travail.",
+      "Sauvegardes automatiques de la base de données et des médias à nouveau opérationnelles vers votre Drive.",
+    ],
+    files: {
+      created: [
+        "src/components/MediaLibraryPicker.tsx",
+        "src/lib/videoCompression.ts",
+        "supabase/migrations/20260616155303_89595503-c3b5-4077-a3a8-eff77696140b.sql",
+      ],
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/components/AdminTelegramAnnounce.tsx",
+        "src/components/AdminDiscordAnnouncements.tsx",
+        "src/components/AdminDiscordUsers.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/admin-website/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.99.4",
     date: "2026-06-15",
     title: "Fiabilisation du workflow de synchronisation Remix",
