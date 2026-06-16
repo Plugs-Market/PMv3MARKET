@@ -258,7 +258,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [searchVisitors, setSearchVisitors] = useState("");
   const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
+  const token = localStorage.getItem("plugs_market_token");
+
   // Discord verified users
+
   const [discordUsers, setDiscordUsers] = useState<DiscordVerifiedUser[]>([]);
   const [loadingDiscord, setLoadingDiscord] = useState(false);
   const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
