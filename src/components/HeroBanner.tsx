@@ -91,11 +91,12 @@ const HeroBanner = () => {
     let cancelled = false;
     const handle = (data: any) => {
       if (!data || cancelled) return false;
+      const dbVideos = Array.isArray(data.banner_videos) ? data.banner_videos.filter(Boolean) : [];
       const s: SiteSettings = {
         site_title: data.site_title ?? "",
         site_slogan: data.site_slogan ?? "",
-        banner_url: data.banner_url || null,
-        banner_videos: Array.isArray(data.banner_videos) ? data.banner_videos : [],
+        banner_url: data.banner_url || DEFAULT_BANNER_URL,
+        banner_videos: dbVideos.length > 0 ? dbVideos : DEFAULT_BANNER_VIDEOS,
         pwa_icon_url: data.pwa_icon_url || null,
         updated_at: data.updated_at || null,
       };
