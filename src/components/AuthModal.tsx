@@ -13,6 +13,13 @@ import {
 } from "@/components/ui/dialog";
 import { LogIn, UserPlus, Key, Copy, Check, Eye, EyeOff, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  saveCredentials,
+  loadCredentials,
+  clearCredentials,
+  hasSavedCredentials,
+} from "@/lib/credentialsVault";
 
 type AuthView = "login" | "register-seed" | "register-details" | "recover";
 
