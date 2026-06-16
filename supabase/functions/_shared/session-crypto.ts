@@ -119,10 +119,12 @@ export async function aesDecryptString(payload: string): Promise<string> {
   const [ivHex, dataHex] = payload.split(":");
   if (!ivHex || !dataHex) throw new Error("Invalid AES payload");
   const key = await getAesKey();
+  const ivBytes = fromHex(ivHex);
+  const dataBytes = fromHex(dataHex);
   const plain = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: fromHex(ivHex) },
+    { name: "AES-GCM", iv: ivBytes.buffer as ArrayBuffer },
     key,
-    fromHex(dataHex),
+    dataBytes.buffer as ArrayBuffer,
   );
   return DEC.decode(plain);
 }
