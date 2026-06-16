@@ -10,6 +10,8 @@ import AdminFAQ from "@/components/AdminFAQ";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { scrollToPageTop } from "@/lib/scroll";
+import { compressImage } from "@/lib/imageCompression";
+
 
 interface IconPreset {
   id: string;
@@ -148,18 +150,21 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     fetchIconPresets();
   }, []);
 
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (rawFile: File) => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
     const allowed = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowed.includes(file.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
-    if (file.size > 5 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 5 Mo)"); return; }
+    if (!allowed.includes(rawFile.type)) { toast.error("Format non supporté (JPG, PNG, WebP)"); return; }
+    if (rawFile.size > 5 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 5 Mo)"); return; }
 
     setUploading(true);
     try {
+      // Compression auto en WebP pour réduire l'egress CDN
+      const file = await compressImage(rawFile, { maxDim: 1920, quality: 0.82 });
       const formData = new FormData();
       formData.append("action", "upload_banner");
       formData.append("session_token", sessionToken);
       formData.append("file", file);
+
 
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const res = await fetch(
