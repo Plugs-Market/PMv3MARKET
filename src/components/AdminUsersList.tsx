@@ -207,6 +207,30 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [searchVisitors, setSearchVisitors] = useState("");
   const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
+  // Discord verified users
+  const [discordUsers, setDiscordUsers] = useState<DiscordVerifiedUser[]>([]);
+  const [loadingDiscord, setLoadingDiscord] = useState(false);
+  const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
+  const [searchDiscord, setSearchDiscord] = useState("");
+  const fetchDiscordVerified = async () => {
+    setLoadingDiscord(true);
+    try {
+      const { data } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "list_verified", session_token: token },
+      });
+      if (data?.error) { toast.error(data.error); return; }
+      setDiscordUsers(data?.users || []);
+    } catch { toast.error("Erreur de connexion"); } finally { setLoadingDiscord(false); }
+  };
+  const filteredDiscord = discordUsers.filter((u) => {
+    const q = searchDiscord.toLowerCase();
+    if (!q) return true;
+    return (u.discord_username || "").toLowerCase().includes(q)
+      || (u.discord_global_name || "").toLowerCase().includes(q)
+      || u.discord_id.includes(q)
+      || (u.email || "").toLowerCase().includes(q);
+  });
+
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
     try { return localStorage.getItem("admin_hide_sensitive") === "1"; } catch { return false; }
