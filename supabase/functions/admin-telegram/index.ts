@@ -1370,6 +1370,10 @@ Deno.serve(async (req) => {
           const results = await Promise.all(batch.map((u) => sendOne(u.chat_id)));
           for (const ok of results) ok ? sent++ : failed++;
 
+          // Dès qu'on a capturé un file_id (généralement après le tout 1er envoi),
+          // on le persiste pour les broadcasts suivants → plus aucun re-upload.
+          await persistCapturedFileIds();
+
           // Flush progress en DB au max toutes les 2s
           if (jobId && (Date.now() - lastDbFlush > 2000 || cursor >= users.length)) {
             await supabase
