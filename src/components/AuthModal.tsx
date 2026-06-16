@@ -105,6 +105,11 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
     setLoading(false);
 
     if (result.success) {
+      if (rememberMe) {
+        await saveCredentials({ username, password });
+      } else {
+        clearCredentials();
+      }
       toast.success("Connecté avec succès !");
       handleOpenChange(false);
     } else {
