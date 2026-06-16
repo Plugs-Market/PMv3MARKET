@@ -716,9 +716,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "create_link") {
-      const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at } = payload;
+      const { guild_id, guild_name, role_id, role_name, label, max_uses, expires_at, is_login_verifier } = payload;
       if (!guild_id) return json({ error: "guild_id requis" }, 400);
-      // Generate URL-safe token
       const bytes = crypto.getRandomValues(new Uint8Array(24));
       const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const { data, error } = await supabase.from("discord_verification_links").insert({
@@ -731,13 +730,14 @@ Deno.serve(async (req) => {
         max_uses: max_uses ?? null,
         expires_at: expires_at || null,
         created_by: admin.id,
+        is_login_verifier: !!is_login_verifier,
       }).select("*").single();
       if (error) return json({ error: error.message }, 400);
       return json({ link: data });
     }
 
     if (action === "update_link") {
-      const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name } = payload;
+      const { id, is_active, label, max_uses, expires_at, role_id, role_name, guild_id, guild_name, is_login_verifier } = payload;
       if (!id) return json({ error: "id requis" }, 400);
       const patch: Record<string, unknown> = {};
       if (is_active !== undefined) patch.is_active = is_active;
@@ -748,10 +748,12 @@ Deno.serve(async (req) => {
       if (role_name !== undefined) patch.role_name = role_name;
       if (guild_id !== undefined) patch.guild_id = guild_id;
       if (guild_name !== undefined) patch.guild_name = guild_name;
+      if (is_login_verifier !== undefined) patch.is_login_verifier = !!is_login_verifier;
       const { error } = await supabase.from("discord_verification_links").update(patch).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ success: true });
     }
+
 
     if (action === "delete_link") {
       const { id } = payload;
