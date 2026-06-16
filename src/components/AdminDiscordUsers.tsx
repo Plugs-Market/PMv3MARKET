@@ -54,6 +54,10 @@ type VerifiedUser = {
   last_user_agent?: string | null;
   last_accept_language?: string | null;
   last_country?: string | null;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  ban_until?: string | null;
+  banned_at?: string | null;
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
