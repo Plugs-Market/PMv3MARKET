@@ -482,13 +482,15 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
     if (editProduct) {
       await callAdmin("update_product", { id: editProduct.id, ...payload });
+      pendingScrollIdRef.current = editProduct.id;
       toast.success("Produit modifié");
     } else {
       await callAdmin("add_product", payload);
       toast.success("Produit ajouté");
     }
-    setShowModal(false);
+    exitForm();
     onRefetch();
+
     } finally {
       setSaving(false);
     }
