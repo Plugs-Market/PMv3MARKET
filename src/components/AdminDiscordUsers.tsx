@@ -857,6 +857,13 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <MediaLibraryPicker
+        open={libField !== null}
+        onClose={() => setLibField(null)}
+        accept="image"
+        multiple={false}
+        onSelect={(items) => { const it = items[0]; if (it && libField) { setPublishEmbed((prev) => ({ ...prev, [libField]: it.url })); toast.success("Image sélectionnée"); } }}
+      />
     </div>
   );
 };
