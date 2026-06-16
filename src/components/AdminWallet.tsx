@@ -227,8 +227,9 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
     setLoadingTxs(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-wallet", {
-        body: { action: "list_transactions", session_token: getToken() },
+        body: { action: "list_transactions", session_token: getToken(), force_refresh: true },
       });
+
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur");
       } else {
