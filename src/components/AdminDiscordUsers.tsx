@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen, Globe, Monitor } from "lucide-react";
+import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen, Globe, Monitor, Ban, ShieldCheck, X } from "lucide-react";
 import MediaLibraryPicker from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,10 @@ type VerifiedUser = {
   last_user_agent?: string | null;
   last_accept_language?: string | null;
   last_country?: string | null;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  ban_until?: string | null;
+  banned_at?: string | null;
 };
 type Use = {
   id: string; guild_id: string; guild_name: string | null;
@@ -136,6 +140,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   // History
   const [historyUser, setHistoryUser] = useState<VerifiedUser | null>(null);
   const [historyUses, setHistoryUses] = useState<Use[]>([]);
+
+  // Ban
+  const [banningUser, setBanningUser] = useState<VerifiedUser | null>(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDuration, setBanDuration] = useState("permanent");
+  const [banLoading, setBanLoading] = useState(false);
+  const [unbanLoading, setUnbanLoading] = useState<string | null>(null);
+
 
   // Publish embed dialog
   const [publishLink, setPublishLink] = useState<Link | null>(null);
@@ -437,6 +449,48 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     loadUsers();
   };
 
+  const handleBan = async () => {
+    if (!banningUser) return;
+    setBanLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "ban_discord_user",
+          session_token: sessionToken,
+          id: banningUser.id,
+          reason: banReason || null,
+          duration_hours: banDuration === "permanent" ? null : parseInt(banDuration),
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const guildsOk = (data?.guilds || []).filter((g: any) => g.ok).length;
+      const guildsTotal = (data?.guilds || []).length;
+      const extra: string[] = [];
+      if (data?.propagation?.app_user) extra.push("compte site");
+      if (data?.propagation?.telegram) extra.push("Telegram");
+      toast.success(
+        `Banni de ${guildsOk}/${guildsTotal} serveur${guildsTotal > 1 ? "s" : ""}` +
+        (extra.length ? ` + ${extra.join(" + ")}` : "")
+      );
+      setBanningUser(null); setBanReason(""); setBanDuration("permanent");
+      loadUsers();
+    } finally { setBanLoading(false); }
+  };
+
+  const handleUnban = async (u: VerifiedUser) => {
+    if (!confirm(`Débannir ${u.discord_global_name || u.discord_username || u.discord_id} ?`)) return;
+    setUnbanLoading(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "unban_discord_user", session_token: sessionToken, id: u.id },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Utilisateur débanni");
+      loadUsers();
+    } finally { setUnbanLoading(null); }
+  };
+
+
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return users;
@@ -565,7 +619,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             const premiumLabel = u.premium_type && PREMIUM_LABELS[u.premium_type];
             const ua = parseUserAgent(u.last_user_agent);
             return (
-              <Card key={u.id} className="bg-card card-neon-border overflow-hidden">
+              <Card key={u.id} className={`bg-card card-neon-border overflow-hidden ${u.is_banned ? "border-destructive/40 opacity-90" : ""}`}>
                 {bannerUrl ? (
                   <div className="h-20 w-full bg-cover bg-center" style={{ backgroundImage: `url(${bannerUrl})` }} aria-hidden="true" />
                 ) : accentHex ? (
@@ -600,6 +654,11 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                       <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                         {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                       </span>
+                      {u.is_banned && (
+                        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                          Banni
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -691,13 +750,38 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     </div>
                   )}
 
-                  <div className="flex gap-2 mt-3">
+                  {u.is_banned && (
+                    <div className="mt-3 p-2 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-0.5">
+                      {u.ban_reason && (
+                        <div><span className="text-muted-foreground">Raison : </span>{u.ban_reason}</div>
+                      )}
+                      <div>
+                        <span className="text-muted-foreground">Jusqu'au : </span>
+                        {u.ban_until ? formatDate(u.ban_until) : "Permanent"}
+                      </div>
+                      {u.banned_at && (
+                        <div><span className="text-muted-foreground">Banni le : </span>{formatDate(u.banned_at)}</div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 mt-3">
                     <Button size="sm" variant="outline" onClick={() => { setRejoinUser(u); setRejoinGuild(""); setRejoinRole("none"); }} disabled={!u.has_refresh && (!u.token_expires_at || new Date(u.token_expires_at) < new Date())}>
                       <UserCheck size={14} /> Réinjecter
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => openHistory(u)}>
                       <History size={14} /> Historique
                     </Button>
+                    {u.is_banned ? (
+                      <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10" disabled={unbanLoading === u.id} onClick={() => handleUnban(u)}>
+                        {unbanLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                        Débannir
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => { setBanningUser(u); setBanReason(""); setBanDuration("permanent"); }}>
+                        <Ban size={14} /> Bannir
+                      </Button>
+                    )}
                     <Button size="sm" variant="destructive" onClick={() => deleteUser(u)} className="ml-auto">
                       <Trash2 size={14} />
                     </Button>
@@ -885,6 +969,53 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Ban dialog */}
+      <Dialog open={!!banningUser} onOpenChange={(o) => !o && setBanningUser(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Ban size={16} /> Bannir {banningUser?.discord_global_name || banningUser?.discord_username || banningUser?.discord_id}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded p-2">
+              Cet utilisateur sera banni de <strong>tous les serveurs Discord</strong> où votre bot est présent et dispose de la permission « Bannir des membres ».
+              Si son compte Discord est lié à un compte du site, le compte du site et son éventuel profil Telegram seront aussi bannis (multi-ban).
+            </p>
+            <div>
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea
+                placeholder="Optionnel"
+                value={banReason}
+                onChange={(e) => setBanReason(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Durée</Label>
+              <Select value={banDuration} onValueChange={setBanDuration}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent className="z-[1400] bg-popover">
+                  <SelectItem value="1">1 heure</SelectItem>
+                  <SelectItem value="24">24 heures</SelectItem>
+                  <SelectItem value="168">7 jours</SelectItem>
+                  <SelectItem value="720">30 jours</SelectItem>
+                  <SelectItem value="permanent">Permanent</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setBanningUser(null)}>Annuler</Button>
+            <Button variant="destructive" onClick={handleBan} disabled={banLoading}>
+              {banLoading ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />}
+              Confirmer le ban
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       {/* Publish embed dialog */}
       <Dialog open={!!publishLink} onOpenChange={(o) => !o && setPublishLink(null)}>
