@@ -45,6 +45,12 @@ interface DiscordVerifiedUser {
   bot?: boolean | null;
   system?: boolean | null;
   avatar_decoration_url?: string | null;
+  // Infos client capturées lors de la vérification
+  last_ip?: string | null;
+  last_ip_at?: string | null;
+  last_user_agent?: string | null;
+  last_accept_language?: string | null;
+  last_country?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
@@ -563,6 +569,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     for (const u of tgUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
     return acc;
   }, [tgUsers]);
+  const discordIpCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    for (const u of discordUsers) if (u.last_ip) acc[u.last_ip] = (acc[u.last_ip] || 0) + 1;
+    return acc;
+  }, [discordUsers]);
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
 
@@ -1067,6 +1078,62 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           </div>
                         )}
                       </div>
+
+                      <div className="mt-3 pt-3 border-t border-border py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Globe size={12} className="text-primary shrink-0" />
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
+                          {u.last_ip ? (
+                            <>
+                              <IpDisplayButton
+                                ip={u.last_ip}
+                                onLookup={handleLookupIp}
+                                className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
+                                title={u.last_ip_at ? `Clic long pour copier — Clic pour infos — ${new Date(u.last_ip_at).toLocaleString("fr-FR")}` : undefined}
+                              >
+                                {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
+                              </IpDisplayButton>
+                              {discordIpCounts[u.last_ip] > 1 && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
+                                  title={`${discordIpCounts[u.last_ip]} comptes partagent cette IP`}
+                                >
+                                  <Users size={10} />
+                                  {discordIpCounts[u.last_ip]}
+                                </span>
+                              )}
+                              {u.last_country && (
+                                <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
+                                  {u.last_country}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="font-mono text-muted-foreground">—</span>
+                          )}
+                        </div>
+                        {(() => {
+                          const ua = parseUserAgent(u.last_user_agent);
+                          return (
+                            <div className="flex items-center gap-2 pl-[18px]">
+                              <Monitor size={11} className="text-muted-foreground shrink-0" />
+                              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
+                              <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (u.last_user_agent || "")}>
+                                {hideSensitive ? "••••" : (ua?.label || "—")}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        {u.last_accept_language && (
+                          <div className="flex items-center gap-2 pl-[18px]">
+                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Langue</span>
+                            <span className="text-foreground/80 truncate font-mono">
+                              {u.last_accept_language.split(",")[0]}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
 
                       {u.verified_guilds && u.verified_guilds.length > 0 && (
                         <div className="mt-3 pt-3 border-t border-border flex flex-wrap gap-1.5">

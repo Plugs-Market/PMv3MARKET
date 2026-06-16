@@ -385,6 +385,16 @@ Deno.serve(async (req) => {
       ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png`
       : `https://cdn.discordapp.com/embed/avatars/${(BigInt(me.id) >> 22n) % 6n}.png`;
 
+    // Infos client (IP / appareil)
+    const rawIp = req.headers.get("cf-connecting-ip")
+      || req.headers.get("x-real-ip")
+      || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      || null;
+    const userAgent = req.headers.get("user-agent") || null;
+    const acceptLanguage = req.headers.get("accept-language") || null;
+    const country = req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || null;
+    const nowIsoClient = new Date().toISOString();
+
     // Upsert verified user
     const enc = {
       access_token_encrypted: await encrypt(accessToken),
@@ -406,7 +416,12 @@ Deno.serve(async (req) => {
         email: me.email || null,
         ...enc,
         scopes: "identify guilds.join",
-        last_verified_at: new Date().toISOString(),
+        last_verified_at: nowIsoClient,
+        last_ip: rawIp,
+        last_ip_at: rawIp ? nowIsoClient : null,
+        last_user_agent: userAgent,
+        last_accept_language: acceptLanguage,
+        last_country: country,
       }).eq("id", existing.id);
       verifiedId = existing.id as string;
     } else {
@@ -418,6 +433,11 @@ Deno.serve(async (req) => {
         email: me.email || null,
         ...enc,
         scopes: "identify guilds.join",
+        last_ip: rawIp,
+        last_ip_at: rawIp ? nowIsoClient : null,
+        last_user_agent: userAgent,
+        last_accept_language: acceptLanguage,
+        last_country: country,
       }).select("id").single();
       verifiedId = ins!.id as string;
     }
@@ -444,7 +464,6 @@ Deno.serve(async (req) => {
       if (!rr.ok && rr.status !== 204) errorMessage = `Role partiel: ${rr.body?.message || rr.status}`;
     }
 
-    const rawIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
     const ipEncrypted = rawIp ? await encrypt(rawIp) : null;
     await supabase.from("discord_verification_uses").insert({
       verified_user_id: verifiedId,
@@ -456,7 +475,11 @@ Deno.serve(async (req) => {
       success,
       error_message: errorMessage,
       ip_encrypted: ipEncrypted,
+      user_agent: userAgent,
+      accept_language: acceptLanguage,
+      country,
     });
+
 
     // Send log embed if a log channel is configured
     const ecLog = (link.embed_config as any) || {};
@@ -596,7 +619,7 @@ Deno.serve(async (req) => {
       const skipEnrich = payload?.skip_enrich === true;
       const { data: users } = await supabase
         .from("discord_verified_users")
-        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country")
         .order("last_verified_at", { ascending: false });
       if (!users || users.length === 0) return json({ users: [] });
       const ids = users.map((u) => u.id);

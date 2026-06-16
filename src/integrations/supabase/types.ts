@@ -1828,6 +1828,8 @@ export type Database = {
       }
       discord_verification_uses: {
         Row: {
+          accept_language: string | null
+          country: string | null
           error_message: string | null
           guild_id: string
           guild_name: string | null
@@ -1838,9 +1840,12 @@ export type Database = {
           role_id: string | null
           role_name: string | null
           success: boolean
+          user_agent: string | null
           verified_user_id: string | null
         }
         Insert: {
+          accept_language?: string | null
+          country?: string | null
           error_message?: string | null
           guild_id: string
           guild_name?: string | null
@@ -1851,9 +1856,12 @@ export type Database = {
           role_id?: string | null
           role_name?: string | null
           success?: boolean
+          user_agent?: string | null
           verified_user_id?: string | null
         }
         Update: {
+          accept_language?: string | null
+          country?: string | null
           error_message?: string | null
           guild_id?: string
           guild_name?: string | null
@@ -1864,6 +1872,7 @@ export type Database = {
           role_id?: string | null
           role_name?: string | null
           success?: boolean
+          user_agent?: string | null
           verified_user_id?: string | null
         }
         Relationships: [
@@ -1894,6 +1903,11 @@ export type Database = {
           email: string | null
           first_verified_at: string
           id: string
+          last_accept_language: string | null
+          last_country: string | null
+          last_ip: string | null
+          last_ip_at: string | null
+          last_user_agent: string | null
           last_verified_at: string
           refresh_token_encrypted: string | null
           scopes: string | null
@@ -1909,6 +1923,11 @@ export type Database = {
           email?: string | null
           first_verified_at?: string
           id?: string
+          last_accept_language?: string | null
+          last_country?: string | null
+          last_ip?: string | null
+          last_ip_at?: string | null
+          last_user_agent?: string | null
           last_verified_at?: string
           refresh_token_encrypted?: string | null
           scopes?: string | null
@@ -1924,6 +1943,11 @@ export type Database = {
           email?: string | null
           first_verified_at?: string
           id?: string
+          last_accept_language?: string | null
+          last_country?: string | null
+          last_ip?: string | null
+          last_ip_at?: string | null
+          last_user_agent?: string | null
           last_verified_at?: string
           refresh_token_encrypted?: string | null
           scopes?: string | null
