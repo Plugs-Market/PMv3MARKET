@@ -349,6 +349,9 @@ Deno.serve(async (req) => {
       oauthUrl.searchParams.set("state", "LOGIN");
       oauthUrl.searchParams.set("prompt", "none");
       return Response.redirect(oauthUrl.toString(), 302);
+    }
+
+
 
     // callback
     const code = url.searchParams.get("code");
