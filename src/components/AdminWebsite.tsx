@@ -202,13 +202,25 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploading(false); }
   };
 
-  const handleVideoUpload = async (file: File) => {
+  const handleVideoUpload = async (rawFile: File) => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
-    const allowed = ["video/mp4", "video/webm"];
-    if (!allowed.includes(file.type)) { toast.error("Format non supporté (MP4, WebM)"); return; }
-    if (file.size > 10 * 1024 * 1024) { toast.error("Fichier trop volumineux (max 10 Mo)"); return; }
+    const allowed = ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska"];
+    const isOk = allowed.includes(rawFile.type) || /\.(mp4|webm|mov|mkv)$/i.test(rawFile.name);
+    if (!isOk) { toast.error("Format non supporté (MP4, WebM, MOV)"); return; }
+    if (rawFile.size > 200 * 1024 * 1024) { toast.error("Fichier source trop volumineux (max 200 Mo avant compression)"); return; }
 
     setUploadingVideo(true);
+    const t = toast.loading("Compression vidéo en cours…");
+    let file: File;
+    try {
+      file = await compressVideo(rawFile, { maxWidth: 1280, videoBitsPerSecond: 1_200_000 });
+      const ratio = file.size > 0 ? Math.round((1 - file.size / rawFile.size) * 100) : 0;
+      toast.success(`Vidéo prête (${(file.size / 1024 / 1024).toFixed(1)} Mo${ratio > 0 ? `, -${ratio}%` : ""})`, { id: t });
+    } catch {
+      file = rawFile;
+      toast.dismiss(t);
+    }
+
     try {
       const formData = new FormData();
       formData.append("action", "upload_banner_video");
