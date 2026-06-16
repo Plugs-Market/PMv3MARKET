@@ -174,23 +174,40 @@ Deno.serve(async (req) => {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      // Check if order has MEET-UP products
+      // Check if order has MEET-UP products — based on the type the user ACTUALLY chose
+      // at order time (selected_product_type), not on all the types a product may support.
+      // A multi-type product ordered as "ENVOIE POSTAL" must NOT trigger MEET-UP verification.
       let hasMeetup = false;
       const { data: orderItems } = await supabase
         .from("order_items")
-        .select("product_id")
+        .select("product_id, selected_product_type")
         .eq("order_id", order_id);
       if (orderItems && orderItems.length > 0) {
-        const productIds = [...new Set(orderItems.map((oi: any) => oi.product_id))];
-        const { data: products } = await supabase
-          .from("products")
-          .select("id, product_type")
-          .in("id", productIds);
-        hasMeetup = (products || []).some((p: any) => {
-          const pt = p.product_type || "";
-          return pt === "MEET-UP" || pt === "LIVRAISON"
-            || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
+        // First: any item whose recorded selection is MEET-UP / LIVRAISON triggers verification.
+        hasMeetup = orderItems.some((oi: any) => {
+          const t = (oi.selected_product_type || "").trim();
+          return t === "MEET-UP" || t === "LIVRAISON";
         });
+        // Legacy fallback: for items WITHOUT a recorded selection (older orders),
+        // fall back to inspecting the product_type catalog field.
+        if (!hasMeetup) {
+          const missingIds = [...new Set(
+            orderItems
+              .filter((oi: any) => !oi.selected_product_type)
+              .map((oi: any) => oi.product_id)
+          )];
+          if (missingIds.length > 0) {
+            const { data: products } = await supabase
+              .from("products")
+              .select("id, product_type")
+              .in("id", missingIds);
+            hasMeetup = (products || []).some((p: any) => {
+              const pt = p.product_type || "";
+              return pt === "MEET-UP" || pt === "LIVRAISON"
+                || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
+            });
+          }
+        }
       }
 
       // Get user's verified status
