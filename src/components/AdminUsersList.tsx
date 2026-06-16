@@ -869,6 +869,95 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           )}
         </TabsContent>
 
+        {/* ===== DISCORD VERIFIED USERS TAB ===== */}
+        <TabsContent value="discord">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Rechercher par nom, ID Discord ou email..."
+                value={searchDiscord}
+                onChange={(e) => setSearchDiscord(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <Button variant="ghost" size="icon" onClick={fetchDiscordVerified} disabled={loadingDiscord} className="shrink-0">
+              <RefreshCw size={18} className={loadingDiscord ? "animate-spin" : ""} />
+            </Button>
+          </div>
+
+          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
+            <p className="text-sm text-primary font-medium">
+              {filteredDiscord.length} utilisateur{filteredDiscord.length > 1 ? "s" : ""} Discord vérifié{filteredDiscord.length > 1 ? "s" : ""}
+              {searchDiscord && ` trouvé${filteredDiscord.length > 1 ? "s" : ""}`}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">Utilisateurs ayant validé un lien OAuth Discord créé dans le panel admin.</p>
+          </div>
+
+          {loadingDiscord ? (
+            <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          ) : filteredDiscord.length === 0 ? (
+            <p className="text-muted-foreground text-center py-12">Aucun utilisateur Discord vérifié</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredDiscord.map((u) => {
+                const displayName = u.discord_global_name || u.discord_username || u.discord_id;
+                const avatarUrl = u.avatar
+                  ? `https://cdn.discordapp.com/avatars/${u.discord_id}/${u.avatar}.png?size=64`
+                  : null;
+                return (
+                  <Card key={u.id} className="bg-card card-neon-border">
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3">
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt={displayName} className="w-10 h-10 rounded-full shrink-0 border border-border" loading="lazy" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full shrink-0 bg-secondary border border-border flex items-center justify-center">
+                            <DiscordIcon size={18} className="text-muted-foreground" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground truncate flex items-center gap-2">
+                            {displayName}
+                            <DiscordIcon size={12} className="text-[#5865F2] shrink-0" />
+                          </p>
+                          {u.discord_username && u.discord_global_name && (
+                            <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
+                          )}
+                          <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {hideSensitive ? "••••" : u.discord_id}</p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t border-border">
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Email</span><span className="truncate block">{hideSensitive ? "••••" : (u.email || "—")}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Serveurs</span><span>{u.verified_guilds?.length ?? 0}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Première vérif.</span><span>{formatDate(u.first_verified_at)}</span></div>
+                        <div><span className="block text-[10px] uppercase tracking-wider opacity-60">Dernière vérif.</span><span>{formatDate(u.last_verified_at)}</span></div>
+                      </div>
+
+                      {u.verified_guilds && u.verified_guilds.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-border flex flex-wrap gap-1.5">
+                          {u.verified_guilds.map((g) => (
+                            <span key={g.guild_id} className="px-2 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium">
+                              {g.guild_name || g.guild_id}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
         {/* ===== ANONYMOUS VISITORS TAB ===== */}
         <TabsContent value="visitors">
           <div className="flex items-center gap-2 mb-4">
