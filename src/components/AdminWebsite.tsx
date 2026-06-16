@@ -562,9 +562,12 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                       <span className="text-white/70 text-[10px] tracking-widest uppercase">{siteSlogan || "SLOGAN"}</span>
                     </div>
                   </div>
-                                      <div className="flex gap-2">
+                                      <div className="flex gap-2 flex-wrap">
                       <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                         {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Changer
+                      </Button>
+                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen("banner")} disabled={uploading}>
+                        <FolderOpen size={14} /> Bibliothèque
                       </Button>
                       <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleRemoveBanner} disabled={uploading}>
                         <X size={14} /> Supprimer
