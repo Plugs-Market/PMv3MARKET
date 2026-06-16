@@ -243,6 +243,36 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     finally { setUploadingVideo(false); }
   };
 
+  const handlePickFromLibrary = async (items: MediaLibraryItem[]) => {
+    if (!sessionToken || items.length === 0) return;
+    const target = pickerOpen;
+    if (target === "banner") {
+      const img = items.find((i) => i.type === "image");
+      if (!img) { toast.error("Aucune image sélectionnée"); return; }
+      const { data, error } = await supabase.functions.invoke("admin-website", {
+        body: { action: "set_banner_url", session_token: sessionToken, url: img.url },
+      });
+      if (!error && data?.success) {
+        setBannerUrl(img.url);
+        updateSiteSettingsCache({ banner_url: img.url, updated_at: data.updated_at });
+        toast.success("Bannière mise à jour depuis la bibliothèque");
+      } else toast.error(data?.error || "Erreur");
+    } else if (target === "banner_video") {
+      let last: string[] = bannerVideos;
+      for (const it of items.filter((i) => i.type === "video")) {
+        const { data, error } = await supabase.functions.invoke("admin-website", {
+          body: { action: "add_banner_video_url", session_token: sessionToken, url: it.url },
+        });
+        if (!error && data?.success) last = data.banner_videos || last;
+      }
+      setBannerVideos(last);
+      updateSiteSettingsCache({ banner_videos: last, updated_at: new Date().toISOString() });
+      toast.success("Vidéos ajoutées depuis la bibliothèque");
+    }
+  };
+
+
+
   const handleRemoveVideo = async (url: string) => {
     if (!sessionToken) return;
     setRemovingVideo(url);
