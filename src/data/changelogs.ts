@@ -31,6 +31,36 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.100.5",
+    date: "2026-06-16",
+    title: "Tickets auto post-achat, vérification MEET-UP ciblée & sécurisation",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🎫 TICKET AUTO POST-ACHAT ━━━━━━━━━━",
+      "Après un achat validé, un ticket est désormais créé automatiquement et l'utilisateur est redirigé directement dans celui-ci.",
+      "Le flux s'applique uniquement aux modes utilisant le système de ticket : SERVICES, ENVOIE POSTAL, MEET-UP et LIVRAISON (lorsque ces derniers passent par ticket).",
+      "Pour les paiements crypto, le bouton « Voir mes commandes » dans la popup de paiement crée le ticket avant la redirection.",
+      "━━━━━━━━━━ 📋 VÉRIFICATION MEET-UP CIBLÉE ━━━━━━━━━━",
+      "Correction du système de vérification CNI dans les tickets : un produit multi-types acheté en ENVOIE POSTAL ne déclenche plus la demande de vérification MEET-UP.",
+      "Seul le type réellement choisi par l'utilisateur (selected_product_type) est pris en compte — plus de confusion entre les types supportés par le produit et le type commandé.",
+      "Fallback conservé pour les anciennes commandes sans selected_product_type.",
+      "━━━━━━━━━━ 🚫 BLOCAGE TICKETS SUR COMMANDES NON PAYÉES ━━━━━━━━━━",
+      "Il n'est plus possible d'ouvrir un ticket pour une commande encore en attente de paiement (status = en_attente).",
+      "Vérification côté client : le bouton « Ouvrir un ticket » est masqué sur les commandes non payées.",
+      "Vérification côté serveur : le endpoint support-tickets rejette la création avec un message explicite si la commande n'est pas payée.",
+    ],
+    files: {
+      modified: [
+        "src/pages/CartPage.tsx",
+        "src/components/CartCryptoPaymentDialog.tsx",
+        "src/components/UserOrders.tsx",
+        "supabase/functions/support-tickets/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.100.4",
     date: "2026-06-16",
     title: "Paiements crypto — Fiabilisation atomique BTC / ETH / LTC",
