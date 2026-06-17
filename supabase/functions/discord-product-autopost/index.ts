@@ -84,6 +84,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const productId: string | undefined = body?.product_id;
+    const mode: string = body?.mode === "update" ? "update" : "create";
     if (!productId) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_product_id" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -102,21 +103,28 @@ Deno.serve(async (req) => {
 
     const { data: existing } = await supabase
       .from("discord_product_autopost_posts")
-      .select("product_id").eq("product_id", productId).maybeSingle();
-    if (existing) {
-      return new Response(JSON.stringify({ ok: true, skipped: "already_posted" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+      .select("product_id, message_id, channel_id").eq("product_id", productId).maybeSingle();
 
-    // Réservation immédiate pour éviter les doubles posts
-    const { error: reserveErr } = await supabase
-      .from("discord_product_autopost_posts")
-      .insert({ product_id: productId, channel_id: cfg.channel_id });
-    if (reserveErr) {
-      return new Response(JSON.stringify({ ok: true, skipped: "race" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (mode === "create") {
+      if (existing) {
+        return new Response(JSON.stringify({ ok: true, skipped: "already_posted" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { error: reserveErr } = await supabase
+        .from("discord_product_autopost_posts")
+        .insert({ product_id: productId, channel_id: cfg.channel_id });
+      if (reserveErr) {
+        return new Response(JSON.stringify({ ok: true, skipped: "race" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } else {
+      if (!existing?.message_id) {
+        return new Response(JSON.stringify({ ok: false, error: "no_existing_post" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // Récupère le produit + données liées
