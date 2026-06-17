@@ -108,6 +108,7 @@ Deno.serve(async (req) => {
 
     // 2) Nettoyage : orphelins (produit supprimé) + posts disparus de Discord
     let deleted = 0;
+    let updated = 0;
     const stillPosted = new Set<string>();
     for (const p of (posts || [])) {
       const productExists = productIds.has(p.product_id);
@@ -129,7 +130,15 @@ Deno.serve(async (req) => {
         // Post manquant côté Discord → on retire l'entrée pour permettre un re-post
         await supabase.from("discord_product_autopost_posts").delete().eq("product_id", p.product_id);
       } else {
+        // Post toujours présent → on met à jour son contenu (sans reposter)
+        try {
+          const r = await supabase.functions.invoke("discord-product-autopost", {
+            body: { product_id: p.product_id, mode: "update" },
+          });
+          if ((r as any)?.data?.ok) updated++;
+        } catch { /* ignore */ }
         stillPosted.add(p.product_id);
+        await new Promise((res) => setTimeout(res, 250));
       }
     }
 
@@ -156,6 +165,7 @@ Deno.serve(async (req) => {
       total_products: productIds.size,
       total_posts: (posts || []).length,
       reposted: posted,
+      updated,
       deleted,
       failed,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
