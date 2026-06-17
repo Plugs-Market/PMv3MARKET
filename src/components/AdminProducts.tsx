@@ -328,11 +328,23 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
               </p>
             )}
 
+            {enabled && guildId && channelId && (
+              <Button
+                variant="outline"
+                className="w-full border-primary/40 hover:border-primary/70 hover:bg-primary/10"
+                onClick={handleVerifyPosts}
+                disabled={verifying || cfgSaving}
+              >
+                {verifying ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2 text-primary" />}
+                Vérifier les posts
+              </Button>
+            )}
+
             <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => setShowConfig(false)} disabled={cfgSaving}>
+              <Button variant="outline" className="flex-1" onClick={() => setShowConfig(false)} disabled={cfgSaving || verifying}>
                 Annuler
               </Button>
-              <Button className="flex-1" onClick={handleSaveConfig} disabled={cfgSaving}>
+              <Button className="flex-1" onClick={handleSaveConfig} disabled={cfgSaving || verifying}>
                 {cfgSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
               </Button>
             </div>
