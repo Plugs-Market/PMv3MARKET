@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2 } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
@@ -42,6 +42,29 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const [ticketButtons, setTicketButtons] = useState<TicketButton[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [firstActivation, setFirstActivation] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+
+  const handleVerifyPosts = async () => {
+    setVerifying(true);
+    const t = toast.loading("Vérification des posts Discord…");
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("discord-product-autopost-verify", {
+        body: { session_token: sessionToken },
+      });
+      if (error) throw new Error(error.message);
+      if (!(data as any)?.ok) throw new Error((data as any)?.error || "Erreur");
+      const { reposted = 0, deleted = 0, failed = 0 } = data as any;
+      toast.success(
+        `Vérification terminée — ${reposted} reposté(s), ${deleted} supprimé(s)${failed ? `, ${failed} échec(s)` : ""}`,
+        { id: t },
+      );
+    } catch (e: any) {
+      toast.error(e.message || "Erreur lors de la vérification", { id: t });
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const invokeDiscord = async (action: string, payload: any = {}) => {
     const sessionToken = localStorage.getItem("plugs_market_token");
@@ -305,11 +328,23 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
               </p>
             )}
 
+            {enabled && guildId && channelId && (
+              <Button
+                variant="outline"
+                className="w-full border-primary/40 hover:border-primary/70 hover:bg-primary/10"
+                onClick={handleVerifyPosts}
+                disabled={verifying || cfgSaving}
+              >
+                {verifying ? <Loader2 className="animate-spin mr-2" size={16} /> : <RefreshCw size={16} className="mr-2 text-primary" />}
+                Vérifier les posts
+              </Button>
+            )}
+
             <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => setShowConfig(false)} disabled={cfgSaving}>
+              <Button variant="outline" className="flex-1" onClick={() => setShowConfig(false)} disabled={cfgSaving || verifying}>
                 Annuler
               </Button>
-              <Button className="flex-1" onClick={handleSaveConfig} disabled={cfgSaving}>
+              <Button className="flex-1" onClick={handleSaveConfig} disabled={cfgSaving || verifying}>
                 {cfgSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
               </Button>
             </div>
