@@ -28,21 +28,54 @@ async function decrypt(payload: string): Promise<string> {
 function buildEmbed(entry: { version: string; date: string; title: string; changes: string[] }) {
   const lines = (entry.changes || [])
     .map((c) => String(c || "").trim())
-    .filter((c) => c && !/^[━─=*\-_\s]{3,}$/.test(c))
-    .map((c) => c.replace(/[━─]{2,}/g, "").replace(/^[•\-\*]\s*/, "").trim())
-    .filter(Boolean);
-  const grouped: string[] = [];
-  let buf = "";
-  for (const l of lines) {
-    const bullet = `• ${l}\n`;
-    if ((buf + bullet).length > 3800) break;
-    buf += bullet;
+    .filter((c) => c && !/^[━─=*\-_\s]{3,}$/.test(c));
+
+  const isSectionHeader = (line: string): boolean => {
+    const t = line.trim();
+    return /^[━─]{3,}/.test(t) && !/^[━─\s]+$/.test(t);
+  };
+
+  const sections: { title: string; items: string[] }[] = [];
+  let current: { title: string; items: string[] } | null = null;
+
+  for (const raw of lines) {
+    if (isSectionHeader(raw)) {
+      const cleanTitle = raw.trim().replace(/[━─]/g, "").trim();
+      if (current) sections.push(current);
+      current = { title: cleanTitle, items: [] };
+      continue;
+    }
+
+    const cleanItem = raw.replace(/^[•\-\*]\s*/, "").trim();
+    if (!cleanItem) continue;
+
+    if (!current) current = { title: "", items: [] };
+    current.items.push(cleanItem);
   }
-  grouped.push(buf || "Mise à jour publiée.");
+  if (current) sections.push(current);
+
+  let description = "";
+  for (const section of sections) {
+    if (description.length > 3800) break;
+
+    if (section.title) {
+      description += `**${section.title}**\n`;
+    }
+    for (const item of section.items) {
+      const bullet = `• ${item}\n`;
+      if ((description + bullet).length > 3900) break;
+      description += bullet;
+    }
+    description += "\n";
+  }
+
+  if (!description.trim()) {
+    description = "Mise à jour publiée.";
+  }
 
   return {
     title: `🆕 ${entry.title}`.slice(0, 256),
-    description: grouped[0],
+    description: description.trim(),
     color: EMBED_COLOR,
     footer: { text: `Version ${entry.version} • ${entry.date}` },
     timestamp: new Date().toISOString(),
