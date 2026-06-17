@@ -652,9 +652,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchUsers} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">{filteredSite.length} utilisateur{filteredSite.length > 1 ? "s" : ""}{searchSite && ` trouvé${filteredSite.length > 1 ? "s" : ""}`}</p>
-          </div>
 
 
 
