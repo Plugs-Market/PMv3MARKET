@@ -652,9 +652,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchUsers} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">{filteredSite.length} utilisateur{filteredSite.length > 1 ? "s" : ""}{searchSite && ` trouvé${filteredSite.length > 1 ? "s" : ""}`}</p>
-          </div>
 
 
 
@@ -874,14 +871,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchTgUsers} disabled={loadingTg || refreshingReach} className="shrink-0"><RefreshCw size={18} className={loadingTg ? "animate-spin" : ""} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredTg.length} utilisateur{filteredTg.length > 1 ? "s" : ""} Telegram
-              {searchTg && ` trouvé${filteredTg.length > 1 ? "s" : ""}`}
-              {" • "}
-              <span className="text-destructive">{filteredTg.filter((u) => u.is_banned).length} banni{filteredTg.filter((u) => u.is_banned).length > 1 ? "s" : ""}</span>
-            </p>
-          </div>
 
           {loadingTg ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -1027,13 +1016,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredDiscord.length} utilisateur{filteredDiscord.length > 1 ? "s" : ""} Discord vérifié{filteredDiscord.length > 1 ? "s" : ""}
-              {searchDiscord && ` trouvé${filteredDiscord.length > 1 ? "s" : ""}`}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Utilisateurs ayant validé un lien OAuth Discord créé dans le panel admin.</p>
-          </div>
 
           {loadingDiscord ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -1208,13 +1190,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchVisitors} disabled={loadingVisitors} className="shrink-0"><RefreshCw size={18} className={loadingVisitors ? "animate-spin" : ""} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""}
-              {searchVisitors && ` trouvé${filteredVisitors.length > 1 ? "s" : ""}`}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Toutes les sessions IP : visiteurs anonymes, membres inscrits et utilisateurs Telegram.</p>
-          </div>
 
           {loadingVisitors ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
