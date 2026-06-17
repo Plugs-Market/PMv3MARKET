@@ -188,7 +188,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   ];
 
   const renderAutopostButton = () => {
-    if (!botConnected || activeSection !== "products" || productFormActive) return null;
+    if (activeSection !== "products" || productFormActive) return null;
     return (
       <Button
         variant="outline"
