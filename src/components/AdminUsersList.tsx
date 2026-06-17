@@ -690,9 +690,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   <div className="flex flex-wrap items-center gap-1.5 mb-2">
                     {dLink ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#5865F2]/15 border border-[#5865F2]/40 text-[11px] text-foreground max-w-full">
-                        {dLink.avatar
-                          ? <img src={dLink.avatar} alt="" className="w-4 h-4 rounded-full" />
-                          : <span className="w-4 h-4 rounded-full bg-[#5865F2]/40" />}
+                        <DiscordIcon size={12} className="text-[#a5b3ff]" />
+
                         <span className="font-semibold text-[#a5b3ff]">Discord</span>
                         <span className="truncate max-w-[140px]">{dLink.discord_global_name || dLink.discord_username || dLink.discord_id}</span>
                       </span>
