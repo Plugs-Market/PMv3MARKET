@@ -47,7 +47,11 @@ const IpTracker = () => {
       const tgUser = tg?.initDataUnsafe?.user;
       const tgChatId: number | undefined = tgUser?.id;
       const initData: string | undefined = tg?.initData || undefined;
-      const visitorId = getOrCreateVisitorId();
+
+      // Track only registered/Telegram users — skip anonymous visitors
+      if (!token && !tgChatId && !initData) {
+        return;
+      }
 
       inFlightRef.current = true;
       lastSentAtRef.current = now;
@@ -58,7 +62,6 @@ const IpTracker = () => {
             telegram_chat_id: tgChatId || undefined,
             telegram_init_data: initData || undefined,
             telegram_user: tgUser || undefined,
-            visitor_id: visitorId,
             path: `${location.pathname}${location.search}`,
           },
         })
