@@ -31,7 +31,60 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.0",
+    date: "2026-06-17",
+    title: "Sync Remix fiabilisée — plus rien ne casse après mise à jour d'un remix",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛡️ FIABILISATION SYNC REMIX (GITHUB WORKFLOW) ━━━━━━━━━━",
+      "Détection automatique des edge functions supprimées côté source : elles sont maintenant retirées du remix au lieu de rester en place avec du code obsolète.",
+      "Mise à jour intelligente de config.toml : les sections [functions.xxx] existantes sont désormais ÉCRASÉES avec la version source (avant, un changement de verify_jwt ou d'import_map n'était jamais appliqué).",
+      "Suppression automatique des sections [functions.xxx] orphelines dans config.toml quand la fonction associée a été retirée.",
+      "La liste des secrets requis est désormais EXHAUSTIVE : scan de toutes les edge functions de la source, pas seulement celles modifiées par la PR. Plus aucun secret oublié sur un gros saut de versions.",
+      "Détection des changements dans supabase/functions/_shared/ : signalés séparément comme impact transversal (plusieurs fonctions redéployées).",
+      "Détection des buckets storage référencés dans le code TS des edge functions (storage.from('xxx')), en plus des migrations SQL.",
+      "Détection automatique des nouvelles tables publiques créées par les migrations, avec ALERTE explicite si une table est créée SANS GRANT (cause classique d'erreurs de permission au runtime).",
+      "Migrations SQL triées chronologiquement dans la PR avec instruction « à appliquer DANS CET ORDRE ».",
+      "Le rapport PR liste maintenant : migrations, nouvelles tables, alertes GRANT, fonctions modifiées, fonctions supprimées, code partagé modifié, secrets, buckets — sections séparées pour ne rien oublier.",
+      "━━━━━━━━━━ 📝 DOCUMENTATION ━━━━━━━━━━",
+      "Fichier workflow GitHub (sync-from-upstream.yml) refondu avec commentaires détaillés sur chaque étape.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.103.2",
+    date: "2026-06-17",
+    title: "Corrections Discord : erreurs d'accès et mise en page de l'auto-post produits",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 CORRECTIONS ━━━━━━━━━━",
+      "Correction du message « Non autorisé » qui pouvait s'afficher en plein écran lors de l'ouverture de la page de vérification Discord : la page reste maintenant accessible et invite simplement à se connecter si besoin.",
+      "Correction du même message d'erreur sur les outils Discord du panel admin lorsque la session venait d'expirer.",
+      "━━━━━━━━━━ 🎨 AMÉLIORATIONS ━━━━━━━━━━",
+      "Ajout d'une vraie ligne vide entre la section « Type de produit » et les groupes de déclinaisons de prix dans l'embed Discord de l'auto-post produits, pour une meilleure lisibilité.",
+      "Bouton « Auto-post » remis en place à côté du titre de la page Produits dans le panel admin.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "supabase/functions/discord-verify/index.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "supabase/functions/discord-product-autopost/index.ts",
+        "src/components/AdminProducts.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
     date: "2026-06-17",
     title: "Corrections Discord : erreurs d'accès et mise en page de l'auto-post produits",
     scope: "safe-remix",
