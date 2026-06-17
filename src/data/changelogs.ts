@@ -85,28 +85,6 @@ export const changelogs: ChangelogEntry[] = [
   },
 
 
-    date: "2026-06-17",
-    title: "Corrections Discord : erreurs d'accès et mise en page de l'auto-post produits",
-    scope: "safe-remix",
-    changes: [
-      "━━━━━━━━━━ 🐛 CORRECTIONS ━━━━━━━━━━",
-      "Correction du message « Non autorisé » qui pouvait s'afficher en plein écran lors de l'ouverture de la page de vérification Discord : la page reste maintenant accessible et invite simplement à se connecter si besoin.",
-      "Correction du même message d'erreur sur les outils Discord du panel admin lorsque la session venait d'expirer.",
-      "━━━━━━━━━━ 🎨 AMÉLIORATIONS ━━━━━━━━━━",
-      "Ajout d'une vraie ligne vide entre la section « Type de produit » et les groupes de déclinaisons de prix dans l'embed Discord de l'auto-post produits, pour une meilleure lisibilité.",
-      "Bouton « Auto-post » remis en place à côté du titre de la page Produits dans le panel admin.",
-    ],
-    files: {
-      created: [],
-      modified: [
-        "supabase/functions/discord-verify/index.ts",
-        "supabase/functions/admin-discord/index.ts",
-        "supabase/functions/discord-product-autopost/index.ts",
-        "src/components/AdminProducts.tsx",
-        "src/data/changelogs.ts",
-      ],
-    },
-  },
 
 
 
