@@ -1142,6 +1142,54 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_changelog_config: {
+        Row: {
+          channel_id: string | null
+          channel_type: number | null
+          enabled: boolean
+          guild_id: string | null
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          channel_id?: string | null
+          channel_type?: number | null
+          enabled?: boolean
+          guild_id?: string | null
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string | null
+          channel_type?: number | null
+          enabled?: boolean
+          guild_id?: string | null
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_changelog_posts: {
+        Row: {
+          channel_id: string | null
+          message_id: string | null
+          posted_at: string
+          version: string
+        }
+        Insert: {
+          channel_id?: string | null
+          message_id?: string | null
+          posted_at?: string
+          version: string
+        }
+        Update: {
+          channel_id?: string | null
+          message_id?: string | null
+          posted_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
       discord_config: {
         Row: {
           application_id: string | null
