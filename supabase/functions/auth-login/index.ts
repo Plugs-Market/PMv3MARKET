@@ -385,6 +385,7 @@ Deno.serve(async (req) => {
             grade: tgUser.grade,
             balance_eur: tgUser.balance_eur,
             avatar_url: (tgUser as any).avatar_url ?? null,
+            telegram_id: storedTgId,
           },
           session_token: sessionToken,
         }),
