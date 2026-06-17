@@ -31,6 +31,34 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.1",
+    date: "2026-06-17",
+    title: "Fiabilisation Discord et Telegram sur les remix — tables et redirections",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔧 FIABILISATION REMIX ━━━━━━━━━━",
+      "Les remix anciens récupèrent désormais automatiquement les tables Discord manquantes lors de la prochaine synchronisation.",
+      "Création d'une migration de sécurité qui garantit la présence des tables de configuration Discord, des liens de vérification, des traces de connexion et des états OAuth.",
+      "Les liens d'invitation Discord fonctionnent désormais correctement sur tous les remix, même ceux créés avant l'ajout de l'intégration Discord.",
+      "━━━━━━━━━━ 🔧 CORRECTION TELEGRAM ━━━━━━━━━━",
+      "Le bouton « Continuer avec Telegram » redirige désormais correctement sur les remix après synchronisation.",
+      "La configuration du service de redirection Telegram est maintenant correctement déployée lors des mises à jour de remix.",
+      "━━━━━━━━━━ 🔧 CORRECTION WORKFLOW SYNC ━━━━━━━━━━",
+      "Mise à jour du lien du dépôt source dans le workflow de synchronisation des remix pour pointer vers la bonne adresse.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260617184814_e6836466-bcbe-4b94-b3d6-2edf9f230d9a.sql",
+      ],
+      modified: [
+        "supabase/config.toml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.104.0",
     date: "2026-06-17",
     title: "Sync Remix fiabilisée — plus rien ne casse après mise à jour d'un remix",
