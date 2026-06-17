@@ -1,1 +1,4 @@
 project_id = "fjnlealojdadgtldlzyy"
+
+[functions.telegram-start-redirect]
+verify_jwt = false
