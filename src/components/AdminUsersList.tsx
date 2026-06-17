@@ -871,14 +871,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchTgUsers} disabled={loadingTg || refreshingReach} className="shrink-0"><RefreshCw size={18} className={loadingTg ? "animate-spin" : ""} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredTg.length} utilisateur{filteredTg.length > 1 ? "s" : ""} Telegram
-              {searchTg && ` trouvé${filteredTg.length > 1 ? "s" : ""}`}
-              {" • "}
-              <span className="text-destructive">{filteredTg.filter((u) => u.is_banned).length} banni{filteredTg.filter((u) => u.is_banned).length > 1 ? "s" : ""}</span>
-            </p>
-          </div>
 
           {loadingTg ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
