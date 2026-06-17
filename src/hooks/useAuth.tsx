@@ -197,8 +197,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("plugs_market_token");
   };
 
+  const loginTelegram = async () => {
+    try {
+      const initData = (window as any)?.Telegram?.WebApp?.initData || "";
+      if (!initData) {
+        return { success: false, error: "Ouvrez l'application depuis Telegram pour utiliser cette option." };
+      }
+      const { data, error } = await supabase.functions.invoke("auth-login", {
+        body: { action: "login_telegram", tg_init_data: initData },
+      });
+      if (error || !data?.success) {
+        return { success: false, error: data?.error || "Connexion Telegram impossible" };
+      }
+      const appUser = data.user as AppUser;
+      setUser(appUser);
+      localStorage.setItem("plugs_market_user", JSON.stringify(appUser));
+      localStorage.setItem("plugs_market_token", data.session_token);
+      return { success: true };
+    } catch {
+      return { success: false, error: "Connexion Telegram impossible" };
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu }}>
+    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram }}>
       {children}
     </AuthContext.Provider>
   );
