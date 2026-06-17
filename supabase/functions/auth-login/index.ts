@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
-import { verifyInitDataWithSupabase } from "../_shared/telegram-verify.ts";
+import { verifyInitDataWithSupabase, verifyTelegramInitData, getBotTokens } from "../_shared/telegram-verify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -286,7 +286,14 @@ Deno.serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      const verified = await verifyInitDataWithSupabase(supabase, initData);
+      // SECURITY: tighter replay window (5 min) for passwordless login than the
+      // default 24h used for non-credential actions. The verified user comes
+      // EXCLUSIVELY from the HMAC-signed Telegram payload — never from any
+      // client field.
+      const tokens = await getBotTokens(supabase);
+      const verified = tokens.length > 0
+        ? await verifyTelegramInitData(initData, tokens, 300)
+        : null;
       if (!verified) {
         return new Response(
           JSON.stringify({ success: false, error: "Signature Telegram invalide ou expirée" }),
@@ -294,7 +301,7 @@ Deno.serve(async (req) => {
         );
       }
       const tgId = Number(verified.id);
-      if (!Number.isFinite(tgId) || tgId <= 0) {
+      if (!Number.isFinite(tgId) || tgId <= 0 || !Number.isInteger(tgId)) {
         return new Response(
           JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -312,7 +319,7 @@ Deno.serve(async (req) => {
 
       const { data: tgUser } = await supabase
         .from("app_users")
-        .select("id, username, grade, balance_eur, avatar_url, is_banned, ban_reason, ban_until")
+        .select("id, username, grade, balance_eur, avatar_url, telegram_id, is_banned, ban_reason, ban_until")
         .eq("telegram_id", tgId)
         .maybeSingle();
 
@@ -320,6 +327,17 @@ Deno.serve(async (req) => {
         return new Response(
           JSON.stringify({ success: false, error: "Aucun compte n'est lié à ce profil Telegram" }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // SECURITY: strict equality assertion (defense-in-depth against any
+      // ORM/coercion bug). The stored telegram_id MUST exactly match the id
+      // signed by Telegram. Refuse otherwise.
+      const storedTgId = Number((tgUser as any).telegram_id);
+      if (!Number.isFinite(storedTgId) || storedTgId !== tgId) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Profil Telegram non associé à ce compte" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
