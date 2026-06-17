@@ -648,9 +648,28 @@ Deno.serve(async (req) => {
       if (!gid) return new Response(JSON.stringify({ error: "guild_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const r = await discordFetch(`/guilds/${gid}/channels`, token);
       if (!r.ok) return new Response(JSON.stringify({ error: "Erreur Discord", details: r.body }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      // type 0 = text, 5 = announcement, 15 = forum
-      const channels = (r.body || []).filter((c: any) => [0, 5, 15].includes(c.type))
-        .map((c: any) => ({ id: c.id, name: c.name, type: c.type, parent_id: c.parent_id, position: c.position }));
+      const all = Array.isArray(r.body) ? r.body : [];
+      // type 4 = category, 0 = text, 5 = announcement, 15 = forum
+      const categories = new Map<string, { position: number; name: string }>();
+      for (const c of all) {
+        if (c.type === 4) categories.set(c.id, { position: c.position ?? 0, name: c.name });
+      }
+      const postable = all.filter((c: any) => [0, 5, 15].includes(c.type));
+      // Discord ordering: uncategorized first (by position), then each category (by category position) with its children (by position)
+      postable.sort((a: any, b: any) => {
+        const ap = a.parent_id ? (categories.get(a.parent_id)?.position ?? 1e9) : -1;
+        const bp = b.parent_id ? (categories.get(b.parent_id)?.position ?? 1e9) : -1;
+        if (ap !== bp) return ap - bp;
+        return (a.position ?? 0) - (b.position ?? 0);
+      });
+      const channels = postable.map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        parent_id: c.parent_id,
+        position: c.position,
+        category_name: c.parent_id ? (categories.get(c.parent_id)?.name ?? null) : null,
+      }));
       return new Response(JSON.stringify({ channels }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

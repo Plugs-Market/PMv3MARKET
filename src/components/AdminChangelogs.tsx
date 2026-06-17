@@ -32,7 +32,7 @@ const cleanLine = (line: string) =>
     .trim();
 
 type Guild = { id: string; name: string; icon?: string | null };
-type Channel = { id: string; name: string; type: number; parent_id?: string | null };
+type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
 
 const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
   const [showTech, setShowTech] = useState<Record<number, boolean>>({});
@@ -220,12 +220,31 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
                     <SelectValue placeholder={channelsLoading ? "Chargement..." : "Choisir un salon"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {channels.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.type === 15 ? "🗂 " : c.type === 5 ? "📣 " : "# "}{c.name}
-                        {c.type === 15 ? " (forum)" : ""}
-                      </SelectItem>
-                    ))}
+                    {(() => {
+                      const nodes: JSX.Element[] = [];
+                      let lastCat: string | null | undefined = undefined;
+                      channels.forEach((c) => {
+                        const cat = c.category_name ?? null;
+                        if (cat !== lastCat) {
+                          nodes.push(
+                            <div
+                              key={`cat-${c.parent_id ?? "none"}-${nodes.length}`}
+                              className="px-2 pt-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold"
+                            >
+                              {cat ?? "Sans catégorie"}
+                            </div>
+                          );
+                          lastCat = cat;
+                        }
+                        nodes.push(
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.type === 15 ? "🗂 " : c.type === 5 ? "📣 " : "# "}{c.name}
+                            {c.type === 15 ? " (forum)" : ""}
+                          </SelectItem>
+                        );
+                      });
+                      return nodes;
+                    })()}
                   </SelectContent>
                 </Select>
                 {channelType === 15 && (
