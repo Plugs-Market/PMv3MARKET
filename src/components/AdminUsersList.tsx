@@ -621,20 +621,20 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       </div>
 
       <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
-        <TabsList className="w-full mb-4 overflow-hidden p-0 h-auto rounded-md">
-          <TabsTrigger value="site" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
+        <TabsList className="w-full mb-4 p-0 h-auto rounded-none flex border border-border divide-x divide-border">
+          <TabsTrigger value="site" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
             <Users size={16} />
             <span className="text-[10px] font-bold leading-none">{totalSiteUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
+          <TabsTrigger value="telegram" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Telegram (${totalTgUsers})`} aria-label={`Telegram (${totalTgUsers})`}>
             <TelegramIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{totalTgUsers}</span>
           </TabsTrigger>
-          <TabsTrigger value="discord" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
+          <TabsTrigger value="discord" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
             <DiscordIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
+          <TabsTrigger value="visitors" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
             <Eye size={16} />
             <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
