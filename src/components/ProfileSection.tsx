@@ -10,6 +10,8 @@ import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import TelegramLinkWidget from "@/components/TelegramLinkWidget";
+import { useTelegram } from "@/hooks/useTelegram";
+import { toast } from "sonner";
 
 import { scrollToPageTop } from "@/lib/scroll";
 
@@ -24,13 +26,16 @@ interface ProfileSectionProps {
 }
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
-  const { user: appUser, loading: authLoading, logout } = useAuth();
+  const { user: appUser, loading: authLoading, logout, loginTelegram } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
+  const [tgBusy, setTgBusy] = useState(false);
+  const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  
   
 
   useEffect(() => {
@@ -104,6 +109,30 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
               </svg>
               Continuer avec Discord
             </button>
+            {inTelegramWebApp && (
+              <button
+                disabled={tgBusy || !tgWebAppUser}
+                onClick={async () => {
+                  setTgBusy(true);
+                  try {
+                    const res = await loginTelegram();
+                    if (!res.success) {
+                      toast.error(res.error || "Connexion Telegram impossible");
+                    } else {
+                      toast.success("Connecté via Telegram");
+                    }
+                  } finally {
+                    setTgBusy(false);
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 h-10 rounded-md font-medium text-white bg-[#229ED9] hover:bg-[#1c8bbf] transition-colors disabled:opacity-60"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+                </svg>
+                Continuer avec Telegram
+              </button>
+            )}
           </div>
         </div>
         <AuthModal open={authOpen} onOpenChange={setAuthOpen} defaultView={authView} />

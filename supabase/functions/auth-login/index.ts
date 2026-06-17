@@ -277,6 +277,103 @@ Deno.serve(async (req) => {
       );
     }
 
+    // --- login_telegram: passwordless login via signed Telegram WebApp initData ---
+    if (action === "login_telegram") {
+      const initData = typeof payload?.tg_init_data === "string" ? payload.tg_init_data : "";
+      if (!initData) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const verified = await verifyInitDataWithSupabase(supabase, initData);
+      if (!verified) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Signature Telegram invalide ou expirée" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tgId = Number(verified.id);
+      if (!Number.isFinite(tgId) || tgId <= 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Rate limit per Telegram id to prevent brute attempts
+      const rlKey = `tglogin:${tgId}`;
+      if (await checkRateLimit(supabase, rlKey)) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Trop de tentatives. Réessayez dans 15 minutes." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: tgUser } = await supabase
+        .from("app_users")
+        .select("id, username, grade, balance_eur, avatar_url, is_banned, ban_reason, ban_until")
+        .eq("telegram_id", tgId)
+        .maybeSingle();
+
+      if (!tgUser) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Aucun compte n'est lié à ce profil Telegram" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if ((tgUser as any).is_banned) {
+        const banUntil = (tgUser as any).ban_until as string | null;
+        if (banUntil && new Date(banUntil).getTime() <= Date.now()) {
+          await supabase
+            .from("app_users")
+            .update({ is_banned: false, ban_reason: null, ban_until: null, banned_at: null })
+            .eq("id", tgUser.id);
+        } else {
+          const reason = (tgUser as any).ban_reason as string | null;
+          const msg = banUntil
+            ? `Compte banni jusqu'au ${new Date(banUntil).toLocaleString("fr-FR")}${reason ? ` — ${reason}` : ""}`
+            : `Compte banni définitivement${reason ? ` — ${reason}` : ""}`;
+          return new Response(
+            JSON.stringify({ success: false, error: msg, banned: true }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
+
+      await resetRateLimit(supabase, rlKey);
+
+      await supabase
+        .from("session_tokens")
+        .delete()
+        .eq("user_id", tgUser.id)
+        .lt("expires_at", new Date().toISOString());
+
+      const sessionToken = generateSessionToken();
+      const tokenHash = await hashTokenSHA256(sessionToken);
+      await supabase.from("session_tokens").insert({
+        user_id: tgUser.id,
+        token_hash: tokenHash,
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          user: {
+            id: tgUser.id,
+            username: tgUser.username,
+            grade: tgUser.grade,
+            balance_eur: tgUser.balance_eur,
+            avatar_url: (tgUser as any).avatar_url ?? null,
+          },
+          session_token: sessionToken,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // --- link_telegram: associate a Telegram user id with current account ---
     if (action === "link_telegram" || action === "unlink_telegram") {
       const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
