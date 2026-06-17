@@ -107,9 +107,11 @@ Deno.serve(async (req) => {
 
     const user = await validateUser(supabase, token);
     if (!user) {
-      return new Response(JSON.stringify({ success: false, error: "Non authentifié" }), {
+      // 200 volontaire : pas de session valide (invité, token expiré, logout)
+      // évite de remonter des "runtime error" 401 dans l'overlay côté client.
+      return new Response(JSON.stringify({ success: false, error: "Non authentifié", requires_auth: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 401,
+        status: 200,
       });
     }
 
