@@ -1950,9 +1950,56 @@ ${rows}
       return new Response(JSON.stringify({ updated, errors }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ============ CHANGELOG AUTO-POST ============
+    if (action === "changelog_config_get") {
+      const { data: cfg } = await supabase
+        .from("discord_changelog_config")
+        .select("enabled, guild_id, channel_id, channel_type, updated_at")
+        .eq("id", 1).maybeSingle();
+      const { count } = await supabase
+        .from("discord_changelog_posts")
+        .select("version", { count: "exact", head: true });
+      return new Response(JSON.stringify({ config: cfg || { enabled: false }, posted_count: count || 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "changelog_config_save") {
+      const patch: any = {
+        enabled: !!body.enabled,
+        guild_id: body.guild_id || null,
+        channel_id: body.channel_id || null,
+        channel_type: typeof body.channel_type === "number" ? body.channel_type : null,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase
+        .from("discord_changelog_config")
+        .upsert({ id: 1, ...patch });
+      if (error) {
+        return new Response(JSON.stringify({ error: error.message }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Si activation + activation : seed les versions existantes pour ne pas spammer l'historique
+      if (patch.enabled && Array.isArray(body.seed_versions) && body.seed_versions.length) {
+        const rows = body.seed_versions
+          .map((v: any) => String(v || "").trim())
+          .filter((v: string) => v.length > 0)
+          .slice(1) // garde la dernière (index 0) pour qu'elle soit publiée si pas encore présente
+          .map((v: string) => ({ version: v }));
+        if (rows.length) {
+          await supabase.from("discord_changelog_posts").upsert(rows, { onConflict: "version" });
+        }
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
   } catch (e) {
     return new Response(JSON.stringify({ error: (e as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
