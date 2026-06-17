@@ -170,6 +170,7 @@ Deno.serve(async (req) => {
     const fields: { name: string; value: string; inline?: boolean }[] = [
       { name: "📂 Menu / Sous-catégories", value: menuLine.slice(0, 1024), inline: false },
       { name: "🏷️ Type de produit", value: typeLine.slice(0, 1024), inline: false },
+      { name: "\u200b", value: "\u200b", inline: false },
     ];
 
     // Groupes de variantes
