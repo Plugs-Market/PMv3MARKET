@@ -251,22 +251,32 @@ Deno.serve(async (req) => {
       .from("discord_config")
       .select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!dcfg?.bot_token_encrypted) {
-      await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      if (mode === "create") await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
       return new Response(JSON.stringify({ ok: false, error: "no_bot" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
     let token: string;
     try { token = await decryptBotToken(dcfg.bot_token_encrypted); } catch {
-      await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      if (mode === "create") await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
       return new Response(JSON.stringify({ ok: false, error: "decrypt_failed" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     let res: Response;
-    if (cfg.channel_type === 15) {
-      // Forum : on crée un thread avec un message contenant l'embed + composants
+    if (mode === "update") {
+      // PATCH du message existant (mise à jour suite à modif produit)
+      const msgId = existing!.message_id;
+      const url = cfg.channel_type === 15
+        ? `${DISCORD_API}/channels/${msgId}/messages/${msgId}` // starter message du thread
+        : `${DISCORD_API}/channels/${existing!.channel_id || cfg.channel_id}/messages/${msgId}`;
+      res = await fetch(url, {
+        method: "PATCH",
+        headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ embeds: [embed], components }),
+      });
+    } else if (cfg.channel_type === 15) {
       res = await fetch(`${DISCORD_API}/channels/${cfg.channel_id}/threads`, {
         method: "POST",
         headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
@@ -288,8 +298,16 @@ Deno.serve(async (req) => {
     let parsed: any = null; try { parsed = text ? JSON.parse(text) : null; } catch { parsed = text; }
 
     if (!res.ok) {
-      await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      if (mode === "create") {
+        await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      }
       return new Response(JSON.stringify({ ok: false, status: res.status, error: parsed }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "update") {
+      return new Response(JSON.stringify({ ok: true, updated: productId, message_id: existing!.message_id }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
