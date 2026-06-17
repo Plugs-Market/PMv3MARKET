@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
-import { verifyInitDataWithSupabase } from "../_shared/telegram-verify.ts";
+import { verifyInitDataWithSupabase, verifyTelegramInitData, getBotTokens } from "../_shared/telegram-verify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
