@@ -1121,6 +1121,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                             {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                           </span>
+                          {u.is_banned && (
+                            <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                              Banni
+                            </span>
+                          )}
                         </div>
                       </div>
 
