@@ -10,6 +10,8 @@ import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import TelegramLinkWidget from "@/components/TelegramLinkWidget";
+import { useTelegram } from "@/hooks/useTelegram";
+import { toast } from "sonner";
 
 import { scrollToPageTop } from "@/lib/scroll";
 
