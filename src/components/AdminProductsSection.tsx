@@ -485,8 +485,15 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       pendingScrollIdRef.current = editProduct.id;
       toast.success("Produit modifié");
     } else {
-      await callAdmin("add_product", payload);
+      const res = await callAdmin("add_product", payload);
       toast.success("Produit ajouté");
+      // Auto-post Discord (silencieux si désactivé)
+      const newId = (res as any)?.id;
+      if (newId) {
+        supabase.functions.invoke("discord-product-autopost", {
+          body: { product_id: newId },
+        }).catch(() => { /* silent */ });
+      }
     }
     exitForm();
     onRefetch();
