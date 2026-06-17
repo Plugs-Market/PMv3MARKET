@@ -133,7 +133,9 @@ Deno.serve(async (req) => {
       .select("id, name, description, price, image_url, image_urls, product_type")
       .eq("id", productId).maybeSingle();
     if (!product) {
-      await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      if (mode === "create") {
+        await supabase.from("discord_product_autopost_posts").delete().eq("product_id", productId);
+      }
       return new Response(JSON.stringify({ ok: false, error: "product_not_found" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
