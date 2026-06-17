@@ -1190,13 +1190,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <Button variant="ghost" size="icon" onClick={fetchVisitors} disabled={loadingVisitors} className="shrink-0"><RefreshCw size={18} className={loadingVisitors ? "animate-spin" : ""} /></Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredVisitors.length} visiteur{filteredVisitors.length > 1 ? "s" : ""}
-              {searchVisitors && ` trouvé${filteredVisitors.length > 1 ? "s" : ""}`}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Toutes les sessions IP : visiteurs anonymes, membres inscrits et utilisateurs Telegram.</p>
-          </div>
 
           {loadingVisitors ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
