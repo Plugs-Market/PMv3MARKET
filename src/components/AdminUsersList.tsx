@@ -510,6 +510,46 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); } finally { setActionLoading(null); }
   };
 
+  const handleBanDiscord = async () => {
+    if (!banningDiscordUser) return;
+    setDiscordActionLoading(banningDiscordUser.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "ban_discord_user",
+          session_token: token,
+          id: banningDiscordUser.id,
+          reason: banReason || null,
+          duration_hours: banDuration === "permanent" ? null : parseInt(banDuration),
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const guildsOk = (data?.guilds || []).filter((g: any) => g.ok).length;
+      const guildsTotal = (data?.guilds || []).length;
+      const extra: string[] = [];
+      if (data?.propagation?.app_user) extra.push("compte site");
+      if (data?.propagation?.telegram) extra.push("Telegram");
+      toast.success(
+        `Banni de ${guildsOk}/${guildsTotal} serveur${guildsTotal > 1 ? "s" : ""}` +
+        (extra.length ? ` + ${extra.join(" + ")}` : "")
+      );
+      setBanningDiscordUser(null); setBanReason(""); setBanDuration("24");
+      fetchDiscordVerified();
+    } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
+  };
+
+  const handleUnbanDiscord = async (u: DiscordVerifiedUser) => {
+    setDiscordActionLoading(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "unban_discord_user", session_token: token, id: u.id },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Utilisateur débanni");
+      fetchDiscordVerified();
+    } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
+  };
+
   const fetchVisitors = async () => {
     if (!token || user?.grade !== "Admin") { setLoadingVisitors(false); return; }
     setLoadingVisitors(true);
