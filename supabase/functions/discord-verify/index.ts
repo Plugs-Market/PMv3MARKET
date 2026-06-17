@@ -910,7 +910,7 @@ Deno.serve(async (req) => {
 
 
     const admin = await validateAdmin(supabase, session_token || null);
-    if (!admin) return json({ error: "Non autorisé" }, 401);
+    if (!admin) return json({ error: "Non autorisé", requires_auth: true }, 200);
 
 
 
