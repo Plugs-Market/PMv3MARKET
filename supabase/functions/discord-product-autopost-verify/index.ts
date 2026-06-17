@@ -28,18 +28,18 @@ async function decryptBotToken(payload: string): Promise<string> {
 
 async function verifySession(supabase: any, sessionToken: string | undefined) {
   if (!sessionToken) return null;
+  const hash = await hashSessionToken(sessionToken);
+  const legacy = await legacySessionTokenHash(sessionToken);
   const { data } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .eq("token", sessionToken)
+    .in("token_hash", [hash, legacy])
     .maybeSingle();
   if (!data) return null;
   if (data.expires_at && new Date(data.expires_at) < new Date()) return null;
   const { data: u } = await supabase
-    .from("app_users").select("id, grades").eq("id", data.user_id).maybeSingle();
-  if (!u) return null;
-  const grades: string[] = Array.isArray(u.grades) ? u.grades : [];
-  if (!grades.includes("Admin")) return null;
+    .from("app_users").select("id, grade").eq("id", data.user_id).maybeSingle();
+  if (!u || u.grade !== "Admin") return null;
   return u;
 }
 
