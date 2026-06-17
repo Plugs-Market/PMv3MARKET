@@ -1016,13 +1016,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </Button>
           </div>
 
-          <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <p className="text-sm text-primary font-medium">
-              {filteredDiscord.length} utilisateur{filteredDiscord.length > 1 ? "s" : ""} Discord vérifié{filteredDiscord.length > 1 ? "s" : ""}
-              {searchDiscord && ` trouvé${filteredDiscord.length > 1 ? "s" : ""}`}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Utilisateurs ayant validé un lien OAuth Discord créé dans le panel admin.</p>
-          </div>
 
           {loadingDiscord ? (
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
