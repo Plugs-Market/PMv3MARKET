@@ -245,31 +245,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
 
-  // Visiteurs anonymes
+  // Visiteurs (legacy — uniquement pour les sessions des utilisateurs inscrits/Telegram)
   interface VisitorRow {
     subject_key: string;
-    kind?: "anonymous" | "user" | "telegram";
     visitor_id: string;
-    user_id?: string | null;
-    telegram_chat_id?: number | null;
     display_label?: string;
-    last_seen_at: string;
-    first_seen_at: string;
-    total_sessions: number;
-    total_views: number;
-    last_ip: string | null;
-    last_user_agent: string | null;
-    is_banned?: boolean;
-    ban_reason?: string | null;
-    ban_until?: string | null;
-    banned_at?: string | null;
   }
 
-  const [visitors, setVisitors] = useState<VisitorRow[]>([]);
-  const [totalVisitors, setTotalVisitors] = useState(0);
-  const [loadingVisitors, setLoadingVisitors] = useState(true);
-  const [searchVisitors, setSearchVisitors] = useState("");
-  const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -550,42 +532,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
   };
 
-  const fetchVisitors = async () => {
-    if (!token || user?.grade !== "Admin") { setLoadingVisitors(false); return; }
-    setLoadingVisitors(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "list_visitors", session_token: token },
-      });
-      if (error || !data?.success) {
-        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
-        return;
-      }
-      setVisitors(data.visitors || []);
-      setTotalVisitors(data.totalCount ?? (data.visitors || []).length);
-    } catch { toast.error("Erreur de connexion"); } finally { setLoadingVisitors(false); }
-  };
-
-  const fetchBannedVisitors = async () => {
-    if (!token || user?.grade !== "Admin") return;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "list_banned_visitors", session_token: token },
-      });
-      if (error || !data?.success) {
-        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
-        return;
-      }
-      setBannedVisitors(data.visitors || []);
-    } catch { /* silence */ }
-  };
-
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchUsers();
     fetchTgUsers();
-    fetchVisitors();
-    fetchBannedVisitors();
     setDiscordLoadedOnce(true);
     fetchDiscordVerified();
   }, [token, user?.grade]);
@@ -608,15 +558,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       (u.last_ip || "").toLowerCase().includes(q)
     );
   }, [tgUsers, searchTg]);
-  const filteredVisitors = useMemo(() => {
-    const q = searchVisitors.toLowerCase();
-    if (!q) return visitors;
-    return visitors.filter((v) =>
-      (v.last_ip || "").toLowerCase().includes(q) ||
-      v.visitor_id.toLowerCase().includes(q) ||
-      (v.display_label || "").toLowerCase().includes(q)
-    );
-  }, [visitors, searchVisitors]);
+
+
 
   const siteIpCounts = useMemo(() => {
     const acc: Record<string, number> = {};
