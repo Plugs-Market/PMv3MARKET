@@ -1248,18 +1248,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </div>
                       )}
 
-                      <div className="flex flex-wrap gap-2 mt-3">
-                        {u.is_banned ? (
-                          <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10" disabled={discordActionLoading === u.id} onClick={() => handleUnbanDiscord(u)}>
-                            {discordActionLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-                            Débannir
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => { setBanningDiscordUser(u); setBanReason(""); setBanDuration("24"); }}>
-                            <Ban size={14} /> Bannir
-                          </Button>
-                        )}
-                      </div>
                     </CardContent>
                   </Card>
                 );
