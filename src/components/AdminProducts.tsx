@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
@@ -11,12 +11,130 @@ import AdminReviews from "@/components/AdminReviews";
 import { CategoriesSection } from "@/components/AdminShop";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
+
+type Guild = { id: string; name: string };
+type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
+type TicketButton = { id: string; label: string; panel_name: string };
 
 const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
+
+  // ---- Discord auto-post ----
+  const [botConnected, setBotConnected] = useState(false);
+  const [showConfig, setShowConfig] = useState(false);
+  const [cfgLoading, setCfgLoading] = useState(false);
+  const [cfgSaving, setCfgSaving] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [guildId, setGuildId] = useState("");
+  const [channelId, setChannelId] = useState("");
+  const [channelType, setChannelType] = useState<number | null>(null);
+  const [supportButtonId, setSupportButtonId] = useState<string>("");
+  const [guilds, setGuilds] = useState<Guild[]>([]);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [ticketButtons, setTicketButtons] = useState<TicketButton[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(false);
+  const [firstActivation, setFirstActivation] = useState(false);
+
+  const invokeDiscord = async (action: string, payload: any = {}) => {
+    const sessionToken = localStorage.getItem("plugs_market_token");
+    const { data, error } = await invokeWithRetry("admin-discord", {
+      body: { action, session_token: sessionToken, ...payload },
+    });
+    if (error) throw new Error(error.message || "Erreur");
+    if ((data as any)?.error) throw new Error((data as any).error);
+    return data as any;
+  };
+
+  useEffect(() => {
+    if (user?.grade !== "Admin") return;
+    (async () => {
+      try {
+        const d = await invokeDiscord("get_config");
+        setBotConnected(!!d?.config?.is_connected);
+      } catch { /* hide */ }
+    })();
+  }, [user?.grade]);
+
+  const loadChannels = async (gid: string) => {
+    setChannels([]);
+    if (!gid) return;
+    setChannelsLoading(true);
+    try {
+      const d = await invokeDiscord("announcement_list_channels", { guild_id: gid });
+      setChannels(d.channels || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setChannelsLoading(false);
+    }
+  };
+
+  const loadTicketButtons = async (gid: string) => {
+    setTicketButtons([]);
+    if (!gid) return;
+    try {
+      const d = await invokeDiscord("list_ticket_buttons", { guild_id: gid });
+      setTicketButtons(d.buttons || []);
+    } catch { /* silent */ }
+  };
+
+  const openConfigDialog = async () => {
+    setShowConfig(true);
+    setCfgLoading(true);
+    try {
+      const [c, g] = await Promise.all([
+        invokeDiscord("product_autopost_config_get"),
+        invokeDiscord("list_guilds"),
+      ]);
+      const cfg = c?.config || {};
+      setEnabled(!!cfg.enabled);
+      setGuildId(cfg.guild_id || "");
+      setChannelId(cfg.channel_id || "");
+      setChannelType(typeof cfg.channel_type === "number" ? cfg.channel_type : null);
+      setSupportButtonId(cfg.support_button_id || "");
+      setGuilds(g?.guilds || []);
+      setFirstActivation((c?.posted_count || 0) === 0);
+      if (cfg.guild_id) {
+        await Promise.all([loadChannels(cfg.guild_id), loadTicketButtons(cfg.guild_id)]);
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Erreur de chargement");
+    } finally {
+      setCfgLoading(false);
+    }
+  };
+
+  const handleSaveConfig = async () => {
+    if (enabled && (!guildId || !channelId)) {
+      toast.error("Sélectionne un serveur et un salon");
+      return;
+    }
+    setCfgSaving(true);
+    try {
+      await invokeDiscord("product_autopost_config_save", {
+        enabled,
+        guild_id: guildId || null,
+        channel_id: channelId || null,
+        channel_type: channelType,
+        support_button_id: supportButtonId || null,
+        seed_existing: enabled && firstActivation,
+      });
+      toast.success(enabled ? "Auto-post produits activé" : "Auto-post produits désactivé");
+      setShowConfig(false);
+    } catch (e: any) {
+      toast.error(e.message || "Erreur de sauvegarde");
+    } finally {
+      setCfgSaving(false);
+    }
+  };
 
   if (user?.grade !== "Admin") return null;
 
@@ -45,6 +163,161 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
   ];
+
+  const renderAutopostButton = () => {
+    if (!botConnected || activeSection !== "products" || productFormActive) return null;
+    return (
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={openConfigDialog}
+        title="Auto-post Discord produits"
+        className="shrink-0 border-primary/40 hover:border-primary/70 hover:bg-primary/10"
+      >
+        <Send size={16} className="text-primary" />
+      </Button>
+    );
+  };
+
+  const renderConfigDialog = () => (
+    <Dialog open={showConfig} onOpenChange={setShowConfig}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Send size={18} className="text-primary" />
+            Auto-post Discord — Produits
+          </DialogTitle>
+          <DialogDescription>
+            Publie automatiquement chaque nouveau produit dans un salon ou forum Discord (embed + boutons). Aucun doublon.
+          </DialogDescription>
+        </DialogHeader>
+
+        {cfgLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="animate-spin text-primary" size={24} />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-card/40">
+              <div>
+                <Label className="text-sm font-semibold">Activer</Label>
+                <p className="text-xs text-muted-foreground">Publier les nouveaux produits.</p>
+              </div>
+              <Switch checked={enabled} onCheckedChange={setEnabled} />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Serveur Discord</Label>
+              <Select
+                value={guildId}
+                onValueChange={(v) => {
+                  setGuildId(v);
+                  setChannelId(""); setChannelType(null); setSupportButtonId("");
+                  loadChannels(v); loadTicketButtons(v);
+                }}
+                disabled={!enabled}
+              >
+                <SelectTrigger><SelectValue placeholder="Choisir un serveur" /></SelectTrigger>
+                <SelectContent>
+                  {guilds.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Salon ou Forum</Label>
+              <Select
+                value={channelId}
+                onValueChange={(v) => {
+                  setChannelId(v);
+                  const c = channels.find((ch) => ch.id === v);
+                  setChannelType(c?.type ?? null);
+                }}
+                disabled={!enabled || !guildId || channelsLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={channelsLoading ? "Chargement..." : "Choisir un salon"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(() => {
+                    const nodes: JSX.Element[] = [];
+                    let lastCat: string | null | undefined = undefined;
+                    channels.forEach((c) => {
+                      const cat = c.category_name ?? null;
+                      if (cat !== lastCat) {
+                        nodes.push(
+                          <div
+                            key={`cat-${c.parent_id ?? "none"}-${nodes.length}`}
+                            className="px-2 pt-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold"
+                          >
+                            {cat ?? "Sans catégorie"}
+                          </div>
+                        );
+                        lastCat = cat;
+                      }
+                      nodes.push(
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.type === 15 ? "🗂 " : c.type === 5 ? "📣 " : "# "}{c.name}
+                          {c.type === 15 ? " (forum)" : ""}
+                        </SelectItem>
+                      );
+                    });
+                    return nodes;
+                  })()}
+                </SelectContent>
+              </Select>
+              {channelType === 15 && (
+                <p className="text-[10px] text-muted-foreground">
+                  Forum détecté : chaque produit créera un nouveau post (titre + embed + boutons).
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Bouton « Support » (optionnel)</Label>
+              <Select
+                value={supportButtonId || "__none__"}
+                onValueChange={(v) => setSupportButtonId(v === "__none__" ? "" : v)}
+                disabled={!enabled || !guildId}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Aucun" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Aucun (pas de bouton support)</SelectItem>
+                  {ticketButtons.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      🎫 {b.label} — {b.panel_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">
+                Bouton ticket lié à un panneau existant. Ajoute un bouton « Support » à chaque post produit.
+              </p>
+            </div>
+
+            {firstActivation && enabled && (
+              <p className="text-[11px] text-amber-400/90 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+                Première activation : seuls les <strong>nouveaux</strong> produits créés ensuite seront publiés. L'historique ne sera pas re-posté.
+              </p>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" className="flex-1" onClick={() => setShowConfig(false)} disabled={cfgSaving}>
+                Annuler
+              </Button>
+              <Button className="flex-1" onClick={handleSaveConfig} disabled={cfgSaving}>
+                {cfgSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 
   if (activeSection === "home") {
     return (
@@ -75,13 +348,16 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
             <ArrowLeft size={20} />
           </Button>
           <Store className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">
+          <h2 className="font-display text-xl font-bold neon-text flex-1">
             {activeSection === "products" && "Produits"}
             {activeSection === "categories" && "Menus"}
             {activeSection === "reviews" && "Avis"}
           </h2>
+          {renderAutopostButton()}
         </div>
       )}
+
+      {renderConfigDialog()}
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
