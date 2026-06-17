@@ -170,143 +170,180 @@ Deno.serve(async (req) => {
       // --- Open ticket ---
       if (customId.startsWith("ticket_open_")) {
         const buttonId = customId.substring("ticket_open_".length);
-        const { data: btn } = await supabase
-          .from("discord_ticket_buttons")
-          .select("*, panel:discord_ticket_panels(*)")
-          .eq("id", buttonId)
-          .maybeSingle();
-        if (!btn || !btn.panel) {
-          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Bouton ticket inconnu ou panneau supprimé.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
-        const panel = (btn as any).panel;
-        if (!panel.enabled) {
-          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ce panneau de tickets est désactivé.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
-        if (!guildId || !memberUserId) {
-          return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Contexte invalide.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
-        // Check required roles to open this ticket
-        const requiredRoles: string[] = Array.isArray(btn.required_role_ids) ? btn.required_role_ids : [];
-        if (requiredRoles.length > 0) {
-          const memberRoles: string[] = Array.isArray(interaction.member?.roles) ? interaction.member.roles : [];
-          const ok = requiredRoles.some((r) => memberRoles.includes(r));
-          if (!ok) {
-            return new Response(JSON.stringify({ type: 4, data: { content: "⛔ Vous n'avez pas le grade requis pour ouvrir ce ticket.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        const appId = cfg.application_id || interaction.application_id;
+        const interactionToken = interaction.token;
+        const sourceEmbeds: any[] = Array.isArray(interaction.message?.embeds) ? interaction.message.embeds : [];
+        const sourceMessageUrl = guildId && channelId && interaction.message?.id
+          ? `https://discord.com/channels/${guildId}/${channelId}/${interaction.message.id}`
+          : null;
+
+        const followup = async (content: string) => {
+          try {
+            await fetch(`https://discord.com/api/v10/webhooks/${appId}/${interactionToken}/messages/@original`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ content }),
+            });
+          } catch (e) { console.error("followup patch error", e); }
+        };
+
+        const work = async () => {
+          try {
+            const { data: btn } = await supabase
+              .from("discord_ticket_buttons")
+              .select("*, panel:discord_ticket_panels(*)")
+              .eq("id", buttonId)
+              .maybeSingle();
+            if (!btn || !btn.panel) return followup("⚠️ Bouton ticket inconnu ou panneau supprimé.");
+            const panel = (btn as any).panel;
+            if (!panel.enabled) return followup("⚠️ Ce panneau de tickets est désactivé.");
+            if (!guildId || !memberUserId) return followup("⚠️ Contexte invalide.");
+
+            const requiredRoles: string[] = Array.isArray(btn.required_role_ids) ? btn.required_role_ids : [];
+            if (requiredRoles.length > 0) {
+              const memberRoles: string[] = Array.isArray(interaction.member?.roles) ? interaction.member.roles : [];
+              const ok = requiredRoles.some((r) => memberRoles.includes(r));
+              if (!ok) return followup("⛔ Vous n'avez pas le grade requis pour ouvrir ce ticket.");
+            }
+
+            const { data: existing } = await supabase
+              .from("discord_tickets")
+              .select("id, channel_id")
+              .eq("panel_id", panel.id)
+              .eq("creator_discord_id", memberUserId)
+              .eq("status", "open")
+              .maybeSingle();
+            if (existing) return followup(`⚠️ Vous avez déjà un ticket ouvert : <#${existing.channel_id}>`);
+
+            const overwrites: any[] = [
+              { id: guildId, type: 0, deny: "1024" },
+              { id: memberUserId, type: 1, allow: "117760" },
+            ];
+            const allowedRoles: string[] = Array.isArray(btn.allowed_role_ids) ? btn.allowed_role_ids : [];
+            for (const rid of allowedRoles) overwrites.push({ id: rid, type: 0, allow: "117760" });
+
+            const cleanSlug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+            const safeName = (cleanSlug(memberUsername || memberUserId || "user") || "user").slice(0, 40);
+            const randomId = Math.random().toString(36).slice(2, 8);
+            const rawPrefix = btn.channel_prefix || "ticket-";
+            const prefix = cleanSlug(rawPrefix);
+            const channelName = `${prefix ? prefix + "-" : ""}${safeName}-${randomId}`.replace(/-+/g, "-").slice(0, 95);
+
+            const createRes = await discordBot(`/guilds/${guildId}/channels`, token, {
+              method: "POST",
+              body: JSON.stringify({
+                name: channelName,
+                type: 0,
+                parent_id: panel.category_id,
+                permission_overwrites: overwrites,
+                topic: `Ticket • ${panel.name} • ${btn.label}`,
+              }),
+            });
+            if (!createRes.ok) {
+              return followup(`❌ Impossible de créer le salon (${createRes.status}). ${createRes.body?.message || ""}`.slice(0, 1900));
+            }
+            const newChannelId = createRes.body?.id;
+
+            const { data: ticketRow } = await supabase.from("discord_tickets").insert({
+              panel_id: panel.id,
+              button_id: btn.id,
+              panel_name: panel.name,
+              button_label: btn.label,
+              guild_id: guildId,
+              channel_id: newChannelId,
+              channel_name: channelName,
+              creator_discord_id: memberUserId,
+              creator_username: memberUsername || null,
+              creator_avatar_url: memberAvatar || null,
+              status: "open",
+            }).select("id").maybeSingle();
+            const ticketId = ticketRow?.id;
+
+            const welcomeText = (btn.welcome_message || "Bonjour {user}, merci d'avoir ouvert un ticket.").replace(/\{user\}/g, `<@${memberUserId}>`);
+            await discordBot(`/channels/${newChannelId}/messages`, token, {
+              method: "POST",
+              body: JSON.stringify({ content: welcomeText, allowed_mentions: { users: [memberUserId] } }),
+            });
+
+            // --- Product context: if invoked from a product autopost embed, forward it ---
+            const productEmbed = sourceEmbeds.find((e: any) =>
+              (e?.footer?.text || "").includes("PLUGS MARKET — Nouveau produit"),
+            );
+            if (productEmbed) {
+              const ctxEmbed: any = {
+                title: `🛒 Produit consulté${productEmbed.title ? ` — ${String(productEmbed.title).slice(0, 200)}` : ""}`.slice(0, 256),
+                description: productEmbed.description ? String(productEmbed.description).slice(0, 4000) : undefined,
+                color: productEmbed.color || 5793266,
+                fields: Array.isArray(productEmbed.fields) ? productEmbed.fields.slice(0, 25) : [],
+                image: productEmbed.image,
+                thumbnail: productEmbed.thumbnail,
+                footer: { text: "Contexte du ticket — produit à l'origine de la demande" },
+              };
+              const components: any[] = [];
+              if (sourceMessageUrl) {
+                components.push({
+                  type: 1,
+                  components: [{ type: 2, style: 5, label: "🔗 Voir le post produit", url: sourceMessageUrl }],
+                });
+              }
+              await discordBot(`/channels/${newChannelId}/messages`, token, {
+                method: "POST",
+                body: JSON.stringify({ embeds: [ctxEmbed], components }),
+              });
+            }
+
+            if (ticketId) {
+              const pinRes = await discordBot(`/channels/${newChannelId}/messages`, token, {
+                method: "POST",
+                body: JSON.stringify({
+                  embeds: [{
+                    title: "🛠 Actions admin",
+                    description: "Utilisez ces boutons pour gérer ce ticket.",
+                    color: panel.color || 5793266,
+                  }],
+                  components: [{
+                    type: 1,
+                    components: [
+                      { type: 2, style: 4, label: "🔒 Fermer le ticket", custom_id: `ticket_close_${ticketId}` },
+                      { type: 2, style: 2, label: "📄 Sauvegarder transcription", custom_id: `ticket_save_${ticketId}` },
+                    ],
+                  }],
+                }),
+              });
+              if (pinRes.ok && pinRes.body?.id) {
+                await supabase.from("discord_tickets").update({ pinned_message_id: pinRes.body.id }).eq("id", ticketId);
+                await discordBot(`/channels/${newChannelId}/pins/${pinRes.body.id}`, token, { method: "PUT" });
+              }
+            }
+
+            if (panel.log_channel_id) {
+              await discordBot(`/channels/${panel.log_channel_id}/messages`, token, {
+                method: "POST",
+                body: JSON.stringify({
+                  embeds: [{
+                    title: "🎫 Ticket ouvert",
+                    color: 3066993,
+                    fields: [
+                      { name: "Panneau", value: `${panel.name} — ${btn.label}`, inline: false },
+                      { name: "Créateur", value: `<@${memberUserId}> (${memberUsername || memberUserId})`, inline: true },
+                      { name: "Salon", value: `<#${newChannelId}>`, inline: true },
+                    ],
+                    timestamp: new Date().toISOString(),
+                  }],
+                }),
+              });
+            }
+
+            await followup(`✅ Ticket créé : <#${newChannelId}>`);
+          } catch (e) {
+            console.error("ticket open error", e);
+            await followup("❌ Erreur lors de la création du ticket.");
           }
-        }
-        // Check if user already has an open ticket on this panel
-        const { data: existing } = await supabase
-          .from("discord_tickets")
-          .select("id, channel_id")
-          .eq("panel_id", panel.id)
-          .eq("creator_discord_id", memberUserId)
-          .eq("status", "open")
-          .maybeSingle();
-        if (existing) {
-          return new Response(JSON.stringify({ type: 4, data: { content: `⚠️ Vous avez déjà un ticket ouvert : <#${existing.channel_id}>`, flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
+        };
 
-        // Build permission overwrites
-        const overwrites: any[] = [
-          { id: guildId, type: 0, deny: "1024" }, // @everyone deny VIEW_CHANNEL (1024)
-          { id: memberUserId, type: 1, allow: "117760" }, // user: VIEW + SEND + READ_HISTORY + ATTACH + EMBED (1024+2048+65536+32768+16384)
-        ];
-        const allowedRoles: string[] = Array.isArray(btn.allowed_role_ids) ? btn.allowed_role_ids : [];
-        for (const rid of allowedRoles) {
-          overwrites.push({ id: rid, type: 0, allow: "117760" });
-        }
-
-        // Sanitize channel name: {prefix}{username}-{randomid}
-        const cleanSlug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        const safeName = (cleanSlug(memberUsername || memberUserId || "user") || "user").slice(0, 40);
-        const randomId = Math.random().toString(36).slice(2, 8);
-        const rawPrefix = btn.channel_prefix || "ticket-";
-        const prefix = cleanSlug(rawPrefix);
-        const channelName = `${prefix ? prefix + "-" : ""}${safeName}-${randomId}`.replace(/-+/g, "-").slice(0, 95);
-
-        const createRes = await discordBot(`/guilds/${guildId}/channels`, token, {
-          method: "POST",
-          body: JSON.stringify({
-            name: channelName,
-            type: 0,
-            parent_id: panel.category_id,
-            permission_overwrites: overwrites,
-            topic: `Ticket • ${panel.name} • ${btn.label}`,
-          }),
-        });
-        if (!createRes.ok) {
-          return new Response(JSON.stringify({ type: 4, data: { content: `❌ Impossible de créer le salon (${createRes.status}). ${createRes.body?.message || ""}`.slice(0, 1900), flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
-        const newChannelId = createRes.body?.id;
-
-        // Insert ticket row
-        const { data: ticketRow } = await supabase.from("discord_tickets").insert({
-          panel_id: panel.id,
-          button_id: btn.id,
-          panel_name: panel.name,
-          button_label: btn.label,
-          guild_id: guildId,
-          channel_id: newChannelId,
-          channel_name: channelName,
-          creator_discord_id: memberUserId,
-          creator_username: memberUsername || null,
-          creator_avatar_url: memberAvatar || null,
-          status: "open",
-        }).select("id").maybeSingle();
-        const ticketId = ticketRow?.id;
-
-        // Welcome message
-        const welcomeText = (btn.welcome_message || "Bonjour {user}, merci d'avoir ouvert un ticket.").replace(/\{user\}/g, `<@${memberUserId}>`);
-        await discordBot(`/channels/${newChannelId}/messages`, token, {
-          method: "POST",
-          body: JSON.stringify({ content: welcomeText, allowed_mentions: { users: [memberUserId] } }),
-        });
-
-        // Pinned admin message with action buttons
-        if (ticketId) {
-          const pinRes = await discordBot(`/channels/${newChannelId}/messages`, token, {
-            method: "POST",
-            body: JSON.stringify({
-              embeds: [{
-                title: "🛠 Actions admin",
-                description: "Utilisez ces boutons pour gérer ce ticket.",
-                color: panel.color || 5793266,
-              }],
-              components: [{
-                type: 1,
-                components: [
-                  { type: 2, style: 4, label: "🔒 Fermer le ticket", custom_id: `ticket_close_${ticketId}` },
-                  { type: 2, style: 2, label: "📄 Sauvegarder transcription", custom_id: `ticket_save_${ticketId}` },
-                ],
-              }],
-            }),
-          });
-          if (pinRes.ok && pinRes.body?.id) {
-            await supabase.from("discord_tickets").update({ pinned_message_id: pinRes.body.id }).eq("id", ticketId);
-            await discordBot(`/channels/${newChannelId}/pins/${pinRes.body.id}`, token, { method: "PUT" });
-          }
-        }
-
-        // Log channel
-        if (panel.log_channel_id) {
-          await discordBot(`/channels/${panel.log_channel_id}/messages`, token, {
-            method: "POST",
-            body: JSON.stringify({
-              embeds: [{
-                title: "🎫 Ticket ouvert",
-                color: 3066993,
-                fields: [
-                  { name: "Panneau", value: `${panel.name} — ${btn.label}`, inline: false },
-                  { name: "Créateur", value: `<@${memberUserId}> (${memberUsername || memberUserId})`, inline: true },
-                  { name: "Salon", value: `<#${newChannelId}>`, inline: true },
-                ],
-                timestamp: new Date().toISOString(),
-              }],
-            }),
-          });
-        }
-
-        return new Response(JSON.stringify({ type: 4, data: { content: `✅ Ticket créé : <#${newChannelId}>`, flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        EdgeRuntime.waitUntil(work());
+        // Immediate deferred ephemeral response (avoids "échec de l'interaction")
+        return new Response(JSON.stringify({ type: 5, data: { flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
       // --- Save transcription (no close) ---
