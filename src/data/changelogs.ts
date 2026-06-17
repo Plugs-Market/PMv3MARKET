@@ -31,6 +31,28 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.102.1",
+    date: "2026-06-17",
+    title: "Admin — Onglets utilisateurs, Discord et bannissement intégré",
+    scope: "safe-remix",
+    changes: [
+      "Les onglets de la liste des utilisateurs occupent désormais toute la largeur sans espace vide sur les côtés.",
+      "Bordures ajoutées entre les onglets pour mieux distinguer les sections Site, Telegram, Discord et Visiteurs.",
+      "Les avatars Discord sont remplacés par une icône simple dans la liste des utilisateurs pour un affichage plus uniforme.",
+      "Suppression des barres de statistiques dupliquées sous chaque onglet (les totaux restent visibles en haut de page).",
+      "Bouton de bannissement intégré directement dans chaque carte Discord de la liste utilisateurs.",
+      "Débannissement possible en un clic depuis la même carte sans changer de page.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/components/AdminUsersList.tsx",
+      ],
+    },
+  },
+
+
+  {
     version: "2.102.0",
     date: "2026-06-17",
     title: "Connexion Telegram et intégration WebApp",
