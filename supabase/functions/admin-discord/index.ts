@@ -131,8 +131,8 @@ Deno.serve(async (req) => {
 
     const user = await validateAdmin(supabase, session_token || null);
     if (!user) {
-      return new Response(JSON.stringify({ error: "Non autorisé" }), {
-        status: 401,
+      return new Response(JSON.stringify({ error: "Non autorisé", requires_auth: true }), {
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
