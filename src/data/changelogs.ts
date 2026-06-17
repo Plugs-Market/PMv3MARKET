@@ -31,6 +31,36 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.103.1",
+    date: "2026-06-17",
+    title: "Correction combo-lists, tri salons Discord et formatage embed auto-post",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 CORRECTION CSS GLOBAL ━━━━━━━━━━",
+      "Règle CSS globale ajoutée pour forcer les menus déroulants Radix (Select, Combobox, Dropdown) à passer au-dessus des popups admin (z-index 1400).",
+      "Les combo-lists et contenus déroulants ne sont plus cachés dans les modales et popups du panel admin.",
+      "━━━━━━━━━━ 🎛️ TRI DES SALONS DISCORD ━━━━━━━━━━",
+      "Les salons Discord dans les combo-lists de sélection sont désormais triés selon l'ordre exact du serveur Discord (par catégorie et position interne).",
+      "Les catégories de salons sont affichées comme séparateurs dans le menu déroulant pour une navigation plus claire.",
+      "━━━━━━━━━━ 🎨 FORMATAGE EMBED AUTO-POST ━━━━━━━━━━",
+      "Amélioration de la mise en forme de la description dans l'embed Discord auto-post des changelogs.",
+      "Les changements sont désormais regroupés par section (titre de section) avec un saut de ligne entre chaque groupe.",
+      "Le titre de chaque section apparaît en gras, suivi des bullet points de description en dessous.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/index.css",
+        "supabase/functions/admin-discord/index.ts",
+        "src/components/AdminChangelogs.tsx",
+        "supabase/functions/discord-changelog-autopost/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.103.0",
     date: "2026-06-17",
     title: "Auto-post Discord des changelogs",
