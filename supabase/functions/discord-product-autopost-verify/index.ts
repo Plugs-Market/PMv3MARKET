@@ -86,35 +86,55 @@ Deno.serve(async (req) => {
     ]);
 
     const productIds = new Set((products || []).map((p: any) => p.id));
-    const postedIds = new Set((posts || []).map((p: any) => p.product_id));
+    const isForum = cfg.channel_type === 15;
 
-    // 2) Orphelins → supprimer le post Discord
-    const orphans = (posts || []).filter((p: any) => !productIds.has(p.product_id));
-    let deleted = 0;
-    for (const o of orphans) {
-      if (o.message_id) {
-        try {
-          if (cfg.channel_type === 15) {
-            // Forum : message_id == thread_id → supprimer le thread (channel)
-            await fetch(`${DISCORD_API}/channels/${o.message_id}`, {
-              method: "DELETE",
-              headers: { Authorization: `Bot ${token}` },
-            });
-          } else {
-            await fetch(`${DISCORD_API}/channels/${o.channel_id || cfg.channel_id}/messages/${o.message_id}`, {
-              method: "DELETE",
-              headers: { Authorization: `Bot ${token}` },
-            });
-          }
-        } catch { /* ignore */ }
+    // Helper : vérifie si un message/thread Discord existe encore
+    async function discordExists(p: any): Promise<boolean> {
+      // Si le post a été fait dans un autre salon que le salon actuellement configuré,
+      // on considère qu'il faut le re-poster dans le nouveau salon.
+      if (p.channel_id && p.channel_id !== cfg.channel_id) return false;
+      if (!p.message_id) return false;
+      try {
+        const url = isForum
+          ? `${DISCORD_API}/channels/${p.message_id}` // thread_id == message_id
+          : `${DISCORD_API}/channels/${cfg.channel_id}/messages/${p.message_id}`;
+        const r = await fetch(url, { headers: { Authorization: `Bot ${token}` } });
+        if (r.status === 404) return false;
+        return r.ok;
+      } catch {
+        return false;
       }
-      await supabase.from("discord_product_autopost_posts")
-        .delete().eq("product_id", o.product_id);
-      deleted++;
     }
 
-    // 3) Produits non postés → poster via l'edge function existante
-    const missing = (products || []).filter((p: any) => !postedIds.has(p.id));
+    // 2) Nettoyage : orphelins (produit supprimé) + posts disparus de Discord
+    let deleted = 0;
+    const stillPosted = new Set<string>();
+    for (const p of (posts || [])) {
+      const productExists = productIds.has(p.product_id);
+      const onDiscord = productExists ? await discordExists(p) : false;
+
+      if (!productExists) {
+        // Orphelin → essayer de supprimer le post Discord s'il existe
+        if (p.message_id) {
+          try {
+            const url = isForum
+              ? `${DISCORD_API}/channels/${p.message_id}`
+              : `${DISCORD_API}/channels/${p.channel_id || cfg.channel_id}/messages/${p.message_id}`;
+            await fetch(url, { method: "DELETE", headers: { Authorization: `Bot ${token}` } });
+          } catch { /* ignore */ }
+        }
+        await supabase.from("discord_product_autopost_posts").delete().eq("product_id", p.product_id);
+        deleted++;
+      } else if (!onDiscord) {
+        // Post manquant côté Discord → on retire l'entrée pour permettre un re-post
+        await supabase.from("discord_product_autopost_posts").delete().eq("product_id", p.product_id);
+      } else {
+        stillPosted.add(p.product_id);
+      }
+    }
+
+    // 3) Tous les produits absents (ou disparus de Discord) → (re)poster
+    const missing = (products || []).filter((p: any) => !stillPosted.has(p.id));
     let posted = 0; let failed = 0;
     for (const p of missing) {
       try {
@@ -128,7 +148,6 @@ Deno.serve(async (req) => {
       } catch {
         failed++;
       }
-      // petit délai pour éviter le rate-limit Discord
       await new Promise((res) => setTimeout(res, 400));
     }
 
