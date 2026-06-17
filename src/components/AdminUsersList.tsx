@@ -1222,6 +1222,34 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           ))}
                         </div>
                       )}
+
+                      {u.is_banned && (
+                        <div className="mt-3 p-2 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-0.5">
+                          {u.ban_reason && (
+                            <div><span className="text-muted-foreground">Raison : </span>{u.ban_reason}</div>
+                          )}
+                          <div>
+                            <span className="text-muted-foreground">Jusqu'au : </span>
+                            {u.ban_until ? formatDate(u.ban_until) : "Permanent"}
+                          </div>
+                          {u.banned_at && (
+                            <div><span className="text-muted-foreground">Banni le : </span>{formatDate(u.banned_at)}</div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {u.is_banned ? (
+                          <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10" disabled={discordActionLoading === u.id} onClick={() => handleUnbanDiscord(u)}>
+                            {discordActionLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                            Débannir
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => { setBanningDiscordUser(u); setBanReason(""); setBanDuration("24"); }}>
+                            <Ban size={14} /> Bannir
+                          </Button>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );
