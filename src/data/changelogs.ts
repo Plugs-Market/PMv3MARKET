@@ -31,6 +31,32 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.102.0",
+    date: "2026-06-17",
+    title: "Connexion Telegram et intégration WebApp",
+    scope: "safe-remix",
+    changes: [
+      "Nouveau bouton « Continuer avec Telegram » sur la page de connexion, visible dans le navigateur et dans la WebApp Telegram.",
+      "Possibilité de se connecter sans mot de passe directement depuis la WebApp Telegram lorsque le profil est lié au même compte.",
+      "Sécurité renforcée : l'identité Telegram est vérifiée de manière stricte et impossible à détourner lors de la connexion.",
+      "Le widget de liaison Telegram est désormais uniquement visible dans Paramètres et affiche « Délier » si le compte est déjà relié.",
+      "Le bouton « Continuer avec Discord » est automatiquement masqué lorsque l'application est ouverte depuis une WebApp Telegram.",
+      "En navigateur classique, le bouton Telegram redirige directement vers le bot principal avec une invitation préremplie.",
+    ],
+    files: {
+      created: [
+        "supabase/functions/telegram-start-redirect/index.ts",
+      ],
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/hooks/useAuth.tsx",
+        "supabase/functions/auth-login/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.101.0",
     date: "2026-06-17",
     title: "Connexion Discord et renforcement sécurité des sessions",
