@@ -31,13 +31,32 @@ import RouteTransitions from "@/components/RouteTransitions";
 const queryClient = new QueryClient();
 
 import { useDiscordActivity } from "@/hooks/useDiscordActivity";
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { changelogs } from "@/data/changelogs";
+
+const SESSION_AUTOPOST_KEY = "discord_changelog_autopost_v";
+const useChangelogAutoPost = () => {
+  useEffect(() => {
+    const latest = changelogs[0];
+    if (!latest) return;
+    const key = `${SESSION_AUTOPOST_KEY}${latest.version}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* ignore */ }
+    try { sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
+    supabase.functions.invoke("discord-changelog-autopost", {
+      body: { latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes } },
+    }).catch(() => { /* silent */ });
+  }, []);
+};
 
 const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
   useSiteMeta();
   useThemeSettings();
   useDiscordActivity();
+  useChangelogAutoPost();
   return <>{children}</>;
 };
+
 
 const App = () => (
   <AppErrorBoundary>
