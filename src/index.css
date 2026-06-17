@@ -104,6 +104,12 @@
 }
 
 @layer utilities {
+  /* Les menus Radix portallés (Select, Combobox, Dropdown, Popover)
+   * doivent toujours passer au-dessus des Dialog admin (z-[1310]). */
+  [data-radix-popper-content-wrapper] {
+    z-index: 1400 !important;
+  }
+
   .app-top-bar {
     background: linear-gradient(
       180deg,
