@@ -7,21 +7,7 @@ import { loadTelegramScript } from "@/lib/telegram";
  * Tracks the user's IP on every navigation (real-time).
  * Also enforces ban: if the user/telegram/visitor is banned, redirect to /banned.
  */
-const VISITOR_ID_KEY = "plugs_visitor_id";
 const BAN_KEY = "plugs_market_ban";
-
-function getOrCreateVisitorId(): string {
-  try {
-    let id = localStorage.getItem(VISITOR_ID_KEY);
-    if (!id) {
-      id = (crypto as any)?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.setItem(VISITOR_ID_KEY, id);
-    }
-    return id;
-  } catch {
-    return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  }
-}
 
 const IpTracker = () => {
   const location = useLocation();
