@@ -42,6 +42,29 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
   const [ticketButtons, setTicketButtons] = useState<TicketButton[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [firstActivation, setFirstActivation] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+
+  const handleVerifyPosts = async () => {
+    setVerifying(true);
+    const t = toast.loading("Vérification des posts Discord…");
+    try {
+      const sessionToken = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("discord-product-autopost-verify", {
+        body: { session_token: sessionToken },
+      });
+      if (error) throw new Error(error.message);
+      if (!(data as any)?.ok) throw new Error((data as any)?.error || "Erreur");
+      const { reposted = 0, deleted = 0, failed = 0 } = data as any;
+      toast.success(
+        `Vérification terminée — ${reposted} reposté(s), ${deleted} supprimé(s)${failed ? `, ${failed} échec(s)` : ""}`,
+        { id: t },
+      );
+    } catch (e: any) {
+      toast.error(e.message || "Erreur lors de la vérification", { id: t });
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const invokeDiscord = async (action: string, payload: any = {}) => {
     const sessionToken = localStorage.getItem("plugs_market_token");
