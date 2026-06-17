@@ -1436,6 +1436,57 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_product_autopost_config: {
+        Row: {
+          channel_id: string | null
+          channel_type: number | null
+          enabled: boolean
+          guild_id: string | null
+          id: number
+          support_button_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          channel_id?: string | null
+          channel_type?: number | null
+          enabled?: boolean
+          guild_id?: string | null
+          id?: number
+          support_button_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string | null
+          channel_type?: number | null
+          enabled?: boolean
+          guild_id?: string | null
+          id?: number
+          support_button_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      discord_product_autopost_posts: {
+        Row: {
+          channel_id: string | null
+          message_id: string | null
+          posted_at: string
+          product_id: string
+        }
+        Insert: {
+          channel_id?: string | null
+          message_id?: string | null
+          posted_at?: string
+          product_id: string
+        }
+        Update: {
+          channel_id?: string | null
+          message_id?: string | null
+          posted_at?: string
+          product_id?: string
+        }
+        Relationships: []
+      }
       discord_pull_job_items: {
         Row: {
           avatar: string | null

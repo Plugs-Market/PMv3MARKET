@@ -2015,6 +2015,70 @@ ${rows}
       });
     }
 
+    // ============ PRODUCT AUTO-POST ============
+    if (action === "product_autopost_config_get") {
+      const { data: cfg } = await supabase
+        .from("discord_product_autopost_config")
+        .select("enabled, guild_id, channel_id, channel_type, support_button_id, updated_at")
+        .eq("id", 1).maybeSingle();
+      const { count } = await supabase
+        .from("discord_product_autopost_posts")
+        .select("product_id", { count: "exact", head: true });
+      return new Response(JSON.stringify({ config: cfg || { enabled: false }, posted_count: count || 0 }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "product_autopost_config_save") {
+      const patch: any = {
+        enabled: !!body.enabled,
+        guild_id: body.guild_id || null,
+        channel_id: body.channel_id || null,
+        channel_type: typeof body.channel_type === "number" ? body.channel_type : null,
+        support_button_id: body.support_button_id || null,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase
+        .from("discord_product_autopost_config")
+        .upsert({ id: 1, ...patch });
+      if (error) {
+        return new Response(JSON.stringify({ error: error.message }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // À la 1re activation : seed tous les produits existants pour ne pas spammer
+      if (patch.enabled && body.seed_existing) {
+        const { data: existingProducts } = await supabase
+          .from("products").select("id");
+        const rows = (existingProducts || []).map((p: any) => ({ product_id: p.id }));
+        if (rows.length) {
+          await supabase.from("discord_product_autopost_posts")
+            .upsert(rows, { onConflict: "product_id" });
+        }
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "list_ticket_buttons") {
+      const guildId = body.guild_id || null;
+      let q = supabase
+        .from("discord_ticket_buttons")
+        .select("id, label, panel:discord_ticket_panels(name, guild_id)");
+      const { data } = await q;
+      const rows = (data || [])
+        .filter((b: any) => !guildId || b?.panel?.guild_id === guildId)
+        .map((b: any) => ({
+          id: b.id,
+          label: b.label,
+          panel_name: b?.panel?.name || "",
+        }));
+      return new Response(JSON.stringify({ buttons: rows }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Action inconnue" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
