@@ -245,31 +245,13 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
 
-  // Visiteurs anonymes
+  // Visiteurs (legacy — uniquement pour les sessions des utilisateurs inscrits/Telegram)
   interface VisitorRow {
     subject_key: string;
-    kind?: "anonymous" | "user" | "telegram";
     visitor_id: string;
-    user_id?: string | null;
-    telegram_chat_id?: number | null;
     display_label?: string;
-    last_seen_at: string;
-    first_seen_at: string;
-    total_sessions: number;
-    total_views: number;
-    last_ip: string | null;
-    last_user_agent: string | null;
-    is_banned?: boolean;
-    ban_reason?: string | null;
-    ban_until?: string | null;
-    banned_at?: string | null;
   }
 
-  const [visitors, setVisitors] = useState<VisitorRow[]>([]);
-  const [totalVisitors, setTotalVisitors] = useState(0);
-  const [loadingVisitors, setLoadingVisitors] = useState(true);
-  const [searchVisitors, setSearchVisitors] = useState("");
-  const [bannedVisitors, setBannedVisitors] = useState<VisitorRow[]>([]);
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -550,42 +532,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
   };
 
-  const fetchVisitors = async () => {
-    if (!token || user?.grade !== "Admin") { setLoadingVisitors(false); return; }
-    setLoadingVisitors(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "list_visitors", session_token: token },
-      });
-      if (error || !data?.success) {
-        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
-        return;
-      }
-      setVisitors(data.visitors || []);
-      setTotalVisitors(data.totalCount ?? (data.visitors || []).length);
-    } catch { toast.error("Erreur de connexion"); } finally { setLoadingVisitors(false); }
-  };
-
-  const fetchBannedVisitors = async () => {
-    if (!token || user?.grade !== "Admin") return;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
-        body: { action: "list_banned_visitors", session_token: token },
-      });
-      if (error || !data?.success) {
-        if (data?.error && data.error !== "Accès refusé") toast.error(data.error);
-        return;
-      }
-      setBannedVisitors(data.visitors || []);
-    } catch { /* silence */ }
-  };
-
   useEffect(() => {
     if (!token || user?.grade !== "Admin") return;
     fetchUsers();
     fetchTgUsers();
-    fetchVisitors();
-    fetchBannedVisitors();
     setDiscordLoadedOnce(true);
     fetchDiscordVerified();
   }, [token, user?.grade]);
@@ -608,15 +558,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       (u.last_ip || "").toLowerCase().includes(q)
     );
   }, [tgUsers, searchTg]);
-  const filteredVisitors = useMemo(() => {
-    const q = searchVisitors.toLowerCase();
-    if (!q) return visitors;
-    return visitors.filter((v) =>
-      (v.last_ip || "").toLowerCase().includes(q) ||
-      v.visitor_id.toLowerCase().includes(q) ||
-      (v.display_label || "").toLowerCase().includes(q)
-    );
-  }, [visitors, searchVisitors]);
+
+
 
   const siteIpCounts = useMemo(() => {
     const acc: Record<string, number> = {};
@@ -662,7 +605,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           onClick={() => onNavigate?.("banned")}
           className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
-          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length + bannedVisitors.length})
+          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length})
         </button>
       </div>
 
@@ -679,10 +622,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           <TabsTrigger value="discord" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
             <DiscordIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
-          </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
-            <Eye size={16} />
-            <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1256,121 +1195,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           )}
         </TabsContent>
 
-        {/* ===== ANONYMOUS VISITORS TAB ===== */}
-        <TabsContent value="visitors">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="text" placeholder="Rechercher par IP ou ID visiteur..." value={searchVisitors} onChange={(e) => setSearchVisitors(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
-            </div>
-            <Button variant="ghost" size="icon" onClick={fetchVisitors} disabled={loadingVisitors} className="shrink-0"><RefreshCw size={18} className={loadingVisitors ? "animate-spin" : ""} /></Button>
-          </div>
-
-
-          {loadingVisitors ? (
-            <p className="text-muted-foreground text-center py-12">Chargement...</p>
-          ) : filteredVisitors.length === 0 ? (
-            <p className="text-muted-foreground text-center py-12">Aucun visiteur</p>
-
-          ) : (
-            <div className="space-y-3">
-              {filteredVisitors.map((v) => {
-                const ua = parseUserAgent(v.last_user_agent);
-                return (
-                  <div key={v.subject_key} className="p-4 rounded-xl bg-card card-neon-border space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {v.kind === "user" && (
-                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[9px] font-bold uppercase tracking-wider">Membre</span>
-                          )}
-                          {v.kind === "telegram" && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#229ED9]/15 text-[#229ED9] text-[9px] font-bold uppercase tracking-wider">Telegram</span>
-                          )}
-                          {(!v.kind || v.kind === "anonymous") && (
-                            <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[9px] font-bold uppercase tracking-wider">Anonyme</span>
-                          )}
-                          {v.display_label && (
-                            <span className="text-xs text-foreground font-semibold truncate">{v.display_label}</span>
-                          )}
-                        </div>
-                        <p className="font-mono text-[10px] text-muted-foreground truncate mt-0.5" title={v.visitor_id}>
-                          {v.kind === "telegram" ? `chat ${v.visitor_id}` : `${v.visitor_id.slice(0, 8)}…${v.visitor_id.slice(-4)}`}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                          <Repeat size={10} /> {v.total_views}×
-                        </span>
-                      </div>
-                    </div>
-
-
-                    <div className="py-1.5 px-3 rounded-lg bg-secondary/30 text-xs space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Globe size={12} className="text-primary shrink-0" />
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">IP</span>
-                        {v.last_ip ? (
-                          <IpDisplayButton
-                            ip={v.last_ip}
-                            onLookup={handleLookupIp}
-                            className="font-mono text-foreground truncate hover:text-primary hover:underline transition-colors"
-                          >
-                            {hideSensitive ? maskIp(v.last_ip) : v.last_ip}
-                          </IpDisplayButton>
-                        ) : (
-                          <span className="font-mono text-muted-foreground">—</span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 pl-[18px]">
-                        <Monitor size={11} className="text-muted-foreground shrink-0" />
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Matériel</span>
-                        <span className="text-foreground/80 truncate" title={hideSensitive ? "" : (v.last_user_agent || "")}>
-                          {hideSensitive ? "••••" : (ua?.label || "—")}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 pl-[18px] text-[10px] text-muted-foreground">
-                        <span className="flex items-center gap-1"><Clock size={10} /> Vu : {formatDate(v.last_seen_at)}</span>
-                      </div>
-                      <div className="mt-2 ml-[18px] flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSessionsTarget({ subjectKey: v.subject_key, title: v.display_label || `Visiteur ${v.visitor_id.slice(0, 8)}` })}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
-                        >
-                          <Clock size={10} /> Sessions
-                        </button>
-                        {(!v.kind || v.kind === "anonymous") && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const reason = prompt(`Bannir le visiteur ${v.visitor_id.slice(0, 8)}… ?\nRaison (optionnelle) :`, "");
-                              if (reason === null) return;
-                              try {
-                                const { data, error } = await supabase.functions.invoke("admin-users", {
-                                  body: { action: "ban_visitor", session_token: token, target_visitor_id: v.visitor_id, ban_reason: reason || null },
-                                });
-                                if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-                                toast.success("Visiteur banni");
-                                fetchVisitors();
-                              } catch { toast.error("Erreur de connexion"); }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-destructive/10 hover:bg-destructive/20 text-destructive text-[10px] font-semibold uppercase tracking-wider transition-colors"
-                          >
-                            <Ban size={10} /> Bannir
-                          </button>
-                        )}
-
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </TabsContent>
       </Tabs>
       <IpLookupDialog ip={lookupIp} open={!!lookupIp} onOpenChange={(v) => !v && setLookupIp(null)} />
 
