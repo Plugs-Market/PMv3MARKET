@@ -24,13 +24,16 @@ interface ProfileSectionProps {
 }
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
-  const { user: appUser, loading: authLoading, logout } = useAuth();
+  const { user: appUser, loading: authLoading, logout, loginTelegram } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
+  const [tgBusy, setTgBusy] = useState(false);
+  const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  
   
 
   useEffect(() => {
