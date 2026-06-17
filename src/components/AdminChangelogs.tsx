@@ -1,9 +1,17 @@
-import { useState } from "react";
-import { ArrowLeft, ScrollText, Sparkles, ChevronDown, Code2, FileText, FilePlus, FileX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ScrollText, Sparkles, ChevronDown, Code2, FileText, FilePlus, FileX, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { useAuth } from "@/hooks/useAuth";
 import { changelogs } from "@/data/changelogs";
+
 
 interface AdminChangelogsProps {
   onBack: () => void;
