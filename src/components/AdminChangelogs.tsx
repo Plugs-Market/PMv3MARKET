@@ -91,19 +91,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
               <div className="px-3 py-2 space-y-1.5">
                 {sections.map((sec, sIdx) => {
                   const key = `${i}-${sIdx}`;
-                  const hasTitle = !!sec.title;
-                  if (!hasTitle) {
-                    return (
-                      <ul key={key} className="space-y-1.5 px-2 pt-1">
-                        {sec.items.map((it, j) => (
-                          <li key={j} className="text-sm text-foreground/85 flex gap-2 leading-snug">
-                            <span className="text-primary shrink-0 mt-1">›</span>
-                            <span>{it}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    );
-                  }
+                  const title = sec.title || (sections.length === 1 ? "Nouveautés" : `Partie ${sIdx + 1}`);
                   const defaultOpen = isLatest && sIdx === 0;
                   const isOpen = openSections[key] ?? defaultOpen;
                   return (
@@ -115,7 +103,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
                       <CollapsibleTrigger asChild>
                         <button className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg hover:bg-primary/5 transition-colors text-left">
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-primary/90 flex-1">
-                            {sec.title}
+                            {title}
                           </span>
                           <span className="text-[10px] text-muted-foreground/60 font-mono shrink-0">
                             {sec.items.length}
