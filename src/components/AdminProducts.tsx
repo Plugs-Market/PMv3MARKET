@@ -189,6 +189,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
 
   const renderAutopostButton = () => {
     if (activeSection !== "products" || productFormActive) return null;
+    if (user?.grade !== "Admin") return null;
     return (
       <Button
         variant="outline"
