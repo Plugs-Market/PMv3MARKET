@@ -605,7 +605,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           onClick={() => onNavigate?.("banned")}
           className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
         >
-          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length + bannedVisitors.length})
+          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length})
         </button>
       </div>
 
@@ -622,10 +622,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           <TabsTrigger value="discord" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Discord (${discordUsers.length})`} aria-label={`Discord (${discordUsers.length})`}>
             <DiscordIcon size={16} />
             <span className="text-[10px] font-bold leading-none">{discordUsers.length}</span>
-          </TabsTrigger>
-          <TabsTrigger value="visitors" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Visiteurs (${totalVisitors})`} aria-label={`Visiteurs (${totalVisitors})`}>
-            <Eye size={16} />
-            <span className="text-[10px] font-bold leading-none">{totalVisitors}</span>
           </TabsTrigger>
         </TabsList>
 
