@@ -32,7 +32,7 @@ const cleanLine = (line: string) =>
     .trim();
 
 type Guild = { id: string; name: string; icon?: string | null };
-type Channel = { id: string; name: string; type: number; parent_id?: string | null };
+type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
 
 const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
   const [showTech, setShowTech] = useState<Record<number, boolean>>({});
