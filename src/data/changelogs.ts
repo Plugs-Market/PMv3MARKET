@@ -31,6 +31,35 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.103.0",
+    date: "2026-06-17",
+    title: "Auto-post Discord des changelogs",
+    scope: "requires-config",
+    changes: [
+      "Nouveau bouton (icône avion) en haut à droite de la page Nouveautés pour configurer l'auto-post Discord.",
+      "Le bouton ne s'affiche que si un bot Discord est configuré.",
+      "Popup de configuration : interrupteur d'activation, sélection du serveur, sélection du salon ou forum.",
+      "Publication automatique du dernier changelog dans le salon choisi, avec mise en valeur dans un embed coloré (titre, liste des nouveautés, version, date).",
+      "Support des salons forum : création d'un nouveau post avec titre et embed à chaque changelog.",
+      "Aucun doublon possible : chaque version n'est postée qu'une seule fois (mémoire serveur).",
+      "À la première activation, l'historique n'est pas re-publié — seul le tout dernier changelog est envoyé.",
+      "Déclenchement silencieux au chargement de l'app, sans aucune action manuelle requise.",
+    ],
+    files: {
+      created: [
+        "supabase/functions/discord-changelog-autopost/index.ts",
+      ],
+      modified: [
+        "supabase/functions/admin-discord/index.ts",
+        "src/App.tsx",
+        "src/components/AdminChangelogs.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.102.2",
     date: "2026-06-17",
     title: "Suppression du tracking visiteurs anonymes et allègement du site",
