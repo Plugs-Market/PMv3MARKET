@@ -1117,14 +1117,24 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           )}
                           <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {hideSensitive ? "••••" : u.discord_id}</p>
                         </div>
-                        <div className="flex flex-col items-end gap-1 shrink-0">
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
                           <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                             {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                           </span>
-                          {u.is_banned && (
-                            <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-                              Banni
-                            </span>
+                          {u.is_banned ? (
+                            <>
+                              <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                Banni
+                              </span>
+                              <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10 h-6 text-[10px] px-2 gap-1" disabled={discordActionLoading === u.id} onClick={() => handleUnbanDiscord(u)}>
+                                {discordActionLoading === u.id ? <RefreshCw size={10} className="animate-spin" /> : <ShieldCheck size={10} />}
+                                Débannir
+                              </Button>
+                            </>
+                          ) : (
+                            <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10 h-6 text-[10px] px-2 gap-1" onClick={() => { setBanningDiscordUser(u); setBanReason(""); setBanDuration("24"); }}>
+                              <Ban size={10} /> Bannir
+                            </Button>
                           )}
                         </div>
                       </div>
