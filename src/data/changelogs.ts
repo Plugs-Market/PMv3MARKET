@@ -31,6 +31,27 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.102.2",
+    date: "2026-06-17",
+    title: "Suppression du tracking visiteurs anonymes et allègement du site",
+    scope: "safe-remix",
+    changes: [
+      "Suppression complète de l'onglet 'Visiteurs' dans la liste des utilisateurs admin.",
+      "Arrêt du tracking des visiteurs anonymes (non inscrits ni connectés via Telegram/Discord) pour alléger les requêtes.",
+      "Simplification du composant IpTracker : plus de génération d'ID visiteur ni d'envoi de données anonymes au backend.",
+      "Nettoyage d'AdminUsersList : suppression de l'interface VisitorRow, des états visitors/bannedVisitors et des fonctions de fetch associées.",
+      "Réduction du nombre d'appels réseau et allègement général des traitements côté client et serveur.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/components/IpTracker.tsx",
+        "src/components/AdminUsersList.tsx",
+      ],
+    },
+  },
+
+  {
     version: "2.102.1",
     date: "2026-06-17",
     title: "Admin — Onglets utilisateurs, Discord et bannissement intégré",
