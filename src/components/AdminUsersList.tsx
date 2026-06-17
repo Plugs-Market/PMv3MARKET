@@ -52,6 +52,10 @@ interface DiscordVerifiedUser {
   last_accept_language?: string | null;
   last_country?: string | null;
   app_user_id?: string | null;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  ban_until?: string | null;
+  banned_at?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
@@ -235,6 +239,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [banDuration, setBanDuration] = useState("24");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [siteActionLoading, setSiteActionLoading] = useState<string | null>(null);
+  const [banningDiscordUser, setBanningDiscordUser] = useState<DiscordVerifiedUser | null>(null);
+  const [discordActionLoading, setDiscordActionLoading] = useState<string | null>(null);
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
@@ -502,6 +508,46 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       toast.success(`${u.first_name || u.username || "Utilisateur"} débanni`);
       fetchTgUsers();
     } catch { toast.error("Erreur de connexion"); } finally { setActionLoading(null); }
+  };
+
+  const handleBanDiscord = async () => {
+    if (!banningDiscordUser) return;
+    setDiscordActionLoading(banningDiscordUser.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: {
+          action: "ban_discord_user",
+          session_token: token,
+          id: banningDiscordUser.id,
+          reason: banReason || null,
+          duration_hours: banDuration === "permanent" ? null : parseInt(banDuration),
+        },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const guildsOk = (data?.guilds || []).filter((g: any) => g.ok).length;
+      const guildsTotal = (data?.guilds || []).length;
+      const extra: string[] = [];
+      if (data?.propagation?.app_user) extra.push("compte site");
+      if (data?.propagation?.telegram) extra.push("Telegram");
+      toast.success(
+        `Banni de ${guildsOk}/${guildsTotal} serveur${guildsTotal > 1 ? "s" : ""}` +
+        (extra.length ? ` + ${extra.join(" + ")}` : "")
+      );
+      setBanningDiscordUser(null); setBanReason(""); setBanDuration("24");
+      fetchDiscordVerified();
+    } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
+  };
+
+  const handleUnbanDiscord = async (u: DiscordVerifiedUser) => {
+    setDiscordActionLoading(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("discord-verify", {
+        body: { action: "unban_discord_user", session_token: token, id: u.id },
+      });
+      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Utilisateur débanni");
+      fetchDiscordVerified();
+    } catch { toast.error("Erreur de connexion"); } finally { setDiscordActionLoading(null); }
   };
 
   const fetchVisitors = async () => {
@@ -1075,6 +1121,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                             {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                           </span>
+                          {u.is_banned && (
+                            <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                              Banni
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1171,6 +1222,34 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           ))}
                         </div>
                       )}
+
+                      {u.is_banned && (
+                        <div className="mt-3 p-2 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-0.5">
+                          {u.ban_reason && (
+                            <div><span className="text-muted-foreground">Raison : </span>{u.ban_reason}</div>
+                          )}
+                          <div>
+                            <span className="text-muted-foreground">Jusqu'au : </span>
+                            {u.ban_until ? formatDate(u.ban_until) : "Permanent"}
+                          </div>
+                          {u.banned_at && (
+                            <div><span className="text-muted-foreground">Banni le : </span>{formatDate(u.banned_at)}</div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {u.is_banned ? (
+                          <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10" disabled={discordActionLoading === u.id} onClick={() => handleUnbanDiscord(u)}>
+                            {discordActionLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                            Débannir
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => { setBanningDiscordUser(u); setBanReason(""); setBanDuration("24"); }}>
+                            <Ban size={14} /> Bannir
+                          </Button>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );
@@ -1359,6 +1438,39 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             </div>
             <Button variant="destructive" size="sm" className="w-full" onClick={handleBan} disabled={actionLoading === banningUser?.chat_id}>
               {actionLoading === banningUser?.chat_id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de bannissement — utilisateur Discord */}
+      <Dialog open={!!banningDiscordUser} onOpenChange={(v) => !v && setBanningDiscordUser(null)}>
+        <DialogContent
+          className="bg-card border-destructive/30 max-w-md"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2 text-base">
+              <Ban size={18} /> Bannir {banningDiscordUser?.discord_global_name || banningDiscordUser?.discord_username || banningDiscordUser?.discord_id}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea placeholder="Spam, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Durée</Label>
+              <select
+                value={banDuration}
+                onChange={(e) => setBanDuration(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+              >
+                {BAN_DURATIONS.map((d) => (<option key={d.value} value={d.value}>{d.label}</option>))}
+              </select>
+            </div>
+            <Button variant="destructive" size="sm" className="w-full" onClick={handleBanDiscord} disabled={discordActionLoading === banningDiscordUser?.id}>
+              {discordActionLoading === banningDiscordUser?.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
             </Button>
           </div>
         </DialogContent>
