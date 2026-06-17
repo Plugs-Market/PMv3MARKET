@@ -1443,6 +1443,39 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </DialogContent>
       </Dialog>
 
+      {/* Dialog de bannissement — utilisateur Discord */}
+      <Dialog open={!!banningDiscordUser} onOpenChange={(v) => !v && setBanningDiscordUser(null)}>
+        <DialogContent
+          className="bg-card border-destructive/30 max-w-md"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2 text-base">
+              <Ban size={18} /> Bannir {banningDiscordUser?.discord_global_name || banningDiscordUser?.discord_username || banningDiscordUser?.discord_id}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs">Raison du ban</Label>
+              <Textarea placeholder="Spam, comportement abusif..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="text-xs min-h-[60px]" />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Durée</Label>
+              <select
+                value={banDuration}
+                onChange={(e) => setBanDuration(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+              >
+                {BAN_DURATIONS.map((d) => (<option key={d.value} value={d.value}>{d.label}</option>))}
+              </select>
+            </div>
+            <Button variant="destructive" size="sm" className="w-full" onClick={handleBanDiscord} disabled={discordActionLoading === banningDiscordUser?.id}>
+              {discordActionLoading === banningDiscordUser?.id ? <RefreshCw size={14} className="animate-spin" /> : <Ban size={14} />} Confirmer le ban
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <UserSessionsDialog
         open={!!sessionsTarget}
         onOpenChange={(v) => !v && setSessionsTarget(null)}
