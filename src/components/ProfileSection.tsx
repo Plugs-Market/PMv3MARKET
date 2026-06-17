@@ -205,7 +205,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         </Button>
       </div>
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
-      <TelegramLinkWidget />
       <div className="space-y-2">
         <button
             onClick={() => openPanel(() => setShowOrders(true))}
