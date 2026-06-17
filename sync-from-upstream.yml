@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.94.2"
+        description: "Version source à copier : main ou tag ex v2.103.2"
         required: true
         default: "main"
 
@@ -122,12 +122,37 @@ jobs:
 
           echo "✅ Source prête : $(git rev-parse --short HEAD)"
 
+      - name: Snapshot edge functions AVANT copie (pour détecter suppressions)
+        id: snapshot
+        run: |
+          # Liste des dossiers d'edge functions existant dans le remix AVANT la copie
+          if [ -d supabase/functions ]; then
+            ls -1 supabase/functions 2>/dev/null \
+              | while read d; do
+                  [ -d "supabase/functions/$d" ] && [ "$d" != "_shared" ] && echo "$d"
+                done | sort -u > /tmp/remix_fns_before.txt || true
+          else
+            : > /tmp/remix_fns_before.txt
+          fi
+
+          # Liste des dossiers d'edge functions dans la SOURCE
+          ls -1 /tmp/plugsmarket-source/supabase/functions 2>/dev/null \
+            | while read d; do
+                [ -d "/tmp/plugsmarket-source/supabase/functions/$d" ] && [ "$d" != "_shared" ] && echo "$d"
+              done | sort -u > /tmp/source_fns.txt || true
+
+          echo "ℹ️ $(wc -l < /tmp/remix_fns_before.txt) fonctions dans le remix avant copie."
+          echo "ℹ️ $(wc -l < /tmp/source_fns.txt) fonctions dans la source."
+
       - name: Créer la branche de mise à jour
         run: |
           git checkout -b "${{ steps.source_ref.outputs.branch }}"
 
       - name: Copier le code source en gardant les fichiers du remix
         run: |
+          # rsync SANS --delete : on garde les fichiers ajoutés par le remix
+          # MAIS on veut supprimer les edge functions retirées de la source.
+          # On gère ça séparément après la copie (étape "Supprimer edge functions...").
           rsync -a \
             --exclude='.git/' \
             --exclude='.github/' \
@@ -144,52 +169,102 @@ jobs:
             /tmp/plugsmarket-source/ ./
 
           mkdir -p .github/workflows
-          cp /tmp/plugsmarket-source/sync-from-upstream.yml .github/workflows/sync-from-upstream.yml
+          cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/sync-from-upstream.yml \
+             .github/workflows/sync-from-upstream.yml 2>/dev/null \
+             || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
+                   .github/workflows/sync-from-upstream.yml 2>/dev/null || true
+
+          # Supprimer les edge functions qui n'existent plus dans la source
+          # (sinon Lovable Cloud continue à les exposer alors que le code est obsolète).
+          DELETED_FNS=$(comm -23 /tmp/remix_fns_before.txt /tmp/source_fns.txt || true)
+          if [ -n "$DELETED_FNS" ]; then
+            echo "🗑️ Edge functions à supprimer (présentes côté remix, absentes côté source) :"
+            echo "$DELETED_FNS"
+            while IFS= read -r fn; do
+              [ -z "$fn" ] && continue
+              [ -d "supabase/functions/$fn" ] && rm -rf "supabase/functions/$fn"
+            done <<< "$DELETED_FNS"
+          fi
+          echo "$DELETED_FNS" > /tmp/deleted_fns.txt
 
           # Fusion intelligente de supabase/config.toml :
-          # on garde le project_id du remix mais on ajoute toute nouvelle
-          # section [functions.xxx] de la source (verify_jwt, import_map, etc.)
+          # - on garde project_id et secrets-style du remix
+          # - on AJOUTE toute nouvelle section [functions.xxx] de la source
+          # - on ÉCRASE les sections [functions.xxx] existantes pour récupérer
+          #   les changements (verify_jwt, import_map, etc.) — sinon un toggle
+          #   `verify_jwt = false` ajouté côté source ne serait jamais appliqué.
+          # - on SUPPRIME les sections [functions.xxx] dont la fonction a été retirée.
           if [ -f /tmp/plugsmarket-source/supabase/config.toml ]; then
             python3 - <<'PY'
           import re, pathlib
           src = pathlib.Path('/tmp/plugsmarket-source/supabase/config.toml').read_text()
           dst_path = pathlib.Path('supabase/config.toml')
           dst = dst_path.read_text() if dst_path.exists() else ''
-          
-          def sections(text):
-              out = {}
-              current = None
+          source_fns = set(
+              l.strip() for l in pathlib.Path('/tmp/source_fns.txt').read_text().splitlines()
+              if l.strip()
+          )
+
+          def split_sections(text):
+              """Retourne [(header_or_None, section_name_or_None, full_block)]."""
+              blocks = []
+              current_name = None
               buf = []
-              for line in text.splitlines():
+              for line in text.splitlines(keepends=False):
                   m = re.match(r'^\s*\[([^\]]+)\]\s*$', line)
                   if m:
-                      if current is not None:
-                          out[current] = '\n'.join(buf).rstrip()
-                      current = m.group(1)
+                      if buf:
+                          blocks.append((current_name, '\n'.join(buf)))
+                      current_name = m.group(1)
                       buf = [line]
                   else:
-                      if current is None:
-                          out.setdefault('__header__', []).append(line) if False else None
-                      else:
-                          buf.append(line)
-              if current is not None:
-                  out[current] = '\n'.join(buf).rstrip()
-              return out
-          
-          src_secs = sections(src)
-          dst_secs = sections(dst)
-          
+                      buf.append(line)
+              if buf:
+                  blocks.append((current_name, '\n'.join(buf)))
+              return blocks
+
+          src_blocks = split_sections(src)
+          dst_blocks = split_sections(dst)
+
+          # 1. Index des sections source par nom
+          src_by_name = {name: body for name, body in src_blocks if name}
+
+          # 2. Reconstruction du dst :
+          #    - sections non-functions : on garde celles du remix (project_id etc.)
+          #    - sections functions.* : on prend la version source si la fonction existe
+          #      encore, sinon on supprime
+          new_blocks = []
+          handled_function_sections = set()
+          for name, body in dst_blocks:
+              if name and name.startswith('functions.'):
+                  fn_name = name.split('.', 1)[1]
+                  if fn_name not in source_fns:
+                      continue  # fonction supprimée côté source -> drop
+                  if name in src_by_name:
+                      new_blocks.append((name, src_by_name[name]))
+                      handled_function_sections.add(name)
+                  else:
+                      # Fonction existante côté source mais pas de section explicite : on garde
+                      new_blocks.append((name, body))
+              else:
+                  new_blocks.append((name, body))
+
+          # 3. Ajout des nouvelles sections functions.* présentes côté source
           added = []
-          for name, body in src_secs.items():
-              if name.startswith('functions.') and name not in dst_secs:
-                  dst = dst.rstrip() + '\n\n' + body + '\n'
-                  added.append(name)
-          
+          for name, body in src_blocks:
+              if name and name.startswith('functions.') and name not in handled_function_sections:
+                  fn_name = name.split('.', 1)[1]
+                  if fn_name in source_fns:
+                      new_blocks.append((name, body))
+                      added.append(name)
+
+          # 4. Sérialisation
+          out = '\n'.join(body for _, body in new_blocks).rstrip() + '\n'
+          dst_path.write_text(out)
+          print(f"⚙️ config.toml : {len(added)} nouvelle(s) section(s) ajoutée(s), "
+                f"{len(handled_function_sections)} mise(s) à jour.")
           if added:
-              dst_path.write_text(dst)
-              print('⚙️ Nouvelles sections config.toml ajoutées :', ', '.join(added))
-          else:
-              print('ℹ️ Aucune nouvelle section [functions.*] à fusionner.')
+              print('   Ajouts :', ', '.join(added))
           PY
           fi
 
@@ -208,53 +283,93 @@ jobs:
             echo "✅ Différences trouvées : une Pull Request va être créée."
           fi
 
-      - name: Détecter migrations, edge functions, secrets et buckets
+      - name: Détecter migrations, edge functions, secrets, buckets, tables
         id: detect
         if: steps.diff.outputs.has_changes == 'true'
         run: |
-          # Nouvelles migrations SQL
-          NEW_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'supabase/migrations/**' | grep -E '\.sql$' || true)
+          # --- Migrations SQL ajoutées (triées chronologiquement par nom de fichier) ---
+          NEW_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'supabase/migrations/**' \
+            | grep -E '\.sql$' | sort || true)
 
-          # Edge functions modifiées (nom = 1er segment après supabase/functions/)
+          # --- Edge functions modifiées (nom = 1er segment) ---
+          # Inclut les fichiers ajoutés ET modifiés. Filtre _shared mais signale
+          # séparément si _shared a changé (impact transversal).
           CHANGED_FUNCTIONS=$(git diff --cached --name-only -- 'supabase/functions/**' \
             | awk -F/ 'NF>=3 && $3!="_shared" {print $3}' | sort -u | grep -v '^$' || true)
 
-          # Secrets requis détectés dans les edge functions ajoutées/modifiées
-          # (toute occurrence Deno.env.get("XXX") ou Deno.env.get('XXX'))
+          SHARED_CHANGED=$(git diff --cached --name-only -- 'supabase/functions/_shared/**' \
+            | sort -u || true)
+
+          DELETED_FUNCTIONS=$(cat /tmp/deleted_fns.txt 2>/dev/null | grep -v '^$' || true)
+
+          # --- Secrets requis : on scanne TOUTES les edge functions de la source,
+          # pas seulement les modifiées. Un gros saut de versions peut introduire
+          # un secret dans une fonction non-modifiée par CETTE PR mais absente
+          # du remix. Mieux vaut sur-lister que sous-lister.
           REQUIRED_SECRETS=""
-          if [ -n "$CHANGED_FUNCTIONS" ]; then
-            while IFS= read -r fn; do
-              [ -z "$fn" ] && continue
-              if [ -d "supabase/functions/$fn" ]; then
-                grep -rhoE "Deno\.env\.get\(['\"][A-Z0-9_]+['\"]\)" "supabase/functions/$fn" 2>/dev/null \
-                  | sed -E "s/.*['\"]([A-Z0-9_]+)['\"].*/\1/"
-              fi
-            done <<< "$CHANGED_FUNCTIONS" \
+          if [ -d supabase/functions ]; then
+            find supabase/functions -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' \) \
+              -exec grep -hoE "Deno\.env\.get\(['\"][A-Z0-9_]+['\"]\)" {} + 2>/dev/null \
+              | sed -E "s/.*['\"]([A-Z0-9_]+)['\"].*/\1/" \
               | sort -u \
               | grep -vE '^(SUPABASE_URL|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_DB_URL|SUPABASE_PUBLISHABLE_KEY|SUPABASE_PUBLISHABLE_KEYS|SUPABASE_SECRET_KEYS|SUPABASE_JWKS|LOVABLE_API_KEY)$' \
               > /tmp/required_secrets.txt || true
             REQUIRED_SECRETS=$(cat /tmp/required_secrets.txt 2>/dev/null || true)
           fi
 
-          # Buckets storage référencés dans les migrations ajoutées
-          NEW_BUCKETS=""
+          # --- Buckets storage : depuis les migrations ajoutées + depuis le code edge ---
+          {
+            if [ -n "$NEW_MIGRATIONS" ]; then
+              while IFS= read -r mig; do
+                [ -z "$mig" ] && continue
+                [ -f "$mig" ] || continue
+                grep -hoE "storage\.buckets[^;]*VALUES\s*\(\s*'[^']+'" "$mig" 2>/dev/null \
+                  | sed -E "s/.*'([^']+)'.*/\1/"
+                grep -hoE "create_bucket\(\s*'[^']+'" "$mig" 2>/dev/null \
+                  | sed -E "s/.*'([^']+)'.*/\1/"
+              done <<< "$NEW_MIGRATIONS"
+            fi
+            # Buckets référencés par le code edge (storage.from('xxx'))
+            if [ -d supabase/functions ]; then
+              find supabase/functions -type f \( -name '*.ts' -o -name '*.js' \) \
+                -exec grep -hoE "storage\.from\(\s*['\"][a-z0-9_-]+['\"]\s*\)" {} + 2>/dev/null \
+                | sed -E "s/.*['\"]([a-z0-9_-]+)['\"].*/\1/"
+            fi
+          } | sort -u | grep -v '^$' > /tmp/all_buckets.txt || true
+          NEW_BUCKETS=$(cat /tmp/all_buckets.txt 2>/dev/null || true)
+
+          # --- Nouvelles tables créées par les migrations ajoutées + vérif GRANT ---
+          NEW_TABLES=""
+          TABLES_WITHOUT_GRANT=""
           if [ -n "$NEW_MIGRATIONS" ]; then
             while IFS= read -r mig; do
               [ -z "$mig" ] && continue
               [ -f "$mig" ] || continue
-              grep -hoE "storage\.buckets[^;]*VALUES\s*\(\s*'[^']+'" "$mig" 2>/dev/null \
-                | sed -E "s/.*'([^']+)'.*/\1/"
-              grep -hoE "create_bucket\(\s*'[^']+'" "$mig" 2>/dev/null \
-                | sed -E "s/.*'([^']+)'.*/\1/"
-            done <<< "$NEW_MIGRATIONS" | sort -u > /tmp/new_buckets.txt || true
-            NEW_BUCKETS=$(cat /tmp/new_buckets.txt 2>/dev/null || true)
+              # Extrait noms de tables publiques créées
+              grep -hioE "create table (if not exists )?(public\.)?[a-z_][a-z0-9_]*" "$mig" 2>/dev/null \
+                | sed -E 's/[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Aa][Bb][Ll][Ee] ([Ii][Ff] [Nn][Oo][Tt] [Ee][Xx][Ii][Ss][Tt][Ss] )?(public\.)?//' \
+                | while read t; do
+                    t=$(echo "$t" | tr -d ' "')
+                    [ -z "$t" ] && continue
+                    echo "$t"
+                    if ! grep -qiE "grant [a-z, ]+on (public\.)?$t to " "$mig"; then
+                      echo "$t" >> /tmp/tables_without_grant.txt
+                    fi
+                  done
+            done <<< "$NEW_MIGRATIONS" | sort -u > /tmp/new_tables.txt || true
+            NEW_TABLES=$(cat /tmp/new_tables.txt 2>/dev/null || true)
+            TABLES_WITHOUT_GRANT=$(cat /tmp/tables_without_grant.txt 2>/dev/null | sort -u || true)
           fi
 
           {
             echo "new_migrations<<EOF"; echo "${NEW_MIGRATIONS:-(aucune)}"; echo "EOF"
             echo "changed_functions<<EOF"; echo "${CHANGED_FUNCTIONS:-(aucune)}"; echo "EOF"
-            echo "required_secrets<<EOF"; echo "${REQUIRED_SECRETS:-(aucun nouveau)}"; echo "EOF"
+            echo "deleted_functions<<EOF"; echo "${DELETED_FUNCTIONS:-(aucune)}"; echo "EOF"
+            echo "shared_changed<<EOF"; echo "${SHARED_CHANGED:-(aucun)}"; echo "EOF"
+            echo "required_secrets<<EOF"; echo "${REQUIRED_SECRETS:-(aucun)}"; echo "EOF"
             echo "new_buckets<<EOF"; echo "${NEW_BUCKETS:-(aucun)}"; echo "EOF"
+            echo "new_tables<<EOF"; echo "${NEW_TABLES:-(aucune)}"; echo "EOF"
+            echo "tables_without_grant<<EOF"; echo "${TABLES_WITHOUT_GRANT:-(aucune)}"; echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Commit update
@@ -276,8 +391,12 @@ jobs:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
           CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
+          DELETED_FUNCTIONS: ${{ steps.detect.outputs.deleted_functions }}
+          SHARED_CHANGED: ${{ steps.detect.outputs.shared_changed }}
           REQUIRED_SECRETS: ${{ steps.detect.outputs.required_secrets }}
           NEW_BUCKETS: ${{ steps.detect.outputs.new_buckets }}
+          NEW_TABLES: ${{ steps.detect.outputs.new_tables }}
+          TABLES_WITHOUT_GRANT: ${{ steps.detect.outputs.tables_without_grant }}
         run: |
           {
             echo "Mise à jour automatique du remix depuis Plugs Market v2."
@@ -286,40 +405,73 @@ jobs:
             echo ""
             echo "### 🤖 Ce qui se passe après merge sur main"
             echo ""
-            echo "- ✅ **config.toml** déjà fusionné dans cette PR (nouvelles sections \`[functions.xxx]\` ajoutées)"
-            echo "- ✅ **Edge functions** redéployées automatiquement par **Lovable Cloud** via sa sync GitHub native (dès que \`supabase/functions/**\` change sur \`main\`)"
-            echo "- ⚠️ **Migrations SQL** à appliquer **manuellement** côté Lovable Cloud (Database → Migrations)"
+            echo "- ✅ **config.toml** fusionné : ajout des nouvelles sections \`[functions.xxx]\`, **mise à jour** des sections existantes (verify_jwt, import_map…), suppression des sections orphelines."
+            echo "- ✅ **Edge functions** redéployées automatiquement par **Lovable Cloud** via sa sync GitHub native (dès que \`supabase/functions/**\` change sur \`main\`)."
+            echo "- ✅ **Edge functions supprimées côté source** : retirées du repo remix par ce workflow (Lovable Cloud les désactive automatiquement)."
+            echo "- ⚠️ **Migrations SQL** à appliquer **manuellement** côté Lovable Cloud (Database → Migrations), **dans l'ordre chronologique listé ci-dessous**."
             echo ""
             echo "ℹ️ Aucun secret Supabase n'est nécessaire dans GitHub Actions : tout est géré côté Lovable Cloud."
             echo ""
-            echo "### 📜 Nouvelles migrations SQL détectées"
+            echo "### 📜 Nouvelles migrations SQL — À APPLIQUER DANS CET ORDRE"
             echo '```'
             echo "$NEW_MIGRATIONS"
             echo '```'
             echo ""
+            echo "### 🏗️ Nouvelles tables publiques créées"
+            echo '```'
+            echo "$NEW_TABLES"
+            echo '```'
+            echo ""
+            if [ -n "$TABLES_WITHOUT_GRANT" ] && [ "$TABLES_WITHOUT_GRANT" != "(aucune)" ]; then
+              echo "### 🚨 ALERTE — Tables sans GRANT détecté dans la migration"
+              echo ""
+              echo "Ces tables sont créées mais aucun \`GRANT\` n'a été détecté dans la même migration. Sans GRANT, les requêtes échoueront en runtime avec une erreur de permission. Vérifie le contenu des migrations avant de les appliquer :"
+              echo '```'
+              echo "$TABLES_WITHOUT_GRANT"
+              echo '```'
+              echo ""
+            fi
             echo "### ⚡ Edge Functions modifiées (redéploiement auto par Lovable Cloud)"
             echo '```'
             echo "$CHANGED_FUNCTIONS"
             echo '```'
             echo ""
-            echo "### 🔐 ACTION MANUELLE — Nouveaux secrets potentiellement requis"
+            if [ -n "$DELETED_FUNCTIONS" ] && [ "$DELETED_FUNCTIONS" != "(aucune)" ]; then
+              echo "### 🗑️ Edge Functions supprimées côté source (retirées du remix par ce workflow)"
+              echo '```'
+              echo "$DELETED_FUNCTIONS"
+              echo '```'
+              echo ""
+            fi
+            if [ -n "$SHARED_CHANGED" ] && [ "$SHARED_CHANGED" != "(aucun)" ]; then
+              echo "### 🔁 Code partagé \`supabase/functions/_shared/\` modifié — IMPACT TRANSVERSAL"
+              echo ""
+              echo "Ces fichiers sont importés par plusieurs edge functions. Toutes les fonctions qui les importent seront redéployées automatiquement, mais vérifie les logs après merge :"
+              echo '```'
+              echo "$SHARED_CHANGED"
+              echo '```'
+              echo ""
+            fi
+            echo "### 🔐 ACTION MANUELLE — Secrets référencés par les edge functions de la source"
             echo ""
-            echo "Ces secrets sont lus par des edge functions modifiées. Vérifie qu'ils existent côté Lovable Cloud du remix (Cloud → Secrets) :"
+            echo "Liste **exhaustive** des secrets utilisés par toutes les edge functions de la source (pas seulement celles modifiées). Vérifie qu'ils existent côté Lovable Cloud du remix (Cloud → Secrets). Tout secret manquant = edge function qui plante au runtime :"
             echo '```'
             echo "$REQUIRED_SECRETS"
             echo '```'
             echo ""
-            echo "### 🗂️ ACTION MANUELLE — Nouveaux buckets storage détectés"
+            echo "### 🗂️ ACTION MANUELLE — Buckets storage référencés (migrations + code edge)"
             echo ""
             echo "Crée-les côté remix s'ils n'existent pas déjà (Cloud → Storage) :"
             echo '```'
             echo "$NEW_BUCKETS"
             echo '```'
             echo ""
-            echo "### 🔎 Après merge, vérifie"
-            echo "1. **Lovable Cloud** du remix : applique les migrations SQL (Database → Migrations)."
-            echo "2. **Lovable Cloud** du remix : edge functions redéployées (logs functions)."
-            echo "3. **Preview** du remix : feature visible et fonctionnelle."
+            echo "### 🔎 Checklist post-merge"
+            echo "1. **Lovable Cloud** du remix → Database → Migrations : applique les SQL **dans l'ordre listé**."
+            echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent."
+            echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
+            echo "4. **Lovable Cloud** du remix → Edge Functions → Logs : confirme l'absence d'erreurs."
+            echo "5. **Preview** du remix : teste les features impactées."
           } > /tmp/pr-body.md
 
           gh pr create \
