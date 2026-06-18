@@ -37,6 +37,23 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("auth-providers-status", { body: {} });
+        if (cancelled || error) return;
+        setProviders({
+          telegram_enabled: !!(data as any)?.telegram_enabled,
+          discord_login_enabled: !!(data as any)?.discord_login_enabled,
+        });
+      } catch { /* keep buttons hidden on error */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   
   
 
