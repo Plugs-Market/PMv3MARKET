@@ -16,7 +16,9 @@ import CartPage from "./pages/CartPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import TermsPage from "./pages/TermsPage.tsx";
 import PrivacyPage from "./pages/PrivacyPage.tsx";
-import FeaturesPage from "./pages/FeaturesPage.tsx";
+import BlogHomePage from "./pages/blog/BlogHomePage.tsx";
+import BlogCategoryPage from "./pages/blog/BlogCategoryPage.tsx";
+import BlogPostPage from "./pages/blog/BlogPostPage.tsx";
 import GroupChatPage from "./pages/GroupChatPage.tsx";
 import ChatMembersPage from "./pages/ChatMembersPage.tsx";
 import InfosPage from "./pages/InfosPage.tsx";
@@ -79,7 +81,9 @@ const App = () => (
                     <Route path="/cart" element={<CartPage />} />
                     <Route path="/terms" element={<TermsPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />
-                    <Route path="/features" element={<FeaturesPage />} />
+                    <Route path="/blog" element={<BlogHomePage />} />
+                    <Route path="/blog/c/:slug" element={<BlogCategoryPage />} />
+                    <Route path="/blog/p/:slug" element={<BlogPostPage />} />
                     <Route path="/chat" element={<GroupChatPage />} />
                     <Route path="/chat/members" element={<ChatMembersPage />} />
 

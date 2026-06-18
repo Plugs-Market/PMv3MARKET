@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Newspaper } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { BlogCategory, BlogPostSummary } from "@/lib/blog";
+import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
+import BlogPostCard from "@/components/blog/BlogPostCard";
+import BottomNav from "@/components/BottomNav";
+import { Button } from "@/components/ui/button";
+
+const BlogHomePage = () => {
+  const navigate = useNavigate();
+  const [cats, setCats] = useState<BlogCategory[]>([]);
+  const [posts, setPosts] = useState<BlogPostSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      const [c, p] = await Promise.all([
+        supabase.functions.invoke("blog-public", { body: { action: "list_categories" } }),
+        supabase.functions.invoke("blog-public", { body: { action: "list_posts", limit: 12 } }),
+      ]);
+      if (c.data?.success) setCats(c.data.items || []);
+      if (p.data?.success) setPosts(p.data.items || []);
+      setLoading(false);
+    })();
+  }, []);
+
+  const handleTabChange = (tab: string) => {
+    if (tab === "faq") navigate("/infos");
+    else if (tab === "menu") navigate("/");
+    else navigate(`/?tab=${tab}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      <div className="px-4 py-6 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/infos")}>
+            <ArrowLeft size={20} />
+          </Button>
+          <Newspaper className="text-primary" size={24} />
+          <h1 className="font-display text-2xl font-bold neon-text">Forums & Blogs</h1>
+        </div>
+
+        {loading ? (
+          <p className="text-muted-foreground text-center py-12">Chargement…</p>
+        ) : (
+          <>
+            <section className="mb-8">
+              <h2 className="font-display text-base font-semibold text-foreground mb-3">Catégories</h2>
+              <div className="rounded-xl bg-card card-neon-border p-3">
+                <BlogCategoryTree categories={cats} />
+              </div>
+            </section>
+
+            <section>
+              <h2 className="font-display text-base font-semibold text-foreground mb-3">Derniers articles</h2>
+              {posts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aucun article publié.</p>
+              ) : (
+                <div className="space-y-3">
+                  {posts.map((p) => <BlogPostCard key={p.id} post={p} />)}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+    </div>
+  );
+};
+
+export default BlogHomePage;

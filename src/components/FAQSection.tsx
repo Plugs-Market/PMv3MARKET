@@ -8,7 +8,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { parseBBCode } from "@/lib/bbcode";
 import { Link } from "react-router-dom";
-import { FileText, Shield, Sparkles } from "lucide-react";
+import { FileText, Shield, Newspaper } from "lucide-react";
 import SocialLinksWidget from "@/components/SocialLinksWidget";
 
 interface FAQItem {
@@ -97,11 +97,11 @@ const FAQSection = () => {
 
       <div className="flex flex-col gap-2 mt-8">
         <Link
-          to="/features"
+          to="/blog"
           className="flex items-center gap-2 px-4 py-3 rounded-xl bg-card card-neon-border text-sm text-muted-foreground hover:text-primary transition-colors"
         >
-          <Sparkles size={16} />
-          Nos Fonctionnalités
+          <Newspaper size={16} />
+          Forums & Blogs
         </Link>
         <Link
           to="/terms"

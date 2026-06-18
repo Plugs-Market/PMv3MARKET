@@ -1,4 +1,4 @@
-import { Shield, MessageSquare, FolderOpen } from "lucide-react";
+import { Shield, MessageSquare, FolderOpen, Newspaper } from "lucide-react";
 import { Users, Store, Globe, Wrench } from "lucide-react";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 
@@ -49,6 +49,13 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
       description: "Photos & vidéos du cloud",
       icon: FolderOpen,
       onClick: () => onNavigate?.("medias"),
+    },
+    {
+      id: "blog",
+      label: "Forums & Blogs",
+      description: "Articles, catégories & commentaires",
+      icon: Newspaper,
+      onClick: () => onNavigate?.("blog"),
     },
   ];
 

@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, FileText, Save, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { BlogCategory, BlogPost } from "@/lib/blog";
+import { markdownUser } from "@/lib/markdownUser";
+
+const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
+  const { user } = useAuth();
+  const isDemo = user?.grade === "Demo Admin";
+  const [cats, setCats] = useState<BlogCategory[]>([]);
+  const [title, setTitle] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [content, setContent] = useState("");
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [cover, setCover] = useState("");
+  const [authorName, setAuthorName] = useState("");
+  const [isPublished, setIsPublished] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [loading, setLoading] = useState(!!postId);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const token = localStorage.getItem("plugs_market_token");
+      const c = await supabase.functions.invoke("admin-blog", { body: { action: "list_categories", session_token: token } });
+      if (c.data?.success) setCats(c.data.items || []);
+      if (postId) {
+        const p = await supabase.functions.invoke("admin-blog", { body: { action: "get_post", session_token: token, id: postId } });
+        if (p.data?.success && p.data.item) {
+          const post: BlogPost = p.data.item;
+          setTitle(post.title);
+          setExcerpt(post.excerpt || "");
+          setContent(post.content || "");
+          setCategoryId(post.category_id || "");
+          setCover(post.cover_image_url || "");
+          setAuthorName(post.author_name || "");
+          setIsPublished(post.is_published);
+        }
+        setLoading(false);
+      }
+    })();
+  }, [postId]);
+
+  const save = async () => {
+    if (!title.trim()) { toast.error("Titre requis"); return; }
+    setSaving(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const payload = {
+      title, content, excerpt,
+      category_id: categoryId || null,
+      cover_image_url: cover || null,
+      author_name: authorName,
+      is_published: isPublished,
+    };
+    const action = postId ? "update_post" : "create_post";
+    const { data } = await supabase.functions.invoke("admin-blog", {
+      body: { action, session_token: token, id: postId, ...payload },
+    });
+    setSaving(false);
+    if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
+    toast.success(postId ? "Enregistré" : "Article créé");
+    onBack();
+  };
+
+  if (loading) return <div className="px-4 py-6"><p className="text-muted-foreground text-center">Chargement…</p></div>;
+
+  return (
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft size={20} /></Button>
+        <FileText className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">{postId ? "Modifier" : "Nouvel article"}</h2>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label className="text-xs text-muted-foreground">Titre</label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre" disabled={isDemo} />
+        </div>
+
+        <div>
+          <label className="text-xs text-muted-foreground">Catégorie</label>
+          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={isDemo}
+            className="w-full bg-background border border-border rounded-md px-2 py-2 text-sm">
+            <option value="">— Aucune —</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label className="text-xs text-muted-foreground">Auteur</label>
+          <Input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Admin" disabled={isDemo} />
+        </div>
+
+        <div>
+          <label className="text-xs text-muted-foreground">Image de couverture (URL)</label>
+          <Input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://..." disabled={isDemo} />
+        </div>
+
+        <div>
+          <label className="text-xs text-muted-foreground">Extrait</label>
+          <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} placeholder="Résumé court" disabled={isDemo} />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs text-muted-foreground">Contenu (markdown : **gras**, *italique*, __souligné__, ~~barré~~, [lien](url), ```code```)</label>
+            <button type="button" onClick={() => setShowPreview((s) => !s)} className="text-xs text-primary flex items-center gap-1">
+              <Eye size={12} />{showPreview ? "Édition" : "Aperçu"}
+            </button>
+          </div>
+          {showPreview ? (
+            <div
+              className="min-h-[200px] rounded-md border border-border bg-background p-3 text-sm break-words"
+              dangerouslySetInnerHTML={{ __html: markdownUser(content) }}
+            />
+          ) : (
+            <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={14} disabled={isDemo} />
+          )}
+        </div>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} disabled={isDemo} />
+          Publier (visible publiquement)
+        </label>
+
+        <Button onClick={save} disabled={saving || isDemo} className="w-full">
+          <Save size={16} className="mr-2" />{saving ? "Enregistrement…" : "Enregistrer"}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default AdminBlogPostEditor;
