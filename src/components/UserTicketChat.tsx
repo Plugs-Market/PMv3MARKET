@@ -6,6 +6,7 @@ import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, Shie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { markdownUser } from "@/lib/markdownUser";
 
 interface Message {
   id: string;
