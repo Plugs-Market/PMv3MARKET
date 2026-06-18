@@ -153,6 +153,10 @@ jobs:
           # rsync SANS --delete : on garde les fichiers ajoutés par le remix
           # MAIS on veut supprimer les edge functions retirées de la source.
           # On gère ça séparément après la copie (étape "Supprimer edge functions...").
+          # IMPORTANT : on garde les pointeurs .asset.json de src/assets/
+          # (sinon les imports type `import hero from "@/assets/hero-banner.jpg.asset.json"`
+          #  cassent le build avec ENOENT après sync). Les binaires propres au remix
+          # (logo.png, etc.) ne sont PAS touchés grâce à l'exclude générique qui suit.
           rsync -a \
             --exclude='.git/' \
             --exclude='.github/' \
@@ -161,12 +165,17 @@ jobs:
             --exclude='tailwind.config.ts' \
             --exclude='index.html' \
             --exclude='public/' \
-            --exclude='src/assets/' \
+            --include='src/assets/' \
+            --include='src/assets/*.asset.json' \
+            --include='src/assets/**/*.asset.json' \
+            --exclude='src/assets/*' \
+            --exclude='src/assets/**' \
             --exclude='supabase/config.toml' \
             --exclude='src/integrations/supabase/client.ts' \
             --exclude='src/integrations/supabase/types.ts' \
             --exclude='.env' \
             /tmp/plugsmarket-source/ ./
+
 
           mkdir -p .github/workflows
           cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/sync-from-upstream.yml \

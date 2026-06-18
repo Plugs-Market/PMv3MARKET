@@ -31,6 +31,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.3",
+    date: "2026-06-18",
+    title: "Sync Remix — fix build ENOENT sur les pointeurs .asset.json (HeroBanner)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 CORRECTION BUILD APRÈS SYNC ━━━━━━━━━━",
+      "Après mise à jour d'un remix via le workflow GitHub, le build de production échouait avec « ENOENT: src/assets/hero-banner.jpg.asset.json » (importé par HeroBanner).",
+      "Cause racine : le workflow de sync excluait totalement le dossier src/assets/ pour préserver les binaires propres au remix. Conséquence : les nouveaux pointeurs .asset.json (qui sont du JSON, pas des binaires) n'étaient jamais copiés, et le code source importé les attendait.",
+      "━━━━━━━━━━ ✅ NOUVELLE RÈGLE DE SYNC ━━━━━━━━━━",
+      "Le workflow copie désormais uniquement les fichiers `.asset.json` (pointeurs CDN, légers) depuis le dépôt source.",
+      "Les binaires propres au remix (logo.png, médias custom, etc.) restent intouchés.",
+      "Le build de production passe à nouveau après chaque sync.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.2",
     date: "2026-06-18",
     title: "Auto-post Discord Produits — combolists serveurs/salons/boutons visibles sur tous les remix",
