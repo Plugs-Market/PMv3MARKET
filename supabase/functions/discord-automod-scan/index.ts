@@ -416,7 +416,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           else if (del.status === 404) { deleted++; actions.push("Message déjà supprimé ou bloqué par Discord"); messageDeleted = true; }
           else { actions.push(`Suppression échouée (${del.status})`); errors++; }
 
-          const userId = String(message.author?.id || "");
+          // userId already resolved at the top of the message loop.
           if (userId) {
             try {
               if (job.filter.timeout_enabled && Number(job.filter.timeout_seconds) > 0) {
