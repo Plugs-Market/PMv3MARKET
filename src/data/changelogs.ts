@@ -36,6 +36,36 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.11",
+    date: "2026-06-18",
+    title: "Suivi des mises à jour plus fiable — rien ne sera oublié d'une version à l'autre",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
+      "La page Nouveautés reste exactement comme avant : claire, sans jargon, orientée bénéfice.",
+      "En coulisses, un second carnet de bord plus détaillé est désormais tenu à jour automatiquement à chaque modification du projet.",
+      "Résultat : moins d'oublis entre deux versions, et les correctifs reportés sur tes autres projets (remix) arrivent plus complets.",
+      "━━━━━━━━━━ 🧠 COMMENT ÇA MARCHE ━━━━━━━━━━",
+      "À chaque changement, deux entrées sont créées en même temps avec le même numéro de version : une pour toi (lisible), une pour l'assistant (technique).",
+      "Avant chaque modification, l'assistant relit son carnet technique pour ne pas répéter une erreur passée (par ex. une fonction backend non redéployée, une migration oubliée, un secret manquant).",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Rien à configurer. C'est une amélioration de processus interne.",
+    ],
+    files: {
+      created: [
+        ".lovable/changelog-technical.md",
+      ],
+      modified: [
+        "src/data/changelogs.ts",
+        ".lovable/memory/index.md",
+        ".lovable/memory/features/changelog-system.md",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.10",
     date: "2026-06-18",
     title: "Sync remix — workflow optionnel pour les edge functions (correction tokens Lovable Cloud)",
