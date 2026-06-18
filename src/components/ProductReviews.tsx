@@ -278,9 +278,10 @@ export default function ProductReviews({ productId }: { productId: string }) {
                   )}
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed pl-9">
-                {review.comment}
-              </p>
+              <div
+                className="text-sm text-muted-foreground leading-relaxed pl-9 break-words"
+                dangerouslySetInnerHTML={{ __html: markdownUser(review.comment) }}
+              />
             </div>
           ))}
         </div>
