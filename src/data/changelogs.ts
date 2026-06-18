@@ -33,26 +33,35 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.104.8",
     date: "2026-06-18",
-    title: "Listes déroulantes visibles au-dessus des fenêtres (correctif rétro-sync remix)",
-    scope: "safe-remix",
+    title: "Rattrapage sync remix — tables Discord manquantes et règles CSS globales protégées",
+    scope: "requires-config",
     changes: [
       "━━━━━━━━━━ 🪟 LISTES DÉROULANTES & MODALES ━━━━━━━━━━",
-      "Les listes déroulantes (sélecteurs de serveur, salon, rôle, durée de bannissement, etc.) s'ouvrent désormais toujours par-dessus les fenêtres et pop-ups d'administration.",
-      "Avant : sur certains remix, la liste s'ouvrait mais restait cachée derrière la fenêtre, donnant l'impression que le bouton ne marchait pas.",
-      "Cause : une règle d'affichage globale du wrapper des listes déroulantes manquait dans la feuille de style principale.",
-      "━━━━━━━━━━ 🔁 RATTRAPAGE DE SYNC ━━━━━━━━━━",
-      "Cette correction avait déjà été appliquée côté projet source mais n'avait pas été listée dans un changelog précédent — donc la copie GitHub vers les remix ne l'avait pas embarquée.",
-      "En la déclarant ici, la prochaine synchronisation de chaque remix copiera bien `src/index.css` et `src/components/ui/select.tsx` à jour.",
-      "Règle ajoutée pour l'avenir : tout correctif visuel ou comportemental doit avoir son entrée changelog avec les fichiers exacts dans `files.modified`, sinon la sync remix le saute.",
+      "Les listes déroulantes (sélecteurs de serveur, salon, rôle, durée de bannissement, etc.) s'ouvrent désormais toujours par-dessus les fenêtres et pop-ups d'administration sur TOUS les remix.",
+      "Cause profonde : le fichier de style principal était volontairement exclu de la sync GitHub (pour préserver le branding de chaque remix), donc toute règle CSS globale ajoutée n'arrivait jamais aux remix.",
+      "Solution : création d'un fichier dédié `src/styles/global-overrides.css` (non protégé par la sync) qui contient désormais toutes les règles globales à propager. Importé automatiquement au démarrage.",
+      "━━━━━━━━━━ 🗄️ RATTRAPAGE TABLES DISCORD ━━━━━━━━━━",
+      "Plusieurs entrées de changelog précédentes (auto-post produits Discord, auto-post changelogs Discord, sécurité auto-post) ne listaient pas le fichier SQL associé dans `files.created`.",
+      "Conséquence : la sync GitHub copiait bien le code, mais le script qui applique les migrations dans la base de données du remix ne savait pas qu'il y avait des tables à créer — résultat, listes vides ou erreurs silencieuses sur l'auto-post Discord côté remix.",
+      "Les entrées concernées (v2.103.0 et v2.104.2) ont été corrigées rétroactivement pour inclure leurs migrations SQL.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE SUR LES REMIX EXISTANTS ━━━━━━━━━━",
+      "Pour un remix déjà sur v2.104.7 sans ces tables, appliquer (idempotent) les migrations : `20260617013931_*.sql`, `20260617015841_*.sql`, `20260618170617_*.sql`, `20260617184814_*.sql`. Toutes sont `CREATE TABLE IF NOT EXISTS` — aucun risque de doublon.",
+      "Vérifier ensuite que le secret `SUPABASE_DB_URL` est bien défini dans les secrets GitHub du repo remix : sans lui, le workflow `apply-migrations` ne tournera pas et chaque nouvelle migration sera silencieusement ignorée à l'avenir.",
+      "━━━━━━━━━━ 🛡️ RÈGLE PROCESS ━━━━━━━━━━",
+      "Toute migration SQL doit désormais figurer dans `files.created` de son entrée changelog, sinon elle est invisible pour la sync remix.",
+      "Toute règle CSS globale doit aller dans `src/styles/global-overrides.css`, pas dans `src/index.css` (ce dernier est figé par remix).",
     ],
     files: {
+      created: [
+        "src/styles/global-overrides.css",
+      ],
       modified: [
-        "src/index.css",
-        "src/components/ui/select.tsx",
+        "src/main.tsx",
         "src/data/changelogs.ts",
       ],
     },
   },
+
 
 
   {
