@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Star, User, EyeOff, Package } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { markdownUser } from "@/lib/markdownUser";
 
 interface ReviewWithProduct {
   id: string;
