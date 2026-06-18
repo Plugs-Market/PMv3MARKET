@@ -55,6 +55,7 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🛡️ RÈGLE PROCESS ━━━━━━━━━━",
       "Toute migration SQL doit désormais figurer dans `files.created` de son entrée changelog, sinon elle est invisible pour la sync remix.",
       "Toute règle CSS globale doit aller dans `src/styles/global-overrides.css`, pas dans `src/index.css` (ce dernier est figé par remix).",
+      "Un scope `requires-config` ne doit JAMAIS faire exclure du code de la sync : tout le code part normalement, seules les étapes manuelles (secret, bucket, config) sont listées dans le bloc « ACTION REQUISE ».",
     ],
     files: {
       created: [
