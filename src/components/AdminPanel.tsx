@@ -17,6 +17,7 @@ import AdminEthWallet from "@/components/AdminEthWallet";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
+import AdminGuides from "@/components/AdminGuides";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
