@@ -6,6 +6,7 @@ import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, Shie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { markdownUser } from "@/lib/markdownUser";
 
 interface Message {
   id: string;
@@ -209,7 +210,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </button>
       );
     }
-    return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
+    return (
+      <div
+        className="text-sm whitespace-pre-wrap break-words"
+        dangerouslySetInnerHTML={{ __html: markdownUser(content) }}
+      />
+    );
   };
 
   if (loading) {
