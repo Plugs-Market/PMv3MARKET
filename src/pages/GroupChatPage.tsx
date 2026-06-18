@@ -387,7 +387,10 @@ const GroupChatPage = () => {
     };
 
     const parseFormatting = (raw: string, prefix: string): React.ReactNode[] => {
-      const regex = /(\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||`([^`\n]+?)`)/g;
+      // Order matters: longer/double tokens first to avoid greedy single-char matches.
+      // Supported: **bold**, __underline__, ~~strike~~, ||spoiler||, `inline code`,
+      //           [text](http(s)://…), *italic*, _italic_
+      const regex = /(\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||`([^`\n]+?)`|\[([^\]\n]+?)\]\((https?:\/\/[^\s)]+)\)|\*([^*\n]+?)\*|_([^_\n]+?)_)/g;
       const out: React.ReactNode[] = [];
       let last = 0;
       let i = 0;
@@ -395,10 +398,17 @@ const GroupChatPage = () => {
       while ((m = regex.exec(raw)) !== null) {
         if (m.index > last) out.push(...renderEmojis(raw.slice(last, m.index), `${prefix}-${i++}`));
         if (m[2] !== undefined) out.push(<strong key={`${prefix}-b-${i++}`} className="font-bold">{renderEmojis(m[2], `${prefix}-bi${i}`)}</strong>);
-        else if (m[3] !== undefined) out.push(<em key={`${prefix}-i-${i++}`} className="italic">{renderEmojis(m[3], `${prefix}-ii${i}`)}</em>);
+        else if (m[3] !== undefined) out.push(<u key={`${prefix}-u-${i++}`} className="underline underline-offset-2">{renderEmojis(m[3], `${prefix}-ui${i}`)}</u>);
         else if (m[4] !== undefined) out.push(<s key={`${prefix}-s-${i++}`} className="line-through opacity-80">{renderEmojis(m[4], `${prefix}-si${i}`)}</s>);
         else if (m[5] !== undefined) out.push(<Spoiler key={`${prefix}-sp-${i++}`}>{renderEmojis(m[5], `${prefix}-spi${i}`)}</Spoiler>);
         else if (m[6] !== undefined) out.push(<code key={`${prefix}-c-${i++}`} className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{m[6]}</code>);
+        else if (m[7] !== undefined && m[8] !== undefined) {
+          const safe = safeHttpUrl(m[8]);
+          if (safe) out.push(<a key={`${prefix}-l-${i++}`} href={safe} target="_blank" rel="noopener noreferrer nofollow ugc" className={`underline decoration-dotted underline-offset-2 break-all font-bold ${isMe ? "text-white hover:opacity-80" : "text-primary hover:opacity-80"}`}>{renderEmojis(m[7], `${prefix}-li${i}`)}</a>);
+          else out.push(<span key={`${prefix}-lb-${i++}`}>{m[0]}</span>);
+        }
+        else if (m[9] !== undefined) out.push(<em key={`${prefix}-i1-${i++}`} className="italic">{renderEmojis(m[9], `${prefix}-i1i${i}`)}</em>);
+        else if (m[10] !== undefined) out.push(<em key={`${prefix}-i2-${i++}`} className="italic">{renderEmojis(m[10], `${prefix}-i2i${i}`)}</em>);
         last = m.index + m[0].length;
       }
       if (last < raw.length) out.push(...renderEmojis(raw.slice(last), `${prefix}-end`));
