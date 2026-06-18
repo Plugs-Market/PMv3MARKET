@@ -1,0 +1,79 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { BlogPost } from "@/lib/blog";
+import { markdownUser } from "@/lib/markdownUser";
+import BlogComments from "@/components/blog/BlogComments";
+import BottomNav from "@/components/BottomNav";
+import { Button } from "@/components/ui/button";
+
+const fmt = (s: string | null) => {
+  if (!s) return "";
+  try { return new Date(s).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" }); }
+  catch { return ""; }
+};
+
+const BlogPostPage = () => {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const [post, setPost] = useState<BlogPost | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!slug) return;
+    (async () => {
+      const { data } = await supabase.functions.invoke("blog-public", { body: { action: "get_post_by_slug", slug } });
+      if (data?.success) setPost(data.item);
+      setLoading(false);
+    })();
+  }, [slug]);
+
+  const handleTabChange = (tab: string) => {
+    if (tab === "faq") navigate("/infos");
+    else if (tab === "menu") navigate("/");
+    else navigate(`/?tab=${tab}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      <div className="px-4 py-6 max-w-2xl mx-auto">
+        <div className="flex items-center gap-2 mb-4">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+            <ArrowLeft size={20} />
+          </Button>
+          <span className="text-sm text-muted-foreground">Retour</span>
+        </div>
+
+        {loading ? (
+          <p className="text-muted-foreground text-center py-12">Chargement…</p>
+        ) : !post ? (
+          <p className="text-muted-foreground text-center py-12">Article introuvable.</p>
+        ) : (
+          <article>
+            {post.cover_image_url && (
+              <img src={post.cover_image_url} alt={post.title} className="w-full aspect-[16/9] object-cover rounded-xl mb-4" />
+            )}
+            <h1 className="font-display text-2xl font-bold neon-text mb-3">{post.title}</h1>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-6">
+              <span className="flex items-center gap-1"><User size={12} />{post.author_name}</span>
+              <span className="flex items-center gap-1"><Calendar size={12} />{fmt(post.published_at)}</span>
+              <span className="flex items-center gap-1"><Eye size={12} />{post.views_count ?? 0}</span>
+            </div>
+            {post.excerpt && (
+              <p className="text-sm text-muted-foreground italic mb-4">{post.excerpt}</p>
+            )}
+            <div
+              className="text-sm text-foreground leading-relaxed break-words [&>pre]:bg-muted/30 [&>pre]:p-3 [&>pre]:rounded-lg [&>pre]:my-3 [&>pre]:overflow-x-auto [&_a]:text-primary [&_a]:underline"
+              dangerouslySetInnerHTML={{ __html: markdownUser(post.content) }}
+            />
+            <BlogComments postId={post.id} />
+          </article>
+        )}
+      </div>
+      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+    </div>
+  );
+};
+
+export default BlogPostPage;
