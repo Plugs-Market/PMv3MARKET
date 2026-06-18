@@ -55,6 +55,8 @@ export const changelogs: ChangelogEntry[] = [
         "src/data/changelogs.ts",
       ],
     },
+  },
+
 
   {
     version: "2.104.7",
