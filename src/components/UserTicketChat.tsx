@@ -209,7 +209,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </button>
       );
     }
-    return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
+    return (
+      <div
+        className="text-sm whitespace-pre-wrap break-words"
+        dangerouslySetInnerHTML={{ __html: markdownUser(content) }}
+      />
+    );
   };
 
   if (loading) {
