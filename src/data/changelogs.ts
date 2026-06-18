@@ -31,6 +31,33 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.6",
+    date: "2026-06-18",
+    title: "Sync Remix auto-versionné et notifications toast retravaillées",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔄 SYNC REMIX ━━━━━━━━━━",
+      "Le workflow GitHub affiché dans le panel Admin mentionne désormais automatiquement la dernière version disponible dans le changelog admin.",
+      "Fin des oublis de version dans le template de sync : la ligne « Version source à copier : ... » est injectée dynamiquement avec le vX.Y.Z du dernier changelog.",
+      "━━━━━━━━━━ 🔔 NOTIFICATIONS TOAST ━━━━━━━━━━",
+      "Les toasts sont repositionnés pour flotter 20 px au-dessus de la navbar mobile (offset 108 px).",
+      "Durée d'affichage réduite à 2,5 secondes pour moins gêner la navigation.",
+      "Swipe horizontal (gauche/droite) pour fermer, évitant les conflits avec le geste iOS de fermeture de la PWA.",
+      "Hauteur du toast réduite et texte forcé sur une seule ligne avec ellipsis si le message est trop long.",
+      "Mise à jour de la librairie sonner vers ^2.0.0 pour supporter offset mobile et directions de swipe.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminSyncTemplate.tsx",
+        "src/components/ui/sonner.tsx",
+        "package.json",
+        "bun.lock",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.104.5",
     date: "2026-06-18",
     title: "Auto-modération Discord — les rôles ignorés bypassent enfin réellement les filtres",
