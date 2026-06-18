@@ -31,6 +31,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.8",
+    date: "2026-06-18",
+    title: "Listes déroulantes visibles au-dessus des fenêtres (correctif rétro-sync remix)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🪟 LISTES DÉROULANTES & MODALES ━━━━━━━━━━",
+      "Les listes déroulantes (sélecteurs de serveur, salon, rôle, durée de bannissement, etc.) s'ouvrent désormais toujours par-dessus les fenêtres et pop-ups d'administration.",
+      "Avant : sur certains remix, la liste s'ouvrait mais restait cachée derrière la fenêtre, donnant l'impression que le bouton ne marchait pas.",
+      "Cause : une règle d'affichage globale du wrapper des listes déroulantes manquait dans la feuille de style principale.",
+      "━━━━━━━━━━ 🔁 RATTRAPAGE DE SYNC ━━━━━━━━━━",
+      "Cette correction avait déjà été appliquée côté projet source mais n'avait pas été listée dans un changelog précédent — donc la copie GitHub vers les remix ne l'avait pas embarquée.",
+      "En la déclarant ici, la prochaine synchronisation de chaque remix copiera bien `src/index.css` et `src/components/ui/select.tsx` à jour.",
+      "Règle ajoutée pour l'avenir : tout correctif visuel ou comportemental doit avoir son entrée changelog avec les fichiers exacts dans `files.modified`, sinon la sync remix le saute.",
+    ],
+    files: {
+      modified: [
+        "src/index.css",
+        "src/components/ui/select.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.104.7",
     date: "2026-06-18",
     title: "Vérification Discord des produits — pagination pour éviter les timeouts",
