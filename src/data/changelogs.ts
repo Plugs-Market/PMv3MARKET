@@ -31,6 +31,25 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.5",
+    date: "2026-06-18",
+    title: "Auto-modération Discord — les rôles ignorés bypassent enfin réellement les filtres",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛡️ AUTO-MODÉRATION DISCORD ━━━━━━━━━━",
+      "Correction d'un bug : un utilisateur possédant un rôle ajouté à la liste « rôles ignorés » voyait quand même ses messages supprimés (liens, invitations, mentions @everyone/@here, spam).",
+      "Cause racine : l'endpoint Discord `GET /channels/{id}/messages` n'inclut pas l'objet `member`, donc les rôles du membre étaient toujours vides côté scanner — la liste des rôles ignorés n'était jamais consultée.",
+      "Le scanner récupère désormais explicitement le membre via `GET /guilds/{guild_id}/members/{user_id}` (avec cache par exécution) dès qu'au moins une règle a des rôles ignorés configurés.",
+      "Les rôles ignorés sont maintenant correctement respectés pour : filtres de liens, invitations Discord, blocage @everyone/@here & rôles, et détection de spam.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/discord-automod-scan/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.104.4",
     date: "2026-06-18",
     title: "Page de connexion — boutons Discord/Telegram masqués tant que rien n'est configuré",
