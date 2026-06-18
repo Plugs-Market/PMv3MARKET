@@ -34,7 +34,33 @@ export interface ChangelogEntry {
  * Le champ `files` permet de savoir exactement quels fichiers comparer lors d'une mise à jour cross-projet.
  */
 export const changelogs: ChangelogEntry[] = [
-
+  {
+    version: "2.104.12",
+    date: "2026-06-18",
+    title: "Nouveau menu Guides & Tutoriels dans l'admin",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
+      "Un nouveau menu \"Guides Tutoriels\" est disponible dans Outils, juste au-dessus de Changelogs.",
+      "Il rassemble des guides étape par étape pour configurer ton site après un remix : compte admin, catalogue, thème, wallets crypto, bots Telegram/Discord, sauvegarde Drive, sync GitHub, sécurité, communication.",
+      "Chaque guide indique le chemin exact à suivre dans l'admin (ex : \"Outils → Bot Telegram → Configuration\") et porte un badge Essentiel / Recommandé / Optionnel pour prioriser.",
+      "━━━━━━━━━━ 🎯 À QUOI ÇA SERT ━━━━━━━━━━",
+      "Plus besoin de deviner par où commencer après une mise en ligne : tu suis les guides marqués Essentiel et ta boutique est prête.",
+      "Utile aussi pour reformer un nouvel admin ou retrouver rapidement comment configurer une fonctionnalité.",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Le menu est déjà visible. Ouvre Profil → Admin → Outils → Guides Tutoriels.",
+    ],
+    files: {
+      created: ["src/components/AdminGuides.tsx"],
+      modified: [
+        "src/components/AdminPanel.tsx",
+        "src/components/AdminTools.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
 
 
   {
