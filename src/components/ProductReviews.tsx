@@ -193,11 +193,21 @@ export default function ProductReviews({ productId }: { productId: string }) {
           <Textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Votre commentaire..."
+            placeholder="Votre commentaire... (markdown : **gras**, *italique*, __souligné__, ~~barré~~, [lien](https://…), ```code```)"
             maxLength={1000}
             className="resize-none bg-background"
             rows={3}
           />
+
+          {comment.trim() && (
+            <div className="rounded-lg border border-border bg-background/60 p-2">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Aperçu</p>
+              <div
+                className="text-sm text-foreground leading-relaxed break-words"
+                dangerouslySetInnerHTML={{ __html: markdownUser(comment) }}
+              />
+            </div>
+          )}
 
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
