@@ -67,20 +67,24 @@ C'est tout — pas besoin de machine locale, pas besoin de cloner quoi que ce so
 
 ---
 
-## 🚀 Déploiement automatique des edge functions
+## 🚀 Edge functions — réalité Lovable Cloud vs backend externe
 
-Un **second workflow** ([`deploy-edge-functions.yml`](./deploy-edge-functions.yml)) est copié automatiquement dans chaque remix à la première sync. Il déploie (ou crée) les edge functions Supabase à chaque push sur `main`, ce qui couvre le trou de la sync Lovable Cloud — celle-ci **ne crée pas** les NOUVELLES fonctions ajoutées par un merge GitHub, donc une nouvelle fonction comme `auth-providers-status` resterait introuvable côté remix tant qu'elle n'est pas déployée explicitement.
+Ce dossier contient un workflow `deploy-edge-functions.yml` copié automatiquement dans chaque remix. Son comportement dépend du type de backend :
 
-### Configuration unique (par remix)
+### 🔴 Lovable Cloud (cas par défaut)
 
-Sur `github.com/<toi>/<remix>` → **Settings → Secrets and variables → Actions → Repository secrets**, ajouter :
+Les projets créés sur Lovable Cloud **ne peuvent pas obtenir les tokens Supabase** (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`). Ce workflow est donc **skipped** gracieusement sur Lovable Cloud : il ne casse rien, ne consomme pas de minute de build, et n'affiche pas d'erreur.
+
+Pour déployer les edge functions sur Lovable Cloud, il faut **déclencher un déploiement via Lovable** (par exemple en demandant à l'IA de déployer, ou en faisant un commit via l'éditeur Lovable) — ce n'est pas faisable automatiquement depuis GitHub Actions.
+
+### 🟢 Backend Supabase connecté manuellement (optionnel)
+
+Si un remix a été migré vers un projet Supabase connecté manuellement, le workflow devient actif. Il faut ajouter deux secrets dans le repo remix :
 
 - `SUPABASE_ACCESS_TOKEN` → généré depuis https://supabase.com/dashboard/account/tokens
-- `SUPABASE_PROJECT_ID` → ref du projet Lovable Cloud (visible dans l'URL du dashboard, ou dans `.env` du projet côté Lovable sous `VITE_SUPABASE_PROJECT_ID`)
+- `SUPABASE_PROJECT_ID` → ref du projet Supabase
 
-Sans ces deux secrets, le workflow échoue avec un message explicite — **aucune fonction n'est jamais "oubliée" silencieusement**.
-
-### Comportement
+### Comportement quand il est actif
 
 - Push qui touche `supabase/functions/<fn>/**` → déploie uniquement `<fn>`.
 - Push qui touche `supabase/functions/_shared/**` ou `supabase/config.toml` → redéploie **toutes** les fonctions (impact transversal).
@@ -98,5 +102,5 @@ Sans ces deux secrets, le workflow échoue avec un message explicite — **aucun
 
 **Les migrations SQL ne se rejouent pas après merge** → Lovable Cloud rejoue automatiquement les fichiers `supabase/migrations/*.sql`. Si problème, vérifier les logs Cloud du remix.
 
-**Une nouvelle edge function ne répond pas après merge** → vérifier dans l'onglet Actions du remix que `deploy-edge-functions.yml` s'est bien exécuté. Sinon : secrets manquants (voir section ci-dessus).
+**Une nouvelle edge function ne répond pas après merge** → sur Lovable Cloud, la sync GitHub ne déploie pas les edge functions. Demander à l'IA de les déployer via l'outil interne, ou — si le remix utilise un backend Supabase externe — vérifier que les secrets `SUPABASE_ACCESS_TOKEN` et `SUPABASE_PROJECT_ID` sont bien configurés et relancer le workflow.
 
