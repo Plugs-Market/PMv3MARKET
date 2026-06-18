@@ -2,3 +2,7 @@ project_id = "fjnlealojdadgtldlzyy"
 
 [functions.telegram-start-redirect]
 verify_jwt = false
+
+[functions.auth-providers-status]
+verify_jwt = false
+
