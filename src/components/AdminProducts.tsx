@@ -49,14 +49,40 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     const t = toast.loading("Vérification des posts Discord…");
     try {
       const sessionToken = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("discord-product-autopost-verify", {
-        body: { session_token: sessionToken },
-      });
-      if (error) throw new Error(error.message);
-      if (!(data as any)?.ok) throw new Error((data as any)?.error || "Erreur");
-      const { reposted = 0, deleted = 0, failed = 0 } = data as any;
+      let offset = 0;
+      const limit = 10;
+      let totalReposted = 0, totalUpdated = 0, totalDeleted = 0, totalFailed = 0;
+      let totalTasks = 0;
+      let safety = 200; // garde-fou
+
+      while (safety-- > 0) {
+        const { data, error } = await supabase.functions.invoke("discord-product-autopost-verify", {
+          body: { session_token: sessionToken, offset, limit },
+        });
+        if (error) throw new Error(error.message);
+        const d = data as any;
+        if (!d?.ok && !d?.success) throw new Error(d?.error || "Erreur");
+
+        totalReposted += d.reposted || 0;
+        totalUpdated += d.updated || 0;
+        totalDeleted += d.deleted || 0;
+        totalFailed += d.failed || 0;
+        totalTasks = d.total_tasks ?? totalTasks;
+
+        const next = d.next_offset ?? (offset + (d.processed || 0));
+        const done = d.done ?? (next >= totalTasks);
+
+        toast.loading(
+          `Vérification… ${Math.min(next, totalTasks)}/${totalTasks}`,
+          { id: t },
+        );
+
+        if (done || next <= offset) break;
+        offset = next;
+      }
+
       toast.success(
-        `Vérification terminée — ${reposted} reposté(s), ${deleted} supprimé(s)${failed ? `, ${failed} échec(s)` : ""}`,
+        `Vérification terminée — ${totalReposted} reposté(s), ${totalUpdated} mis à jour, ${totalDeleted} supprimé(s)${totalFailed ? `, ${totalFailed} échec(s)` : ""}`,
         { id: t },
       );
     } catch (e: any) {
