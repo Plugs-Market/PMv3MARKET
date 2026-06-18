@@ -1,7 +1,12 @@
 /**
  * Portée d'application d'un changelog pour la synchronisation cross-remix :
  * - `safe-remix`    : peut être appliqué tel quel à n'importe quel remix (UI, sécurité, refacto)
- * - `requires-config` : nécessite une action manuelle (secret, token, config admin) après copie
+ * - `requires-config` : le code est copié intégralement comme pour `safe-remix`, mais une action
+ *                       manuelle (ajout d'un secret, création d'un bucket, config admin) est
+ *                       nécessaire APRÈS la sync pour que la feature fonctionne.
+ *                       ⚠️ Ne JAMAIS retirer ou exclure de fichiers à cause d'un scope
+ *                       `requires-config`. Toujours livrer 100 % du code et lister les étapes
+ *                       manuelles dans un bloc "🚀 ACTION REQUISE" des `changes[]`.
  * - `breaking`      : changement non rétro-compatible (schéma DB incompatible, suppression d'API)
  * - `source-only`   : spécifique au projet source (branding, contenu métier) — NE PAS migrer
  */
