@@ -29,6 +29,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
   changelogs: { label: "Changelogs", icon: ScrollText },
+  guides: { label: "Guides", icon: BookOpen },
   stickers: { label: "Stickers", icon: Sticker },
   banned: { label: "Bannis", icon: Ban },
   medias: { label: "Médias", icon: FolderOpen },
