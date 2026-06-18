@@ -113,10 +113,23 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     setShowConfig(true);
     setCfgLoading(true);
     try {
-      const [c, g] = await Promise.all([
+      // Charger les guilds en premier (indépendant des tables auto-post)
+      // pour ne jamais cacher la combolist serveur même si la config est absente.
+      const [cRes, gRes] = await Promise.allSettled([
         invokeDiscord("product_autopost_config_get"),
         invokeDiscord("list_guilds"),
       ]);
+
+      const c = cRes.status === "fulfilled" ? cRes.value : null;
+      const g = gRes.status === "fulfilled" ? gRes.value : null;
+
+      if (cRes.status === "rejected") {
+        console.warn("[autopost] config_get failed:", (cRes.reason as any)?.message);
+      }
+      if (gRes.status === "rejected") {
+        toast.error((gRes.reason as any)?.message || "Impossible de charger les serveurs Discord");
+      }
+
       const cfg = c?.config || {};
       setEnabled(!!cfg.enabled);
       setGuildId(cfg.guild_id || "");
@@ -126,13 +139,14 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
       setGuilds(g?.guilds || []);
       setFirstActivation((c?.posted_count || 0) === 0);
       if (cfg.guild_id) {
-        await Promise.all([loadChannels(cfg.guild_id), loadTicketButtons(cfg.guild_id)]);
+        await Promise.allSettled([loadChannels(cfg.guild_id), loadTicketButtons(cfg.guild_id)]);
       }
     } catch (e: any) {
       toast.error(e.message || "Erreur de chargement");
     } finally {
       setCfgLoading(false);
     }
+
   };
 
   const handleSaveConfig = async () => {
