@@ -36,6 +36,41 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.10",
+    date: "2026-06-18",
+    title: "Sync remix — déploiement automatique des edge functions (nouvelles incluses) via GitHub Actions",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🚀 NOUVEAU WORKFLOW DEPLOY-EDGE-FUNCTIONS ━━━━━━━━━━",
+      "Ajout d'un workflow GitHub Actions dédié `deploy-edge-functions.yml` qui déploie automatiquement les edge functions Supabase à chaque push sur `main`.",
+      "Ce workflow couvre le trou de la sync native Lovable Cloud : celle-ci redéploie les fonctions EXISTANTES quand leur code change, mais ne crée PAS les NOUVELLES fonctions ajoutées par un merge GitHub — d'où des fonctions comme `auth-providers-status` introuvables après sync.",
+      "Comportement intelligent : push qui touche `supabase/functions/<fn>/**` → déploie uniquement `<fn>`. Push qui touche `_shared/**` ou `supabase/config.toml` → redéploie toutes les fonctions. Trigger manuel possible avec `force_all`.",
+      "━━━━━━━━━━ 🔄 PROPAGATION AUTO AUX REMIX ━━━━━━━━━━",
+      "Le workflow de sync (`sync-from-upstream.yml`) copie désormais ce nouveau fichier dans `.github/workflows/` de chaque remix à chaque sync : aucune action manuelle pour récupérer le déploiement auto.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE (UNE SEULE FOIS PAR REMIX) ━━━━━━━━━━",
+      "Sur GitHub, repo du remix → Settings → Secrets and variables → Actions → Repository secrets, ajouter :",
+      "• `SUPABASE_ACCESS_TOKEN` (généré depuis https://supabase.com/dashboard/account/tokens)",
+      "• `SUPABASE_PROJECT_ID` (ref du projet Lovable Cloud du remix, visible dans `.env` sous `VITE_SUPABASE_PROJECT_ID`)",
+      "Sans ces deux secrets, le workflow échoue avec un message clair — aucune fonction n'est jamais oubliée silencieusement.",
+      "Pour rattraper les remix où une edge function récente (comme `auth-providers-status`) n'a jamais été déployée : Actions → « Déploiement auto Edge Functions » → Run workflow avec `force_all = true`.",
+      "━━━━━━━━━━ 🛡️ RÈGLE PROCESS ━━━━━━━━━━",
+      "Toute nouvelle edge function ajoutée au projet est désormais déployée automatiquement sur les remix après merge, sans intervention manuelle (à condition que les deux secrets ci-dessus soient configurés).",
+    ],
+    files: {
+      created: [
+        ".github/workflows-template-for-remix/deploy-edge-functions.yml",
+      ],
+      modified: [
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/README.md",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.9",
     date: "2026-06-18",
     title: "Page de connexion — bouton Telegram/Discord restauré sur les remix après sync GitHub",
