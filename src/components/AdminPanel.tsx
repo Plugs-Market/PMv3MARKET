@@ -17,7 +17,6 @@ import AdminEthWallet from "@/components/AdminEthWallet";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 import AdminChangelogs from "@/components/AdminChangelogs";
-import AdminGuides from "@/components/AdminGuides";
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
@@ -60,7 +59,6 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "guides" && <AdminGuides onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
