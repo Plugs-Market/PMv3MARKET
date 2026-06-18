@@ -226,7 +226,7 @@ export const GUIDES: Guide[] = [
     readingTime: "12 min",
     updatedAt: "2026-06-18",
     tags: ["boutique", "produits", "variantes"],
-    prerequisites: ["Avoir complété le guide 'Premier démarrage'"],
+    prerequisites: ["Compte admin principal sécurisé"],
     outcomes: [
       "Une arborescence complète Menus → Catégories → Produits",
       "Au moins une variante par produit avec prix et stock",
@@ -680,7 +680,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    relatedSlugs: ["premier-demarrage-apres-remix"],
+    relatedSlugs: [],
   },
   {
     id: "sync",
@@ -810,7 +810,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    relatedSlugs: ["premier-demarrage-apres-remix"],
+    relatedSlugs: [],
   },
   {
     id: "communication",
