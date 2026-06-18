@@ -372,7 +372,28 @@ const GroupChatPage = () => {
   const renderMessageContent = useCallback((text: string, isMe: boolean = false) => {
     if (!text) return text;
     // Cap input to avoid ReDoS / huge render trees from malicious or buggy clients.
-    const safe = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
+    const capped = text.length > MAX_RENDER_LEN ? text.slice(0, MAX_RENDER_LEN) + "…" : text;
+
+    // Extract triple-backtick code blocks first so their content is not reformatted.
+    const fenceParts = capped.split(/```([\s\S]*?)```/g);
+    // Even indexes = normal text, odd indexes = code block content.
+    if (fenceParts.length > 1) {
+      const out: React.ReactNode[] = [];
+      fenceParts.forEach((part, idx) => {
+        if (idx % 2 === 1) {
+          out.push(
+            <pre key={`cb-${idx}`} className="bg-muted/60 border border-border rounded-md p-2 my-1 overflow-x-auto max-w-full">
+              <code className="text-xs font-mono whitespace-pre-wrap break-words">{part.replace(/^\n/, "").replace(/\n$/, "")}</code>
+            </pre>
+          );
+        } else if (part) {
+          out.push(<span key={`tx-${idx}`}>{renderMessageContent(part, isMe)}</span>);
+        }
+      });
+      return out;
+    }
+
+    const safe = capped;
 
     const renderEmojis = (raw: string, prefix: string): React.ReactNode[] => {
       const parts = raw.split(/(:[a-zA-Z0-9_+-]+:)/g);
