@@ -35,6 +35,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.104.13",
+    date: "2026-06-18",
+    title: "Guides Tutoriels : refonte façon centre d'aide multi-pages",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
+      "Le menu Guides Tutoriels devient un vrai centre d'aide style forum/blog, beaucoup plus ergonomique.",
+      "Trois niveaux de navigation : page d'accueil avec recherche, pages catégories (Démarrage, Boutique, Apparence, Paiements, Bots, Communauté, Maintenance, Sécurité), et fiches d'articles détaillées.",
+      "Chaque guide a maintenant : temps de lecture, niveau de difficulté, prérequis, résultats attendus, sommaire cliquable, sections détaillées, encadrés (info / avertissement / danger), FAQ et guides liés.",
+      "Une barre de recherche en haut filtre instantanément par titre, contenu ou tag.",
+      "━━━━━━━━━━ 🎯 À QUOI ÇA SERT ━━━━━━━━━━",
+      "Trouver l'information précise plus vite sans dérouler un long accordéon.",
+      "Lire chaque guide comme un vrai article (intro, étapes, encarts, FAQ) au lieu d'une simple liste d'étapes.",
+      "Naviguer entre guides reliés sans repartir du menu Outils.",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Va dans Outils → Guides Tutoriels pour découvrir la nouvelle expérience.",
+    ],
+    files: {
+      created: ["src/data/adminGuides.ts"],
+      modified: [
+        "src/components/AdminGuides.tsx",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+
+  {
     version: "2.104.12",
     date: "2026-06-18",
     title: "Nouveau menu Guides & Tutoriels dans l'admin",
