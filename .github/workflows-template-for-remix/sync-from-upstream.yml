@@ -183,6 +183,13 @@ jobs:
              || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
                    .github/workflows/sync-from-upstream.yml 2>/dev/null || true
 
+          # Workflow de déploiement auto des edge functions (couvre les NOUVELLES
+          # fonctions ajoutées par un merge, que la sync native Lovable Cloud ne
+          # crée pas automatiquement). Idempotent : on l'écrase à chaque sync
+          # pour propager les améliorations du template.
+          cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/deploy-edge-functions.yml \
+             .github/workflows/deploy-edge-functions.yml 2>/dev/null || true
+
           # Supprimer les edge functions qui n'existent plus dans la source
           # (sinon Lovable Cloud continue à les exposer alors que le code est obsolète).
           DELETED_FNS=$(comm -23 /tmp/remix_fns_before.txt /tmp/source_fns.txt || true)
