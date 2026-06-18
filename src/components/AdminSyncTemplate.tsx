@@ -59,7 +59,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Remplace tout l'ancien contenu par ce nouveau code</li>
           <li>Commit sur <b>main</b></li>
           <li>Ajoute UNE SEULE FOIS le secret GitHub Actions du repo remix : <b>UPSTREAM_TOKEN</b></li>
-          <li>Actions → Update remix depuis Plugs Market v2 → Run workflow (laisse <b>main</b> ou mets un tag <b>v2.94.2</b>)</li>
+          <li>Actions → Update remix depuis Plugs Market v2 → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
           <li>Après merge de la PR : applique les <b>migrations SQL manuellement</b> dans Lovable Cloud (Database → Migrations)</li>
           <li>Vérifie dans la PR les nouveaux secrets/buckets à créer manuellement (Cloud → Secrets / Storage)</li>
         </ol>
