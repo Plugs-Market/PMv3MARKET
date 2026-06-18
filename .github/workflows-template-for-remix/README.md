@@ -67,6 +67,27 @@ C'est tout — pas besoin de machine locale, pas besoin de cloner quoi que ce so
 
 ---
 
+## 🚀 Déploiement automatique des edge functions
+
+Un **second workflow** ([`deploy-edge-functions.yml`](./deploy-edge-functions.yml)) est copié automatiquement dans chaque remix à la première sync. Il déploie (ou crée) les edge functions Supabase à chaque push sur `main`, ce qui couvre le trou de la sync Lovable Cloud — celle-ci **ne crée pas** les NOUVELLES fonctions ajoutées par un merge GitHub, donc une nouvelle fonction comme `auth-providers-status` resterait introuvable côté remix tant qu'elle n'est pas déployée explicitement.
+
+### Configuration unique (par remix)
+
+Sur `github.com/<toi>/<remix>` → **Settings → Secrets and variables → Actions → Repository secrets**, ajouter :
+
+- `SUPABASE_ACCESS_TOKEN` → généré depuis https://supabase.com/dashboard/account/tokens
+- `SUPABASE_PROJECT_ID` → ref du projet Lovable Cloud (visible dans l'URL du dashboard, ou dans `.env` du projet côté Lovable sous `VITE_SUPABASE_PROJECT_ID`)
+
+Sans ces deux secrets, le workflow échoue avec un message explicite — **aucune fonction n'est jamais "oubliée" silencieusement**.
+
+### Comportement
+
+- Push qui touche `supabase/functions/<fn>/**` → déploie uniquement `<fn>`.
+- Push qui touche `supabase/functions/_shared/**` ou `supabase/config.toml` → redéploie **toutes** les fonctions (impact transversal).
+- Déclenchement manuel possible (*Actions → Déploiement auto Edge Functions → Run workflow*) avec option `force_all` pour tout redéployer.
+
+---
+
 ## ❓ FAQ
 
 **Le workflow échoue avec "couldn't find remote ref"** → le tag n'existe pas côté source. Vérifier sur `github.com/<source>/tags`.
@@ -76,3 +97,6 @@ C'est tout — pas besoin de machine locale, pas besoin de cloner quoi que ce so
 **"Resource not accessible by integration"** → permissions Actions pas activées (étape 2).
 
 **Les migrations SQL ne se rejouent pas après merge** → Lovable Cloud rejoue automatiquement les fichiers `supabase/migrations/*.sql`. Si problème, vérifier les logs Cloud du remix.
+
+**Une nouvelle edge function ne répond pas après merge** → vérifier dans l'onglet Actions du remix que `deploy-edge-functions.yml` s'est bien exécuté. Sinon : secrets manquants (voir section ci-dessus).
+
