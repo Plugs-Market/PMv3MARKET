@@ -1,25 +1,23 @@
 name: 🚀 Déploiement auto Edge Functions
 
-# ⚠️ CE FICHIER EST UN TEMPLATE
+# ⚠️ CE FICHIER EST UN TEMPLATE — OPTIONNEL
 # À copier dans CHAQUE remix sous .github/workflows/deploy-edge-functions.yml
-# (le workflow `sync-from-upstream.yml` le copie automatiquement à chaque sync,
-#  donc une fois la première sync passée, il sera présent partout).
+# (le workflow `sync-from-upstream.yml` le copie automatiquement à chaque sync).
 #
-# 🎯 BUT : déployer (ou créer) toutes les edge functions Supabase dès qu'un
-#          fichier `supabase/functions/**` change sur `main`. Couvre le trou
-#          de la sync Lovable Cloud, qui ne crée PAS automatiquement les
-#          NOUVELLES edge functions ajoutées par un merge GitHub.
+# 🎯 BUT : déployer (ou créer) les edge functions Supabase dès qu'un fichier
+#          `supabase/functions/**` change sur `main` — MAIS UNIQUEMENT si le projet
+#          utilise un backend Supabase connecté manuellement (pas Lovable Cloud).
 #
-# 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo remix
-# (Settings → Secrets and variables → Actions → Repository secrets) :
+# 🔴 Lovable Cloud : les tokens Supabase (access_token, project_id) ne sont PAS
+#    exposés dans les dépôts GitHub créés par Lovable. Ce workflow ne fait donc
+#    RIEN sur Lovable Cloud (skipped gracieusement). Pour déployer les edge
+#    functions sur Lovable Cloud, utilisez l'éditeur Lovable ou demandez à
+#    l'IA de les déployer via l'outil interne `supabase--deploy_edge_functions`.
+#
+# 🔐 Secrets GitHub à configurer (UNE SEULE FOIS, si backend Supabase externe) :
+#   Settings → Secrets and variables → Actions → Repository secrets :
 #   - SUPABASE_ACCESS_TOKEN   (https://supabase.com/dashboard/account/tokens)
-#   - SUPABASE_PROJECT_ID     (ref du projet Lovable Cloud du remix,
-#                              ex: "abcd1234efgh5678" — visible dans l'URL
-#                              du dashboard Supabase, ou dans `.env` du projet
-#                              côté Lovable sous `VITE_SUPABASE_PROJECT_ID`)
-#
-# ℹ️ Si l'un des deux secrets manque, le job échoue avec un message clair :
-#    aucune action silencieuse, pas de fonction "fantôme" non déployée.
+#   - SUPABASE_PROJECT_ID     (ref du projet, ex: "abcd1234efgh5678")
 
 on:
   push:
@@ -35,7 +33,31 @@ on:
         default: "false"
 
 jobs:
+  check-secrets:
+    runs-on: ubuntu-latest
+    outputs:
+      has-secrets: ${{ steps.detect.outputs.has-secrets }}
+    steps:
+      - id: detect
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_PROJECT_ID" ]; then
+            echo "has-secrets=true" >> $GITHUB_OUTPUT
+            echo "✅ Secrets Supabase détectés — backend externe."
+          else
+            echo "has-secrets=false" >> $GITHUB_OUTPUT
+            echo "ℹ️ Secrets Supabase absents."
+            echo "   → Si vous êtes sur Lovable Cloud : ce workflow est skipped."
+            echo "      Les edge functions doivent être déployées via l'éditeur Lovable."
+            echo "   → Si vous utilisez un backend Supabase externe : ajoutez"
+            echo "      SUPABASE_ACCESS_TOKEN et SUPABASE_PROJECT_ID dans les secrets."
+          fi
+
   deploy:
+    needs: check-secrets
+    if: needs.check-secrets.outputs.has-secrets == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,25 +67,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
-
-      - name: Vérifier les secrets Supabase
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
-        run: |
-          MISSING=""
-          [ -z "$SUPABASE_ACCESS_TOKEN" ] && MISSING="$MISSING SUPABASE_ACCESS_TOKEN"
-          [ -z "$SUPABASE_PROJECT_ID" ]   && MISSING="$MISSING SUPABASE_PROJECT_ID"
-          if [ -n "$MISSING" ]; then
-            echo "❌ Secret(s) manquant(s) :$MISSING"
-            echo ""
-            echo "➡️ Va dans Settings → Secrets and variables → Actions → Repository secrets"
-            echo "   et ajoute ces secrets une seule fois :"
-            echo "   - SUPABASE_ACCESS_TOKEN : https://supabase.com/dashboard/account/tokens"
-            echo "   - SUPABASE_PROJECT_ID   : la ref du projet (ex abcd1234efgh5678)"
-            exit 1
-          fi
-          echo "✅ Secrets présents."
 
       - name: Installer la CLI Supabase
         uses: supabase/setup-cli@v1
@@ -90,7 +93,6 @@ jobs:
               | awk -F/ 'NF>=3 && $3!="_shared" {print $3}' | sort -u | grep -v '^$' || true)
 
             # Si _shared a changé OU si config.toml a changé : on redéploie TOUT
-            # (sinon une modif transversale serait invisible).
             SHARED_CHANGED=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} -- 'supabase/functions/_shared/**' 'supabase/config.toml' 2>/dev/null \
               | grep -v '^$' || true)
             if [ -n "$SHARED_CHANGED" ]; then
@@ -109,7 +111,6 @@ jobs:
 
           echo "📦 Fonctions à déployer :"
           echo "$FNS"
-          # Encode en une ligne séparée par des espaces pour le step suivant
           FNS_ONELINE=$(echo "$FNS" | tr '\n' ' ' | sed 's/ *$//')
           echo "fns=$FNS_ONELINE" >> $GITHUB_OUTPUT
 
@@ -124,10 +125,6 @@ jobs:
           for fn in $FNS; do
             echo ""
             echo "━━━━━━━━━━ 🚀 Deploy: $fn ━━━━━━━━━━"
-            # --no-verify-jwt est SANS effet ici : la vraie valeur de verify_jwt
-            # vient de supabase/config.toml. La CLI lit ce fichier et applique
-            # la bonne config par fonction. Les nouvelles fonctions sont créées
-            # automatiquement si elles n'existent pas encore côté projet.
             if ! supabase functions deploy "$fn" \
                   --project-ref "$SUPABASE_PROJECT_ID" \
                   --use-api; then
@@ -143,3 +140,4 @@ jobs:
           fi
           echo ""
           echo "✅ Toutes les edge functions ont été déployées."
+
