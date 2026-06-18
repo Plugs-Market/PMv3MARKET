@@ -348,6 +348,22 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
     const spamIgnoredChannels = new Set<string>((spamCfg?.ignored_channel_ids || []).map(String));
     const spamIgnoredRoles = new Set<string>((spamCfg?.ignored_role_ids || []).map(String));
 
+    // Union of ignored roles across all rules so we know if we need to
+    // resolve the member (channel-messages endpoint omits `member`).
+    const allIgnoredRoles = new Set<string>(spamIgnoredRoles);
+    for (const j of guildJobs) {
+      for (const rid of (j.filter.ignored_role_ids || [])) allIgnoredRoles.add(String(rid));
+    }
+    const memberRolesCache = new Map<string, string[]>();
+    const fetchMemberRoles = async (userId: string): Promise<string[]> => {
+      if (!userId) return [];
+      if (memberRolesCache.has(userId)) return memberRolesCache.get(userId)!;
+      const res = await discordFetch(`/guilds/${guildId}/members/${userId}`, token);
+      const roles = res.ok && Array.isArray(res.body?.roles) ? res.body.roles.map(String) : [];
+      memberRolesCache.set(userId, roles);
+      return roles;
+    };
+
     for (const channel of channels) {
       const channelId = String(channel.id);
       const applicableJobs = guildJobs.filter((j) => !(j.filter.ignored_channel_ids || []).map(String).includes(channelId));
@@ -363,10 +379,16 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
         if (!messageId || message?.author?.bot) continue;
         const msgTs = discordSnowflakeTime(messageId);
         if (msgTs < Date.now() - RECENT_WINDOW_MS) continue;
-        const memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
+        const userId = String(message.author?.id || "");
+        let memberRoles: string[] = Array.isArray(message.member?.roles) ? message.member.roles.map(String) : [];
+        // REST `GET /channels/{id}/messages` doesn't include `member` for most
+        // messages — fetch it explicitly when ignored roles are configured so
+        // the bypass actually works.
+        if (memberRoles.length === 0 && allIgnoredRoles.size > 0 && userId) {
+          memberRoles = await fetchMemberRoles(userId);
+        }
 
         if (spamApplies) {
-          const userId = String(message.author?.id || "");
           if (userId && !memberRoles.some((r) => spamIgnoredRoles.has(r))) {
             const arr = spamCollector.get(userId) || [];
             arr.push({ ts: msgTs, messageId, channel, message });
@@ -379,7 +401,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           const seenKey = `${job.kind}:${messageId}`;
           if (seenMessageIds.has(seenKey)) continue;
           const ignoredRoles = new Set((job.filter.ignored_role_ids || []).map(String));
-          if (memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
+          if (ignoredRoles.size > 0 && memberRoles.some((roleId) => ignoredRoles.has(roleId))) continue;
 
           const matched = await job.match(String(message.content || ""), message);
           if (!matched) continue;
@@ -394,7 +416,7 @@ async function runScan(supabase: any, token: string, seenMessageIds: Set<string>
           else if (del.status === 404) { deleted++; actions.push("Message déjà supprimé ou bloqué par Discord"); messageDeleted = true; }
           else { actions.push(`Suppression échouée (${del.status})`); errors++; }
 
-          const userId = String(message.author?.id || "");
+          // userId already resolved at the top of the message loop.
           if (userId) {
             try {
               if (job.filter.timeout_enabled && Number(job.filter.timeout_seconds) > 0) {
