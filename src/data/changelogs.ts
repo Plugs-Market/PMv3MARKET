@@ -36,6 +36,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.9",
+    date: "2026-06-18",
+    title: "Page de connexion — bouton Telegram/Discord restauré sur les remix après sync GitHub",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 BOUTON TELEGRAM INVISIBLE APRÈS SYNC ━━━━━━━━━━",
+      "Sur un remix qui venait d'être mis à jour via la sync GitHub, le bouton « Continuer avec Telegram » (et celui Discord) n'apparaissait plus sur la page de connexion, alors que le bot Telegram était correctement configuré côté admin.",
+      "Cause racine : l'edge function `auth-providers-status` (ajoutée en v2.104.4) qui retourne les deux booléens d'affichage des boutons est bien copiée par la sync GitHub, mais les edge functions Supabase ne sont PAS automatiquement (re)déployées par un merge GitHub — seul un commit via Lovable déclenche le déploiement.",
+      "Conséquence : `supabase.functions.invoke('auth-providers-status')` renvoyait une erreur (fonction inconnue), `providers` restait à `null`, et la condition `providers?.telegram_enabled` masquait les deux boutons.",
+      "━━━━━━━━━━ ✅ CORRECTIF ━━━━━━━━━━",
+      "Fallback ajouté dans `ProfileSection` : si l'appel à `auth-providers-status` échoue (erreur réseau ou fonction non déployée), on affiche les deux boutons OAuth par défaut. Si rien n'est configuré côté admin, le flux échouera proprement à la prochaine étape — au lieu de masquer un bouton qui est en fait configuré.",
+      "━━━━━━━━━━ 🛡️ RÈGLE PROCESS ━━━━━━━━━━",
+      "Toute nouvelle edge function ajoutée à un changelog `safe-remix` doit prévoir un fallback côté UI : la sync GitHub ne redéploie pas les edge functions automatiquement, il y a donc une fenêtre où le code front-end est à jour mais l'edge function ne répond pas encore.",
+    ],
+    files: {
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.8",
     date: "2026-06-18",
     title: "Rattrapage sync remix — tables Discord manquantes et règles CSS globales protégées",
