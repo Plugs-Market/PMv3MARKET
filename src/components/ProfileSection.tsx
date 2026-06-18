@@ -12,8 +12,10 @@ import RechargeDialog from "@/components/RechargeDialog";
 
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 import { scrollToPageTop } from "@/lib/scroll";
+
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -35,6 +37,23 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("auth-providers-status", { body: {} });
+        if (cancelled || error) return;
+        setProviders({
+          telegram_enabled: !!(data as any)?.telegram_enabled,
+          discord_login_enabled: !!(data as any)?.discord_login_enabled,
+        });
+      } catch { /* keep buttons hidden on error */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   
   
 
@@ -97,7 +116,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
                 Inscription
               </Button>
             </div>
-            {!inTelegramWebApp && (
+            {!inTelegramWebApp && providers?.discord_login_enabled && (
               <button
                 onClick={() => {
                   const base = import.meta.env.VITE_SUPABASE_URL;
@@ -111,33 +130,36 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
                 Continuer avec Discord
               </button>
             )}
-            <button
-              disabled={tgBusy || (inTelegramWebApp && !tgWebAppUser)}
-              onClick={async () => {
-                if (!inTelegramWebApp) {
-                  const base = import.meta.env.VITE_SUPABASE_URL;
-                  window.location.href = `${base}/functions/v1/telegram-start-redirect`;
-                  return;
-                }
-                setTgBusy(true);
-                try {
-                  const res = await loginTelegram();
-                  if (!res.success) {
-                    toast.error(res.error || "Connexion Telegram impossible");
-                  } else {
-                    toast.success("Connecté via Telegram");
+            {providers?.telegram_enabled && (
+              <button
+                disabled={tgBusy || (inTelegramWebApp && !tgWebAppUser)}
+                onClick={async () => {
+                  if (!inTelegramWebApp) {
+                    const base = import.meta.env.VITE_SUPABASE_URL;
+                    window.location.href = `${base}/functions/v1/telegram-start-redirect`;
+                    return;
                   }
-                } finally {
-                  setTgBusy(false);
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 h-10 rounded-md font-medium text-white bg-[#229ED9] hover:bg-[#1c8bbf] transition-colors disabled:opacity-60"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
-              </svg>
-              Continuer avec Telegram
-            </button>
+                  setTgBusy(true);
+                  try {
+                    const res = await loginTelegram();
+                    if (!res.success) {
+                      toast.error(res.error || "Connexion Telegram impossible");
+                    } else {
+                      toast.success("Connecté via Telegram");
+                    }
+                  } finally {
+                    setTgBusy(false);
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 h-10 rounded-md font-medium text-white bg-[#229ED9] hover:bg-[#1c8bbf] transition-colors disabled:opacity-60"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+                </svg>
+                Continuer avec Telegram
+              </button>
+            )}
+
 
           </div>
         </div>

@@ -31,6 +31,34 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.4",
+    date: "2026-06-18",
+    title: "Page de connexion — boutons Discord/Telegram masqués tant que rien n'est configuré",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🧹 NETTOYAGE PAGE DE CONNEXION ━━━━━━━━━━",
+      "Le bouton « Continuer avec Telegram » n'apparaît plus que si le bot Telegram principal a été configuré côté admin.",
+      "Le bouton « Continuer avec Discord » n'apparaît plus que si au moins un lien d'invitation Discord a été créé ET activé comme moyen de vérification (option « Vérification de connexion »).",
+      "Plus aucun bouton inutile sur les remix fraîchement créés qui n'ont encore configuré ni Telegram ni Discord.",
+      "━━━━━━━━━━ 🔧 NOUVELLE EDGE FUNCTION PUBLIQUE ━━━━━━━━━━",
+      "Ajout de auth-providers-status : endpoint léger qui expose uniquement deux booléens (telegram_enabled, discord_login_enabled). Aucun secret n'est exposé.",
+      "Tolérant aux remix anciens où les tables ne seraient pas encore présentes : renvoie false par défaut.",
+    ],
+    files: {
+      created: [
+        "supabase/functions/auth-providers-status/index.ts",
+      ],
+      modified: [
+        "supabase/config.toml",
+        "src/components/ProfileSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.3",
     date: "2026-06-18",
     title: "Sync Remix — fix build ENOENT sur les pointeurs .asset.json (HeroBanner)",
