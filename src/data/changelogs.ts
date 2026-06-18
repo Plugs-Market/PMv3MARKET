@@ -35,28 +35,6 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
-  {
-    version: "2.104.12",
-    date: "2026-06-18",
-    title: "Connecteur Google Drive reconnecté — les sauvegardes reprennent",
-    scope: "requires-config",
-    changes: [
-      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
-      "Le connecteur Google Drive est de nouveau lié à ce projet dans le nouvel espace de travail.",
-      "La sauvegarde automatique de la base (Admin > Outils > Base de données) peut à nouveau envoyer les exports vers ton Drive.",
-      "━━━━━━━━━━ 🚀 ACTION REQUISE SI TU AS UN REMIX ━━━━━━━━━━",
-      "Chaque remix doit connecter son propre compte Google Drive dans son nouvel espace de travail : Connecteurs > Google Drive > Lier.",
-      "Après avoir lié le connecteur, redéployer les edge functions `backup-run` et `admin-backup` pour que le secret `GOOGLE_DRIVE_API_KEY` soit injecté.",
-      "━━━━━━━━━━ ✅ RÈGLE PROCESS ━━━━━━━━━━",
-      "Un déplacement de projet vers un autre espace de travail casse tous les connecteurs. Il faut les relier un par un, puis redéployer les edge functions concernées.",
-    ],
-    files: {
-      modified: [
-        "src/data/changelogs.ts",
-        ".lovable/changelog-technical.md",
-      ],
-    },
-  },
 
 
   {
