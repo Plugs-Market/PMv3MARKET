@@ -12,8 +12,10 @@ import RechargeDialog from "@/components/RechargeDialog";
 
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 import { scrollToPageTop } from "@/lib/scroll";
+
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
