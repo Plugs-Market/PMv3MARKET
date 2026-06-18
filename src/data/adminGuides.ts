@@ -1,5 +1,4 @@
 import {
-  Rocket,
   Store,
   Palette,
   Wallet,
@@ -36,7 +35,6 @@ export type GuideSection = {
 };
 
 export type GuideCategory =
-  | "demarrage"
   | "boutique"
   | "apparence"
   | "paiements"
@@ -71,7 +69,6 @@ export const CATEGORIES: {
   description: string;
   icon: LucideIcon;
 }[] = [
-  { id: "demarrage", label: "Démarrage", description: "Premiers pas après un remix", icon: Rocket },
   { id: "boutique", label: "Boutique", description: "Catalogue, produits, livraison", icon: Store },
   { id: "apparence", label: "Apparence", description: "Thème, branding, contenus publics", icon: Palette },
   { id: "paiements", label: "Paiements", description: "Wallets crypto et méthodes de paiement", icon: Wallet },
@@ -82,136 +79,7 @@ export const CATEGORIES: {
 ];
 
 export const GUIDES: Guide[] = [
-  {
-    id: "first-start",
-    slug: "premier-demarrage-apres-remix",
-    category: "demarrage",
-    icon: Rocket,
-    title: "Premier démarrage après un remix",
-    subtitle: "Les 4 actions à faire avant tout le reste",
-    excerpt:
-      "Quand tu viens de remixer le projet, ton site est en ligne mais utilise encore les valeurs par défaut. Ce guide sécurise ton compte et prépare ton workspace.",
-    priority: "Essentiel",
-    difficulty: "Débutant",
-    readingTime: "8 min",
-    updatedAt: "2026-06-18",
-    tags: ["remix", "setup", "workspace"],
-    outcomes: [
-      "Ton compte admin principal est sécurisé",
-      "Tous les connecteurs sont liés à ton workspace",
-      "La sauvegarde automatique tourne",
-      "Tu peux recevoir les futures mises à jour upstream",
-    ],
-    sections: [
-      {
-        id: "secure-admin",
-        title: "1. Sécuriser le compte admin principal",
-        blocks: [
-          {
-            type: "paragraph",
-            text:
-              "Un compte 'plugs market' avec le rôle Admin est créé automatiquement à l'installation. C'est le seul compte avec un accès complet au panel : il faut le verrouiller immédiatement.",
-          },
-          { type: "heading", text: "Étapes" },
-          {
-            type: "ordered",
-            items: [
-              "Connecte-toi avec 'plugs market' et le mot de passe par défaut.",
-              "Va dans Profil → Paramètres → Changer le mot de passe.",
-              "Choisis un mot de passe long (>16 caractères, unique).",
-              "Note la phrase de récupération de 16 mots sur papier ou dans un gestionnaire de mots de passe.",
-            ],
-          },
-          {
-            type: "callout",
-            variant: "danger",
-            title: "La phrase de 16 mots est ta seule clé de secours",
-            text:
-              "Si tu perds le mot de passe ET la phrase, le compte est définitivement perdu — aucun support ne peut le restaurer. Ne la stocke jamais en clair sur le site lui-même.",
-          },
-          { type: "path", label: "Profil → Paramètres → Changer le mot de passe" },
-        ],
-      },
-      {
-        id: "relink-connectors",
-        title: "2. Relier les connecteurs au workspace",
-        blocks: [
-          {
-            type: "paragraph",
-            text:
-              "Les intégrations externes (Google Drive, Telegram, Discord…) sont liées à un workspace, pas au code. Après un remix elles sont vides et doivent être reconnectées une par une.",
-          },
-          {
-            type: "checklist",
-            items: [
-              "Google Drive (pour la sauvegarde automatique)",
-              "Bot Telegram (token + webhook)",
-              "Bot Discord (token + serveur)",
-            ],
-          },
-          {
-            type: "callout",
-            variant: "info",
-            text:
-              "Une reconnexion de connecteur n'apparaît pas dans le changelog public — c'est une opération workspace, pas une modification du projet.",
-          },
-        ],
-      },
-      {
-        id: "backup",
-        title: "3. Activer la sauvegarde Google Drive",
-        blocks: [
-          {
-            type: "paragraph",
-            text:
-              "Une boutique sans sauvegarde est une boutique en sursis. Active immédiatement la sauvegarde automatique vers ton Google Drive personnel.",
-          },
-          { type: "path", label: "Outils → Sauvegarde automatique" },
-          {
-            type: "ordered",
-            items: [
-              "Connecte Google Drive (autorise les scopes drive.file).",
-              "Choisis la fréquence quotidienne.",
-              "Déclenche une première sauvegarde manuelle pour vérifier.",
-              "Ouvre Google Drive 5 minutes plus tard pour confirmer la présence du fichier.",
-            ],
-          },
-        ],
-      },
-      {
-        id: "sync",
-        title: "4. Mettre en place la sync GitHub Actions (optionnel mais recommandé)",
-        blocks: [
-          {
-            type: "paragraph",
-            text:
-              "Si ton projet est lié à un dépôt GitHub, tu peux recevoir automatiquement les évolutions du template d'origine sous forme de Pull Request.",
-          },
-          { type: "path", label: "Outils → Sync Remix" },
-          {
-            type: "paragraph",
-            text:
-              "Copie les fichiers .github/workflows-template-for-remix/* dans ton dépôt, push, et la sync tourne. Voir le guide dédié 'Recevoir les mises à jour du template'.",
-          },
-        ],
-      },
-    ],
-    faq: [
-      {
-        q: "Je n'ai pas accès au compte 'plugs market', que faire ?",
-        a: "Utilise la phrase de récupération de 16 mots dans l'écran de connexion. Si tu ne l'as plus, le compte est irrécupérable et il faudra repartir d'un remix neuf.",
-      },
-      {
-        q: "Combien de temps prend ce parcours ?",
-        a: "Comptez 15 à 20 minutes en suivant les étapes dans l'ordre.",
-      },
-    ],
-    relatedSlugs: [
-      "construire-catalogue",
-      "sauvegarde-google-drive",
-      "securite-bonnes-pratiques",
-    ],
-  },
+
   {
     id: "catalog",
     slug: "construire-catalogue",
