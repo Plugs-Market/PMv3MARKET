@@ -57,6 +57,33 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
 
+
+  {
+    version: "2.104.7",
+    date: "2026-06-18",
+    title: "Vérification Discord des produits — pagination pour éviter les timeouts",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🛠️ CORRECTION VÉRIFICATION DISCORD PRODUITS ━━━━━━━━━━",
+      "Le bouton « Vérifier les produits Discord » / « Vérifier les posts » ne timeout plus sur les grandes boutiques.",
+      "L'Edge Function discord-product-autopost-verify est désormais paginée : elle traite les produits par lots configurables (max 20) et renvoie un offset pour la suite.",
+      "Le client AdminProducts appelle la fonction en boucle jusqu'à épuisement de la file de tâches (done: true), avec une barre de progression dans le toast.",
+      "Tâches gérées : mise à jour des posts existants, suppression des posts orphelins, republication des posts manquants, création des nouveaux produits.",
+      "Délai de 250 ms entre chaque appel Discord pour respecter les rate-limits.",
+      "Compteurs retournés : total_tasks, processed, reposted, updated, deleted, failed.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/discord-product-autopost-verify/index.ts",
+        "src/components/AdminProducts.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+
   {
     version: "2.104.5",
     date: "2026-06-18",
