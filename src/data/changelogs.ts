@@ -38,23 +38,22 @@ export const changelogs: ChangelogEntry[] = [
   {
     version: "2.104.10",
     date: "2026-06-18",
-    title: "Sync remix — déploiement automatique des edge functions (nouvelles incluses) via GitHub Actions",
+    title: "Sync remix — workflow optionnel pour les edge functions (correction tokens Lovable Cloud)",
     scope: "requires-config",
     changes: [
-      "━━━━━━━━━━ 🚀 NOUVEAU WORKFLOW DEPLOY-EDGE-FUNCTIONS ━━━━━━━━━━",
-      "Ajout d'un workflow GitHub Actions dédié `deploy-edge-functions.yml` qui déploie automatiquement les edge functions Supabase à chaque push sur `main`.",
-      "Ce workflow couvre le trou de la sync native Lovable Cloud : celle-ci redéploie les fonctions EXISTANTES quand leur code change, mais ne crée PAS les NOUVELLES fonctions ajoutées par un merge GitHub — d'où des fonctions comme `auth-providers-status` introuvables après sync.",
-      "Comportement intelligent : push qui touche `supabase/functions/<fn>/**` → déploie uniquement `<fn>`. Push qui touche `_shared/**` ou `supabase/config.toml` → redéploie toutes les fonctions. Trigger manuel possible avec `force_all`.",
-      "━━━━━━━━━━ 🔄 PROPAGATION AUTO AUX REMIX ━━━━━━━━━━",
-      "Le workflow de sync (`sync-from-upstream.yml`) copie désormais ce nouveau fichier dans `.github/workflows/` de chaque remix à chaque sync : aucune action manuelle pour récupérer le déploiement auto.",
-      "━━━━━━━━━━ 🚀 ACTION REQUISE (UNE SEULE FOIS PAR REMIX) ━━━━━━━━━━",
+      "━━━━━━━━━━ 🚀 WORKFLOW DEPLOY-EDGE-FUNCTIONS (OPTIONNEL) ━━━━━━━━━━",
+      "Ajout d'un workflow GitHub Actions `deploy-edge-functions.yml` qui déploie automatiquement les edge functions Supabase à chaque push sur `main`, mais UNIQUEMENT si le remix utilise un backend Supabase connecté manuellement.",
+      "🔴 Lovable Cloud : les tokens `SUPABASE_ACCESS_TOKEN` et `SUPABASE_PROJECT_ID` ne sont pas exposés dans les dépôts créés par Lovable. Le workflow est donc skipped gracieusement sur Lovable Cloud — il ne casse rien et ne consomme pas de build minutes.",
+      "Pour Lovable Cloud, les edge functions doivent être déployées via l'éditeur Lovable ou par l'IA (outil interne `supabase--deploy_edge_functions`), pas par GitHub Actions.",
+      "━━━━━━━━━━ 🔄 PROPAGATION AUX REMIX ━━━━━━━━━━",
+      "Le workflow de sync (`sync-from-upstream.yml`) copie ce fichier dans `.github/workflows/` de chaque remix à chaque sync. Il est inoffensif sur Lovable Cloud et devient actif si le remix migre vers un backend Supabase externe.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE (backend Supabase externe uniquement) ━━━━━━━━━━",
       "Sur GitHub, repo du remix → Settings → Secrets and variables → Actions → Repository secrets, ajouter :",
-      "• `SUPABASE_ACCESS_TOKEN` (généré depuis https://supabase.com/dashboard/account/tokens)",
-      "• `SUPABASE_PROJECT_ID` (ref du projet Lovable Cloud du remix, visible dans `.env` sous `VITE_SUPABASE_PROJECT_ID`)",
-      "Sans ces deux secrets, le workflow échoue avec un message clair — aucune fonction n'est jamais oubliée silencieusement.",
-      "Pour rattraper les remix où une edge function récente (comme `auth-providers-status`) n'a jamais été déployée : Actions → « Déploiement auto Edge Functions » → Run workflow avec `force_all = true`.",
+      "• `SUPABASE_ACCESS_TOKEN` (généré depuis le dashboard Supabase du projet externe)",
+      "• `SUPABASE_PROJECT_ID` (ref du projet Supabase externe)",
+      "Sur Lovable Cloud : aucun secret à ajouter, mais il faut déployer les edge functions manuellement via Lovable après chaque merge qui en ajoute ou en modifie.",
       "━━━━━━━━━━ 🛡️ RÈGLE PROCESS ━━━━━━━━━━",
-      "Toute nouvelle edge function ajoutée au projet est désormais déployée automatiquement sur les remix après merge, sans intervention manuelle (à condition que les deux secrets ci-dessus soient configurés).",
+      "Toute nouvelle edge function ajoutée au projet doit être considérée comme non déployée automatiquement après un merge GitHub sur Lovable Cloud. Prévoir un fallback UI ou une étape de déploiement manuel Lovable Cloud.",
     ],
     files: {
       created: [
@@ -67,6 +66,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
+
 
 
 
