@@ -2017,17 +2017,29 @@ ${rows}
 
     // ============ PRODUCT AUTO-POST ============
     if (action === "product_autopost_config_get") {
-      const { data: cfg } = await supabase
-        .from("discord_product_autopost_config")
-        .select("enabled, guild_id, channel_id, channel_type, support_button_id, updated_at")
-        .eq("id", 1).maybeSingle();
-      const { count } = await supabase
-        .from("discord_product_autopost_posts")
-        .select("product_id", { count: "exact", head: true });
-      return new Response(JSON.stringify({ config: cfg || { enabled: false }, posted_count: count || 0 }), {
+      // Tolérant aux remix anciens où les tables auto-post n'existent pas encore :
+      // on renvoie des valeurs par défaut au lieu d'erreurer, pour que la combolist
+      // « Serveur Discord » reste affichée et utilisable.
+      let cfg: any = null;
+      let count = 0;
+      try {
+        const r = await supabase
+          .from("discord_product_autopost_config")
+          .select("enabled, guild_id, channel_id, channel_type, support_button_id, updated_at")
+          .eq("id", 1).maybeSingle();
+        cfg = r.data || null;
+      } catch (_) { /* table missing on legacy remix */ }
+      try {
+        const r = await supabase
+          .from("discord_product_autopost_posts")
+          .select("product_id", { count: "exact", head: true });
+        count = r.count || 0;
+      } catch (_) { /* table missing on legacy remix */ }
+      return new Response(JSON.stringify({ config: cfg || { enabled: false }, posted_count: count }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     if (action === "product_autopost_config_save") {
       const patch: any = {

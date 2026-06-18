@@ -31,6 +31,30 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.104.2",
+    date: "2026-06-18",
+    title: "Auto-post Discord Produits — combolists serveurs/salons/boutons visibles sur tous les remix",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 CORRECTION COMBOLISTS AUTO-POST DISCORD ━━━━━━━━━━",
+      "Les listes déroulantes « Serveur Discord », « Salon ou Forum » et « Bouton Support » de la fenêtre Auto-post Discord — Produits restaient désespérément vides sur les remix.",
+      "Cause racine : les tables d'auto-post Discord (configuration et historique) et les tables de tickets n'existaient pas sur les remix anciens. La requête échouait silencieusement et bloquait au passage le chargement des serveurs.",
+      "Nouvelle migration filet de sécurité qui crée si nécessaire les 4 tables manquantes (configuration auto-post, historique des publications, panneaux et boutons de tickets).",
+      "Le panneau admin charge désormais chaque combolist de façon indépendante : si la configuration échoue, la liste des serveurs s'affiche quand même.",
+      "L'edge function Discord tolère désormais l'absence des tables d'auto-post et renvoie des valeurs par défaut au lieu d'erreurer.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminProducts.tsx",
+        "supabase/functions/admin-discord/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.1",
     date: "2026-06-17",
     title: "Fiabilisation Discord et Telegram sur les remix — tables et redirections",
