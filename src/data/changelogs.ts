@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.104.14",
+    date: "2026-06-18",
+    title: 'Guides Tutoriels : suppression du guide "Premier démarrage"',
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
+      'Le guide "Premier démarrage après un remix" et la catégorie "Démarrage" ont été retirés du centre d\'aide.',
+      "Ce guide concernait la configuration initiale du workspace (compte admin, connecteurs, sauvegarde, sync) ; il est désormais géré côté développeur lors de la mise en ligne.",
+      "Les guides restants sont réorganisés sans cette étape : la configuration technique ne bloque plus la lecture du reste de la documentation.",
+      "━━━━━━━━━━ 🎯 À QUOI ÇA SERT ━━━━━━━━━━",
+      "Éviter d'afficher au client final des étapes réservées au développeur.",
+      "Simplifier le centre d'aide en ne gardant que les guides actionnables par l'administrateur métier.",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Le menu Outils → Guides Tutoriels s'actualise automatiquement.",
+    ],
+    files: {
+      modified: [
+        "src/data/adminGuides.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+
+  {
     version: "2.104.13",
     date: "2026-06-18",
     title: "Guides Tutoriels : refonte façon centre d'aide multi-pages",
@@ -42,7 +67,7 @@ export const changelogs: ChangelogEntry[] = [
     changes: [
       "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
       "Le menu Guides Tutoriels devient un vrai centre d'aide style forum/blog, beaucoup plus ergonomique.",
-      "Trois niveaux de navigation : page d'accueil avec recherche, pages catégories (Démarrage, Boutique, Apparence, Paiements, Bots, Communauté, Maintenance, Sécurité), et fiches d'articles détaillées.",
+      "Trois niveaux de navigation : page d'accueil avec recherche, pages catégories (Boutique, Apparence, Paiements, Bots, Communauté, Maintenance, Sécurité), et fiches d'articles détaillées.",
       "Chaque guide a maintenant : temps de lecture, niveau de difficulté, prérequis, résultats attendus, sommaire cliquable, sections détaillées, encadrés (info / avertissement / danger), FAQ et guides liés.",
       "Une barre de recherche en haut filtre instantanément par titre, contenu ou tag.",
       "━━━━━━━━━━ 🎯 À QUOI ÇA SERT ━━━━━━━━━━",
@@ -61,6 +86,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
+
 
   {
     version: "2.104.12",
