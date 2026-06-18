@@ -195,6 +195,9 @@ export const changelogs: ChangelogEntry[] = [
       "L'edge function Discord tolère désormais l'absence des tables d'auto-post et renvoie des valeurs par défaut au lieu d'erreurer.",
     ],
     files: {
+      created: [
+        "supabase/migrations/20260618170617_9f288cac-d049-4c80-8b16-cd24ee070902.sql",
+      ],
       modified: [
         "src/components/AdminProducts.tsx",
         "supabase/functions/admin-discord/index.ts",
@@ -339,6 +342,7 @@ export const changelogs: ChangelogEntry[] = [
     files: {
       created: [
         "supabase/functions/discord-changelog-autopost/index.ts",
+        "supabase/migrations/20260617013931_2d9ca1b3-9ec9-42b8-a671-42640e9f10aa.sql",
       ],
       modified: [
         "supabase/functions/admin-discord/index.ts",

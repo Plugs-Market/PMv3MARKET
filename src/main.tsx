@@ -5,6 +5,7 @@ installDiscordProxyShim();
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import "./styles/global-overrides.css";
 import { runCacheInvalidationIfNeeded } from "./lib/cacheInvalidation";
 
 // Purge automatique du cache local si une nouvelle version a ete publiee.
