@@ -37,6 +37,38 @@ export const changelogs: ChangelogEntry[] = [
 
 
   {
+    version: "2.104.12",
+    date: "2026-06-18",
+    title: "Mise en forme Discord dans les avis, le chat groupe et les tickets support",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ CE QUI CHANGE POUR TOI ━━━━━━━━━━",
+      "Les zones de texte écrites par les utilisateurs supportent désormais une mise en forme simple inspirée de Discord : gras, italique, souligné, barré, liens masqués, blocs de code et retours à la ligne.",
+      "Les avis sur les produits affichent les commentaires formatés avec cette syntaxe.",
+      "Les messages du chat groupe et les réponses du support ticket appliquent la même mise en forme.",
+      "━━━━━━━━━━ 🛡️ SÉCURITÉ ━━━━━━━━━━",
+      "Le HTML brut est automatiquement neutralisé dans les zones où le markdown est activé : les balises ne sont pas interprétées, ce qui bloque les tentatives d'injection (XSS).",
+      "Seule la syntaxe markdown autorisée produit du HTML de confiance côté affichage.",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Rien à configurer. La fonction est disponible dès cette version pour les utilisateurs.",
+    ],
+    files: {
+      created: [
+        "src/lib/markdownUser.ts",
+      ],
+      modified: [
+        "src/components/ProductReviews.tsx",
+        "src/components/AllReviews.tsx",
+        "src/components/UserTicketChat.tsx",
+        "src/pages/GroupChatPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.104.11",
     date: "2026-06-18",
     title: "Suivi des mises à jour plus fiable — rien ne sera oublié d'une version à l'autre",
