@@ -81,7 +81,9 @@ const App = () => (
                     <Route path="/cart" element={<CartPage />} />
                     <Route path="/terms" element={<TermsPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />
-                    <Route path="/features" element={<FeaturesPage />} />
+                    <Route path="/blog" element={<BlogHomePage />} />
+                    <Route path="/blog/c/:slug" element={<BlogCategoryPage />} />
+                    <Route path="/blog/p/:slug" element={<BlogPostPage />} />
                     <Route path="/chat" element={<GroupChatPage />} />
                     <Route path="/chat/members" element={<ChatMembersPage />} />
 
