@@ -79,7 +79,8 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
 
-  },
+
+
 
   {
     version: "2.104.5",
