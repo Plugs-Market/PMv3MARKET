@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, Check, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import workflowYaml from "../../sync-from-upstream.yml?raw";
+import rawWorkflowYaml from "../../sync-from-upstream.yml?raw";
+import { changelogs } from "@/data/changelogs";
 
 interface AdminSyncTemplateProps {
   onBack: () => void;
@@ -10,6 +11,20 @@ interface AdminSyncTemplateProps {
 
 const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
   const [copied, setCopied] = useState(false);
+
+  // Toujours pointer vers la dernière version publiée dans le changelog admin.
+  const latestVersion = useMemo(() => `v${changelogs[0]?.version ?? "latest"}`, []);
+
+  // Injecte dynamiquement le dernier tag disponible dans l'exemple du workflow
+  // pour que la valeur affichée et copiée reste toujours à jour automatiquement.
+  const workflowYaml = useMemo(
+    () =>
+      rawWorkflowYaml.replace(
+        /(description:\s*"Version source à copier\s*:\s*main ou tag ex )v\d+\.\d+\.\d+(")/,
+        `$1${latestVersion}$2`,
+      ),
+    [latestVersion],
+  );
 
   const handleCopy = async () => {
     try {
