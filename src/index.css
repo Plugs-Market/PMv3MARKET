@@ -101,10 +101,10 @@
   img {
     -webkit-touch-callout: none;
   }
-}
 
-[data-radix-popper-content-wrapper] {
-  z-index: 1400 !important;
+  [data-radix-popper-content-wrapper] {
+    z-index: 1400 !important;
+  }
 }
 
 @layer utilities {
