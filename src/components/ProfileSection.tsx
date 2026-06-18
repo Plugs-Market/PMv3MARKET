@@ -44,12 +44,21 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     (async () => {
       try {
         const { data, error } = await supabase.functions.invoke("auth-providers-status", { body: {} });
-        if (cancelled || error) return;
+        if (cancelled) return;
+        if (error || !data) {
+          // Fallback (remix où l'edge function n'est pas encore déployée après sync GitHub) :
+          // on affiche les deux boutons pour ne pas bloquer la connexion. Les boutons restent
+          // inoffensifs si rien n'est configuré côté admin (le flux échouera proprement).
+          setProviders({ telegram_enabled: true, discord_login_enabled: true });
+          return;
+        }
         setProviders({
           telegram_enabled: !!(data as any)?.telegram_enabled,
           discord_login_enabled: !!(data as any)?.discord_login_enabled,
         });
-      } catch { /* keep buttons hidden on error */ }
+      } catch {
+        if (!cancelled) setProviders({ telegram_enabled: true, discord_login_enabled: true });
+      }
     })();
     return () => { cancelled = true; };
   }, []);
