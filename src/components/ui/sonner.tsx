@@ -10,6 +10,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      position="bottom-center"
+      // Navbar flottante (bottom-6 ≈ 24px + ~64px hauteur) + 20px d'écart demandé
+      offset={108}
+      mobileOffset={108}
+      duration={2500}
+      // Swipe horizontal uniquement : évite les conflits avec les gestes
+      // système iOS (swipe bas = fermeture PWA) qui rendaient les toasts
+      // impossibles à fermer proprement.
+      swipeDirections={["left", "right"]}
       toastOptions={{
         classNames: {
           toast:
@@ -21,6 +30,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       {...props}
     />
+
   );
 };
 
