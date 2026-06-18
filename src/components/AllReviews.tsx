@@ -156,9 +156,10 @@ export default function AllReviews() {
                   <p className="text-xs font-medium text-foreground">
                     {review.is_anonymous ? "Anonyme" : review.username}
                   </p>
-                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
-                    {review.comment}
-                  </p>
+                  <div
+                    className="text-xs text-muted-foreground leading-relaxed line-clamp-3 break-words"
+                    dangerouslySetInnerHTML={{ __html: markdownUser(review.comment) }}
+                  />
                 </div>
               </div>
             </div>
