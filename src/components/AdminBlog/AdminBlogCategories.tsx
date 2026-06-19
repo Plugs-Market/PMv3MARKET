@@ -93,10 +93,14 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
           {isEditing ? (
             <div className="flex-1 space-y-2 bg-muted/30 p-2 rounded-lg">
               <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Nom" />
-              <select value={editParent} onChange={(e) => setEditParent(e.target.value)} className="w-full bg-background border border-border rounded-md px-2 py-1 text-sm">
-                <option value="">— Racine —</option>
-                {cats.filter((c) => c.id !== n.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <CategoryCascader
+                categories={cats}
+                value={editParent}
+                onChange={setEditParent}
+                excludeId={n.id}
+                rootLabel="— Racine —"
+              />
+
               <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
               <div className="flex gap-2">
                 <Button size="sm" onClick={saveEdit} disabled={isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
