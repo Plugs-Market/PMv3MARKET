@@ -35,7 +35,6 @@ function buildSortedTree(cats: BlogCategory[]): CatNode[] {
 
 interface RowProps {
   node: CatNode;
-  depth: number;
   isDemo: boolean;
   expanded: Set<string>;
   toggle: (id: string) => void;
