@@ -27,14 +27,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_posts") {
-      const { category_id, limit = 30, offset = 0 } = body;
+      const { category_id, category_ids, limit = 30, offset = 0 } = body;
       let q = supabase
         .from("blog_posts")
         .select("id, category_id, title, slug, excerpt, cover_image_url, author_name, published_at, views_count")
         .eq("is_published", true)
         .order("published_at", { ascending: false })
         .range(offset, offset + limit - 1);
-      if (category_id) q = q.eq("category_id", category_id);
+      if (Array.isArray(category_ids) && category_ids.length > 0) {
+        q = q.in("category_id", category_ids);
+      } else if (category_id) {
+        q = q.eq("category_id", category_id);
+      }
       const { data, error } = await q;
       if (error) return json({ error: error.message }, 500);
       return json({ success: true, items: data });

@@ -1,11 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Folder } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
+
+const collectDescendants = (all: BlogCategory[], rootId: string): string[] => {
+  const ids = new Set<string>([rootId]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const c of all) {
+      if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) {
+        ids.add(c.id);
+        added = true;
+      }
+    }
+  }
+  return Array.from(ids);
+};
 
 const BlogCategoryPage = () => {
   const { slug } = useParams();
@@ -17,20 +32,34 @@ const BlogCategoryPage = () => {
 
   useEffect(() => {
     if (!slug) return;
+    let cancelled = false;
     (async () => {
       setLoading(true);
-      const c = await supabase.functions.invoke("blog-public", { body: { action: "get_category_by_slug", slug } });
-      if (c.data?.success && c.data.item) {
-        setCat(c.data.item);
-        const [all, p] = await Promise.all([
-          supabase.functions.invoke("blog-public", { body: { action: "list_categories" } }),
-          supabase.functions.invoke("blog-public", { body: { action: "list_posts", category_id: c.data.item.id, limit: 50 } }),
-        ]);
-        if (all.data?.success) setChildren((all.data.items || []).filter((x: BlogCategory) => x.parent_id === c.data.item.id));
-        if (p.data?.success) setPosts(p.data.items || []);
+      setCat(null);
+      setChildren([]);
+      setPosts([]);
+      const [c, all] = await Promise.all([
+        invokeWithRetry("blog-public", { body: { action: "get_category_by_slug", slug } }),
+        invokeWithRetry("blog-public", { body: { action: "list_categories" } }),
+      ]);
+      if (cancelled) return;
+      const category = c.data?.success ? c.data.item : null;
+      const allCats: BlogCategory[] = all.data?.success ? all.data.items || [] : [];
+      if (!category) {
+        setLoading(false);
+        return;
       }
+      setCat(category);
+      setChildren(allCats.filter((x) => x.parent_id === category.id));
+      const ids = collectDescendants(allCats, category.id);
+      const p = await invokeWithRetry("blog-public", {
+        body: { action: "list_posts", category_ids: ids, limit: 100 },
+      });
+      if (cancelled) return;
+      if (p.data?.success) setPosts(p.data.items || []);
       setLoading(false);
     })();
+    return () => { cancelled = true; };
   }, [slug]);
 
   const handleTabChange = (tab: string) => {
@@ -48,7 +77,7 @@ const BlogCategoryPage = () => {
           </Button>
           <Folder className="text-primary" size={20} />
           <h1 className="font-display text-xl font-bold neon-text truncate">
-            {loading ? "…" : cat?.name || "Catégorie introuvable"}
+            {loading ? "Chargement…" : cat?.name || "Catégorie introuvable"}
           </h1>
         </div>
         {cat?.description && <p className="text-sm text-muted-foreground mb-4 ml-12">{cat.description}</p>}
