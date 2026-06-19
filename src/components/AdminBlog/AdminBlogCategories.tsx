@@ -142,10 +142,13 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
         {showAdd ? (
           <div className="rounded-xl bg-card card-neon-border p-3 space-y-2">
             <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nom de la catégorie" />
-            <select value={newParent} onChange={(e) => setNewParent(e.target.value)} className="w-full bg-background border border-border rounded-md px-2 py-2 text-sm">
-              <option value="">— Racine (catégorie principale) —</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <CategoryCascader
+              categories={cats}
+              value={newParent}
+              onChange={setNewParent}
+              rootLabel="— Racine (catégorie principale) —"
+            />
+
             <Textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
             <div className="flex gap-2">
               <Button onClick={create} disabled={isDemo}>Créer</Button>
