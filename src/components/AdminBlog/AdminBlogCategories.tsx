@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Folder, Plus, Trash2, Pencil, Save, X, ChevronRight, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,11 +6,151 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { BlogCategory, buildCategoryTree } from "@/lib/blog";
+import { BlogCategory } from "@/lib/blog";
 import CategoryCascader from "@/components/blog/CategoryCascader";
 import { useDragReorder } from "@/hooks/useDragReorder";
 
 type CatNode = BlogCategory & { children: CatNode[] };
+
+function buildSortedTree(cats: BlogCategory[]): CatNode[] {
+  const map = new Map<string, CatNode>();
+  cats.forEach((c) => map.set(c.id, { ...c, children: [] }));
+  const roots: CatNode[] = [];
+  map.forEach((c) => {
+    if (c.parent_id && map.has(c.parent_id)) {
+      map.get(c.parent_id)!.children.push(c);
+    } else {
+      roots.push(c);
+    }
+  });
+  const sortFn = (a: CatNode, b: CatNode) =>
+    (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name);
+  const sortRec = (arr: CatNode[]) => {
+    arr.sort(sortFn);
+    arr.forEach((n) => sortRec(n.children));
+  };
+  sortRec(roots);
+  return roots;
+}
+
+interface RowProps {
+  node: CatNode;
+  depth: number;
+  isDemo: boolean;
+  expanded: Set<string>;
+  toggle: (id: string) => void;
+  editing: string | null;
+  editName: string;
+  setEditName: (v: string) => void;
+  editParent: string;
+  setEditParent: (v: string) => void;
+  editDesc: string;
+  setEditDesc: (v: string) => void;
+  cats: BlogCategory[];
+  startEdit: (c: BlogCategory) => void;
+  cancelEdit: () => void;
+  saveEdit: () => void;
+  remove: (id: string) => void;
+  onReorderSiblings: (parentId: string | null, orderedIds: string[]) => void;
+}
+
+const SiblingList = ({
+  nodes,
+  depth,
+  parentId,
+  ...row
+}: { nodes: CatNode[]; depth: number; parentId: string | null } & Omit<RowProps, "node">) => {
+  const drag = useDragReorder<CatNode>(nodes, async (reordered) => {
+    row.onReorderSiblings(parentId, reordered.map((n) => n.id));
+  });
+
+  return (
+    <ul ref={drag.listRef as React.RefObject<HTMLDivElement> & React.RefObject<HTMLUListElement>} className="space-y-1.5">
+      {drag.orderedItems.map((n, index) => {
+        const isOpen = row.expanded.has(n.id);
+        const isEditing = row.editing === n.id;
+        const draggable = !row.isDemo && !isEditing;
+        return (
+          <li key={n.id} style={{ paddingLeft: depth * 14 }}>
+            <div
+              data-drag-item
+              draggable={draggable}
+              onDragStart={() => drag.onDragStart(index)}
+              onDragOver={(e) => drag.onDragOver(e, index)}
+              onDrop={() => drag.onDrop(index)}
+              onDragEnd={drag.onDragEnd}
+              onTouchStart={(e) => draggable && drag.onTouchStart(e, index)}
+              onTouchMove={drag.onTouchMove}
+              onTouchEnd={drag.onTouchEnd}
+              className={`flex items-center gap-2 px-2 py-2.5 rounded-lg bg-muted/20 hover:bg-muted/30 border border-border/40 transition-all ${
+                drag.dragIndex === index ? "opacity-50 scale-[0.99]" : ""
+              } ${drag.overIndex === index && drag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
+            >
+              {draggable && (
+                <span className="shrink-0 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none">
+                  <GripVertical size={18} />
+                </span>
+              )}
+              {n.children.length > 0 ? (
+                <button onClick={() => row.toggle(n.id)} className="shrink-0 p-1 text-muted-foreground hover:text-foreground">
+                  <ChevronRight size={16} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                </button>
+              ) : <span className="w-6 shrink-0" />}
+              <Folder size={16} className="text-primary/70 shrink-0" />
+
+              {isEditing ? (
+                <div className="flex-1 space-y-2 bg-card p-2 rounded-md">
+                  <Input value={row.editName} onChange={(e) => row.setEditName(e.target.value)} placeholder="Nom" />
+                  <CategoryCascader
+                    categories={row.cats}
+                    value={row.editParent}
+                    onChange={row.setEditParent}
+                    excludeId={n.id}
+                    rootLabel="— Racine —"
+                  />
+                  <Textarea value={row.editDesc} onChange={(e) => row.setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={row.saveEdit} disabled={row.isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
+                    <Button size="sm" variant="ghost" onClick={row.cancelEdit}><X size={14} /></Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <span className="flex-1 text-sm text-foreground truncate">{n.name}</span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => row.startEdit(n)}
+                    disabled={row.isDemo}
+                    aria-label="Modifier"
+                  >
+                    <Pencil size={15} />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                    onClick={() => row.remove(n.id)}
+                    disabled={row.isDemo}
+                    aria-label="Supprimer"
+                  >
+                    <Trash2 size={15} />
+                  </Button>
+                </>
+              )}
+            </div>
+            {n.children.length > 0 && isOpen && (
+              <div className="mt-1.5">
+                <SiblingList nodes={n.children} depth={depth + 1} parentId={n.id} {...row} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
 
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -76,23 +216,22 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   };
 
   const toggle = (id: string) => {
-    const next = new Set(expanded);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    setExpanded(next);
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   };
 
-  const handleReorder = async (reordered: CatNode[]) => {
-    // Optimistic local update for sibling group
-    const ids = reordered.map((n) => n.id);
+  const onReorderSiblings = async (_parentId: string | null, orderedIds: string[]) => {
+    // Optimistic: update sort_order locally so the tree re-sorts immediately
     setCats((prev) => {
-      const map = new Map(prev.map((c, i) => [c.id, i] as const));
-      const orderMap = new Map(ids.map((id, i) => [id, i] as const));
-      // Update sort_order locally for affected ids
-      return prev.map((c) => orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c);
+      const orderMap = new Map(orderedIds.map((id, i) => [id, i] as const));
+      return prev.map((c) => orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id)! } : c);
     });
     const token = localStorage.getItem("plugs_market_token");
     const { data } = await supabase.functions.invoke("admin-blog", {
-      body: { action: "reorder_categories", session_token: token, items: ids },
+      body: { action: "reorder_categories", session_token: token, items: orderedIds },
     });
     if (!data?.success) {
       toast.error(data?.error || "Erreur de réorganisation");
@@ -100,82 +239,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-  const SiblingList = ({ nodes, depth }: { nodes: CatNode[]; depth: number }) => {
-    const drag = useDragReorder<CatNode>(nodes, handleReorder);
-    return (
-      <ul ref={drag.listRef as any}>
-        {drag.orderedItems.map((n, index) => {
-          const isOpen = expanded.has(n.id);
-          const isEditing = editing === n.id;
-          return (
-            <li
-              key={n.id}
-              data-drag-item
-              draggable={!isDemo && !isEditing}
-              onDragStart={() => drag.onDragStart(index)}
-              onDragOver={(e) => drag.onDragOver(e, index)}
-              onDrop={() => drag.onDrop(index)}
-              onDragEnd={drag.onDragEnd}
-              onTouchStart={(e) => !isDemo && !isEditing && drag.onTouchStart(e, index)}
-              onTouchMove={drag.onTouchMove}
-              onTouchEnd={drag.onTouchEnd}
-              className={`transition-all rounded-md ${
-                drag.dragIndex === index ? "opacity-50 scale-[0.99]" : ""
-              } ${drag.overIndex === index && drag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
-            >
-              <div className="flex items-start gap-1 py-1" style={{ paddingLeft: depth * 12 }}>
-                {!isDemo && !isEditing && (
-                  <span className="p-1 text-muted-foreground cursor-grab active:cursor-grabbing touch-none mt-1">
-                    <GripVertical size={14} />
-                  </span>
-                )}
-                {n.children.length > 0 ? (
-                  <button onClick={() => toggle(n.id)} className="p-1 text-muted-foreground">
-                    <ChevronRight size={14} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
-                  </button>
-                ) : <span className="w-6" />}
-                <Folder size={14} className="text-primary/70 mt-2 shrink-0" />
-                {isEditing ? (
-                  <div className="flex-1 space-y-2 bg-muted/30 p-2 rounded-lg">
-                    <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Nom" />
-                    <CategoryCascader
-                      categories={cats}
-                      value={editParent}
-                      onChange={setEditParent}
-                      excludeId={n.id}
-                      rootLabel="— Racine —"
-                    />
-                    <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={saveEdit} disabled={isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X size={14} /></Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex-1 flex items-center justify-between gap-2 py-1">
-                    <span className="text-sm text-foreground">{n.name}</span>
-                    <div className="flex gap-1">
-                      <button onClick={() => startEdit(n)} disabled={isDemo} className="text-muted-foreground hover:text-primary disabled:opacity-40">
-                        <Pencil size={14} />
-                      </button>
-                      <button onClick={() => remove(n.id)} disabled={isDemo} className="text-muted-foreground hover:text-destructive disabled:opacity-40">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-              {n.children.length > 0 && isOpen && (
-                <SiblingList nodes={n.children} depth={depth + 1} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  };
-
-  const tree = buildCategoryTree(cats) as CatNode[];
+  const tree = useMemo(() => buildSortedTree(cats), [cats]);
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -211,11 +275,31 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
       <div className="rounded-xl bg-card card-neon-border p-3">
         {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> :
           tree.length === 0 ? <p className="text-sm text-muted-foreground">Aucune catégorie.</p> :
-          <SiblingList nodes={tree} depth={0} />
+          <SiblingList
+            nodes={tree}
+            depth={0}
+            parentId={null}
+            isDemo={isDemo}
+            expanded={expanded}
+            toggle={toggle}
+            editing={editing}
+            editName={editName}
+            setEditName={setEditName}
+            editParent={editParent}
+            setEditParent={setEditParent}
+            editDesc={editDesc}
+            setEditDesc={setEditDesc}
+            cats={cats}
+            startEdit={startEdit}
+            cancelEdit={() => setEditing(null)}
+            saveEdit={saveEdit}
+            remove={remove}
+            onReorderSiblings={onReorderSiblings}
+          />
         }
         {!loading && tree.length > 0 && (
-          <p className="text-[10px] text-muted-foreground mt-2 pl-2">
-            Astuce : maintenez l'icône <GripVertical size={10} className="inline" /> ou glissez pour réordonner.
+          <p className="text-[10px] text-muted-foreground mt-3 pl-1">
+            Astuce : glissez l'icône <GripVertical size={10} className="inline" /> (ou maintenez la ligne sur mobile) pour réordonner.
           </p>
         )}
       </div>
