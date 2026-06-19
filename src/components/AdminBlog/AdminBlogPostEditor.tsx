@@ -194,6 +194,15 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
           <Save size={16} className="mr-2" />{saving ? "Enregistrement…" : "Enregistrer"}
         </Button>
       </div>
+
+      <MediaLibraryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        accept="image"
+        multiple={false}
+        max={1}
+        onSelect={handleLibrarySelect}
+      />
     </div>
   );
 };
