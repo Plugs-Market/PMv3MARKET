@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import BlogComments from "@/components/blog/BlogComments";
@@ -22,11 +22,16 @@ const BlogPostPage = () => {
 
   useEffect(() => {
     if (!slug) return;
+    let cancelled = false;
+    setLoading(true);
+    setPost(null);
     (async () => {
-      const { data } = await supabase.functions.invoke("blog-public", { body: { action: "get_post_by_slug", slug } });
+      const { data } = await invokeWithRetry("blog-public", { body: { action: "get_post_by_slug", slug } });
+      if (cancelled) return;
       if (data?.success) setPost(data.item);
       setLoading(false);
     })();
+    return () => { cancelled = true; };
   }, [slug]);
 
   const handleTabChange = (tab: string) => {
