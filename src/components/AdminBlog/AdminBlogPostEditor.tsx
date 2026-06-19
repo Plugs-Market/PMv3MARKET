@@ -137,8 +137,30 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
         </div>
 
         <div>
-          <label className="text-xs text-muted-foreground">Image de couverture (URL)</label>
-          <Input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://..." disabled={isDemo} />
+          <label className="text-xs text-muted-foreground">Image de couverture</label>
+          {cover && (
+            <div className="relative mt-1 mb-2 rounded-md overflow-hidden border border-border">
+              <img src={cover} alt="Couverture" className="w-full max-h-48 object-cover" />
+              <button
+                type="button"
+                onClick={() => setCover("")}
+                disabled={isDemo}
+                className="absolute top-1 right-1 bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full p-1 disabled:opacity-40"
+                aria-label="Retirer"
+              ><X size={14} /></button>
+            </div>
+          )}
+          <div className="flex gap-2 flex-wrap">
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isDemo || uploadingCover}>
+              {uploadingCover ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Upload size={14} className="mr-1" />}
+              Appareil
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)} disabled={isDemo || uploadingCover}>
+              <ImageIcon size={14} className="mr-1" />Bibliothèque
+            </Button>
+          </div>
+          <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
+          <Input className="mt-2" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="ou collez une URL https://..." disabled={isDemo} />
         </div>
 
         <div>
