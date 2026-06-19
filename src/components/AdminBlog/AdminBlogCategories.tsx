@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, buildCategoryTree } from "@/lib/blog";
+import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -92,10 +93,14 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
           {isEditing ? (
             <div className="flex-1 space-y-2 bg-muted/30 p-2 rounded-lg">
               <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Nom" />
-              <select value={editParent} onChange={(e) => setEditParent(e.target.value)} className="w-full bg-background border border-border rounded-md px-2 py-1 text-sm">
-                <option value="">— Racine —</option>
-                {cats.filter((c) => c.id !== n.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <CategoryCascader
+                categories={cats}
+                value={editParent}
+                onChange={setEditParent}
+                excludeId={n.id}
+                rootLabel="— Racine —"
+              />
+
               <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
               <div className="flex gap-2">
                 <Button size="sm" onClick={saveEdit} disabled={isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
@@ -137,10 +142,13 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
         {showAdd ? (
           <div className="rounded-xl bg-card card-neon-border p-3 space-y-2">
             <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nom de la catégorie" />
-            <select value={newParent} onChange={(e) => setNewParent(e.target.value)} className="w-full bg-background border border-border rounded-md px-2 py-2 text-sm">
-              <option value="">— Racine (catégorie principale) —</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <CategoryCascader
+              categories={cats}
+              value={newParent}
+              onChange={setNewParent}
+              rootLabel="— Racine (catégorie principale) —"
+            />
+
             <Textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
             <div className="flex gap-2">
               <Button onClick={create} disabled={isDemo}>Créer</Button>

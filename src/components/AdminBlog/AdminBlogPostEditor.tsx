@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
   const { user } = useAuth();
@@ -124,12 +125,17 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
 
         <div>
           <label className="text-xs text-muted-foreground">Catégorie</label>
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={isDemo}
-            className="w-full bg-background border border-border rounded-md px-2 py-2 text-sm">
-            <option value="">— Aucune —</option>
-            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <fieldset disabled={isDemo}>
+            <CategoryCascader
+              categories={cats}
+              value={categoryId}
+              onChange={setCategoryId}
+              allowNone
+              noneLabel="— Aucune —"
+            />
+          </fieldset>
         </div>
+
 
         <div>
           <label className="text-xs text-muted-foreground">Auteur</label>
