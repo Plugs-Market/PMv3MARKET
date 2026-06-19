@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Newspaper } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
 import BlogPostCard from "@/components/blog/BlogPostCard";
@@ -17,8 +17,8 @@ const BlogHomePage = () => {
   useEffect(() => {
     (async () => {
       const [c, p] = await Promise.all([
-        supabase.functions.invoke("blog-public", { body: { action: "list_categories" } }),
-        supabase.functions.invoke("blog-public", { body: { action: "list_posts", limit: 12 } }),
+        invokeWithRetry("blog-public", { body: { action: "list_categories" } }),
+        invokeWithRetry("blog-public", { body: { action: "list_posts", limit: 12 } }),
       ]);
       if (c.data?.success) setCats(c.data.items || []);
       if (p.data?.success) setPosts(p.data.items || []);
