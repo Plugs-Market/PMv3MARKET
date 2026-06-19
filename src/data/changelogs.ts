@@ -35,6 +35,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
 
+  {
+    version: "2.106.0",
+    date: "2026-06-19",
+    title: "Blog : chargement plus fluide, vues uniques, sélecteur de catégories en cascade",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ✨ AMÉLIORATIONS BLOG ━━━━━━━━━━",
+      "Les catégories parentes affichent désormais aussi les articles de toutes leurs sous-catégories (récursif).",
+      "Plus de page blanche / erreur fugace à l'ouverture d'un article : retry automatique sur cold start des Edge Functions et remise à zéro de l'état au changement d'article.",
+      "Compteur de vues : une seule vue comptée par utilisateur connecté ou par visiteur (identifiant local), au lieu d'une vue à chaque rechargement.",
+      "━━━━━━━━━━ 🛠️ PANEL ADMIN ━━━━━━━━━━",
+      "Sélecteur de catégories en cascade : seules les catégories racines apparaissent d'abord, puis une nouvelle liste à chaque niveau pour parcourir l'arborescence.",
+      "Appliqué à la création/édition de catégories (choix du parent) et à la création/édition d'articles (choix de la catégorie de destination).",
+    ],
+    files: {
+      created: [
+        "src/components/blog/CategoryCascader.tsx",
+        "supabase/migrations/20260619130000_blog_post_views.sql",
+      ],
+      modified: [
+        "supabase/functions/blog-public/index.ts",
+        "src/pages/blog/BlogHomePage.tsx",
+        "src/pages/blog/BlogCategoryPage.tsx",
+        "src/pages/blog/BlogPostPage.tsx",
+        "src/components/AdminBlog/AdminBlogCategories.tsx",
+        "src/components/AdminBlog/AdminBlogPostEditor.tsx",
+      ],
+    },
+  },
+
 
   {
     version: "2.105.0",
