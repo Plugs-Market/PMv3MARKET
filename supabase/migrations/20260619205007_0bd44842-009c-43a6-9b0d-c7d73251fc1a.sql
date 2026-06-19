@@ -1,0 +1,1 @@
+UPDATE public.blog_posts SET excerpt = 'Guide complet pour personnaliser le message d''accueil de votre bot Telegram : image, texte avec variables, boutons interactifs, captcha anti-bot et vérification d''abonnement aux canaux.', updated_at = now() WHERE id = '3bac1a78-4d81-4ea0-9607-a7c74f5827f7';
