@@ -272,37 +272,35 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
         )}
       </div>
 
-      <div className="rounded-xl bg-card card-neon-border p-3">
-        {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> :
-          tree.length === 0 ? <p className="text-sm text-muted-foreground">Aucune catégorie.</p> :
-          <SiblingList
-            nodes={tree}
-            depth={0}
-            parentId={null}
-            isDemo={isDemo}
-            expanded={expanded}
-            toggle={toggle}
-            editing={editing}
-            editName={editName}
-            setEditName={setEditName}
-            editParent={editParent}
-            setEditParent={setEditParent}
-            editDesc={editDesc}
-            setEditDesc={setEditDesc}
-            cats={cats}
-            startEdit={startEdit}
-            cancelEdit={() => setEditing(null)}
-            saveEdit={saveEdit}
-            remove={remove}
-            onReorderSiblings={onReorderSiblings}
-          />
-        }
-        {!loading && tree.length > 0 && (
-          <p className="text-[10px] text-muted-foreground mt-3 pl-1">
-            Astuce : glissez l'icône <GripVertical size={10} className="inline" /> (ou maintenez la ligne sur mobile) pour réordonner.
-          </p>
-        )}
-      </div>
+      {loading ? (
+        <div className="rounded-xl bg-card card-neon-border p-3">
+          <p className="text-sm text-muted-foreground">Chargement…</p>
+        </div>
+      ) : tree.length === 0 ? (
+        <div className="rounded-xl bg-card card-neon-border p-3">
+          <p className="text-sm text-muted-foreground">Aucune catégorie.</p>
+        </div>
+      ) : (
+        <RootBlocks
+          roots={tree}
+          isDemo={isDemo}
+          expanded={expanded}
+          toggle={toggle}
+          editing={editing}
+          editName={editName}
+          setEditName={setEditName}
+          editParent={editParent}
+          setEditParent={setEditParent}
+          editDesc={editDesc}
+          setEditDesc={setEditDesc}
+          cats={cats}
+          startEdit={startEdit}
+          cancelEdit={() => setEditing(null)}
+          saveEdit={saveEdit}
+          remove={remove}
+          onReorderSiblings={onReorderSiblings}
+        />
+      )}
     </div>
   );
 };
