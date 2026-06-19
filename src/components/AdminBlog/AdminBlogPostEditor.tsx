@@ -22,8 +22,45 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
   const [authorName, setAuthorName] = useState("");
   const [isPublished, setIsPublished] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [loading, setLoading] = useState(!!postId);
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadCover = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) { toast.error("Image trop lourde (max 10 Mo)"); return; }
+    setUploadingCover(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-blog", {
+        body: { action: "create_blog_cover_upload_url", session_token: token, file_name: file.name },
+      });
+      if (!data?.success || !data?.signedUrl) { toast.error(data?.error || "Upload impossible"); return; }
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadUrl = data.signedUrl.startsWith("http") ? data.signedUrl : `${supabaseUrl}/storage/v1${data.signedUrl}`;
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "image/jpeg", "x-upsert": "false" },
+        body: file,
+      });
+      if (!res.ok) { toast.error(`Erreur upload (${res.status})`); return; }
+      setCover(data.public_url);
+      toast.success("Image téléversée");
+    } finally {
+      setUploadingCover(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) uploadCover(f);
+  };
+
+  const handleLibrarySelect = (items: MediaLibraryItem[]) => {
+    const img = items.find((i) => i.type === "image");
+    if (img) { setCover(img.url); toast.success("Image sélectionnée"); }
+  };
 
   useEffect(() => {
     (async () => {
