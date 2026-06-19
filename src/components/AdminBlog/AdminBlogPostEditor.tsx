@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
   const { user } = useAuth();
