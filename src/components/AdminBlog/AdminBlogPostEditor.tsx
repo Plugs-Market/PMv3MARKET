@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Save, Eye } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, FileText, Save, Eye, Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 
 const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
   const { user } = useAuth();
@@ -23,6 +24,44 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
   const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(!!postId);
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadCover = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) { toast.error("Image trop lourde (max 10 Mo)"); return; }
+    setUploadingCover(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-blog", {
+        body: { action: "create_blog_cover_upload_url", session_token: token, file_name: file.name },
+      });
+      if (!data?.success || !data?.signedUrl) { toast.error(data?.error || "Upload impossible"); return; }
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadUrl = data.signedUrl.startsWith("http") ? data.signedUrl : `${supabaseUrl}/storage/v1${data.signedUrl}`;
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "image/jpeg", "x-upsert": "false" },
+        body: file,
+      });
+      if (!res.ok) { toast.error(`Erreur upload (${res.status})`); return; }
+      setCover(data.public_url);
+      toast.success("Image téléversée");
+    } finally {
+      setUploadingCover(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) uploadCover(f);
+  };
+
+  const handleLibrarySelect = (items: MediaLibraryItem[]) => {
+    const img = items.find((i) => i.type === "image");
+    if (img) { setCover(img.url); toast.success("Image sélectionnée"); }
+  };
 
   useEffect(() => {
     (async () => {
@@ -98,8 +137,30 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
         </div>
 
         <div>
-          <label className="text-xs text-muted-foreground">Image de couverture (URL)</label>
-          <Input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://..." disabled={isDemo} />
+          <label className="text-xs text-muted-foreground">Image de couverture</label>
+          {cover && (
+            <div className="relative mt-1 mb-2 rounded-md overflow-hidden border border-border">
+              <img src={cover} alt="Couverture" className="w-full max-h-48 object-cover" />
+              <button
+                type="button"
+                onClick={() => setCover("")}
+                disabled={isDemo}
+                className="absolute top-1 right-1 bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full p-1 disabled:opacity-40"
+                aria-label="Retirer"
+              ><X size={14} /></button>
+            </div>
+          )}
+          <div className="flex gap-2 flex-wrap">
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isDemo || uploadingCover}>
+              {uploadingCover ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Upload size={14} className="mr-1" />}
+              Appareil
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)} disabled={isDemo || uploadingCover}>
+              <ImageIcon size={14} className="mr-1" />Bibliothèque
+            </Button>
+          </div>
+          <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
+          <Input className="mt-2" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="ou collez une URL https://..." disabled={isDemo} />
         </div>
 
         <div>
@@ -133,6 +194,15 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
           <Save size={16} className="mr-2" />{saving ? "Enregistrement…" : "Enregistrer"}
         </Button>
       </div>
+
+      <MediaLibraryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        accept="image"
+        multiple={false}
+        max={1}
+        onSelect={handleLibrarySelect}
+      />
     </div>
   );
 };

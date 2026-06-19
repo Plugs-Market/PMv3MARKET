@@ -64,6 +64,27 @@ Deno.serve(async (req) => {
       return null;
     };
 
+    // ===== COVER UPLOAD =====
+    if (action === "create_blog_cover_upload_url") {
+      const r = requireWrite(); if (r) return r;
+      const { file_name } = body as { file_name?: string };
+      if (!file_name) return json({ error: "file_name requis" }, 400);
+      const safeName = String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+      const path = `blog/${crypto.randomUUID()}-${safeName}`;
+      const { data: signed, error } = await supabase.storage
+        .from("product-images")
+        .createSignedUploadUrl(path);
+      if (error || !signed) return json({ error: error?.message || "Impossible de préparer l'upload" }, 500);
+      const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
+      return json({
+        success: true,
+        path,
+        token: (signed as { token?: string }).token,
+        signedUrl: (signed as { signedUrl?: string }).signedUrl,
+        public_url: urlData.publicUrl,
+      });
+    }
+
     // ===== CATEGORIES =====
     if (action === "list_categories") {
       const { data, error } = await supabase
