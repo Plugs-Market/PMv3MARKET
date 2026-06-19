@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "get_post_by_slug") {
-      const { slug } = body;
+      const { slug, visitor_id, session_token } = body;
       const { data, error } = await supabase
         .from("blog_posts")
         .select("*")
@@ -64,7 +64,32 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (error) return json({ error: error.message }, 500);
       if (data) {
-        await supabase.from("blog_posts").update({ views_count: (data.views_count ?? 0) + 1 }).eq("id", data.id);
+        // Résoudre l'utilisateur via session_token si fourni
+        let userId: string | null = null;
+        if (session_token && typeof session_token === "string") {
+          const { data: sess } = await supabase
+            .from("session_tokens")
+            .select("user_id")
+            .eq("token", session_token)
+            .maybeSingle();
+          if (sess?.user_id) userId = sess.user_id;
+        }
+        const vId = !userId && typeof visitor_id === "string" && visitor_id.length > 0 && visitor_id.length <= 128
+          ? visitor_id : null;
+
+        if (userId || vId) {
+          const { error: insErr } = await supabase
+            .from("blog_post_views")
+            .insert({ post_id: data.id, user_id: userId, visitor_id: vId });
+          // Si l'insert réussit (pas de conflit unique), on incrémente le compteur
+          if (!insErr) {
+            await supabase
+              .from("blog_posts")
+              .update({ views_count: (data.views_count ?? 0) + 1 })
+              .eq("id", data.id);
+            (data as any).views_count = (data.views_count ?? 0) + 1;
+          }
+        }
       }
       return json({ success: true, item: data });
     }

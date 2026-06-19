@@ -26,7 +26,15 @@ const BlogPostPage = () => {
     setLoading(true);
     setPost(null);
     (async () => {
-      const { data } = await invokeWithRetry("blog-public", { body: { action: "get_post_by_slug", slug } });
+      let visitorId = localStorage.getItem("plugs_blog_visitor_id");
+      if (!visitorId) {
+        visitorId = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
+        localStorage.setItem("plugs_blog_visitor_id", visitorId);
+      }
+      const session_token = localStorage.getItem("plugs_market_token");
+      const { data } = await invokeWithRetry("blog-public", {
+        body: { action: "get_post_by_slug", slug, visitor_id: visitorId, session_token },
+      });
       if (cancelled) return;
       if (data?.success) setPost(data.item);
       setLoading(false);
