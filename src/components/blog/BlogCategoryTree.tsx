@@ -6,7 +6,7 @@ import { useState } from "react";
 interface Node extends BlogCategory { children: Node[] }
 
 const TreeNode = ({ node, depth }: { node: Node; depth: number }) => {
-  const [open, setOpen] = useState(depth < 1);
+  const [open, setOpen] = useState(false);
   const hasChildren = node.children.length > 0;
   return (
     <li>
