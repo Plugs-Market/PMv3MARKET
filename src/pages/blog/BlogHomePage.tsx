@@ -67,13 +67,40 @@ const BlogHomePage = () => {
               </div>
             </section>
 
+            <section className="mb-6">
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Rechercher un article…"
+                  className="pl-9 pr-9"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Effacer la recherche"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            </section>
+
             <section>
-              <h2 className="font-display text-base font-semibold text-foreground mb-3">Derniers articles</h2>
-              {posts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun article publié.</p>
+              <h2 className="font-display text-base font-semibold text-foreground mb-3">
+                {search ? `Résultats (${filteredPosts.length})` : "Derniers articles"}
+              </h2>
+              {filteredPosts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {search ? "Aucun article ne correspond à votre recherche." : "Aucun article publié."}
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {posts.map((p) => <BlogPostCard key={p.id} post={p} />)}
+                  {filteredPosts.map((p) => <BlogPostCard key={p.id} post={p} />)}
                 </div>
               )}
             </section>
