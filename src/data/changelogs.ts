@@ -36,6 +36,25 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.105.3",
+    date: "2026-06-19",
+    title: "Blog : accès direct via /blog et recherche d'articles",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🌐 NAVIGATION ━━━━━━━━━━",
+      "L'accueil du blog est désormais accessible directement via l'URL /blog.",
+      "━━━━━━━━━━ 🔎 RECHERCHE ━━━━━━━━━━",
+      "Ajout d'une barre de recherche sur la page d'accueil du blog, placée entre les catégories et les derniers articles.",
+      "La recherche filtre instantanément par titre, extrait et nom de l'auteur, avec un bouton pour effacer la saisie.",
+    ],
+    files: {
+      modified: [
+        "src/pages/blog/BlogHomePage.tsx",
+      ],
+    },
+  },
+
+  {
     version: "2.105.2",
     date: "2026-06-19",
     title: "Forums & Blogs : guide démarrage, UI admin améliorée et retour hiérarchique",
