@@ -36,7 +36,7 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
-    version: "2.106.0",
+    version: "2.105.1",
     date: "2026-06-19",
     title: "Blog : chargement plus fluide, vues uniques, sélecteur de catégories en cascade",
     scope: "safe-remix",
