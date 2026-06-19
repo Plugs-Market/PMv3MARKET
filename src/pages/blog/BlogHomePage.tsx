@@ -14,6 +14,18 @@ const BlogHomePage = () => {
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  const filteredPosts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return posts;
+    return posts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        (p.excerpt ?? "").toLowerCase().includes(q) ||
+        (p.author_name ?? "").toLowerCase().includes(q),
+    );
+  }, [posts, search]);
 
   useEffect(() => {
     (async () => {
