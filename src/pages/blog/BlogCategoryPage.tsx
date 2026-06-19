@@ -26,6 +26,7 @@ const BlogCategoryPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const [cat, setCat] = useState<BlogCategory | null>(null);
+  const [parent, setParent] = useState<BlogCategory | null>(null);
   const [children, setChildren] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +37,7 @@ const BlogCategoryPage = () => {
     (async () => {
       setLoading(true);
       setCat(null);
+      setParent(null);
       setChildren([]);
       setPosts([]);
       const [c, all] = await Promise.all([
@@ -50,6 +52,7 @@ const BlogCategoryPage = () => {
         return;
       }
       setCat(category);
+      setParent(category.parent_id ? allCats.find((x) => x.id === category.parent_id) ?? null : null);
       setChildren(allCats.filter((x) => x.parent_id === category.id));
       const ids = collectDescendants(allCats, category.id);
       const p = await invokeWithRetry("blog-public", {
@@ -68,11 +71,16 @@ const BlogCategoryPage = () => {
     else navigate(`/?tab=${tab}`);
   };
 
+  const handleBack = () => {
+    if (parent) navigate(`/blog/c/${parent.slug}`);
+    else navigate("/blog");
+  };
+
   return (
     <div className="min-h-screen bg-background pb-24">
       <div className="px-4 py-6 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-2">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/blog")}>
+          <Button variant="ghost" size="icon" onClick={handleBack} aria-label="Retour">
             <ArrowLeft size={20} />
           </Button>
           <Folder className="text-primary" size={20} />
@@ -80,6 +88,11 @@ const BlogCategoryPage = () => {
             {loading ? "Chargement…" : cat?.name || "Catégorie introuvable"}
           </h1>
         </div>
+        {parent && (
+          <p className="text-xs text-muted-foreground ml-12 mb-1">
+            Dans <button onClick={handleBack} className="text-primary hover:underline">{parent.name}</button>
+          </p>
+        )}
         {cat?.description && <p className="text-sm text-muted-foreground mb-4 ml-12">{cat.description}</p>}
 
         {children.length > 0 && (
