@@ -137,6 +137,16 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "reorder_categories") {
+      const r = requireWrite(); if (r) return r;
+      const { items } = body as { items?: string[] };
+      if (!Array.isArray(items)) return json({ error: "items requis" }, 400);
+      for (let i = 0; i < items.length; i++) {
+        await supabase.from("blog_categories").update({ sort_order: i }).eq("id", items[i]);
+      }
+      return json({ success: true });
+    }
+
     // ===== POSTS =====
     if (action === "list_posts") {
       const { data, error } = await supabase
