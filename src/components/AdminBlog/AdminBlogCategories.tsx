@@ -152,6 +152,93 @@ const SiblingList = ({
   );
 };
 
+type RootBlocksProps = Omit<RowProps, "node"> & { roots: CatNode[] };
+
+const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
+  const drag = useDragReorder<CatNode>(roots, async (reordered) => {
+    row.onReorderSiblings(null, reordered.map((n) => n.id));
+  });
+
+  return (
+    <div ref={drag.listRef} className="space-y-3">
+      {drag.orderedItems.map((root, index) => {
+        const isOpen = row.expanded.has(root.id);
+        const isEditing = row.editing === root.id;
+        const draggable = !row.isDemo && !isEditing;
+        return (
+          <div
+            key={root.id}
+            data-drag-item
+            draggable={draggable}
+            onDragStart={() => drag.onDragStart(index)}
+            onDragOver={(e) => drag.onDragOver(e, index)}
+            onDrop={() => drag.onDrop(index)}
+            onDragEnd={drag.onDragEnd}
+            onTouchStart={(e) => draggable && drag.onTouchStart(e, index)}
+            onTouchMove={drag.onTouchMove}
+            onTouchEnd={drag.onTouchEnd}
+            className={`rounded-xl bg-card card-neon-border p-3 transition-all ${
+              drag.dragIndex === index ? "opacity-50 scale-[0.99]" : ""
+            } ${drag.overIndex === index && drag.dragIndex !== index ? "ring-2 ring-primary" : ""}`}
+          >
+            {/* Root header */}
+            <div className="flex items-center gap-2">
+              {draggable && (
+                <span className="shrink-0 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none">
+                  <GripVertical size={18} />
+                </span>
+              )}
+              {root.children.length > 0 ? (
+                <button onClick={() => row.toggle(root.id)} className="shrink-0 p-1 text-muted-foreground hover:text-foreground">
+                  <ChevronRight size={16} className={`transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                </button>
+              ) : <span className="w-6 shrink-0" />}
+              <Folder size={18} className="text-primary shrink-0" />
+              {isEditing ? (
+                <div className="flex-1 space-y-2 bg-muted/20 p-2 rounded-md">
+                  <Input value={row.editName} onChange={(e) => row.setEditName(e.target.value)} placeholder="Nom" />
+                  <CategoryCascader
+                    categories={row.cats}
+                    value={row.editParent}
+                    onChange={row.setEditParent}
+                    excludeId={root.id}
+                    rootLabel="— Racine —"
+                  />
+                  <Textarea value={row.editDesc} onChange={(e) => row.setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={row.saveEdit} disabled={row.isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
+                    <Button size="sm" variant="ghost" onClick={row.cancelEdit}><X size={14} /></Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <span className="flex-1 text-sm font-semibold text-foreground truncate">{root.name}</span>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => row.startEdit(root)} disabled={row.isDemo} aria-label="Modifier">
+                    <Pencil size={15} />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => row.remove(root.id)} disabled={row.isDemo} aria-label="Supprimer">
+                    <Trash2 size={15} />
+                  </Button>
+                </>
+              )}
+            </div>
+
+            {/* Children inside the block */}
+            {root.children.length > 0 && isOpen && (
+              <div className="mt-3 pt-3 border-t border-border/40">
+                <SiblingList nodes={root.children} depth={0} parentId={root.id} {...row} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <p className="text-[10px] text-muted-foreground pl-1">
+        Astuce : glissez l'icône <GripVertical size={10} className="inline" /> (ou maintenez sur mobile) pour réordonner.
+      </p>
+    </div>
+  );
+};
+
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const isDemo = user?.grade === "Demo Admin";
