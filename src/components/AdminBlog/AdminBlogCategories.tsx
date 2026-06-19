@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, buildCategoryTree } from "@/lib/blog";
+import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
