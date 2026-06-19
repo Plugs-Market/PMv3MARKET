@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Newspaper } from "lucide-react";
+import { ArrowLeft, Newspaper, Search, X } from "lucide-react";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const BlogHomePage = () => {
   const navigate = useNavigate();
