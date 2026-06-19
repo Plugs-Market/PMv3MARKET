@@ -36,6 +36,38 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.105.2",
+    date: "2026-06-19",
+    title: "Forums & Blogs : guide démarrage, UI admin améliorée et retour hiérarchique",
+    scope: "source-only",
+    changes: [
+      "━━━━━━━━━━ ✨ CONTENU BLOG ━━━━━━━━━━",
+      "L'article « Démarrage — 1ère Étape » a été enrichi d'un guide complet pour utiliser le panel admin avec PMv2.",
+      "Étape 1 : personnalisation du site web dans Website / Site (titre, slogan, bannière, vidéos, vue produits, thème, liens sociaux).",
+      "Étape 2 : personnalisation de l'application installable dans Website / Application (icône PWA, nom, description, couleurs système, mode d'affichage).",
+      "━━━━━━━━━━ 🛠️ PANEL ADMIN — ARTICLES ━━━━━━━━━━",
+      "Les boutons Publier/Masquer, Modifier et Supprimer des articles sont plus grands et mieux espacés pour une utilisation mobile plus confortable.",
+      "La liste des articles affiche désormais directement la catégorie et l'arborescence complète de l'article (catégories parentes et sous-catégories) sans ouvrir l'édition.",
+      "━━━━━━━━━━ 🛠️ PANEL ADMIN — CATÉGORIES ━━━━━━━━━━",
+      "Les catégories et sous-catégories peuvent être réordonnées par glisser-déposer (cliquer et glisser), comme les autres listes du panel admin.",
+      "Chaque catégorie parente dispose de son propre bloc visuel ; ses sous-catégories sont regroupées et liées à l'intérieur de ce bloc.",
+      "Les lignes de catégories sont plus hautes et la poignée de drag plus large pour faciliter le déplacement sur mobile.",
+      "━━━━━━━━━━ 🌐 NAVIGATION PUBLIQUE ━━━━━━━━━━",
+      "Sur la page d'une catégorie, le bouton retour remonte maintenant vers la catégorie parente (ou l'accueil du blog si c'est une racine), au lieu de toujours revenir à l'accueil du blog.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260619181050_4fbed77a-8962-4b9e-bb35-92a91657eb1a.sql",
+      ],
+      modified: [
+        "src/components/AdminBlog/AdminBlogPosts.tsx",
+        "src/components/AdminBlog/AdminBlogCategories.tsx",
+        "src/pages/blog/BlogCategoryPage.tsx",
+      ],
+    },
+  },
+
+  {
     version: "2.105.1",
     date: "2026-06-19",
     title: "Blog : chargement plus fluide, vues uniques, sélecteur de catégories en cascade",
