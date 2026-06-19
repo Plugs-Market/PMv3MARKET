@@ -1,18 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Newspaper } from "lucide-react";
+import { ArrowLeft, Newspaper, Search, X } from "lucide-react";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const BlogHomePage = () => {
   const navigate = useNavigate();
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  const filteredPosts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return posts;
+    return posts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        (p.excerpt ?? "").toLowerCase().includes(q) ||
+        (p.author_name ?? "").toLowerCase().includes(q),
+    );
+  }, [posts, search]);
 
   useEffect(() => {
     (async () => {
@@ -54,13 +67,40 @@ const BlogHomePage = () => {
               </div>
             </section>
 
+            <section className="mb-6">
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Rechercher un article…"
+                  className="pl-9 pr-9"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Effacer la recherche"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            </section>
+
             <section>
-              <h2 className="font-display text-base font-semibold text-foreground mb-3">Derniers articles</h2>
-              {posts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun article publié.</p>
+              <h2 className="font-display text-base font-semibold text-foreground mb-3">
+                {search ? `Résultats (${filteredPosts.length})` : "Derniers articles"}
+              </h2>
+              {filteredPosts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {search ? "Aucun article ne correspond à votre recherche." : "Aucun article publié."}
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {posts.map((p) => <BlogPostCard key={p.id} post={p} />)}
+                  {filteredPosts.map((p) => <BlogPostCard key={p.id} post={p} />)}
                 </div>
               )}
             </section>
