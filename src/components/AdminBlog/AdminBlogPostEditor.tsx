@@ -22,6 +22,7 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
   const [authorName, setAuthorName] = useState("");
   const [isPublished, setIsPublished] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [loading, setLoading] = useState(!!postId);
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
