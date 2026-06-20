@@ -50,18 +50,29 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
       </div>
 
       <div className="glass-card rounded-xl p-4 mb-4 space-y-3">
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Le workflow copie la dernière version source dans le remix et crée une Pull Request. Après merge sur <b>main</b>, les <b>edge functions</b> sont redéployées automatiquement par <b>Lovable Cloud</b> via sa sync GitHub native. Les nouvelles sections <code>[functions.xxx]</code> de <code>supabase/config.toml</code> sont fusionnées sans toucher au <code>project_id</code>. <b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) après chaque sync.
+        <p className="text-xs text-primary/80 font-mono">
+          Template à jour pour les versions <b>v2.104.0 → {latestVersion}</b>.
         </p>
-        <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1">
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
+        </p>
+        <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
+          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé.</li>
+          <li>Les <b>edge functions supprimées</b> côté source sont retirées du remix automatiquement.</li>
+          <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés.</li>
+          <li>Le workflow optionnel <code>deploy-edge-functions.yml</code> est aussi copié (utile seulement si le remix utilise un Supabase externe avec <code>SUPABASE_ACCESS_TOKEN</code>).</li>
+          <li><b>Les edge functions ne sont PAS redéployées</b> par le simple merge GitHub sur Lovable Cloud : ouvre l'éditeur Lovable du remix une fois pour déclencher le redéploiement, ou utilise le workflow optionnel ci-dessus.</li>
+          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
+          <li>Les règles CSS globales sont à mettre dans <code>src/styles/global-overrides.css</code> (synchronisé) — <code>src/index.css</code> reste figé par remix.</li>
+        </ul>
+        <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
           <li>Copie le code ci-dessous</li>
           <li>Dans le repo GitHub du remix : <b>.github/workflows/sync-from-upstream.yml</b></li>
-          <li>Remplace tout l'ancien contenu par ce nouveau code</li>
-          <li>Commit sur <b>main</b></li>
-          <li>Ajoute UNE SEULE FOIS le secret GitHub Actions du repo remix : <b>UPSTREAM_TOKEN</b></li>
-          <li>Actions → Update remix depuis Plugs Market v2 → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
-          <li>Après merge de la PR : applique les <b>migrations SQL manuellement</b> dans Lovable Cloud (Database → Migrations)</li>
-          <li>Vérifie dans la PR les nouveaux secrets/buckets à créer manuellement (Cloud → Secrets / Storage)</li>
+          <li>Remplace tout l'ancien contenu par ce nouveau code et commit sur <b>main</b></li>
+          <li>Ajoute UNE SEULE FOIS le secret GitHub Actions : <b>UPSTREAM_TOKEN</b> (PAT classique scope <code>repo</code>, accès source + remix)</li>
+          <li>Actions → <i>Update remix depuis Plugs Market v2</i> → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
+          <li>Après merge : applique les <b>migrations SQL</b> et vérifie les <b>secrets / buckets</b> listés dans la PR (Cloud → Secrets / Storage)</li>
+          <li>Ouvre l'éditeur Lovable du remix une fois pour déclencher le <b>redéploiement des edge functions</b></li>
         </ol>
       </div>
 

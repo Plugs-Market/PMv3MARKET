@@ -36,6 +36,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.105.5",
+    date: "2026-06-20",
+    title: "Sync Remix — template admin réaligné sur le workflow réel (v2.104.0 → v2.105.4)",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🐛 CORRECTION ━━━━━━━━━━",
+      "Le bouton « Copier le workflow » du panel admin Sync Remix livrait une version obsolète du fichier `sync-from-upstream.yml` (8 lignes en retard sur le template officiel utilisé en interne).",
+      "Conséquence : les remix qui copiaient le workflow depuis l'admin n'installaient pas le second workflow optionnel `deploy-edge-functions.yml` et lisaient des commentaires d'en-tête incorrects sur le redéploiement des edge functions.",
+      "━━━━━━━━━━ ✅ CE QUI EST CORRIGÉ ━━━━━━━━━━",
+      "Le fichier copié depuis l'admin est désormais strictement identique au template officiel : il inclut la copie automatique de `deploy-edge-functions.yml` à chaque sync.",
+      "Les instructions affichées dans l'admin sont réécrites pour couvrir tout ce qui a changé entre v2.104.0 et v2.105.4 : fusion intelligente de config.toml, suppression des edge functions retirées, synchronisation des pointeurs `.asset.json`, règle des CSS globales dans `src/styles/global-overrides.css`, étape « ouvrir l'éditeur Lovable » pour redéployer les edge functions sur Lovable Cloud, application manuelle des migrations SQL.",
+      "L'admin affiche maintenant explicitement la plage de versions couverte par le template à côté du dernier tag disponible.",
+      "━━━━━━━━━━ ✅ AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "Au prochain Run du workflow, la version corrigée sera automatiquement installée dans le remix. Pour les remix qui copient à la main : recopier le workflow depuis l'admin une fois.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.105.4",
     date: "2026-06-20",
     title: "Admin Blog : recherche, filtres et catégorie hiérarchique",
