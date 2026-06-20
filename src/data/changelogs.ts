@@ -36,6 +36,31 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.105.4",
+    date: "2026-06-20",
+    title: "Admin Blog : recherche, filtres et catégorie hiérarchique",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔎 RECHERCHE ━━━━━━━━━━",
+      "Nouvelle barre de recherche dans la liste des articles du panel admin : filtre instantané par titre, extrait ou slug avec bouton pour effacer.",
+      "━━━━━━━━━━ 🎛️ FILTRES ━━━━━━━━━━",
+      "Filtre Statut (Tous / Publiés / Brouillons) et Tri (Plus récents, Plus anciens, Titre A→Z, Titre Z→A, Vues décroissantes) regroupés sur une même ligne avec libellés clairs.",
+      "Filtre Catégorie déplacé sur sa propre ligne avec pastilles rapides « Toutes » et « Sans catégorie ».",
+      "━━━━━━━━━━ 🗂️ HIÉRARCHIE ━━━━━━━━━━",
+      "Sélecteur de catégorie en cascade identique à celui de l'éditeur d'article : navigation niveau par niveau, chemin complet affiché sous forme de fil d'Ariane.",
+      "Sélectionner une catégorie parente liste maintenant tous les articles de la catégorie ET de toutes ses sous-catégories descendantes.",
+      "━━━━━━━━━━ 🧰 CONFORT ━━━━━━━━━━",
+      "Compteur « X / Y articles » et bouton « Réinitialiser » apparaissant dès qu'un filtre est actif, pour repartir d'un état neutre en un clic.",
+      "Encadré dédié regroupant recherche et filtres pour une lecture plus claire sur mobile.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminBlog/AdminBlogPosts.tsx",
+      ],
+    },
+  },
+
+  {
     version: "2.105.3",
     date: "2026-06-19",
     title: "Blog : accès direct via /blog et recherche d'articles",
