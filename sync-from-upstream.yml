@@ -31,7 +31,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2-eec9b89c.git"
+  UPSTREAM_REPO: "https://github.com/Plugs-Market/plugsmarketv2.git"
   UPSTREAM_BRANCH: "main"
 
 jobs:
