@@ -49,6 +49,36 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
     return out;
   };
 
+  const filteredPosts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const ts = (p: any) => {
+      const v = p.published_at || p.created_at || p.updated_at;
+      return v ? new Date(v).getTime() : 0;
+    };
+    let out = posts.filter((p) => {
+      if (statusFilter === "published" && !p.is_published) return false;
+      if (statusFilter === "draft" && p.is_published) return false;
+      if (categoryFilter === "none" && p.category_id) return false;
+      if (categoryFilter !== "all" && categoryFilter !== "none" && p.category_id !== categoryFilter) return false;
+      if (q) {
+        const hay = `${p.title} ${p.excerpt || ""} ${p.slug || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    switch (sortBy) {
+      case "oldest": out = [...out].sort((a, b) => ts(a) - ts(b)); break;
+      case "title_asc": out = [...out].sort((a, b) => a.title.localeCompare(b.title, "fr")); break;
+      case "title_desc": out = [...out].sort((a, b) => b.title.localeCompare(a.title, "fr")); break;
+      case "views_desc": out = [...out].sort((a, b) => (b.views_count || 0) - (a.views_count || 0)); break;
+      case "recent":
+      default: out = [...out].sort((a, b) => ts(b) - ts(a)); break;
+    }
+    return out;
+  }, [posts, search, statusFilter, categoryFilter, sortBy]);
+
+
+
   const remove = async (id: string) => {
     if (!confirm("Supprimer cet article ?")) return;
     const token = localStorage.getItem("plugs_market_token");
