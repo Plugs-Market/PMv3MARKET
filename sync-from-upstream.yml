@@ -16,9 +16,10 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    après chaque merge (Database → Migrations). Lovable Cloud ne fournit pas
 #    de SUPABASE_DB_URL pour les projets remix.
 #
-# ℹ️ Les edge functions sont redéployées automatiquement par Lovable Cloud
-#    via sa sync GitHub native dès que les fichiers `supabase/functions/**`
-#    changent sur `main`. Aucun token Supabase n'est nécessaire.
+# ℹ️ Les edge functions ne sont PAS redéployées automatiquement par la sync GitHub
+#    elle-même. Lovable Cloud les déploie quand on commit via l'éditeur Lovable,
+#    mais pas lors d'un merge GitHub. Le workflow deploy-edge-functions.yml
+#    (optionnel) ne fonctionne que pour un backend Supabase externe.
 
 on:
   workflow_dispatch:
@@ -182,6 +183,13 @@ jobs:
              .github/workflows/sync-from-upstream.yml 2>/dev/null \
              || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
                    .github/workflows/sync-from-upstream.yml 2>/dev/null || true
+
+          # Workflow optionnel de déploiement auto des edge functions. Il ne fonctionne
+          # QUE si le remix utilise un backend Supabase externe avec les secrets
+          # SUPABASE_ACCESS_TOKEN et SUPABASE_PROJECT_ID. Sur Lovable Cloud, il est
+          # skipped gracieusement. Idempotent : on l'écrase à chaque sync.
+          cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/deploy-edge-functions.yml \
+             .github/workflows/deploy-edge-functions.yml 2>/dev/null || true
 
           # Supprimer les edge functions qui n'existent plus dans la source
           # (sinon Lovable Cloud continue à les exposer alors que le code est obsolète).
