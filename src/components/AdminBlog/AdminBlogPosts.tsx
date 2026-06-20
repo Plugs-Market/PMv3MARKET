@@ -50,6 +50,22 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
     return out;
   };
 
+  const descendantIds = useMemo(() => {
+    if (categoryFilter === "all" || categoryFilter === "none") return null;
+    const ids = new Set<string>([categoryFilter]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const c of categories) {
+        if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) {
+          ids.add(c.id);
+          added = true;
+        }
+      }
+    }
+    return ids;
+  }, [categories, categoryFilter]);
+
   const filteredPosts = useMemo(() => {
     const q = search.trim().toLowerCase();
     const ts = (p: any) => {
@@ -60,7 +76,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
       if (statusFilter === "published" && !p.is_published) return false;
       if (statusFilter === "draft" && p.is_published) return false;
       if (categoryFilter === "none" && p.category_id) return false;
-      if (categoryFilter !== "all" && categoryFilter !== "none" && p.category_id !== categoryFilter) return false;
+      if (descendantIds && (!p.category_id || !descendantIds.has(p.category_id))) return false;
       if (q) {
         const hay = `${p.title} ${p.excerpt || ""} ${p.slug || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -76,7 +92,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
       default: out = [...out].sort((a, b) => ts(b) - ts(a)); break;
     }
     return out;
-  }, [posts, search, statusFilter, categoryFilter, sortBy]);
+  }, [posts, search, statusFilter, categoryFilter, descendantIds, sortBy]);
 
 
 
