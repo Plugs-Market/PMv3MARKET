@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, FileText, Plus, Pencil, Trash2, Eye, EyeOff, FolderTree } from "lucide-react";
+import { ArrowLeft, FileText, Plus, Pencil, Trash2, Eye, EyeOff, FolderTree, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import AdminBlogPostEditor from "@/components/AdminBlog/AdminBlogPostEditor";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
+
+type SortKey = "recent" | "oldest" | "title_asc" | "title_desc" | "views_desc";
+type StatusFilter = "all" | "published" | "draft";
 
 const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -14,6 +18,11 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("recent");
+
 
   const load = async () => {
     const token = localStorage.getItem("plugs_market_token");
