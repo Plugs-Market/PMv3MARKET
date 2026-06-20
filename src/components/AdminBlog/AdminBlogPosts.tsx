@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, FileText, Plus, Pencil, Trash2, Eye, EyeOff, FolderTree } from "lucide-react";
+import { ArrowLeft, FileText, Plus, Pencil, Trash2, Eye, EyeOff, FolderTree, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import AdminBlogPostEditor from "@/components/AdminBlog/AdminBlogPostEditor";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
+
+type SortKey = "recent" | "oldest" | "title_asc" | "title_desc" | "views_desc";
+type StatusFilter = "all" | "published" | "draft";
 
 const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -14,6 +18,11 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("recent");
+
 
   const load = async () => {
     const token = localStorage.getItem("plugs_market_token");
@@ -39,6 +48,36 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
     }
     return out;
   };
+
+  const filteredPosts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const ts = (p: any) => {
+      const v = p.published_at || p.created_at || p.updated_at;
+      return v ? new Date(v).getTime() : 0;
+    };
+    let out = posts.filter((p) => {
+      if (statusFilter === "published" && !p.is_published) return false;
+      if (statusFilter === "draft" && p.is_published) return false;
+      if (categoryFilter === "none" && p.category_id) return false;
+      if (categoryFilter !== "all" && categoryFilter !== "none" && p.category_id !== categoryFilter) return false;
+      if (q) {
+        const hay = `${p.title} ${p.excerpt || ""} ${p.slug || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    switch (sortBy) {
+      case "oldest": out = [...out].sort((a, b) => ts(a) - ts(b)); break;
+      case "title_asc": out = [...out].sort((a, b) => a.title.localeCompare(b.title, "fr")); break;
+      case "title_desc": out = [...out].sort((a, b) => b.title.localeCompare(a.title, "fr")); break;
+      case "views_desc": out = [...out].sort((a, b) => (b.views_count || 0) - (a.views_count || 0)); break;
+      case "recent":
+      default: out = [...out].sort((a, b) => ts(b) - ts(a)); break;
+    }
+    return out;
+  }, [posts, search, statusFilter, categoryFilter, sortBy]);
+
+
 
   const remove = async (id: string) => {
     if (!confirm("Supprimer cet article ?")) return;
@@ -74,10 +113,68 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
         <Plus size={16} className="mr-2" />Nouvel article
       </Button>
 
+      {/* Recherche + filtres */}
+      <div className="space-y-2 mb-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Rechercher par titre, extrait ou slug..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label="Effacer la recherche"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Statut" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous</SelectItem>
+              <SelectItem value="published">Publiés</SelectItem>
+              <SelectItem value="draft">Brouillons</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Catégorie" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes catégories</SelectItem>
+              <SelectItem value="none">Sans catégorie</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Plus récents</SelectItem>
+              <SelectItem value="oldest">Plus anciens</SelectItem>
+              <SelectItem value="title_asc">Titre A→Z</SelectItem>
+              <SelectItem value="title_desc">Titre Z→A</SelectItem>
+              <SelectItem value="views_desc">Vues décroissantes</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {filteredPosts.length} / {posts.length} article{posts.length > 1 ? "s" : ""}
+        </p>
+      </div>
+
       {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> :
-        posts.length === 0 ? <p className="text-sm text-muted-foreground">Aucun article.</p> :
+        filteredPosts.length === 0 ? <p className="text-sm text-muted-foreground">Aucun article ne correspond aux filtres.</p> :
         <ul className="space-y-3">
-          {posts.map((p) => {
+          {filteredPosts.map((p) => {
+
             const path = pathOf(p.category_id);
             return (
               <li key={p.id} className="rounded-xl bg-card card-neon-border p-3 space-y-3">
