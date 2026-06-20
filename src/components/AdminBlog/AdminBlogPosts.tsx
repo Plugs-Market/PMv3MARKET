@@ -83,10 +83,68 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
         <Plus size={16} className="mr-2" />Nouvel article
       </Button>
 
+      {/* Recherche + filtres */}
+      <div className="space-y-2 mb-4">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Rechercher par titre, extrait ou slug..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label="Effacer la recherche"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Statut" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous</SelectItem>
+              <SelectItem value="published">Publiés</SelectItem>
+              <SelectItem value="draft">Brouillons</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Catégorie" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes catégories</SelectItem>
+              <SelectItem value="none">Sans catégorie</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Plus récents</SelectItem>
+              <SelectItem value="oldest">Plus anciens</SelectItem>
+              <SelectItem value="title_asc">Titre A→Z</SelectItem>
+              <SelectItem value="title_desc">Titre Z→A</SelectItem>
+              <SelectItem value="views_desc">Vues décroissantes</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {filteredPosts.length} / {posts.length} article{posts.length > 1 ? "s" : ""}
+        </p>
+      </div>
+
       {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> :
-        posts.length === 0 ? <p className="text-sm text-muted-foreground">Aucun article.</p> :
+        filteredPosts.length === 0 ? <p className="text-sm text-muted-foreground">Aucun article ne correspond aux filtres.</p> :
         <ul className="space-y-3">
-          {posts.map((p) => {
+          {filteredPosts.map((p) => {
+
             const path = pathOf(p.category_id);
             return (
               <li key={p.id} className="rounded-xl bg-card card-neon-border p-3 space-y-3">
