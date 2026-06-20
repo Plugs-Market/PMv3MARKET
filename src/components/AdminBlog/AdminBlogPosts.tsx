@@ -115,7 +115,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
       </Button>
 
       {/* Recherche + filtres */}
-      <div className="space-y-2 mb-4">
+      <div className="rounded-2xl bg-card/40 border border-border/60 p-3 space-y-3 mb-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -136,39 +136,97 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
             </button>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Statut" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tous</SelectItem>
-              <SelectItem value="published">Publiés</SelectItem>
-              <SelectItem value="draft">Brouillons</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Catégorie" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Toutes catégories</SelectItem>
-              <SelectItem value="none">Sans catégorie</SelectItem>
-              {categories.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
-            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">Plus récents</SelectItem>
-              <SelectItem value="oldest">Plus anciens</SelectItem>
-              <SelectItem value="title_asc">Titre A→Z</SelectItem>
-              <SelectItem value="title_desc">Titre Z→A</SelectItem>
-              <SelectItem value="views_desc">Vues décroissantes</SelectItem>
-            </SelectContent>
-          </Select>
+
+        {/* Statut + Tri */}
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase tracking-wide text-muted-foreground">Statut</label>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous</SelectItem>
+                <SelectItem value="published">Publiés</SelectItem>
+                <SelectItem value="draft">Brouillons</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase tracking-wide text-muted-foreground">Trier par</label>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="recent">Plus récents</SelectItem>
+                <SelectItem value="oldest">Plus anciens</SelectItem>
+                <SelectItem value="title_asc">Titre A→Z</SelectItem>
+                <SelectItem value="title_desc">Titre Z→A</SelectItem>
+                <SelectItem value="views_desc">Vues décroissantes</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <p className="text-[11px] text-muted-foreground">
-          {filteredPosts.length} / {posts.length} article{posts.length > 1 ? "s" : ""}
-        </p>
+
+        {/* Catégorie : ligne dédiée avec sélection hiérarchique */}
+        <div className="space-y-2">
+          <label className="text-[10px] uppercase tracking-wide text-muted-foreground">Catégorie</label>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter("all")}
+              className={`text-[11px] px-2.5 py-1 rounded-full border transition ${
+                categoryFilter === "all"
+                  ? "bg-primary/20 border-primary/50 text-primary"
+                  : "bg-secondary border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Toutes
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter("none")}
+              className={`text-[11px] px-2.5 py-1 rounded-full border transition ${
+                categoryFilter === "none"
+                  ? "bg-primary/20 border-primary/50 text-primary"
+                  : "bg-secondary border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Sans catégorie
+            </button>
+          </div>
+          <CategoryCascader
+            categories={categories}
+            value={categoryFilter !== "all" && categoryFilter !== "none" ? categoryFilter : ""}
+            onChange={(id) => setCategoryFilter(id || "all")}
+            rootLabel="— Toutes catégories —"
+          />
+          {categoryFilter !== "all" && categoryFilter !== "none" && (
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <FolderTree size={11} className="text-muted-foreground" />
+              {pathOf(categoryFilter).map((c, i, arr) => (
+                <span key={c.id} className="flex items-center gap-1">
+                  <span className={`px-1.5 py-0.5 rounded ${i === arr.length - 1 ? "bg-primary/15 text-primary border border-primary/30" : "bg-muted/40 text-muted-foreground"}`}>
+                    {c.name}
+                  </span>
+                  {i < arr.length - 1 && <span className="text-muted-foreground">›</span>}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between pt-1 border-t border-border/40">
+          <p className="text-[11px] text-muted-foreground">
+            {filteredPosts.length} / {posts.length} article{posts.length > 1 ? "s" : ""}
+          </p>
+          {(search || statusFilter !== "all" || categoryFilter !== "all" || sortBy !== "recent") && (
+            <button
+              type="button"
+              onClick={() => { setSearch(""); setStatusFilter("all"); setCategoryFilter("all"); setSortBy("recent"); }}
+              className="text-[11px] text-muted-foreground hover:text-primary flex items-center gap-1"
+            >
+              <RotateCcw size={11} />Réinitialiser
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> :
