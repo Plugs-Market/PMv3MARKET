@@ -156,6 +156,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
         label: formLabel.trim(),
         min_referrals: Number(formMin) || 0,
         icon: formIcon,
+        points_reward: Math.max(0, Number(formPoints) || 0),
       };
       const action = editing ? "update" : "create";
       const body = editing ? { ...payload, action, id: editing.id } : { ...payload, action };
