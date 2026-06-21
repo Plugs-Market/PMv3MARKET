@@ -816,6 +816,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
                         <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
+                        <SelectItem value="referral"><span className="flex items-center gap-1">🎁 Parrainage</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
