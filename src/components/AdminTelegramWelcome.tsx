@@ -287,6 +287,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const filteredButtons = config.buttons.filter((b) => {
         if (!b.text.trim()) return false;
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        if (b.type === "referral") return true;
         return !!b.url.trim();
       });
       const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
