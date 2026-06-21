@@ -862,6 +862,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                         </p>
                       )}
                     </div>
+                  ) : btn.type === "referral" ? (
+                    <div className="rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                      <p className="text-[10px] text-muted-foreground leading-snug">
+                        🎁 À chaque clic, le bot envoie à l'utilisateur son <b>lien de parrainage personnel</b> (lié à son profil Telegram). Fonctionne même pour les utilisateurs non inscrits sur l'app.
+                      </p>
+                    </div>
                   ) : (
                     <Input
                       placeholder={btn.type === "miniapp" ? "https://t.me/bot/app" : "https://example.com"}
