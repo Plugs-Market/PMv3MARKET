@@ -1914,6 +1914,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     buttons.forEach((b, i) => {
       if (!b?.text) return;
       if (b.type === "review") { valid.push({ b, originalIndex: i }); return; }
+      if (b.type === "referral") { valid.push({ b, originalIndex: i }); return; }
       if (b.type === "invite") {
         if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
           valid.push({ b, originalIndex: i });
@@ -1929,6 +1930,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         let cell: any;
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
+        } else if (b.type === "referral") {
+          cell = { text: b.text, callback_data: "get_referral_link" };
         } else if (b.type === "invite") {
           cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?b=${originalIndex}` } };
         } else if (b.type === "miniapp") {
