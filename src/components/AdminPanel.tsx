@@ -24,6 +24,7 @@ import AdminMedia from "@/components/AdminMedia";
 import AdminDiscord from "@/components/AdminDiscord";
 import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 import AdminBlog from "@/components/AdminBlog/AdminBlog";
+import AdminReferrals from "@/components/AdminReferrals";
 
 
 
@@ -65,6 +66,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
 
 
 
