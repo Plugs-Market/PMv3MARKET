@@ -15,7 +15,7 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp" | "invite" | "bot";
+  type: "link" | "miniapp" | "invite" | "bot" | "referral";
   row: number;
   /** Pour le type "invite": liste des chat_id (canal/groupe) pour lesquels une invitation éphémère unique sera générée. */
   invite_chat_ids?: number[];
