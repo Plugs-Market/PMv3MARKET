@@ -230,7 +230,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
           </button>
         </div>
       </div>
-      <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
+      <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-3">
         <Euro className="text-green-400" size={22} />
         <div className="flex-1">
           <p className="text-xs text-muted-foreground">Solde EUR</p>
@@ -239,6 +239,17 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         <Button size="sm" className="gap-1" onClick={() => setShowRecharge(true)}>
           <Plus size={14} />
           Recharger
+        </Button>
+      </div>
+      <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
+        <Coins className="text-primary" size={22} />
+        <div className="flex-1">
+          <p className="text-xs text-muted-foreground">Solde Points</p>
+          <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
+        </div>
+        <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/referrals")}>
+          <Users size={14} />
+          Gagner
         </Button>
       </div>
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
