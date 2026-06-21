@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     if (action === "list") {
       const { data, error } = await supabase
         .from("referral_tiers")
-        .select("id, label, min_referrals, icon, sort_order")
+        .select("id, label, min_referrals, icon, sort_order, points_reward")
         .order("sort_order");
       if (error) return json({ error: error.message }, 500);
       return json({ success: true, tiers: data });
