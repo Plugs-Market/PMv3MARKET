@@ -353,8 +353,10 @@ Deno.serve(async (req) => {
       }
 
       if (action === "leaderboard") {
-        return json({ success: true, leaderboard: [] });
+        const leaderboard = await computeLeaderboard(supabase, null, chatId);
+        return json({ success: true, leaderboard });
       }
+
 
       if (action === "my_referrals") {
         const { data: refs } = await supabase
