@@ -326,8 +326,9 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-foreground truncate">{t.label}</div>
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <UsersIcon size={11} /> {t.min_referrals} parrainages requis
+                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 flex-wrap">
+                      <span className="flex items-center gap-1"><UsersIcon size={11} /> {t.min_referrals} requis</span>
+                      <span className="flex items-center gap-1 text-primary"><Coins size={11} /> +{t.points_reward ?? 0} pts</span>
                     </div>
                   </div>
                   <button
