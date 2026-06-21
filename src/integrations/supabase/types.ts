@@ -3510,6 +3510,36 @@ export type Database = {
         }
         Relationships: []
       }
+      referral_tiers: {
+        Row: {
+          created_at: string
+          icon: string
+          id: string
+          label: string
+          min_referrals: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          icon?: string
+          id?: string
+          label: string
+          min_referrals?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          icon?: string
+          id?: string
+          label?: string
+          min_referrals?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       session_tokens: {
         Row: {
           created_at: string
