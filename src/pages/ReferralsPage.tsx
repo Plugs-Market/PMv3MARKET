@@ -167,7 +167,7 @@ const ReferralsPage = () => {
     }
   };
 
-  const tier = getTier(referralCount);
+  const tier = getTier(tierSteps, referralCount);
   const isVip = tier.label === "VIP";
 
   const [myReferralsOpen, setMyReferralsOpen] = useState(false);
@@ -264,7 +264,7 @@ const ReferralsPage = () => {
                   className="h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-500"
                   style={{
                     width: `${(() => {
-                      const steps = TIER_STEPS;
+                      const steps = tierSteps;
                       const currentIdx = steps.findIndex((s, i) => {
                         const next = steps[i + 1];
                         return referralCount >= s.min && (!next || referralCount < next.min);
@@ -284,7 +284,7 @@ const ReferralsPage = () => {
 
               {/* Marqueurs de paliers */}
               <div className="flex justify-between mt-3">
-                {TIER_STEPS.map((step, i) => {
+                {tierSteps.map((step, i) => {
                   const Icon = step.icon;
                   const isReached = referralCount >= step.min;
                   const isVipStep = step.label === "VIP";
@@ -364,7 +364,7 @@ const ReferralsPage = () => {
               </div>
               <div className="space-y-2">
                 {leaderboard.map((entry, i) => {
-                  const t = getTier(entry.count);
+                  const t = getTier(tierSteps, entry.count);
                   const isVipRow = t.label === "VIP";
                   const rankColors = [
                     "text-yellow-400",
@@ -499,13 +499,13 @@ const ReferralsPage = () => {
           </DialogHeader>
 
           <div className="mt-2 space-y-2">
-            {TIER_STEPS.map((step, i) => {
+            {tierSteps.map((step, i) => {
               const Icon = step.icon;
               const isReached = referralCount >= step.min;
               const isVipStep = step.label === "VIP";
               const isCurrent =
                 isReached &&
-                (i === TIER_STEPS.length - 1 || referralCount < TIER_STEPS[i + 1].min);
+                (i === tierSteps.length - 1 || referralCount < tierSteps[i + 1].min);
               return (
                 <div
                   key={step.min}
