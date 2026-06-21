@@ -283,34 +283,18 @@ const ReferralsPage = () => {
               </div>
 
               {/* Marqueurs de paliers */}
-              <div className="flex justify-between mt-3">
-                {tierSteps.map((step, i) => {
+              <div className="flex justify-between items-center mt-3 px-1">
+                {tierSteps.map((step) => {
                   const Icon = step.icon;
                   const isReached = referralCount >= step.min;
-                  const isVipStep = step.label === "VIP";
                   return (
-                    <div key={step.min} className="flex flex-col items-center gap-1 min-w-0 flex-1">
+                    <div key={step.min} className="flex items-center justify-center">
                       <Icon
-                        size={16}
+                        size={18}
                         className={`shrink-0 ${
-                          isReached
-                            ? isVipStep
-                              ? "text-yellow-400"
-                              : "text-primary"
-                            : "text-muted-foreground/40"
+                          isReached ? "text-primary" : "text-muted-foreground/40"
                         }`}
                       />
-                      <span
-                        className={`text-[9px] font-bold uppercase tracking-wider ${
-                          isReached
-                            ? isVipStep
-                              ? "text-yellow-400"
-                              : "text-primary"
-                            : "text-muted-foreground/40"
-                        }`}
-                      >
-                        {step.label}
-                      </span>
                     </div>
                   );
                 })}
