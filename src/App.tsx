@@ -73,6 +73,7 @@ const App = () => (
             <BrowserRouter>
               <ScrollToTop />
               <IpTracker />
+              <PwaInstallPrompt />
               <RouteTransitions>
                 {(loc) => (
                   <Routes location={loc}>
