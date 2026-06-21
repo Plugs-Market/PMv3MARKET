@@ -4208,8 +4208,11 @@ export type Database = {
           message_count: number
           photo_fetched_at: string | null
           photo_url: string | null
+          referral_code: string | null
           referred_at: string | null
+          referred_by_chat_id: number | null
           referred_by_user_id: string | null
+          tg_referred_at: string | null
           used_backup_bot: boolean
           used_main_bot: boolean
           username: string | null
@@ -4234,8 +4237,11 @@ export type Database = {
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
+          referral_code?: string | null
           referred_at?: string | null
+          referred_by_chat_id?: number | null
           referred_by_user_id?: string | null
+          tg_referred_at?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
@@ -4260,8 +4266,11 @@ export type Database = {
           message_count?: number
           photo_fetched_at?: string | null
           photo_url?: string | null
+          referral_code?: string | null
           referred_at?: string | null
+          referred_by_chat_id?: number | null
           referred_by_user_id?: string | null
+          tg_referred_at?: string | null
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null

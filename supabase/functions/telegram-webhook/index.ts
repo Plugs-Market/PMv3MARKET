@@ -1078,6 +1078,72 @@ Deno.serve(async (req) => {
         } else if (data.startsWith("invite_create:")) {
           // Obsolète : remplacé par le bouton web_app /tg-invite. On répond simplement.
           await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Bouton mis à jour, ré-ouvre le message d'accueil." });
+        } else if (data === "get_referral_link") {
+          // Send the user's personal referral link (works even for non-registered users)
+          try {
+            // Ensure the interaction row exists (and thus has a referral_code via trigger)
+            const { data: existingRow } = await supabaseCb
+              .from("telegram_interactions")
+              .select("referral_code")
+              .eq("chat_id", cbChatId)
+              .maybeSingle();
+            let code = (existingRow as any)?.referral_code as string | null;
+            if (!code) {
+              await supabaseCb.from("telegram_interactions").insert({ chat_id: cbChatId });
+              const { data: r } = await supabaseCb
+                .from("telegram_interactions")
+                .select("referral_code")
+                .eq("chat_id", cbChatId)
+                .maybeSingle();
+              code = (r as any)?.referral_code || null;
+            }
+            const { data: cfg } = await supabaseCb
+              .from("telegram_config")
+              .select("bot_username")
+              .eq("id", 1)
+              .maybeSingle();
+            const botUname = (cfg?.bot_username || "").replace(/^@/, "");
+            if (!code || !botUname) {
+              await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Indisponible pour le moment.", show_alert: true });
+            } else {
+              // Count current referrals (both telegram + linked app)
+              const { count: tgCount } = await supabaseCb
+                .from("telegram_interactions")
+                .select("chat_id", { count: "exact", head: true })
+                .eq("referred_by_chat_id", cbChatId);
+              const { data: linkedUser } = await supabaseCb
+                .from("app_users")
+                .select("id")
+                .eq("telegram_id", cbChatId)
+                .maybeSingle();
+              let appCount = 0;
+              if (linkedUser?.id) {
+                const { count } = await supabaseCb
+                  .from("telegram_interactions")
+                  .select("chat_id", { count: "exact", head: true })
+                  .eq("referred_by_user_id", linkedUser.id);
+                appCount = count ?? 0;
+              }
+              const link = `https://t.me/${botUname}?start=${code}`;
+              const total = (tgCount ?? 0) + appCount;
+              const msg =
+                `🎁 <b>Votre lien de parrainage personnel</b>\n\n` +
+                `🔗 <code>${link}</code>\n\n` +
+                `👥 Parrainés à ce jour : <b>${total}</b>\n\n` +
+                `Partagez ce lien : chaque personne qui démarre le bot via votre lien sera comptée comme votre filleul.\n` +
+                `💡 Liez votre compte Telegram à votre compte plugs market pour cumuler vos parrainages dans l'application.`;
+              await tgFetch(tgB, "sendMessage", {
+                chat_id: cbChatId,
+                text: msg,
+                parse_mode: "HTML",
+                disable_web_page_preview: true,
+              });
+              await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id });
+            }
+          } catch (e) {
+            console.error("get_referral_link error:", e);
+            await tgFetch(tgB, "answerCallbackQuery", { callback_query_id: cq.id, text: "Erreur.", show_alert: true });
+          }
         } else {
           await fetch(`${tgB}/answerCallbackQuery`, {
             method: "POST",
@@ -1369,15 +1435,15 @@ Deno.serve(async (req) => {
     // Handle /start command
     if (text.startsWith("/start")) {
 
-      // --- Referral linking (/start ref_xxxxxxxx) ---
-      // Le profil Telegram ne peut être parrainé qu'une seule fois.
+      // --- Referral linking (/start refXXXX or /start tgXXXX) ---
+      // Le profil Telegram ne peut être parrainé qu'une seule fois (par type).
       try {
-        const startParam = text.trim().split(/\s+/)[1] || "";
+        const startParam = (text.trim().split(/\s+/)[1] || "").toLowerCase();
         if (startParam && /^ref[a-z0-9]{4,32}$/i.test(startParam)) {
           const { data: sponsor } = await supabase
             .from("app_users")
             .select("id, telegram_id")
-            .eq("referral_code", startParam.toLowerCase())
+            .eq("referral_code", startParam)
             .maybeSingle();
           if (sponsor && Number(sponsor.telegram_id || 0) !== chatId) {
             const { data: interRow } = await supabase
@@ -1394,6 +1460,29 @@ Deno.serve(async (req) => {
                 })
                 .eq("chat_id", chatId)
                 .is("referred_by_user_id", null);
+            }
+          }
+        } else if (startParam && /^tg[a-z0-9]{4,32}$/i.test(startParam)) {
+          const { data: sponsorTg } = await supabase
+            .from("telegram_interactions")
+            .select("chat_id")
+            .eq("referral_code", startParam)
+            .maybeSingle();
+          if (sponsorTg && Number(sponsorTg.chat_id) !== chatId) {
+            const { data: interRow } = await supabase
+              .from("telegram_interactions")
+              .select("referred_by_chat_id")
+              .eq("chat_id", chatId)
+              .maybeSingle();
+            if (!interRow?.referred_by_chat_id) {
+              await supabase
+                .from("telegram_interactions")
+                .update({
+                  referred_by_chat_id: Number(sponsorTg.chat_id),
+                  tg_referred_at: new Date().toISOString(),
+                })
+                .eq("chat_id", chatId)
+                .is("referred_by_chat_id", null);
             }
           }
         }
@@ -1891,6 +1980,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     buttons.forEach((b, i) => {
       if (!b?.text) return;
       if (b.type === "review") { valid.push({ b, originalIndex: i }); return; }
+      if (b.type === "referral") { valid.push({ b, originalIndex: i }); return; }
       if (b.type === "invite") {
         if (Array.isArray(b.invite_chat_ids) && b.invite_chat_ids.length > 0) {
           valid.push({ b, originalIndex: i });
@@ -1906,6 +1996,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         let cell: any;
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
+        } else if (b.type === "referral") {
+          cell = { text: b.text, callback_data: "get_referral_link" };
         } else if (b.type === "invite") {
           cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?b=${originalIndex}` } };
         } else if (b.type === "miniapp") {

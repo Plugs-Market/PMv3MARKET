@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
     if (action === "get") {
       const { data: user } = await supabase
         .from("app_users")
-        .select("referral_code")
+        .select("referral_code, telegram_id")
         .eq("id", session.user_id)
         .maybeSingle();
 
@@ -177,12 +177,40 @@ Deno.serve(async (req) => {
         .select("chat_id", { count: "exact", head: true })
         .eq("referred_by_user_id", session.user_id);
 
+      // If the user has linked a Telegram profile, also count refs made from
+      // that profile via the Telegram welcome "referral" button.
+      let tgReferralCount = 0;
+      let tgReferralCode: string | null = null;
+      let tgReferralLink: string | null = null;
+      const linkedTgId = (user as any).telegram_id ? Number((user as any).telegram_id) : null;
+      if (linkedTgId) {
+        const { data: tgRow } = await supabase
+          .from("telegram_interactions")
+          .select("referral_code")
+          .eq("chat_id", linkedTgId)
+          .maybeSingle();
+        tgReferralCode = (tgRow as any)?.referral_code || null;
+        if (tgReferralCode && botUsername) {
+          tgReferralLink = `https://t.me/${botUsername}?start=${tgReferralCode}`;
+        }
+        const { count: tgCount } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id", { count: "exact", head: true })
+          .eq("referred_by_chat_id", linkedTgId);
+        tgReferralCount = tgCount ?? 0;
+      }
+
       return json({
         success: true,
         referral_code: referralCode,
         bot_username: botUsername,
         referral_link: referralLink,
-        referral_count: referralCount ?? 0,
+        referral_count: (referralCount ?? 0) + tgReferralCount,
+        app_referral_count: referralCount ?? 0,
+        tg_referral_count: tgReferralCount,
+        tg_referral_code: tgReferralCode,
+        tg_referral_link: tgReferralLink,
+        telegram_linked: !!linkedTgId,
       });
     }
 
@@ -224,13 +252,49 @@ Deno.serve(async (req) => {
     }
 
     if (action === "my_referrals") {
-      const { data: refs } = await supabase
+      // App-user referrals (chat_ids referred via app referral_code)
+      const { data: refsApp } = await supabase
         .from("telegram_interactions")
         .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, referred_at")
         .eq("referred_by_user_id", session.user_id)
         .order("referred_at", { ascending: false });
 
-      const list = (refs ?? []) as Array<{
+      // If user linked a telegram profile, also fetch telegram-to-telegram referrals
+      const { data: appUser } = await supabase
+        .from("app_users")
+        .select("telegram_id")
+        .eq("id", session.user_id)
+        .maybeSingle();
+      const linkedTgId = (appUser as any)?.telegram_id ? Number((appUser as any).telegram_id) : null;
+
+      let refsTg: any[] = [];
+      if (linkedTgId) {
+        const { data: r } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, tg_referred_at")
+          .eq("referred_by_chat_id", linkedTgId)
+          .order("tg_referred_at", { ascending: false });
+        refsTg = (r ?? []).map((x: any) => ({
+          chat_id: x.chat_id,
+          username: x.username,
+          first_name: x.first_name,
+          last_name: x.last_name,
+          photo_url: x.photo_url,
+          photo_fetched_at: x.photo_fetched_at,
+          referred_at: x.tg_referred_at,
+          source: "telegram",
+        }));
+      }
+
+      // Merge & deduplicate by chat_id (app source wins for the referred_at date)
+      const byChat = new Map<number, any>();
+      for (const r of (refsApp ?? []) as any[]) {
+        byChat.set(Number(r.chat_id), { ...r, source: "app" });
+      }
+      for (const r of refsTg) {
+        if (!byChat.has(Number(r.chat_id))) byChat.set(Number(r.chat_id), r);
+      }
+      const list = Array.from(byChat.values()) as Array<{
         chat_id: number;
         username: string | null;
         first_name: string | null;
@@ -238,7 +302,9 @@ Deno.serve(async (req) => {
         photo_url: string | null;
         photo_fetched_at: string | null;
         referred_at: string | null;
+        source?: string;
       }>;
+      list.sort((a, b) => (b.referred_at || "").localeCompare(a.referred_at || ""));
 
       const avatars = await ensureTgAvatars(
         supabase,
@@ -257,6 +323,7 @@ Deno.serve(async (req) => {
           last_name: await tryDecrypt(r.last_name),
           photo_url: avatars.get(Number(r.chat_id)) ?? r.photo_url,
           referred_at: r.referred_at,
+          source: r.source ?? "app",
         })),
       );
 

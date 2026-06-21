@@ -15,7 +15,7 @@ import { toast } from "sonner";
 interface WelcomeButton {
   text: string;
   url: string;
-  type: "link" | "miniapp" | "invite" | "bot";
+  type: "link" | "miniapp" | "invite" | "bot" | "referral";
   row: number;
   /** Pour le type "invite": liste des chat_id (canal/groupe) pour lesquels une invitation éphémère unique sera générée. */
   invite_chat_ids?: number[];
@@ -201,7 +201,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       buttons: ((welcome.buttons as any[]) || []).map((b: any, i: number) => ({
         text: b.text || "",
         url: b.url || "",
-        type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : "link",
+        type: b.type === "miniapp" ? "miniapp" : b.type === "invite" ? "invite" : b.type === "referral" ? "referral" : "link",
         row: typeof b.row === "number" ? b.row : i,
         invite_chat_ids: Array.isArray(b.invite_chat_ids)
           ? b.invite_chat_ids.map((x: any) => Number(x)).filter((x: number) => Number.isFinite(x))
@@ -287,6 +287,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       const filteredButtons = config.buttons.filter((b) => {
         if (!b.text.trim()) return false;
         if (b.type === "invite") return (b.invite_chat_ids?.length || 0) > 0;
+        if (b.type === "referral") return true;
         return !!b.url.trim();
       });
       const filteredSubscriptionButtons = config.subscription_buttons.filter((b) => {
@@ -816,6 +817,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                         <SelectItem value="link"><span className="flex items-center gap-1"><ExternalLink size={12} /> Lien</span></SelectItem>
                         <SelectItem value="miniapp"><span className="flex items-center gap-1"><AppWindow size={12} /> Mini App</span></SelectItem>
                         <SelectItem value="invite"><span className="flex items-center gap-1"><Ticket size={12} /> Invitations</span></SelectItem>
+                        <SelectItem value="referral"><span className="flex items-center gap-1">🎁 Parrainage</span></SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -860,6 +862,12 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                           {btn.invite_chat_ids!.length} canal/groupe sélectionné{btn.invite_chat_ids!.length > 1 ? "s" : ""}
                         </p>
                       )}
+                    </div>
+                  ) : btn.type === "referral" ? (
+                    <div className="rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
+                      <p className="text-[10px] text-muted-foreground leading-snug">
+                        🎁 À chaque clic, le bot envoie à l'utilisateur son <b>lien de parrainage personnel</b> (lié à son profil Telegram). Fonctionne même pour les utilisateurs non inscrits sur l'app.
+                      </p>
                     </div>
                   ) : (
                     <Input
@@ -912,7 +920,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
                           <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : <ExternalLink size={12} />}
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : btn.type === "referral" ? <span>🎁</span> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
                         ))}
