@@ -222,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram }}>
+    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
