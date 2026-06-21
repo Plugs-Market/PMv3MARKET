@@ -28,7 +28,7 @@ interface ProfileSectionProps {
 }
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
-  const { user: appUser, loading: authLoading, logout, loginTelegram } = useAuth();
+  const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
@@ -38,6 +38,11 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [tgBusy, setTgBusy] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+
+  useEffect(() => {
+    refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -27,6 +27,7 @@ interface AuthContextType {
   logout: () => void;
   savePreferredMenu: (menuId: string | null) => Promise<void>;
   loginTelegram: () => Promise<{ success: boolean; error?: string }>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -221,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram }}>
+    <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
