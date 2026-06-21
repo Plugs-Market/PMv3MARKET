@@ -66,6 +66,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
+      {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
 
 
 
