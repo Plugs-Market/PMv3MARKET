@@ -76,6 +76,10 @@ const ReferralsPage = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [tierDialogOpen, setTierDialogOpen] = useState(false);
   const [tierSteps, setTierSteps] = useState<TierStep[]>([]);
+  const [pointsBalance, setPointsBalance] = useState<number | null>(null);
+  const [claimablePoints, setClaimablePoints] = useState(0);
+  const [telegramOnly, setTelegramOnly] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -140,6 +144,11 @@ const ReferralsPage = () => {
           setReferralLink(data.referral_link || null);
           setReferralCount(data.referral_count || 0);
           setBotMissing(!data.bot_username);
+          setTelegramOnly(!!data.telegram_only);
+          setPointsBalance(
+            typeof data.points_balance === "number" ? data.points_balance : null,
+          );
+          setClaimablePoints(Number(data.claimable_points || 0));
         }
         if (lbRes.data?.success) {
           setLeaderboard(lbRes.data.leaderboard || []);
@@ -204,6 +213,30 @@ const ReferralsPage = () => {
     }
   };
 
+  const handleClaim = async () => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) {
+      toast.error("Connectez-vous pour récupérer vos gains");
+      return;
+    }
+    if (claimablePoints <= 0) return;
+    setClaiming(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("user-referral", {
+        body: { action: "claim_points", session_token: token },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Erreur");
+      toast.success(`+${data.claimed_points} points récupérés !`);
+      setPointsBalance(Number(data.points_balance ?? 0));
+      setClaimablePoints(0);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -247,6 +280,51 @@ const ReferralsPage = () => {
               </span>
             </button>
           </div>
+
+          {/* Points & claim */}
+          {telegramOnly ? (
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 mb-4 flex items-center gap-3">
+              <Coins size={22} className="text-primary shrink-0" />
+              <div className="flex-1 text-xs text-muted-foreground">
+                Liez votre compte Telegram à un compte du site pour débloquer et récupérer vos points de parrainage.
+              </div>
+            </div>
+          ) : pointsBalance !== null ? (
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 mb-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-primary/15 border border-primary/40 flex items-center justify-center shrink-0">
+                  <Coins size={22} className="text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Solde de points
+                  </div>
+                  <div className="text-2xl font-bold text-foreground leading-tight">
+                    {pointsBalance}
+                  </div>
+                </div>
+                {claimablePoints > 0 && (
+                  <div className="text-right shrink-0">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">À récupérer</div>
+                    <div className="text-lg font-bold text-primary">+{claimablePoints}</div>
+                  </div>
+                )}
+              </div>
+              <Button
+                onClick={handleClaim}
+                disabled={claimablePoints <= 0 || claiming}
+                className="w-full mt-3 gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+                size="lg"
+              >
+                <Gift size={18} />
+                {claimablePoints > 0
+                  ? claiming
+                    ? "Récupération…"
+                    : `Récupérer mes gains (+${claimablePoints} pts)`
+                  : "Aucun gain à récupérer"}
+              </Button>
+            </div>
+          ) : null}
 
           {/* Progress bar des paliers */}
           <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 mb-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">

@@ -438,17 +438,90 @@ Deno.serve(async (req) => {
         tgReferralCount = tgCount ?? 0;
       }
 
+      const totalCount = (referralCount ?? 0) + tgReferralCount;
+
+      // Compute claimable points from referral_tiers
+      const { data: tiersRows } = await supabase
+        .from("referral_tiers")
+        .select("min_referrals, points_reward")
+        .order("min_referrals", { ascending: true });
+      let earnedPoints = 0;
+      for (const t of (tiersRows ?? []) as Array<{ min_referrals: number; points_reward: number }>) {
+        if (totalCount >= (t.min_referrals ?? 0)) earnedPoints += t.points_reward ?? 0;
+      }
+      const { data: meRow } = await supabase
+        .from("app_users")
+        .select("points_balance, referral_points_claimed")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      const pointsBalance = Number((meRow as any)?.points_balance ?? 0);
+      const claimed = Number((meRow as any)?.referral_points_claimed ?? 0);
+      const claimablePoints = Math.max(0, earnedPoints - claimed);
+
       return json({
         success: true,
         referral_code: referralCode,
         bot_username: botUsername,
         referral_link: referralLink,
-        referral_count: (referralCount ?? 0) + tgReferralCount,
+        referral_count: totalCount,
         app_referral_count: referralCount ?? 0,
         tg_referral_count: tgReferralCount,
         tg_referral_code: tgReferralCode,
         tg_referral_link: tgReferralLink,
         telegram_linked: !!linkedTgId,
+        points_balance: pointsBalance,
+        claimable_points: claimablePoints,
+      });
+    }
+
+    if (action === "claim_points") {
+      // Atomic-ish claim: re-read, compute, write only the delta.
+      // Count referrals (app + linked telegram).
+      const { count: refAppCount } = await supabase
+        .from("telegram_interactions")
+        .select("chat_id", { count: "exact", head: true })
+        .eq("referred_by_user_id", sessionUserId);
+      const { data: meU } = await supabase
+        .from("app_users")
+        .select("telegram_id, points_balance, referral_points_claimed")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      const linkedTg = (meU as any)?.telegram_id ? Number((meU as any).telegram_id) : null;
+      let tgCnt = 0;
+      if (linkedTg) {
+        const { count } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id", { count: "exact", head: true })
+          .eq("referred_by_chat_id", linkedTg);
+        tgCnt = count ?? 0;
+      }
+      const total = (refAppCount ?? 0) + tgCnt;
+
+      const { data: tiers } = await supabase
+        .from("referral_tiers")
+        .select("min_referrals, points_reward");
+      let earned = 0;
+      for (const t of (tiers ?? []) as Array<{ min_referrals: number; points_reward: number }>) {
+        if (total >= (t.min_referrals ?? 0)) earned += t.points_reward ?? 0;
+      }
+      const already = Number((meU as any)?.referral_points_claimed ?? 0);
+      const delta = Math.max(0, earned - already);
+      if (delta === 0) {
+        return json({ success: false, error: "Aucun gain à récupérer" }, 400);
+      }
+      const newBalance = Number((meU as any)?.points_balance ?? 0) + delta;
+      const { error: upErr } = await supabase
+        .from("app_users")
+        .update({
+          points_balance: newBalance,
+          referral_points_claimed: earned,
+        })
+        .eq("id", sessionUserId);
+      if (upErr) return json({ success: false, error: upErr.message }, 500);
+      return json({
+        success: true,
+        claimed_points: delta,
+        points_balance: newBalance,
       });
     }
 

@@ -59,6 +59,7 @@ interface ReferralTier {
   min_referrals: number;
   icon: string;
   sort_order: number;
+  points_reward: number;
 }
 
 const ICON_LIBRARY: Record<string, React.ElementType> = {
@@ -86,6 +87,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
   const [formLabel, setFormLabel] = useState("");
   const [formMin, setFormMin] = useState<string>("0");
   const [formIcon, setFormIcon] = useState<string>("Trophy");
+  const [formPoints, setFormPoints] = useState<string>("0");
   const [saving, setSaving] = useState(false);
 
   const fetchLeaderboard = useCallback(async () => {
@@ -129,6 +131,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
     setFormLabel("");
     setFormMin("0");
     setFormIcon("Trophy");
+    setFormPoints("0");
     setShowForm(true);
   };
 
@@ -137,6 +140,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
     setFormLabel(t.label);
     setFormMin(String(t.min_referrals));
     setFormIcon(t.icon);
+    setFormPoints(String(t.points_reward ?? 0));
     setShowForm(true);
   };
 
@@ -152,6 +156,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
         label: formLabel.trim(),
         min_referrals: Number(formMin) || 0,
         icon: formIcon,
+        points_reward: Math.max(0, Number(formPoints) || 0),
       };
       const action = editing ? "update" : "create";
       const body = editing ? { ...payload, action, id: editing.id } : { ...payload, action };
@@ -321,8 +326,9 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-foreground truncate">{t.label}</div>
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <UsersIcon size={11} /> {t.min_referrals} parrainages requis
+                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 flex-wrap">
+                      <span className="flex items-center gap-1"><UsersIcon size={11} /> {t.min_referrals} requis</span>
+                      <span className="flex items-center gap-1 text-primary"><Coins size={11} /> +{t.points_reward ?? 0} pts</span>
                     </div>
                   </div>
                   <button
@@ -372,6 +378,20 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
                 value={formMin}
                 onChange={(e) => setFormMin(e.target.value)}
               />
+            </div>
+            <div>
+              <Label htmlFor="tier-points" className="text-xs uppercase tracking-wider">Points gagnés au palier</Label>
+              <Input
+                id="tier-points"
+                type="number"
+                min={0}
+                value={formPoints}
+                onChange={(e) => setFormPoints(e.target.value)}
+                placeholder="0"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                L'utilisateur débloque ces points dès qu'il atteint ce palier.
+              </p>
             </div>
             <div>
               <Label className="text-xs uppercase tracking-wider">Icône</Label>

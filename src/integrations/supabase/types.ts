@@ -123,7 +123,9 @@ export type Database = {
           last_ip_at: string | null
           last_user_agent: string | null
           password_hash: string
+          points_balance: number
           referral_code: string
+          referral_points_claimed: number
           seed_hash: string
           telegram_id: number | null
           updated_at: string
@@ -145,7 +147,9 @@ export type Database = {
           last_ip_at?: string | null
           last_user_agent?: string | null
           password_hash: string
+          points_balance?: number
           referral_code: string
+          referral_points_claimed?: number
           seed_hash: string
           telegram_id?: number | null
           updated_at?: string
@@ -167,7 +171,9 @@ export type Database = {
           last_ip_at?: string | null
           last_user_agent?: string | null
           password_hash?: string
+          points_balance?: number
           referral_code?: string
+          referral_points_claimed?: number
           seed_hash?: string
           telegram_id?: number | null
           updated_at?: string
@@ -3517,6 +3523,7 @@ export type Database = {
           id: string
           label: string
           min_referrals: number
+          points_reward: number
           sort_order: number
           updated_at: string
         }
@@ -3526,6 +3533,7 @@ export type Database = {
           id?: string
           label: string
           min_referrals?: number
+          points_reward?: number
           sort_order?: number
           updated_at?: string
         }
@@ -3535,6 +3543,7 @@ export type Database = {
           id?: string
           label?: string
           min_referrals?: number
+          points_reward?: number
           sort_order?: number
           updated_at?: string
         }

@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     if (action === "list") {
       const { data, error } = await supabase
         .from("referral_tiers")
-        .select("id, label, min_referrals, icon, sort_order")
+        .select("id, label, min_referrals, icon, sort_order, points_reward")
         .order("sort_order");
       if (error) return json({ error: error.message }, 500);
       return json({ success: true, tiers: data });
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     if (!admin) return json({ error: "Accès refusé" }, 403);
 
     if (action === "create") {
-      const { label, min_referrals, icon } = body;
+      const { label, min_referrals, icon, points_reward } = body;
       if (!label?.trim()) return json({ error: "Label requis" }, 400);
       const { data: maxOrder } = await supabase
         .from("referral_tiers")
@@ -69,6 +69,7 @@ Deno.serve(async (req) => {
         label: String(label).trim(),
         min_referrals: Math.max(0, Number(min_referrals) || 0),
         icon: String(icon || "Trophy").trim(),
+        points_reward: Math.max(0, Number(points_reward) || 0),
         sort_order: (maxOrder?.sort_order ?? -1) + 1,
       });
       if (error) return json({ error: error.message }, 500);
@@ -76,12 +77,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update") {
-      const { id, label, min_referrals, icon } = body;
+      const { id, label, min_referrals, icon, points_reward } = body;
       if (!id) return json({ error: "ID manquant" }, 400);
       const updates: Record<string, unknown> = {};
       if (typeof label === "string" && label.trim()) updates.label = label.trim();
       if (min_referrals !== undefined) updates.min_referrals = Math.max(0, Number(min_referrals) || 0);
       if (typeof icon === "string" && icon.trim()) updates.icon = icon.trim();
+      if (points_reward !== undefined) updates.points_reward = Math.max(0, Number(points_reward) || 0);
       if (Object.keys(updates).length === 0) return json({ error: "Rien à modifier" }, 400);
       const { error } = await supabase.from("referral_tiers").update(updates).eq("id", id);
       if (error) return json({ error: error.message }, 500);
