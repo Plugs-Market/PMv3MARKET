@@ -55,6 +55,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [pwaOrientation, setPwaOrientation] = useState<"any" | "portrait" | "landscape" | "natural">("portrait");
   const [pwaCategoriesText, setPwaCategoriesText] = useState("");
   const [pwaIconMaskable, setPwaIconMaskable] = useState(true);
+  const [pwaInstallPromptEnabled, setPwaInstallPromptEnabled] = useState(false);
   const [savingPwa, setSavingPwa] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
