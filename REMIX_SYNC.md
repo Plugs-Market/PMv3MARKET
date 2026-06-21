@@ -15,10 +15,10 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.92.1` (7 versions consolidées).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.106.0` (dernière version : **v2.106.0** — Solde de points & récompenses de parrainage).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
-     git tag -a v2.93.0 -m "Nouvelle feature X"
+     git tag -a v2.106.1 -m "Nouvelle feature X"
      git push --tags
      ```
 
