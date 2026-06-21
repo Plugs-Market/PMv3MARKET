@@ -113,6 +113,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setPwaOrientation(st.pwa_orientation || "portrait");
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
+        setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
       }
     } catch {
       toast.error("Erreur de chargement");
