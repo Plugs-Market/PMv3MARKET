@@ -273,7 +273,7 @@ Deno.serve(async (req) => {
       const { data: user } = await supabase
         .from("app_users")
         .select("referral_code, telegram_id")
-        .eq("id", session.user_id)
+        .eq("id", sessionUserId)
         .maybeSingle();
 
       if (!user) return json({ success: false, error: "Utilisateur introuvable" }, 404);
@@ -293,7 +293,7 @@ Deno.serve(async (req) => {
       const { count: referralCount } = await supabase
         .from("telegram_interactions")
         .select("chat_id", { count: "exact", head: true })
-        .eq("referred_by_user_id", session.user_id);
+        .eq("referred_by_user_id", sessionUserId);
 
       // If the user has linked a Telegram profile, also count refs made from
       // that profile via the Telegram welcome "referral" button.
@@ -360,7 +360,7 @@ Deno.serve(async (req) => {
       }
       const userMap = new Map(users.map((u) => [u.id, u]));
       const leaderboard = top.map(([id, count]) => ({
-        is_me: id === session.user_id,
+        is_me: id === sessionUserId,
         username: userMap.get(id)?.username ?? "Anonyme",
         avatar_url: userMap.get(id)?.avatar_url ?? null,
         count,
@@ -374,14 +374,14 @@ Deno.serve(async (req) => {
       const { data: refsApp } = await supabase
         .from("telegram_interactions")
         .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, referred_at")
-        .eq("referred_by_user_id", session.user_id)
+        .eq("referred_by_user_id", sessionUserId)
         .order("referred_at", { ascending: false });
 
       // If user linked a telegram profile, also fetch telegram-to-telegram referrals
       const { data: appUser } = await supabase
         .from("app_users")
         .select("telegram_id")
-        .eq("id", session.user_id)
+        .eq("id", sessionUserId)
         .maybeSingle();
       const linkedTgId = (appUser as any)?.telegram_id ? Number((appUser as any).telegram_id) : null;
 
