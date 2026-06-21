@@ -86,18 +86,27 @@ const ReferralsPage = () => {
   useEffect(() => {
     const load = async () => {
       const token = localStorage.getItem("plugs_market_token");
-      if (!token) {
+      // Telegram WebApp initData lets non-registered users still load their
+      // personal referral link (tied to their Telegram profile).
+      const { loadTelegramScript, getTelegramInitData } = await import("@/lib/telegram");
+      await loadTelegramScript();
+      const tgInitData = getTelegramInitData();
+
+      if (!token && !tgInitData) {
         setLoading(false);
         return;
       }
       try {
+        const body: Record<string, unknown> = { action: "get" };
+        if (token) body.session_token = token;
+        if (tgInitData) body.tg_init_data = tgInitData;
         const [getRes, lbRes] = await Promise.all([
-          supabase.functions.invoke("user-referral", {
-            body: { action: "get", session_token: token },
-          }),
-          supabase.functions.invoke("user-referral", {
-            body: { action: "leaderboard", session_token: token },
-          }),
+          supabase.functions.invoke("user-referral", { body }),
+          token
+            ? supabase.functions.invoke("user-referral", {
+                body: { action: "leaderboard", session_token: token },
+              })
+            : Promise.resolve({ data: { success: true, leaderboard: [] }, error: null } as any),
         ]);
         if (getRes.error) throw getRes.error;
         const data = getRes.data;
