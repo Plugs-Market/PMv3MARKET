@@ -36,6 +36,40 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.105.6",
+    date: "2026-06-21",
+    title: "Popup d'installation PWA mobile",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉ ━━━━━━━━━━",
+      "Une nouvelle popup peut proposer automatiquement aux visiteurs sur mobile d'installer l'application sur leur écran d'accueil.",
+      "━━━━━━━━━━ 📱 POUR LES VISITEURS ━━━━━━━━━━",
+      "Sur Android, un bouton « Installer maintenant » permet l'installation en un clic quand le navigateur le supporte.",
+      "Sur iPhone et iPad, les instructions s'adaptent au navigateur utilisé (Safari, Chrome, Firefox, Edge) pour guider l'ajout à l'écran d'accueil.",
+      "La popup est ignorée pour les visiteurs déjà dans l'application installée, ceux qui utilisent Telegram, et ceux qui l'ont fermée récemment (7 jours).",
+      "━━━━━━━━━━ ⚙️ POUR L'ADMIN ━━━━━━━━━━",
+      "Dans le panel admin, onglet Website → Application, une nouvelle option « Popup d'installation » permet d'activer ou de désactiver cette notification.",
+      "Cette option est désactivée par défaut : rien ne change pour tes visiteurs tant que tu ne l'actives pas.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Une mise à jour de la base de données est nécessaire pour ajouter ce réglage. Applique la migration SQL fournie.",
+    ],
+    files: {
+      created: [
+        "src/components/PwaInstallPrompt.tsx",
+        "supabase/migrations/20260621025823_a1dde5d9-9520-493c-9022-346e896b642c.sql",
+      ],
+      modified: [
+        "src/App.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/hooks/useSiteMeta.ts",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-website/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.105.5",
     date: "2026-06-20",
     title: "Sync Remix — template admin réaligné sur le workflow réel (v2.104.0 → v2.105.4)",
