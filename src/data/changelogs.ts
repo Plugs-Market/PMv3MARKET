@@ -36,6 +36,49 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.106.0",
+    date: "2026-06-21",
+    title: "Solde de points & récompenses de parrainage",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉ ━━━━━━━━━━",
+      "Les utilisateurs disposent désormais d'un solde de points sur leur compte (commence à 0) et peuvent gagner des points en atteignant les paliers de parrainage.",
+      "━━━━━━━━━━ 👤 POUR LES UTILISATEURS ━━━━━━━━━━",
+      "Nouveau widget « Solde de points » sur la page Profil, présenté comme le solde du wallet.",
+      "Le solde du wallet et le solde de points se rafraîchissent automatiquement à chaque retour sur la page Profil, sans rechargement.",
+      "Sur la page Parrainage, dès qu'un nouveau palier est atteint, un bouton « Récupérer mes gains » se débloque pour ajouter les points au solde.",
+      "Les gains non récupérés se cumulent : si plusieurs paliers sont franchis sans réclamation, tout est versé en une seule fois lors de la récupération.",
+      "Chaque palier ne peut être réclamé qu'une seule fois (anti double-récupération).",
+      "Les utilisateurs Telegram non liés à un compte du site ne peuvent pas réclamer leurs gains tant qu'ils n'ont pas associé leur profil à un compte utilisateur.",
+      "━━━━━━━━━━ 🎨 UI ━━━━━━━━━━",
+      "Barre de progression des paliers : seules les icônes des paliers sont affichées (les titres débordaient les uns sur les autres).",
+      "Le nombre d'invitations requis pour chaque palier est affiché sous son icône.",
+      "Le bouton « Gagner » du widget points est remplacé par un bouton « Gifts (bientôt) » avec une icône cadeau, désactivé (fonctionnalité à venir).",
+      "━━━━━━━━━━ ⚙️ POUR L'ADMIN ━━━━━━━━━━",
+      "Dans le panel admin Parrainage, chaque palier dispose désormais d'un champ « Points » permettant de paramétrer la récompense attribuée à l'utilisateur lorsqu'il atteint ce palier.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL fournie : ajout de la colonne `points_balance` sur les profils, de la colonne `reward_points` sur les paliers de parrainage, et de la table `referral_claims` pour tracer les récupérations.",
+      "Redéployer les edge functions `admin-referral-tiers`, `user-referral` et `auth-login`.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260621130240_191ffb96-5f13-4027-a3fd-a0ac476fdf69.sql",
+      ],
+      modified: [
+        "src/components/AdminReferrals.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/hooks/useAuth.tsx",
+        "src/pages/ReferralsPage.tsx",
+        "supabase/functions/admin-referral-tiers/index.ts",
+        "supabase/functions/auth-login/index.ts",
+        "supabase/functions/user-referral/index.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.105.6",
     date: "2026-06-21",
     title: "Popup d'installation PWA mobile",
