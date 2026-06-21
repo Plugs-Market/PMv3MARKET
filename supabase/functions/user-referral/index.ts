@@ -453,41 +453,16 @@ Deno.serve(async (req) => {
     }
 
     if (action === "leaderboard") {
-      // Aggregate referrals grouped by referred_by_user_id
-      const { data: rows } = await supabase
-        .from("telegram_interactions")
-        .select("referred_by_user_id")
-        .not("referred_by_user_id", "is", null);
-
-      const counts = new Map<string, number>();
-      for (const r of rows ?? []) {
-        const uid = (r as { referred_by_user_id: string }).referred_by_user_id;
-        counts.set(uid, (counts.get(uid) ?? 0) + 1);
-      }
-
-      const top = [...counts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10);
-
-      const ids = top.map(([id]) => id);
-      let users: Array<{ id: string; username: string; avatar_url: string | null }> = [];
-      if (ids.length) {
-        const { data: u } = await supabase
-          .from("app_users")
-          .select("id, username, avatar_url")
-          .in("id", ids);
-        users = (u as typeof users) ?? [];
-      }
-      const userMap = new Map(users.map((u) => [u.id, u]));
-      const leaderboard = top.map(([id, count]) => ({
-        is_me: id === sessionUserId,
-        username: userMap.get(id)?.username ?? "Anonyme",
-        avatar_url: userMap.get(id)?.avatar_url ?? null,
-        count,
-      }));
-
+      const { data: me } = await supabase
+        .from("app_users")
+        .select("telegram_id")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      const meChatId = (me as any)?.telegram_id ? Number((me as any).telegram_id) : null;
+      const leaderboard = await computeLeaderboard(supabase, sessionUserId, meChatId);
       return json({ success: true, leaderboard });
     }
+
 
     if (action === "my_referrals") {
       // App-user referrals (chat_ids referred via app referral_code)
