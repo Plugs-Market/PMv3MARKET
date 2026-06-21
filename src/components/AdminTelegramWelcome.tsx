@@ -919,7 +919,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
                           <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
-                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : <ExternalLink size={12} />}
+                            {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : btn.type === "referral" ? <span>🎁</span> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
                         ))}
