@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Smartphone, X, Share, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTelegramUser } from "@/lib/telegram";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,20 +13,35 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+type OS = "ios" | "android" | "other";
+type Browser = "safari" | "chrome" | "firefox" | "edge" | "samsung" | "opera" | "other";
+
+const detectEnv = (): { os: OS; browser: Browser } => {
+  if (typeof navigator === "undefined") return { os: "other", browser: "other" };
+  const ua = navigator.userAgent || "";
+
+  let os: OS = "other";
+  if (/iPhone|iPad|iPod/i.test(ua)) os = "ios";
+  else if (/Android/i.test(ua)) os = "android";
+
+  let browser: Browser = "other";
+  // Ordre important : tester les variantes avant Chrome/Safari
+  if (/SamsungBrowser/i.test(ua)) browser = "samsung";
+  else if (/EdgA|EdgiOS|Edg\//i.test(ua)) browser = "edge";
+  else if (/FxiOS|Firefox/i.test(ua)) browser = "firefox";
+  else if (/OPR\/|Opera|OPiOS/i.test(ua)) browser = "opera";
+  else if (/CriOS|Chrome/i.test(ua)) browser = "chrome";
+  else if (os === "ios" && /Safari/i.test(ua)) browser = "safari";
+
+  return { os, browser };
+};
+
 const isStandalone = () => {
   if (typeof window === "undefined") return false;
   const mm = window.matchMedia?.("(display-mode: standalone)").matches;
-  // iOS Safari
   const iosStandalone = (window.navigator as any).standalone === true;
   return !!mm || !!iosStandalone;
 };
-
-const isMobileBrowser = () => {
-  const ua = navigator.userAgent || "";
-  return /Android|iPhone|iPad|iPod/i.test(ua);
-};
-
-const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 
 const readSettingEnabled = (): boolean => {
   try {
@@ -51,11 +66,14 @@ const dismissedRecently = () => {
   }
 };
 
+type StepIcon = "share" | "plus" | "menu-v" | "menu-h";
+
 const PwaInstallPrompt = () => {
   const [enabled, setEnabled] = useState<boolean>(readSettingEnabled());
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
-  const [iosHint, setIosHint] = useState(false);
+
+  const env = useMemo(detectEnv, []);
 
   // Suivre les changements de cache (admin qui active l'option dans l'onglet)
   useEffect(() => {
@@ -68,7 +86,7 @@ const PwaInstallPrompt = () => {
     };
   }, []);
 
-  // Source de vérité : refetch depuis le backend pour s'assurer d'avoir la valeur fraîche
+  // Source de vérité : refetch depuis le backend
   useEffect(() => {
     let mounted = true;
     supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
@@ -79,7 +97,7 @@ const PwaInstallPrompt = () => {
     return () => { mounted = false; };
   }, []);
 
-  // Capture beforeinstallprompt (Android / Chrome / Edge)
+  // Capture beforeinstallprompt (Android Chrome / Edge / Samsung, Desktop Chrome/Edge)
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault();
@@ -94,20 +112,13 @@ const PwaInstallPrompt = () => {
     if (!enabled) { setShow(false); return; }
     if (isStandalone()) return;
     if (getTelegramUser().isTelegram) return;
-    if (!isMobileBrowser()) return;
+    if (env.os === "other") return; // uniquement mobile (iOS / Android)
     if (dismissedRecently()) return;
 
-    // iOS : pas d'API beforeinstallprompt, on montre des instructions
-    if (isIOS()) {
-      const t = setTimeout(() => { setIosHint(true); setShow(true); }, 1500);
-      return () => clearTimeout(t);
-    }
-    // Android : attendre l'event
-    if (deferred) {
-      const t = setTimeout(() => setShow(true), 800);
-      return () => clearTimeout(t);
-    }
-  }, [enabled, deferred]);
+    const delay = env.os === "ios" ? 1500 : (deferred ? 800 : 2500);
+    const t = setTimeout(() => setShow(true), delay);
+    return () => clearTimeout(t);
+  }, [enabled, deferred, env.os]);
 
   const dismiss = () => {
     try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* ignore */ }
@@ -124,10 +135,67 @@ const PwaInstallPrompt = () => {
     setShow(false);
   };
 
-  const title = iosHint ? "Ajouter à l'accueil" : "Installer l'application";
-  const subtitle = iosHint
-    ? "Sur iPhone / iPad, Safari ne permet pas d'installer automatiquement. Suivez ces deux étapes :"
-    : "Votre navigateur permet d'installer l'app en un clic pour y accéder sans navigateur.";
+  if (!show) return null;
+
+  // Construction d'instructions par OS + navigateur
+  const canNativeInstall = !!deferred; // Android/Desktop Chromium
+  const { os, browser } = env;
+
+  let title = "Installer l'application";
+  let intro = "";
+  const steps: { icon: StepIcon; text: React.ReactNode }[] = [];
+
+  if (canNativeInstall) {
+    title = "Installer l'application";
+    intro = "Ajoutez l'app à votre appareil en un clic pour y accéder sans navigateur.";
+  } else if (os === "ios") {
+    title = "Ajouter à l'écran d'accueil";
+    if (browser === "safari") {
+      intro = "Sur iPhone / iPad avec Safari :";
+      steps.push({ icon: "share", text: <>Appuyez sur <b className="text-foreground">Partager</b> en bas de l'écran</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Sur l'écran d'accueil »</b></> });
+    } else if (browser === "chrome") {
+      intro = "Sur iPhone / iPad, Chrome ne permet pas d'installer en un clic :";
+      steps.push({ icon: "share", text: <>Appuyez sur le bouton <b className="text-foreground">Partager</b> (icône en haut à droite)</> });
+      steps.push({ icon: "plus", text: <>Faites défiler et choisissez <b className="text-foreground">« Sur l'écran d'accueil »</b></> });
+    } else if (browser === "firefox") {
+      intro = "Sur iPhone / iPad avec Firefox :";
+      steps.push({ icon: "menu-h", text: <>Ouvrez le menu <b className="text-foreground">•••</b> en bas à droite</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Partager »</b> puis <b className="text-foreground">« Sur l'écran d'accueil »</b></> });
+    } else if (browser === "edge") {
+      intro = "Sur iPhone / iPad avec Edge :";
+      steps.push({ icon: "menu-h", text: <>Ouvrez le menu <b className="text-foreground">•••</b> en bas</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Partager »</b> puis <b className="text-foreground">« Sur l'écran d'accueil »</b></> });
+    } else {
+      intro = "Sur iOS, l'installation se fait via le menu Partager :";
+      steps.push({ icon: "share", text: <>Ouvrez le menu <b className="text-foreground">Partager</b> de votre navigateur</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Sur l'écran d'accueil »</b></> });
+    }
+  } else if (os === "android") {
+    title = "Installer l'application";
+    if (browser === "firefox") {
+      intro = "Sur Android avec Firefox :";
+      steps.push({ icon: "menu-v", text: <>Ouvrez le menu <b className="text-foreground">⋮</b> en haut à droite</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Installer »</b> ou <b className="text-foreground">« Ajouter à l'écran d'accueil »</b></> });
+    } else if (browser === "samsung") {
+      intro = "Sur Samsung Internet :";
+      steps.push({ icon: "menu-h", text: <>Ouvrez le menu <b className="text-foreground">☰</b> en bas</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Ajouter la page à »</b> → <b className="text-foreground">« Écran d'accueil »</b></> });
+    } else {
+      // Chrome/Edge Android sans event (rare) ou autre
+      intro = "Sur Android :";
+      steps.push({ icon: "menu-v", text: <>Ouvrez le menu <b className="text-foreground">⋮</b> en haut à droite</> });
+      steps.push({ icon: "plus", text: <>Choisissez <b className="text-foreground">« Installer l'application »</b> ou <b className="text-foreground">« Ajouter à l'écran d'accueil »</b></> });
+    }
+  }
+
+  const renderStepIcon = (icon: StepIcon) => {
+    const cls = "inline align-text-bottom text-foreground";
+    if (icon === "share") return <Share size={11} className={cls} />;
+    if (icon === "plus") return <Plus size={11} className={cls} />;
+    if (icon === "menu-v") return <MoreVertical size={11} className={cls} />;
+    return <MoreHorizontal size={11} className={cls} />;
+  };
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[100] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
@@ -138,33 +206,33 @@ const PwaInstallPrompt = () => {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-foreground">{title}</p>
-            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-              {subtitle}
-            </p>
-            {iosHint && (
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{intro}</p>
+            {steps.length > 0 && (
               <ol className="mt-2 space-y-1.5 text-[11px] text-muted-foreground">
-                <li className="flex items-start gap-1.5">
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">1</span>
-                  <span>Appuyez sur <Share size={11} className="inline align-text-bottom text-foreground" /> <span className="font-medium text-foreground">Partager</span>, en bas de Safari</span>
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">2</span>
-                  <span>Choisissez <span className="font-medium text-foreground">« Sur l'écran d'accueil »</span> <Plus size={11} className="inline align-text-bottom text-foreground" /></span>
-                </li>
+                {steps.map((s, i) => (
+                  <li key={i} className="flex items-start gap-1.5">
+                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">{i + 1}</span>
+                    <span>{renderStepIcon(s.icon)} {s.text}</span>
+                  </li>
+                ))}
               </ol>
             )}
           </div>
-          <button type="button" onClick={dismiss} className="h-7 w-7 -mt-1 -mr-1 rounded-md text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0">
-            <X size={16} />
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Fermer"
+            className="h-8 w-8 -mt-1 -mr-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 active:bg-muted flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X size={18} />
           </button>
         </div>
-        {!iosHint && deferred && (
+        {canNativeInstall ? (
           <div className="mt-3 flex gap-2">
             <Button size="sm" className="flex-1" onClick={install}>Installer maintenant</Button>
             <Button size="sm" variant="outline" onClick={dismiss}>Plus tard</Button>
           </div>
-        )}
-        {iosHint && (
+        ) : (
           <div className="mt-3">
             <Button size="sm" variant="outline" className="w-full" onClick={dismiss}>J'ai compris</Button>
           </div>
