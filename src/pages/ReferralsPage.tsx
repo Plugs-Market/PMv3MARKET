@@ -76,6 +76,10 @@ const ReferralsPage = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [tierDialogOpen, setTierDialogOpen] = useState(false);
   const [tierSteps, setTierSteps] = useState<TierStep[]>([]);
+  const [pointsBalance, setPointsBalance] = useState<number | null>(null);
+  const [claimablePoints, setClaimablePoints] = useState(0);
+  const [telegramOnly, setTelegramOnly] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
