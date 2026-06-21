@@ -213,6 +213,30 @@ const ReferralsPage = () => {
     }
   };
 
+  const handleClaim = async () => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) {
+      toast.error("Connectez-vous pour récupérer vos gains");
+      return;
+    }
+    if (claimablePoints <= 0) return;
+    setClaiming(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("user-referral", {
+        body: { action: "claim_points", session_token: token },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Erreur");
+      toast.success(`+${data.claimed_points} points récupérés !`);
+      setPointsBalance(Number(data.points_balance ?? 0));
+      setClaimablePoints(0);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
