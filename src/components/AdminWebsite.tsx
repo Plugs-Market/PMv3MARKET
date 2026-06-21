@@ -443,6 +443,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
           pwa_orientation: pwaOrientation,
           pwa_categories: categories,
           pwa_icon_maskable: pwaIconMaskable,
+          pwa_install_prompt_enabled: pwaInstallPromptEnabled,
         },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
