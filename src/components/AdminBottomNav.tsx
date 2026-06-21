@@ -34,6 +34,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   medias: { label: "Médias", icon: FolderOpen },
   sync: { label: "Sync", icon: RefreshCw },
   blog: { label: "Blog", icon: Newspaper },
+  referrals: { label: "Parrainages", icon: Gift },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
