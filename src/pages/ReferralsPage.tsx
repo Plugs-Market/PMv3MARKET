@@ -144,6 +144,11 @@ const ReferralsPage = () => {
           setReferralLink(data.referral_link || null);
           setReferralCount(data.referral_count || 0);
           setBotMissing(!data.bot_username);
+          setTelegramOnly(!!data.telegram_only);
+          setPointsBalance(
+            typeof data.points_balance === "number" ? data.points_balance : null,
+          );
+          setClaimablePoints(Number(data.claimable_points || 0));
         }
         if (lbRes.data?.success) {
           setLeaderboard(lbRes.data.leaderboard || []);
