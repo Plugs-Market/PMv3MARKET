@@ -27,6 +27,7 @@ import ReferralsPage from "./pages/ReferralsPage.tsx";
 import TgInvitePage from "./pages/TgInvitePage.tsx";
 import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
 import RouteTransitions from "@/components/RouteTransitions";
+import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 
 
 
@@ -72,6 +73,7 @@ const App = () => (
             <BrowserRouter>
               <ScrollToTop />
               <IpTracker />
+              <PwaInstallPrompt />
               <RouteTransitions>
                 {(loc) => (
                   <Routes location={loc}>

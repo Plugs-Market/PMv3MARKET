@@ -289,6 +289,7 @@ Deno.serve(async (req) => {
         updates.pwa_categories = pwa_categories.slice(0, 10).map((c: any) => String(c).substring(0, 30));
       }
       if (pwa_icon_maskable !== undefined) updates.pwa_icon_maskable = Boolean(pwa_icon_maskable);
+      if (body.pwa_install_prompt_enabled !== undefined) updates.pwa_install_prompt_enabled = Boolean(body.pwa_install_prompt_enabled);
 
       const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
       if (error) return json({ success: false, error: error.message }, 500);

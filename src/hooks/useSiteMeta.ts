@@ -17,6 +17,7 @@ interface PwaSettings {
   pwa_orientation?: string | null;
   pwa_categories?: string[] | null;
   pwa_icon_maskable?: boolean | null;
+  pwa_install_prompt_enabled?: boolean | null;
 }
 
 const setMeta = (attr: string, key: string, content: string) => {

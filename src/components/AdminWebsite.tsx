@@ -55,6 +55,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [pwaOrientation, setPwaOrientation] = useState<"any" | "portrait" | "landscape" | "natural">("portrait");
   const [pwaCategoriesText, setPwaCategoriesText] = useState("");
   const [pwaIconMaskable, setPwaIconMaskable] = useState(true);
+  const [pwaInstallPromptEnabled, setPwaInstallPromptEnabled] = useState(false);
   const [savingPwa, setSavingPwa] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,6 +113,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setPwaOrientation(st.pwa_orientation || "portrait");
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
+        setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
       }
     } catch {
       toast.error("Erreur de chargement");
@@ -441,6 +443,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
           pwa_orientation: pwaOrientation,
           pwa_categories: categories,
           pwa_icon_maskable: pwaIconMaskable,
+          pwa_install_prompt_enabled: pwaInstallPromptEnabled,
         },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -454,6 +457,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         pwa_orientation: pwaOrientation,
         pwa_categories: categories,
         pwa_icon_maskable: pwaIconMaskable,
+        pwa_install_prompt_enabled: pwaInstallPromptEnabled,
         updated_at: data.updated_at || new Date().toISOString(),
       });
       toast.success("Configuration PWA enregistrée");
@@ -915,6 +919,22 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
             <p className="text-[10px] text-muted-foreground -mt-2">
               Permet à Android d'appliquer une forme automatique (cercle, carré arrondi…). Désactivez si votre icône a déjà sa propre forme.
             </p>
+          </div>
+
+          {/* Popup d'installation */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Smartphone size={16} className="text-primary" />
+              Popup d'installation
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Affiche automatiquement une notification proposant d'installer l'application aux visiteurs navigant depuis un navigateur mobile classique (iOS Safari, Chrome Android…). Ignorée pour les utilisateurs déjà dans Telegram ou dans l'app installée.
+            </p>
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <input type="checkbox" checked={pwaInstallPromptEnabled} onChange={(e) => setPwaInstallPromptEnabled(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-primary" />
+              <span className="text-sm text-foreground">{pwaInstallPromptEnabled ? "Activée" : "Désactivée"}</span>
+            </label>
           </div>
 
           <Button className="w-full gap-2" onClick={handleSavePwa} disabled={savingPwa}>
