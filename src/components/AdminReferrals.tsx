@@ -59,6 +59,7 @@ interface ReferralTier {
   min_referrals: number;
   icon: string;
   sort_order: number;
+  points_reward: number;
 }
 
 const ICON_LIBRARY: Record<string, React.ElementType> = {
