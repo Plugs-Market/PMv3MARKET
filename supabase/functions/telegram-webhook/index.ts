@@ -1997,7 +1997,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
         } else if (b.type === "referral") {
-          cell = { text: b.text, callback_data: "get_referral_link" };
+          cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/referrals` } };
         } else if (b.type === "invite") {
           cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?b=${originalIndex}` } };
         } else if (b.type === "miniapp") {
