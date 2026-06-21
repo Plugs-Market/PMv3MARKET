@@ -15,6 +15,16 @@ import {
   Diamond,
   Crown,
   PartyPopper,
+  Award,
+  Medal,
+  Heart,
+  Shield,
+  Target,
+  Bolt,
+  Gem,
+  Flag,
+  Coins,
+  Gift,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -28,37 +38,24 @@ import { scrollToPageTop } from "@/lib/scroll";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-const TIERS: { min: number; label: string }[] = [
-  { min: 1000, label: "VIP" },
-  { min: 500, label: "Palier 8" },
-  { min: 250, label: "Palier 7" },
-  { min: 100, label: "Palier 6" },
-  { min: 50, label: "Palier 5" },
-  { min: 25, label: "Palier 4" },
-  { min: 10, label: "Palier 3" },
-  { min: 5, label: "Palier 2" },
-  { min: 1, label: "Palier 1" },
-  { min: 0, label: "Palier 0" },
-];
+const ICON_LIBRARY: Record<string, React.ElementType> = {
+  CircleDot, Zap, Flame, Sparkles, Star, Rocket, Diamond, Crown, Trophy,
+  PartyPopper, Award, Medal, Heart, Shield, Target, Bolt, Gem, Flag, Coins, Gift,
+};
 
-const TIER_STEPS: { min: number; label: string; icon: import("react").ElementType }[] = [
-  { min: 0, label: "0", icon: CircleDot },
-  { min: 1, label: "1", icon: Zap },
-  { min: 5, label: "2", icon: Flame },
-  { min: 10, label: "3", icon: Sparkles },
-  { min: 25, label: "4", icon: Star },
-  { min: 50, label: "5", icon: Rocket },
-  { min: 100, label: "6", icon: Diamond },
-  { min: 250, label: "7", icon: Crown },
-  { min: 500, label: "8", icon: Trophy },
-  { min: 1000, label: "VIP", icon: PartyPopper },
-];
+type TierStep = { id: string; min: number; label: string; icon: React.ElementType; iconName: string };
 
-function getTier(count: number) {
-  const current = TIERS.find((t) => count >= t.min)!;
-  const idx = TIERS.indexOf(current);
-  const next = idx > 0 ? TIERS[idx - 1] : null;
-  return { label: current.label, next };
+function getTier(steps: TierStep[], count: number) {
+  if (steps.length === 0) {
+    return { label: "—", current: null as TierStep | null, next: null as TierStep | null, currentIdx: -1 };
+  }
+  let currentIdx = 0;
+  for (let i = 0; i < steps.length; i++) {
+    if (count >= steps[i].min) currentIdx = i;
+  }
+  const current = steps[currentIdx];
+  const next = currentIdx < steps.length - 1 ? steps[currentIdx + 1] : null;
+  return { label: current.label, current, next, currentIdx };
 }
 
 type LeaderboardEntry = {
@@ -78,6 +75,34 @@ const ReferralsPage = () => {
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [tierDialogOpen, setTierDialogOpen] = useState(false);
+  const [tierSteps, setTierSteps] = useState<TierStep[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("admin-referral-tiers", {
+          body: { action: "list" },
+        });
+        if (cancelled) return;
+        if (data?.success && Array.isArray(data.tiers)) {
+          const steps: TierStep[] = data.tiers
+            .map((t: { id: string; label: string; min_referrals: number; icon: string }) => ({
+              id: t.id,
+              label: t.label,
+              min: Number(t.min_referrals) || 0,
+              iconName: t.icon,
+              icon: ICON_LIBRARY[t.icon] || Trophy,
+            }))
+            .sort((a: TierStep, b: TierStep) => a.min - b.min);
+          setTierSteps(steps);
+        }
+      } catch (e) {
+        console.error("[tiers] load failed:", e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     scrollToPageTop();
@@ -142,7 +167,7 @@ const ReferralsPage = () => {
     }
   };
 
-  const tier = getTier(referralCount);
+  const tier = getTier(tierSteps, referralCount);
   const isVip = tier.label === "VIP";
 
   const [myReferralsOpen, setMyReferralsOpen] = useState(false);
@@ -239,7 +264,7 @@ const ReferralsPage = () => {
                   className="h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-500"
                   style={{
                     width: `${(() => {
-                      const steps = TIER_STEPS;
+                      const steps = tierSteps;
                       const currentIdx = steps.findIndex((s, i) => {
                         const next = steps[i + 1];
                         return referralCount >= s.min && (!next || referralCount < next.min);
@@ -259,7 +284,7 @@ const ReferralsPage = () => {
 
               {/* Marqueurs de paliers */}
               <div className="flex justify-between mt-3">
-                {TIER_STEPS.map((step, i) => {
+                {tierSteps.map((step, i) => {
                   const Icon = step.icon;
                   const isReached = referralCount >= step.min;
                   const isVipStep = step.label === "VIP";
@@ -339,7 +364,7 @@ const ReferralsPage = () => {
               </div>
               <div className="space-y-2">
                 {leaderboard.map((entry, i) => {
-                  const t = getTier(entry.count);
+                  const t = getTier(tierSteps, entry.count);
                   const isVipRow = t.label === "VIP";
                   const rankColors = [
                     "text-yellow-400",
@@ -474,13 +499,13 @@ const ReferralsPage = () => {
           </DialogHeader>
 
           <div className="mt-2 space-y-2">
-            {TIER_STEPS.map((step, i) => {
+            {tierSteps.map((step, i) => {
               const Icon = step.icon;
               const isReached = referralCount >= step.min;
               const isVipStep = step.label === "VIP";
               const isCurrent =
                 isReached &&
-                (i === TIER_STEPS.length - 1 || referralCount < TIER_STEPS[i + 1].min);
+                (i === tierSteps.length - 1 || referralCount < tierSteps[i + 1].min);
               return (
                 <div
                   key={step.min}
@@ -510,7 +535,7 @@ const ReferralsPage = () => {
                           : "text-muted-foreground/60"
                       }`}
                     >
-                      {step.label === "VIP" ? "VIP" : `Palier ${step.label}`}
+                      {step.label}
                       {isCurrent && (
                         <span className="ml-2 text-[10px] uppercase tracking-wider text-primary font-bold">
                           Actuel
