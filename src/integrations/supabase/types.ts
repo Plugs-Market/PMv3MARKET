@@ -3596,6 +3596,7 @@ export type Database = {
           pwa_display: string
           pwa_icon_maskable: boolean
           pwa_icon_url: string | null
+          pwa_install_prompt_enabled: boolean
           pwa_name: string | null
           pwa_orientation: string
           pwa_short_name: string | null
@@ -3618,6 +3619,7 @@ export type Database = {
           pwa_display?: string
           pwa_icon_maskable?: boolean
           pwa_icon_url?: string | null
+          pwa_install_prompt_enabled?: boolean
           pwa_name?: string | null
           pwa_orientation?: string
           pwa_short_name?: string | null
@@ -3640,6 +3642,7 @@ export type Database = {
           pwa_display?: string
           pwa_icon_maskable?: boolean
           pwa_icon_url?: string | null
+          pwa_install_prompt_enabled?: boolean
           pwa_name?: string | null
           pwa_orientation?: string
           pwa_short_name?: string | null
