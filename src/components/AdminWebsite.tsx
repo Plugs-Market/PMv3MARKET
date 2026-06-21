@@ -921,6 +921,22 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
             </p>
           </div>
 
+          {/* Popup d'installation */}
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Smartphone size={16} className="text-primary" />
+              Popup d'installation
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Affiche automatiquement une notification proposant d'installer l'application aux visiteurs navigant depuis un navigateur mobile classique (iOS Safari, Chrome Android…). Ignorée pour les utilisateurs déjà dans Telegram ou dans l'app installée.
+            </p>
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <input type="checkbox" checked={pwaInstallPromptEnabled} onChange={(e) => setPwaInstallPromptEnabled(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-primary" />
+              <span className="text-sm text-foreground">{pwaInstallPromptEnabled ? "Activée" : "Désactivée"}</span>
+            </label>
+          </div>
+
           <Button className="w-full gap-2" onClick={handleSavePwa} disabled={savingPwa}>
             <Save size={16} /> {savingPwa ? "Enregistrement..." : "Enregistrer la configuration PWA"}
           </Button>
