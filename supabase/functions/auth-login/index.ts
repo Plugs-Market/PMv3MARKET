@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
 
       const { data: freshUser } = await supabase
         .from("app_users")
-        .select("id, username, grade, balance_eur, telegram_id, avatar_url, is_banned, ban_reason, ban_until")
+        .select("id, username, grade, balance_eur, points_balance, telegram_id, avatar_url, is_banned, ban_reason, ban_until")
         .eq("id", session.user_id)
         .maybeSingle();
 
@@ -319,7 +319,7 @@ Deno.serve(async (req) => {
 
       const { data: tgUser } = await supabase
         .from("app_users")
-        .select("id, username, grade, balance_eur, avatar_url, telegram_id, is_banned, ban_reason, ban_until")
+        .select("id, username, grade, balance_eur, points_balance, avatar_url, telegram_id, is_banned, ban_reason, ban_until")
         .eq("telegram_id", tgId)
         .maybeSingle();
 
@@ -384,6 +384,7 @@ Deno.serve(async (req) => {
             username: tgUser.username,
             grade: tgUser.grade,
             balance_eur: tgUser.balance_eur,
+            points_balance: tgUser.points_balance,
             avatar_url: (tgUser as any).avatar_url ?? null,
             telegram_id: storedTgId,
           },
@@ -522,7 +523,7 @@ Deno.serve(async (req) => {
 
     const { data: user, error } = await supabase
       .from("app_users")
-      .select("id, username, grade, password_hash, balance_eur, avatar_url, is_banned, ban_reason, ban_until")
+      .select("id, username, grade, password_hash, balance_eur, points_balance, avatar_url, is_banned, ban_reason, ban_until")
       .eq("username", normalizedUsername)
       .maybeSingle();
 
@@ -643,7 +644,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        user: { id: user.id, username: user.username, grade: user.grade, balance_eur: user.balance_eur, avatar_url: (user as any).avatar_url ?? null },
+        user: { id: user.id, username: user.username, grade: user.grade, balance_eur: user.balance_eur, points_balance: user.points_balance, avatar_url: (user as any).avatar_url ?? null },
         session_token: sessionToken,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

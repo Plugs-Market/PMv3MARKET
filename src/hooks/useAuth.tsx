@@ -6,6 +6,7 @@ interface AppUser {
   username: string;
   grade: string;
   balance_eur: number;
+  points_balance: number;
   preferred_menu_id?: string | null;
   avatar_url?: string | null;
   telegram_id?: number | null;
