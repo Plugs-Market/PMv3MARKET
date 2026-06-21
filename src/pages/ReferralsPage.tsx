@@ -281,6 +281,51 @@ const ReferralsPage = () => {
             </button>
           </div>
 
+          {/* Points & claim */}
+          {telegramOnly ? (
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 mb-4 flex items-center gap-3">
+              <Coins size={22} className="text-primary shrink-0" />
+              <div className="flex-1 text-xs text-muted-foreground">
+                Liez votre compte Telegram à un compte du site pour débloquer et récupérer vos points de parrainage.
+              </div>
+            </div>
+          ) : pointsBalance !== null ? (
+            <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-4 mb-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-primary/15 border border-primary/40 flex items-center justify-center shrink-0">
+                  <Coins size={22} className="text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Solde de points
+                  </div>
+                  <div className="text-2xl font-bold text-foreground leading-tight">
+                    {pointsBalance}
+                  </div>
+                </div>
+                {claimablePoints > 0 && (
+                  <div className="text-right shrink-0">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">À récupérer</div>
+                    <div className="text-lg font-bold text-primary">+{claimablePoints}</div>
+                  </div>
+                )}
+              </div>
+              <Button
+                onClick={handleClaim}
+                disabled={claimablePoints <= 0 || claiming}
+                className="w-full mt-3 gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+                size="lg"
+              >
+                <Gift size={18} />
+                {claimablePoints > 0
+                  ? claiming
+                    ? "Récupération…"
+                    : `Récupérer mes gains (+${claimablePoints} pts)`
+                  : "Aucun gain à récupérer"}
+              </Button>
+            </div>
+          ) : null}
+
           {/* Progress bar des paliers */}
           <div className="rounded-2xl border border-primary/30 bg-card/60 backdrop-blur-md p-5 mb-4 shadow-[0_0_30px_rgba(139,92,246,0.15)]">
             <div className="flex items-center gap-2 mb-4">
