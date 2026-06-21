@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { verifyInitDataWithSupabase } from "../_shared/telegram-verify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -137,25 +138,142 @@ Deno.serve(async (req) => {
     const payload = await req.json().catch(() => ({}));
     const action = payload?.action;
     const sessionToken = typeof payload?.session_token === "string" ? payload.session_token : "";
+    const tgInitData = typeof payload?.tg_init_data === "string" ? payload.tg_init_data : "";
 
-    if (!sessionToken) return json({ success: false, error: "Token manquant" }, 400);
-
-    const tokenHash = await hashTokenSHA256(sessionToken);
-    const { data: session } = await supabase
-      .from("session_tokens")
-      .select("user_id, expires_at")
-      .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
-      .maybeSingle();
-
-    if (!session || new Date(session.expires_at) < new Date()) {
-      return json({ success: false, error: "Session invalide" }, 401);
+    // -------- Telegram-only mode (non-registered user opens the mini app) ----------
+    // Available when no valid session is provided but a signed Telegram initData is.
+    let tgOnlyUser: { id: number; username?: string; first_name?: string; last_name?: string; photo_url?: string } | null = null;
+    if (!sessionToken && tgInitData) {
+      tgOnlyUser = await verifyInitDataWithSupabase(supabase, tgInitData);
+      if (!tgOnlyUser) return json({ success: false, error: "Telegram non vérifié" }, 401);
     }
 
+    let session: { user_id: string; expires_at: string } | null = null;
+    if (sessionToken) {
+      const tokenHash = await hashTokenSHA256(sessionToken);
+      const { data: s } = await supabase
+        .from("session_tokens")
+        .select("user_id, expires_at")
+        .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
+        .maybeSingle();
+      if (!s || new Date(s.expires_at) < new Date()) {
+        if (!tgInitData) return json({ success: false, error: "Session invalide" }, 401);
+        // Fallback to Telegram-only mode if initData provided
+        tgOnlyUser = await verifyInitDataWithSupabase(supabase, tgInitData);
+        if (!tgOnlyUser) return json({ success: false, error: "Session invalide" }, 401);
+      } else {
+        session = s as { user_id: string; expires_at: string };
+      }
+    } else if (!tgOnlyUser) {
+      return json({ success: false, error: "Token manquant" }, 400);
+    }
+
+    // -------- Telegram-only branches ----------
+    if (!session && tgOnlyUser) {
+      const chatId = Number(tgOnlyUser.id);
+      // Ensure interaction row exists (and a referral_code is auto-generated)
+      const { data: existing } = await supabase
+        .from("telegram_interactions")
+        .select("referral_code")
+        .eq("chat_id", chatId)
+        .maybeSingle();
+      let code = (existing as any)?.referral_code as string | null;
+      if (!code) {
+        await supabase.from("telegram_interactions").upsert(
+          {
+            chat_id: chatId,
+            username: tgOnlyUser.username ?? null,
+            first_name: tgOnlyUser.first_name ?? null,
+            last_name: tgOnlyUser.last_name ?? null,
+          },
+          { onConflict: "chat_id" },
+        );
+        const { data: r } = await supabase
+          .from("telegram_interactions")
+          .select("referral_code")
+          .eq("chat_id", chatId)
+          .maybeSingle();
+        code = (r as any)?.referral_code || null;
+      }
+
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("bot_username")
+        .eq("id", 1)
+        .maybeSingle();
+      const botUsername = cfg?.bot_username || null;
+
+      if (action === "get") {
+        const referralLink = code && botUsername ? `https://t.me/${botUsername}?start=${code}` : null;
+        const { count: tgCount } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id", { count: "exact", head: true })
+          .eq("referred_by_chat_id", chatId);
+
+        const display = tgOnlyUser.username
+          ? `@${tgOnlyUser.username}`
+          : [tgOnlyUser.first_name, tgOnlyUser.last_name].filter(Boolean).join(" ") || `ID ${chatId}`;
+
+        return json({
+          success: true,
+          referral_code: code,
+          bot_username: botUsername,
+          referral_link: referralLink,
+          referral_count: tgCount ?? 0,
+          tg_referral_count: tgCount ?? 0,
+          telegram_linked: false,
+          telegram_only: true,
+          tg_user: {
+            id: chatId,
+            display_name: display,
+            username: tgOnlyUser.username || null,
+            first_name: tgOnlyUser.first_name || null,
+            last_name: tgOnlyUser.last_name || null,
+            photo_url: tgOnlyUser.photo_url || null,
+          },
+        });
+      }
+
+      if (action === "leaderboard") {
+        return json({ success: true, leaderboard: [] });
+      }
+
+      if (action === "my_referrals") {
+        const { data: refs } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, tg_referred_at")
+          .eq("referred_by_chat_id", chatId)
+          .order("tg_referred_at", { ascending: false });
+        const list = (refs ?? []) as any[];
+        const avatars = await ensureTgAvatars(
+          supabase,
+          list.map((r) => ({ chat_id: Number(r.chat_id), photo_url: r.photo_url, photo_fetched_at: r.photo_fetched_at })),
+        );
+        const decrypted = await Promise.all(
+          list.map(async (r) => ({
+            chat_id: r.chat_id,
+            username: await tryDecrypt(r.username),
+            first_name: await tryDecrypt(r.first_name),
+            last_name: await tryDecrypt(r.last_name),
+            photo_url: avatars.get(Number(r.chat_id)) ?? r.photo_url,
+            referred_at: r.tg_referred_at,
+            source: "telegram",
+          })),
+        );
+        return json({ success: true, referrals: decrypted });
+      }
+
+      return json({ success: false, error: "Action inconnue" }, 400);
+    }
+
+
+    // From here on, an app session is guaranteed.
+    const sessionUserId = session!.user_id;
     if (action === "get") {
       const { data: user } = await supabase
         .from("app_users")
         .select("referral_code, telegram_id")
-        .eq("id", session.user_id)
+        .eq("id", sessionUserId)
         .maybeSingle();
 
       if (!user) return json({ success: false, error: "Utilisateur introuvable" }, 404);
@@ -175,7 +293,7 @@ Deno.serve(async (req) => {
       const { count: referralCount } = await supabase
         .from("telegram_interactions")
         .select("chat_id", { count: "exact", head: true })
-        .eq("referred_by_user_id", session.user_id);
+        .eq("referred_by_user_id", sessionUserId);
 
       // If the user has linked a Telegram profile, also count refs made from
       // that profile via the Telegram welcome "referral" button.
@@ -242,7 +360,7 @@ Deno.serve(async (req) => {
       }
       const userMap = new Map(users.map((u) => [u.id, u]));
       const leaderboard = top.map(([id, count]) => ({
-        is_me: id === session.user_id,
+        is_me: id === sessionUserId,
         username: userMap.get(id)?.username ?? "Anonyme",
         avatar_url: userMap.get(id)?.avatar_url ?? null,
         count,
@@ -256,14 +374,14 @@ Deno.serve(async (req) => {
       const { data: refsApp } = await supabase
         .from("telegram_interactions")
         .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at, referred_at")
-        .eq("referred_by_user_id", session.user_id)
+        .eq("referred_by_user_id", sessionUserId)
         .order("referred_at", { ascending: false });
 
       // If user linked a telegram profile, also fetch telegram-to-telegram referrals
       const { data: appUser } = await supabase
         .from("app_users")
         .select("telegram_id")
-        .eq("id", session.user_id)
+        .eq("id", sessionUserId)
         .maybeSingle();
       const linkedTgId = (appUser as any)?.telegram_id ? Number((appUser as any).telegram_id) : null;
 
