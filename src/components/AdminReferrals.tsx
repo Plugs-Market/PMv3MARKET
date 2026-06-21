@@ -380,6 +380,20 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
               />
             </div>
             <div>
+              <Label htmlFor="tier-points" className="text-xs uppercase tracking-wider">Points gagnés au palier</Label>
+              <Input
+                id="tier-points"
+                type="number"
+                min={0}
+                value={formPoints}
+                onChange={(e) => setFormPoints(e.target.value)}
+                placeholder="0"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                L'utilisateur débloque ces points dès qu'il atteint ce palier.
+              </p>
+            </div>
+            <div>
               <Label className="text-xs uppercase tracking-wider">Icône</Label>
               <div className="mt-2 grid grid-cols-7 gap-2 max-h-48 overflow-y-auto p-2 rounded-lg border border-border bg-background/40">
                 {ICON_NAMES.map((name) => {
