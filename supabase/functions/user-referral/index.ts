@@ -126,6 +126,124 @@ async function ensureTgAvatars(
   return out;
 }
 
+async function computeLeaderboard(
+  supabase: ReturnType<typeof createClient>,
+  sessionUserId: string | null,
+  meChatId: number | null,
+) {
+  // 1) App-user referrals
+  const { data: appRows } = await supabase
+    .from("telegram_interactions")
+    .select("referred_by_user_id")
+    .not("referred_by_user_id", "is", null);
+
+  // 2) Telegram-to-telegram referrals
+  const { data: tgRows } = await supabase
+    .from("telegram_interactions")
+    .select("referred_by_chat_id")
+    .not("referred_by_chat_id", "is", null);
+
+  // Map app users <-> linked telegram_id, so we can merge tg-only counts under the app user
+  const { data: linked } = await supabase
+    .from("app_users")
+    .select("id, telegram_id")
+    .not("telegram_id", "is", null);
+  const tgIdToUserId = new Map<number, string>();
+  for (const u of (linked ?? []) as Array<{ id: string; telegram_id: number | string | null }>) {
+    if (u.telegram_id !== null && u.telegram_id !== undefined) {
+      tgIdToUserId.set(Number(u.telegram_id), u.id);
+    }
+  }
+
+  // counts keyed by either app user_id (prefixed "u:") or tg chat_id (prefixed "t:")
+  const counts = new Map<string, number>();
+  for (const r of (appRows ?? []) as Array<{ referred_by_user_id: string }>) {
+    const k = `u:${r.referred_by_user_id}`;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  for (const r of (tgRows ?? []) as Array<{ referred_by_chat_id: number }>) {
+    const chatId = Number(r.referred_by_chat_id);
+    const linkedUserId = tgIdToUserId.get(chatId);
+    const k = linkedUserId ? `u:${linkedUserId}` : `t:${chatId}`;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  const userIds = top.filter(([k]) => k.startsWith("u:")).map(([k]) => k.slice(2));
+  const tgIds = top.filter(([k]) => k.startsWith("t:")).map(([k]) => Number(k.slice(2)));
+
+  let appUsers: Array<{ id: string; username: string; avatar_url: string | null; telegram_id: number | string | null }> = [];
+  if (userIds.length) {
+    const { data } = await supabase
+      .from("app_users")
+      .select("id, username, avatar_url, telegram_id")
+      .in("id", userIds);
+    appUsers = (data as typeof appUsers) ?? [];
+  }
+  const userMap = new Map(appUsers.map((u) => [u.id, u]));
+
+  let tgRowsInfo: Array<{ chat_id: number; username: string | null; first_name: string | null; last_name: string | null; photo_url: string | null; photo_fetched_at: string | null }> = [];
+  if (tgIds.length) {
+    const { data } = await supabase
+      .from("telegram_interactions")
+      .select("chat_id, username, first_name, last_name, photo_url, photo_fetched_at")
+      .in("chat_id", tgIds);
+    tgRowsInfo = ((data ?? []) as any[]).map((r) => ({ ...r, chat_id: Number(r.chat_id) }));
+  }
+  const tgInfoMap = new Map(tgRowsInfo.map((r) => [Number(r.chat_id), r]));
+
+  // Refresh avatars for both standalone TG entries and linked app users without avatar_url
+  const linkedTgForAvatars = appUsers
+    .filter((u) => !u.avatar_url && u.telegram_id !== null && u.telegram_id !== undefined)
+    .map((u) => Number(u.telegram_id));
+  const tgAvatarChatIds = [...new Set<number>([...tgIds, ...linkedTgForAvatars])];
+  const avatars = await ensureTgAvatars(
+    supabase,
+    tgAvatarChatIds.map((chatId) => {
+      const info = tgInfoMap.get(chatId);
+      return { chat_id: chatId, photo_url: info?.photo_url ?? null, photo_fetched_at: info?.photo_fetched_at ?? null };
+    }),
+  );
+
+  const leaderboard = await Promise.all(top.map(async ([key, count]) => {
+    if (key.startsWith("u:")) {
+      const id = key.slice(2);
+      const u = userMap.get(id);
+      let avatar = u?.avatar_url ?? null;
+      if (!avatar && u?.telegram_id !== null && u?.telegram_id !== undefined) {
+        avatar = avatars.get(Number(u.telegram_id)) ?? null;
+      }
+      return {
+        is_me: sessionUserId !== null && id === sessionUserId,
+        username: u?.username ?? "Anonyme",
+        avatar_url: avatar,
+        count,
+        source: "app" as const,
+      };
+    }
+    // tg-only
+    const chatId = Number(key.slice(2));
+    const info = tgInfoMap.get(chatId);
+    const username = info ? (await tryDecrypt(info.username)) : null;
+    const first = info ? (await tryDecrypt(info.first_name)) : null;
+    const last = info ? (await tryDecrypt(info.last_name)) : null;
+    const display = username
+      ? `@${username}`
+      : [first, last].filter(Boolean).join(" ") || `Telegram ${chatId}`;
+    return {
+      is_me: meChatId !== null && chatId === meChatId,
+      username: display,
+      avatar_url: avatars.get(chatId) ?? info?.photo_url ?? null,
+      count,
+      source: "telegram" as const,
+    };
+  }));
+
+  return leaderboard;
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -235,8 +353,10 @@ Deno.serve(async (req) => {
       }
 
       if (action === "leaderboard") {
-        return json({ success: true, leaderboard: [] });
+        const leaderboard = await computeLeaderboard(supabase, null, chatId);
+        return json({ success: true, leaderboard });
       }
+
 
       if (action === "my_referrals") {
         const { data: refs } = await supabase
@@ -333,41 +453,16 @@ Deno.serve(async (req) => {
     }
 
     if (action === "leaderboard") {
-      // Aggregate referrals grouped by referred_by_user_id
-      const { data: rows } = await supabase
-        .from("telegram_interactions")
-        .select("referred_by_user_id")
-        .not("referred_by_user_id", "is", null);
-
-      const counts = new Map<string, number>();
-      for (const r of rows ?? []) {
-        const uid = (r as { referred_by_user_id: string }).referred_by_user_id;
-        counts.set(uid, (counts.get(uid) ?? 0) + 1);
-      }
-
-      const top = [...counts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10);
-
-      const ids = top.map(([id]) => id);
-      let users: Array<{ id: string; username: string; avatar_url: string | null }> = [];
-      if (ids.length) {
-        const { data: u } = await supabase
-          .from("app_users")
-          .select("id, username, avatar_url")
-          .in("id", ids);
-        users = (u as typeof users) ?? [];
-      }
-      const userMap = new Map(users.map((u) => [u.id, u]));
-      const leaderboard = top.map(([id, count]) => ({
-        is_me: id === sessionUserId,
-        username: userMap.get(id)?.username ?? "Anonyme",
-        avatar_url: userMap.get(id)?.avatar_url ?? null,
-        count,
-      }));
-
+      const { data: me } = await supabase
+        .from("app_users")
+        .select("telegram_id")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      const meChatId = (me as any)?.telegram_id ? Number((me as any).telegram_id) : null;
+      const leaderboard = await computeLeaderboard(supabase, sessionUserId, meChatId);
       return json({ success: true, leaderboard });
     }
+
 
     if (action === "my_referrals") {
       // App-user referrals (chat_ids referred via app referral_code)
