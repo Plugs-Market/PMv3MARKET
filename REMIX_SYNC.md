@@ -40,12 +40,12 @@ Côté remix, en local :
 git fetch upstream --tags
 
 # Option A — version unique (toujours safe)
-git cherry-pick v2.92.1
+git cherry-pick v2.106.0
 
 # Option B — plage de versions (fonctionne seulement si les tags
 # pointent vers des commits DISTINCTS, c.-à-d. pour les versions
 # taguées APRÈS la mise en place de ce système)
-git cherry-pick v2.93.0^..v2.94.0
+git cherry-pick v2.105.6^..v2.106.0
 ```
 
 > **Pour l'historique existant (v2.88.0 → v2.92.1)** : les 7 premiers tags pointent vers le même commit consolidé. Utilise plutôt la **méthode chat IA** (cf. §2) ou compare manuellement avec `git diff upstream/main -- src/` pour synchroniser un remix qui n'a pas encore ces versions.
