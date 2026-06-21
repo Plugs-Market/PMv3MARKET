@@ -267,6 +267,8 @@ Deno.serve(async (req) => {
     }
 
 
+    // From here on, an app session is guaranteed.
+    const sessionUserId = session!.user_id;
     if (action === "get") {
       const { data: user } = await supabase
         .from("app_users")
