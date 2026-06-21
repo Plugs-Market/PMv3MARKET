@@ -75,6 +75,34 @@ const ReferralsPage = () => {
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [tierDialogOpen, setTierDialogOpen] = useState(false);
+  const [tierSteps, setTierSteps] = useState<TierStep[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("admin-referral-tiers", {
+          body: { action: "list" },
+        });
+        if (cancelled) return;
+        if (data?.success && Array.isArray(data.tiers)) {
+          const steps: TierStep[] = data.tiers
+            .map((t: { id: string; label: string; min_referrals: number; icon: string }) => ({
+              id: t.id,
+              label: t.label,
+              min: Number(t.min_referrals) || 0,
+              iconName: t.icon,
+              icon: ICON_LIBRARY[t.icon] || Trophy,
+            }))
+            .sort((a: TierStep, b: TierStep) => a.min - b.min);
+          setTierSteps(steps);
+        }
+      } catch (e) {
+        console.error("[tiers] load failed:", e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     scrollToPageTop();
