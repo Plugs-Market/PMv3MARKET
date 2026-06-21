@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
     if (action === "get") {
       const { data: user } = await supabase
         .from("app_users")
-        .select("referral_code")
+        .select("referral_code, telegram_id")
         .eq("id", session.user_id)
         .maybeSingle();
 
@@ -177,12 +177,40 @@ Deno.serve(async (req) => {
         .select("chat_id", { count: "exact", head: true })
         .eq("referred_by_user_id", session.user_id);
 
+      // If the user has linked a Telegram profile, also count refs made from
+      // that profile via the Telegram welcome "referral" button.
+      let tgReferralCount = 0;
+      let tgReferralCode: string | null = null;
+      let tgReferralLink: string | null = null;
+      const linkedTgId = (user as any).telegram_id ? Number((user as any).telegram_id) : null;
+      if (linkedTgId) {
+        const { data: tgRow } = await supabase
+          .from("telegram_interactions")
+          .select("referral_code")
+          .eq("chat_id", linkedTgId)
+          .maybeSingle();
+        tgReferralCode = (tgRow as any)?.referral_code || null;
+        if (tgReferralCode && botUsername) {
+          tgReferralLink = `https://t.me/${botUsername}?start=${tgReferralCode}`;
+        }
+        const { count: tgCount } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id", { count: "exact", head: true })
+          .eq("referred_by_chat_id", linkedTgId);
+        tgReferralCount = tgCount ?? 0;
+      }
+
       return json({
         success: true,
         referral_code: referralCode,
         bot_username: botUsername,
         referral_link: referralLink,
-        referral_count: referralCount ?? 0,
+        referral_count: (referralCount ?? 0) + tgReferralCount,
+        app_referral_count: referralCount ?? 0,
+        tg_referral_count: tgReferralCount,
+        tg_referral_code: tgReferralCode,
+        tg_referral_link: tgReferralLink,
+        telegram_linked: !!linkedTgId,
       });
     }
 
