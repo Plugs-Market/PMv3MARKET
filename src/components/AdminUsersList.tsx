@@ -600,13 +600,31 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         >
           {hideSensitive ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
-        <button
-          type="button"
-          onClick={() => onNavigate?.("banned")}
-          className="ml-auto text-xs font-semibold text-destructive hover:text-destructive/80 transition-colors uppercase tracking-wider"
-        >
-          Bannis ({users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length})
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate?.("banned")}
+            className="relative p-1.5 rounded-md border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors"
+            title={`Utilisateurs bannis (${users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length})`}
+            aria-label="Utilisateurs bannis"
+          >
+            <Ban size={16} />
+            {(users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length) > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground flex items-center justify-center leading-none">
+                {users.filter((u) => u.is_banned).length + tgUsers.filter((u) => u.is_banned).length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate?.("referrals")}
+            className="p-1.5 rounded-md border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+            title="Parrainages"
+            aria-label="Parrainages"
+          >
+            <Gift size={16} />
+          </button>
+        </div>
       </div>
 
       <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
