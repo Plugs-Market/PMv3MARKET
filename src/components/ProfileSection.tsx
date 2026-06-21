@@ -28,7 +28,7 @@ interface ProfileSectionProps {
 }
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
-  const { user: appUser, loading: authLoading, logout, loginTelegram } = useAuth();
+  const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
