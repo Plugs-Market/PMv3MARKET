@@ -87,6 +87,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
   const [formLabel, setFormLabel] = useState("");
   const [formMin, setFormMin] = useState<string>("0");
   const [formIcon, setFormIcon] = useState<string>("Trophy");
+  const [formPoints, setFormPoints] = useState<string>("0");
   const [saving, setSaving] = useState(false);
 
   const fetchLeaderboard = useCallback(async () => {
