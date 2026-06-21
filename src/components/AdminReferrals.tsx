@@ -131,6 +131,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
     setFormLabel("");
     setFormMin("0");
     setFormIcon("Trophy");
+    setFormPoints("0");
     setShowForm(true);
   };
 
@@ -139,6 +140,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
     setFormLabel(t.label);
     setFormMin(String(t.min_referrals));
     setFormIcon(t.icon);
+    setFormPoints(String(t.points_reward ?? 0));
     setShowForm(true);
   };
 
