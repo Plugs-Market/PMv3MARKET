@@ -27,6 +27,7 @@ interface AuthContextType {
   logout: () => void;
   savePreferredMenu: (menuId: string | null) => Promise<void>;
   loginTelegram: () => Promise<{ success: boolean; error?: string }>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
