@@ -124,7 +124,10 @@ const PwaInstallPrompt = () => {
     setShow(false);
   };
 
-  if (!show) return null;
+  const title = iosHint ? "Ajouter à l'accueil" : "Installer l'application";
+  const subtitle = iosHint
+    ? "Sur iPhone / iPad, Safari ne permet pas d'installer automatiquement. Suivez ces deux étapes :"
+    : "Votre navigateur permet d'installer l'app en un clic pour y accéder sans navigateur.";
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[100] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
@@ -134,15 +137,21 @@ const PwaInstallPrompt = () => {
             <Smartphone size={20} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground">Installer l'application</p>
-            {iosHint ? (
-              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                Appuyez sur <Share size={11} className="inline align-text-bottom" /> puis sur <span className="font-medium">« Sur l'écran d'accueil »</span> <Plus size={11} className="inline align-text-bottom" /> pour installer l'app.
-              </p>
-            ) : (
-              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                Ajoutez l'app à votre écran d'accueil pour un accès rapide, sans navigateur.
-              </p>
+            <p className="text-sm font-semibold text-foreground">{title}</p>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+              {subtitle}
+            </p>
+            {iosHint && (
+              <ol className="mt-2 space-y-1.5 text-[11px] text-muted-foreground">
+                <li className="flex items-start gap-1.5">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">1</span>
+                  <span>Appuyez sur <Share size={11} className="inline align-text-bottom text-foreground" /> <span className="font-medium text-foreground">Partager</span>, en bas de Safari</span>
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">2</span>
+                  <span>Choisissez <span className="font-medium text-foreground">« Sur l'écran d'accueil »</span> <Plus size={11} className="inline align-text-bottom text-foreground" /></span>
+                </li>
+              </ol>
             )}
           </div>
           <button type="button" onClick={dismiss} className="h-7 w-7 -mt-1 -mr-1 rounded-md text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0">
@@ -151,7 +160,7 @@ const PwaInstallPrompt = () => {
         </div>
         {!iosHint && deferred && (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" className="flex-1" onClick={install}>Installer</Button>
+            <Button size="sm" className="flex-1" onClick={install}>Installer maintenant</Button>
             <Button size="sm" variant="outline" onClick={dismiss}>Plus tard</Button>
           </div>
         )}
