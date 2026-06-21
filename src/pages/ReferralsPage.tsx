@@ -535,7 +535,7 @@ const ReferralsPage = () => {
                           : "text-muted-foreground/60"
                       }`}
                     >
-                      {step.label === "VIP" ? "VIP" : `Palier ${step.label}`}
+                      {step.label}
                       {isCurrent && (
                         <span className="ml-2 text-[10px] uppercase tracking-wider text-primary font-bold">
                           Actuel
