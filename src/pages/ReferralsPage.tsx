@@ -159,12 +159,16 @@ const ReferralsPage = () => {
   const openMyReferrals = async () => {
     setMyReferralsOpen(true);
     const token = localStorage.getItem("plugs_market_token");
-    if (!token) return;
+    const { loadTelegramScript, getTelegramInitData } = await import("@/lib/telegram");
+    await loadTelegramScript();
+    const tgInitData = getTelegramInitData();
+    if (!token && !tgInitData) return;
     setMyReferralsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("user-referral", {
-        body: { action: "my_referrals", session_token: token },
-      });
+      const body: Record<string, unknown> = { action: "my_referrals" };
+      if (token) body.session_token = token;
+      if (tgInitData) body.tg_init_data = tgInitData;
+      const { data, error } = await supabase.functions.invoke("user-referral", { body });
       if (error) throw error;
       if (data?.success) setMyReferrals(data.referrals || []);
     } catch (e) {
