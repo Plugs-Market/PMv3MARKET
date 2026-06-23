@@ -512,12 +512,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           {filteredTickets.map((ticket) => {
             const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
             return (
-              <button
+              <div
                 key={ticket.id}
-                onClick={() => setSelectedTicket(ticket)}
-                className="w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
+                className="relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
               >
-                <div className="flex items-center justify-between mb-1">
+                <button onClick={() => setSelectedTicket(ticket)} className="absolute inset-0" aria-label="Ouvrir le ticket" />
+                <div className="flex items-center justify-between mb-1 relative pointer-events-none">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
                     {ticket.is_verified && (
@@ -528,17 +528,28 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     {st.label}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between relative pointer-events-none">
                   <span className="text-xs text-muted-foreground">
                     #{ticket.order_id.slice(0, 8)} · {ticket.message_count} msg
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(ticket.updated_at).toLocaleDateString("fr-FR", {
-                      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-                    })}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(ticket.updated_at).toLocaleDateString("fr-FR", {
+                        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+                      })}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 pointer-events-auto relative z-10"
+                      onClick={(e) => { e.stopPropagation(); archiveTicket(ticket.id); }}
+                      title={archivedView ? "Désarchiver" : "Archiver"}
+                    >
+                      {archivedView ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                    </Button>
+                  </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
