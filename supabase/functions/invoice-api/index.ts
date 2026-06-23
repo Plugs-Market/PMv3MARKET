@@ -297,6 +297,7 @@ Deno.serve(async (req) => {
                   amount: eurReceived.toFixed(2),
                   order_id: invoice.pending_order_id,
                 });
+                triggerBitrefillFulfill(invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
               // already_confirmed / invalid_state -> just report confirmed
