@@ -25,6 +25,7 @@ import AdminDiscord from "@/components/AdminDiscord";
 import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 import AdminBlog from "@/components/AdminBlog/AdminBlog";
 import AdminReferrals from "@/components/AdminReferrals";
+import AdminBitrefill from "@/components/AdminBitrefill";
 
 
 
