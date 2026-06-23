@@ -920,6 +920,26 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               {form.variant_groups.map((g, gi) => (
                 <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
                   <div className="flex items-center gap-2">
+                    <div className="flex flex-col -my-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => moveGroup(gi, -1)}
+                        disabled={gi === 0}
+                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Monter ce type"
+                      >
+                        <ChevronUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveGroup(gi, 1)}
+                        disabled={gi === form.variant_groups.length - 1}
+                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Descendre ce type"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </div>
                     <Layers size={14} className="text-primary shrink-0" />
                     <Input
                       value={g.name}
