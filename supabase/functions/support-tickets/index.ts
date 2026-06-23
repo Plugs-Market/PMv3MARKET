@@ -238,22 +238,26 @@ Deno.serve(async (req) => {
       if (!order) return json({ success: false, error: "Commande introuvable" });
       if (!isAdmin && order.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
 
-      // Get order items (incl. bitrefill status to detect failed auto-deliveries)
+      // Get order items (incl. bitrefill + kinguin status to detect failed auto-deliveries)
       const { data: items } = await supabase
         .from("order_items")
-        .select("id, product_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_invoice_id")
+        .select("id, product_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_invoice_id, kinguin_status, kinguin_order_id, kinguin_delivery")
         .eq("order_id", order_id)
         .order("created_at", { ascending: true });
 
-      // Detect Bitrefill items and whether the admin can retry/repost the delivery.
+      // Detect Bitrefill / Kinguin items and whether the admin can retry/repost the delivery.
       let hasBitrefillFailed = false;
       let hasBitrefillItems = false;
       let hasBitrefillDelivery = false;
+      let hasKinguinItems = false;
+      let hasKinguinDelivery = false;
+      let hasKinguinFailed = false;
       const productIds = Array.from(new Set((items || []).map((it: any) => it.product_id).filter(Boolean)));
       if (productIds.length > 0) {
         const { data: prods } = await supabase
-          .from("products").select("id, bitrefill_product_id").in("id", productIds);
+          .from("products").select("id, bitrefill_product_id, kinguin_product_id").in("id", productIds);
         const bitrefillSet = new Set((prods || []).filter((p: any) => p.bitrefill_product_id).map((p: any) => p.id));
+        const kinguinSet = new Set((prods || []).filter((p: any) => p.kinguin_product_id).map((p: any) => p.id));
         hasBitrefillItems = (items || []).some((it: any) => bitrefillSet.has(it.product_id));
         hasBitrefillDelivery = (items || []).some((it: any) =>
           bitrefillSet.has(it.product_id) &&
@@ -263,6 +267,16 @@ Deno.serve(async (req) => {
         hasBitrefillFailed = (items || []).some((it: any) =>
           bitrefillSet.has(it.product_id) &&
           (it.bitrefill_status === "failed" || (!it.bitrefill_invoice_id && it.bitrefill_status !== "complete" && it.bitrefill_status !== "delivered"))
+        );
+        hasKinguinItems = (items || []).some((it: any) => kinguinSet.has(it.product_id));
+        hasKinguinDelivery = (items || []).some((it: any) =>
+          kinguinSet.has(it.product_id) &&
+          !!it.kinguin_delivery &&
+          (it.kinguin_status === "delivered" || it.kinguin_status === "complete")
+        );
+        hasKinguinFailed = (items || []).some((it: any) =>
+          kinguinSet.has(it.product_id) &&
+          (it.kinguin_status === "failed" || (!it.kinguin_order_id && it.kinguin_status !== "delivered" && it.kinguin_status !== "complete"))
         );
       }
 
@@ -291,9 +305,13 @@ Deno.serve(async (req) => {
           has_bitrefill_items: hasBitrefillItems,
           has_bitrefill_delivery: hasBitrefillDelivery,
           has_bitrefill_failed: hasBitrefillFailed,
+          has_kinguin_items: hasKinguinItems,
+          has_kinguin_delivery: hasKinguinDelivery,
+          has_kinguin_failed: hasKinguinFailed,
         },
       });
     }
+
 
     // === USER/ADMIN: Get messages for a ticket ===
     if (action === "get_messages") {

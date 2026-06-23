@@ -52,7 +52,11 @@ interface OrderDetails {
   has_bitrefill_items?: boolean;
   has_bitrefill_delivery?: boolean;
   has_bitrefill_failed?: boolean;
+  has_kinguin_items?: boolean;
+  has_kinguin_delivery?: boolean;
+  has_kinguin_failed?: boolean;
 }
+
 
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
@@ -81,6 +85,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
+  const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
+
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -229,6 +235,38 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       setRedelivering(false);
     }
   };
+
+  const handleRedeliverKinguin = async () => {
+    if (!selectedTicket || redeliveringKinguin) return;
+    setRedeliveringKinguin(true);
+    try {
+      const { data } = await supabase.functions.invoke("admin-kinguin", {
+        body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id, repost_delivered: true },
+      });
+      if (data?.success) {
+        const delivered = (data.results || []).filter((r: any) => r.delivered).length;
+        const reposted = (data.results || []).filter((r: any) => r.reposted).length;
+        const failed = (data.results || []).filter((r: any) => r.status === "failed").length;
+        if (reposted > 0) toast.success(`Clés repostées (${reposted})`);
+        else if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
+        else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Kinguin.`);
+        else toast.info("Relivraison déclenchée");
+        const { data: od } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
+        });
+        if (od?.success) setOrderDetails(od.order);
+        await fetchMessages(selectedTicket.id);
+      } else {
+        toast.error(data?.error || "Erreur relivraison");
+      }
+    } catch {
+      toast.error("Erreur relivraison");
+    } finally {
+      setRedeliveringKinguin(false);
+    }
+  };
+
+
 
 
   const updateTicketStatus = async (ticketId: string, status: string) => {
@@ -410,6 +448,25 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                       >
                         <RotateCw size={12} className={redelivering ? "animate-spin" : ""} />
                         {redelivering ? "..." : orderDetails.has_bitrefill_failed ? "Relivrer" : "Reposter"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {orderDetails.has_kinguin_items && (orderDetails.has_kinguin_failed || orderDetails.has_kinguin_delivery) && (
+                  <div className="border-t border-border pt-2">
+                    <div className={`flex items-center justify-between gap-2 p-2 rounded-lg border ${orderDetails.has_kinguin_failed ? "bg-destructive/10 border-destructive/30" : "bg-primary/10 border-primary/30"}`}>
+                      <div className={`flex items-center gap-1.5 text-xs font-medium ${orderDetails.has_kinguin_failed ? "text-destructive" : "text-primary"}`}>
+                        <Package size={12} />
+                        {orderDetails.has_kinguin_failed ? "Livraison Kinguin échouée" : "Livraison Kinguin disponible"}
+                      </div>
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs gap-1"
+                        onClick={handleRedeliverKinguin}
+                        disabled={redeliveringKinguin}
+                      >
+                        <RotateCw size={12} className={redeliveringKinguin ? "animate-spin" : ""} />
+                        {redeliveringKinguin ? "..." : orderDetails.has_kinguin_failed ? "Relivrer" : "Reposter"}
                       </Button>
                     </div>
                   </div>
