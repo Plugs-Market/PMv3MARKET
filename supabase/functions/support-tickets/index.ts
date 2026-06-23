@@ -408,11 +408,15 @@ Deno.serve(async (req) => {
     if (action === "list_tickets") {
       if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
 
-      const { data: tickets, error } = await supabase
+      const archivedOnly = !!body.archived;
+      let q = supabase
         .from("support_tickets")
-        .select("id, order_id, user_id, status, created_at, updated_at")
+        .select("id, order_id, user_id, status, created_at, updated_at, archived_at")
         .order("updated_at", { ascending: false })
         .limit(200);
+      if (archivedOnly) q = q.not("archived_at", "is", null);
+      else q = q.is("archived_at", null);
+      const { data: tickets, error } = await q;
 
       if (error) throw error;
 
