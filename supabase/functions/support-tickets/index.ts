@@ -408,11 +408,15 @@ Deno.serve(async (req) => {
     if (action === "list_tickets") {
       if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
 
-      const { data: tickets, error } = await supabase
+      const archivedOnly = !!body.archived;
+      let q = supabase
         .from("support_tickets")
-        .select("id, order_id, user_id, status, created_at, updated_at")
+        .select("id, order_id, user_id, status, created_at, updated_at, archived_at")
         .order("updated_at", { ascending: false })
         .limit(200);
+      if (archivedOnly) q = q.not("archived_at", "is", null);
+      else q = q.is("archived_at", null);
+      const { data: tickets, error } = await q;
 
       if (error) throw error;
 
@@ -465,6 +469,21 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ success: true });
     }
+
+    // === ADMIN: Archive / unarchive ticket ===
+    if (action === "archive_ticket" || action === "unarchive_ticket") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { ticket_id } = body;
+      if (!ticket_id) return json({ success: false, error: "ticket_id requis" });
+      const archived_at = action === "archive_ticket" ? new Date().toISOString() : null;
+      const { error } = await supabase
+        .from("support_tickets")
+        .update({ archived_at })
+        .eq("id", ticket_id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
 
     // === USER: Upload image to ticket ===
     if (action === "upload_image") {

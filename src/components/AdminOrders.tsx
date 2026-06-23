@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet } from "lucide-react";
+import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
 
@@ -71,7 +71,7 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean) => void }) => {
+const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScreenChange?: (fs: boolean) => void; archivedView?: boolean }) => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +102,7 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-shop", {
-        body: { action: "list_orders", session_token: token },
+        body: { action: "list_orders", session_token: token, archived: archivedView },
       });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur");
@@ -121,6 +121,19 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
       setLoading(false);
     }
   };
+
+  const archiveOrder = async (orderId: string) => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: orderId },
+      });
+      if (data?.success) {
+        toast.success(archivedView ? "Commande désarchivée" : "Commande archivée");
+        setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur"); }
+  };
+
 
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
@@ -301,6 +314,7 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
         initialOrderId={chatOrder.id}
         onBack={() => { setChatOrder(null); onFullScreenChange?.(false); }}
         onFullScreenChange={onFullScreenChange}
+        archivedView={archivedView}
       />
     );
   }
@@ -509,6 +523,15 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
                         🔒 Ticket support ({order.ticket.message_count} msg) — accès restreint
                       </div>
                     )}
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-2"
+                      onClick={() => archiveOrder(order.id)}
+                    >
+                      {archivedView ? <><ArchiveRestore size={14} /> Désarchiver</> : <><Archive size={14} /> Archiver</>}
+                    </Button>
                   </div>
                 )}
               </div>

@@ -773,11 +773,15 @@ Deno.serve(async (req) => {
 
     // LIST ORDERS (admin)
     if (action === "list_orders") {
-      const { data: orders, error: ordErr } = await supabase
+      const archivedOnly = !!body.archived;
+      let q = supabase
         .from("orders")
-        .select("id, user_id, total, status, created_at")
+        .select("id, user_id, total, status, created_at, archived_at")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (archivedOnly) q = q.not("archived_at", "is", null);
+      else q = q.is("archived_at", null);
+      const { data: orders, error: ordErr } = await q;
 
       if (ordErr) throw ordErr;
 
@@ -906,7 +910,19 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
-    // REORDER PRODUCTS
+    // ARCHIVE / UNARCHIVE ORDER
+    if (action === "archive_order" || action === "unarchive_order") {
+      const { order_id } = body;
+      if (!order_id) return errResponse("order_id requis");
+      const archived_at = action === "archive_order" ? new Date().toISOString() : null;
+      const { error } = await supabase
+        .from("orders")
+        .update({ archived_at })
+        .eq("id", order_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "reorder_products") {
       const { product_ids } = body;
       if (!Array.isArray(product_ids) || product_ids.length === 0) {
