@@ -910,7 +910,19 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
-    // REORDER PRODUCTS
+    // ARCHIVE / UNARCHIVE ORDER
+    if (action === "archive_order" || action === "unarchive_order") {
+      const { order_id } = body;
+      if (!order_id) return errResponse("order_id requis");
+      const archived_at = action === "archive_order" ? new Date().toISOString() : null;
+      const { error } = await supabase
+        .from("orders")
+        .update({ archived_at })
+        .eq("id", order_id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "reorder_products") {
       const { product_ids } = body;
       if (!Array.isArray(product_ids) || product_ids.length === 0) {
