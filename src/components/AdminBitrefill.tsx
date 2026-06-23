@@ -547,6 +547,73 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Dialog édition variantes */}
+      <Dialog open={!!editRow} onOpenChange={(o) => !o && setEditRow(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Pencil size={18} className="text-primary" /> Modifier les variantes</DialogTitle>
+            <DialogDescription>Ajoute ou retire des montants — les déclinaisons du produit seront recréées.</DialogDescription>
+          </DialogHeader>
+
+          {editLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label className="text-xs">Packages / Montants ({editPkgIds.length}/{editDetail?.packages?.length || 0})</Label>
+                  <button type="button" onClick={toggleAllEditPkgs} className="text-[10px] text-primary hover:underline">
+                    {editPkgIds.length === (editDetail?.packages?.length || 0) ? "Tout désélectionner" : "Tout sélectionner"}
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-border/40 divide-y divide-border/30 bg-background/40">
+                  {(editDetail?.packages || []).map((p) => {
+                    const id = p.id || String(p.value);
+                    const base = Number(p.price_eur ?? p.eur_price ?? p.price ?? 0);
+                    const final = Math.round(base * (1 + editMarkup / 100) * 100) / 100;
+                    const checked = editPkgIds.includes(id);
+                    return (
+                      <label
+                        key={id}
+                        className={`flex items-center gap-2 px-2.5 py-2 cursor-pointer text-xs hover:bg-primary/5 ${checked ? "bg-primary/10" : ""}`}
+                      >
+                        <input type="checkbox" className="accent-primary" checked={checked} onChange={() => toggleEditPkg(id)} />
+                        <span className="flex-1 truncate">
+                          <span className="font-semibold">{p.value} {p.currency || editDetail?.currency || ""}</span>
+                        </span>
+                        <span className="text-muted-foreground">achat {base.toFixed(2)} €</span>
+                        <span className="font-bold text-primary">→ {final.toFixed(2)} €</span>
+                      </label>
+                    );
+                  })}
+                  {(editDetail?.packages || []).length === 0 && (
+                    <p className="text-[11px] text-muted-foreground text-center py-4">Aucun package disponible.</p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs">Marge (%)</Label>
+                <Input type="number" value={editMarkup} onChange={(e) => setEditMarkup(Number(e.target.value) || 0)} min={0} max={300} />
+              </div>
+
+              {editPkgIds.length > 0 && (
+                <div className="text-xs p-2 rounded-lg bg-primary/5 border border-primary/20">
+                  <span className="font-bold text-primary">{editPkgIds.length}</span> déclinaison{editPkgIds.length > 1 ? "s" : ""} sera{editPkgIds.length > 1 ? "nt" : ""} appliquée{editPkgIds.length > 1 ? "s" : ""} sur ce produit.
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditRow(null)} disabled={editSaving}>Annuler</Button>
+            <Button onClick={handleSaveEdit} disabled={editSaving || editPkgIds.length === 0}>
+              {editSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
