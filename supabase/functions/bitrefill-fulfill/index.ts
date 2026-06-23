@@ -52,9 +52,10 @@ Deno.serve(async (req) => {
     if (!orderId) return json({ error: "order_id requis" }, 400);
 
     // 1. Fetch order_items, then fetch products separately (no FK relation declared)
+    const repostDelivered = body.repost_delivered === true;
     const { data: rawItems, error: itemsErr } = await supabase
       .from("order_items")
-      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id")
+      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, bitrefill_delivery")
       .eq("order_id", orderId);
     if (itemsErr) return json({ error: itemsErr.message }, 500);
 
@@ -75,8 +76,15 @@ Deno.serve(async (req) => {
     const targets = items.filter((it: any) =>
       it.products?.bitrefill_product_id && !it.bitrefill_invoice_id
     );
+    const deliveredTargets = repostDelivered
+      ? items.filter((it: any) =>
+        it.products?.bitrefill_product_id &&
+        it.bitrefill_invoice_id &&
+        it.bitrefill_delivery &&
+        (it.bitrefill_status === "complete" || it.bitrefill_status === "delivered")
+      )
+      : [];
     console.log("[bitrefill-fulfill] order", orderId, "items", items.length, "targets", targets.length);
-    if (targets.length === 0) return json({ success: true, fulfilled: 0, message: "Rien à livrer" });
 
     // Fetch the order owner once — needed to attach the delivery ticket
     const { data: orderRow } = await supabase
@@ -161,6 +169,13 @@ Deno.serve(async (req) => {
 
 
     const results: any[] = [];
+
+    for (const item of deliveredTargets) {
+      await postDeliveryMessage(item.product_name || "Produit Bitrefill", item.bitrefill_delivery);
+      results.push({ item_id: item.id, status: item.bitrefill_status, delivered: true, reposted: true });
+    }
+
+    if (targets.length === 0) return json({ success: true, fulfilled: results.length, results, message: results.length ? "Livraison repostée" : "Rien à livrer" });
 
 
     for (const item of targets) {
