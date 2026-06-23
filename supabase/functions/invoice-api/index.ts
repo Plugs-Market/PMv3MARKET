@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
+import { triggerBitrefillFulfill } from "../_shared/bitrefill-trigger.ts";
 import * as bip39 from "https://esm.sh/bip39@3.1.0";
 import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
