@@ -125,25 +125,48 @@ Deno.serve(async (req) => {
     }
 
     async function postDeliveryMessage(productLabel: string, delivery: any) {
-      // Extract eSIM-specific fields (Bitrefill uses various names depending on the operator)
-      const code: string | undefined =
-        delivery?.code || delivery?.activation_code || delivery?.confirmation_code;
-      const pin: string | undefined = delivery?.pin;
+      // Bitrefill eSIM payloads expose the activation data in several shapes depending on
+      // the operator. We normalize them all here.
+      const extra = delivery?.extra_fields || {};
+      let code: string | undefined =
+        delivery?.code || delivery?.activation_code || delivery?.confirmation_code || extra?.activation_code;
+      const pin: string | undefined = delivery?.pin || extra?.pin;
       const link: string | undefined = delivery?.link || delivery?.url;
-      const smdp: string | undefined =
+      let smdp: string | undefined =
         delivery?.sm_dp_plus_address ||
         delivery?.smdp_address ||
         delivery?.smdp ||
         delivery?.smdp_plus ||
-        delivery?.dp_address;
-      const lpa: string | undefined =
+        delivery?.dp_address ||
+        extra?.sm_dp_plus_address ||
+        extra?.smdp_address ||
+        extra?.smdp;
+      // LPA activation string: prefer explicit fields, then barcode_value (Bitrefill standard),
+      // and finally reconstruct from smdp+code.
+      let lpa: string | undefined =
         delivery?.lpa ||
         delivery?.lpa_string ||
+        (typeof delivery?.barcode_value === "string" && delivery.barcode_value.toUpperCase().startsWith("LPA:")
+          ? delivery.barcode_value
+          : undefined) ||
         (smdp && code ? `LPA:1$${smdp}$${code}` : undefined);
 
+      // If we got the LPA from barcode_value but smdp wasn't set, derive it (LPA:1$<smdp>$<code>).
+      if (lpa && (!smdp || !code)) {
+        const parts = lpa.split("$");
+        if (parts.length >= 2 && !smdp) smdp = parts[1];
+        if (parts.length >= 3 && !code) code = parts[2];
+      }
+
+      const iccid: string | undefined = extra?.iccid || delivery?.iccid;
+      const profileName: string | undefined = extra?.profileName || extra?.profile_name;
+
       const lines: string[] = [`🎁 Livraison automatique — ${productLabel}`, ""];
-      if (code) lines.push(`🔑 Code d'activation : ${code}`);
       if (smdp) lines.push(`📡 Adresse SM-DP+ : ${smdp}`);
+      if (code) lines.push(`🔑 Code d'activation : ${code}`);
+      if (lpa) lines.push(`📲 Chaîne LPA : ${lpa}`);
+      if (iccid) lines.push(`🆔 ICCID : ${iccid}`);
+      if (profileName) lines.push(`📛 Profil : ${profileName}`);
       if (pin) lines.push(`🔢 PIN : ${pin}`);
       if (link) lines.push(`🔗 Lien : ${link}`);
       if (delivery?.instructions) lines.push("", `ℹ️ ${delivery.instructions}`);
@@ -151,7 +174,7 @@ Deno.serve(async (req) => {
       lines.push("", "⚠️ Non remboursable. Conservez ces informations en lieu sûr.");
       await postTicketMessage(lines.join("\n"), { setReplied: true });
 
-      // If we have a QR-encodable activation string, post the QR code as a second message
+      // QR code as a second message (scannable depuis les réglages eSIM).
       if (lpa) {
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=10&data=${encodeURIComponent(lpa)}`;
         await postTicketMessage(`[IMAGE]${qrUrl}`);
