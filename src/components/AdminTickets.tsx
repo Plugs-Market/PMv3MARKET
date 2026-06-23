@@ -61,9 +61,10 @@ interface AdminTicketsProps {
   initialOrderId?: string | null;
   onBack?: () => void;
   onFullScreenChange?: (full: boolean) => void;
+  archivedView?: boolean;
 }
 
-const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange }: AdminTicketsProps = {}) => {
+const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView = false }: AdminTicketsProps = {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
