@@ -216,6 +216,53 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const openEdit = async (row: ImportedRow) => {
+    setEditRow(row);
+    setEditDetail(null);
+    const meta: any = row.bitrefill_meta || {};
+    const variantPackages: Record<string, string> = meta?.variant_packages || {};
+    const preselected = Object.values(variantPackages).map(String);
+    setEditPkgIds(preselected.length ? preselected : [String(row.bitrefill_package_id)]);
+    setEditMarkup(Number(meta?.markup_percent ?? 15));
+    setEditLoading(true);
+    try {
+      const d = await invoke("product_detail", { id: row.bitrefill_product_id });
+      setEditDetail(d.product);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const toggleEditPkg = (id: string) => {
+    setEditPkgIds((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  };
+  const toggleAllEditPkgs = () => {
+    const all = (editDetail?.packages || []).map((p) => p.id || String(p.value));
+    setEditPkgIds((cur) => cur.length === all.length ? [] : all);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editRow || editPkgIds.length === 0) { toast.error("Choisis au moins un package"); return; }
+    setEditSaving(true);
+    try {
+      const d = await invoke("update_variants", {
+        id: editRow.id,
+        package_ids: editPkgIds,
+        markup_percent: editMarkup,
+      });
+      toast.success(`Variantes mises à jour : ${d.variants} déclinaison${d.variants > 1 ? "s" : ""} — dès ${d.price_from} €`);
+      setEditRow(null);
+      loadImported();
+      refetchShop();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const subcats = useMemo(() => {
     const cat = categories.find((c) => c.id === catId);
     return cat?.subcategories || [];
