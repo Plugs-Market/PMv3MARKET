@@ -47,7 +47,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const [balance, setBalance] = useState<any>(null);
 
   const [q, setQ] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(ANY_COUNTRY);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<BrProduct[]>([]);
 
