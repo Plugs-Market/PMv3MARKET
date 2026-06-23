@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, TicketCheck, Headset } from "lucide-react";
+import { ArrowLeft, ClipboardList, TicketCheck, Headset, Archive } from "lucide-react";
 import AdminOrders from "@/components/AdminOrders";
 import AdminTickets from "@/components/AdminTickets";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
+type Section = "home" | "orders" | "tickets" | "orders_archived" | "tickets_archived";
+
 const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
-  const [activeSection, setActiveSection] = useState<"home" | "orders" | "tickets">("home");
+  const [activeSection, setActiveSection] = useState<Section>("home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin") return null;
 
-  const goToSection = (section: typeof activeSection) => {
+  const goToSection = (section: Section) => {
     setActiveSection(section);
     scrollToPageTop();
   };
@@ -23,6 +25,8 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const widgets: WidgetItem[] = [
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
+    { id: "orders_archived", label: "Commandes archivées", description: "Voir les commandes archivées", icon: Archive, onClick: () => goToSection("orders_archived") },
+    { id: "tickets_archived", label: "Tickets archivés", description: "Voir les tickets archivés", icon: Archive, onClick: () => goToSection("tickets_archived") },
   ];
 
   if (activeSection === "home") {
@@ -40,6 +44,18 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     );
   }
 
+  const titles: Record<Exclude<Section, "home">, string> = {
+    orders: "Commandes",
+    tickets: "Tickets",
+    orders_archived: "Commandes archivées",
+    tickets_archived: "Tickets archivés",
+  };
+
+  const isArchivedOrders = activeSection === "orders_archived";
+  const isArchivedTickets = activeSection === "tickets_archived";
+  const showOrders = activeSection === "orders" || isArchivedOrders;
+  const showTickets = activeSection === "tickets" || isArchivedTickets;
+
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}>
       {!isChildFullScreen && (
@@ -48,18 +64,15 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
             <ArrowLeft size={20} />
           </Button>
           <Headset className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">
-            {activeSection === "orders" && "Commandes"}
-            {activeSection === "tickets" && "Tickets"}
-          </h2>
+          <h2 className="font-display text-xl font-bold neon-text">{titles[activeSection]}</h2>
         </div>
       )}
 
-      {activeSection === "tickets" ? (
-        <AdminTickets />
-      ) : (
-        <AdminOrders onFullScreenChange={setIsChildFullScreen} />
-      )}
+      {showTickets ? (
+        <AdminTickets archivedView={isArchivedTickets} onFullScreenChange={setIsChildFullScreen} />
+      ) : showOrders ? (
+        <AdminOrders archivedView={isArchivedOrders} onFullScreenChange={setIsChildFullScreen} />
+      ) : null}
     </div>
   );
 };
