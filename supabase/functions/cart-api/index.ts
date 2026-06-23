@@ -842,6 +842,19 @@ Deno.serve(async (req) => {
         } catch {}
       }
 
+      // Trigger Bitrefill fulfillment when the order is already paid (balance pay).
+      if (chosenMethod === "balance") {
+        try {
+          const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+          const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          fetch(`${supabaseUrl}/functions/v1/bitrefill-fulfill`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
+            body: JSON.stringify({ order_id: order.id }),
+          }).catch(() => {});
+        } catch {}
+      }
+
       return new Response(JSON.stringify({
         success: true,
         order_id: order.id,
