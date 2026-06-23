@@ -134,7 +134,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
       const d = await invoke("search", { q, country: country === ANY_COUNTRY ? "" : country, limit: 40 });
       const list = Array.isArray(d.products) ? d.products : (d.products?.products || []);
       setResults(list);
-      if (!list.length) toast.info("Aucun résultat");
+      // pas de toast en auto-search
     } catch (e: any) {
       toast.error(e.message);
     } finally {
