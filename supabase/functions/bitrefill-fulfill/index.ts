@@ -128,10 +128,15 @@ Deno.serve(async (req) => {
 
     for (const item of targets) {
       const productId = item.products.bitrefill_product_id;
-      // Resolve package per variant_label, falling back to default package
-      const map = (item.products.bitrefill_meta as any)?.variant_packages || {};
+      // Resolve package per variant_label, with multiple matching strategies, falling back to default
+      const map: Record<string, string> = (item.products.bitrefill_meta as any)?.variant_packages || {};
+      const vl: string = item.variant_label || "";
+      // Strip a leading "<group> — " or "<group> - " prefix if present
+      const stripped = vl.replace(/^.*?\s[—-]\s/, "").trim();
       const packageId =
-        (item.variant_label && map[item.variant_label]) ||
+        (vl && map[vl]) ||
+        (stripped && map[stripped]) ||
+        Object.entries(map).find(([k]) => vl && (vl === k || vl.endsWith(k) || vl.includes(k)))?.[1] ||
         item.products.bitrefill_package_id;
       if (!packageId) { results.push({ item_id: item.id, status: "failed", error: "Package introuvable" }); continue; }
       const qty = Math.max(1, Number(item.quantity) || 1);
