@@ -452,6 +452,25 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     </div>
                   </div>
                 )}
+                {orderDetails.has_kinguin_items && (orderDetails.has_kinguin_failed || orderDetails.has_kinguin_delivery) && (
+                  <div className="border-t border-border pt-2">
+                    <div className={`flex items-center justify-between gap-2 p-2 rounded-lg border ${orderDetails.has_kinguin_failed ? "bg-destructive/10 border-destructive/30" : "bg-primary/10 border-primary/30"}`}>
+                      <div className={`flex items-center gap-1.5 text-xs font-medium ${orderDetails.has_kinguin_failed ? "text-destructive" : "text-primary"}`}>
+                        <Package size={12} />
+                        {orderDetails.has_kinguin_failed ? "Livraison Kinguin échouée" : "Livraison Kinguin disponible"}
+                      </div>
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs gap-1"
+                        onClick={handleRedeliverKinguin}
+                        disabled={redeliveringKinguin}
+                      >
+                        <RotateCw size={12} className={redeliveringKinguin ? "animate-spin" : ""} />
+                        {redeliveringKinguin ? "..." : orderDetails.has_kinguin_failed ? "Relivrer" : "Reposter"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
