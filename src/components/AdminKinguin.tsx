@@ -1,0 +1,460 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { useShopData } from "@/hooks/useShopData";
+import { toast } from "sonner";
+
+type KgProduct = {
+  id: string;
+  name: string;
+  image?: string;
+  price?: number;
+  qty?: number;
+  platform?: string;
+  regionalLimitations?: string;
+  releaseDate?: string;
+  description?: string;
+};
+
+type ImportedRow = {
+  id: string;
+  price: number;
+  image_url: string | null;
+  kinguin_product_id: string;
+  kinguin_meta: Record<string, any> | null;
+  created_at: string;
+};
+
+const productInitial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
+
+const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
+  const { categories, refetch: refetchShop } = useShopData();
+  const [pingLoading, setPingLoading] = useState(false);
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [balance, setBalance] = useState<any>(null);
+
+  const [q, setQ] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<KgProduct[]>([]);
+
+  const [detail, setDetail] = useState<KgProduct | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [catId, setCatId] = useState<string>("");
+  const [subId, setSubId] = useState<string>("");
+  const [markup, setMarkup] = useState<number>(15);
+  const [importing, setImporting] = useState(false);
+
+  const [imported, setImported] = useState<ImportedRow[]>([]);
+  const [importedLoading, setImportedLoading] = useState(false);
+
+  // Edit (markup)
+  const [editRow, setEditRow] = useState<ImportedRow | null>(null);
+  const [editMarkup, setEditMarkup] = useState<number>(15);
+  const [editSaving, setEditSaving] = useState(false);
+
+  const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
+    const session_token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-kinguin", {
+      body: { action, session_token, ...payload },
+    });
+    if (error) throw new Error(error.message);
+    if ((data as any)?.error) throw new Error((data as any).error);
+    return data as any;
+  };
+
+  const runPing = async () => {
+    setPingLoading(true);
+    try {
+      const d = await invoke("ping");
+      setConfigured(!!d.configured);
+      setConnected(!!d.connected);
+      setBalance(d.balance || null);
+    } catch (e: any) {
+      toast.error(e.message);
+      setConnected(false);
+    } finally {
+      setPingLoading(false);
+    }
+  };
+
+  const loadImported = async () => {
+    setImportedLoading(true);
+    try {
+      const d = await invoke("list_imported");
+      setImported(d.products || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setImportedLoading(false);
+    }
+  };
+
+  useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
+
+  // Auto-search avec debounce
+  useEffect(() => {
+    if (!q.trim()) { setResults([]); return; }
+    const t = setTimeout(() => { handleSearch(); }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line
+  }, [q]);
+
+  const handleSearch = async () => {
+    setSearching(true);
+    try {
+      const d = await invoke("search", { q, limit: 40 });
+      const list = Array.isArray(d.products) ? d.products : [];
+      setResults(list);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const openImport = async (p: KgProduct) => {
+    setDetail(p);
+    setCatId("");
+    setSubId("");
+    setMarkup(15);
+    setDetailLoading(true);
+    try {
+      const d = await invoke("product_detail", { id: p.id });
+      setDetail(d.product);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!detail) return;
+    setImporting(true);
+    try {
+      const d = await invoke("import_product", {
+        product_id: detail.id,
+        category_id: catId || null,
+        subcategory_id: subId || null,
+        markup_percent: markup,
+      });
+      toast.success(`Produit importé : ${d.name} — ${d.price} €`);
+      setDetail(null);
+      refetchShop();
+      loadImported();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleSync = async (id: string) => {
+    try {
+      const d = await invoke("sync_product", { id });
+      toast.success(`Prix mis à jour : ${d.price} €`);
+      loadImported();
+      refetchShop();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const handleUnlink = async (id: string) => {
+    if (!confirm("Délier ce produit de Kinguin ? Le produit reste dans la boutique mais ne sera plus synchronisé.")) return;
+    try {
+      await invoke("unlink_product", { id });
+      toast.success("Produit délié");
+      loadImported();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const openEdit = (row: ImportedRow) => {
+    setEditRow(row);
+    setEditMarkup(Number((row.kinguin_meta as any)?.markup_percent ?? 15));
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editRow) return;
+    setEditSaving(true);
+    try {
+      const d = await invoke("update_markup", { id: editRow.id, markup_percent: editMarkup });
+      toast.success(`Marge mise à jour — ${d.price} €`);
+      setEditRow(null);
+      loadImported();
+      refetchShop();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const subcats = useMemo(() => {
+    const cat = categories.find((c) => c.id === catId);
+    return cat?.subcategories || [];
+  }, [categories, catId]);
+
+  const detailPrice = Number((detail as any)?.price ?? 0);
+  const detailFinal = Math.round(detailPrice * (1 + markup / 100) * 100) / 100;
+
+  return (
+    <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
+        <Gamepad2 className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Kinguin API</h2>
+      </div>
+
+      {/* Connexion */}
+      <div className="rounded-2xl p-4 mb-6 bg-card/50 backdrop-blur-md card-neon-border">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Plug size={16} className="text-primary" />
+            <h3 className="font-semibold">Connexion</h3>
+          </div>
+          {pingLoading ? (
+            <Loader2 className="animate-spin text-muted-foreground" size={16} />
+          ) : connected ? (
+            <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30"><CheckCircle2 size={12} className="mr-1" /> Connecté</Badge>
+          ) : configured ? (
+            <Badge variant="destructive"><AlertCircle size={12} className="mr-1" /> Clé invalide</Badge>
+          ) : (
+            <Badge variant="outline"><AlertCircle size={12} className="mr-1" /> Non configuré</Badge>
+          )}
+        </div>
+        {connected && balance && (
+          <p className="text-xs text-muted-foreground mb-3">
+            Solde Kinguin : <span className="text-foreground font-semibold">{balance.balance ?? "—"} {balance.currency || "EUR"}</span>
+            {balance.email && <span className="ml-2 text-[10px]">({balance.email})</span>}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={runPing} disabled={pingLoading}>
+            <RefreshCw size={14} className="mr-1.5" /> Tester
+          </Button>
+          <p className="text-[11px] text-muted-foreground self-center">
+            <KeyRound size={11} className="inline -mt-0.5" /> Clé stockée dans le secret <code className="text-primary">KINGUIN_API_KEY</code>
+          </p>
+        </div>
+      </div>
+
+      {/* Recherche */}
+      <div className="rounded-2xl p-4 mb-6 bg-card/50 backdrop-blur-md card-neon-border">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Search size={16} className="text-primary" />
+            <h3 className="font-semibold">Catalogue Kinguin</h3>
+          </div>
+          {results.length > 0 && (
+            <span className="text-[10px] text-muted-foreground">{results.length} résultat{results.length > 1 ? "s" : ""}</span>
+          )}
+        </div>
+        <div className="relative mb-1">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          {searching && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-primary" />}
+          <Input
+            placeholder="Rechercher : Cyberpunk, Steam wallet, Xbox, Battle.net…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="pl-9 pr-9 h-11"
+          />
+        </div>
+        <p className="text-[10px] text-muted-foreground mb-3">Tapez pour rechercher automatiquement.</p>
+
+        {searching && results.length === 0 && (
+          <div className="py-8 flex flex-col items-center gap-2 text-muted-foreground">
+            <Loader2 className="animate-spin" size={20} />
+            <p className="text-xs">Recherche en cours…</p>
+          </div>
+        )}
+
+        {!searching && q.trim() && results.length === 0 && (
+          <div className="py-8 text-center">
+            <Package className="mx-auto mb-2 text-muted-foreground/60" size={28} />
+            <p className="text-xs text-muted-foreground">Aucun produit trouvé pour "{q}"</p>
+          </div>
+        )}
+
+        {results.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            {results.map((p) => {
+              const inStock = (p.qty ?? 1) > 0;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => openImport(p)}
+                  className="group text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
+                >
+                  <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
+                    {p.image ? (
+                      <img
+                        src={p.image}
+                        alt={p.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                      />
+                    ) : null}
+                    <div className={`${p.image ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
+                      {productInitial(p.name)}
+                    </div>
+                    {p.platform && (
+                      <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 line-clamp-1 max-w-[80%]">
+                        🕹 {p.platform}
+                      </span>
+                    )}
+                    {!inStock && (
+                      <span className="absolute top-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
+                        Rupture
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-2">
+                    <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
+                    <div className="flex items-center justify-between mt-0.5">
+                      <p className="text-[10px] text-muted-foreground">{p.regionalLimitations || "—"}</p>
+                      <span className="text-[10px] font-bold text-primary">{Number(p.price ?? 0).toFixed(2)} €</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Produits importés */}
+      <div className="rounded-2xl p-4 bg-card/50 backdrop-blur-md card-neon-border">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Package size={16} className="text-primary" />
+            <h3 className="font-semibold">Produits importés ({imported.length})</h3>
+          </div>
+          <Button size="sm" variant="ghost" onClick={loadImported} disabled={importedLoading}>
+            <RefreshCw size={14} className={importedLoading ? "animate-spin" : ""} />
+          </Button>
+        </div>
+        {imported.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">Aucun produit Kinguin importé.</p>
+        ) : (
+          <ul className="space-y-2">
+            {imported.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 p-2 rounded-lg bg-background/40 border border-border/40">
+                {r.image_url ? (
+                  <img
+                    src={r.image_url}
+                    alt=""
+                    className="w-10 h-10 object-cover rounded bg-background/60"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                  />
+                ) : null}
+                <div className={`${r.image_url ? "hidden " : ""}w-10 h-10 rounded bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary`}>
+                  {productInitial((r.kinguin_meta as any)?.name || r.kinguin_product_id)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold truncate">{(r.kinguin_meta as any)?.name || r.kinguin_product_id}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {(r.kinguin_meta as any)?.platform || "—"} · {r.price} €
+                  </p>
+                </div>
+                <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
+                <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier marge"><Pencil size={14} className="text-primary" /></Button>
+                <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Dialog import */}
+      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> Importer {detail?.name}</DialogTitle>
+            <DialogDescription>Le produit sera créé dans ta boutique avec la marge appliquée.</DialogDescription>
+          </DialogHeader>
+
+          {detailLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg bg-background/40 border border-border/40 text-xs space-y-1">
+                <p><span className="text-muted-foreground">Plateforme :</span> <span className="font-semibold">{(detail as any)?.platform || "—"}</span></p>
+                <p><span className="text-muted-foreground">Région :</span> <span className="font-semibold">{(detail as any)?.regionalLimitations || "—"}</span></p>
+                <p><span className="text-muted-foreground">Prix Kinguin :</span> <span className="font-bold">{detailPrice.toFixed(2)} €</span></p>
+                <p><span className="text-muted-foreground">Prix de vente :</span> <span className="font-bold text-primary">{detailFinal.toFixed(2)} €</span></p>
+              </div>
+
+              <div>
+                <Label className="text-xs">Menu</Label>
+                <Select value={catId} onValueChange={(v) => { setCatId(v); setSubId(""); }}>
+                  <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {subcats.length > 0 && (
+                <div>
+                  <Label className="text-xs">Sous-catégorie</Label>
+                  <Select value={subId} onValueChange={setSubId}>
+                    <SelectTrigger><SelectValue placeholder="Aucune" /></SelectTrigger>
+                    <SelectContent>
+                      {subcats.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div>
+                <Label className="text-xs">Marge (%)</Label>
+                <Input type="number" value={markup} onChange={(e) => setMarkup(Number(e.target.value) || 0)} min={0} max={300} />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetail(null)} disabled={importing}>Annuler</Button>
+            <Button onClick={handleImport} disabled={importing || !detail || detailLoading}>
+              {importing ? <Loader2 className="animate-spin" size={16} /> : "Importer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog édition marge */}
+      <Dialog open={!!editRow} onOpenChange={(o) => !o && setEditRow(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Pencil size={18} className="text-primary" /> Modifier la marge</DialogTitle>
+            <DialogDescription>Le prix de vente sera recalculé sur la base du prix Kinguin actuel.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="text-xs p-2 rounded-lg bg-background/40 border border-border/40">
+              <p>Prix Kinguin : <span className="font-bold">{Number((editRow?.kinguin_meta as any)?.base_price_eur ?? 0).toFixed(2)} €</span></p>
+            </div>
+            <div>
+              <Label className="text-xs">Marge (%)</Label>
+              <Input type="number" value={editMarkup} onChange={(e) => setEditMarkup(Number(e.target.value) || 0)} min={0} max={300} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditRow(null)} disabled={editSaving}>Annuler</Button>
+            <Button onClick={handleSaveEdit} disabled={editSaving}>
+              {editSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default AdminKinguin;

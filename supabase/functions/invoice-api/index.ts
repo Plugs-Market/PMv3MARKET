@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
 import { triggerBitrefillFulfill } from "../_shared/bitrefill-trigger.ts";
+import { triggerKinguinFulfill } from "../_shared/kinguin-trigger.ts";
 import * as bip39 from "https://esm.sh/bip39@3.1.0";
 import { HDKey } from "https://esm.sh/@scure/bip32@1.3.3";
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
@@ -298,6 +299,7 @@ Deno.serve(async (req) => {
                   order_id: invoice.pending_order_id,
                 });
                 triggerBitrefillFulfill(invoice.pending_order_id);
+                triggerKinguinFulfill(invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
               // already_confirmed / invalid_state -> just report confirmed
@@ -379,6 +381,7 @@ Deno.serve(async (req) => {
                     order_id: pending.pending_order_id,
                   });
                   triggerBitrefillFulfill(pending.pending_order_id);
+                  triggerKinguinFulfill(pending.pending_order_id);
                 }
                 return jsonRes({ success: true, invoice: null });
               } else {

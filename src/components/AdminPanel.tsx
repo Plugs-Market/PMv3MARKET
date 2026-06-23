@@ -26,6 +26,7 @@ import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 import AdminBlog from "@/components/AdminBlog/AdminBlog";
 import AdminReferrals from "@/components/AdminReferrals";
 import AdminBitrefill from "@/components/AdminBitrefill";
+import AdminKinguin from "@/components/AdminKinguin";
 
 
 
@@ -69,6 +70,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
       {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("products")} />}
+      {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
 
 
 

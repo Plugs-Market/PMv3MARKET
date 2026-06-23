@@ -2736,6 +2736,47 @@ export type Database = {
         }
         Relationships: []
       }
+      kinguin_orders: {
+        Row: {
+          amount_eur: number | null
+          created_at: string
+          id: string
+          kinguin_order_id: string | null
+          order_item_id: string | null
+          raw: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_eur?: number | null
+          created_at?: string
+          id?: string
+          kinguin_order_id?: string | null
+          order_item_id?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number | null
+          created_at?: string
+          id?: string
+          kinguin_order_id?: string | null
+          order_item_id?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kinguin_orders_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       litecoin_wallet: {
         Row: {
           address: string | null
@@ -2941,6 +2982,9 @@ export type Database = {
           bitrefill_status: string | null
           created_at: string
           id: string
+          kinguin_delivery: Json | null
+          kinguin_order_id: string | null
+          kinguin_status: string | null
           order_id: string
           price: number
           product_id: string
@@ -2955,6 +2999,9 @@ export type Database = {
           bitrefill_status?: string | null
           created_at?: string
           id?: string
+          kinguin_delivery?: Json | null
+          kinguin_order_id?: string | null
+          kinguin_status?: string | null
           order_id: string
           price?: number
           product_id: string
@@ -2969,6 +3016,9 @@ export type Database = {
           bitrefill_status?: string | null
           created_at?: string
           id?: string
+          kinguin_delivery?: Json | null
+          kinguin_order_id?: string | null
+          kinguin_status?: string | null
           order_id?: string
           price?: number
           product_id?: string
@@ -3488,6 +3538,8 @@ export type Database = {
           image_url: string | null
           image_urls: string[]
           is_pinned: boolean
+          kinguin_meta: Json | null
+          kinguin_product_id: string | null
           name: string
           price: number
           product_type: string
@@ -3514,6 +3566,8 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           is_pinned?: boolean
+          kinguin_meta?: Json | null
+          kinguin_product_id?: string | null
           name: string
           price?: number
           product_type?: string
@@ -3540,6 +3594,8 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           is_pinned?: boolean
+          kinguin_meta?: Json | null
+          kinguin_product_id?: string | null
           name?: string
           price?: number
           product_type?: string
