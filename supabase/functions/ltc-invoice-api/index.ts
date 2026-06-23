@@ -269,6 +269,7 @@ Deno.serve(async (req) => {
                   amount: eurReceived.toFixed(2), order_id: invoice.pending_order_id,
                 });
                 triggerBitrefillFulfill(invoice.pending_order_id);
+                triggerKinguinFulfill(invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
               return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid });
@@ -348,6 +349,7 @@ Deno.serve(async (req) => {
                     amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
                   });
                   triggerBitrefillFulfill(pending.pending_order_id);
+                  triggerKinguinFulfill(pending.pending_order_id);
                 }
                 return jsonRes({ success: true, invoice: null });
               } else {
