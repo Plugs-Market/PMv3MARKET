@@ -446,6 +446,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                   </p>
                 </div>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
+                <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier les variantes"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
               </li>
             ))}
