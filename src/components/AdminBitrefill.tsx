@@ -228,7 +228,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <Select value={country} onValueChange={setCountry}>
             <SelectTrigger className="w-28"><SelectValue placeholder="Pays" /></SelectTrigger>
             <SelectContent>
-              {COUNTRIES.map((c) => <SelectItem key={c || "any"} value={c}>{c || "Tous"}</SelectItem>)}
+              {COUNTRIES.map((c) => <SelectItem key={c} value={c}>{c === ANY_COUNTRY ? "Tous" : c}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={handleSearch} disabled={searching}>
