@@ -72,7 +72,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   const [detail, setDetail] = useState<BrProduct | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [pkgId, setPkgId] = useState<string>("");
+  const [pkgIds, setPkgIds] = useState<string[]>([]);
   const [catId, setCatId] = useState<string>("");
   const [subId, setSubId] = useState<string>("");
   const [markup, setMarkup] = useState<number>(15);
@@ -144,7 +144,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   const openImport = async (p: BrProduct) => {
     setDetail(p);
-    setPkgId("");
+    setPkgIds([]);
     setCatId("");
     setSubId("");
     setMarkup(15);
@@ -159,18 +159,27 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const togglePkg = (id: string) => {
+    setPkgIds((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  };
+  const toggleAllPkgs = () => {
+    const all = (detail?.packages || []).map((p) => p.id || String(p.value));
+    setPkgIds((cur) => cur.length === all.length ? [] : all);
+  };
+
   const handleImport = async () => {
-    if (!detail || !pkgId) { toast.error("Choisis un package"); return; }
+    if (!detail || pkgIds.length === 0) { toast.error("Choisis au moins un package"); return; }
     setImporting(true);
     try {
       const d = await invoke("import_product", {
         product_id: detail.id,
-        package_id: pkgId,
+        package_ids: pkgIds,
         category_id: catId || null,
         subcategory_id: subId || null,
         markup_percent: markup,
       });
-      toast.success(`Produit importé : ${d.name} — ${d.price} €`);
+      const label = d.variants > 1 ? `${d.variants} déclinaisons à partir de ${d.price_from} €` : `${d.price_from} €`;
+      toast.success(`Produit importé : ${d.name} — ${label}`);
       setDetail(null);
       refetchShop();
       loadImported();
