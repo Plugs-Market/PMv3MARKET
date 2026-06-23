@@ -36,7 +36,8 @@ type ImportedRow = {
   created_at: string;
 };
 
-const COUNTRIES = ["", "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
+const ANY_COUNTRY = "any";
+const COUNTRIES = [ANY_COUNTRY, "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
 
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
