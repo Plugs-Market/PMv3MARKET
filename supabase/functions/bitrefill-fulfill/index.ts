@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     // 1. Fetch order_items joined with product bitrefill info (incl. variant_packages map)
     const { data: items, error: itemsErr } = await supabase
       .from("order_items")
-      .select("id, product_id, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
+      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
       .eq("order_id", orderId);
     if (itemsErr) return json({ error: itemsErr.message }, 500);
 
