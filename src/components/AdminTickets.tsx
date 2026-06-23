@@ -319,6 +319,25 @@ const AdminTickets = ({ }: {}) => {
                     ))}
                   </div>
                 )}
+                {orderDetails.has_bitrefill_failed && (
+                  <div className="border-t border-border pt-2">
+                    <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-destructive/10 border border-destructive/30">
+                      <div className="flex items-center gap-1.5 text-xs text-destructive font-medium">
+                        <Package size={12} />
+                        Livraison Bitrefill échouée
+                      </div>
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs gap-1"
+                        onClick={handleRedeliver}
+                        disabled={redelivering}
+                      >
+                        <RotateCw size={12} className={redelivering ? "animate-spin" : ""} />
+                        {redelivering ? "..." : "Relivrer"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
