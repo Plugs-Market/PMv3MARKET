@@ -208,7 +208,17 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "id requis" }, 400);
       const r = await brFetch(`/products/${encodeURIComponent(id)}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
-      return json({ success: true, product: r.body?.data ?? r.body });
+      const product = r.body?.data ?? r.body;
+      // Enrichir chaque package avec price_eur (converti depuis la devise du compte)
+      if (product?.packages?.length) {
+        const accountCur = await getAccountCurrency();
+        for (const p of product.packages) {
+          const raw = Number(p.price ?? 0);
+          p.price_eur = await convertToEur(raw, accountCur);
+        }
+        product._account_currency = accountCur;
+      }
+      return json({ success: true, product });
     }
 
     /* ---- import product ---- */
