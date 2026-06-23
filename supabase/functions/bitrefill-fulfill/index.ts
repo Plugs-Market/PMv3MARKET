@@ -308,6 +308,30 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Auto-promote order to "livree" once every Bitrefill item is delivered
+    // and there is no non-Bitrefill item awaiting manual fulfillment.
+    try {
+      const { data: freshItems } = await supabase
+        .from("order_items")
+        .select("id, bitrefill_status, bitrefill_invoice_id, bitrefill_delivery, product_id")
+        .eq("order_id", orderId);
+      const allItems = freshItems || [];
+      const bitrefillItems = allItems.filter((it: any) => productsById[it.product_id]?.bitrefill_product_id);
+      const nonBitrefill = allItems.filter((it: any) => !productsById[it.product_id]?.bitrefill_product_id);
+      const allDelivered = bitrefillItems.length > 0 && bitrefillItems.every((it: any) =>
+        it.bitrefill_delivery && (it.bitrefill_status === "complete" || it.bitrefill_status === "delivered")
+      );
+      if (allDelivered && nonBitrefill.length === 0) {
+        const { data: ord } = await supabase.from("orders").select("status").eq("id", orderId).maybeSingle();
+        if (ord && (ord.status === "payee" || ord.status === "en_attente")) {
+          await supabase.from("orders").update({ status: "livree" }).eq("id", orderId);
+          console.log("[bitrefill-fulfill] order", orderId, "→ livree");
+        }
+      }
+    } catch (e) {
+      console.error("[bitrefill-fulfill] auto-promote error", e);
+    }
+
     return json({ success: true, fulfilled: results.length, results });
   } catch (e) {
     console.error("[bitrefill-fulfill] error:", e);
