@@ -301,6 +301,7 @@ Deno.serve(async (req) => {
                 notifyUser(supabase, user.id, "order_paid" as any, {
                   amount: eurReceived.toFixed(2), order_id: invoice.pending_order_id,
                 });
+                triggerBitrefillFulfill(invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
               return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash });
