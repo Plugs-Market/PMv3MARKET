@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download } from "lucide-react";
+import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,6 +80,14 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   const [imported, setImported] = useState<ImportedRow[]>([]);
   const [importedLoading, setImportedLoading] = useState(false);
+
+  // Edit dialog state
+  const [editRow, setEditRow] = useState<ImportedRow | null>(null);
+  const [editDetail, setEditDetail] = useState<BrProduct | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editPkgIds, setEditPkgIds] = useState<string[]>([]);
+  const [editMarkup, setEditMarkup] = useState<number>(15);
+  const [editSaving, setEditSaving] = useState(false);
 
   const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
     const session_token = localStorage.getItem("plugs_market_token");
@@ -206,6 +214,53 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
       toast.success("Produit délié");
       loadImported();
     } catch (e: any) { toast.error(e.message); }
+  };
+
+  const openEdit = async (row: ImportedRow) => {
+    setEditRow(row);
+    setEditDetail(null);
+    const meta: any = row.bitrefill_meta || {};
+    const variantPackages: Record<string, string> = meta?.variant_packages || {};
+    const preselected = Object.values(variantPackages).map(String);
+    setEditPkgIds(preselected.length ? preselected : [String(row.bitrefill_package_id)]);
+    setEditMarkup(Number(meta?.markup_percent ?? 15));
+    setEditLoading(true);
+    try {
+      const d = await invoke("product_detail", { id: row.bitrefill_product_id });
+      setEditDetail(d.product);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const toggleEditPkg = (id: string) => {
+    setEditPkgIds((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+  };
+  const toggleAllEditPkgs = () => {
+    const all = (editDetail?.packages || []).map((p) => p.id || String(p.value));
+    setEditPkgIds((cur) => cur.length === all.length ? [] : all);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editRow || editPkgIds.length === 0) { toast.error("Choisis au moins un package"); return; }
+    setEditSaving(true);
+    try {
+      const d = await invoke("update_variants", {
+        id: editRow.id,
+        package_ids: editPkgIds,
+        markup_percent: editMarkup,
+      });
+      toast.success(`Variantes mises à jour : ${d.variants} déclinaison${d.variants > 1 ? "s" : ""} — dès ${d.price_from} €`);
+      setEditRow(null);
+      loadImported();
+      refetchShop();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   const subcats = useMemo(() => {
@@ -391,6 +446,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                   </p>
                 </div>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
+                <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier les variantes"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
               </li>
             ))}
@@ -487,6 +543,73 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
             <Button variant="outline" onClick={() => setDetail(null)} disabled={importing}>Annuler</Button>
             <Button onClick={handleImport} disabled={importing || pkgIds.length === 0}>
               {importing ? <Loader2 className="animate-spin" size={16} /> : `Importer ${pkgIds.length || ""}`.trim()}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog édition variantes */}
+      <Dialog open={!!editRow} onOpenChange={(o) => !o && setEditRow(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Pencil size={18} className="text-primary" /> Modifier les variantes</DialogTitle>
+            <DialogDescription>Ajoute ou retire des montants — les déclinaisons du produit seront recréées.</DialogDescription>
+          </DialogHeader>
+
+          {editLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label className="text-xs">Packages / Montants ({editPkgIds.length}/{editDetail?.packages?.length || 0})</Label>
+                  <button type="button" onClick={toggleAllEditPkgs} className="text-[10px] text-primary hover:underline">
+                    {editPkgIds.length === (editDetail?.packages?.length || 0) ? "Tout désélectionner" : "Tout sélectionner"}
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-border/40 divide-y divide-border/30 bg-background/40">
+                  {(editDetail?.packages || []).map((p) => {
+                    const id = p.id || String(p.value);
+                    const base = Number(p.price_eur ?? p.eur_price ?? p.price ?? 0);
+                    const final = Math.round(base * (1 + editMarkup / 100) * 100) / 100;
+                    const checked = editPkgIds.includes(id);
+                    return (
+                      <label
+                        key={id}
+                        className={`flex items-center gap-2 px-2.5 py-2 cursor-pointer text-xs hover:bg-primary/5 ${checked ? "bg-primary/10" : ""}`}
+                      >
+                        <input type="checkbox" className="accent-primary" checked={checked} onChange={() => toggleEditPkg(id)} />
+                        <span className="flex-1 truncate">
+                          <span className="font-semibold">{p.value} {p.currency || editDetail?.currency || ""}</span>
+                        </span>
+                        <span className="text-muted-foreground">achat {base.toFixed(2)} €</span>
+                        <span className="font-bold text-primary">→ {final.toFixed(2)} €</span>
+                      </label>
+                    );
+                  })}
+                  {(editDetail?.packages || []).length === 0 && (
+                    <p className="text-[11px] text-muted-foreground text-center py-4">Aucun package disponible.</p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs">Marge (%)</Label>
+                <Input type="number" value={editMarkup} onChange={(e) => setEditMarkup(Number(e.target.value) || 0)} min={0} max={300} />
+              </div>
+
+              {editPkgIds.length > 0 && (
+                <div className="text-xs p-2 rounded-lg bg-primary/5 border border-primary/20">
+                  <span className="font-bold text-primary">{editPkgIds.length}</span> déclinaison{editPkgIds.length > 1 ? "s" : ""} sera{editPkgIds.length > 1 ? "nt" : ""} appliquée{editPkgIds.length > 1 ? "s" : ""} sur ce produit.
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditRow(null)} disabled={editSaving}>Annuler</Button>
+            <Button onClick={handleSaveEdit} disabled={editSaving || editPkgIds.length === 0}>
+              {editSaving ? <Loader2 className="animate-spin" size={16} /> : "Enregistrer"}
             </Button>
           </DialogFooter>
         </DialogContent>
