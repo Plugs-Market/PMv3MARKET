@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 
 interface Ticket {
   id: string;
@@ -82,6 +83,15 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [redelivering, setRedelivering] = useState(false);
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
+
+  const handleScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -156,8 +166,19 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     return () => clearInterval(interval);
   }, [selectedTicket?.id]);
 
+  // Reset initial scroll flag when switching ticket
+  useEffect(() => { didInitialScrollRef.current = false; isNearBottomRef.current = true; }, [selectedTicket?.id]);
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length === 0) return;
+    if (!didInitialScrollRef.current) {
+      didInitialScrollRef.current = true;
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+      return;
+    }
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages]);
 
   const handleSend = async () => {
@@ -368,7 +389,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     {orderDetails.shipping.map((f, i) => (
                       <div key={i} className="flex items-start gap-2 text-xs">
                         <span className="text-muted-foreground shrink-0">{f.label} :</span>
-                        <span className="text-foreground break-all">{f.value}</span>
+                        <span className="text-foreground break-all flex-1">{f.value}</span>
+                        <CopyButton value={f.value} />
                       </div>
                     ))}
                   </div>
@@ -398,7 +420,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
           {messages.length === 0 && (
             <p className="text-muted-foreground text-sm text-center py-8">Aucun message</p>
           )}
@@ -425,7 +447,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                       />
                     </button>
                   ) : (
-                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                    renderTicketContent(msg.content)
                   )}
                   <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                     {dateStr} · {timeStr}
