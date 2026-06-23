@@ -236,6 +236,38 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
   };
 
+  const handleRedeliverKinguin = async () => {
+    if (!selectedTicket || redeliveringKinguin) return;
+    setRedeliveringKinguin(true);
+    try {
+      const { data } = await supabase.functions.invoke("admin-kinguin", {
+        body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id, repost_delivered: true },
+      });
+      if (data?.success) {
+        const delivered = (data.results || []).filter((r: any) => r.delivered).length;
+        const reposted = (data.results || []).filter((r: any) => r.reposted).length;
+        const failed = (data.results || []).filter((r: any) => r.status === "failed").length;
+        if (reposted > 0) toast.success(`Clés repostées (${reposted})`);
+        else if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
+        else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Kinguin.`);
+        else toast.info("Relivraison déclenchée");
+        const { data: od } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
+        });
+        if (od?.success) setOrderDetails(od.order);
+        await fetchMessages(selectedTicket.id);
+      } else {
+        toast.error(data?.error || "Erreur relivraison");
+      }
+    } catch {
+      toast.error("Erreur relivraison");
+    } finally {
+      setRedeliveringKinguin(false);
+    }
+  };
+
+
+
 
   const updateTicketStatus = async (ticketId: string, status: string) => {
     setUpdatingStatus(true);
