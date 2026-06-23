@@ -314,6 +314,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
         initialOrderId={chatOrder.id}
         onBack={() => { setChatOrder(null); onFullScreenChange?.(false); }}
         onFullScreenChange={onFullScreenChange}
+        archivedView={archivedView}
       />
     );
   }
