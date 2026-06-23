@@ -36,7 +36,8 @@ type ImportedRow = {
   created_at: string;
 };
 
-const COUNTRIES = ["", "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
+const ANY_COUNTRY = "any";
+const COUNTRIES = [ANY_COUNTRY, "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
 
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
@@ -46,7 +47,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const [balance, setBalance] = useState<any>(null);
 
   const [q, setQ] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(ANY_COUNTRY);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<BrProduct[]>([]);
 
@@ -103,7 +104,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const handleSearch = async () => {
     setSearching(true);
     try {
-      const d = await invoke("search", { q, country, limit: 40 });
+      const d = await invoke("search", { q, country: country === ANY_COUNTRY ? "" : country, limit: 40 });
       const list = Array.isArray(d.products) ? d.products : (d.products?.products || []);
       setResults(list);
       if (!list.length) toast.info("Aucun résultat");
@@ -227,7 +228,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <Select value={country} onValueChange={setCountry}>
             <SelectTrigger className="w-28"><SelectValue placeholder="Pays" /></SelectTrigger>
             <SelectContent>
-              {COUNTRIES.map((c) => <SelectItem key={c || "any"} value={c}>{c || "Tous"}</SelectItem>)}
+              {COUNTRIES.map((c) => <SelectItem key={c} value={c}>{c === ANY_COUNTRY ? "Tous" : c}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={handleSearch} disabled={searching}>
