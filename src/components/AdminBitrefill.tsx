@@ -22,6 +22,16 @@ type BrProduct = {
   packages?: BrPackage[];
   range?: { min?: number; max?: number };
   type?: string;
+  in_stock?: boolean;
+  recipient_type?: string;
+};
+
+const pickImage = (p: any): string | null => {
+  const raw = p?.image || p?.images?.[0] || p?.logoImage || p?.logo || p?.icon || null;
+  if (!raw || typeof raw !== "string") return null;
+  if (raw.startsWith("//")) return "https:" + raw;
+  if (raw.startsWith("http")) return raw;
+  return "https://www.bitrefill.com" + (raw.startsWith("/") ? raw : "/" + raw);
 };
 
 type ImportedRow = {
@@ -38,6 +48,15 @@ type ImportedRow = {
 
 const ANY_COUNTRY = "any";
 const COUNTRIES = [ANY_COUNTRY, "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
+
+const countryFlag = (code?: string | null) => {
+  if (!code || code.length !== 2) return "🌍";
+  const base = 0x1f1e6;
+  const cc = code.toUpperCase();
+  return String.fromCodePoint(base + (cc.charCodeAt(0) - 65)) + String.fromCodePoint(base + (cc.charCodeAt(1) - 65));
+};
+
+const productInitial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
 
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
@@ -101,13 +120,21 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
 
+  // Auto-search avec debounce
+  useEffect(() => {
+    if (!q.trim()) { setResults([]); return; }
+    const t = setTimeout(() => { handleSearch(); }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line
+  }, [q, country]);
+
   const handleSearch = async () => {
     setSearching(true);
     try {
       const d = await invoke("search", { q, country: country === ANY_COUNTRY ? "" : country, limit: 40 });
       const list = Array.isArray(d.products) ? d.products : (d.products?.products || []);
       setResults(list);
-      if (!list.length) toast.info("Aucun résultat");
+      // pas de toast en auto-search
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -219,35 +246,106 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
       {/* Recherche */}
       <div className="rounded-2xl p-4 mb-6 bg-card/50 backdrop-blur-md card-neon-border">
-        <div className="flex items-center gap-2 mb-3">
-          <Search size={16} className="text-primary" />
-          <h3 className="font-semibold">Catalogue Bitrefill</h3>
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Search size={16} className="text-primary" />
+            <h3 className="font-semibold">Catalogue Bitrefill</h3>
+          </div>
+          {results.length > 0 && (
+            <span className="text-[10px] text-muted-foreground">{results.length} résultat{results.length > 1 ? "s" : ""}</span>
+          )}
         </div>
-        <div className="flex gap-2 mb-3">
-          <Input placeholder="amazon, netflix, eSIM…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSearch()} />
+        <div className="flex gap-2 mb-1">
+          <div className="relative flex-1">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            {searching && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-primary" />}
+            <Input
+              placeholder="Rechercher : amazon, netflix, steam, eSIM…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="pl-9 pr-9 h-11"
+            />
+          </div>
           <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger className="w-28"><SelectValue placeholder="Pays" /></SelectTrigger>
+            <SelectTrigger className="w-[88px] h-11"><SelectValue placeholder="Pays" /></SelectTrigger>
             <SelectContent>
-              {COUNTRIES.map((c) => <SelectItem key={c} value={c}>{c === ANY_COUNTRY ? "Tous" : c}</SelectItem>)}
+              {COUNTRIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  <span className="mr-1">{c === ANY_COUNTRY ? "🌍" : countryFlag(c)}</span>
+                  {c === ANY_COUNTRY ? "Tous" : c}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          <Button onClick={handleSearch} disabled={searching}>
-            {searching ? <Loader2 className="animate-spin" size={16} /> : <Search size={16} />}
-          </Button>
         </div>
+        <p className="text-[10px] text-muted-foreground mb-3">Tapez pour rechercher automatiquement.</p>
+
+        {searching && results.length === 0 && (
+          <div className="py-8 flex flex-col items-center gap-2 text-muted-foreground">
+            <Loader2 className="animate-spin" size={20} />
+            <p className="text-xs">Recherche en cours…</p>
+          </div>
+        )}
+
+        {!searching && q.trim() && results.length === 0 && (
+          <div className="py-8 text-center">
+            <Package className="mx-auto mb-2 text-muted-foreground/60" size={28} />
+            <p className="text-xs text-muted-foreground">Aucun produit trouvé pour "{q}"</p>
+          </div>
+        )}
 
         {results.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 mt-3">
-            {results.map((p) => (
-              <button key={p.id} onClick={() => openImport(p)} className="text-left rounded-xl p-2 bg-background/40 hover:bg-primary/10 border border-border/40 hover:border-primary/40 transition">
-                {p.image ? <img src={p.image} alt={p.name} className="w-full h-20 object-contain rounded-lg mb-1.5" /> : <div className="w-full h-20 rounded-lg bg-muted mb-1.5" />}
-                <p className="text-xs font-semibold line-clamp-1">{p.name}</p>
-                <p className="text-[10px] text-muted-foreground">{p.country_code || p.country || ""} · {p.currency || ""}</p>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            {results.map((p) => {
+              const img = pickImage(p);
+              const cc = p.country_code || p.country || "";
+              const inStock = p.in_stock !== false;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => openImport(p)}
+                  className="group text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
+                >
+                  <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={p.name}
+                        loading="lazy"
+                        className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                      />
+                    ) : null}
+                    <div className={`${img ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
+                      {productInitial(p.name)}
+                    </div>
+                    {cc && (
+                      <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40">
+                        {countryFlag(cc)} {cc}
+                      </span>
+                    )}
+                    {!inStock && (
+                      <span className="absolute top-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
+                        Rupture
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-2">
+                    <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
+                    <div className="flex items-center justify-between mt-0.5">
+                      <p className="text-[10px] text-muted-foreground">{p.currency || "—"}</p>
+                      {p.packages && p.packages.length > 0 && (
+                        <span className="text-[9px] text-primary/80">{p.packages.length} montants</span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
+
 
       {/* Produits importés */}
       <div className="rounded-2xl p-4 bg-card/50 backdrop-blur-md card-neon-border">
@@ -266,7 +364,17 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <ul className="space-y-2">
             {imported.map((r) => (
               <li key={r.id} className="flex items-center gap-3 p-2 rounded-lg bg-background/40 border border-border/40">
-                {r.image_url ? <img src={r.image_url} alt="" className="w-10 h-10 object-contain rounded" /> : <div className="w-10 h-10 rounded bg-muted" />}
+                {r.image_url ? (
+                  <img
+                    src={r.image_url}
+                    alt=""
+                    className="w-10 h-10 object-contain rounded bg-background/60 p-0.5"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                  />
+                ) : null}
+                <div className={`${r.image_url ? "hidden " : ""}w-10 h-10 rounded bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary`}>
+                  {productInitial((r.bitrefill_meta as any)?.name || r.bitrefill_product_id)}
+                </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold truncate">{(r.bitrefill_meta as any)?.name || r.bitrefill_product_id}</p>
                   <p className="text-[10px] text-muted-foreground truncate">
