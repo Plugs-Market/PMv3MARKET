@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
@@ -21,7 +21,7 @@ type Guild = { id: string; name: string };
 type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
 type TicketButton = { id: string; label: string; panel_name: string };
 
-const AdminProducts = ({ onBack }: { onBack: () => void }) => {
+const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
@@ -225,6 +225,7 @@ const AdminProducts = ({ onBack }: { onBack: () => void }) => {
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
+    { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
   ];
 
   const renderAutopostButton = () => {

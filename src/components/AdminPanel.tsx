@@ -48,7 +48,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
@@ -68,7 +68,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
-      {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("products")} />}
 
 
 
