@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp, ArrowLeft } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp, ArrowLeft, ChevronUp, ChevronDown } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import ProductStatsDialog from "@/components/ProductStatsDialog";
@@ -572,6 +572,28 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       ),
     }));
   };
+  const moveGroup = (gIndex: number, dir: -1 | 1) => {
+    setForm((f) => {
+      const next = [...f.variant_groups];
+      const to = gIndex + dir;
+      if (to < 0 || to >= next.length) return f;
+      [next[gIndex], next[to]] = [next[to], next[gIndex]];
+      return { ...f, variant_groups: next };
+    });
+  };
+  const moveGroupVariant = (gIndex: number, vIndex: number, dir: -1 | 1) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) => {
+        if (i !== gIndex) return g;
+        const vs = [...g.variants];
+        const to = vIndex + dir;
+        if (to < 0 || to >= vs.length) return g;
+        [vs[vIndex], vs[to]] = [vs[to], vs[vIndex]];
+        return { ...g, variants: vs };
+      }),
+    }));
+  };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Supprimer "${name}" ?`)) return;
@@ -898,6 +920,26 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               {form.variant_groups.map((g, gi) => (
                 <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
                   <div className="flex items-center gap-2">
+                    <div className="flex flex-col -my-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => moveGroup(gi, -1)}
+                        disabled={gi === 0}
+                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Monter ce type"
+                      >
+                        <ChevronUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveGroup(gi, 1)}
+                        disabled={gi === form.variant_groups.length - 1}
+                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                        title="Descendre ce type"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </div>
                     <Layers size={14} className="text-primary shrink-0" />
                     <Input
                       value={g.name}
@@ -928,7 +970,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   </div>
 
                   {g.variants.length > 0 && (
-                    <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                    <div className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <span />
                       <span>Paramètre</span>
                       <span className="text-center">Prix</span>
                       <span className="text-center text-primary">Promo</span>
@@ -939,7 +982,27 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   {g.variants.map((v, vi) => {
                     const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                     return (
-                      <div key={vi} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                      <div key={vi} className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center">
+                        <div className="flex flex-col -my-1">
+                          <button
+                            type="button"
+                            onClick={() => moveGroupVariant(gi, vi, -1)}
+                            disabled={vi === 0}
+                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                            title="Monter"
+                          >
+                            <ChevronUp size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveGroupVariant(gi, vi, 1)}
+                            disabled={vi === g.variants.length - 1}
+                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                            title="Descendre"
+                          >
+                            <ChevronDown size={11} />
+                          </button>
+                        </div>
                         <Input
                           value={v.label}
                           onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
