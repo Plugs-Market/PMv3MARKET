@@ -97,9 +97,26 @@ Deno.serve(async (req) => {
       return created.id;
     }
 
-    async function postDeliveryMessage(productLabel: string, delivery: any) {
+    async function postTicketMessage(text: string, opts: { setReplied?: boolean } = {}) {
       const ticketId = await ensureTicket();
       if (!ticketId || !orderUserId) return;
+      try {
+        const encrypted = await encryptAES(text);
+        await supabase.from("ticket_messages").insert({
+          ticket_id: ticketId,
+          sender_id: orderUserId,
+          sender_type: "admin",
+          encrypted_content: encrypted,
+        });
+        const update: any = { updated_at: new Date().toISOString() };
+        if (opts.setReplied) update.status = "replied";
+        await supabase.from("support_tickets").update(update).eq("id", ticketId);
+      } catch (e) {
+        console.error("[bitrefill-fulfill] post ticket msg", e);
+      }
+    }
+
+    async function postDeliveryMessage(productLabel: string, delivery: any) {
       const lines: string[] = [`🎁 Livraison automatique — ${productLabel}`, ""];
       if (delivery?.code) lines.push(`🔑 Code : ${delivery.code}`);
       if (delivery?.pin) lines.push(`🔢 PIN : ${delivery.pin}`);
@@ -107,21 +124,17 @@ Deno.serve(async (req) => {
       if (delivery?.instructions) lines.push("", `ℹ️ ${delivery.instructions}`);
       if (lines.length <= 2) lines.push("✅ Commande livrée. Détails disponibles dans votre commande.");
       lines.push("", "⚠️ Non remboursable. Conservez ces informations en lieu sûr.");
-      try {
-        const encrypted = await encryptAES(lines.join("\n"));
-        await supabase.from("ticket_messages").insert({
-          ticket_id: ticketId,
-          sender_id: orderUserId,
-          sender_type: "admin",
-          encrypted_content: encrypted,
-        });
-        await supabase.from("support_tickets")
-          .update({ status: "replied", updated_at: new Date().toISOString() })
-          .eq("id", ticketId);
-      } catch (e) {
-        console.error("[bitrefill-fulfill] post ticket msg", e);
-      }
+      await postTicketMessage(lines.join("\n"), { setReplied: true });
     }
+
+    async function postPendingMessage(productLabel: string) {
+      await postTicketMessage(
+        `⏳ Livraison en cours — ${productLabel}\n\nVotre commande est en cours de traitement par notre équipe. ` +
+        `Vous recevrez vos informations de livraison ici dans les plus brefs délais.\n\n` +
+        `Merci pour votre patience 🙏`
+      );
+    }
+
 
     const results: any[] = [];
 
