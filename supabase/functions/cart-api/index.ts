@@ -1029,7 +1029,7 @@ Deno.serve(async (req) => {
       if (orderIds.length > 0) {
         const { data: items } = await supabase
           .from("order_items")
-          .select("id, order_id, product_name, variant_label, quantity, price")
+          .select("id, order_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_delivery")
           .in("order_id", orderIds);
         for (const item of items || []) {
           // Try to decrypt product_name & variant_label (catalog uses AES); leave as-is if plaintext (e.g. "Livraison: ...", "Coupon: ...")
