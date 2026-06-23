@@ -403,7 +403,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> Importer {detail?.name}</DialogTitle>
-            <DialogDescription>Choisis le montant, la catégorie de destination et la marge.</DialogDescription>
+            <DialogDescription>Sélectionne un ou plusieurs montants — chacun deviendra une déclinaison du produit.</DialogDescription>
           </DialogHeader>
 
           {detailLoading ? (
@@ -411,21 +411,41 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           ) : (
             <div className="space-y-3">
               <div>
-                <Label className="text-xs">Package / Montant</Label>
-                <Select value={pkgId} onValueChange={setPkgId}>
-                  <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                  <SelectContent>
-                    {(detail?.packages || []).map((p) => {
-                      const id = p.id || String(p.value);
-                      const price = p.price_eur ?? p.eur_price ?? p.price ?? 0;
-                      return (
-                        <SelectItem key={id} value={id}>
-                          {p.value} {p.currency || detail?.currency || ""} — {Number(price).toFixed(2)} € (achat)
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label className="text-xs">Packages / Montants ({pkgIds.length}/{detail?.packages?.length || 0})</Label>
+                  <button type="button" onClick={toggleAllPkgs} className="text-[10px] text-primary hover:underline">
+                    {pkgIds.length === (detail?.packages?.length || 0) ? "Tout désélectionner" : "Tout sélectionner"}
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-border/40 divide-y divide-border/30 bg-background/40">
+                  {(detail?.packages || []).map((p) => {
+                    const id = p.id || String(p.value);
+                    const base = Number(p.price_eur ?? p.eur_price ?? p.price ?? 0);
+                    const final = Math.round(base * (1 + markup / 100) * 100) / 100;
+                    const checked = pkgIds.includes(id);
+                    return (
+                      <label
+                        key={id}
+                        className={`flex items-center gap-2 px-2.5 py-2 cursor-pointer text-xs hover:bg-primary/5 ${checked ? "bg-primary/10" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="accent-primary"
+                          checked={checked}
+                          onChange={() => togglePkg(id)}
+                        />
+                        <span className="flex-1 truncate">
+                          <span className="font-semibold">{p.value} {p.currency || detail?.currency || ""}</span>
+                        </span>
+                        <span className="text-muted-foreground">achat {base.toFixed(2)} €</span>
+                        <span className="font-bold text-primary">→ {final.toFixed(2)} €</span>
+                      </label>
+                    );
+                  })}
+                  {(detail?.packages || []).length === 0 && (
+                    <p className="text-[11px] text-muted-foreground text-center py-4">Aucun package disponible.</p>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -455,23 +475,18 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                 <Input type="number" value={markup} onChange={(e) => setMarkup(Number(e.target.value) || 0)} min={0} max={300} />
               </div>
 
-              {pkgId && (() => {
-                const p = (detail?.packages || []).find((x) => (x.id || String(x.value)) === pkgId);
-                const base = Number(p?.price_eur ?? p?.eur_price ?? p?.price ?? 0);
-                const final = Math.round(base * (1 + markup / 100) * 100) / 100;
-                return (
-                  <div className="text-xs p-2 rounded-lg bg-primary/5 border border-primary/20">
-                    Prix de vente boutique : <span className="font-bold text-primary">{final.toFixed(2)} €</span> <span className="text-muted-foreground">(achat {base.toFixed(2)} €)</span>
-                  </div>
-                );
-              })()}
+              {pkgIds.length > 0 && (
+                <div className="text-xs p-2 rounded-lg bg-primary/5 border border-primary/20">
+                  <span className="font-bold text-primary">{pkgIds.length}</span> déclinaison{pkgIds.length > 1 ? "s" : ""} sera{pkgIds.length > 1 ? "nt" : ""} créée{pkgIds.length > 1 ? "s" : ""} sur ce produit.
+                </div>
+              )}
             </div>
           )}
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetail(null)} disabled={importing}>Annuler</Button>
-            <Button onClick={handleImport} disabled={importing || !pkgId}>
-              {importing ? <Loader2 className="animate-spin" size={16} /> : "Importer"}
+            <Button onClick={handleImport} disabled={importing || pkgIds.length === 0}>
+              {importing ? <Loader2 className="animate-spin" size={16} /> : `Importer ${pkgIds.length || ""}`.trim()}
             </Button>
           </DialogFooter>
         </DialogContent>
