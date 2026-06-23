@@ -39,6 +39,15 @@ type ImportedRow = {
 const ANY_COUNTRY = "any";
 const COUNTRIES = [ANY_COUNTRY, "US", "FR", "GB", "DE", "ES", "IT", "BR", "CA", "AU", "JP", "IN", "MX"];
 
+const countryFlag = (code?: string | null) => {
+  if (!code || code.length !== 2) return "🌍";
+  const base = 0x1f1e6;
+  const cc = code.toUpperCase();
+  return String.fromCodePoint(base + (cc.charCodeAt(0) - 65)) + String.fromCodePoint(base + (cc.charCodeAt(1) - 65));
+};
+
+const productInitial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
+
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
   const [pingLoading, setPingLoading] = useState(false);
