@@ -970,7 +970,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   </div>
 
                   {g.variants.length > 0 && (
-                    <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                    <div className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center px-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
+                      <span />
                       <span>Paramètre</span>
                       <span className="text-center">Prix</span>
                       <span className="text-center text-primary">Promo</span>
