@@ -48,6 +48,7 @@ interface OrderDetails {
   created_at: string;
   items: OrderItem[];
   shipping: ShippingField[];
+  has_bitrefill_failed?: boolean;
 }
 
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
