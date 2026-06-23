@@ -289,7 +289,17 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                 <SelectItem value="closed">Fermé</SelectItem>
               </SelectContent>
             </Select>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 ml-1"
+              onClick={() => archiveTicket(selectedTicket.id)}
+              title={archivedView ? "Désarchiver" : "Archiver"}
+            >
+              {archivedView ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+            </Button>
         </div>
+
 
         {/* Verified toggle bar */}
                   <div className="px-3 py-2 border-b border-border flex items-center justify-between">
