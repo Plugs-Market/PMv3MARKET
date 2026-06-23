@@ -57,7 +57,13 @@ const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
 };
 
-const AdminTickets = ({ }: {}) => {
+interface AdminTicketsProps {
+  initialOrderId?: string | null;
+  onBack?: () => void;
+  onFullScreenChange?: (full: boolean) => void;
+}
+
+const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange }: AdminTicketsProps = {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
@@ -71,6 +77,7 @@ const AdminTickets = ({ }: {}) => {
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
+  const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
@@ -98,6 +105,21 @@ const AdminTickets = ({ }: {}) => {
   };
 
   useEffect(() => { fetchTickets(); }, []);
+
+  // Auto-open a specific ticket when navigated with an orderId (from AdminOrders)
+  useEffect(() => {
+    if (!initialOrderId || autoSelectedRef.current || tickets.length === 0) return;
+    const t = tickets.find((x) => x.order_id === initialOrderId);
+    if (t) {
+      autoSelectedRef.current = true;
+      setSelectedTicket(t);
+    }
+  }, [initialOrderId, tickets]);
+
+  // Notify parent when entering/leaving the full-screen chat view
+  useEffect(() => {
+    onFullScreenChange?.(!!selectedTicket);
+  }, [selectedTicket, onFullScreenChange]);
 
   useEffect(() => {
     if (!selectedTicket) {
@@ -221,7 +243,10 @@ const AdminTickets = ({ }: {}) => {
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedTicket(null)}>
+          <Button variant="ghost" size="icon" onClick={() => {
+            setSelectedTicket(null);
+            if (initialOrderId && onBack) onBack();
+          }}>
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
@@ -403,6 +428,17 @@ const AdminTickets = ({ }: {}) => {
             <p className="text-sm text-muted-foreground">Ticket fermé</p>
           </div>
         ) : null}
+      </div>
+    );
+  }
+
+  // When opened from AdminOrders for a specific order, never show the global list.
+  if (initialOrderId) {
+    return (
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">
+          {loading ? "Chargement du ticket…" : "Ticket introuvable pour cette commande."}
+        </p>
       </div>
     );
   }

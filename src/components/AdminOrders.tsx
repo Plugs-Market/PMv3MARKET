@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import AdminTickets from "@/components/AdminTickets";
 
 interface OrderItem {
   id: string;
@@ -291,125 +292,16 @@ const AdminOrders = ({ onFullScreenChange }: { onFullScreenChange?: (fs: boolean
     return result;
   }, [orders, searchQuery, filterStatus, filterTicketStatus, sortOrder]);
 
-  // Ticket chat view
+  // Ticket chat view — delegate to AdminTickets so the admin gets the exact same
+  // full-featured ticket UI as on the dedicated Tickets page (Bitrefill redelivery,
+  // order details, verification toggle, etc.).
   if (chatOrder?.ticket) {
-    const ticket = chatOrder.ticket;
-    const isMeetupTicket = !!chatOrder.has_meetup;
-
     return (
-      <div className="fixed inset-0 z-40 flex flex-col bg-background">
-        {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
-        <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
-          <Button variant="ghost" size="icon" onClick={() => { setChatOrder(null); setMessages([]); onFullScreenChange?.(false); setLightboxUrl(null); }}>
-            <ArrowLeft size={18} />
-          </Button>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-foreground truncate">{false ? maskText(chatOrder.username) : chatOrder.username}</p>
-              {isMeetupTicket && chatOrder.is_verified && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-green-500/20 text-green-400 border border-green-500/30">
-                  Vérifié
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">Commande #{false ? maskId(chatOrder.id) : chatOrder.id.slice(0, 8)}</p>
-          </div>
-                      <Select
-              value={ticket.status}
-              onValueChange={(val) => updateTicketStatus(ticket.id, val)}
-              disabled={updatingTicketStatus}
-            >
-              <SelectTrigger className="h-7 text-xs w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="open">Ouvert</SelectItem>
-                <SelectItem value="replied">Répondu</SelectItem>
-                <SelectItem value="closed">Fermé</SelectItem>
-              </SelectContent>
-            </Select>
-        </div>
-
-        {isMeetupTicket && (
-          <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs min-w-0">
-              {chatOrder.is_verified ? (
-                <ShieldCheck size={14} className="text-green-400 shrink-0" />
-              ) : (
-                <ShieldOff size={14} className="text-muted-foreground shrink-0" />
-              )}
-              <span className={chatOrder.is_verified ? "text-green-400 font-semibold truncate" : "text-muted-foreground truncate"}>
-                {chatOrder.is_verified ? "Client vérifié" : "Client non vérifié"}
-              </span>
-            </div>
-
-                          <Button
-                variant="outline"
-                size="sm"
-                className={`h-7 text-xs gap-1 ${chatOrder.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
-                onClick={() => toggleVerified(chatOrder.user_id, chatOrder.is_verified)}
-               
-              >
-                {chatOrder.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
-              </Button>
-          </div>
-        )}
-
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
-          {messages.length === 0 && (
-            <p className="text-muted-foreground text-sm text-center py-8">Aucun message</p>
-          )}
-          {messages.map((msg) => {
-            const isAdmin = msg.sender_type === "admin";
-            const dateStr = new Date(msg.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
-            const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-            return (
-              <div key={msg.id} className={`flex ${isAdmin ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
-                  isAdmin
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-accent/30 border border-accent rounded-bl-md"
-                }`}>
-                  <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
-                    {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${chatOrder.username}`}
-                  </p>
-                  {msg.content.startsWith("[IMAGE]") ? (
-                    <button onClick={() => setLightboxUrl(msg.content.slice(7))} className="block">
-                      <img src={msg.content.slice(7)} alt="Pièce jointe" className="rounded-lg max-w-full max-h-48 object-cover border border-border/30 mt-1" />
-                    </button>
-                  ) : (
-                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-                  )}
-                  <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                    {dateStr} · {timeStr}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {!false && ticket.status !== "closed" ? (
-          <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
-            <Input
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Répondre..."
-              className="flex-1"
-              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-              disabled={sending}
-            />
-            <Button size="icon" onClick={handleSend} disabled={sending || !newMessage.trim()}>
-              <Send size={18} />
-            </Button>
-          </div>
-        ) : ticket.status === "closed" ? (
-          <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border text-center">
-            <p className="text-sm text-muted-foreground">Ticket fermé</p>
-          </div>
-        ) : null}
-      </div>
+      <AdminTickets
+        initialOrderId={chatOrder.id}
+        onBack={() => { setChatOrder(null); onFullScreenChange?.(false); }}
+        onFullScreenChange={onFullScreenChange}
+      />
     );
   }
 
