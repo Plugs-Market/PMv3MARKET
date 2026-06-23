@@ -157,7 +157,10 @@ Deno.serve(async (req) => {
             auto_pay: true,
           }),
         });
-        if (!inv.ok) throw new Error(inv.body?.error?.message || inv.body?.error || `Bitrefill invoice ${inv.status}`);
+        if (!inv.ok) {
+          console.error("[bitrefill-fulfill] invoice fail", inv.status, JSON.stringify(inv.body));
+          throw new Error(inv.body?.error?.message || inv.body?.error || `Bitrefill invoice ${inv.status}: ${JSON.stringify(inv.body).slice(0, 200)}`);
+        }
 
         const invoiceData = inv.body?.data || inv.body;
         const invoiceId = invoiceData?.id;
