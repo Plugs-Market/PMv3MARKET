@@ -81,6 +81,14 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const [imported, setImported] = useState<ImportedRow[]>([]);
   const [importedLoading, setImportedLoading] = useState(false);
 
+  // Edit dialog state
+  const [editRow, setEditRow] = useState<ImportedRow | null>(null);
+  const [editDetail, setEditDetail] = useState<BrProduct | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editPkgIds, setEditPkgIds] = useState<string[]>([]);
+  const [editMarkup, setEditMarkup] = useState<number>(15);
+  const [editSaving, setEditSaving] = useState(false);
+
   const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
     const session_token = localStorage.getItem("plugs_market_token");
     const { data, error } = await supabase.functions.invoke("admin-bitrefill", {
