@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, BarChart3, Database, ScrollText, MessageSquare, RefreshCw } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Database, ScrollText, MessageSquare, RefreshCw, Ticket } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -11,6 +11,7 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
   const widgets: WidgetItem[] = [
     { id: "telegram", label: "Bot Telegram", description: "Configurer le bot Telegram", icon: Bot, onClick: () => onNavigate?.("telegram") },
     { id: "discord", label: "Bot Discord", description: "Configurer le bot Discord", icon: MessageSquare, onClick: () => onNavigate?.("discord") },
+    { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
     { id: "sync", label: "Sync Remix", description: "Copier le workflow GitHub Actions", icon: RefreshCw, onClick: () => onNavigate?.("sync") },
