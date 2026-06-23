@@ -157,6 +157,26 @@ async function convertToEur(amount: number, accountCurrency: string): Promise<nu
   return Math.round(amount * rate * 100) / 100;
 }
 
+/* ---------- Image helpers ---------- */
+function bitrefillImageUrl(raw: any): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  if (raw.startsWith("//")) return "https:" + raw;
+  // Bitrefill returns a Cloudinary slug (e.g. "esim-regional-europe")
+  const slug = raw.replace(/^\/+/, "").replace(/\.(png|jpg|jpeg|webp)$/i, "");
+  return `https://www.bitrefill.com/content/cn/q_auto,f_auto,c_thumb,h_320,w_320/v1/${slug}.png`;
+}
+function enrichImages(p: any) {
+  if (!p) return p;
+  const url = bitrefillImageUrl(p.image) || bitrefillImageUrl(p.images?.[0]);
+  if (url) {
+    p.image = url;
+    p.image_url = url;
+    p.images = [url, ...(Array.isArray(p.images) ? p.images.slice(1) : [])];
+  }
+  return p;
+}
+
 /* ---------- Handler ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -199,7 +219,10 @@ Deno.serve(async (req) => {
       params.set("limit", String(limit));
       const r = await brFetch(`/products/search?${params.toString()}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
-      return json({ success: true, products: r.body?.data ?? r.body ?? [] });
+      const list = r.body?.data ?? r.body ?? [];
+      const arr = Array.isArray(list) ? list : [];
+      arr.forEach(enrichImages);
+      return json({ success: true, products: arr });
     }
 
     /* ---- product detail ---- */
@@ -208,7 +231,7 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "id requis" }, 400);
       const r = await brFetch(`/products/${encodeURIComponent(id)}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
-      const product = r.body?.data ?? r.body;
+      const product = enrichImages(r.body?.data ?? r.body);
       // Enrichir chaque package avec price_eur (converti depuis la devise du compte)
       if (product?.packages?.length) {
         const accountCur = await getAccountCurrency();
