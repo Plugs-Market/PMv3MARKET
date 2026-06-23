@@ -982,7 +982,27 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   {g.variants.map((v, vi) => {
                     const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                     return (
-                      <div key={vi} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                      <div key={vi} className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center">
+                        <div className="flex flex-col -my-1">
+                          <button
+                            type="button"
+                            onClick={() => moveGroupVariant(gi, vi, -1)}
+                            disabled={vi === 0}
+                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                            title="Monter"
+                          >
+                            <ChevronUp size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveGroupVariant(gi, vi, 1)}
+                            disabled={vi === g.variants.length - 1}
+                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                            title="Descendre"
+                          >
+                            <ChevronDown size={11} />
+                          </button>
+                        </div>
                         <Input
                           value={v.label}
                           onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
