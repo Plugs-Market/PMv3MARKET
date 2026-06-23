@@ -53,6 +53,62 @@ const TICKET_STATUS_MAP: Record<string, { label: string; color: string }> = {
   resolved: { label: "Résolu", color: "bg-green-500/15 text-green-400 border border-green-500/30" },
 };
 
+function BitrefillRedemption({ item }: { item: OrderItem }) {
+  const status = item.bitrefill_status;
+  const d = item.bitrefill_delivery;
+  if (!status && !d) return null;
+
+  const copy = (v?: string) => {
+    if (!v) return;
+    navigator.clipboard.writeText(v).then(() => toast.success("Copié"));
+  };
+
+  if (!d || (!d.code && !d.link && !d.pin)) {
+    if (status === "failed") {
+      return (
+        <div className="px-3 py-2 rounded-xl bg-destructive/10 border border-destructive/30 text-[11px] text-destructive flex items-center gap-2">
+          <Gift size={12} /> Livraison gift card échouée — contacte le support.
+        </div>
+      );
+    }
+    return (
+      <div className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/20 text-[11px] text-muted-foreground flex items-center gap-2">
+        <Loader2 size={12} className="animate-spin text-primary" /> Préparation de ton code gift card…
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-3 py-2.5 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10 border border-primary/30 space-y-1.5">
+      <p className="text-[10px] uppercase tracking-wider text-primary font-bold flex items-center gap-1.5">
+        <Gift size={11} /> Code gift card
+      </p>
+      {d.code && (
+        <div className="flex items-center gap-2">
+          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded break-all">{d.code}</code>
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copy(d.code)}><Copy size={12} /></Button>
+        </div>
+      )}
+      {d.pin && (
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground w-10">PIN</span>
+          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded break-all">{d.pin}</code>
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copy(d.pin)}><Copy size={12} /></Button>
+        </div>
+      )}
+      {d.link && (
+        <a href={d.link} target="_blank" rel="noopener noreferrer" className="text-[11px] text-primary underline break-all">
+          {d.link}
+        </a>
+      )}
+      {d.instructions && (
+        <p className="text-[10px] text-muted-foreground italic">{d.instructions}</p>
+      )}
+      <p className="text-[10px] text-muted-foreground/70">Non remboursable une fois révélé.</p>
+    </div>
+  );
+}
+
 
 const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: () => void; initialTicketOrderId?: string | null; onTicketShown?: () => void }) => {
   const [orders, setOrders] = useState<Order[]>([]);
