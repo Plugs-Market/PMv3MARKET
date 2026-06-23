@@ -6,7 +6,7 @@ import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, Shie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { markdownUser } from "@/lib/markdownUser";
+import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 
 interface Message {
   id: string;
@@ -58,12 +58,17 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  const handleScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
   };
 
   // Create or get ticket
@@ -121,7 +126,15 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   }, [ticketId]);
 
   useEffect(() => {
-    scrollToBottom();
+    if (messages.length === 0) return;
+    if (!didInitialScrollRef.current) {
+      didInitialScrollRef.current = true;
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+      return;
+    }
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages]);
 
   const handleSend = async () => {
@@ -210,12 +223,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </button>
       );
     }
-    return (
-      <div
-        className="text-sm whitespace-pre-wrap break-words"
-        dangerouslySetInnerHTML={{ __html: markdownUser(content) }}
-      />
-    );
+    return renderTicketContent(content);
   };
 
   if (loading) {
@@ -328,7 +336,8 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                   {orderDetails.shipping.map((f, i) => (
                     <div key={i} className="flex items-start gap-2 text-xs">
                       <span className="text-muted-foreground shrink-0">{f.label} :</span>
-                      <span className="text-foreground break-all">{f.value}</span>
+                      <span className="text-foreground break-all flex-1">{f.value}</span>
+                      <CopyButton value={f.value} />
                     </div>
                   ))}
                 </div>
@@ -339,7 +348,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+      <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 gap-3">
             <MessageCircle size={36} className="text-muted-foreground" />
