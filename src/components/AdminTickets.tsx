@@ -432,6 +432,17 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange }: AdminTicke
     );
   }
 
+  // When opened from AdminOrders for a specific order, never show the global list.
+  if (initialOrderId) {
+    return (
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">
+          {loading ? "Chargement du ticket…" : "Ticket introuvable pour cette commande."}
+        </p>
+      </div>
+    );
+  }
+
   // Ticket list
   return (
     <div className="space-y-4">
