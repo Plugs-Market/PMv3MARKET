@@ -194,9 +194,9 @@ Deno.serve(async (req) => {
 
         // Auto-post redemption details into the order's support ticket
         if (delivery) {
-          const label = [item.product_name, item.variant_label].filter(Boolean).join(" — ") || "Produit Bitrefill";
-          await postDeliveryMessage(label, delivery);
+          await postDeliveryMessage("Produit Bitrefill", delivery);
         }
+
 
         results.push({ item_id: item.id, status: finalStatus, delivered: !!delivery });
 
