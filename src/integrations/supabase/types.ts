@@ -328,6 +328,50 @@ export type Database = {
         }
         Relationships: []
       }
+      bitrefill_invoices: {
+        Row: {
+          amount_eur: number | null
+          created_at: string
+          id: string
+          invoice_id: string | null
+          order_id: string | null
+          order_item_id: string | null
+          raw: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_eur?: number | null
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          order_id?: string | null
+          order_item_id?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number | null
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          order_id?: string | null
+          order_item_id?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bitrefill_invoices_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_categories: {
         Row: {
           created_at: string
@@ -2891,6 +2935,10 @@ export type Database = {
       }
       order_items: {
         Row: {
+          bitrefill_delivery: Json | null
+          bitrefill_invoice_id: string | null
+          bitrefill_order_id: string | null
+          bitrefill_status: string | null
           created_at: string
           id: string
           order_id: string
@@ -2901,6 +2949,10 @@ export type Database = {
           variant_label: string | null
         }
         Insert: {
+          bitrefill_delivery?: Json | null
+          bitrefill_invoice_id?: string | null
+          bitrefill_order_id?: string | null
+          bitrefill_status?: string | null
           created_at?: string
           id?: string
           order_id: string
@@ -2911,6 +2963,10 @@ export type Database = {
           variant_label?: string | null
         }
         Update: {
+          bitrefill_delivery?: Json | null
+          bitrefill_invoice_id?: string | null
+          bitrefill_order_id?: string | null
+          bitrefill_status?: string | null
           created_at?: string
           id?: string
           order_id?: string
@@ -3416,6 +3472,11 @@ export type Database = {
       }
       products: {
         Row: {
+          bitrefill_country: string | null
+          bitrefill_currency: string | null
+          bitrefill_meta: Json | null
+          bitrefill_package_id: string | null
+          bitrefill_product_id: string | null
           category_id: string | null
           created_at: string
           description: string | null
@@ -3437,6 +3498,11 @@ export type Database = {
           video_urls: string[]
         }
         Insert: {
+          bitrefill_country?: string | null
+          bitrefill_currency?: string | null
+          bitrefill_meta?: Json | null
+          bitrefill_package_id?: string | null
+          bitrefill_product_id?: string | null
           category_id?: string | null
           created_at?: string
           description?: string | null
@@ -3458,6 +3524,11 @@ export type Database = {
           video_urls?: string[]
         }
         Update: {
+          bitrefill_country?: string | null
+          bitrefill_currency?: string | null
+          bitrefill_meta?: Json | null
+          bitrefill_package_id?: string | null
+          bitrefill_product_id?: string | null
           category_id?: string | null
           created_at?: string
           description?: string | null
