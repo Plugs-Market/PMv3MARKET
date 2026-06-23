@@ -57,7 +57,13 @@ const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   closed: { label: "Fermé", color: "bg-muted text-muted-foreground" },
 };
 
-const AdminTickets = ({ }: {}) => {
+interface AdminTicketsProps {
+  initialOrderId?: string | null;
+  onBack?: () => void;
+  onFullScreenChange?: (full: boolean) => void;
+}
+
+const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange }: AdminTicketsProps = {}) => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
@@ -71,6 +77,7 @@ const AdminTickets = ({ }: {}) => {
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
+  const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
