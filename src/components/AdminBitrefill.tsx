@@ -364,7 +364,17 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <ul className="space-y-2">
             {imported.map((r) => (
               <li key={r.id} className="flex items-center gap-3 p-2 rounded-lg bg-background/40 border border-border/40">
-                {r.image_url ? <img src={r.image_url} alt="" className="w-10 h-10 object-contain rounded" /> : <div className="w-10 h-10 rounded bg-muted" />}
+                {r.image_url ? (
+                  <img
+                    src={r.image_url}
+                    alt=""
+                    className="w-10 h-10 object-contain rounded bg-background/60 p-0.5"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                  />
+                ) : null}
+                <div className={`${r.image_url ? "hidden " : ""}w-10 h-10 rounded bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary`}>
+                  {productInitial((r.bitrefill_meta as any)?.name || r.bitrefill_product_id)}
+                </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold truncate">{(r.bitrefill_meta as any)?.name || r.bitrefill_product_id}</p>
                   <p className="text-[10px] text-muted-foreground truncate">
