@@ -529,12 +529,13 @@ Deno.serve(async (req) => {
     if (action === "fulfill_order") {
       const orderId = body.order_id;
       if (!orderId) return json({ error: "order_id requis" }, 400);
+      const repostDelivered = body.repost_delivered === true;
       const url = Deno.env.get("SUPABASE_URL")!;
       const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
       const res = await fetch(`${url}/functions/v1/bitrefill-fulfill`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
-        body: JSON.stringify({ order_id: orderId }),
+        body: JSON.stringify({ order_id: orderId, repost_delivered: repostDelivered }),
       });
       const data = await res.json().catch(() => ({}));
       return json(data, res.status);
