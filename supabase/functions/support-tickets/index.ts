@@ -470,6 +470,21 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // === ADMIN: Archive / unarchive ticket ===
+    if (action === "archive_ticket" || action === "unarchive_ticket") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { ticket_id } = body;
+      if (!ticket_id) return json({ success: false, error: "ticket_id requis" });
+      const archived_at = action === "archive_ticket" ? new Date().toISOString() : null;
+      const { error } = await supabase
+        .from("support_tickets")
+        .update({ archived_at })
+        .eq("id", ticket_id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+
     // === USER: Upload image to ticket ===
     if (action === "upload_image") {
       const { ticket_id } = body;
