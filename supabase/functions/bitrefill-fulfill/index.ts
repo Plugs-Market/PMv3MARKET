@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { encryptAES } from "../_shared/aes.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,7 +54,7 @@ Deno.serve(async (req) => {
     // 1. Fetch order_items joined with product bitrefill info (incl. variant_packages map)
     const { data: items, error: itemsErr } = await supabase
       .from("order_items")
-      .select("id, product_id, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
+      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
       .eq("order_id", orderId);
     if (itemsErr) return json({ error: itemsErr.message }, 500);
 
@@ -61,7 +63,53 @@ Deno.serve(async (req) => {
     );
     if (targets.length === 0) return json({ success: true, fulfilled: 0, message: "Rien à livrer" });
 
+    // Fetch the order owner once — needed to attach the delivery ticket
+    const { data: orderRow } = await supabase
+      .from("orders").select("user_id").eq("id", orderId).maybeSingle();
+    const orderUserId: string | null = orderRow?.user_id || null;
+
+    // Helper: ensure a support ticket exists for this order, return its id
+    async function ensureTicket(): Promise<string | null> {
+      if (!orderUserId) return null;
+      const { data: existing } = await supabase
+        .from("support_tickets").select("id").eq("order_id", orderId).maybeSingle();
+      if (existing?.id) return existing.id;
+      const { data: created, error: cErr } = await supabase
+        .from("support_tickets")
+        .insert({ order_id: orderId, user_id: orderUserId, status: "open" })
+        .select("id").single();
+      if (cErr) { console.error("[bitrefill-fulfill] ticket create", cErr); return null; }
+      return created.id;
+    }
+
+    async function postDeliveryMessage(productLabel: string, delivery: any) {
+      const ticketId = await ensureTicket();
+      if (!ticketId || !orderUserId) return;
+      const lines: string[] = [`🎁 Livraison automatique — ${productLabel}`, ""];
+      if (delivery?.code) lines.push(`🔑 Code : ${delivery.code}`);
+      if (delivery?.pin) lines.push(`🔢 PIN : ${delivery.pin}`);
+      if (delivery?.link || delivery?.url) lines.push(`🔗 Lien : ${delivery.link || delivery.url}`);
+      if (delivery?.instructions) lines.push("", `ℹ️ ${delivery.instructions}`);
+      if (lines.length <= 2) lines.push("✅ Commande livrée. Détails disponibles dans votre commande.");
+      lines.push("", "⚠️ Non remboursable. Conservez ces informations en lieu sûr.");
+      try {
+        const encrypted = await encryptAES(lines.join("\n"));
+        await supabase.from("ticket_messages").insert({
+          ticket_id: ticketId,
+          sender_id: orderUserId,
+          sender_type: "admin",
+          encrypted_content: encrypted,
+        });
+        await supabase.from("support_tickets")
+          .update({ status: "replied", updated_at: new Date().toISOString() })
+          .eq("id", ticketId);
+      } catch (e) {
+        console.error("[bitrefill-fulfill] post ticket msg", e);
+      }
+    }
+
     const results: any[] = [];
+
 
     for (const item of targets) {
       const productId = item.products.bitrefill_product_id;
@@ -144,7 +192,14 @@ Deno.serve(async (req) => {
           raw: { ...invoiceData, last_check: delivery },
         }).eq("invoice_id", invoiceId);
 
+        // Auto-post redemption details into the order's support ticket
+        if (delivery) {
+          await postDeliveryMessage("Produit Bitrefill", delivery);
+        }
+
+
         results.push({ item_id: item.id, status: finalStatus, delivered: !!delivery });
+
       } catch (e: any) {
         await supabase.from("order_items").update({ bitrefill_status: "failed" }).eq("id", item.id);
         results.push({ item_id: item.id, status: "failed", error: e.message });
