@@ -199,17 +199,20 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                 <div className="px-4 pb-4 pt-1 space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
                   <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold pt-1">Articles</p>
                   {order.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-secondary/40 border border-border/60">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm text-foreground truncate font-medium">{item.product_name}</p>
-                        {item.variant_label && (
-                          <p className="text-[11px] text-muted-foreground truncate">{item.variant_label}</p>
-                        )}
+                    <div key={item.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-secondary/40 border border-border/60">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-foreground truncate font-medium">{item.product_name}</p>
+                          {item.variant_label && (
+                            <p className="text-[11px] text-muted-foreground truncate">{item.variant_label}</p>
+                          )}
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-[11px] text-muted-foreground">×{item.quantity}</p>
+                          <p className="text-sm font-semibold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-[11px] text-muted-foreground">×{item.quantity}</p>
-                        <p className="text-sm font-semibold text-primary">{(item.price * item.quantity).toFixed(2)} €</p>
-                      </div>
+                      <BitrefillRedemption item={item} />
                     </div>
                   ))}
 
