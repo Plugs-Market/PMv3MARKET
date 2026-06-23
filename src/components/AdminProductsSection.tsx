@@ -572,6 +572,28 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       ),
     }));
   };
+  const moveGroup = (gIndex: number, dir: -1 | 1) => {
+    setForm((f) => {
+      const next = [...f.variant_groups];
+      const to = gIndex + dir;
+      if (to < 0 || to >= next.length) return f;
+      [next[gIndex], next[to]] = [next[to], next[gIndex]];
+      return { ...f, variant_groups: next };
+    });
+  };
+  const moveGroupVariant = (gIndex: number, vIndex: number, dir: -1 | 1) => {
+    setForm((f) => ({
+      ...f,
+      variant_groups: f.variant_groups.map((g, i) => {
+        if (i !== gIndex) return g;
+        const vs = [...g.variants];
+        const to = vIndex + dir;
+        if (to < 0 || to >= vs.length) return g;
+        [vs[vIndex], vs[to]] = [vs[to], vs[vIndex]];
+        return { ...g, variants: vs };
+      }),
+    }));
+  };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Supprimer "${name}" ?`)) return;
