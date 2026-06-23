@@ -120,6 +120,14 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
 
+  // Auto-search avec debounce
+  useEffect(() => {
+    if (!q.trim()) { setResults([]); return; }
+    const t = setTimeout(() => { handleSearch(); }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line
+  }, [q, country]);
+
   const handleSearch = async () => {
     setSearching(true);
     try {
