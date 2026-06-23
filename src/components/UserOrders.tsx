@@ -1,10 +1,18 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
-import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import { toast } from "sonner";
+
+interface BitrefillDelivery {
+  code?: string;
+  pin?: string;
+  link?: string;
+  instructions?: string;
+}
 
 interface OrderItem {
   id: string;
@@ -12,6 +20,8 @@ interface OrderItem {
   variant_label: string | null;
   quantity: number;
   price: number;
+  bitrefill_status?: string | null;
+  bitrefill_delivery?: BitrefillDelivery | null;
 }
 
 interface TicketInfo {
