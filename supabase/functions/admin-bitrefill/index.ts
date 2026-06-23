@@ -320,7 +320,8 @@ Deno.serve(async (req) => {
       const pkg = (remote?.packages || []).find((p: any) => p.id === prod.bitrefill_package_id || String(p.value) === prod.bitrefill_package_id);
       if (!pkg) return json({ error: "Package introuvable côté Bitrefill" }, 404);
 
-      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const accountCur = await getAccountCurrency();
+      const priceEur = await convertToEur(Number(pkg.price ?? 0), accountCur);
       const markup = Number((prod.bitrefill_meta as any)?.markup_percent || 0);
       const finalPrice = Math.round(priceEur * (1 + markup / 100) * 100) / 100;
 
