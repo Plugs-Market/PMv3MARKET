@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
@@ -48,6 +48,7 @@ interface OrderDetails {
   created_at: string;
   items: OrderItem[];
   shipping: ShippingField[];
+  has_bitrefill_failed?: boolean;
 }
 
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
@@ -69,6 +70,7 @@ const AdminTickets = ({ }: {}) => {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
+  const [redelivering, setRedelivering] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
@@ -136,6 +138,36 @@ const AdminTickets = ({ }: {}) => {
       setSending(false);
     }
   };
+
+  const handleRedeliver = async () => {
+    if (!selectedTicket || redelivering) return;
+    setRedelivering(true);
+    try {
+      const { data } = await supabase.functions.invoke("admin-bitrefill", {
+        body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id },
+      });
+      if (data?.success) {
+        const delivered = (data.results || []).filter((r: any) => r.delivered).length;
+        const failed = (data.results || []).filter((r: any) => r.status === "failed").length;
+        if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
+        else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Bitrefill.`);
+        else toast.info("Relivraison déclenchée");
+        // Refresh order details + messages
+        const { data: od } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
+        });
+        if (od?.success) setOrderDetails(od.order);
+        await fetchMessages(selectedTicket.id);
+      } else {
+        toast.error(data?.error || "Erreur relivraison");
+      }
+    } catch {
+      toast.error("Erreur relivraison");
+    } finally {
+      setRedelivering(false);
+    }
+  };
+
 
   const updateTicketStatus = async (ticketId: string, status: string) => {
     setUpdatingStatus(true);
@@ -285,6 +317,25 @@ const AdminTickets = ({ }: {}) => {
                         <span className="text-foreground break-all">{f.value}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+                {orderDetails.has_bitrefill_failed && (
+                  <div className="border-t border-border pt-2">
+                    <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-destructive/10 border border-destructive/30">
+                      <div className="flex items-center gap-1.5 text-xs text-destructive font-medium">
+                        <Package size={12} />
+                        Livraison Bitrefill échouée
+                      </div>
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs gap-1"
+                        onClick={handleRedeliver}
+                        disabled={redelivering}
+                      >
+                        <RotateCw size={12} className={redelivering ? "animate-spin" : ""} />
+                        {redelivering ? "..." : "Relivrer"}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>

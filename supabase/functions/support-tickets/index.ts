@@ -238,12 +238,25 @@ Deno.serve(async (req) => {
       if (!order) return json({ success: false, error: "Commande introuvable" });
       if (!isAdmin && order.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
 
-      // Get order items
+      // Get order items (incl. bitrefill status to detect failed auto-deliveries)
       const { data: items } = await supabase
         .from("order_items")
-        .select("id, product_name, variant_label, quantity, price")
+        .select("id, product_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_invoice_id")
         .eq("order_id", order_id)
         .order("created_at", { ascending: true });
+
+      // Detect Bitrefill items that need a manual redelivery (admin-only flag in UI)
+      let hasBitrefillFailed = false;
+      const productIds = Array.from(new Set((items || []).map((it: any) => it.product_id).filter(Boolean)));
+      if (productIds.length > 0) {
+        const { data: prods } = await supabase
+          .from("products").select("id, bitrefill_product_id").in("id", productIds);
+        const bitrefillSet = new Set((prods || []).filter((p: any) => p.bitrefill_product_id).map((p: any) => p.id));
+        hasBitrefillFailed = (items || []).some((it: any) =>
+          bitrefillSet.has(it.product_id) &&
+          (it.bitrefill_status === "failed" || (!it.bitrefill_invoice_id && it.bitrefill_status !== "complete" && it.bitrefill_status !== "delivered"))
+        );
+      }
 
       // Get shipping fields (decrypted)
       const { data: shippingFields } = await supabase
@@ -267,6 +280,7 @@ Deno.serve(async (req) => {
           created_at: order.created_at,
           items: items || [],
           shipping: decryptedShipping,
+          has_bitrefill_failed: hasBitrefillFailed,
         },
       });
     }
