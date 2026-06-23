@@ -117,15 +117,39 @@ Deno.serve(async (req) => {
     }
 
     async function postDeliveryMessage(productLabel: string, delivery: any) {
+      // Extract eSIM-specific fields (Bitrefill uses various names depending on the operator)
+      const code: string | undefined =
+        delivery?.code || delivery?.activation_code || delivery?.confirmation_code;
+      const pin: string | undefined = delivery?.pin;
+      const link: string | undefined = delivery?.link || delivery?.url;
+      const smdp: string | undefined =
+        delivery?.sm_dp_plus_address ||
+        delivery?.smdp_address ||
+        delivery?.smdp ||
+        delivery?.smdp_plus ||
+        delivery?.dp_address;
+      const lpa: string | undefined =
+        delivery?.lpa ||
+        delivery?.lpa_string ||
+        (smdp && code ? `LPA:1$${smdp}$${code}` : undefined);
+
       const lines: string[] = [`🎁 Livraison automatique — ${productLabel}`, ""];
-      if (delivery?.code) lines.push(`🔑 Code : ${delivery.code}`);
-      if (delivery?.pin) lines.push(`🔢 PIN : ${delivery.pin}`);
-      if (delivery?.link || delivery?.url) lines.push(`🔗 Lien : ${delivery.link || delivery.url}`);
+      if (code) lines.push(`🔑 Code d'activation : ${code}`);
+      if (smdp) lines.push(`📡 Adresse SM-DP+ : ${smdp}`);
+      if (pin) lines.push(`🔢 PIN : ${pin}`);
+      if (link) lines.push(`🔗 Lien : ${link}`);
       if (delivery?.instructions) lines.push("", `ℹ️ ${delivery.instructions}`);
       if (lines.length <= 2) lines.push("✅ Commande livrée. Détails disponibles dans votre commande.");
       lines.push("", "⚠️ Non remboursable. Conservez ces informations en lieu sûr.");
       await postTicketMessage(lines.join("\n"), { setReplied: true });
+
+      // If we have a QR-encodable activation string, post the QR code as a second message
+      if (lpa) {
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=10&data=${encodeURIComponent(lpa)}`;
+        await postTicketMessage(`[IMAGE]${qrUrl}`);
+      }
     }
+
 
     async function postPendingMessage(productLabel: string) {
       await postTicketMessage(
