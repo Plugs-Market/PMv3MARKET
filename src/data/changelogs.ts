@@ -36,6 +36,51 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.107.0",
+    date: "2026-06-23",
+    title: "Archivage commandes/tickets, refonte livraison Bitrefill & édition variantes",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS ━━━━━━━━━━",
+      "Système d'archivage complet pour les commandes et les tickets : un élément archivé disparaît des listes actives et se retrouve dans une section dédiée.",
+      "Nouveau bouton « Relivrer » côté admin sur les tickets, utile lorsque le solde Bitrefill était insuffisant lors de la première tentative.",
+      "Possibilité de réordonner les déclinaisons de prix (types et variantes) directement sur la page d'ajout/modification d'un produit.",
+      "Icône « Edit » à côté du bouton Refresh dans la page Admin Bitrefill pour modifier les variantes d'un produit avant import dans la boutique.",
+      "━━━━━━━━━━ 👤 POUR LES UTILISATEURS ━━━━━━━━━━",
+      "Les tickets affichent désormais un message clair sur le statut de livraison (succès, échec, relivraison en cours) au lieu de rester vides en cas de problème Bitrefill.",
+      "Le bouton « Relivrer » n'est jamais visible côté utilisateur, même pour les comptes Admin consultant leur propre ticket.",
+      "━━━━━━━━━━ ⚙️ POUR L'ADMIN ━━━━━━━━━━",
+      "Nouvelles sections « Commandes archivées » et « Tickets archivés » dans Service Client, avec widgets dédiés.",
+      "Boutons Archiver / Désarchiver (icônes Archive / ArchiveRestore) sur chaque ligne de commande/ticket et dans l'en-tête du chat.",
+      "Ouvrir un ticket depuis « Mes commandes » donne désormais accès aux mêmes fonctions admin que depuis « Mes tickets » (page unifiée via AdminTickets).",
+      "Page d'édition produit : flèches haut/bas pour déplacer un groupe de variantes ou une déclinaison individuelle ; l'ordre est conservé à l'enregistrement.",
+      "━━━━━━━━━━ 🐛 CORRECTIONS ━━━━━━━━━━",
+      "Tickets vides corrigés : un message de statut de livraison est désormais systématiquement posté.",
+      "Navigation incohérente entre Mes commandes ↔ Mes tickets corrigée (mêmes contrôles partout).",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL fournie : ajout des colonnes `archived_at` sur `orders` et `support_tickets` + index associés.",
+      "Redéployer les edge functions `admin-shop`, `admin-bitrefill`, `support-tickets` et `bitrefill-fulfill`.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260623040311_4f7b19f0-fe67-448c-a885-81fb28e787ba.sql",
+      ],
+      modified: [
+        "src/components/AdminBitrefill.tsx",
+        "src/components/AdminCustomerService.tsx",
+        "src/components/AdminOrders.tsx",
+        "src/components/AdminProductsSection.tsx",
+        "src/components/AdminTickets.tsx",
+        "src/integrations/supabase/types.ts",
+        "supabase/functions/admin-bitrefill/index.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/bitrefill-fulfill/index.ts",
+        "supabase/functions/support-tickets/index.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.106.0",
     date: "2026-06-21",
     title: "Solde de points & récompenses de parrainage",
