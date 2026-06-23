@@ -49,17 +49,15 @@ Deno.serve(async (req) => {
     const orderId: string | undefined = body.order_id;
     if (!orderId) return json({ error: "order_id requis" }, 400);
 
-    // 1. Fetch order_items joined with product bitrefill info
+    // 1. Fetch order_items joined with product bitrefill info (incl. variant_packages map)
     const { data: items, error: itemsErr } = await supabase
       .from("order_items")
-      .select("id, product_id, quantity, price, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id)")
+      .select("id, product_id, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
       .eq("order_id", orderId);
     if (itemsErr) return json({ error: itemsErr.message }, 500);
 
     const targets = (items || []).filter((it: any) =>
-      it.products?.bitrefill_product_id &&
-      it.products?.bitrefill_package_id &&
-      !it.bitrefill_invoice_id // idempotent
+      it.products?.bitrefill_product_id && !it.bitrefill_invoice_id
     );
     if (targets.length === 0) return json({ success: true, fulfilled: 0, message: "Rien à livrer" });
 
@@ -67,7 +65,12 @@ Deno.serve(async (req) => {
 
     for (const item of targets) {
       const productId = item.products.bitrefill_product_id;
-      const packageId = item.products.bitrefill_package_id;
+      // Resolve package per variant_label, falling back to default package
+      const map = (item.products.bitrefill_meta as any)?.variant_packages || {};
+      const packageId =
+        (item.variant_label && map[item.variant_label]) ||
+        item.products.bitrefill_package_id;
+      if (!packageId) { results.push({ item_id: item.id, status: "failed", error: "Package introuvable" }); continue; }
       const qty = Math.max(1, Number(item.quantity) || 1);
 
       try {
