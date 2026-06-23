@@ -192,7 +192,14 @@ Deno.serve(async (req) => {
           raw: { ...invoiceData, last_check: delivery },
         }).eq("invoice_id", invoiceId);
 
+        // Auto-post redemption details into the order's support ticket
+        if (delivery) {
+          const label = [item.product_name, item.variant_label].filter(Boolean).join(" — ") || "Produit Bitrefill";
+          await postDeliveryMessage(label, delivery);
+        }
+
         results.push({ item_id: item.id, status: finalStatus, delivered: !!delivery });
+
       } catch (e: any) {
         await supabase.from("order_items").update({ bitrefill_status: "failed" }).eq("id", item.id);
         results.push({ item_id: item.id, status: "failed", error: e.message });
