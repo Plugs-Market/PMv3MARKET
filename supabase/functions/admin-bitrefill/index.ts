@@ -97,6 +97,66 @@ async function brFetch(path: string, init: RequestInit = {}): Promise<{ ok: bool
   return { ok: res.ok, status: res.status, body };
 }
 
+/* ---------- Currency conversion (Bitrefill account currency → EUR) ---------- */
+let _accountCurrency: string | null = null;
+async function getAccountCurrency(): Promise<string> {
+  if (_accountCurrency) return _accountCurrency;
+  const r = await brFetch("/accounts/balance");
+  const cur = (r.body?.data?.currency || r.body?.currency || "BTC").toString().toUpperCase();
+  _accountCurrency = cur;
+  return cur;
+}
+
+const _rateCache: Record<string, { rate: number; at: number }> = {};
+async function getEurRate(from: string): Promise<number> {
+  const key = from.toUpperCase();
+  if (key === "EUR") return 1;
+  const cached = _rateCache[key];
+  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.rate;
+
+  let rate = 0;
+  try {
+    if (key === "BTC") {
+      const res = await fetch("https://api.coinbase.com/v2/prices/BTC-EUR/spot");
+      const j = await res.json();
+      rate = Number(j?.data?.amount || 0);
+    } else {
+      // Fiat conversion via Frankfurter (ECB rates, free, no key)
+      const res = await fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(key)}&to=EUR`);
+      const j = await res.json();
+      rate = Number(j?.rates?.EUR || 0);
+    }
+  } catch (e) {
+    console.error("[admin-bitrefill] rate fetch failed", key, e);
+  }
+  if (!rate || !isFinite(rate)) {
+    // Fallback approximations (very rough — better than 0)
+    const fallback: Record<string, number> = { BTC: 90000, USD: 0.92, GBP: 1.17 };
+    rate = fallback[key] || 1;
+  }
+  _rateCache[key] = { rate, at: Date.now() };
+  return rate;
+}
+
+/**
+ * Convertit un prix Bitrefill (renvoyé dans la devise du compte) en EUR.
+ * - EUR : prix tel quel
+ * - BTC : montant supposé en satoshis (entiers) → BTC → EUR
+ * - autres fiat : prix * taux/EUR
+ */
+async function convertToEur(amount: number, accountCurrency: string): Promise<number> {
+  const cur = (accountCurrency || "BTC").toUpperCase();
+  if (!amount || !isFinite(amount)) return 0;
+  if (cur === "EUR") return amount;
+  const rate = await getEurRate(cur);
+  if (cur === "BTC") {
+    // Bitrefill renvoie le prix BTC en satoshis (entiers)
+    const btc = amount / 1e8;
+    return Math.round(btc * rate * 100) / 100;
+  }
+  return Math.round(amount * rate * 100) / 100;
+}
+
 /* ---------- Handler ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
