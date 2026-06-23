@@ -85,6 +85,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
+  const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
+
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
