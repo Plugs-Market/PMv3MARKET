@@ -432,6 +432,85 @@ Deno.serve(async (req) => {
       return json({ success: true, price: finalPrice, variants_updated: updatedVariants.length });
     }
 
+    /* ---- update_variants (edit packages of an imported product) ---- */
+    if (action === "update_variants") {
+      const id = body.id;
+      let packageIds: string[] = Array.isArray(body.package_ids)
+        ? body.package_ids.map((x: any) => String(x)) : [];
+      packageIds = Array.from(new Set(packageIds.filter(Boolean)));
+      const markupOverride = body.markup_percent !== undefined && body.markup_percent !== null
+        ? Number(body.markup_percent) : null;
+      if (!id || packageIds.length === 0) {
+        return json({ error: "id et au moins un package requis" }, 400);
+      }
+
+      const { data: prod, error: pErr } = await supabase
+        .from("products")
+        .select("id, bitrefill_product_id, bitrefill_meta")
+        .eq("id", id).maybeSingle();
+      if (pErr || !prod?.bitrefill_product_id) return json({ error: "Produit Bitrefill introuvable" }, 404);
+
+      const r = await brFetch(`/products/${encodeURIComponent(prod.bitrefill_product_id)}`);
+      if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
+      const product = enrichImages(r.body?.data ?? r.body);
+      const pkgs = (product?.packages || []).filter((p: any) =>
+        packageIds.includes(String(p.id)) || packageIds.includes(String(p.value)),
+      );
+      if (pkgs.length === 0) return json({ error: "Packages introuvables" }, 400);
+
+      const meta: any = prod.bitrefill_meta || {};
+      const markup = markupOverride !== null ? markupOverride : Number(meta.markup_percent || 0);
+      const accountCur = await getAccountCurrency();
+      const priced: { pkg: any; baseEur: number; finalEur: number; label: string }[] = [];
+      for (const p of pkgs) {
+        const baseEur = await convertToEur(Number(p.price ?? 0), accountCur);
+        const finalEur = Math.round(baseEur * (1 + markup / 100) * 100) / 100;
+        const label = `${p.value ?? ""}${p.currency ? " " + p.currency : (product.currency ? " " + product.currency : "")}`.trim() || String(p.id);
+        priced.push({ pkg: p, baseEur, finalEur, label });
+      }
+      priced.sort((a, b) => a.finalEur - b.finalEur);
+
+      const variantPackages: Record<string, string> = {};
+      for (const it of priced) variantPackages[it.label] = String(it.pkg.id ?? it.pkg.value);
+
+      // Wipe existing variants/groups and recreate
+      await supabase.from("product_variants").delete().eq("product_id", id);
+      await supabase.from("product_variant_groups").delete().eq("product_id", id);
+
+      if (priced.length > 1) {
+        const { data: group, error: gErr } = await supabase.from("product_variant_groups").insert({
+          product_id: id, name: "Montant", sort_order: 0,
+        }).select("id").single();
+        if (gErr) return json({ error: gErr.message }, 500);
+        const variantsPayload = priced.map((it, idx) => ({
+          product_id: id,
+          group_id: group.id,
+          label: it.label,
+          price: it.finalEur,
+          sort_order: idx,
+        }));
+        const { error: vErr } = await supabase.from("product_variants").insert(variantsPayload);
+        if (vErr) return json({ error: vErr.message }, 500);
+      }
+
+      const primary = priced[0];
+      await supabase.from("products").update({
+        price: primary.finalEur,
+        bitrefill_package_id: String(primary.pkg.id ?? primary.pkg.value),
+        bitrefill_currency: primary.pkg.currency || product.currency || null,
+        bitrefill_meta: {
+          ...meta,
+          value: primary.pkg.value,
+          base_price_eur: primary.baseEur,
+          markup_percent: markup,
+          variant_packages: variantPackages,
+          snapshot_at: new Date().toISOString(),
+        },
+      }).eq("id", id);
+
+      return json({ success: true, variants: priced.length, price_from: primary.finalEur });
+    }
+
     /* ---- unlink ---- */
     if (action === "unlink_product") {
       const id = body.id;
