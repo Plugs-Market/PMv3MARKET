@@ -244,32 +244,46 @@ Deno.serve(async (req) => {
       return json({ success: true, product });
     }
 
-    /* ---- import product ---- */
+    /* ---- import product (1+ packages → variants) ---- */
     if (action === "import_product") {
       const productId = (body.product_id || "").toString().trim();
-      const packageId = (body.package_id || "").toString().trim();
+      // Accept either package_ids (array, preferred) or legacy single package_id
+      let packageIds: string[] = Array.isArray(body.package_ids)
+        ? body.package_ids.map((x: any) => String(x))
+        : (body.package_id ? [String(body.package_id)] : []);
+      packageIds = Array.from(new Set(packageIds.filter(Boolean)));
       const categoryId = body.category_id ?? null;
       const subcategoryId = body.subcategory_id ?? null;
       const markupPercent = Number(body.markup_percent) || 0;
-      if (!productId || !packageId) return json({ error: "product_id et package_id requis" }, 400);
+      if (!productId || packageIds.length === 0) {
+        return json({ error: "product_id et au moins un package requis" }, 400);
+      }
 
       // Fetch fresh detail
       const r = await brFetch(`/products/${encodeURIComponent(productId)}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
-      const product = r.body?.data ?? r.body;
-      const pkg = (product?.packages || []).find((p: any) => p.id === packageId || String(p.value) === packageId);
-      if (!pkg) return json({ error: "Package introuvable" }, 400);
+      const product = enrichImages(r.body?.data ?? r.body);
+
+      const pkgs = (product?.packages || []).filter((p: any) =>
+        packageIds.includes(String(p.id)) || packageIds.includes(String(p.value)),
+      );
+      if (pkgs.length === 0) return json({ error: "Packages introuvables" }, 400);
 
       const accountCur = await getAccountCurrency();
-      const rawPrice = Number(pkg.price ?? 0);
-      const priceEur = await convertToEur(rawPrice, accountCur);
-      const finalPrice = Math.round(priceEur * (1 + markupPercent / 100) * 100) / 100;
+      // compute final price per package
+      const priced: { pkg: any; baseEur: number; finalEur: number; label: string }[] = [];
+      for (const p of pkgs) {
+        const baseEur = await convertToEur(Number(p.price ?? 0), accountCur);
+        const finalEur = Math.round(baseEur * (1 + markupPercent / 100) * 100) / 100;
+        const label = `${p.value ?? ""}${p.currency ? " " + p.currency : (product.currency ? " " + product.currency : "")}`.trim() || String(p.id);
+        priced.push({ pkg: p, baseEur, finalEur, label });
+      }
+      priced.sort((a, b) => a.finalEur - b.finalEur);
 
-      const name = `${product.name}${pkg.value ? ` — ${pkg.value} ${pkg.currency || product.currency || ""}`.trimEnd() : ""}`;
-      const description =
-        (product.description || product.redemption?.instructions || product.disclaimer || "").toString().slice(0, 4000);
-
-      const encName = await encryptAES(name);
+      const primary = priced[0];
+      const productName = product.name;
+      const description = (product.description || product.redemption?.instructions || product.disclaimer || "").toString().slice(0, 4000);
+      const encName = await encryptAES(productName);
       const encDesc = description ? await encryptAES(description) : null;
       const image = product.image || product.images?.[0] || null;
 
@@ -277,10 +291,14 @@ Deno.serve(async (req) => {
         .from("products").select("sort_order")
         .order("sort_order", { ascending: false }).limit(1).maybeSingle();
 
+      // variant_packages map: label → package_id (used at fulfill time)
+      const variantPackages: Record<string, string> = {};
+      for (const it of priced) variantPackages[it.label] = String(it.pkg.id ?? it.pkg.value);
+
       const { data: newProd, error } = await supabase.from("products").insert({
         name: encName,
         description: encDesc,
-        price: finalPrice,
+        price: primary.finalEur,
         image_url: image,
         image_urls: image ? [image] : [],
         image_group_ids: image ? [""] : [],
@@ -291,20 +309,41 @@ Deno.serve(async (req) => {
         stats_public: false,
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
         bitrefill_product_id: productId,
-        bitrefill_package_id: packageId,
-        bitrefill_currency: pkg.currency || product.currency || null,
+        bitrefill_package_id: String(primary.pkg.id ?? primary.pkg.value),
+        bitrefill_currency: primary.pkg.currency || product.currency || null,
         bitrefill_country: product.country_code || product.country || null,
         bitrefill_meta: {
-          name: product.name,
-          value: pkg.value,
-          base_price_eur: priceEur,
+          name: productName,
+          value: primary.pkg.value,
+          base_price_eur: primary.baseEur,
           markup_percent: markupPercent,
           redemption_methods: product.redemption_methods || null,
           country: product.country || product.country_code || null,
+          variant_packages: variantPackages,
           snapshot_at: new Date().toISOString(),
         },
       }).select("id").single();
       if (error) return json({ error: error.message }, 500);
+
+      // Create a variant group + variants when more than one package
+      if (priced.length > 1) {
+        const { data: group, error: gErr } = await supabase.from("product_variant_groups").insert({
+          product_id: newProd.id,
+          name: "Montant",
+          sort_order: 0,
+        }).select("id").single();
+        if (gErr) return json({ error: gErr.message }, 500);
+
+        const variantsPayload = priced.map((it, idx) => ({
+          product_id: newProd.id,
+          group_id: group.id,
+          label: it.label,
+          price: it.finalEur,
+          sort_order: idx,
+        }));
+        const { error: vErr } = await supabase.from("product_variants").insert(variantsPayload);
+        if (vErr) return json({ error: vErr.message }, 500);
+      }
 
       if (categoryId) {
         await supabase.from("product_categories").insert({ product_id: newProd.id, category_id: categoryId });
@@ -313,7 +352,13 @@ Deno.serve(async (req) => {
         await supabase.from("product_subcategories").insert({ product_id: newProd.id, subcategory_id: subcategoryId });
       }
 
-      return json({ success: true, id: newProd.id, name, price: finalPrice });
+      return json({
+        success: true,
+        id: newProd.id,
+        name: productName,
+        variants: priced.length,
+        price_from: primary.finalEur,
+      });
     }
 
     /* ---- list imported ---- */
