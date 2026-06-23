@@ -1,0 +1,302 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { encryptAES } from "../_shared/aes.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const KINGUIN_BASE = "https://gateway.kinguin.net";
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/* ---------- Auth ---------- */
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashSessionToken(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+/* ---------- Kinguin HTTP ---------- */
+function authHeaders(): Record<string, string> | null {
+  const key = Deno.env.get("KINGUIN_API_KEY");
+  if (!key) return null;
+  return { "X-Api-Key": key };
+}
+
+async function kgFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
+  const h = authHeaders();
+  if (!h) return { ok: false, status: 401, body: { error: "KINGUIN_API_KEY non configurée" } };
+  const res = await fetch(`${KINGUIN_BASE}${path}`, {
+    ...init,
+    headers: { ...h, "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+  let body: any = null;
+  try { body = await res.json(); } catch { body = null; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+/* ---------- Image helpers ---------- */
+function pickImage(p: any): string | null {
+  return p?.coverImage || p?.image || p?.images?.[0]?.url || p?.images?.[0] || null;
+}
+
+/* ---------- Handler ---------- */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const body = await req.json();
+    const { action, session_token } = body;
+
+    const admin = await validateAdmin(supabase, session_token || null);
+    if (!admin) return json({ error: "Accès refusé" }, 403);
+
+    /* ---- ping & balance ---- */
+    if (action === "ping") {
+      const configured = !!Deno.env.get("KINGUIN_API_KEY");
+      if (!configured) return json({ success: true, configured: false });
+      // Account info endpoint (Kinguin)
+      const acc = await kgFetch("/esa/api/v1/account");
+      if (!acc.ok) {
+        return json({ success: true, configured: true, connected: false, error: acc.body?.message || acc.body?.error || `HTTP ${acc.status}` });
+      }
+      return json({
+        success: true,
+        configured: true,
+        connected: true,
+        balance: acc.body ? { balance: acc.body?.balance ?? acc.body?.amount ?? null, currency: acc.body?.currency || "EUR", email: acc.body?.email } : null,
+      });
+    }
+
+    /* ---- search ---- */
+    if (action === "search") {
+      const q = (body.q || "").toString().trim();
+      const limit = Math.min(Number(body.limit) || 30, 60);
+      const params = new URLSearchParams();
+      if (q) params.set("name", q);
+      params.set("page", "1");
+      params.set("limit", String(limit));
+      params.set("sortBy", "bestseller");
+      const r = await kgFetch(`/esa/api/v1/products?${params.toString()}`);
+      if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
+      const list = r.body?.results || r.body?.products || r.body?.data || [];
+      const arr = Array.isArray(list) ? list : [];
+      return json({ success: true, products: arr.map((p: any) => ({
+        id: p.kinguinId || p.productId || p.id,
+        name: p.name || p.title,
+        image: pickImage(p),
+        price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
+        qty: p.qty ?? p.totalQty,
+        platform: p.platform || p.platformName,
+        regionalLimitations: p.regionalLimitations || p.region,
+        releaseDate: p.releaseDate,
+      })) });
+    }
+
+    /* ---- product detail ---- */
+    if (action === "product_detail") {
+      const id = (body.id || "").toString().trim();
+      if (!id) return json({ error: "id requis" }, 400);
+      const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(id)}`);
+      if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
+      const p = r.body || {};
+      const product = {
+        id: p.kinguinId || p.productId || id,
+        name: p.name || p.title,
+        description: p.description || p.shortDescription || "",
+        image: pickImage(p),
+        images: Array.isArray(p.images) ? p.images.map((i: any) => i.url || i) : [],
+        price: Number(p.price ?? 0),
+        qty: p.qty ?? p.totalQty,
+        platform: p.platform || p.platformName,
+        regionalLimitations: p.regionalLimitations || p.region,
+        releaseDate: p.releaseDate,
+        developers: p.developers,
+        publishers: p.publishers,
+        genres: p.genres,
+        languages: p.languages,
+        steam: p.steam,
+        offers: p.offers || [],
+      };
+      return json({ success: true, product });
+    }
+
+    /* ---- import product ---- */
+    if (action === "import_product") {
+      const productId = (body.product_id || "").toString().trim();
+      const categoryId = body.category_id ?? null;
+      const subcategoryId = body.subcategory_id ?? null;
+      const markupPercent = Number(body.markup_percent) || 0;
+      if (!productId) return json({ error: "product_id requis" }, 400);
+
+      const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(productId)}`);
+      if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
+      const p = r.body || {};
+
+      const basePrice = Number(p.price ?? 0);
+      if (!basePrice) return json({ error: "Prix Kinguin indisponible" }, 400);
+      const finalPrice = Math.round(basePrice * (1 + markupPercent / 100) * 100) / 100;
+
+      const productName = p.name || p.title || `Kinguin ${productId}`;
+      const description = (p.description || p.shortDescription || "").toString().slice(0, 4000);
+      const encName = await encryptAES(productName);
+      const encDesc = description ? await encryptAES(description) : null;
+      const image = pickImage(p);
+
+      const { data: maxOrder } = await supabase
+        .from("products").select("sort_order")
+        .order("sort_order", { ascending: false }).limit(1).maybeSingle();
+
+      const { data: newProd, error } = await supabase.from("products").insert({
+        name: encName,
+        description: encDesc,
+        price: finalPrice,
+        image_url: image,
+        image_urls: image ? [image] : [],
+        image_group_ids: image ? [""] : [],
+        video_urls: [],
+        video_group_ids: [],
+        product_type: "DIGITAL",
+        is_pinned: false,
+        stats_public: false,
+        sort_order: (maxOrder?.sort_order ?? 0) + 1,
+        kinguin_product_id: String(productId),
+        kinguin_meta: {
+          name: productName,
+          base_price_eur: basePrice,
+          markup_percent: markupPercent,
+          platform: p.platform || p.platformName || null,
+          region: p.regionalLimitations || p.region || null,
+          steam_app_id: p.steam?.steamAppId || p.steamAppId || null,
+          snapshot_at: new Date().toISOString(),
+        },
+      }).select("id").single();
+      if (error) return json({ error: error.message }, 500);
+
+      if (categoryId) {
+        await supabase.from("product_categories").insert({ product_id: newProd.id, category_id: categoryId });
+      }
+      if (subcategoryId) {
+        await supabase.from("product_subcategories").insert({ product_id: newProd.id, subcategory_id: subcategoryId });
+      }
+
+      return json({ success: true, id: newProd.id, name: productName, price: finalPrice });
+    }
+
+    /* ---- list imported ---- */
+    if (action === "list_imported") {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, price, image_url, kinguin_product_id, kinguin_meta, created_at")
+        .not("kinguin_product_id", "is", null)
+        .order("created_at", { ascending: false });
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, products: data || [] });
+    }
+
+    /* ---- sync (refresh price) ---- */
+    if (action === "sync_product") {
+      const id = body.id;
+      if (!id) return json({ error: "id requis" }, 400);
+      const { data: prod, error: pErr } = await supabase
+        .from("products")
+        .select("id, kinguin_product_id, kinguin_meta")
+        .eq("id", id).maybeSingle();
+      if (pErr || !prod?.kinguin_product_id) return json({ error: "Produit Kinguin introuvable" }, 404);
+
+      const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(prod.kinguin_product_id)}`);
+      if (!r.ok) return json({ error: r.body?.message || `Kinguin ${r.status}` }, r.status || 502);
+      const p = r.body || {};
+      const meta: any = prod.kinguin_meta || {};
+      const markup = Number(meta.markup_percent || 0);
+      const basePrice = Number(p.price ?? 0);
+      if (!basePrice) return json({ error: "Prix Kinguin indisponible" }, 400);
+      const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
+
+      await supabase.from("products").update({
+        price: finalPrice,
+        kinguin_meta: {
+          ...meta,
+          base_price_eur: basePrice,
+          snapshot_at: new Date().toISOString(),
+        },
+      }).eq("id", id);
+      return json({ success: true, price: finalPrice });
+    }
+
+    /* ---- update markup ---- */
+    if (action === "update_markup") {
+      const id = body.id;
+      const markupOverride = Number(body.markup_percent || 0);
+      if (!id) return json({ error: "id requis" }, 400);
+      const { data: prod } = await supabase
+        .from("products").select("kinguin_meta").eq("id", id).maybeSingle();
+      const meta: any = prod?.kinguin_meta || {};
+      const basePrice = Number(meta.base_price_eur || 0);
+      if (!basePrice) return json({ error: "Resync requis avant" }, 400);
+      const finalPrice = Math.round(basePrice * (1 + markupOverride / 100) * 100) / 100;
+      await supabase.from("products").update({
+        price: finalPrice,
+        kinguin_meta: { ...meta, markup_percent: markupOverride },
+      }).eq("id", id);
+      return json({ success: true, price: finalPrice });
+    }
+
+    /* ---- unlink ---- */
+    if (action === "unlink_product") {
+      const id = body.id;
+      if (!id) return json({ error: "id requis" }, 400);
+      await supabase.from("products").update({
+        kinguin_product_id: null,
+        kinguin_meta: null,
+      }).eq("id", id);
+      return json({ success: true });
+    }
+
+    /* ---- fulfill_order (manual retry) ---- */
+    if (action === "fulfill_order") {
+      const orderId = body.order_id;
+      if (!orderId) return json({ error: "order_id requis" }, 400);
+      const repostDelivered = body.repost_delivered === true;
+      const url = Deno.env.get("SUPABASE_URL")!;
+      const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const res = await fetch(`${url}/functions/v1/kinguin-fulfill`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+        body: JSON.stringify({ order_id: orderId, repost_delivered: repostDelivered }),
+      });
+      const data = await res.json().catch(() => ({}));
+      return json(data, res.status);
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e) {
+    console.error("[admin-kinguin] error:", e);
+    return json({ error: (e as Error).message || "Erreur serveur" }, 500);
+  }
+});
