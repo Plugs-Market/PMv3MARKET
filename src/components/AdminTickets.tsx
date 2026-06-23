@@ -71,6 +71,7 @@ const AdminTickets = ({ }: {}) => {
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
 
