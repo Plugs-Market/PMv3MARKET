@@ -3020,6 +3020,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          archived_at: string | null
           created_at: string
           id: string
           payment_method: string
@@ -3028,6 +3029,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           payment_method?: string
@@ -3036,6 +3038,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           payment_method?: string
@@ -3972,6 +3975,7 @@ export type Database = {
       }
       support_tickets: {
         Row: {
+          archived_at: string | null
           created_at: string
           id: string
           order_id: string
@@ -3980,6 +3984,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           order_id: string
@@ -3988,6 +3993,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           order_id?: string
