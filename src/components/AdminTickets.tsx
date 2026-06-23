@@ -87,7 +87,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     setLoading(true);
     try {
       const { data } = await supabase.functions.invoke("support-tickets", {
-        body: { action: "list_tickets", session_token: token },
+        body: { action: "list_tickets", session_token: token, archived: archivedView },
       });
       if (data?.success) setTickets(data.tickets || []);
       else toast.error(data?.error || "Erreur");
@@ -97,6 +97,20 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       setLoading(false);
     }
   };
+
+  const archiveTicket = async (ticketId: string) => {
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: archivedView ? "unarchive_ticket" : "archive_ticket", session_token: token, ticket_id: ticketId },
+      });
+      if (data?.success) {
+        toast.success(archivedView ? "Ticket désarchivé" : "Ticket archivé");
+        setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+        if (selectedTicket?.id === ticketId) setSelectedTicket(null);
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur"); }
+  };
+
 
   const fetchMessages = async (ticketId: string) => {
     const { data } = await supabase.functions.invoke("support-tickets", {
