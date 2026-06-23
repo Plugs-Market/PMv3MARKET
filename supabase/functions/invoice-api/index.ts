@@ -378,6 +378,7 @@ Deno.serve(async (req) => {
                     amount: eurReceived.toFixed(2),
                     order_id: pending.pending_order_id,
                   });
+                  triggerBitrefillFulfill(pending.pending_order_id);
                 }
                 return jsonRes({ success: true, invoice: null });
               } else {
