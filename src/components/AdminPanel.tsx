@@ -68,6 +68,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
+      {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("tools")} />}
 
 
 
