@@ -52,7 +52,11 @@ interface OrderDetails {
   has_bitrefill_items?: boolean;
   has_bitrefill_delivery?: boolean;
   has_bitrefill_failed?: boolean;
+  has_kinguin_items?: boolean;
+  has_kinguin_delivery?: boolean;
+  has_kinguin_failed?: boolean;
 }
+
 
 const TICKET_STATUS: Record<string, { label: string; color: string }> = {
   open: { label: "Ouvert", color: "bg-yellow-500/20 text-yellow-400" },
