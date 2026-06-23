@@ -106,6 +106,21 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange }: AdminTicke
 
   useEffect(() => { fetchTickets(); }, []);
 
+  // Auto-open a specific ticket when navigated with an orderId (from AdminOrders)
+  useEffect(() => {
+    if (!initialOrderId || autoSelectedRef.current || tickets.length === 0) return;
+    const t = tickets.find((x) => x.order_id === initialOrderId);
+    if (t) {
+      autoSelectedRef.current = true;
+      setSelectedTicket(t);
+    }
+  }, [initialOrderId, tickets]);
+
+  // Notify parent when entering/leaving the full-screen chat view
+  useEffect(() => {
+    onFullScreenChange?.(!!selectedTicket);
+  }, [selectedTicket, onFullScreenChange]);
+
   useEffect(() => {
     if (!selectedTicket) {
       setOrderDetails(null);
