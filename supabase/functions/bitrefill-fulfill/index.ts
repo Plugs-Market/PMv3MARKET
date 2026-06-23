@@ -63,7 +63,53 @@ Deno.serve(async (req) => {
     );
     if (targets.length === 0) return json({ success: true, fulfilled: 0, message: "Rien à livrer" });
 
+    // Fetch the order owner once — needed to attach the delivery ticket
+    const { data: orderRow } = await supabase
+      .from("orders").select("user_id").eq("id", orderId).maybeSingle();
+    const orderUserId: string | null = orderRow?.user_id || null;
+
+    // Helper: ensure a support ticket exists for this order, return its id
+    async function ensureTicket(): Promise<string | null> {
+      if (!orderUserId) return null;
+      const { data: existing } = await supabase
+        .from("support_tickets").select("id").eq("order_id", orderId).maybeSingle();
+      if (existing?.id) return existing.id;
+      const { data: created, error: cErr } = await supabase
+        .from("support_tickets")
+        .insert({ order_id: orderId, user_id: orderUserId, status: "open" })
+        .select("id").single();
+      if (cErr) { console.error("[bitrefill-fulfill] ticket create", cErr); return null; }
+      return created.id;
+    }
+
+    async function postDeliveryMessage(productLabel: string, delivery: any) {
+      const ticketId = await ensureTicket();
+      if (!ticketId || !orderUserId) return;
+      const lines: string[] = [`🎁 Livraison automatique — ${productLabel}`, ""];
+      if (delivery?.code) lines.push(`🔑 Code : ${delivery.code}`);
+      if (delivery?.pin) lines.push(`🔢 PIN : ${delivery.pin}`);
+      if (delivery?.link || delivery?.url) lines.push(`🔗 Lien : ${delivery.link || delivery.url}`);
+      if (delivery?.instructions) lines.push("", `ℹ️ ${delivery.instructions}`);
+      if (lines.length <= 2) lines.push("✅ Commande livrée. Détails disponibles dans votre commande.");
+      lines.push("", "⚠️ Non remboursable. Conservez ces informations en lieu sûr.");
+      try {
+        const encrypted = await encryptAES(lines.join("\n"));
+        await supabase.from("ticket_messages").insert({
+          ticket_id: ticketId,
+          sender_id: orderUserId,
+          sender_type: "admin",
+          encrypted_content: encrypted,
+        });
+        await supabase.from("support_tickets")
+          .update({ status: "replied", updated_at: new Date().toISOString() })
+          .eq("id", ticketId);
+      } catch (e) {
+        console.error("[bitrefill-fulfill] post ticket msg", e);
+      }
+    }
+
     const results: any[] = [];
+
 
     for (const item of targets) {
       const productId = item.products.bitrefill_product_id;
