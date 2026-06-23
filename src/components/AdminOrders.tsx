@@ -102,7 +102,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-shop", {
-        body: { action: "list_orders", session_token: token },
+        body: { action: "list_orders", session_token: token, archived: archivedView },
       });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur");
@@ -121,6 +121,19 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
       setLoading(false);
     }
   };
+
+  const archiveOrder = async (orderId: string) => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: orderId },
+      });
+      if (data?.success) {
+        toast.success(archivedView ? "Commande désarchivée" : "Commande archivée");
+        setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      } else toast.error(data?.error || "Erreur");
+    } catch { toast.error("Erreur"); }
+  };
+
 
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
