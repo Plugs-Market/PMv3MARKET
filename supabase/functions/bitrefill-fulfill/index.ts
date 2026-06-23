@@ -230,14 +230,18 @@ Deno.serve(async (req) => {
 
         // Auto-post redemption details into the order's support ticket
         if (delivery) {
-          await postDeliveryMessage("Produit Bitrefill", delivery);
+          await postDeliveryMessage(item.product_name || "Produit Bitrefill", delivery);
+        } else {
+          // Delivered to Bitrefill but no redemption info yet — let the client know
+          await postPendingMessage(item.product_name || "Produit Bitrefill");
         }
-
 
         results.push({ item_id: item.id, status: finalStatus, delivered: !!delivery });
 
       } catch (e: any) {
         await supabase.from("order_items").update({ bitrefill_status: "failed" }).eq("id", item.id);
+        // Notify the client without exposing internal error details
+        await postPendingMessage(item.product_name || "Produit Bitrefill");
         results.push({ item_id: item.id, status: "failed", error: e.message });
       }
     }
