@@ -51,16 +51,31 @@ Deno.serve(async (req) => {
     const orderId: string | undefined = body.order_id;
     if (!orderId) return json({ error: "order_id requis" }, 400);
 
-    // 1. Fetch order_items joined with product bitrefill info (incl. variant_packages map)
-    const { data: items, error: itemsErr } = await supabase
+    // 1. Fetch order_items, then fetch products separately (no FK relation declared)
+    const { data: rawItems, error: itemsErr } = await supabase
       .from("order_items")
-      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id, products:product_id(bitrefill_product_id, bitrefill_package_id, bitrefill_meta)")
+      .select("id, product_id, product_name, quantity, price, variant_label, bitrefill_status, bitrefill_invoice_id")
       .eq("order_id", orderId);
     if (itemsErr) return json({ error: itemsErr.message }, 500);
 
-    const targets = (items || []).filter((it: any) =>
+    const productIds = Array.from(new Set((rawItems || [])
+      .map((it: any) => it.product_id)
+      .filter((id: any) => id && id !== "00000000-0000-0000-0000-000000000000")));
+
+    let productsById: Record<string, any> = {};
+    if (productIds.length > 0) {
+      const { data: prods } = await supabase
+        .from("products")
+        .select("id, bitrefill_product_id, bitrefill_package_id, bitrefill_meta")
+        .in("id", productIds);
+      for (const p of prods || []) productsById[p.id] = p;
+    }
+
+    const items = (rawItems || []).map((it: any) => ({ ...it, products: productsById[it.product_id] || null }));
+    const targets = items.filter((it: any) =>
       it.products?.bitrefill_product_id && !it.bitrefill_invoice_id
     );
+    console.log("[bitrefill-fulfill] order", orderId, "items", items.length, "targets", targets.length);
     if (targets.length === 0) return json({ success: true, fulfilled: 0, message: "Rien à livrer" });
 
     // Fetch the order owner once — needed to attach the delivery ticket
@@ -113,10 +128,15 @@ Deno.serve(async (req) => {
 
     for (const item of targets) {
       const productId = item.products.bitrefill_product_id;
-      // Resolve package per variant_label, falling back to default package
-      const map = (item.products.bitrefill_meta as any)?.variant_packages || {};
+      // Resolve package per variant_label, with multiple matching strategies, falling back to default
+      const map: Record<string, string> = (item.products.bitrefill_meta as any)?.variant_packages || {};
+      const vl: string = item.variant_label || "";
+      // Strip a leading "<group> — " or "<group> - " prefix if present
+      const stripped = vl.replace(/^.*?\s[—-]\s/, "").trim();
       const packageId =
-        (item.variant_label && map[item.variant_label]) ||
+        (vl && map[vl]) ||
+        (stripped && map[stripped]) ||
+        Object.entries(map).find(([k]) => vl && (vl === k || vl.endsWith(k) || vl.includes(k)))?.[1] ||
         item.products.bitrefill_package_id;
       if (!packageId) { results.push({ item_id: item.id, status: "failed", error: "Package introuvable" }); continue; }
       const qty = Math.max(1, Number(item.quantity) || 1);
@@ -137,7 +157,10 @@ Deno.serve(async (req) => {
             auto_pay: true,
           }),
         });
-        if (!inv.ok) throw new Error(inv.body?.error?.message || inv.body?.error || `Bitrefill invoice ${inv.status}`);
+        if (!inv.ok) {
+          console.error("[bitrefill-fulfill] invoice fail", inv.status, JSON.stringify(inv.body));
+          throw new Error(inv.body?.error?.message || inv.body?.error || `Bitrefill invoice ${inv.status}: ${JSON.stringify(inv.body).slice(0, 200)}`);
+        }
 
         const invoiceData = inv.body?.data || inv.body;
         const invoiceId = invoiceData?.id;
