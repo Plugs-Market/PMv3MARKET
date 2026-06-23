@@ -237,7 +237,9 @@ Deno.serve(async (req) => {
       const pkg = (product?.packages || []).find((p: any) => p.id === packageId || String(p.value) === packageId);
       if (!pkg) return json({ error: "Package introuvable" }, 400);
 
-      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const accountCur = await getAccountCurrency();
+      const rawPrice = Number(pkg.price ?? 0);
+      const priceEur = await convertToEur(rawPrice, accountCur);
       const finalPrice = Math.round(priceEur * (1 + markupPercent / 100) * 100) / 100;
 
       const name = `${product.name}${pkg.value ? ` — ${pkg.value} ${pkg.currency || product.currency || ""}`.trimEnd() : ""}`;
