@@ -97,6 +97,66 @@ async function brFetch(path: string, init: RequestInit = {}): Promise<{ ok: bool
   return { ok: res.ok, status: res.status, body };
 }
 
+/* ---------- Currency conversion (Bitrefill account currency → EUR) ---------- */
+let _accountCurrency: string | null = null;
+async function getAccountCurrency(): Promise<string> {
+  if (_accountCurrency) return _accountCurrency;
+  const r = await brFetch("/accounts/balance");
+  const cur = (r.body?.data?.currency || r.body?.currency || "BTC").toString().toUpperCase();
+  _accountCurrency = cur;
+  return cur;
+}
+
+const _rateCache: Record<string, { rate: number; at: number }> = {};
+async function getEurRate(from: string): Promise<number> {
+  const key = from.toUpperCase();
+  if (key === "EUR") return 1;
+  const cached = _rateCache[key];
+  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.rate;
+
+  let rate = 0;
+  try {
+    if (key === "BTC") {
+      const res = await fetch("https://api.coinbase.com/v2/prices/BTC-EUR/spot");
+      const j = await res.json();
+      rate = Number(j?.data?.amount || 0);
+    } else {
+      // Fiat conversion via Frankfurter (ECB rates, free, no key)
+      const res = await fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(key)}&to=EUR`);
+      const j = await res.json();
+      rate = Number(j?.rates?.EUR || 0);
+    }
+  } catch (e) {
+    console.error("[admin-bitrefill] rate fetch failed", key, e);
+  }
+  if (!rate || !isFinite(rate)) {
+    // Fallback approximations (very rough — better than 0)
+    const fallback: Record<string, number> = { BTC: 90000, USD: 0.92, GBP: 1.17 };
+    rate = fallback[key] || 1;
+  }
+  _rateCache[key] = { rate, at: Date.now() };
+  return rate;
+}
+
+/**
+ * Convertit un prix Bitrefill (renvoyé dans la devise du compte) en EUR.
+ * - EUR : prix tel quel
+ * - BTC : montant supposé en satoshis (entiers) → BTC → EUR
+ * - autres fiat : prix * taux/EUR
+ */
+async function convertToEur(amount: number, accountCurrency: string): Promise<number> {
+  const cur = (accountCurrency || "BTC").toUpperCase();
+  if (!amount || !isFinite(amount)) return 0;
+  if (cur === "EUR") return amount;
+  const rate = await getEurRate(cur);
+  if (cur === "BTC") {
+    // Bitrefill renvoie le prix BTC en satoshis (entiers)
+    const btc = amount / 1e8;
+    return Math.round(btc * rate * 100) / 100;
+  }
+  return Math.round(amount * rate * 100) / 100;
+}
+
 /* ---------- Handler ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -148,7 +208,17 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "id requis" }, 400);
       const r = await brFetch(`/products/${encodeURIComponent(id)}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
-      return json({ success: true, product: r.body?.data ?? r.body });
+      const product = r.body?.data ?? r.body;
+      // Enrichir chaque package avec price_eur (converti depuis la devise du compte)
+      if (product?.packages?.length) {
+        const accountCur = await getAccountCurrency();
+        for (const p of product.packages) {
+          const raw = Number(p.price ?? 0);
+          p.price_eur = await convertToEur(raw, accountCur);
+        }
+        product._account_currency = accountCur;
+      }
+      return json({ success: true, product });
     }
 
     /* ---- import product ---- */
@@ -167,7 +237,9 @@ Deno.serve(async (req) => {
       const pkg = (product?.packages || []).find((p: any) => p.id === packageId || String(p.value) === packageId);
       if (!pkg) return json({ error: "Package introuvable" }, 400);
 
-      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const accountCur = await getAccountCurrency();
+      const rawPrice = Number(pkg.price ?? 0);
+      const priceEur = await convertToEur(rawPrice, accountCur);
       const finalPrice = Math.round(priceEur * (1 + markupPercent / 100) * 100) / 100;
 
       const name = `${product.name}${pkg.value ? ` — ${pkg.value} ${pkg.currency || product.currency || ""}`.trimEnd() : ""}`;
@@ -248,7 +320,8 @@ Deno.serve(async (req) => {
       const pkg = (remote?.packages || []).find((p: any) => p.id === prod.bitrefill_package_id || String(p.value) === prod.bitrefill_package_id);
       if (!pkg) return json({ error: "Package introuvable côté Bitrefill" }, 404);
 
-      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const accountCur = await getAccountCurrency();
+      const priceEur = await convertToEur(Number(pkg.price ?? 0), accountCur);
       const markup = Number((prod.bitrefill_meta as any)?.markup_percent || 0);
       const finalPrice = Math.round(priceEur * (1 + markup / 100) * 100) / 100;
 
