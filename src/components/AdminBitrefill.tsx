@@ -22,6 +22,16 @@ type BrProduct = {
   packages?: BrPackage[];
   range?: { min?: number; max?: number };
   type?: string;
+  in_stock?: boolean;
+  recipient_type?: string;
+};
+
+const pickImage = (p: any): string | null => {
+  const raw = p?.image || p?.images?.[0] || p?.logoImage || p?.logo || p?.icon || null;
+  if (!raw || typeof raw !== "string") return null;
+  if (raw.startsWith("//")) return "https:" + raw;
+  if (raw.startsWith("http")) return raw;
+  return "https://www.bitrefill.com" + (raw.startsWith("/") ? raw : "/" + raw);
 };
 
 type ImportedRow = {
