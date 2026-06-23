@@ -245,13 +245,21 @@ Deno.serve(async (req) => {
         .eq("order_id", order_id)
         .order("created_at", { ascending: true });
 
-      // Detect Bitrefill items that need a manual redelivery (admin-only flag in UI)
+      // Detect Bitrefill items and whether the admin can retry/repost the delivery.
       let hasBitrefillFailed = false;
+      let hasBitrefillItems = false;
+      let hasBitrefillDelivery = false;
       const productIds = Array.from(new Set((items || []).map((it: any) => it.product_id).filter(Boolean)));
       if (productIds.length > 0) {
         const { data: prods } = await supabase
           .from("products").select("id, bitrefill_product_id").in("id", productIds);
         const bitrefillSet = new Set((prods || []).filter((p: any) => p.bitrefill_product_id).map((p: any) => p.id));
+        hasBitrefillItems = (items || []).some((it: any) => bitrefillSet.has(it.product_id));
+        hasBitrefillDelivery = (items || []).some((it: any) =>
+          bitrefillSet.has(it.product_id) &&
+          !!it.bitrefill_invoice_id &&
+          (it.bitrefill_status === "complete" || it.bitrefill_status === "delivered")
+        );
         hasBitrefillFailed = (items || []).some((it: any) =>
           bitrefillSet.has(it.product_id) &&
           (it.bitrefill_status === "failed" || (!it.bitrefill_invoice_id && it.bitrefill_status !== "complete" && it.bitrefill_status !== "delivered"))
@@ -280,6 +288,8 @@ Deno.serve(async (req) => {
           created_at: order.created_at,
           items: items || [],
           shipping: decryptedShipping,
+          has_bitrefill_items: hasBitrefillItems,
+          has_bitrefill_delivery: hasBitrefillDelivery,
           has_bitrefill_failed: hasBitrefillFailed,
         },
       });

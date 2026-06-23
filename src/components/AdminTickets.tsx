@@ -48,6 +48,8 @@ interface OrderDetails {
   created_at: string;
   items: OrderItem[];
   shipping: ShippingField[];
+  has_bitrefill_items?: boolean;
+  has_bitrefill_delivery?: boolean;
   has_bitrefill_failed?: boolean;
 }
 
@@ -181,12 +183,14 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     setRedelivering(true);
     try {
       const { data } = await supabase.functions.invoke("admin-bitrefill", {
-        body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id },
+        body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id, repost_delivered: true },
       });
       if (data?.success) {
         const delivered = (data.results || []).filter((r: any) => r.delivered).length;
+        const reposted = (data.results || []).filter((r: any) => r.reposted).length;
         const failed = (data.results || []).filter((r: any) => r.status === "failed").length;
-        if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
+        if (reposted > 0) toast.success(`Informations repostées (${reposted})`);
+        else if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
         else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Bitrefill.`);
         else toast.info("Relivraison déclenchée");
         // Refresh order details + messages
@@ -369,12 +373,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     ))}
                   </div>
                 )}
-                {orderDetails.has_bitrefill_failed && (
+                {orderDetails.has_bitrefill_items && (orderDetails.has_bitrefill_failed || orderDetails.has_bitrefill_delivery) && (
                   <div className="border-t border-border pt-2">
-                    <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-destructive/10 border border-destructive/30">
-                      <div className="flex items-center gap-1.5 text-xs text-destructive font-medium">
+                    <div className={`flex items-center justify-between gap-2 p-2 rounded-lg border ${orderDetails.has_bitrefill_failed ? "bg-destructive/10 border-destructive/30" : "bg-primary/10 border-primary/30"}`}>
+                      <div className={`flex items-center gap-1.5 text-xs font-medium ${orderDetails.has_bitrefill_failed ? "text-destructive" : "text-primary"}`}>
                         <Package size={12} />
-                        Livraison Bitrefill échouée
+                        {orderDetails.has_bitrefill_failed ? "Livraison Bitrefill échouée" : "Livraison Bitrefill disponible"}
                       </div>
                       <Button
                         size="sm"
@@ -383,7 +387,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                         disabled={redelivering}
                       >
                         <RotateCw size={12} className={redelivering ? "animate-spin" : ""} />
-                        {redelivering ? "..." : "Relivrer"}
+                        {redelivering ? "..." : orderDetails.has_bitrefill_failed ? "Relivrer" : "Reposter"}
                       </Button>
                     </div>
                   </div>
