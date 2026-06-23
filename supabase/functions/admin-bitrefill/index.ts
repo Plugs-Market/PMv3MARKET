@@ -372,7 +372,7 @@ Deno.serve(async (req) => {
       return json({ success: true, products: data || [] });
     }
 
-    /* ---- sync (refresh price) ---- */
+    /* ---- sync (refresh price + variants) ---- */
     if (action === "sync_product") {
       const id = body.id;
       if (!id) return json({ error: "id requis" }, 400);
@@ -385,23 +385,51 @@ Deno.serve(async (req) => {
       const r = await brFetch(`/products/${encodeURIComponent(prod.bitrefill_product_id)}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
       const remote = r.body?.data ?? r.body;
-      const pkg = (remote?.packages || []).find((p: any) => p.id === prod.bitrefill_package_id || String(p.value) === prod.bitrefill_package_id);
-      if (!pkg) return json({ error: "Package introuvable côté Bitrefill" }, 404);
+      const remotePkgs: any[] = remote?.packages || [];
+      const findPkg = (pkgId: string) =>
+        remotePkgs.find((p: any) => String(p.id) === String(pkgId) || String(p.value) === String(pkgId));
 
       const accountCur = await getAccountCurrency();
-      const priceEur = await convertToEur(Number(pkg.price ?? 0), accountCur);
-      const markup = Number((prod.bitrefill_meta as any)?.markup_percent || 0);
-      const finalPrice = Math.round(priceEur * (1 + markup / 100) * 100) / 100;
+      const meta: any = prod.bitrefill_meta || {};
+      const markup = Number(meta.markup_percent || 0);
+      const variantPackages: Record<string, string> = meta.variant_packages || {};
+
+      // Refresh associated variants
+      const { data: variants } = await supabase
+        .from("product_variants")
+        .select("id, label")
+        .eq("product_id", id);
+
+      const updatedVariants: { label: string; price: number }[] = [];
+      if (variants && variants.length > 0) {
+        for (const v of variants) {
+          const pkgId = variantPackages[v.label];
+          const pkg = pkgId ? findPkg(pkgId) : null;
+          if (!pkg) continue;
+          const baseEur = await convertToEur(Number(pkg.price ?? 0), accountCur);
+          const finalEur = Math.round(baseEur * (1 + markup / 100) * 100) / 100;
+          await supabase.from("product_variants").update({ price: finalEur }).eq("id", v.id);
+          updatedVariants.push({ label: v.label, price: finalEur });
+        }
+      }
+
+      const primaryPkg = findPkg(prod.bitrefill_package_id || "") || remotePkgs[0];
+      if (!primaryPkg) return json({ error: "Package introuvable côté Bitrefill" }, 404);
+      const priceEur = await convertToEur(Number(primaryPkg.price ?? 0), accountCur);
+      let finalPrice = Math.round(priceEur * (1 + markup / 100) * 100) / 100;
+      if (updatedVariants.length > 0) {
+        finalPrice = Math.min(...updatedVariants.map((v) => v.price));
+      }
 
       await supabase.from("products").update({
         price: finalPrice,
         bitrefill_meta: {
-          ...(prod.bitrefill_meta as any || {}),
+          ...meta,
           base_price_eur: priceEur,
           snapshot_at: new Date().toISOString(),
         },
       }).eq("id", id);
-      return json({ success: true, price: finalPrice });
+      return json({ success: true, price: finalPrice, variants_updated: updatedVariants.length });
     }
 
     /* ---- unlink ---- */
