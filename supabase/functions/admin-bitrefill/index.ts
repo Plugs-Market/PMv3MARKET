@@ -1,0 +1,285 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const BITREFILL_BASE = "https://api.bitrefill.com/v2";
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/* ---------- AES (same scheme as admin-shop) ---------- */
+function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+function bytesToBase64(b: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+}
+let _cachedKey: CryptoKey | null = null;
+async function getAESKey(): Promise<CryptoKey> {
+  if (_cachedKey) return _cachedKey;
+  const keyHex = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!keyHex) throw new Error("AES_ENCRYPTION_KEY not set");
+  let keyBytes: Uint8Array;
+  if (/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+    keyBytes = hexToBytes(keyHex);
+  } else {
+    const encoded = new TextEncoder().encode(keyHex);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+    keyBytes = new Uint8Array(hashBuffer);
+  }
+  _cachedKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return _cachedKey;
+}
+async function encryptAES(plaintext: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+  return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ciphertext));
+}
+
+/* ---------- Auth ---------- */
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashSessionToken(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+/* ---------- Bitrefill HTTP ---------- */
+function authHeaders(): Record<string, string> | null {
+  const key = Deno.env.get("BITREFILL_API_KEY");
+  if (!key) return null;
+  // Support both Personal (Bearer) and Business ("id:secret" → Basic)
+  if (key.includes(":") && !key.startsWith("sk_")) {
+    return { Authorization: "Basic " + btoa(key) };
+  }
+  return { Authorization: `Bearer ${key}` };
+}
+
+async function brFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
+  const h = authHeaders();
+  if (!h) return { ok: false, status: 401, body: { error: "BITREFILL_API_KEY non configurée" } };
+  const res = await fetch(`${BITREFILL_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...h,
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  let body: any = null;
+  try { body = await res.json(); } catch { body = null; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+/* ---------- Handler ---------- */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const body = await req.json();
+    const { action, session_token } = body;
+
+    const admin = await validateAdmin(supabase, session_token || null);
+    if (!admin) return json({ error: "Accès refusé" }, 403);
+
+    /* ---- ping & balance ---- */
+    if (action === "ping") {
+      const configured = !!Deno.env.get("BITREFILL_API_KEY");
+      if (!configured) return json({ success: true, configured: false });
+      const ping = await brFetch("/ping");
+      if (!ping.ok) return json({ success: true, configured: true, connected: false, error: ping.body?.error || `HTTP ${ping.status}` });
+      const bal = await brFetch("/accounts/balance");
+      return json({
+        success: true,
+        configured: true,
+        connected: true,
+        balance: bal.ok ? bal.body?.data ?? null : null,
+      });
+    }
+
+    /* ---- search ---- */
+    if (action === "search") {
+      const q = (body.q || "").toString().trim();
+      const country = (body.country || "").toString().trim();
+      const limit = Math.min(Number(body.limit) || 30, 60);
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (country) params.set("country", country);
+      params.set("limit", String(limit));
+      const r = await brFetch(`/products/search?${params.toString()}`);
+      if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
+      return json({ success: true, products: r.body?.data ?? r.body ?? [] });
+    }
+
+    /* ---- product detail ---- */
+    if (action === "product_detail") {
+      const id = (body.id || "").toString().trim();
+      if (!id) return json({ error: "id requis" }, 400);
+      const r = await brFetch(`/products/${encodeURIComponent(id)}`);
+      if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
+      return json({ success: true, product: r.body?.data ?? r.body });
+    }
+
+    /* ---- import product ---- */
+    if (action === "import_product") {
+      const productId = (body.product_id || "").toString().trim();
+      const packageId = (body.package_id || "").toString().trim();
+      const categoryId = body.category_id ?? null;
+      const subcategoryId = body.subcategory_id ?? null;
+      const markupPercent = Number(body.markup_percent) || 0;
+      if (!productId || !packageId) return json({ error: "product_id et package_id requis" }, 400);
+
+      // Fetch fresh detail
+      const r = await brFetch(`/products/${encodeURIComponent(productId)}`);
+      if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
+      const product = r.body?.data ?? r.body;
+      const pkg = (product?.packages || []).find((p: any) => p.id === packageId || String(p.value) === packageId);
+      if (!pkg) return json({ error: "Package introuvable" }, 400);
+
+      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const finalPrice = Math.round(priceEur * (1 + markupPercent / 100) * 100) / 100;
+
+      const name = `${product.name}${pkg.value ? ` — ${pkg.value} ${pkg.currency || product.currency || ""}`.trimEnd() : ""}`;
+      const description =
+        (product.description || product.redemption?.instructions || product.disclaimer || "").toString().slice(0, 4000);
+
+      const encName = await encryptAES(name);
+      const encDesc = description ? await encryptAES(description) : null;
+      const image = product.image || product.images?.[0] || null;
+
+      const { data: maxOrder } = await supabase
+        .from("products").select("sort_order")
+        .order("sort_order", { ascending: false }).limit(1).maybeSingle();
+
+      const { data: newProd, error } = await supabase.from("products").insert({
+        name: encName,
+        description: encDesc,
+        price: finalPrice,
+        image_url: image,
+        image_urls: image ? [image] : [],
+        image_group_ids: image ? [""] : [],
+        video_urls: [],
+        video_group_ids: [],
+        product_type: "DIGITAL",
+        is_pinned: false,
+        stats_public: false,
+        sort_order: (maxOrder?.sort_order ?? 0) + 1,
+        bitrefill_product_id: productId,
+        bitrefill_package_id: packageId,
+        bitrefill_currency: pkg.currency || product.currency || null,
+        bitrefill_country: product.country_code || product.country || null,
+        bitrefill_meta: {
+          name: product.name,
+          value: pkg.value,
+          base_price_eur: priceEur,
+          markup_percent: markupPercent,
+          redemption_methods: product.redemption_methods || null,
+          country: product.country || product.country_code || null,
+          snapshot_at: new Date().toISOString(),
+        },
+      }).select("id").single();
+      if (error) return json({ error: error.message }, 500);
+
+      if (categoryId) {
+        await supabase.from("product_categories").insert({ product_id: newProd.id, category_id: categoryId });
+      }
+      if (subcategoryId) {
+        await supabase.from("product_subcategories").insert({ product_id: newProd.id, subcategory_id: subcategoryId });
+      }
+
+      return json({ success: true, id: newProd.id, name, price: finalPrice });
+    }
+
+    /* ---- list imported ---- */
+    if (action === "list_imported") {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, price, image_url, bitrefill_product_id, bitrefill_package_id, bitrefill_currency, bitrefill_country, bitrefill_meta, created_at")
+        .not("bitrefill_product_id", "is", null)
+        .order("created_at", { ascending: false });
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, products: data || [] });
+    }
+
+    /* ---- sync (refresh price) ---- */
+    if (action === "sync_product") {
+      const id = body.id;
+      if (!id) return json({ error: "id requis" }, 400);
+      const { data: prod, error: pErr } = await supabase
+        .from("products")
+        .select("id, bitrefill_product_id, bitrefill_package_id, bitrefill_meta")
+        .eq("id", id).maybeSingle();
+      if (pErr || !prod?.bitrefill_product_id) return json({ error: "Produit Bitrefill introuvable" }, 404);
+
+      const r = await brFetch(`/products/${encodeURIComponent(prod.bitrefill_product_id)}`);
+      if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
+      const remote = r.body?.data ?? r.body;
+      const pkg = (remote?.packages || []).find((p: any) => p.id === prod.bitrefill_package_id || String(p.value) === prod.bitrefill_package_id);
+      if (!pkg) return json({ error: "Package introuvable côté Bitrefill" }, 404);
+
+      const priceEur = Number(pkg.price_eur ?? pkg.eur_price ?? pkg.price ?? 0);
+      const markup = Number((prod.bitrefill_meta as any)?.markup_percent || 0);
+      const finalPrice = Math.round(priceEur * (1 + markup / 100) * 100) / 100;
+
+      await supabase.from("products").update({
+        price: finalPrice,
+        bitrefill_meta: {
+          ...(prod.bitrefill_meta as any || {}),
+          base_price_eur: priceEur,
+          snapshot_at: new Date().toISOString(),
+        },
+      }).eq("id", id);
+      return json({ success: true, price: finalPrice });
+    }
+
+    /* ---- unlink ---- */
+    if (action === "unlink_product") {
+      const id = body.id;
+      if (!id) return json({ error: "id requis" }, 400);
+      await supabase.from("products").update({
+        bitrefill_product_id: null,
+        bitrefill_package_id: null,
+        bitrefill_currency: null,
+        bitrefill_country: null,
+        bitrefill_meta: null,
+      }).eq("id", id);
+      return json({ success: true });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e) {
+    console.error("[admin-bitrefill] error:", e);
+    return json({ error: (e as Error).message || "Erreur serveur" }, 500);
+  }
+});
