@@ -80,8 +80,8 @@ Deno.serve(async (req) => {
     if (action === "ping") {
       const configured = !!Deno.env.get("KINGUIN_API_KEY");
       if (!configured) return json({ success: true, configured: false });
-      // Account info endpoint (Kinguin)
-      const acc = await kgFetch("/esa/api/v1/account");
+      // Kinguin n'expose pas d'endpoint /account public — on teste via /products?limit=1
+      const acc = await kgFetch("/esa/api/v1/products?limit=1");
       if (!acc.ok) {
         return json({ success: true, configured: true, connected: false, error: acc.body?.message || acc.body?.error || `HTTP ${acc.status}` });
       }
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
         success: true,
         configured: true,
         connected: true,
-        balance: acc.body ? { balance: acc.body?.balance ?? acc.body?.amount ?? null, currency: acc.body?.currency || "EUR", email: acc.body?.email } : null,
+        balance: null,
       });
     }
 
