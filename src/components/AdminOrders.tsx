@@ -522,6 +522,15 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
                         🔒 Ticket support ({order.ticket.message_count} msg) — accès restreint
                       </div>
                     )}
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-2"
+                      onClick={() => archiveOrder(order.id)}
+                    >
+                      {archivedView ? <><ArchiveRestore size={14} /> Désarchiver</> : <><Archive size={14} /> Archiver</>}
+                    </Button>
                   </div>
                 )}
               </div>
