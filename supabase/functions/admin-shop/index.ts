@@ -773,11 +773,15 @@ Deno.serve(async (req) => {
 
     // LIST ORDERS (admin)
     if (action === "list_orders") {
-      const { data: orders, error: ordErr } = await supabase
+      const archivedOnly = !!body.archived;
+      let q = supabase
         .from("orders")
-        .select("id, user_id, total, status, created_at")
+        .select("id, user_id, total, status, created_at, archived_at")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (archivedOnly) q = q.not("archived_at", "is", null);
+      else q = q.is("archived_at", null);
+      const { data: orders, error: ordErr } = await q;
 
       if (ordErr) throw ordErr;
 
