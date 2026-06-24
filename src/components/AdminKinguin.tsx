@@ -285,6 +285,8 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
+
+  const openEdit = (row: ImportedRow) => {
     setEditRow(row);
     setEditMarkup(Number((row.kinguin_meta as any)?.markup_percent ?? 15));
   };
