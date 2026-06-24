@@ -462,6 +462,11 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                     {(r.bitrefill_meta as any)?.value || r.bitrefill_package_id} · {r.bitrefill_currency} · {r.price} €
                   </p>
                 </div>
+                <Button asChild size="icon" variant="ghost" title="Voir sur Bitrefill">
+                  <a href={bitrefillUrl(r.bitrefill_product_id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} className="text-primary" />
+                  </a>
+                </Button>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
                 <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier les variantes"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
@@ -477,6 +482,16 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> Importer {detail?.name}</DialogTitle>
             <DialogDescription>Sélectionne un ou plusieurs montants — chacun deviendra une déclinaison du produit.</DialogDescription>
+            {detail && (
+              <a
+                href={bitrefillUrl(detail.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline w-fit"
+              >
+                <ExternalLink size={11} /> Voir la page sur Bitrefill
+              </a>
+            )}
           </DialogHeader>
 
           {detailLoading ? (
