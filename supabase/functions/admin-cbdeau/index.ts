@@ -390,7 +390,7 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: productName,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
+          public_price_ttc: p.price_ttc,
           base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
@@ -457,7 +457,7 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           ...meta,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
+          public_price_ttc: p.price_ttc,
           base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
@@ -567,7 +567,7 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: p.name,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
+          public_price_ttc: p.price_ttc,
           base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
@@ -608,7 +608,7 @@ Deno.serve(async (req) => {
       await supabase.from("product_variants").update({
         price: finalPrice,
         cbdeau_margin_percent: markup,
-        cbdeau_meta: { ...meta, base_price_ttc: basePrice, public_price_ttc: publicPrice, base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100, public_price_ht: p.price, vip_discount_percent: vipDiscount, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
+        cbdeau_meta: { ...meta, base_price_ttc: basePrice, public_price_ttc: p.price_ttc, base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100, public_price_ht: p.price, vip_discount_percent: vipDiscount, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
       } as any).eq("id", variantId);
       return json({ success: true, price: finalPrice, stock: p.quantity });
     }
