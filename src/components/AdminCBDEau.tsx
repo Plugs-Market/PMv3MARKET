@@ -181,6 +181,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
         if (!attachVariantId) { toast.error("Sélectionne une variante"); setImporting(false); return; }
         const d = await invoke("attach_to_variant", {
           variant_id: attachVariantId, reference: detail.id, markup_percent: markup,
+          vip_discount_percent: vipDiscount,
         });
         toast.success(`Variante liée — ${d.price} €`);
         setDetail(null); refetchShop(); loadAttachedVariants();
@@ -190,6 +191,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
           category_id: catId || null,
           subcategory_id: subId || null,
           markup_percent: markup,
+          vip_discount_percent: vipDiscount,
         });
         toast.success(`Importé : ${d.name} — ${d.price} €`);
         setDetail(null); refetchShop(); loadImported();
