@@ -56,6 +56,11 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
   const [hideUnavail, setHideUnavail] = useState(true);
   const [catFilter, setCatFilter] = useState<string>("");
   const [allCats, setAllCats] = useState<string[]>([]);
+  const [vipDiscount, setVipDiscount] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("cbdeau_vip_discount") || "0");
+    return Number.isFinite(saved) ? saved : 0;
+  });
+  useEffect(() => { localStorage.setItem("cbdeau_vip_discount", String(vipDiscount)); }, [vipDiscount]);
   const PAGE_SIZE = 40;
 
   const [detail, setDetail] = useState<CbdProduct | null>(null);
