@@ -378,7 +378,10 @@ Deno.serve(async (req) => {
 
       const meta: any = prod.cbdeau_meta || {};
       const markup = Number(meta.markup_percent || 0);
-      const basePrice = p.price_ttc;
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent ?? meta.vip_discount_percent ?? 0)));
+      const vipFactor = 1 - vipDiscount / 100;
+      const publicPrice = p.price_ttc;
+      const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
 
       await supabase.from("products").update({
@@ -386,7 +389,10 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           ...meta,
           base_price_ttc: basePrice,
-          base_price_ht: p.price,
+          public_price_ttc: publicPrice,
+          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ht: p.price,
+          vip_discount_percent: vipDiscount,
           tva: p.tva,
           stock: p.quantity,
           snapshot_at: new Date().toISOString(),
