@@ -141,10 +141,15 @@ const Index = () => {
 
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
+  const isAdmin = user?.grade === "Admin";
+  const noMenuFilter = !effectiveCategoryId && !selectedSubcategoryId;
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let result = products
       .filter((p) => {
+        if (!isAdmin && p.is_active === false) return false;
+        if (!isAdmin && noMenuFilter && p.show_on_home === false) return false;
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
         if (q) {
