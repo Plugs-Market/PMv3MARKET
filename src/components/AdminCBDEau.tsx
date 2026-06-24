@@ -56,6 +56,11 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
   const [hideUnavail, setHideUnavail] = useState(true);
   const [catFilter, setCatFilter] = useState<string>("");
   const [allCats, setAllCats] = useState<string[]>([]);
+  const [vipDiscount, setVipDiscount] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("cbdeau_vip_discount") || "0");
+    return Number.isFinite(saved) ? saved : 0;
+  });
+  useEffect(() => { localStorage.setItem("cbdeau_vip_discount", String(vipDiscount)); }, [vipDiscount]);
   const PAGE_SIZE = 40;
 
   const [detail, setDetail] = useState<CbdProduct | null>(null);
@@ -132,7 +137,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
     const t = setTimeout(() => { handleSearch(1, false); }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line
-  }, [q, hideUnavail, catFilter]);
+  }, [q, hideUnavail, catFilter, vipDiscount]);
 
   const handleSearch = async (nextPage = 1, append = false) => {
     if (append) setLoadingMore(true); else setSearching(true);
@@ -141,6 +146,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
         q, limit: PAGE_SIZE, page: nextPage,
         hide_unavailable: hideUnavail,
         category: catFilter || undefined,
+        vip_discount_percent: vipDiscount,
       });
       const list = Array.isArray(d.products) ? d.products : [];
       setResults((prev) => append ? [...prev, ...list] : list);
@@ -161,7 +167,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
     setDetailLoading(true);
     loadShopProducts();
     try {
-      const d = await invoke("product_detail", { id: p.id });
+      const d = await invoke("product_detail", { id: p.id, vip_discount_percent: vipDiscount });
       setDetail(d.product);
     } catch (e: any) { toast.error(e.message); }
     finally { setDetailLoading(false); }
@@ -175,6 +181,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
         if (!attachVariantId) { toast.error("Sélectionne une variante"); setImporting(false); return; }
         const d = await invoke("attach_to_variant", {
           variant_id: attachVariantId, reference: detail.id, markup_percent: markup,
+          vip_discount_percent: vipDiscount,
         });
         toast.success(`Variante liée — ${d.price} €`);
         setDetail(null); refetchShop(); loadAttachedVariants();
@@ -184,6 +191,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
           category_id: catId || null,
           subcategory_id: subId || null,
           markup_percent: markup,
+          vip_discount_percent: vipDiscount,
         });
         toast.success(`Importé : ${d.name} — ${d.price} €`);
         setDetail(null); refetchShop(); loadImported();
@@ -194,7 +202,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
 
   const handleSync = async (id: string) => {
     try {
-      const d = await invoke("sync_product", { id });
+      const d = await invoke("sync_product", { id, vip_discount_percent: vipDiscount });
       toast.success(`Mis à jour : ${d.price} € (stock ${d.stock})`);
       loadImported(); refetchShop();
     } catch (e: any) { toast.error(e.message); }
@@ -208,7 +216,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
 
   const handleSyncVariant = async (variantId: string) => {
     try {
-      const d = await invoke("sync_variant", { variant_id: variantId });
+      const d = await invoke("sync_variant", { variant_id: variantId, vip_discount_percent: vipDiscount });
       toast.success(`Variante mise à jour : ${d.price} €`);
       loadAttachedVariants(); refetchShop();
     } catch (e: any) { toast.error(e.message); }
@@ -279,12 +287,25 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
             Flux XML : <span className="text-foreground font-semibold">{feedInfo.count} produits</span>
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 mb-3">
           <Button size="sm" variant="outline" onClick={runPing} disabled={pingLoading}>
             <RefreshCw size={14} className="mr-1.5" /> Tester
           </Button>
           <p className="text-[11px] text-muted-foreground self-center">
             <KeyRound size={11} className="inline -mt-0.5" /> Clé stockée dans <code className="text-primary">CBDEAU_API_KEY</code>
+          </p>
+        </div>
+        <div className="pt-3 border-t border-border/30">
+          <Label className="text-xs">Remise VIP GOLD (%) — appliquée aux prix du flux</Label>
+          <Input
+            type="number" min={0} max={95} step={0.5}
+            value={vipDiscount}
+            onChange={(e) => setVipDiscount(Math.max(0, Math.min(95, Number(e.target.value) || 0)))}
+            className="h-9 text-xs mt-1"
+            placeholder="Ex. 50"
+          />
+          <p className="text-[10px] text-muted-foreground mt-1">
+            Le flux XML CBD'EAU n'expose pas vos tarifs VIP. Saisis ici ta remise réelle pour que les prix affichés correspondent à ce que tu paies vraiment.
           </p>
         </div>
       </div>
@@ -420,8 +441,17 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
             <div className="space-y-3">
               {detail.image && <img src={detail.image} alt={detail.name} className="w-full aspect-square object-cover rounded-lg" />}
               <div className="text-xs space-y-1">
-                <p>Prix HT : <span className="text-foreground">{detail.price_ht?.toFixed(2)} €</span></p>
-                <p>Prix TTC ({detail.tva}%) : <span className="text-foreground font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                {vipDiscount > 0 ? (
+                  <>
+                    <p>Prix public TTC : <span className="text-muted-foreground line-through">{(detail as any).price_public?.toFixed(2)} €</span></p>
+                    <p>Ton prix VIP TTC (-{vipDiscount}%) : <span className="text-primary font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                  </>
+                ) : (
+                  <>
+                    <p>Prix HT : <span className="text-foreground">{detail.price_ht?.toFixed(2)} €</span></p>
+                    <p>Prix TTC ({detail.tva}%) : <span className="text-foreground font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                  </>
+                )}
                 <p>Stock : <span className={`${(detail.qty || 0) > 0 ? "text-emerald-400" : "text-red-400"}`}>{detail.qty}</span></p>
                 {detail.ean13 && <p>EAN : <span className="text-muted-foreground">{detail.ean13}</span></p>}
                 {detail.categories?.length ? <p className="text-muted-foreground">{detail.categories.join(" • ")}</p> : null}

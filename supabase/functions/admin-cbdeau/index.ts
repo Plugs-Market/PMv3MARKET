@@ -149,6 +149,19 @@ Deno.serve(async (req) => {
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
 
+    /* ---- debug raw ---- */
+    if (action === "debug_raw") {
+      const key = Deno.env.get("CBDEAU_API_KEY");
+      if (!key) return json({ error: "no key" }, 500);
+      const res = await fetch(XML_FEED(key));
+      const xml = await res.text();
+      // Return first product chunk + list of distinct top-level tags
+      const m = xml.match(/<products>([\s\S]*?)<\/products>/);
+      const chunk = m ? m[1] : "";
+      const tags = Array.from(new Set(Array.from(chunk.matchAll(/<([a-zA-Z0-9_]+)>/g)).map(t => t[1])));
+      return json({ success: true, length: xml.length, sample: chunk.slice(0, 4000), tags });
+    }
+
     /* ---- ping ---- */
     if (action === "ping") {
       const configured = !!Deno.env.get("CBDEAU_API_KEY");
@@ -173,6 +186,8 @@ Deno.serve(async (req) => {
       const page = Math.max(1, Number(body.page) || 1);
       const hideUnavail = body.hide_unavailable !== false;
       const category = (body.category || "").toString().trim().toLowerCase();
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
       const list = await fetchFeed(body.force_refresh === true);
 
       let filtered = list;
@@ -193,7 +208,6 @@ Deno.serve(async (req) => {
       const start = (page - 1) * limit;
       const slice = filtered.slice(start, start + limit);
 
-      // Liste des catégories distinctes pour le filtre (top 50)
       const catSet = new Set<string>();
       for (const p of list) for (const c of p.categories) catSet.add(c);
       const allCategories = Array.from(catSet).sort();
@@ -203,12 +217,15 @@ Deno.serve(async (req) => {
         total,
         page,
         page_size: limit,
+        vip_discount_percent: vipDiscount,
         products: slice.map((p) => ({
           id: p.reference,
           name: p.name,
           image: p.images[0] || null,
-          price: p.price_ttc,
-          price_ht: p.price,
+          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price_public: p.price_ttc,
+          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht_public: p.price,
           qty: p.quantity,
           ean13: p.ean13,
           idcbdeau: p.idcbdeau,
@@ -224,19 +241,24 @@ Deno.serve(async (req) => {
     if (action === "product_detail") {
       const id = (body.id || "").toString().trim();
       if (!id) return json({ error: "id (reference) requis" }, 400);
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
       const list = await fetchFeed();
       const p = findByRef(list, id);
       if (!p) return json({ error: "Produit introuvable dans le flux CBD'EAU" }, 404);
       return json({
         success: true,
+        vip_discount_percent: vipDiscount,
         product: {
           id: p.reference,
           name: p.name,
           description: `${p.categories.join(" › ")}`,
           image: p.images[0] || null,
           images: p.images,
-          price: p.price_ttc,
-          price_ht: p.price,
+          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price_public: p.price_ttc,
+          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht_public: p.price,
           tva: p.tva,
           qty: p.quantity,
           ean13: p.ean13,
@@ -246,9 +268,11 @@ Deno.serve(async (req) => {
           quantmini: p.quantmini,
           categories: p.categories,
           url: cbdeauProductUrl(p),
-        },
+        })),
+        categories: allCategories,
       });
     }
+
 
     /* ---- import product ---- */
     if (action === "import_product") {
@@ -256,14 +280,17 @@ Deno.serve(async (req) => {
       const categoryId = body.category_id ?? null;
       const subcategoryId = body.subcategory_id ?? null;
       const markupPercent = Number(body.markup_percent) || 0;
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
       if (!reference) return json({ error: "reference requise" }, 400);
 
       const list = await fetchFeed();
       const p = findByRef(list, reference);
       if (!p) return json({ error: "Produit introuvable dans le flux CBD'EAU" }, 404);
 
-      const basePrice = p.price_ttc;
-      if (!basePrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
+      const publicPrice = p.price_ttc;
+      if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
+      const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markupPercent / 100) * 100) / 100;
 
       const productName = p.name || `CBD'EAU ${reference}`;
@@ -295,7 +322,10 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: productName,
           base_price_ttc: basePrice,
-          base_price_ht: p.price,
+          public_price_ttc: publicPrice,
+          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ht: p.price,
+          vip_discount_percent: vipDiscount,
           tva: p.tva,
           markup_percent: markupPercent,
           ean13: p.ean13,
@@ -348,7 +378,10 @@ Deno.serve(async (req) => {
 
       const meta: any = prod.cbdeau_meta || {};
       const markup = Number(meta.markup_percent || 0);
-      const basePrice = p.price_ttc;
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent ?? meta.vip_discount_percent ?? 0)));
+      const vipFactor = 1 - vipDiscount / 100;
+      const publicPrice = p.price_ttc;
+      const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
 
       await supabase.from("products").update({
@@ -356,7 +389,10 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           ...meta,
           base_price_ttc: basePrice,
-          base_price_ht: p.price,
+          public_price_ttc: publicPrice,
+          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ht: p.price,
+          vip_discount_percent: vipDiscount,
           tva: p.tva,
           stock: p.quantity,
           snapshot_at: new Date().toISOString(),
@@ -444,13 +480,16 @@ Deno.serve(async (req) => {
       const variantId = (body.variant_id || "").toString();
       const reference = (body.reference || body.cbdeau_reference || "").toString().trim();
       const markup = Number(body.markup_percent || 0);
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
       if (!variantId || !reference) return json({ error: "variant_id et reference requis" }, 400);
 
       const list = await fetchFeed();
       const p = findByRef(list, reference);
       if (!p) return json({ error: "Référence introuvable dans le flux" }, 404);
-      const basePrice = p.price_ttc;
-      if (!basePrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
+      const publicPrice = p.price_ttc;
+      if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
+      const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
 
       const { error: uErr } = await supabase.from("product_variants").update({
@@ -460,7 +499,10 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: p.name,
           base_price_ttc: basePrice,
-          base_price_ht: p.price,
+          public_price_ttc: publicPrice,
+          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ht: p.price,
+          vip_discount_percent: vipDiscount,
           tva: p.tva,
           markup_percent: markup,
           ean13: p.ean13,
@@ -487,15 +529,18 @@ Deno.serve(async (req) => {
       const list = await fetchFeed(true);
       const p = findByRef(list, v.cbdeau_reference);
       if (!p) return json({ error: "Référence absente du flux" }, 404);
-      const basePrice = p.price_ttc;
-      if (!basePrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
-      const markup = Number(body.markup_percent ?? v.cbdeau_margin_percent ?? 0);
-      const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
+      const publicPrice = p.price_ttc;
+      if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
       const meta: any = v.cbdeau_meta || {};
+      const markup = Number(body.markup_percent ?? v.cbdeau_margin_percent ?? 0);
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent ?? meta.vip_discount_percent ?? 0)));
+      const vipFactor = 1 - vipDiscount / 100;
+      const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
+      const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
       await supabase.from("product_variants").update({
         price: finalPrice,
         cbdeau_margin_percent: markup,
-        cbdeau_meta: { ...meta, base_price_ttc: basePrice, base_price_ht: p.price, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
+        cbdeau_meta: { ...meta, base_price_ttc: basePrice, public_price_ttc: publicPrice, base_price_ht: Math.round(p.price * vipFactor * 100) / 100, public_price_ht: p.price, vip_discount_percent: vipDiscount, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
       } as any).eq("id", variantId);
       return json({ success: true, price: finalPrice, stock: p.quantity });
     }
