@@ -195,7 +195,11 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     setCatId("");
     setSubId("");
     setMarkup(15);
+    setImportMode("new");
+    setAttachProductId("");
+    setAttachVariantId("");
     setDetailLoading(true);
+    loadShopProducts();
     try {
       const d = await invoke("product_detail", { id: p.id });
       setDetail(d.product);
@@ -210,16 +214,34 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     if (!detail) return;
     setImporting(true);
     try {
-      const d = await invoke("import_product", {
-        product_id: detail.id,
-        category_id: catId || null,
-        subcategory_id: subId || null,
-        markup_percent: markup,
-      });
-      toast.success(`Produit importé : ${d.name} — ${d.price} €`);
-      setDetail(null);
-      refetchShop();
-      loadImported();
+      if (importMode === "attach") {
+        if (!attachVariantId) {
+          toast.error("Sélectionne une variante");
+          setImporting(false);
+          return;
+        }
+        const d = await invoke("attach_to_variant", {
+          variant_id: attachVariantId,
+          kinguin_product_id: detail.id,
+          markup_percent: markup,
+        });
+        toast.success(`Variante liée à ${d.name} — ${d.price} €`);
+        setDetail(null);
+        refetchShop();
+        loadAttachedVariants();
+        loadShopProducts();
+      } else {
+        const d = await invoke("import_product", {
+          product_id: detail.id,
+          category_id: catId || null,
+          subcategory_id: subId || null,
+          markup_percent: markup,
+        });
+        toast.success(`Produit importé : ${d.name} — ${d.price} €`);
+        setDetail(null);
+        refetchShop();
+        loadImported();
+      }
     } catch (e: any) {
       toast.error(e.message);
     } finally {
