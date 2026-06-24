@@ -148,6 +148,8 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     product_type: p.product_type || "MEET-UP",
     is_pinned: !!p.is_pinned,
     stats_public: !!p.stats_public,
+    show_on_home: p.show_on_home !== false,
+    is_active: p.is_active !== false,
     stock_unit: p.stock_unit === "g" ? "g" : "unit",
     stock_tracking_enabled: !!p.stock_tracking_enabled,
     stocks: p.stocks && typeof p.stocks === "object"
