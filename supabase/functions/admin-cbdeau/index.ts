@@ -103,6 +103,8 @@ function parseFeed(xml: string): CbdProduct[] {
       name: getTag(chunk, "nom"),
       ean13: getTag(chunk, "ean13"),
       price, tva, price_ttc,
+      drop_price_ht: price,        // fallback : remplacé par CSV si dispo
+      drop_price_ttc: price_ttc,   // fallback : remplacé par CSV si dispo
       quantity: Number(getTag(chunk, "quantity")) || 0,
       quantmini: Number(getTag(chunk, "quantmini")) || 1,
       poids: Number(getTag(chunk, "poids")) || 0,
@@ -111,6 +113,57 @@ function parseFeed(xml: string): CbdProduct[] {
     });
   }
   return out;
+}
+
+/* ---------- CSV parsing (drop prices = tarif revendeur VIP GOLD) ---------- */
+type CsvDropRow = { reference: string; drop_ht: number; drop_ttc: number };
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inQ) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') inQ = false;
+      else cur += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ",") { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+async function fetchCsvDropPrices(key: string): Promise<Map<string, CsvDropRow>> {
+  const map = new Map<string, CsvDropRow>();
+  try {
+    const res = await fetch(CSV_FEED(key));
+    if (!res.ok) return map;
+    const txt = await res.text();
+    const lines = txt.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return map;
+    const header = parseCsvLine(lines[0].replace(/^\uFEFF/, ""));
+    const idxRef = header.findIndex((h) => h.toLowerCase() === "reference");
+    const idxHt = header.findIndex((h) => h.toLowerCase() === "prix drop ht");
+    const idxTtc = header.findIndex((h) => h.toLowerCase() === "prix drop ttc");
+    if (idxRef < 0 || idxHt < 0 || idxTtc < 0) return map;
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCsvLine(lines[i]);
+      const ref = (cols[idxRef] || "").trim();
+      if (!ref) continue;
+      const ht = Number((cols[idxHt] || "").replace(",", "."));
+      const ttc = Number((cols[idxTtc] || "").replace(",", "."));
+      if (!ttc) continue;
+      map.set(ref, { reference: ref, drop_ht: ht, drop_ttc: ttc });
+    }
+  } catch (e) {
+    console.warn("[cbdeau] CSV fetch failed:", (e as Error).message);
+  }
+  return map;
 }
 
 async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
