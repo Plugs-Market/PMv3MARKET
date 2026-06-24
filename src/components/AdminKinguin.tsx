@@ -610,18 +610,86 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
         )}
       </div>
 
-      {/* Dialog import */}
+      {/* Variantes liées Kinguin */}
+      <div className="rounded-2xl p-4 mt-4 bg-card/50 backdrop-blur-md card-neon-border">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Link2 size={16} className="text-primary" />
+            <h3 className="font-semibold">Variantes liées ({attachedVariants.length})</h3>
+          </div>
+          <Button size="sm" variant="ghost" onClick={loadAttachedVariants} disabled={attachedLoading}>
+            <RefreshCw size={14} className={attachedLoading ? "animate-spin" : ""} />
+          </Button>
+        </div>
+        {attachedVariants.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">
+            Aucune variante liée. Lance une recherche puis choisis « Attacher à une variante ».
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {attachedVariants.map((v) => (
+              <li key={v.id} className="flex items-center gap-3 p-2 rounded-lg bg-background/40 border border-border/40">
+                {v.product_image ? (
+                  <img src={v.product_image} alt="" className="w-10 h-10 object-cover rounded bg-background/60" />
+                ) : (
+                  <div className="w-10 h-10 rounded bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary">
+                    {productInitial(v.product_name)}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold truncate">{v.product_name}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {v.label} · {v.price} € · marge {v.kinguin_margin_percent ?? 0}%
+                  </p>
+                  <p className="text-[10px] text-primary truncate">→ Kinguin {v.kinguin_product_id} {v.kinguin_meta?.name ? `· ${v.kinguin_meta.name}` : ""}</p>
+                </div>
+                <Button asChild size="icon" variant="ghost" title="Voir sur Kinguin">
+                  <a href={v.kinguin_meta?.url || kinguinUrl(v.kinguin_product_id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} className="text-primary" />
+                  </a>
+                </Button>
+                <Button size="icon" variant="ghost" onClick={() => handleSyncVariant(v.id)} title="Resync prix"><RefreshCw size={14} /></Button>
+                <Button size="icon" variant="ghost" onClick={() => handleDetachVariant(v.id)} title="Délier"><Unlink size={14} className="text-destructive" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Dialog import / attach */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> Importer {detail?.name}</DialogTitle>
-            <DialogDescription>Le produit sera créé dans ta boutique avec la marge appliquée.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> {detail?.name}</DialogTitle>
+            <DialogDescription>
+              {importMode === "new"
+                ? "Crée un nouveau produit dans ta boutique avec la marge appliquée."
+                : "Attache ce produit Kinguin à une variante existante. La livraison se déclenchera quand un client achètera cette variante."}
+            </DialogDescription>
           </DialogHeader>
 
           {detailLoading ? (
             <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
           ) : (
             <div className="space-y-3">
+              {/* Toggle mode */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-background/40 border border-border/40">
+                <button
+                  type="button"
+                  onClick={() => setImportMode("new")}
+                  className={`text-[11px] py-2 rounded-md font-semibold transition ${importMode === "new" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Download size={12} className="inline mr-1 -mt-0.5" /> Nouveau produit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportMode("attach")}
+                  className={`text-[11px] py-2 rounded-md font-semibold transition ${importMode === "attach" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Link2 size={12} className="inline mr-1 -mt-0.5" /> Attacher à variante
+                </button>
+              </div>
+
               <div className="p-3 rounded-lg bg-background/40 border border-border/40 text-xs space-y-1">
                 <p><span className="text-muted-foreground">Plateforme :</span> <span className="font-semibold">{(detail as any)?.platform || "—"}</span></p>
                 <p><span className="text-muted-foreground">Région :</span> <span className="font-semibold">{(detail as any)?.regionalLimitations || "—"}</span></p>
@@ -637,26 +705,73 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                 </a>
               </div>
 
-              <div>
-                <Label className="text-xs">Menu</Label>
-                <Select value={catId} onValueChange={(v) => { setCatId(v); setSubId(""); }}>
-                  <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              {importMode === "new" ? (
+                <>
+                  <div>
+                    <Label className="text-xs">Menu</Label>
+                    <Select value={catId} onValueChange={(v) => { setCatId(v); setSubId(""); }}>
+                      <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-              {subcats.length > 0 && (
-                <div>
-                  <Label className="text-xs">Sous-catégorie</Label>
-                  <Select value={subId} onValueChange={setSubId}>
-                    <SelectTrigger><SelectValue placeholder="Aucune" /></SelectTrigger>
-                    <SelectContent>
-                      {subcats.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                  {subcats.length > 0 && (
+                    <div>
+                      <Label className="text-xs">Sous-catégorie</Label>
+                      <Select value={subId} onValueChange={setSubId}>
+                        <SelectTrigger><SelectValue placeholder="Aucune" /></SelectTrigger>
+                        <SelectContent>
+                          {subcats.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <Label className="text-xs">Produit de la boutique</Label>
+                    <Select value={attachProductId} onValueChange={(v) => { setAttachProductId(v); setAttachVariantId(""); }}>
+                      <SelectTrigger><SelectValue placeholder={shopLoading ? "Chargement…" : "Sélectionner un produit"} /></SelectTrigger>
+                      <SelectContent className="max-h-72">
+                        {shopProducts
+                          .filter((p) => (p.variants || []).length > 0)
+                          .map((p) => (
+                            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {!shopLoading && shopProducts.filter((p) => (p.variants || []).length > 0).length === 0 && (
+                      <p className="text-[10px] text-amber-400 mt-1">Aucun produit avec variantes. Crée d'abord un produit avec des déclinaisons.</p>
+                    )}
+                  </div>
+
+                  {attachProductId && (() => {
+                    const selProd = shopProducts.find((p) => p.id === attachProductId);
+                    const variants = selProd?.variants || [];
+                    return (
+                      <div>
+                        <Label className="text-xs">Variante à lier</Label>
+                        <Select value={attachVariantId} onValueChange={setAttachVariantId}>
+                          <SelectTrigger><SelectValue placeholder="Sélectionner une variante" /></SelectTrigger>
+                          <SelectContent className="max-h-72">
+                            {variants.map((v: any) => (
+                              <SelectItem key={v.id} value={v.id}>
+                                {v.label} — {Number(v.price).toFixed(2)} €
+                                {v.kinguin_product_id ? "  ⚠ déjà liée" : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {attachVariantId && variants.find((v: any) => v.id === attachVariantId)?.kinguin_product_id && (
+                          <p className="text-[10px] text-amber-400 mt-1">Cette variante est déjà liée à un produit Kinguin. Confirmer écrasera le lien.</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </>
               )}
 
               <div>
@@ -668,12 +783,13 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetail(null)} disabled={importing}>Annuler</Button>
-            <Button onClick={handleImport} disabled={importing || !detail || detailLoading}>
-              {importing ? <Loader2 className="animate-spin" size={16} /> : "Importer"}
+            <Button onClick={handleImport} disabled={importing || !detail || detailLoading || (importMode === "attach" && !attachVariantId)}>
+              {importing ? <Loader2 className="animate-spin" size={16} /> : (importMode === "attach" ? "Attacher" : "Importer")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
 
       {/* Dialog édition marge */}
       <Dialog open={!!editRow} onOpenChange={(o) => !o && setEditRow(null)}>
