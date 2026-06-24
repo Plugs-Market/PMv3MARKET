@@ -73,6 +73,8 @@ const emptyForm: ProductForm = {
   variant_groups: [],
   is_pinned: false,
   stats_public: false,
+  show_on_home: true,
+  is_active: true,
 };
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
