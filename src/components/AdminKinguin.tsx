@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink } from "lucide-react";
+import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +46,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<KgProduct[]>([]);
+  const [total, setTotal] = useState<number>(0);
+
+  // Filtres
+  const [showFilters, setShowFilters] = useState(false);
+  const [fGenre, setFGenre] = useState<string>("");
+  const [fPlatform, setFPlatform] = useState<string>("");
+  const [fRegion, setFRegion] = useState<string>("");
+  const [fPriceFrom, setFPriceFrom] = useState<string>("");
+  const [fPriceTo, setFPriceTo] = useState<string>("");
+  const [fHideUnavail, setFHideUnavail] = useState<boolean>(true);
+  const [fSortBy, setFSortBy] = useState<string>("bestseller");
+  const [fSortType, setFSortType] = useState<string>("desc");
 
   const [detail, setDetail] = useState<KgProduct | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
