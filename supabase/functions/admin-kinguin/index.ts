@@ -168,46 +168,59 @@ Deno.serve(async (req) => {
         if (body.sort_type) params.set("sortType", String(body.sort_type));
       }
       const r = await kgFetch(`/esa/api/v1/products?${params.toString()}`);
+      console.log("[admin-kinguin] search", { directId, q, status: r.status, count: (r.body?.results || []).length });
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       let list = r.body?.results || r.body?.products || r.body?.data || [];
       let arr = Array.isArray(list) ? list : [];
+      const debug: any = { directId, primary_status: r.status, primary_count: arr.length, attempts: [] };
 
       // Fallback : si recherche par ID directe ne retourne rien via le filtre
-      // `?kinguinId=`, on tente le endpoint detail (couvre les Top-Up, Gift Cards,
+      // `?kinguinId=`, on tente une cascade d'endpoints (couvre Top-Up, Gift Cards,
       // abonnements et autres produits non indexés par /products?).
       if (directId && arr.length === 0) {
-        const d = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(directId)}`);
-        if (d.ok && d.body) {
-          const body = d.body;
-          // l'endpoint peut renvoyer un objet ou un tableau
-          const items = Array.isArray(body) ? body : (body.results ?? [body]);
-          arr = items.filter((x: any) => x && (x.kinguinId || x.productId || x.id));
-        } else {
-          // tentative v2 (mêmes données, autre route)
-          const d2 = await kgFetch(`/esa/api/v2/products/${encodeURIComponent(directId)}`);
-          if (d2.ok && d2.body) {
-            const body = d2.body;
-            const items = Array.isArray(body) ? body : (body.results ?? [body]);
-            arr = items.filter((x: any) => x && (x.kinguinId || x.productId || x.id));
+        const tries = [
+          `/esa/api/v1/products/${encodeURIComponent(directId)}`,
+          `/esa/api/v2/products/${encodeURIComponent(directId)}`,
+          `/esa/api/v1/products?productId=${encodeURIComponent(directId)}&limit=5`,
+          `/esa/api/v1/products?kinguinId=${encodeURIComponent(directId)}&hideUnavailable=0&limit=5`,
+        ];
+        for (const path of tries) {
+          const d = await kgFetch(path);
+          debug.attempts.push({ path, status: d.status, msg: d.body?.message || d.body?.error || null });
+          console.log("[admin-kinguin] fallback", path, "→", d.status);
+          if (d.ok && d.body) {
+            const body = d.body;
+            const items = Array.isArray(body) ? body : (body.results ?? body.data ?? [body]);
+            const found = items.filter((x: any) => x && (x.kinguinId || x.productId || x.id));
+            if (found.length > 0) { arr = found; break; }
           }
         }
       }
 
-      return json({ success: true, total: r.body?.item_count ?? arr.length, products: arr.map((p: any) => {
-        const id = p.kinguinId || p.productId || p.id;
-        return {
-          id,
-          name: p.name || p.title,
-          image: pickImage(p),
-          price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
-          qty: p.qty ?? p.totalQty,
-          platform: p.platform || p.platformName,
-          regionalLimitations: p.regionalLimitations || p.region,
-          genres: p.genres || [],
-          releaseDate: p.releaseDate,
-          url: kinguinUrl(id),
-        };
-      }) });
+      const payload: any = {
+        success: true,
+        total: r.body?.item_count ?? arr.length,
+        products: arr.map((p: any) => {
+          const id = p.kinguinId || p.productId || p.id;
+          return {
+            id,
+            name: p.name || p.title,
+            image: pickImage(p),
+            price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
+            qty: p.qty ?? p.totalQty,
+            platform: p.platform || p.platformName,
+            regionalLimitations: p.regionalLimitations || p.region,
+            genres: p.genres || [],
+            releaseDate: p.releaseDate,
+            url: kinguinUrl(id),
+          };
+        }),
+      };
+      if (directId && arr.length === 0) {
+        payload.debug = debug;
+        payload.hint = `L'ID ${directId} est introuvable via l'API ESA Kinguin (tous les endpoints ont répondu vide). Causes probables : produit hors du catalogue accessible à votre clé API (ex: offre marketplace tiers comme RPGStash), produit retiré, ou ID issu d'une URL "category/" qui ne correspond pas à un kinguinId ESA. Vérifiez l'ID directement dans le merchant panel Kinguin.`;
+      }
+      return json(payload);
     }
 
     /* ---- product detail ---- */

@@ -48,6 +48,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [results, setResults] = useState<KgProduct[]>([]);
   const [total, setTotal] = useState<number>(0);
+  const [searchHint, setSearchHint] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const PAGE_SIZE = 40;
 
@@ -188,6 +189,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
       const list = Array.isArray(d.products) ? d.products : [];
       setResults((prev) => append ? [...prev, ...list] : list);
       setTotal(Number(d.total || list.length));
+      setSearchHint(list.length === 0 ? (d.hint || null) : null);
       setPage(nextPage);
     } catch (e: any) {
       toast.error(e.message);
@@ -506,9 +508,14 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
         )}
 
         {!searching && q.trim() && results.length === 0 && (
-          <div className="py-8 text-center">
+          <div className="py-8 px-4 text-center">
             <Package className="mx-auto mb-2 text-muted-foreground/60" size={28} />
             <p className="text-xs text-muted-foreground">Aucun produit trouvé pour "{q}"</p>
+            {searchHint && (
+              <p className="mt-3 text-[11px] leading-relaxed text-amber-400/80 bg-amber-500/5 border border-amber-500/20 rounded-lg p-3 text-left">
+                {searchHint}
+              </p>
+            )}
           </div>
         )}
 
