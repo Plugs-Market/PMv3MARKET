@@ -27,6 +27,7 @@ import AdminBlog from "@/components/AdminBlog/AdminBlog";
 import AdminReferrals from "@/components/AdminReferrals";
 import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
+import AdminCBDEau from "@/components/AdminCBDEau";
 
 
 
