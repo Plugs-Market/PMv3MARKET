@@ -3471,6 +3471,10 @@ export type Database = {
       }
       product_variants: {
         Row: {
+          cbdeau_margin_percent: number | null
+          cbdeau_meta: Json | null
+          cbdeau_product_id: string | null
+          cbdeau_reference: string | null
           created_at: string
           group_id: string | null
           id: string
@@ -3486,6 +3490,10 @@ export type Database = {
           stock_unit: string | null
         }
         Insert: {
+          cbdeau_margin_percent?: number | null
+          cbdeau_meta?: Json | null
+          cbdeau_product_id?: string | null
+          cbdeau_reference?: string | null
           created_at?: string
           group_id?: string | null
           id?: string
@@ -3501,6 +3509,10 @@ export type Database = {
           stock_unit?: string | null
         }
         Update: {
+          cbdeau_margin_percent?: number | null
+          cbdeau_meta?: Json | null
+          cbdeau_product_id?: string | null
+          cbdeau_reference?: string | null
           created_at?: string
           group_id?: string | null
           id?: string
@@ -3540,6 +3552,9 @@ export type Database = {
           bitrefill_package_id: string | null
           bitrefill_product_id: string | null
           category_id: string | null
+          cbdeau_meta: Json | null
+          cbdeau_product_id: string | null
+          cbdeau_reference: string | null
           created_at: string
           description: string | null
           id: string
@@ -3570,6 +3585,9 @@ export type Database = {
           bitrefill_package_id?: string | null
           bitrefill_product_id?: string | null
           category_id?: string | null
+          cbdeau_meta?: Json | null
+          cbdeau_product_id?: string | null
+          cbdeau_reference?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -3600,6 +3618,9 @@ export type Database = {
           bitrefill_package_id?: string | null
           bitrefill_product_id?: string | null
           category_id?: string | null
+          cbdeau_meta?: Json | null
+          cbdeau_product_id?: string | null
+          cbdeau_reference?: string | null
           created_at?: string
           description?: string | null
           id?: string
