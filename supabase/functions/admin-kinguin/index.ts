@@ -163,12 +163,13 @@ Deno.serve(async (req) => {
       const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(id)}`);
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const p = r.body || {};
+      const pid = p.kinguinId || p.productId || id;
       const product = {
-        id: p.kinguinId || p.productId || id,
+        id: pid,
         name: p.name || p.title,
         description: p.description || p.shortDescription || "",
         image: pickImage(p),
-        images: Array.isArray(p.images) ? p.images.map((i: any) => i.url || i) : [],
+        images: pickImages(p),
         price: Number(p.price ?? 0),
         qty: p.qty ?? p.totalQty,
         platform: p.platform || p.platformName,
@@ -180,6 +181,7 @@ Deno.serve(async (req) => {
         languages: p.languages,
         steam: p.steam,
         offers: p.offers || [],
+        url: kinguinUrl(pid),
       };
       return json({ success: true, product });
     }
