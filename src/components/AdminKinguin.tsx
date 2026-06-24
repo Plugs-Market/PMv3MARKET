@@ -74,6 +74,17 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [editMarkup, setEditMarkup] = useState<number>(15);
   const [editSaving, setEditSaving] = useState(false);
 
+  // Mode d'import: nouveau produit ou attacher à une variante existante
+  const [importMode, setImportMode] = useState<"new" | "attach">("new");
+  const [shopProducts, setShopProducts] = useState<any[]>([]);
+  const [shopLoading, setShopLoading] = useState(false);
+  const [attachProductId, setAttachProductId] = useState<string>("");
+  const [attachVariantId, setAttachVariantId] = useState<string>("");
+
+  // Variantes liées Kinguin
+  const [attachedVariants, setAttachedVariants] = useState<any[]>([]);
+  const [attachedLoading, setAttachedLoading] = useState(false);
+
   const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
     const session_token = localStorage.getItem("plugs_market_token");
     const { data, error } = await supabase.functions.invoke("admin-kinguin", {
