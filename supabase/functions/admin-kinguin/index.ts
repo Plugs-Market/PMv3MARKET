@@ -57,7 +57,41 @@ async function kgFetch(path: string, init: RequestInit = {}): Promise<{ ok: bool
 
 /* ---------- Image helpers ---------- */
 function pickImage(p: any): string | null {
-  return p?.coverImage || p?.image || p?.images?.[0]?.url || p?.images?.[0] || null;
+  const imgs = p?.images;
+  if (imgs && typeof imgs === "object" && !Array.isArray(imgs)) {
+    return (
+      imgs?.cover?.url ||
+      imgs?.cover?.thumbnail ||
+      imgs?.screenshots?.[0]?.url ||
+      imgs?.screenshots?.[0]?.thumbnail ||
+      null
+    );
+  }
+  if (Array.isArray(imgs) && imgs.length) {
+    const first = imgs[0];
+    if (typeof first === "string") return first;
+    return first?.url || first?.thumbnail || null;
+  }
+  return p?.coverImage || p?.image || null;
+}
+function pickImages(p: any): string[] {
+  const out: string[] = [];
+  const imgs = p?.images;
+  if (imgs && typeof imgs === "object" && !Array.isArray(imgs)) {
+    if (imgs?.cover?.url) out.push(imgs.cover.url);
+    for (const s of imgs?.screenshots || []) {
+      if (s?.url) out.push(s.url);
+    }
+  } else if (Array.isArray(imgs)) {
+    for (const i of imgs) {
+      if (typeof i === "string") out.push(i);
+      else if (i?.url) out.push(i.url);
+    }
+  }
+  return Array.from(new Set(out));
+}
+function kinguinUrl(id: string | number): string {
+  return `https://www.kinguin.net/category/${id}`;
 }
 
 /* ---------- Handler ---------- */
@@ -106,16 +140,20 @@ Deno.serve(async (req) => {
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const list = r.body?.results || r.body?.products || r.body?.data || [];
       const arr = Array.isArray(list) ? list : [];
-      return json({ success: true, products: arr.map((p: any) => ({
-        id: p.kinguinId || p.productId || p.id,
-        name: p.name || p.title,
-        image: pickImage(p),
-        price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
-        qty: p.qty ?? p.totalQty,
-        platform: p.platform || p.platformName,
-        regionalLimitations: p.regionalLimitations || p.region,
-        releaseDate: p.releaseDate,
-      })) });
+      return json({ success: true, products: arr.map((p: any) => {
+        const id = p.kinguinId || p.productId || p.id;
+        return {
+          id,
+          name: p.name || p.title,
+          image: pickImage(p),
+          price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
+          qty: p.qty ?? p.totalQty,
+          platform: p.platform || p.platformName,
+          regionalLimitations: p.regionalLimitations || p.region,
+          releaseDate: p.releaseDate,
+          url: kinguinUrl(id),
+        };
+      }) });
     }
 
     /* ---- product detail ---- */
@@ -125,12 +163,13 @@ Deno.serve(async (req) => {
       const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(id)}`);
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const p = r.body || {};
+      const pid = p.kinguinId || p.productId || id;
       const product = {
-        id: p.kinguinId || p.productId || id,
+        id: pid,
         name: p.name || p.title,
         description: p.description || p.shortDescription || "",
         image: pickImage(p),
-        images: Array.isArray(p.images) ? p.images.map((i: any) => i.url || i) : [],
+        images: pickImages(p),
         price: Number(p.price ?? 0),
         qty: p.qty ?? p.totalQty,
         platform: p.platform || p.platformName,
@@ -142,6 +181,7 @@ Deno.serve(async (req) => {
         languages: p.languages,
         steam: p.steam,
         offers: p.offers || [],
+        url: kinguinUrl(pid),
       };
       return json({ success: true, product });
     }
@@ -167,6 +207,8 @@ Deno.serve(async (req) => {
       const encName = await encryptAES(productName);
       const encDesc = description ? await encryptAES(description) : null;
       const image = pickImage(p);
+      const allImages = pickImages(p);
+      const imageList = allImages.length ? allImages : (image ? [image] : []);
 
       const { data: maxOrder } = await supabase
         .from("products").select("sort_order")
@@ -177,8 +219,8 @@ Deno.serve(async (req) => {
         description: encDesc,
         price: finalPrice,
         image_url: image,
-        image_urls: image ? [image] : [],
-        image_group_ids: image ? [""] : [],
+        image_urls: imageList,
+        image_group_ids: imageList.map(() => ""),
         video_urls: [],
         video_group_ids: [],
         product_type: "DIGITAL",
@@ -193,6 +235,7 @@ Deno.serve(async (req) => {
           platform: p.platform || p.platformName || null,
           region: p.regionalLimitations || p.region || null,
           steam_app_id: p.steam?.steamAppId || p.steamAppId || null,
+          url: kinguinUrl(productId),
           snapshot_at: new Date().toISOString(),
         },
       }).select("id").single();

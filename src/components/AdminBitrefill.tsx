@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil } from "lucide-react";
+import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +57,8 @@ const countryFlag = (code?: string | null) => {
 };
 
 const productInitial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
+
+const bitrefillUrl = (id: string) => `https://www.bitrefill.com/buy/${encodeURIComponent(id)}`;
 
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
@@ -364,46 +366,61 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
               const img = pickImage(p);
               const cc = p.country_code || p.country || "";
               const inStock = p.in_stock !== false;
+              const url = bitrefillUrl(p.id);
               return (
-                <button
+                <div
                   key={p.id}
-                  onClick={() => openImport(p)}
-                  className="group text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
+                  className="group relative text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
                 >
-                  <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
-                    {img ? (
-                      <img
-                        src={img}
-                        alt={p.name}
-                        loading="lazy"
-                        className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
-                      />
-                    ) : null}
-                    <div className={`${img ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
-                      {productInitial(p.name)}
-                    </div>
-                    {cc && (
-                      <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40">
-                        {countryFlag(cc)} {cc}
-                      </span>
-                    )}
-                    {!inStock && (
-                      <span className="absolute top-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
-                        Rupture
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-2">
-                    <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
-                    <div className="flex items-center justify-between mt-0.5">
-                      <p className="text-[10px] text-muted-foreground">{p.currency || "—"}</p>
-                      {p.packages && p.packages.length > 0 && (
-                        <span className="text-[9px] text-primary/80">{p.packages.length} montants</span>
+                  <button
+                    onClick={() => openImport(p)}
+                    className="block w-full text-left"
+                  >
+                    <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
+                      {img ? (
+                        <img
+                          src={img}
+                          alt={p.name}
+                          loading="lazy"
+                          className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                        />
+                      ) : null}
+                      <div className={`${img ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
+                        {productInitial(p.name)}
+                      </div>
+                      {cc && (
+                        <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40">
+                          {countryFlag(cc)} {cc}
+                        </span>
+                      )}
+                      {!inStock && (
+                        <span className="absolute bottom-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
+                          Rupture
+                        </span>
                       )}
                     </div>
-                  </div>
-                </button>
+                    <div className="p-2">
+                      <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
+                      <div className="flex items-center justify-between mt-0.5">
+                        <p className="text-[10px] text-muted-foreground">{p.currency || "—"}</p>
+                        {p.packages && p.packages.length > 0 && (
+                          <span className="text-[9px] text-primary/80">{p.packages.length} montants</span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title="Voir sur Bitrefill"
+                    className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 text-[10px] bg-background/80 hover:bg-primary/20 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 hover:border-primary/60 text-primary transition"
+                  >
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
               );
             })}
           </div>
@@ -445,6 +462,11 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                     {(r.bitrefill_meta as any)?.value || r.bitrefill_package_id} · {r.bitrefill_currency} · {r.price} €
                   </p>
                 </div>
+                <Button asChild size="icon" variant="ghost" title="Voir sur Bitrefill">
+                  <a href={bitrefillUrl(r.bitrefill_product_id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} className="text-primary" />
+                  </a>
+                </Button>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
                 <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier les variantes"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
@@ -460,6 +482,16 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Download size={18} className="text-primary" /> Importer {detail?.name}</DialogTitle>
             <DialogDescription>Sélectionne un ou plusieurs montants — chacun deviendra une déclinaison du produit.</DialogDescription>
+            {detail && (
+              <a
+                href={bitrefillUrl(detail.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline w-fit"
+              >
+                <ExternalLink size={11} /> Voir la page sur Bitrefill
+              </a>
+            )}
           </DialogHeader>
 
           {detailLoading ? (
@@ -554,6 +586,16 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Pencil size={18} className="text-primary" /> Modifier les variantes</DialogTitle>
             <DialogDescription>Ajoute ou retire des montants — les déclinaisons du produit seront recréées.</DialogDescription>
+            {editRow && (
+              <a
+                href={bitrefillUrl(editRow.bitrefill_product_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline w-fit"
+              >
+                <ExternalLink size={11} /> Voir la page sur Bitrefill
+              </a>
+            )}
           </DialogHeader>
 
           {editLoading ? (

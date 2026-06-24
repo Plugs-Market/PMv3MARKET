@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil } from "lucide-react";
+import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,10 @@ type KgProduct = {
   regionalLimitations?: string;
   releaseDate?: string;
   description?: string;
+  url?: string;
 };
+
+const kinguinUrl = (id: string | number) => `https://www.kinguin.net/category/${id}`;
 
 type ImportedRow = {
   id: string;
@@ -285,44 +288,59 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
           <div className="grid grid-cols-2 gap-3 mt-2">
             {results.map((p) => {
               const inStock = (p.qty ?? 1) > 0;
+              const url = p.url || kinguinUrl(p.id);
               return (
-                <button
+                <div
                   key={p.id}
-                  onClick={() => openImport(p)}
-                  className="group text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
+                  className="group relative text-left rounded-xl overflow-hidden bg-background/60 border border-border/40 hover:border-primary/60 hover:shadow-[0_0_18px_-4px_hsl(var(--primary)/0.5)] transition-all"
                 >
-                  <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
-                    {p.image ? (
-                      <img
-                        src={p.image}
-                        alt={p.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
-                      />
-                    ) : null}
-                    <div className={`${p.image ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
-                      {productInitial(p.name)}
+                  <button
+                    onClick={() => openImport(p)}
+                    className="block w-full text-left"
+                  >
+                    <div className="relative w-full aspect-[16/10] bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center overflow-hidden">
+                      {p.image ? (
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
+                        />
+                      ) : null}
+                      <div className={`${p.image ? "hidden " : ""}absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-primary/70`}>
+                        {productInitial(p.name)}
+                      </div>
+                      {p.platform && (
+                        <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 line-clamp-1 max-w-[70%]">
+                          🕹 {p.platform}
+                        </span>
+                      )}
+                      {!inStock && (
+                        <span className="absolute bottom-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
+                          Rupture
+                        </span>
+                      )}
                     </div>
-                    {p.platform && (
-                      <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 line-clamp-1 max-w-[80%]">
-                        🕹 {p.platform}
-                      </span>
-                    )}
-                    {!inStock && (
-                      <span className="absolute top-1.5 right-1.5 text-[9px] bg-destructive/80 text-white px-1.5 py-0.5 rounded-md">
-                        Rupture
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-2">
-                    <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
-                    <div className="flex items-center justify-between mt-0.5">
-                      <p className="text-[10px] text-muted-foreground">{p.regionalLimitations || "—"}</p>
-                      <span className="text-[10px] font-bold text-primary">{Number(p.price ?? 0).toFixed(2)} €</span>
+                    <div className="p-2">
+                      <p className="text-xs font-semibold line-clamp-1 group-hover:text-primary transition">{p.name}</p>
+                      <div className="flex items-center justify-between mt-0.5">
+                        <p className="text-[10px] text-muted-foreground">{p.regionalLimitations || "—"}</p>
+                        <span className="text-[10px] font-bold text-primary">{Number(p.price ?? 0).toFixed(2)} €</span>
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </button>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title="Voir sur Kinguin"
+                    className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 text-[10px] bg-background/80 hover:bg-primary/20 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 hover:border-primary/60 text-primary transition"
+                  >
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
               );
             })}
           </div>
@@ -363,6 +381,11 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                     {(r.kinguin_meta as any)?.platform || "—"} · {r.price} €
                   </p>
                 </div>
+                <Button asChild size="icon" variant="ghost" title="Voir sur Kinguin">
+                  <a href={(r.kinguin_meta as any)?.url || kinguinUrl(r.kinguin_product_id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} className="text-primary" />
+                  </a>
+                </Button>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
                 <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier marge"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
@@ -389,6 +412,14 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                 <p><span className="text-muted-foreground">Région :</span> <span className="font-semibold">{(detail as any)?.regionalLimitations || "—"}</span></p>
                 <p><span className="text-muted-foreground">Prix Kinguin :</span> <span className="font-bold">{detailPrice.toFixed(2)} €</span></p>
                 <p><span className="text-muted-foreground">Prix de vente :</span> <span className="font-bold text-primary">{detailFinal.toFixed(2)} €</span></p>
+                <a
+                  href={(detail as any)?.url || kinguinUrl(detail?.id || "")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 text-[11px] text-primary hover:underline"
+                >
+                  <ExternalLink size={11} /> Voir la page sur Kinguin
+                </a>
               </div>
 
               <div>
@@ -437,8 +468,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
             <DialogDescription>Le prix de vente sera recalculé sur la base du prix Kinguin actuel.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="text-xs p-2 rounded-lg bg-background/40 border border-border/40">
+            <div className="text-xs p-2 rounded-lg bg-background/40 border border-border/40 space-y-1">
               <p>Prix Kinguin : <span className="font-bold">{Number((editRow?.kinguin_meta as any)?.base_price_eur ?? 0).toFixed(2)} €</span></p>
+              {editRow && (
+                <a
+                  href={(editRow.kinguin_meta as any)?.url || kinguinUrl(editRow.kinguin_product_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                >
+                  <ExternalLink size={11} /> Voir la page sur Kinguin
+                </a>
+              )}
             </div>
             <div>
               <Label className="text-xs">Marge (%)</Label>
