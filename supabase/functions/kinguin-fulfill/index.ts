@@ -262,8 +262,8 @@ Deno.serve(async (req) => {
           if (keysRes.ok) {
             delivery = {
               keys: keysRes.body?.keys || keysRes.body?.serials || keysRes.body || [],
-              platform: (item.products.kinguin_meta as any)?.platform || null,
-              region: (item.products.kinguin_meta as any)?.region || null,
+              platform: (item._kinguin_meta as any)?.platform || null,
+              region: (item._kinguin_meta as any)?.region || null,
             };
             finalStatus = "delivered";
           }
