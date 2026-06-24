@@ -80,6 +80,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [shopLoading, setShopLoading] = useState(false);
   const [attachProductId, setAttachProductId] = useState<string>("");
   const [attachVariantId, setAttachVariantId] = useState<string>("");
+  const [attachQuery, setAttachQuery] = useState<string>("");
 
   // Variantes liées Kinguin
   const [attachedVariants, setAttachedVariants] = useState<any[]>([]);
@@ -198,6 +199,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     setImportMode("new");
     setAttachProductId("");
     setAttachVariantId("");
+    setAttachQuery("");
     setDetailLoading(true);
     loadShopProducts();
     try {
@@ -733,24 +735,48 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                 <>
                   <div>
                     <Label className="text-xs">Produit de la boutique</Label>
-                    <Select value={attachProductId} onValueChange={(v) => { setAttachProductId(v); setAttachVariantId(""); }}>
-                      <SelectTrigger><SelectValue placeholder={shopLoading ? "Chargement…" : "Sélectionner un produit"} /></SelectTrigger>
-                      <SelectContent className="max-h-72">
-                        {shopProducts
-                          .filter((p) => (p.variants || []).length > 0)
-                          .map((p) => (
-                            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                    {!shopLoading && shopProducts.filter((p) => (p.variants || []).length > 0).length === 0 && (
-                      <p className="text-[10px] text-amber-400 mt-1">Aucun produit avec variantes. Crée d'abord un produit avec des déclinaisons.</p>
-                    )}
+                    <Input
+                      value={attachQuery}
+                      onChange={(e) => setAttachQuery(e.target.value)}
+                      placeholder={shopLoading ? "Chargement…" : "Rechercher un produit…"}
+                      className="mb-2"
+                    />
+                    <div className="max-h-48 overflow-y-auto rounded-lg border border-border/40 bg-background/40 divide-y divide-border/30">
+                      {shopProducts
+                        .filter((p) => !attachQuery.trim() || (p.name || "").toLowerCase().includes(attachQuery.trim().toLowerCase()))
+                        .map((p) => {
+                          const vCount = (p.variants || []).length;
+                          const active = attachProductId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => { setAttachProductId(p.id); setAttachVariantId(""); }}
+                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 transition ${active ? "bg-primary/20 text-primary" : "hover:bg-background/60"}`}
+                            >
+                              <span className="truncate">{p.name}</span>
+                              <span className={`text-[10px] ${vCount === 0 ? "text-amber-400" : "text-muted-foreground"}`}>
+                                {vCount === 0 ? "0 variante" : `${vCount} var.`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      {!shopLoading && shopProducts.length === 0 && (
+                        <p className="text-[11px] text-muted-foreground p-3 text-center">Aucun produit</p>
+                      )}
+                    </div>
                   </div>
 
                   {attachProductId && (() => {
                     const selProd = shopProducts.find((p) => p.id === attachProductId);
                     const variants = selProd?.variants || [];
+                    if (variants.length === 0) {
+                      return (
+                        <p className="text-[11px] text-amber-400">
+                          Ce produit n'a aucune variante. Ajoute d'abord une déclinaison depuis la gestion produits.
+                        </p>
+                      );
+                    }
                     return (
                       <div>
                         <Label className="text-xs">Variante à lier</Label>
