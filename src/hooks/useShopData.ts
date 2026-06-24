@@ -34,6 +34,9 @@ export interface DBProductVariant {
   sort_order: number;
   stock_unit?: string | null;
   stock_deduction?: number | null;
+  kinguin_product_id?: number | null;
+  kinguin_margin_percent?: number | null;
+  kinguin_meta?: any;
 }
 
 export interface DBProductVariantGroup {
