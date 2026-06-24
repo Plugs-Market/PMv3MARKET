@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
     }
 
     for (const item of targets) {
-      const kinguinId = item.products.kinguin_product_id;
+      const kinguinId = item._kinguin_id;
       const qty = Math.max(1, Number(item.quantity) || 1);
 
       try {
