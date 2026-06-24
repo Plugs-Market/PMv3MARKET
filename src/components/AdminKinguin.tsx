@@ -45,8 +45,12 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
 
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [results, setResults] = useState<KgProduct[]>([]);
   const [total, setTotal] = useState<number>(0);
+  const [page, setPage] = useState<number>(1);
+  const PAGE_SIZE = 40;
+
 
   // Filtres
   const [showFilters, setShowFilters] = useState(false);
@@ -167,11 +171,11 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     setFHideUnavail(true); setFSortBy("bestseller"); setFSortType("desc");
   };
 
-  const handleSearch = async () => {
-    setSearching(true);
+  const handleSearch = async (nextPage = 1, append = false) => {
+    if (append) setLoadingMore(true); else setSearching(true);
     try {
       const d = await invoke("search", {
-        q, limit: 40,
+        q, limit: PAGE_SIZE, page: nextPage,
         genre: fGenre || undefined,
         platform: fPlatform || undefined,
         region: fRegion || undefined,
@@ -182,14 +186,19 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
         sort_type: fSortType,
       });
       const list = Array.isArray(d.products) ? d.products : [];
-      setResults(list);
+      setResults((prev) => append ? [...prev, ...list] : list);
       setTotal(Number(d.total || list.length));
+      setPage(nextPage);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setSearching(false);
+      setLoadingMore(false);
     }
   };
+
+  const handleLoadMore = () => handleSearch(page + 1, true);
+
 
   const openImport = async (p: KgProduct) => {
     setDetail(p);
@@ -562,7 +571,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
             })}
           </div>
         )}
+
+        {results.length > 0 && results.length < total && (
+          <div className="mt-4 flex flex-col items-center gap-1">
+            <Button size="sm" variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
+              {loadingMore ? <Loader2 className="animate-spin mr-2" size={14} /> : null}
+              Afficher 40 de plus
+            </Button>
+            <p className="text-[10px] text-muted-foreground">{results.length} / {total} produits</p>
+          </div>
+        )}
       </div>
+
 
       {/* Produits importés */}
       <div className="rounded-2xl p-4 bg-card/50 backdrop-blur-md card-neon-border">
