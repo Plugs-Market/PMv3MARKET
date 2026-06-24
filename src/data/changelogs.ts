@@ -36,6 +36,30 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.108.1",
+    date: "2026-06-24",
+    title: "Pagination « Afficher 40 de plus » dans la recherche Kinguin & Bitrefill",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ ⚙️ POUR L'ADMIN ━━━━━━━━━━",
+      "La recherche de produits Kinguin et Bitrefill ne plafonne plus à 40 résultats : un bouton « Afficher 40 de plus » apparaît sous la grille pour charger la page suivante, et ainsi de suite jusqu'à épuisement des résultats.",
+      "Kinguin : compteur « X / Y produits » affiché sous le bouton.",
+      "Bitrefill : pagination via le paramètre `skip` de l'API officielle.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `admin-bitrefill`.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminBitrefill.tsx",
+        "src/components/AdminKinguin.tsx",
+        "supabase/functions/admin-bitrefill/index.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.108.0",
     date: "2026-06-24",
     title: "Livraison Kinguin automatisée, persistance des liaisons & faille « achat gratuit » corrigée",
