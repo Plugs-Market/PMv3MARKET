@@ -169,7 +169,7 @@ const Index = () => {
     }
 
     return result;
-  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery]);
+  }, [products, effectiveCategoryId, selectedSubcategoryId, sortBy, searchQuery, isAdmin, noMenuFilter]);
 
   const PAGE_SIZE = 12;
   const SCROLL_KEY = "index_scroll_state";
