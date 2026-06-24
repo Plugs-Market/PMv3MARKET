@@ -80,6 +80,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [shopLoading, setShopLoading] = useState(false);
   const [attachProductId, setAttachProductId] = useState<string>("");
   const [attachVariantId, setAttachVariantId] = useState<string>("");
+  const [attachQuery, setAttachQuery] = useState<string>("");
 
   // Variantes liées Kinguin
   const [attachedVariants, setAttachedVariants] = useState<any[]>([]);
