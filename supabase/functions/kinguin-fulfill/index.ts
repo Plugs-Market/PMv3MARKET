@@ -73,14 +73,27 @@ Deno.serve(async (req) => {
     if (productIds.length > 0) {
       const { data: vars } = await supabase
         .from("product_variants")
-        .select("product_id, label, kinguin_product_id, kinguin_meta")
+        .select("product_id, label, group_id, kinguin_product_id, kinguin_meta")
         .in("product_id", productIds)
         .not("kinguin_product_id", "is", null);
+      const groupIds = Array.from(new Set((vars || []).map((v: any) => v.group_id).filter(Boolean)));
+      const groupNamesById: Record<string, string> = {};
+      if (groupIds.length > 0) {
+        const { data: groups } = await supabase
+          .from("product_variant_groups").select("id, name").in("id", groupIds);
+        for (const g of groups || []) {
+          let n = (g as any).name || "";
+          try { n = await decryptAES(n); } catch {}
+          groupNamesById[(g as any).id] = (n || "").trim();
+        }
+      }
       for (const v of vars || []) {
         let lbl = v.label || "";
         try { lbl = await decryptAES(lbl); } catch {}
+        const gname = v.group_id ? (groupNamesById[v.group_id] || "") : "";
+        const composed = gname ? `${gname} — ${lbl}` : lbl;
         const arr = variantsByProduct[v.product_id] || [];
-        arr.push({ ...v, _label_clear: lbl });
+        arr.push({ ...v, _label_clear: lbl, _composed_label: composed });
         variantsByProduct[v.product_id] = arr;
       }
     }
@@ -88,13 +101,17 @@ Deno.serve(async (req) => {
     function resolveKinguin(it: any): { id: string | null; meta: any } {
       const variants = variantsByProduct[it.product_id] || [];
       if (it.variant_label && variants.length) {
-        const match = variants.find((v: any) => v._label_clear === it.variant_label);
+        const target = String(it.variant_label).trim();
+        const match = variants.find((v: any) =>
+          v._composed_label === target || v._label_clear === target
+        );
         if (match?.kinguin_product_id) return { id: match.kinguin_product_id, meta: match.kinguin_meta || null };
       }
       const prod = productsById[it.product_id];
       if (prod?.kinguin_product_id) return { id: prod.kinguin_product_id, meta: prod.kinguin_meta || null };
       return { id: null, meta: null };
     }
+
 
     const items = (rawItems || []).map((it: any) => {
       const res = resolveKinguin(it);
