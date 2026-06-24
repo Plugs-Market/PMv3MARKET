@@ -1083,34 +1083,47 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   {form.variants.map((v, i) => {
                     const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                     return (
-                      <div key={i} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
-                        <Input
-                          value={v.label}
-                          onChange={(e) => updateVariant(i, "label", e.target.value)}
-                          placeholder="ex: 1g"
-                          className="h-9"
-                        />
-                        <Input
-                          type="number"
-                          value={v.price}
-                          onChange={(e) => updateVariant(i, "price", e.target.value)}
-                          placeholder="0.00"
-                          step="0.01"
-                          min="0"
-                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
-                        />
-                        <Input
-                          type="number"
-                          value={v.promo_price}
-                          onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
-                          placeholder="—"
-                          step="0.01"
-                          min="0"
-                          className="h-9 text-right text-primary border-primary/30"
-                        />
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
-                          <Trash2 size={12} />
-                        </Button>
+                      <div key={i} className="space-y-1">
+                        <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                          <Input
+                            value={v.label}
+                            onChange={(e) => updateVariant(i, "label", e.target.value)}
+                            placeholder="ex: 1g"
+                            className="h-9"
+                          />
+                          <Input
+                            type="number"
+                            value={v.price}
+                            onChange={(e) => updateVariant(i, "price", e.target.value)}
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                          />
+                          <Input
+                            type="number"
+                            value={v.promo_price}
+                            onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
+                            placeholder="—"
+                            step="0.01"
+                            min="0"
+                            className="h-9 text-right text-primary border-primary/30"
+                          />
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                            <Trash2 size={12} />
+                          </Button>
+                        </div>
+                        {v.kinguin_product_id && (
+                          <a
+                            href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 hover:bg-violet-500/20"
+                          >
+                            🔗 Lié à Kinguin #{v.kinguin_product_id}
+                            {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
+                          </a>
+                        )}
                       </div>
                     );
                   })}
