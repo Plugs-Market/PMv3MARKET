@@ -146,17 +146,6 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { action, session_token } = body;
 
-    if (action === "debug_raw") {
-      const key = Deno.env.get("CBDEAU_API_KEY");
-      if (!key) return json({ error: "no key" }, 500);
-      const res = await fetch(XML_FEED(key));
-      const xml = await res.text();
-      const m = xml.match(/<products>([\s\S]*?)<\/products>/);
-      const chunk = m ? m[1] : "";
-      const tags = Array.from(new Set(Array.from(chunk.matchAll(/<([a-zA-Z0-9_]+)>/g)).map(t => t[1])));
-      return json({ success: true, length: xml.length, sample: chunk.slice(0, 6000), tags });
-    }
-
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
 
