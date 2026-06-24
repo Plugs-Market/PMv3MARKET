@@ -562,7 +562,7 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, show_on_home, is_active } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       let finalImgs: string[] | null = null;
@@ -587,6 +587,8 @@ Deno.serve(async (req) => {
       if (product_type !== undefined) updates.product_type = product_type;
       if (is_pinned !== undefined) updates.is_pinned = !!is_pinned;
       if (stats_public !== undefined) updates.stats_public = !!stats_public;
+      if (show_on_home !== undefined) updates.show_on_home = !!show_on_home;
+      if (is_active !== undefined) updates.is_active = !!is_active;
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;
