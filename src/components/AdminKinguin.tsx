@@ -571,7 +571,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
             })}
           </div>
         )}
+
+        {results.length > 0 && results.length < total && (
+          <div className="mt-4 flex flex-col items-center gap-1">
+            <Button size="sm" variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
+              {loadingMore ? <Loader2 className="animate-spin mr-2" size={14} /> : null}
+              Afficher 40 de plus
+            </Button>
+            <p className="text-[10px] text-muted-foreground">{results.length} / {total} produits</p>
+          </div>
+        )}
       </div>
+
 
       {/* Produits importés */}
       <div className="rounded-2xl p-4 bg-card/50 backdrop-blur-md card-neon-border">
