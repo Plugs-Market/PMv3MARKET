@@ -133,14 +133,24 @@ Deno.serve(async (req) => {
       const limit = Math.min(Number(body.limit) || 30, 60);
       const params = new URLSearchParams();
       if (q) params.set("name", q);
-      params.set("page", "1");
+      params.set("page", String(Math.max(1, Number(body.page) || 1)));
       params.set("limit", String(limit));
-      params.set("sortBy", "bestseller");
+      // Filtres optionnels
+      if (body.genre) params.set("genre", String(body.genre));
+      if (body.platform) params.set("platform", String(body.platform));
+      if (body.region) params.set("regionalLimitations", String(body.region));
+      if (body.price_from != null && body.price_from !== "") params.set("priceFrom", String(body.price_from));
+      if (body.price_to != null && body.price_to !== "") params.set("priceTo", String(body.price_to));
+      if (body.hide_unavailable) params.set("hideUnavailable", "1");
+      // Tri
+      const sortBy = (body.sort_by || "bestseller").toString();
+      params.set("sortBy", sortBy);
+      if (body.sort_type) params.set("sortType", String(body.sort_type));
       const r = await kgFetch(`/esa/api/v1/products?${params.toString()}`);
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const list = r.body?.results || r.body?.products || r.body?.data || [];
       const arr = Array.isArray(list) ? list : [];
-      return json({ success: true, products: arr.map((p: any) => {
+      return json({ success: true, total: r.body?.item_count ?? arr.length, products: arr.map((p: any) => {
         const id = p.kinguinId || p.productId || p.id;
         return {
           id,
@@ -150,6 +160,7 @@ Deno.serve(async (req) => {
           qty: p.qty ?? p.totalQty,
           platform: p.platform || p.platformName,
           regionalLimitations: p.regionalLimitations || p.region,
+          genres: p.genres || [],
           releaseDate: p.releaseDate,
           url: kinguinUrl(id),
         };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink } from "lucide-react";
+import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +46,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<KgProduct[]>([]);
+  const [total, setTotal] = useState<number>(0);
+
+  // Filtres
+  const [showFilters, setShowFilters] = useState(false);
+  const [fGenre, setFGenre] = useState<string>("");
+  const [fPlatform, setFPlatform] = useState<string>("");
+  const [fRegion, setFRegion] = useState<string>("");
+  const [fPriceFrom, setFPriceFrom] = useState<string>("");
+  const [fPriceTo, setFPriceTo] = useState<string>("");
+  const [fHideUnavail, setFHideUnavail] = useState<boolean>(true);
+  const [fSortBy, setFSortBy] = useState<string>("bestseller");
+  const [fSortType, setFSortType] = useState<string>("desc");
 
   const [detail, setDetail] = useState<KgProduct | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -101,20 +113,41 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
 
   useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
 
-  // Auto-search avec debounce
+  // Auto-search avec debounce (relance aussi quand un filtre change)
   useEffect(() => {
-    if (!q.trim()) { setResults([]); return; }
+    if (!q.trim() && !fGenre && !fPlatform && !fRegion && !fPriceFrom && !fPriceTo) {
+      setResults([]); setTotal(0); return;
+    }
     const t = setTimeout(() => { handleSearch(); }, 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line
-  }, [q]);
+  }, [q, fGenre, fPlatform, fRegion, fPriceFrom, fPriceTo, fHideUnavail, fSortBy, fSortType]);
+
+  const activeFilterCount = [fGenre, fPlatform, fRegion, fPriceFrom, fPriceTo].filter(Boolean).length + (fHideUnavail ? 1 : 0);
+
+  const resetFilters = () => {
+    setFGenre(""); setFPlatform(""); setFRegion("");
+    setFPriceFrom(""); setFPriceTo("");
+    setFHideUnavail(true); setFSortBy("bestseller"); setFSortType("desc");
+  };
 
   const handleSearch = async () => {
     setSearching(true);
     try {
-      const d = await invoke("search", { q, limit: 40 });
+      const d = await invoke("search", {
+        q, limit: 40,
+        genre: fGenre || undefined,
+        platform: fPlatform || undefined,
+        region: fRegion || undefined,
+        price_from: fPriceFrom || undefined,
+        price_to: fPriceTo || undefined,
+        hide_unavailable: fHideUnavail,
+        sort_by: fSortBy,
+        sort_type: fSortType,
+      });
       const list = Array.isArray(d.products) ? d.products : [];
       setResults(list);
+      setTotal(Number(d.total || list.length));
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -254,9 +287,22 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
             <Search size={16} className="text-primary" />
             <h3 className="font-semibold">Catalogue Kinguin</h3>
           </div>
-          {results.length > 0 && (
-            <span className="text-[10px] text-muted-foreground">{results.length} résultat{results.length > 1 ? "s" : ""}</span>
-          )}
+          <div className="flex items-center gap-2">
+            {results.length > 0 && (
+              <span className="text-[10px] text-muted-foreground">
+                {results.length}{total > results.length ? ` / ${total.toLocaleString("fr-FR")}` : ""}
+              </span>
+            )}
+            <Button
+              size="sm"
+              variant={showFilters || activeFilterCount > 0 ? "default" : "outline"}
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              <SlidersHorizontal size={12} className="mr-1" />
+              Filtres{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </Button>
+          </div>
         </div>
         <div className="relative mb-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -269,6 +315,99 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
           />
         </div>
         <p className="text-[10px] text-muted-foreground mb-3">Tapez pour rechercher automatiquement.</p>
+
+        {showFilters && (
+          <div className="rounded-xl border border-border/50 bg-background/40 p-3 mb-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-primary">Filtrage avancé</p>
+              {activeFilterCount > 0 && (
+                <button onClick={resetFilters} className="text-[10px] text-muted-foreground hover:text-primary flex items-center gap-1">
+                  <X size={11} /> Réinitialiser
+                </button>
+              )}
+            </div>
+
+            <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={fHideUnavail}
+                onChange={(e) => setFHideUnavail(e.target.checked)}
+                className="accent-primary"
+              />
+              Cacher rupture de stock
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Plateforme</Label>
+                <Select value={fPlatform || "all"} onValueChange={(v) => setFPlatform(v === "all" ? "" : v)}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Toutes" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Toutes</SelectItem>
+                    {["Steam","Origin","EA App","Ubisoft","Battle.net","GOG","Epic","Xbox Live","PSN","Nintendo","Rockstar","Other"].map((p) => (
+                      <SelectItem key={p} value={p}>{p}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Région</Label>
+                <Select value={fRegion || "all"} onValueChange={(v) => setFRegion(v === "all" ? "" : v)}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Toutes" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Toutes</SelectItem>
+                    {["REGION FREE","EUROPE","NORTH AMERICA","UNITED STATES","UNITED KINGDOM","REST OF THE WORLD","RU VPN","TR VPN","AR VPN","JAPAN","CHINA","SOUTH AMERICA","ASIA"].map((r) => (
+                      <SelectItem key={r} value={r}>{r}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-2">
+                <Label className="text-[10px] text-muted-foreground">Genre</Label>
+                <Select value={fGenre || "all"} onValueChange={(v) => setFGenre(v === "all" ? "" : v)}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tous" /></SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    <SelectItem value="all">Tous</SelectItem>
+                    {["Action","Adventure","RPG","Strategy","Simulation","Sport","Racing","Indie","Casual","FPS","Third-Person Shooter","MMO","Open World","Hack and Slash","Co-op","Story rich","Life Simulation","Point & click"].map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Prix min (€)</Label>
+                <Input type="number" min={0} className="h-9 text-xs" value={fPriceFrom} onChange={(e) => setFPriceFrom(e.target.value)} placeholder="0" />
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Prix max (€)</Label>
+                <Input type="number" min={0} className="h-9 text-xs" value={fPriceTo} onChange={(e) => setFPriceTo(e.target.value)} placeholder="∞" />
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Trier par</Label>
+                <Select value={fSortBy} onValueChange={setFSortBy}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bestseller">Bestseller</SelectItem>
+                    <SelectItem value="price">Prix</SelectItem>
+                    <SelectItem value="name">Nom</SelectItem>
+                    <SelectItem value="releaseDate">Date de sortie</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">Ordre</Label>
+                <Select value={fSortType} onValueChange={setFSortType}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="asc">Croissant</SelectItem>
+                    <SelectItem value="desc">Décroissant</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+        )}
+
 
         {searching && results.length === 0 && (
           <div className="py-8 flex flex-col items-center gap-2 text-muted-foreground">
