@@ -27,6 +27,7 @@ import AdminBlog from "@/components/AdminBlog/AdminBlog";
 import AdminReferrals from "@/components/AdminReferrals";
 import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
+import AdminCBDEau from "@/components/AdminCBDEau";
 
 
 
@@ -71,6 +72,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
       {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("products")} />}
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
+      {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
 
 
 

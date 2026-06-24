@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2 } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
@@ -227,6 +227,7 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
     { id: "kinguin", label: "Kinguin API", description: "Importer des clés de jeux (Steam, Xbox…)", icon: Gamepad2, onClick: () => onNavigate?.("kinguin") },
+    { id: "cbdeau", label: "CBD'EAU API", description: "Importer le catalogue CBD français", icon: Leaf, onClick: () => onNavigate?.("cbdeau") },
   ];
 
   const renderAutopostButton = () => {
