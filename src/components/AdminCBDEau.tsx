@@ -202,7 +202,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
 
   const handleSync = async (id: string) => {
     try {
-      const d = await invoke("sync_product", { id });
+      const d = await invoke("sync_product", { id, vip_discount_percent: vipDiscount });
       toast.success(`Mis à jour : ${d.price} € (stock ${d.stock})`);
       loadImported(); refetchShop();
     } catch (e: any) { toast.error(e.message); }
@@ -216,7 +216,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
 
   const handleSyncVariant = async (variantId: string) => {
     try {
-      const d = await invoke("sync_variant", { variant_id: variantId });
+      const d = await invoke("sync_variant", { variant_id: variantId, vip_discount_percent: vipDiscount });
       toast.success(`Variante mise à jour : ${d.price} €`);
       loadAttachedVariants(); refetchShop();
     } catch (e: any) { toast.error(e.message); }
