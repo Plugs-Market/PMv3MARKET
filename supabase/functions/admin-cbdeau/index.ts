@@ -273,35 +273,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    /* ---- product detail ---- */
-    if (action === "product_detail") {
-      const id = (body.id || "").toString().trim();
-      if (!id) return json({ error: "id (reference) requis" }, 400);
-      const list = await fetchFeed();
-      const p = findByRef(list, id);
-      if (!p) return json({ error: "Produit introuvable dans le flux CBD'EAU" }, 404);
-      return json({
-        success: true,
-        product: {
-          id: p.reference,
-          name: p.name,
-          description: `${p.categories.join(" › ")}`,
-          image: p.images[0] || null,
-          images: p.images,
-          price: p.price_ttc,
-          price_ht: p.price,
-          tva: p.tva,
-          qty: p.quantity,
-          ean13: p.ean13,
-          idcbdeau: p.idcbdeau,
-          reference: p.reference,
-          poids: p.poids,
-          quantmini: p.quantmini,
-          categories: p.categories,
-          url: cbdeauProductUrl(p),
-        },
-      });
-    }
 
     /* ---- import product ---- */
     if (action === "import_product") {
