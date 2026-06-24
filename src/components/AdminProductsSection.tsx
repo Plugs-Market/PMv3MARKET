@@ -53,6 +53,8 @@ interface ProductForm {
   variant_groups: VariantGroupForm[]; // new grouped variants
   is_pinned: boolean;
   stats_public: boolean;
+  show_on_home: boolean;
+  is_active: boolean;
 }
 
 const emptyForm: ProductForm = {
