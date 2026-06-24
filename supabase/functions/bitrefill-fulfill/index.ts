@@ -43,13 +43,30 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
+    // SECURITY: only internal callers (service-role) may trigger fulfillment.
+    // Otherwise anyone could POST {order_id} on an unpaid order and receive
+    // keys for free.
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const authHeader = req.headers.get("Authorization") || "";
+    const bearer = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+    if (bearer !== serviceKey) {
+      return json({ error: "Forbidden" }, 403);
+    }
+
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
     const body = await req.json();
     const orderId: string | undefined = body.order_id;
     if (!orderId) return json({ error: "order_id requis" }, 400);
+
+    // SECURITY: never fulfill an order that is not actually paid.
+    const { data: orderCheck } = await supabase
+      .from("orders").select("status").eq("id", orderId).maybeSingle();
+    if (!orderCheck) return json({ error: "Commande introuvable" }, 404);
+    if (!["payee", "livree"].includes(orderCheck.status)) {
+      return json({ error: "Commande non payée" }, 403);
+    }
 
     // 1. Fetch order_items, then fetch products separately (no FK relation declared)
     const repostDelivered = body.repost_delivered === true;
