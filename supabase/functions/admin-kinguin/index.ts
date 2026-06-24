@@ -57,7 +57,41 @@ async function kgFetch(path: string, init: RequestInit = {}): Promise<{ ok: bool
 
 /* ---------- Image helpers ---------- */
 function pickImage(p: any): string | null {
-  return p?.coverImage || p?.image || p?.images?.[0]?.url || p?.images?.[0] || null;
+  const imgs = p?.images;
+  if (imgs && typeof imgs === "object" && !Array.isArray(imgs)) {
+    return (
+      imgs?.cover?.url ||
+      imgs?.cover?.thumbnail ||
+      imgs?.screenshots?.[0]?.url ||
+      imgs?.screenshots?.[0]?.thumbnail ||
+      null
+    );
+  }
+  if (Array.isArray(imgs) && imgs.length) {
+    const first = imgs[0];
+    if (typeof first === "string") return first;
+    return first?.url || first?.thumbnail || null;
+  }
+  return p?.coverImage || p?.image || null;
+}
+function pickImages(p: any): string[] {
+  const out: string[] = [];
+  const imgs = p?.images;
+  if (imgs && typeof imgs === "object" && !Array.isArray(imgs)) {
+    if (imgs?.cover?.url) out.push(imgs.cover.url);
+    for (const s of imgs?.screenshots || []) {
+      if (s?.url) out.push(s.url);
+    }
+  } else if (Array.isArray(imgs)) {
+    for (const i of imgs) {
+      if (typeof i === "string") out.push(i);
+      else if (i?.url) out.push(i.url);
+    }
+  }
+  return Array.from(new Set(out));
+}
+function kinguinUrl(id: string | number): string {
+  return `https://www.kinguin.net/category/${id}`;
 }
 
 /* ---------- Handler ---------- */
