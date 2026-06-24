@@ -207,6 +207,8 @@ Deno.serve(async (req) => {
       const encName = await encryptAES(productName);
       const encDesc = description ? await encryptAES(description) : null;
       const image = pickImage(p);
+      const allImages = pickImages(p);
+      const imageList = allImages.length ? allImages : (image ? [image] : []);
 
       const { data: maxOrder } = await supabase
         .from("products").select("sort_order")
@@ -217,8 +219,8 @@ Deno.serve(async (req) => {
         description: encDesc,
         price: finalPrice,
         image_url: image,
-        image_urls: image ? [image] : [],
-        image_group_ids: image ? [""] : [],
+        image_urls: imageList,
+        image_group_ids: imageList.map(() => ""),
         video_urls: [],
         video_group_ids: [],
         product_type: "DIGITAL",
@@ -233,6 +235,7 @@ Deno.serve(async (req) => {
           platform: p.platform || p.platformName || null,
           region: p.regionalLimitations || p.region || null,
           steam_app_id: p.steam?.steamAppId || p.steamAppId || null,
+          url: kinguinUrl(productId),
           snapshot_at: new Date().toISOString(),
         },
       }).select("id").single();
