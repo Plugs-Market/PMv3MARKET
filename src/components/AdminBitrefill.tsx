@@ -586,6 +586,16 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Pencil size={18} className="text-primary" /> Modifier les variantes</DialogTitle>
             <DialogDescription>Ajoute ou retire des montants — les déclinaisons du produit seront recréées.</DialogDescription>
+            {editRow && (
+              <a
+                href={bitrefillUrl(editRow.bitrefill_product_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline w-fit"
+              >
+                <ExternalLink size={11} /> Voir la page sur Bitrefill
+              </a>
+            )}
           </DialogHeader>
 
           {editLoading ? (
