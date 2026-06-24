@@ -348,6 +348,155 @@ Deno.serve(async (req) => {
       return json(data, res.status);
     }
 
+    /* ---- list shop products (for attach selector) ---- */
+    if (action === "list_shop_products") {
+      const { data: prods, error: pErr } = await supabase
+        .from("products")
+        .select("id, name, image_url, kinguin_product_id")
+        .order("sort_order", { ascending: true });
+      if (pErr) return json({ error: pErr.message }, 500);
+      const { data: variants } = await supabase
+        .from("product_variants")
+        .select("id, product_id, group_id, label, price, kinguin_product_id, kinguin_margin_percent, kinguin_meta")
+        .order("sort_order", { ascending: true });
+
+      const variantsByProduct: Record<string, any[]> = {};
+      for (const v of variants || []) {
+        let lbl = v.label || "";
+        try { lbl = await decryptAES(lbl); } catch {}
+        const arr = variantsByProduct[v.product_id] || [];
+        arr.push({
+          id: v.id,
+          group_id: v.group_id,
+          label: lbl,
+          price: Number(v.price) || 0,
+          kinguin_product_id: v.kinguin_product_id || null,
+          kinguin_margin_percent: v.kinguin_margin_percent != null ? Number(v.kinguin_margin_percent) : null,
+          kinguin_meta: v.kinguin_meta || null,
+        });
+        variantsByProduct[v.product_id] = arr;
+      }
+
+      const out: any[] = [];
+      for (const p of prods || []) {
+        let name = p.name || "";
+        try { name = await decryptAES(name); } catch {}
+        out.push({
+          id: p.id,
+          name,
+          image_url: p.image_url || null,
+          standalone_kinguin_id: p.kinguin_product_id || null,
+          variants: variantsByProduct[p.id] || [],
+        });
+      }
+      return json({ success: true, products: out });
+    }
+
+    /* ---- attach Kinguin product to a variant ---- */
+    if (action === "attach_to_variant") {
+      const variantId = (body.variant_id || "").toString();
+      const kinguinId = (body.kinguin_product_id || "").toString().trim();
+      const markup = Number(body.markup_percent || 0);
+      if (!variantId || !kinguinId) return json({ error: "variant_id et kinguin_product_id requis" }, 400);
+
+      const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(kinguinId)}`);
+      if (!r.ok) return json({ error: r.body?.message || `Kinguin ${r.status}` }, r.status || 502);
+      const p = r.body || {};
+      const basePrice = Number(p.price ?? 0);
+      if (!basePrice) return json({ error: "Prix Kinguin indisponible" }, 400);
+      const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
+      const name = p.name || p.title || `Kinguin ${kinguinId}`;
+
+      const { error: uErr } = await supabase.from("product_variants").update({
+        kinguin_product_id: String(kinguinId),
+        kinguin_margin_percent: markup,
+        kinguin_meta: {
+          name,
+          base_price_eur: basePrice,
+          markup_percent: markup,
+          platform: p.platform || p.platformName || null,
+          region: p.regionalLimitations || p.region || null,
+          url: kinguinUrl(kinguinId),
+          snapshot_at: new Date().toISOString(),
+        },
+        price: finalPrice,
+      }).eq("id", variantId);
+      if (uErr) return json({ error: uErr.message }, 500);
+      return json({ success: true, price: finalPrice, name });
+    }
+
+    /* ---- resync attached variant (refresh price from Kinguin) ---- */
+    if (action === "sync_variant") {
+      const variantId = (body.variant_id || "").toString();
+      if (!variantId) return json({ error: "variant_id requis" }, 400);
+      const { data: v } = await supabase
+        .from("product_variants")
+        .select("kinguin_product_id, kinguin_meta, kinguin_margin_percent")
+        .eq("id", variantId).maybeSingle();
+      if (!v?.kinguin_product_id) return json({ error: "Variante non liée" }, 404);
+      const r = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(v.kinguin_product_id)}`);
+      if (!r.ok) return json({ error: r.body?.message || `Kinguin ${r.status}` }, r.status || 502);
+      const basePrice = Number(r.body?.price ?? 0);
+      if (!basePrice) return json({ error: "Prix Kinguin indisponible" }, 400);
+      const markup = Number(body.markup_percent ?? v.kinguin_margin_percent ?? 0);
+      const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
+      const meta: any = v.kinguin_meta || {};
+      await supabase.from("product_variants").update({
+        price: finalPrice,
+        kinguin_margin_percent: markup,
+        kinguin_meta: { ...meta, base_price_eur: basePrice, markup_percent: markup, snapshot_at: new Date().toISOString() },
+      }).eq("id", variantId);
+      return json({ success: true, price: finalPrice });
+    }
+
+    /* ---- detach Kinguin from a variant ---- */
+    if (action === "detach_variant") {
+      const variantId = (body.variant_id || "").toString();
+      if (!variantId) return json({ error: "variant_id requis" }, 400);
+      await supabase.from("product_variants").update({
+        kinguin_product_id: null,
+        kinguin_margin_percent: null,
+        kinguin_meta: null,
+      }).eq("id", variantId);
+      return json({ success: true });
+    }
+
+    /* ---- list attached variants ---- */
+    if (action === "list_attached_variants") {
+      const { data: variants, error: vErr } = await supabase
+        .from("product_variants")
+        .select("id, product_id, label, price, kinguin_product_id, kinguin_margin_percent, kinguin_meta")
+        .not("kinguin_product_id", "is", null);
+      if (vErr) return json({ error: vErr.message }, 500);
+      const productIds = Array.from(new Set((variants || []).map((v: any) => v.product_id)));
+      let prodMap: Record<string, any> = {};
+      if (productIds.length) {
+        const { data: ps } = await supabase
+          .from("products").select("id, name, image_url").in("id", productIds);
+        for (const p of ps || []) {
+          let name = p.name; try { name = await decryptAES(name); } catch {}
+          prodMap[p.id] = { name, image_url: p.image_url };
+        }
+      }
+      const out: any[] = [];
+      for (const v of variants || []) {
+        let lbl = v.label; try { lbl = await decryptAES(lbl); } catch {}
+        out.push({
+          id: v.id,
+          product_id: v.product_id,
+          product_name: prodMap[v.product_id]?.name || "—",
+          product_image: prodMap[v.product_id]?.image_url || null,
+          label: lbl,
+          price: Number(v.price) || 0,
+          kinguin_product_id: v.kinguin_product_id,
+          kinguin_margin_percent: v.kinguin_margin_percent != null ? Number(v.kinguin_margin_percent) : null,
+          kinguin_meta: v.kinguin_meta || null,
+        });
+      }
+      return json({ success: true, variants: out });
+    }
+
+
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
     console.error("[admin-kinguin] error:", e);
