@@ -140,16 +140,20 @@ Deno.serve(async (req) => {
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const list = r.body?.results || r.body?.products || r.body?.data || [];
       const arr = Array.isArray(list) ? list : [];
-      return json({ success: true, products: arr.map((p: any) => ({
-        id: p.kinguinId || p.productId || p.id,
-        name: p.name || p.title,
-        image: pickImage(p),
-        price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
-        qty: p.qty ?? p.totalQty,
-        platform: p.platform || p.platformName,
-        regionalLimitations: p.regionalLimitations || p.region,
-        releaseDate: p.releaseDate,
-      })) });
+      return json({ success: true, products: arr.map((p: any) => {
+        const id = p.kinguinId || p.productId || p.id;
+        return {
+          id,
+          name: p.name || p.title,
+          image: pickImage(p),
+          price: Number(p.price ?? p.cheapestOfferId?.price ?? 0),
+          qty: p.qty ?? p.totalQty,
+          platform: p.platform || p.platformName,
+          regionalLimitations: p.regionalLimitations || p.region,
+          releaseDate: p.releaseDate,
+          url: kinguinUrl(id),
+        };
+      }) });
     }
 
     /* ---- product detail ---- */
