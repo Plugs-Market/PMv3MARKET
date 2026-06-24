@@ -169,6 +169,12 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
     try {
       const d = await invoke("product_detail", { id: p.id, vip_discount_percent: vipDiscount });
       setDetail(d.product);
+      // Auto-marge = remise VIP GOLD = (prix public - prix VIP) / prix public * 100
+      const pub = Number((d.product as any)?.price_public ?? 0);
+      const vip = Number((d.product as any)?.price ?? 0);
+      if (pub > 0 && vip > 0 && pub > vip) {
+        setMarkup(Math.round(((pub - vip) / pub) * 100));
+      }
     } catch (e: any) { toast.error(e.message); }
     finally { setDetailLoading(false); }
   };
