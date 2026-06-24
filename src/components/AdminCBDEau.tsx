@@ -137,7 +137,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
     const t = setTimeout(() => { handleSearch(1, false); }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line
-  }, [q, hideUnavail, catFilter]);
+  }, [q, hideUnavail, catFilter, vipDiscount]);
 
   const handleSearch = async (nextPage = 1, append = false) => {
     if (append) setLoadingMore(true); else setSearching(true);
