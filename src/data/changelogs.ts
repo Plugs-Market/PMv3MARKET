@@ -36,6 +36,30 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.109.0",
+    date: "2026-06-24",
+    title: "Tarifs VIP GOLD réels CBD'EAU, marge auto & masquage accueil corrigé",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 💰 CBD'EAU — TARIFS VIP GOLD ━━━━━━━━━━",
+      "La recherche de produits CBD'EAU affiche désormais les vrais tarifs revendeur VIP GOLD (récupérés automatiquement depuis le flux CSV officiel) au lieu d'un calcul approximatif basé sur le prix public.",
+      "Nouveau champ « Remise additionnelle (%) — optionnelle » : la remise VIP GOLD est appliquée automatiquement, et tu peux ajouter une remise supplémentaire si besoin.",
+      "Marge auto-préremplie : à l'ouverture d'un produit, le pourcentage entre le prix public et le prix VIP GOLD (ex. -66%) est calculé et préfilled dans le champ Marge.",
+      "━━━━━━━━━━ 🏠 PAGE D'ACCUEIL ━━━━━━━━━━",
+      "Correction : les produits dont l'option « Afficher sur l'accueil » est désactivée sont maintenant bien masqués pour TOUS les comptes (y compris admin) quand aucun menu n'est sélectionné. Auparavant les admins continuaient à les voir.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `admin-cbdeau`.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminCBDEau.tsx",
+        "src/pages/Index.tsx",
+        "supabase/functions/admin-cbdeau/index.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.108.1",
     date: "2026-06-24",
     title: "Pagination « Afficher 40 de plus » dans la recherche Kinguin & Bitrefill",
