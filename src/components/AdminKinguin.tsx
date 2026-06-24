@@ -508,9 +508,14 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
         )}
 
         {!searching && q.trim() && results.length === 0 && (
-          <div className="py-8 text-center">
+          <div className="py-8 px-4 text-center">
             <Package className="mx-auto mb-2 text-muted-foreground/60" size={28} />
             <p className="text-xs text-muted-foreground">Aucun produit trouvé pour "{q}"</p>
+            {searchHint && (
+              <p className="mt-3 text-[11px] leading-relaxed text-amber-400/80 bg-amber-500/5 border border-amber-500/20 rounded-lg p-3 text-left">
+                {searchHint}
+              </p>
+            )}
           </div>
         )}
 
