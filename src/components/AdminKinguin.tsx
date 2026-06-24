@@ -395,13 +395,15 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           {searching && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-primary" />}
           <Input
-            placeholder="Rechercher : Cyberpunk, Steam wallet, Xbox, Battle.net…"
+            placeholder="Nom, ID Kinguin (ex: 444871) ou URL kinguin.net…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="pl-9 pr-9 h-11"
           />
         </div>
-        <p className="text-[10px] text-muted-foreground mb-3">Tapez pour rechercher automatiquement.</p>
+        <p className="text-[10px] text-muted-foreground mb-3">
+          Astuce : pour les Top-Up, Gift Cards & abonnements (non indexés par la recherche texte de Kinguin), collez l'URL kinguin.net ou l'ID numérique du produit.
+        </p>
 
         {showFilters && (
           <div className="rounded-xl border border-border/50 bg-background/40 p-3 mb-3 space-y-3">
