@@ -267,7 +267,24 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const openEdit = (row: ImportedRow) => {
+  const handleSyncVariant = async (variantId: string) => {
+    try {
+      const d = await invoke("sync_variant", { variant_id: variantId });
+      toast.success(`Prix variante mis à jour : ${d.price} €`);
+      loadAttachedVariants();
+      refetchShop();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const handleDetachVariant = async (variantId: string) => {
+    if (!confirm("Délier cette variante de Kinguin ?")) return;
+    try {
+      await invoke("detach_variant", { variant_id: variantId });
+      toast.success("Variante déliée");
+      loadAttachedVariants();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
     setEditRow(row);
     setEditMarkup(Number((row.kinguin_meta as any)?.markup_percent ?? 15));
   };
