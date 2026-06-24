@@ -169,8 +169,30 @@ Deno.serve(async (req) => {
       }
       const r = await kgFetch(`/esa/api/v1/products?${params.toString()}`);
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
-      const list = r.body?.results || r.body?.products || r.body?.data || [];
-      const arr = Array.isArray(list) ? list : [];
+      let list = r.body?.results || r.body?.products || r.body?.data || [];
+      let arr = Array.isArray(list) ? list : [];
+
+      // Fallback : si recherche par ID directe ne retourne rien via le filtre
+      // `?kinguinId=`, on tente le endpoint detail (couvre les Top-Up, Gift Cards,
+      // abonnements et autres produits non indexés par /products?).
+      if (directId && arr.length === 0) {
+        const d = await kgFetch(`/esa/api/v1/products/${encodeURIComponent(directId)}`);
+        if (d.ok && d.body) {
+          const body = d.body;
+          // l'endpoint peut renvoyer un objet ou un tableau
+          const items = Array.isArray(body) ? body : (body.results ?? [body]);
+          arr = items.filter((x: any) => x && (x.kinguinId || x.productId || x.id));
+        } else {
+          // tentative v2 (mêmes données, autre route)
+          const d2 = await kgFetch(`/esa/api/v2/products/${encodeURIComponent(directId)}`);
+          if (d2.ok && d2.body) {
+            const body = d2.body;
+            const items = Array.isArray(body) ? body : (body.results ?? [body]);
+            arr = items.filter((x: any) => x && (x.kinguinId || x.productId || x.id));
+          }
+        }
+      }
+
       return json({ success: true, total: r.body?.item_count ?? arr.length, products: arr.map((p: any) => {
         const id = p.kinguinId || p.productId || p.id;
         return {
