@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { encryptAES } from "../_shared/aes.ts";
+import { encryptAES, decryptAES } from "../_shared/aes.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -68,13 +68,42 @@ Deno.serve(async (req) => {
       for (const p of prods || []) productsById[p.id] = p;
     }
 
-    const items = (rawItems || []).map((it: any) => ({ ...it, products: productsById[it.product_id] || null }));
-    const targets = items.filter((it: any) =>
-      it.products?.kinguin_product_id && !it.kinguin_order_id
-    );
+    // Resolve variant-level Kinguin links (variant.kinguin_product_id takes priority over product's)
+    let variantsByProduct: Record<string, any[]> = {};
+    if (productIds.length > 0) {
+      const { data: vars } = await supabase
+        .from("product_variants")
+        .select("product_id, label, kinguin_product_id, kinguin_meta")
+        .in("product_id", productIds)
+        .not("kinguin_product_id", "is", null);
+      for (const v of vars || []) {
+        let lbl = v.label || "";
+        try { lbl = await decryptAES(lbl); } catch {}
+        const arr = variantsByProduct[v.product_id] || [];
+        arr.push({ ...v, _label_clear: lbl });
+        variantsByProduct[v.product_id] = arr;
+      }
+    }
+
+    function resolveKinguin(it: any): { id: string | null; meta: any } {
+      const variants = variantsByProduct[it.product_id] || [];
+      if (it.variant_label && variants.length) {
+        const match = variants.find((v: any) => v._label_clear === it.variant_label);
+        if (match?.kinguin_product_id) return { id: match.kinguin_product_id, meta: match.kinguin_meta || null };
+      }
+      const prod = productsById[it.product_id];
+      if (prod?.kinguin_product_id) return { id: prod.kinguin_product_id, meta: prod.kinguin_meta || null };
+      return { id: null, meta: null };
+    }
+
+    const items = (rawItems || []).map((it: any) => {
+      const res = resolveKinguin(it);
+      return { ...it, products: productsById[it.product_id] || null, _kinguin_id: res.id, _kinguin_meta: res.meta };
+    });
+    const targets = items.filter((it: any) => it._kinguin_id && !it.kinguin_order_id);
     const deliveredTargets = repostDelivered
       ? items.filter((it: any) =>
-        it.products?.kinguin_product_id &&
+        it._kinguin_id &&
         it.kinguin_order_id &&
         it.kinguin_delivery &&
         (it.kinguin_status === "delivered" || it.kinguin_status === "complete")
@@ -176,7 +205,7 @@ Deno.serve(async (req) => {
     }
 
     for (const item of targets) {
-      const kinguinId = item.products.kinguin_product_id;
+      const kinguinId = item._kinguin_id;
       const qty = Math.max(1, Number(item.quantity) || 1);
 
       try {
@@ -233,8 +262,8 @@ Deno.serve(async (req) => {
           if (keysRes.ok) {
             delivery = {
               keys: keysRes.body?.keys || keysRes.body?.serials || keysRes.body || [],
-              platform: (item.products.kinguin_meta as any)?.platform || null,
-              region: (item.products.kinguin_meta as any)?.region || null,
+              platform: (item._kinguin_meta as any)?.platform || null,
+              region: (item._kinguin_meta as any)?.region || null,
             };
             finalStatus = "delivered";
           }
@@ -283,10 +312,14 @@ Deno.serve(async (req) => {
         for (const p of ps || []) prodMap[p.id] = { ...prodMap[p.id], ...p };
       }
 
-      const kinguinItems = allItems.filter((it: any) => prodMap[it.product_id]?.kinguin_product_id);
+      // A Kinguin item = product-level link OR variant-level link
+      const variantLinkedProductIds = new Set(Object.keys(variantsByProduct));
+      const isKinguinItem = (it: any) =>
+        prodMap[it.product_id]?.kinguin_product_id || variantLinkedProductIds.has(it.product_id);
+      const kinguinItems = allItems.filter(isKinguinItem);
       const bitrefillItems = allItems.filter((it: any) => prodMap[it.product_id]?.bitrefill_product_id);
       const otherItems = allItems.filter((it: any) =>
-        !prodMap[it.product_id]?.kinguin_product_id && !prodMap[it.product_id]?.bitrefill_product_id
+        !isKinguinItem(it) && !prodMap[it.product_id]?.bitrefill_product_id
       );
 
       const allKinguinDelivered = kinguinItems.length === 0 || kinguinItems.every((it: any) =>

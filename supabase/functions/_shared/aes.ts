@@ -32,3 +32,22 @@ export async function encryptAES(plaintext: string): Promise<string> {
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext));
   return bytesToBase64(iv) + ":" + bytesToBase64(new Uint8Array(ct));
 }
+
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function decryptAES(ciphertext: string): Promise<string> {
+  if (!ciphertext || typeof ciphertext !== "string" || !ciphertext.includes(":")) return ciphertext;
+  const [ivB64, ctB64] = ciphertext.split(":");
+  const key = await getAESKey();
+  const pt = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: base64ToBytes(ivB64) },
+    key,
+    base64ToBytes(ctB64),
+  );
+  return new TextDecoder().decode(pt);
+}

@@ -3474,6 +3474,9 @@ export type Database = {
           created_at: string
           group_id: string | null
           id: string
+          kinguin_margin_percent: number | null
+          kinguin_meta: Json | null
+          kinguin_product_id: string | null
           label: string
           price: number
           product_id: string
@@ -3486,6 +3489,9 @@ export type Database = {
           created_at?: string
           group_id?: string | null
           id?: string
+          kinguin_margin_percent?: number | null
+          kinguin_meta?: Json | null
+          kinguin_product_id?: string | null
           label: string
           price?: number
           product_id: string
@@ -3498,6 +3504,9 @@ export type Database = {
           created_at?: string
           group_id?: string | null
           id?: string
+          kinguin_margin_percent?: number | null
+          kinguin_meta?: Json | null
+          kinguin_product_id?: string | null
           label?: string
           price?: number
           product_id?: string
