@@ -48,6 +48,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [results, setResults] = useState<KgProduct[]>([]);
   const [total, setTotal] = useState<number>(0);
+  const [searchHint, setSearchHint] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const PAGE_SIZE = 40;
 
