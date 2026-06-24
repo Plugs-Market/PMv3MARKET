@@ -336,8 +336,7 @@ Deno.serve(async (req) => {
           quantmini: p.quantmini,
           categories: p.categories,
           url: cbdeauProductUrl(p),
-        })),
-        categories: allCategories,
+        },
       });
     }
 
