@@ -27,6 +27,8 @@ interface VariantForm {
   label: string;
   price: string;
   promo_price: string;
+  kinguin_product_id?: number | null;
+  kinguin_margin_percent?: number | null;
 }
 
 interface VariantGroupForm {
