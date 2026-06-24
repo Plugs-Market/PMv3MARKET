@@ -63,6 +63,8 @@ export interface DBProduct {
   product_type: string;
   is_pinned: boolean;
   stats_public: boolean;
+  show_on_home: boolean;
+  is_active: boolean;
   stock_unit: string;
   stock_tracking_enabled: boolean;
   stocks: { total: number; byGroup: Record<string, number> };
