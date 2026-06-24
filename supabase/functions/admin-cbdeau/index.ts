@@ -186,6 +186,8 @@ Deno.serve(async (req) => {
       const page = Math.max(1, Number(body.page) || 1);
       const hideUnavail = body.hide_unavailable !== false;
       const category = (body.category || "").toString().trim().toLowerCase();
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
       const list = await fetchFeed(body.force_refresh === true);
 
       let filtered = list;
@@ -206,7 +208,6 @@ Deno.serve(async (req) => {
       const start = (page - 1) * limit;
       const slice = filtered.slice(start, start + limit);
 
-      // Liste des catégories distinctes pour le filtre (top 50)
       const catSet = new Set<string>();
       for (const p of list) for (const c of p.categories) catSet.add(c);
       const allCategories = Array.from(catSet).sort();
@@ -216,16 +217,55 @@ Deno.serve(async (req) => {
         total,
         page,
         page_size: limit,
+        vip_discount_percent: vipDiscount,
         products: slice.map((p) => ({
           id: p.reference,
           name: p.name,
           image: p.images[0] || null,
-          price: p.price_ttc,
-          price_ht: p.price,
+          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price_public: p.price_ttc,
+          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht_public: p.price,
           qty: p.quantity,
           ean13: p.ean13,
           idcbdeau: p.idcbdeau,
           reference: p.reference,
+          categories: p.categories,
+          url: cbdeauProductUrl(p),
+        })),
+        categories: allCategories,
+      });
+    }
+
+    /* ---- product detail ---- */
+    if (action === "product_detail") {
+      const id = (body.id || "").toString().trim();
+      if (!id) return json({ error: "id (reference) requis" }, 400);
+      const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent) || 0));
+      const vipFactor = 1 - vipDiscount / 100;
+      const list = await fetchFeed();
+      const p = findByRef(list, id);
+      if (!p) return json({ error: "Produit introuvable dans le flux CBD'EAU" }, 404);
+      return json({
+        success: true,
+        vip_discount_percent: vipDiscount,
+        product: {
+          id: p.reference,
+          name: p.name,
+          description: `${p.categories.join(" › ")}`,
+          image: p.images[0] || null,
+          images: p.images,
+          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price_public: p.price_ttc,
+          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht_public: p.price,
+          tva: p.tva,
+          qty: p.quantity,
+          ean13: p.ean13,
+          idcbdeau: p.idcbdeau,
+          reference: p.reference,
+          poids: p.poids,
+          quantmini: p.quantmini,
           categories: p.categories,
           url: cbdeauProductUrl(p),
         })),
