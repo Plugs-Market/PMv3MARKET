@@ -215,6 +215,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       })),
       is_pinned: !!p.is_pinned,
       stats_public: !!p.stats_public,
+      show_on_home: p.show_on_home !== false,
+      is_active: p.is_active !== false,
     });
     enterForm("edit", p.name);
   };
