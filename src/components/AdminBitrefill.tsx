@@ -70,7 +70,12 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const [q, setQ] = useState("");
   const [country, setCountry] = useState(ANY_COUNTRY);
   const [searching, setSearching] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [results, setResults] = useState<BrProduct[]>([]);
+  const [skip, setSkip] = useState<number>(0);
+  const [hasMore, setHasMore] = useState<boolean>(false);
+  const PAGE_SIZE = 40;
+
 
   const [detail, setDetail] = useState<BrProduct | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -138,19 +143,27 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
     // eslint-disable-next-line
   }, [q, country]);
 
-  const handleSearch = async () => {
-    setSearching(true);
+  const handleSearch = async (nextSkip = 0, append = false) => {
+    if (append) setLoadingMore(true); else setSearching(true);
     try {
-      const d = await invoke("search", { q, country: country === ANY_COUNTRY ? "" : country, limit: 40 });
-      const list = Array.isArray(d.products) ? d.products : (d.products?.products || []);
-      setResults(list);
-      // pas de toast en auto-search
+      const d = await invoke("search", {
+        q, country: country === ANY_COUNTRY ? "" : country,
+        limit: PAGE_SIZE, skip: nextSkip,
+      });
+      const list: BrProduct[] = Array.isArray(d.products) ? d.products : (d.products?.products || []);
+      setResults((prev) => append ? [...prev, ...list] : list);
+      setSkip(nextSkip);
+      setHasMore(list.length >= PAGE_SIZE);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setSearching(false);
+      setLoadingMore(false);
     }
   };
+
+  const handleLoadMore = () => handleSearch(skip + PAGE_SIZE, true);
+
 
   const openImport = async (p: BrProduct) => {
     setDetail(p);
