@@ -312,10 +312,14 @@ Deno.serve(async (req) => {
         for (const p of ps || []) prodMap[p.id] = { ...prodMap[p.id], ...p };
       }
 
-      const kinguinItems = allItems.filter((it: any) => prodMap[it.product_id]?.kinguin_product_id);
+      // A Kinguin item = product-level link OR variant-level link
+      const variantLinkedProductIds = new Set(Object.keys(variantsByProduct));
+      const isKinguinItem = (it: any) =>
+        prodMap[it.product_id]?.kinguin_product_id || variantLinkedProductIds.has(it.product_id);
+      const kinguinItems = allItems.filter(isKinguinItem);
       const bitrefillItems = allItems.filter((it: any) => prodMap[it.product_id]?.bitrefill_product_id);
       const otherItems = allItems.filter((it: any) =>
-        !prodMap[it.product_id]?.kinguin_product_id && !prodMap[it.product_id]?.bitrefill_product_id
+        !isKinguinItem(it) && !prodMap[it.product_id]?.bitrefill_product_id
       );
 
       const allKinguinDelivered = kinguinItems.length === 0 || kinguinItems.every((it: any) =>
