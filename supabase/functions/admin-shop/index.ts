@@ -286,6 +286,9 @@ async function saveVariantGroups(
         sort_order: i,
         stock_deduction: meta?.stock_deduction ?? null,
         stock_unit: meta?.stock_unit ?? null,
+        kinguin_product_id: meta?.kinguin_product_id ?? null,
+        kinguin_margin_percent: meta?.kinguin_margin_percent ?? null,
+        kinguin_meta: meta?.kinguin_meta ?? null,
       });
     });
   });
@@ -303,6 +306,9 @@ async function saveVariantGroups(
       sort_order: i,
       stock_deduction: meta?.stock_deduction ?? null,
       stock_unit: meta?.stock_unit ?? null,
+      kinguin_product_id: meta?.kinguin_product_id ?? null,
+      kinguin_margin_percent: meta?.kinguin_margin_percent ?? null,
+      kinguin_meta: meta?.kinguin_meta ?? null,
     });
   });
 
