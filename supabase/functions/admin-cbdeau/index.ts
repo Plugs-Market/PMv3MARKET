@@ -46,9 +46,11 @@ type CbdProduct = {
   idcbdeau: string;
   name: string;
   ean13: string;
-  price: number;          // HT
+  price: number;          // HT public
   tva: number;            // %
-  price_ttc: number;
+  price_ttc: number;      // public TTC
+  drop_price_ht: number;  // VIP/revendeur HT (issu du CSV)
+  drop_price_ttc: number; // VIP/revendeur TTC (issu du CSV)
   quantity: number;
   quantmini: number;
   poids: number;
