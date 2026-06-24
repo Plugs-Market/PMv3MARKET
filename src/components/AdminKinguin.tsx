@@ -113,20 +113,41 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
 
   useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
 
-  // Auto-search avec debounce
+  // Auto-search avec debounce (relance aussi quand un filtre change)
   useEffect(() => {
-    if (!q.trim()) { setResults([]); return; }
+    if (!q.trim() && !fGenre && !fPlatform && !fRegion && !fPriceFrom && !fPriceTo) {
+      setResults([]); setTotal(0); return;
+    }
     const t = setTimeout(() => { handleSearch(); }, 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line
-  }, [q]);
+  }, [q, fGenre, fPlatform, fRegion, fPriceFrom, fPriceTo, fHideUnavail, fSortBy, fSortType]);
+
+  const activeFilterCount = [fGenre, fPlatform, fRegion, fPriceFrom, fPriceTo].filter(Boolean).length + (fHideUnavail ? 1 : 0);
+
+  const resetFilters = () => {
+    setFGenre(""); setFPlatform(""); setFRegion("");
+    setFPriceFrom(""); setFPriceTo("");
+    setFHideUnavail(true); setFSortBy("bestseller"); setFSortType("desc");
+  };
 
   const handleSearch = async () => {
     setSearching(true);
     try {
-      const d = await invoke("search", { q, limit: 40 });
+      const d = await invoke("search", {
+        q, limit: 40,
+        genre: fGenre || undefined,
+        platform: fPlatform || undefined,
+        region: fRegion || undefined,
+        price_from: fPriceFrom || undefined,
+        price_to: fPriceTo || undefined,
+        hide_unavailable: fHideUnavail,
+        sort_by: fSortBy,
+        sort_type: fSortType,
+      });
       const list = Array.isArray(d.products) ? d.products : [];
       setResults(list);
+      setTotal(Number(d.total || list.length));
     } catch (e: any) {
       toast.error(e.message);
     } finally {
