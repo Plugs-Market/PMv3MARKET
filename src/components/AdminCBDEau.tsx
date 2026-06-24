@@ -441,8 +441,17 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
             <div className="space-y-3">
               {detail.image && <img src={detail.image} alt={detail.name} className="w-full aspect-square object-cover rounded-lg" />}
               <div className="text-xs space-y-1">
-                <p>Prix HT : <span className="text-foreground">{detail.price_ht?.toFixed(2)} €</span></p>
-                <p>Prix TTC ({detail.tva}%) : <span className="text-foreground font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                {vipDiscount > 0 ? (
+                  <>
+                    <p>Prix public TTC : <span className="text-muted-foreground line-through">{(detail as any).price_public?.toFixed(2)} €</span></p>
+                    <p>Ton prix VIP TTC (-{vipDiscount}%) : <span className="text-primary font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                  </>
+                ) : (
+                  <>
+                    <p>Prix HT : <span className="text-foreground">{detail.price_ht?.toFixed(2)} €</span></p>
+                    <p>Prix TTC ({detail.tva}%) : <span className="text-foreground font-semibold">{detail.price?.toFixed(2)} €</span></p>
+                  </>
+                )}
                 <p>Stock : <span className={`${(detail.qty || 0) > 0 ? "text-emerald-400" : "text-red-400"}`}>{detail.qty}</span></p>
                 {detail.ean13 && <p>EAN : <span className="text-muted-foreground">{detail.ean13}</span></p>}
                 {detail.categories?.length ? <p className="text-muted-foreground">{detail.categories.join(" • ")}</p> : null}
