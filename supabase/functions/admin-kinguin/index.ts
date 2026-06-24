@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
-import { encryptAES } from "../_shared/aes.ts";
+import { encryptAES, decryptAES } from "../_shared/aes.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
