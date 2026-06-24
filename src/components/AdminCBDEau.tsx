@@ -167,7 +167,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
     setDetailLoading(true);
     loadShopProducts();
     try {
-      const d = await invoke("product_detail", { id: p.id });
+      const d = await invoke("product_detail", { id: p.id, vip_discount_percent: vipDiscount });
       setDetail(d.product);
     } catch (e: any) { toast.error(e.message); }
     finally { setDetailLoading(false); }
