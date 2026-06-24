@@ -474,6 +474,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       product_type: form.product_type,
       is_pinned: form.is_pinned,
       stats_public: form.stats_public,
+      show_on_home: form.show_on_home,
+      is_active: form.is_active,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
