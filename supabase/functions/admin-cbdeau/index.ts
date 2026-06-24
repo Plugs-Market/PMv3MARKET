@@ -11,6 +11,8 @@ const corsHeaders = {
 const CBDEAU_BASE = "https://www.cbdeau.fr/gestion";
 // Endpoint XML temps réel (stock + prix + images + catégories)
 const XML_FEED = (key: string) => `${CBDEAU_BASE}/stock.php?api=${encodeURIComponent(key)}`;
+// CSV catalogue (contient les prix Drop HT/TTC = tarif revendeur VIP GOLD)
+const CSV_FEED = (key: string) => `${CBDEAU_BASE}/csv.php?API=${encodeURIComponent(key)}`;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
