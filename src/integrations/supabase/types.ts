@@ -3546,12 +3546,14 @@ export type Database = {
           image_group_ids: string[]
           image_url: string | null
           image_urls: string[]
+          is_active: boolean
           is_pinned: boolean
           kinguin_meta: Json | null
           kinguin_product_id: string | null
           name: string
           price: number
           product_type: string
+          show_on_home: boolean
           sort_order: number
           stats_public: boolean
           stock_tracking_enabled: boolean
@@ -3574,12 +3576,14 @@ export type Database = {
           image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
+          is_active?: boolean
           is_pinned?: boolean
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
           name: string
           price?: number
           product_type?: string
+          show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -3602,12 +3606,14 @@ export type Database = {
           image_group_ids?: string[]
           image_url?: string | null
           image_urls?: string[]
+          is_active?: boolean
           is_pinned?: boolean
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
           name?: string
           price?: number
           product_type?: string
+          show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
