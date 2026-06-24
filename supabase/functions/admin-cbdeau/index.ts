@@ -11,6 +11,8 @@ const corsHeaders = {
 const CBDEAU_BASE = "https://www.cbdeau.fr/gestion";
 // Endpoint XML temps réel (stock + prix + images + catégories)
 const XML_FEED = (key: string) => `${CBDEAU_BASE}/stock.php?api=${encodeURIComponent(key)}`;
+// CSV catalogue (contient les prix Drop HT/TTC = tarif revendeur VIP GOLD)
+const CSV_FEED = (key: string) => `${CBDEAU_BASE}/csv.php?API=${encodeURIComponent(key)}`;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -44,9 +46,11 @@ type CbdProduct = {
   idcbdeau: string;
   name: string;
   ean13: string;
-  price: number;          // HT
+  price: number;          // HT public
   tva: number;            // %
-  price_ttc: number;
+  price_ttc: number;      // public TTC
+  drop_price_ht: number;  // VIP/revendeur HT (issu du CSV)
+  drop_price_ttc: number; // VIP/revendeur TTC (issu du CSV)
   quantity: number;
   quantmini: number;
   poids: number;
@@ -99,6 +103,8 @@ function parseFeed(xml: string): CbdProduct[] {
       name: getTag(chunk, "nom"),
       ean13: getTag(chunk, "ean13"),
       price, tva, price_ttc,
+      drop_price_ht: price,        // fallback : remplacé par CSV si dispo
+      drop_price_ttc: price_ttc,   // fallback : remplacé par CSV si dispo
       quantity: Number(getTag(chunk, "quantity")) || 0,
       quantmini: Number(getTag(chunk, "quantmini")) || 1,
       poids: Number(getTag(chunk, "poids")) || 0,
@@ -107,6 +113,57 @@ function parseFeed(xml: string): CbdProduct[] {
     });
   }
   return out;
+}
+
+/* ---------- CSV parsing (drop prices = tarif revendeur VIP GOLD) ---------- */
+type CsvDropRow = { reference: string; drop_ht: number; drop_ttc: number };
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inQ) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') inQ = false;
+      else cur += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ",") { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+async function fetchCsvDropPrices(key: string): Promise<Map<string, CsvDropRow>> {
+  const map = new Map<string, CsvDropRow>();
+  try {
+    const res = await fetch(CSV_FEED(key));
+    if (!res.ok) return map;
+    const txt = await res.text();
+    const lines = txt.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return map;
+    const header = parseCsvLine(lines[0].replace(/^\uFEFF/, ""));
+    const idxRef = header.findIndex((h) => h.toLowerCase() === "reference");
+    const idxHt = header.findIndex((h) => h.toLowerCase() === "prix drop ht");
+    const idxTtc = header.findIndex((h) => h.toLowerCase() === "prix drop ttc");
+    if (idxRef < 0 || idxHt < 0 || idxTtc < 0) return map;
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCsvLine(lines[i]);
+      const ref = (cols[idxRef] || "").trim();
+      if (!ref) continue;
+      const ht = Number((cols[idxHt] || "").replace(",", "."));
+      const ttc = Number((cols[idxTtc] || "").replace(",", "."));
+      if (!ttc) continue;
+      map.set(ref, { reference: ref, drop_ht: ht, drop_ttc: ttc });
+    }
+  } catch (e) {
+    console.warn("[cbdeau] CSV fetch failed:", (e as Error).message);
+  }
+  return map;
 }
 
 async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
@@ -120,6 +177,17 @@ async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
     throw new Error("Flux XML CBD'EAU invalide (clé API incorrecte ?)");
   }
   const products = parseFeed(xml);
+  // Enrichir avec les prix drop (VIP GOLD) via le CSV
+  const dropMap = await fetchCsvDropPrices(key);
+  if (dropMap.size > 0) {
+    for (const p of products) {
+      const d = dropMap.get(p.reference);
+      if (d) {
+        p.drop_price_ht = d.drop_ht;
+        p.drop_price_ttc = d.drop_ttc;
+      }
+    }
+  }
   _cache = { at: Date.now(), products };
   return products;
 }
@@ -222,9 +290,9 @@ Deno.serve(async (req) => {
           id: p.reference,
           name: p.name,
           image: p.images[0] || null,
-          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price: Math.round(p.drop_price_ttc * vipFactor * 100) / 100,
           price_public: p.price_ttc,
-          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           price_ht_public: p.price,
           qty: p.quantity,
           ean13: p.ean13,
@@ -255,9 +323,9 @@ Deno.serve(async (req) => {
           description: `${p.categories.join(" › ")}`,
           image: p.images[0] || null,
           images: p.images,
-          price: Math.round(p.price_ttc * vipFactor * 100) / 100,
+          price: Math.round(p.drop_price_ttc * vipFactor * 100) / 100,
           price_public: p.price_ttc,
-          price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           price_ht_public: p.price,
           tva: p.tva,
           qty: p.quantity,
@@ -268,8 +336,7 @@ Deno.serve(async (req) => {
           quantmini: p.quantmini,
           categories: p.categories,
           url: cbdeauProductUrl(p),
-        })),
-        categories: allCategories,
+        },
       });
     }
 
@@ -288,7 +355,7 @@ Deno.serve(async (req) => {
       const p = findByRef(list, reference);
       if (!p) return json({ error: "Produit introuvable dans le flux CBD'EAU" }, 404);
 
-      const publicPrice = p.price_ttc;
+      const publicPrice = p.drop_price_ttc;
       if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
       const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markupPercent / 100) * 100) / 100;
@@ -322,8 +389,8 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: productName,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
-          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ttc: p.price_ttc,
+          base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
           tva: p.tva,
@@ -380,7 +447,7 @@ Deno.serve(async (req) => {
       const markup = Number(meta.markup_percent || 0);
       const vipDiscount = Math.max(0, Math.min(95, Number(body.vip_discount_percent ?? meta.vip_discount_percent ?? 0)));
       const vipFactor = 1 - vipDiscount / 100;
-      const publicPrice = p.price_ttc;
+      const publicPrice = p.drop_price_ttc;
       const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
 
@@ -389,8 +456,8 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           ...meta,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
-          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ttc: p.price_ttc,
+          base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
           tva: p.tva,
@@ -487,7 +554,7 @@ Deno.serve(async (req) => {
       const list = await fetchFeed();
       const p = findByRef(list, reference);
       if (!p) return json({ error: "Référence introuvable dans le flux" }, 404);
-      const publicPrice = p.price_ttc;
+      const publicPrice = p.drop_price_ttc;
       if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
       const basePrice = Math.round(publicPrice * vipFactor * 100) / 100;
       const finalPrice = Math.round(basePrice * (1 + markup / 100) * 100) / 100;
@@ -499,8 +566,8 @@ Deno.serve(async (req) => {
         cbdeau_meta: {
           name: p.name,
           base_price_ttc: basePrice,
-          public_price_ttc: publicPrice,
-          base_price_ht: Math.round(p.price * vipFactor * 100) / 100,
+          public_price_ttc: p.price_ttc,
+          base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100,
           public_price_ht: p.price,
           vip_discount_percent: vipDiscount,
           tva: p.tva,
@@ -529,7 +596,7 @@ Deno.serve(async (req) => {
       const list = await fetchFeed(true);
       const p = findByRef(list, v.cbdeau_reference);
       if (!p) return json({ error: "Référence absente du flux" }, 404);
-      const publicPrice = p.price_ttc;
+      const publicPrice = p.drop_price_ttc;
       if (!publicPrice) return json({ error: "Prix CBD'EAU indisponible" }, 400);
       const meta: any = v.cbdeau_meta || {};
       const markup = Number(body.markup_percent ?? v.cbdeau_margin_percent ?? 0);
@@ -540,7 +607,7 @@ Deno.serve(async (req) => {
       await supabase.from("product_variants").update({
         price: finalPrice,
         cbdeau_margin_percent: markup,
-        cbdeau_meta: { ...meta, base_price_ttc: basePrice, public_price_ttc: publicPrice, base_price_ht: Math.round(p.price * vipFactor * 100) / 100, public_price_ht: p.price, vip_discount_percent: vipDiscount, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
+        cbdeau_meta: { ...meta, base_price_ttc: basePrice, public_price_ttc: p.price_ttc, base_price_ht: Math.round(p.drop_price_ht * vipFactor * 100) / 100, public_price_ht: p.price, vip_discount_percent: vipDiscount, tva: p.tva, markup_percent: markup, stock: p.quantity, snapshot_at: new Date().toISOString() },
       } as any).eq("id", variantId);
       return json({ success: true, price: finalPrice, stock: p.quantity });
     }

@@ -296,16 +296,16 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
           </p>
         </div>
         <div className="pt-3 border-t border-border/30">
-          <Label className="text-xs">Remise VIP GOLD (%) — appliquée aux prix du flux</Label>
+          <Label className="text-xs">Remise additionnelle (%) — optionnelle</Label>
           <Input
             type="number" min={0} max={95} step={0.5}
             value={vipDiscount}
             onChange={(e) => setVipDiscount(Math.max(0, Math.min(95, Number(e.target.value) || 0)))}
             className="h-9 text-xs mt-1"
-            placeholder="Ex. 50"
+            placeholder="0"
           />
           <p className="text-[10px] text-muted-foreground mt-1">
-            Le flux XML CBD'EAU n'expose pas vos tarifs VIP. Saisis ici ta remise réelle pour que les prix affichés correspondent à ce que tu paies vraiment.
+            Les <span className="text-primary">prix Drop (VIP GOLD)</span> sont récupérés automatiquement depuis le flux CSV CBD'EAU. Laisse à 0 pour utiliser tes tarifs réels ; saisis une valeur uniquement pour appliquer une remise supplémentaire.
           </p>
         </div>
       </div>
