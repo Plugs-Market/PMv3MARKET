@@ -287,12 +287,25 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
             Flux XML : <span className="text-foreground font-semibold">{feedInfo.count} produits</span>
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 mb-3">
           <Button size="sm" variant="outline" onClick={runPing} disabled={pingLoading}>
             <RefreshCw size={14} className="mr-1.5" /> Tester
           </Button>
           <p className="text-[11px] text-muted-foreground self-center">
             <KeyRound size={11} className="inline -mt-0.5" /> Clé stockée dans <code className="text-primary">CBDEAU_API_KEY</code>
+          </p>
+        </div>
+        <div className="pt-3 border-t border-border/30">
+          <Label className="text-xs">Remise VIP GOLD (%) — appliquée aux prix du flux</Label>
+          <Input
+            type="number" min={0} max={95} step={0.5}
+            value={vipDiscount}
+            onChange={(e) => setVipDiscount(Math.max(0, Math.min(95, Number(e.target.value) || 0)))}
+            className="h-9 text-xs mt-1"
+            placeholder="Ex. 50"
+          />
+          <p className="text-[10px] text-muted-foreground mt-1">
+            Le flux XML CBD'EAU n'expose pas vos tarifs VIP. Saisis ici ta remise réelle pour que les prix affichés correspondent à ce que tu paies vraiment.
           </p>
         </div>
       </div>
