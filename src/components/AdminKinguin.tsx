@@ -381,6 +381,11 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                     {(r.kinguin_meta as any)?.platform || "—"} · {r.price} €
                   </p>
                 </div>
+                <Button asChild size="icon" variant="ghost" title="Voir sur Kinguin">
+                  <a href={(r.kinguin_meta as any)?.url || kinguinUrl(r.kinguin_product_id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} className="text-primary" />
+                  </a>
+                </Button>
                 <Button size="icon" variant="ghost" onClick={() => handleSync(r.id)} title="Resync"><RefreshCw size={14} /></Button>
                 <Button size="icon" variant="ghost" onClick={() => openEdit(r)} title="Modifier marge"><Pencil size={14} className="text-primary" /></Button>
                 <Button size="icon" variant="ghost" onClick={() => handleUnlink(r.id)} title="Délier"><Trash2 size={14} className="text-destructive" /></Button>
@@ -407,6 +412,14 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
                 <p><span className="text-muted-foreground">Région :</span> <span className="font-semibold">{(detail as any)?.regionalLimitations || "—"}</span></p>
                 <p><span className="text-muted-foreground">Prix Kinguin :</span> <span className="font-bold">{detailPrice.toFixed(2)} €</span></p>
                 <p><span className="text-muted-foreground">Prix de vente :</span> <span className="font-bold text-primary">{detailFinal.toFixed(2)} €</span></p>
+                <a
+                  href={(detail as any)?.url || kinguinUrl(detail?.id || "")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 text-[11px] text-primary hover:underline"
+                >
+                  <ExternalLink size={11} /> Voir la page sur Kinguin
+                </a>
               </div>
 
               <div>
@@ -455,8 +468,18 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
             <DialogDescription>Le prix de vente sera recalculé sur la base du prix Kinguin actuel.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="text-xs p-2 rounded-lg bg-background/40 border border-border/40">
+            <div className="text-xs p-2 rounded-lg bg-background/40 border border-border/40 space-y-1">
               <p>Prix Kinguin : <span className="font-bold">{Number((editRow?.kinguin_meta as any)?.base_price_eur ?? 0).toFixed(2)} €</span></p>
+              {editRow && (
+                <a
+                  href={(editRow.kinguin_meta as any)?.url || kinguinUrl(editRow.kinguin_product_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                >
+                  <ExternalLink size={11} /> Voir la page sur Kinguin
+                </a>
+              )}
             </div>
             <div>
               <Label className="text-xs">Marge (%)</Label>
