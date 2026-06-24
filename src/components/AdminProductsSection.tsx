@@ -626,6 +626,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       product_type: p.product_type || "MEET-UP",
       is_pinned: false,
       stats_public: !!p.stats_public,
+      show_on_home: p.show_on_home !== false,
+      is_active: p.is_active !== false,
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: ungrouped.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
