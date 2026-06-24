@@ -177,6 +177,17 @@ async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
     throw new Error("Flux XML CBD'EAU invalide (clé API incorrecte ?)");
   }
   const products = parseFeed(xml);
+  // Enrichir avec les prix drop (VIP GOLD) via le CSV
+  const dropMap = await fetchCsvDropPrices(key);
+  if (dropMap.size > 0) {
+    for (const p of products) {
+      const d = dropMap.get(p.reference);
+      if (d) {
+        p.drop_price_ht = d.drop_ht;
+        p.drop_price_ttc = d.drop_ttc;
+      }
+    }
+  }
   _cache = { at: Date.now(), products };
   return products;
 }
