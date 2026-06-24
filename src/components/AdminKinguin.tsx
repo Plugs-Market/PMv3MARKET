@@ -189,6 +189,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
       const list = Array.isArray(d.products) ? d.products : [];
       setResults((prev) => append ? [...prev, ...list] : list);
       setTotal(Number(d.total || list.length));
+      setSearchHint(list.length === 0 ? (d.hint || null) : null);
       setPage(nextPage);
     } catch (e: any) {
       toast.error(e.message);
