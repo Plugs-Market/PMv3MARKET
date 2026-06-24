@@ -37,6 +37,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   referrals: { label: "Parrainages", icon: Gift },
   bitrefill: { label: "Bitrefill", icon: Ticket },
   kinguin: { label: "Kinguin", icon: Gamepad2 },
+  cbdeau: { label: "CBD'EAU", icon: Leaf },
 };
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
