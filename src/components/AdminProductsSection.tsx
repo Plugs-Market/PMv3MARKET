@@ -27,6 +27,8 @@ interface VariantForm {
   label: string;
   price: string;
   promo_price: string;
+  kinguin_product_id?: number | null;
+  kinguin_margin_percent?: number | null;
 }
 
 interface VariantGroupForm {
@@ -199,13 +201,13 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       product_type: p.product_type || "MEET-UP",
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
-      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
+      variants: ungrouped.map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "", kinguin_product_id: v.kinguin_product_id ?? null, kinguin_margin_percent: v.kinguin_margin_percent ?? null })),
       variant_groups: groups.map((g) => ({
         client_id: g.id,
         name: g.name || "",
         variants: (p.variants || [])
           .filter((v) => v.group_id === g.id)
-          .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "" })),
+          .map((v) => ({ label: v.label, price: String(v.price), promo_price: v.promo_price != null ? String(v.promo_price) : "", kinguin_product_id: v.kinguin_product_id ?? null, kinguin_margin_percent: v.kinguin_margin_percent ?? null })),
       })),
       is_pinned: !!p.is_pinned,
       stats_public: !!p.stats_public,
@@ -982,59 +984,72 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   {g.variants.map((v, vi) => {
                     const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                     return (
-                      <div key={vi} className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center">
-                        <div className="flex flex-col -my-1">
-                          <button
-                            type="button"
-                            onClick={() => moveGroupVariant(gi, vi, -1)}
-                            disabled={vi === 0}
-                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
-                            title="Monter"
+                      <div key={vi} className="space-y-1">
+                        <div className="grid grid-cols-[18px_1fr_80px_80px_28px] gap-1.5 items-center">
+                          <div className="flex flex-col -my-1">
+                            <button
+                              type="button"
+                              onClick={() => moveGroupVariant(gi, vi, -1)}
+                              disabled={vi === 0}
+                              className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                              title="Monter"
+                            >
+                              <ChevronUp size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveGroupVariant(gi, vi, 1)}
+                              disabled={vi === g.variants.length - 1}
+                              className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
+                              title="Descendre"
+                            >
+                              <ChevronDown size={11} />
+                            </button>
+                          </div>
+                          <Input
+                            value={v.label}
+                            onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
+                            placeholder="ex: 1g"
+                            className="h-9"
+                          />
+                          <Input
+                            type="number"
+                            value={v.price}
+                            onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                          />
+                          <Input
+                            type="number"
+                            value={v.promo_price}
+                            onChange={(e) => updateGroupVariant(gi, vi, "promo_price", e.target.value)}
+                            placeholder="—"
+                            step="0.01"
+                            min="0"
+                            className="h-9 text-right text-primary border-primary/30"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive shrink-0"
+                            onClick={() => removeGroupVariant(gi, vi)}
                           >
-                            <ChevronUp size={11} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveGroupVariant(gi, vi, 1)}
-                            disabled={vi === g.variants.length - 1}
-                            className="h-4 w-[18px] flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30"
-                            title="Descendre"
-                          >
-                            <ChevronDown size={11} />
-                          </button>
+                            <Trash2 size={12} />
+                          </Button>
                         </div>
-                        <Input
-                          value={v.label}
-                          onChange={(e) => updateGroupVariant(gi, vi, "label", e.target.value)}
-                          placeholder="ex: 1g"
-                          className="h-9"
-                        />
-                        <Input
-                          type="number"
-                          value={v.price}
-                          onChange={(e) => updateGroupVariant(gi, vi, "price", e.target.value)}
-                          placeholder="0.00"
-                          step="0.01"
-                          min="0"
-                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
-                        />
-                        <Input
-                          type="number"
-                          value={v.promo_price}
-                          onChange={(e) => updateGroupVariant(gi, vi, "promo_price", e.target.value)}
-                          placeholder="—"
-                          step="0.01"
-                          min="0"
-                          className="h-9 text-right text-primary border-primary/30"
-                        />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive shrink-0"
-                          onClick={() => removeGroupVariant(gi, vi)}
-                        >
-                          <Trash2 size={12} />
-                        </Button>
+                        {v.kinguin_product_id && (
+                          <a
+                            href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-[26px] inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 hover:bg-violet-500/20"
+                          >
+                            🔗 Lié à Kinguin #{v.kinguin_product_id}
+                            {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
+                          </a>
+                        )}
                       </div>
                     );
                   })}
@@ -1068,34 +1083,47 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   {form.variants.map((v, i) => {
                     const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                     return (
-                      <div key={i} className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
-                        <Input
-                          value={v.label}
-                          onChange={(e) => updateVariant(i, "label", e.target.value)}
-                          placeholder="ex: 1g"
-                          className="h-9"
-                        />
-                        <Input
-                          type="number"
-                          value={v.price}
-                          onChange={(e) => updateVariant(i, "price", e.target.value)}
-                          placeholder="0.00"
-                          step="0.01"
-                          min="0"
-                          className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
-                        />
-                        <Input
-                          type="number"
-                          value={v.promo_price}
-                          onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
-                          placeholder="—"
-                          step="0.01"
-                          min="0"
-                          className="h-9 text-right text-primary border-primary/30"
-                        />
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
-                          <Trash2 size={12} />
-                        </Button>
+                      <div key={i} className="space-y-1">
+                        <div className="grid grid-cols-[1fr_80px_80px_28px] gap-1.5 items-center">
+                          <Input
+                            value={v.label}
+                            onChange={(e) => updateVariant(i, "label", e.target.value)}
+                            placeholder="ex: 1g"
+                            className="h-9"
+                          />
+                          <Input
+                            type="number"
+                            value={v.price}
+                            onChange={(e) => updateVariant(i, "price", e.target.value)}
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            className={`h-9 text-right ${hasPromo ? "line-through opacity-60" : ""}`}
+                          />
+                          <Input
+                            type="number"
+                            value={v.promo_price}
+                            onChange={(e) => updateVariant(i, "promo_price", e.target.value)}
+                            placeholder="—"
+                            step="0.01"
+                            min="0"
+                            className="h-9 text-right text-primary border-primary/30"
+                          />
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeVariant(i)}>
+                            <Trash2 size={12} />
+                          </Button>
+                        </div>
+                        {v.kinguin_product_id && (
+                          <a
+                            href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 hover:bg-violet-500/20"
+                          >
+                            🔗 Lié à Kinguin #{v.kinguin_product_id}
+                            {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
+                          </a>
+                        )}
                       </div>
                     );
                   })}

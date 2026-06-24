@@ -115,7 +115,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
-    supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction").order("sort_order"),
+    supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction,kinguin_product_id,kinguin_margin_percent,kinguin_meta").order("sort_order"),
     supabase.from("product_variant_groups").select("id,product_id,name,sort_order,stock_unit").order("sort_order"),
     supabase.from("category_shipping_methods").select("category_id,shipping_method_id"),
     supabase.from("product_stocks").select("product_id,variant_group_id,quantity"),
@@ -136,7 +136,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
   const pvMap = new Map<string, any[]>();
   for (const pv of pvRes.data || []) {
     const arr = pvMap.get(pv.product_id) || [];
-    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null, stock_deduction: pv.stock_deduction !== null && pv.stock_deduction !== undefined ? Number(pv.stock_deduction) : null });
+    arr.push({ id: pv.id, group_id: pv.group_id || null, label: pv.label, price: Number(pv.price), promo_price: pv.promo_price !== null && pv.promo_price !== undefined ? Number(pv.promo_price) : null, sort_order: pv.sort_order, stock_unit: pv.stock_unit || null, stock_deduction: pv.stock_deduction !== null && pv.stock_deduction !== undefined ? Number(pv.stock_deduction) : null, kinguin_product_id: pv.kinguin_product_id ?? null, kinguin_margin_percent: pv.kinguin_margin_percent !== null && pv.kinguin_margin_percent !== undefined ? Number(pv.kinguin_margin_percent) : null, kinguin_meta: pv.kinguin_meta ?? null });
     pvMap.set(pv.product_id, arr);
   }
   const pvgMap = new Map<string, any[]>();
@@ -202,16 +202,22 @@ async function saveVariantGroups(
   // 1) Snapshot existing groups + variants (preserve stock_unit + stock_deduction)
   const [existingGroupsRes, existingVariantsRes] = await Promise.all([
     supabase.from("product_variant_groups").select("id,name,sort_order,stock_unit").eq("product_id", productId),
-    supabase.from("product_variants").select("id,group_id,label,stock_deduction,stock_unit").eq("product_id", productId),
+    supabase.from("product_variants").select("id,group_id,label,stock_deduction,stock_unit,kinguin_product_id,kinguin_margin_percent,kinguin_meta").eq("product_id", productId),
   ]);
   const existingGroups = (existingGroupsRes.data || []) as Array<{ id: string; name: string | null; sort_order: number; stock_unit: string | null }>;
-  const existingVariants = (existingVariantsRes.data || []) as Array<{ id: string; group_id: string | null; label: string; stock_deduction: number | null; stock_unit: string | null }>;
+  const existingVariants = (existingVariantsRes.data || []) as Array<{ id: string; group_id: string | null; label: string; stock_deduction: number | null; stock_unit: string | null; kinguin_product_id: number | null; kinguin_margin_percent: number | null; kinguin_meta: any }>;
 
-  // Map (groupId|label) -> stock_deduction (and stock_unit) for restoration
-  const variantMetaByKey = new Map<string, { stock_deduction: number | null; stock_unit: string | null }>();
+  // Map (groupId|label) -> stock_deduction (and stock_unit + kinguin link) for restoration
+  const variantMetaByKey = new Map<string, { stock_deduction: number | null; stock_unit: string | null; kinguin_product_id: number | null; kinguin_margin_percent: number | null; kinguin_meta: any }>();
   for (const v of existingVariants) {
     const key = `${v.group_id || ""}|${(v.label || "").trim().toLowerCase()}`;
-    variantMetaByKey.set(key, { stock_deduction: v.stock_deduction, stock_unit: v.stock_unit });
+    variantMetaByKey.set(key, {
+      stock_deduction: v.stock_deduction,
+      stock_unit: v.stock_unit,
+      kinguin_product_id: v.kinguin_product_id,
+      kinguin_margin_percent: v.kinguin_margin_percent,
+      kinguin_meta: v.kinguin_meta,
+    });
   }
 
   // 2) Diff groups
@@ -280,6 +286,9 @@ async function saveVariantGroups(
         sort_order: i,
         stock_deduction: meta?.stock_deduction ?? null,
         stock_unit: meta?.stock_unit ?? null,
+        kinguin_product_id: meta?.kinguin_product_id ?? null,
+        kinguin_margin_percent: meta?.kinguin_margin_percent ?? null,
+        kinguin_meta: meta?.kinguin_meta ?? null,
       });
     });
   });
@@ -297,6 +306,9 @@ async function saveVariantGroups(
       sort_order: i,
       stock_deduction: meta?.stock_deduction ?? null,
       stock_unit: meta?.stock_unit ?? null,
+      kinguin_product_id: meta?.kinguin_product_id ?? null,
+      kinguin_margin_percent: meta?.kinguin_margin_percent ?? null,
+      kinguin_meta: meta?.kinguin_meta ?? null,
     });
   });
 
