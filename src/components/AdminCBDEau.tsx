@@ -146,6 +146,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
         q, limit: PAGE_SIZE, page: nextPage,
         hide_unavailable: hideUnavail,
         category: catFilter || undefined,
+        vip_discount_percent: vipDiscount,
       });
       const list = Array.isArray(d.products) ? d.products : [];
       setResults((prev) => append ? [...prev, ...list] : list);
