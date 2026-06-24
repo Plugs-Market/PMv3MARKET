@@ -213,17 +213,20 @@ Deno.serve(async (req) => {
       const q = (body.q || "").toString().trim();
       const country = (body.country || "").toString().trim();
       const limit = Math.min(Number(body.limit) || 30, 60);
+      const skip = Math.max(0, Number(body.skip) || 0);
       const params = new URLSearchParams();
       if (q) params.set("q", q);
       if (country) params.set("country", country);
       params.set("limit", String(limit));
+      if (skip > 0) params.set("skip", String(skip));
       const r = await brFetch(`/products/search?${params.toString()}`);
       if (!r.ok) return json({ error: r.body?.error || `Bitrefill ${r.status}` }, r.status || 502);
       const list = r.body?.data ?? r.body ?? [];
       const arr = Array.isArray(list) ? list : [];
       arr.forEach(enrichImages);
-      return json({ success: true, products: arr });
+      return json({ success: true, products: arr, skip, limit });
     }
+
 
     /* ---- product detail ---- */
     if (action === "product_detail") {
