@@ -36,6 +36,40 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.108.0",
+    date: "2026-06-24",
+    title: "Livraison Kinguin automatisée, persistance des liaisons & faille « achat gratuit » corrigée",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ ✨ NOUVEAUTÉS KINGUIN ━━━━━━━━━━",
+      "Livraison automatique Kinguin alignée sur Bitrefill : à la validation du paiement, la clé est achetée via l'API Kinguin et postée directement dans le ticket de support de la commande.",
+      "Notification claire dans le ticket sur le statut de la livraison Kinguin (succès avec clé, échec, relivraison en cours) — fini les tickets vides en cas de problème.",
+      "Bouton « Relivrer » côté admin sur les tickets Kinguin : permet de relancer la livraison si elle a échoué (ex. solde Kinguin API insuffisant au moment du paiement).",
+      "━━━━━━━━━━ 🛠️ ÉDITION PRODUITS KINGUIN ━━━━━━━━━━",
+      "Les variantes liées à un produit Kinguin conservent désormais leur liaison même après modification du produit (prix, nom, ordre…). Plus besoin de tout reconfigurer.",
+      "Nouveau badge violet cliquable sous chaque variante liée : « 🔗 Lié à Kinguin #ID » avec le pourcentage de marge configuré et un lien direct vers la fiche Kinguin officielle.",
+      "━━━━━━━━━━ 🔒 SÉCURITÉ ━━━━━━━━━━",
+      "Faille critique corrigée : il était possible d'obtenir une clé Kinguin ou un code Bitrefill gratuitement en appelant directement les fonctions de livraison avec un identifiant de commande non payée. Désormais le statut « payée » est vérifié systématiquement et seules les fonctions internes peuvent déclencher la livraison.",
+      "━━━━━━━━━━ 👤 POUR LES UTILISATEURS ━━━━━━━━━━",
+      "Le bouton « Relivrer » n'est jamais visible côté utilisateur, y compris pour les comptes Admin consultant leur propre ticket.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer les edge functions `kinguin-fulfill`, `bitrefill-fulfill`, `admin-shop` et `support-tickets`.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/hooks/useShopData.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/bitrefill-fulfill/index.ts",
+        "supabase/functions/kinguin-fulfill/index.ts",
+        "supabase/functions/support-tickets/index.ts",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.107.0",
     date: "2026-06-23",
     title: "Intégration Bitrefill complète, archivage commandes/tickets & réordonnancement variantes",
