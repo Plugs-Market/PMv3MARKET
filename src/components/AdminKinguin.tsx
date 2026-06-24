@@ -122,7 +122,31 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-  useEffect(() => { runPing(); loadImported(); /* eslint-disable-next-line */ }, []);
+  const loadShopProducts = async () => {
+    setShopLoading(true);
+    try {
+      const d = await invoke("list_shop_products");
+      setShopProducts(d.products || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setShopLoading(false);
+    }
+  };
+
+  const loadAttachedVariants = async () => {
+    setAttachedLoading(true);
+    try {
+      const d = await invoke("list_attached_variants");
+      setAttachedVariants(d.variants || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setAttachedLoading(false);
+    }
+  };
+
+  useEffect(() => { runPing(); loadImported(); loadAttachedVariants(); /* eslint-disable-next-line */ }, []);
 
   // Auto-search avec debounce (relance aussi quand un filtre change)
   useEffect(() => {
