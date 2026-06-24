@@ -199,6 +199,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
     setImportMode("new");
     setAttachProductId("");
     setAttachVariantId("");
+    setAttachQuery("");
     setDetailLoading(true);
     loadShopProducts();
     try {
