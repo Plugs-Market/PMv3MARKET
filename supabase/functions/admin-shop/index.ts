@@ -112,7 +112,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled").order("is_pinned", { ascending: false }).order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled,show_on_home,is_active").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction,kinguin_product_id,kinguin_margin_percent,kinguin_meta").order("sort_order"),
