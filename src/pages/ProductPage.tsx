@@ -74,7 +74,9 @@ const ProductPage = () => {
     );
   }
 
-  if (!product) {
+  const isAdmin = user?.grade === "Admin";
+
+  if (!product || (!isAdmin && product.is_active === false)) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground">Produit introuvable</p>

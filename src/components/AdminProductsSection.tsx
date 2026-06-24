@@ -53,6 +53,8 @@ interface ProductForm {
   variant_groups: VariantGroupForm[]; // new grouped variants
   is_pinned: boolean;
   stats_public: boolean;
+  show_on_home: boolean;
+  is_active: boolean;
 }
 
 const emptyForm: ProductForm = {
@@ -71,6 +73,8 @@ const emptyForm: ProductForm = {
   variant_groups: [],
   is_pinned: false,
   stats_public: false,
+  show_on_home: true,
+  is_active: true,
 };
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
@@ -211,6 +215,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       })),
       is_pinned: !!p.is_pinned,
       stats_public: !!p.stats_public,
+      show_on_home: p.show_on_home !== false,
+      is_active: p.is_active !== false,
     });
     enterForm("edit", p.name);
   };
@@ -468,6 +474,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       product_type: form.product_type,
       is_pinned: form.is_pinned,
       stats_public: form.stats_public,
+      show_on_home: form.show_on_home,
+      is_active: form.is_active,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
@@ -620,6 +628,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       product_type: p.product_type || "MEET-UP",
       is_pinned: false,
       stats_public: !!p.stats_public,
+      show_on_home: p.show_on_home !== false,
+      is_active: p.is_active !== false,
       category_ids: [...p.category_ids],
       subcategory_ids: [...p.subcategory_ids],
       variants: ungrouped.map((v) => ({ label: v.label, price: v.price, promo_price: v.promo_price })),
@@ -914,6 +924,71 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 })}
               </div>
             )}
+
+            {/* Toggle: afficher sur la page d'accueil */}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, show_on_home: !f.show_on_home }))}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                form.show_on_home
+                  ? "bg-primary/10 border-primary/60 text-foreground"
+                  : "bg-secondary/40 border-border text-muted-foreground hover:border-primary/40"
+              }`}
+            >
+              <span className="flex items-center gap-2 text-left">
+                {form.show_on_home ? <Eye size={16} className="text-primary" /> : <EyeOff size={16} />}
+                <span className="text-sm font-medium">
+                  {form.show_on_home
+                    ? "Visible sur la page d'accueil"
+                    : "Masqué sur la page d'accueil (visible uniquement via son menu)"}
+                </span>
+              </span>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                  form.show_on_home ? "bg-primary border-primary" : "bg-secondary border-border"
+                }`}
+                aria-hidden
+              >
+                <span
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                    form.show_on_home ? "translate-x-5" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            {/* Toggle: produit actif dans la boutique */}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, is_active: !f.is_active }))}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                form.is_active
+                  ? "bg-emerald-500/10 border-emerald-500/60 text-foreground"
+                  : "bg-destructive/10 border-destructive/60 text-foreground"
+              }`}
+            >
+              <span className="flex items-center gap-2 text-left">
+                {form.is_active ? <Eye size={16} className="text-emerald-400" /> : <EyeOff size={16} className="text-destructive" />}
+                <span className="text-sm font-medium">
+                  {form.is_active
+                    ? "Produit actif (visible côté utilisateur)"
+                    : "Produit désactivé (invisible côté utilisateur)"}
+                </span>
+              </span>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                  form.is_active ? "bg-emerald-500 border-emerald-500" : "bg-destructive border-destructive"
+                }`}
+                aria-hidden
+              >
+                <span
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                    form.is_active ? "translate-x-5" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
 
             {/* Variant groups (Type de produit + déclinaisons) */}
             <div className="space-y-3">
