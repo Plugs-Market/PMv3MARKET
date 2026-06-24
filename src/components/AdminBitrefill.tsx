@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil } from "lucide-react";
+import { ArrowLeft, Ticket, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +57,8 @@ const countryFlag = (code?: string | null) => {
 };
 
 const productInitial = (name?: string) => (name || "?").trim().charAt(0).toUpperCase();
+
+const bitrefillUrl = (id: string) => `https://www.bitrefill.com/buy/${encodeURIComponent(id)}`;
 
 const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
   const { categories, refetch: refetchShop } = useShopData();
