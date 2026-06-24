@@ -174,6 +174,8 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       description: p.description ? await decryptAES(p.description) : null,
       product_type: p.product_type || "MEET-UP",
       stock_tracking_enabled: !!p.stock_tracking_enabled,
+      show_on_home: p.show_on_home !== false,
+      is_active: p.is_active !== false,
       image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
       video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
