@@ -258,6 +258,13 @@ Deno.serve(async (req) => {
           .from("products").select("id, bitrefill_product_id, kinguin_product_id").in("id", productIds);
         const bitrefillSet = new Set((prods || []).filter((p: any) => p.bitrefill_product_id).map((p: any) => p.id));
         const kinguinSet = new Set((prods || []).filter((p: any) => p.kinguin_product_id).map((p: any) => p.id));
+        // Also include products whose variants are linked to a Kinguin offer
+        const { data: kVars } = await supabase
+          .from("product_variants")
+          .select("product_id")
+          .in("product_id", productIds)
+          .not("kinguin_product_id", "is", null);
+        for (const v of kVars || []) kinguinSet.add((v as any).product_id);
         hasBitrefillItems = (items || []).some((it: any) => bitrefillSet.has(it.product_id));
         hasBitrefillDelivery = (items || []).some((it: any) =>
           bitrefillSet.has(it.product_id) &&
