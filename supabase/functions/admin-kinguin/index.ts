@@ -132,20 +132,41 @@ Deno.serve(async (req) => {
       const q = (body.q || "").toString().trim();
       const limit = Math.min(Number(body.limit) || 30, 60);
       const params = new URLSearchParams();
-      if (q) params.set("name", q);
+
+      // Détection ID Kinguin direct (numérique pur, ID explicite, ou URL kinguin.net)
+      // Permet de retrouver les produits Top-Up / Gift-Card / Prepaid que la recherche
+      // texte (`name=`) de l'API ESA ne référence pas.
+      let directId: string | null = (body.kinguin_id ? String(body.kinguin_id).trim() : "") || null;
+      if (!directId && q) {
+        if (/^\d{2,}$/.test(q)) directId = q;
+        else {
+          const m = q.match(/kinguin\.net\/[^?#]*?\/(?:category|product)\/(\d+)/i)
+                 || q.match(/[?&](?:productId|kinguinId|id)=(\d+)/i);
+          if (m) directId = m[1];
+        }
+      }
+
+      if (directId) {
+        // Recherche par ID direct (les produits non-jeux ne remontent que par cette voie)
+        params.set("kinguinId", directId);
+      } else if (q) {
+        params.set("name", q);
+      }
       params.set("page", String(Math.max(1, Number(body.page) || 1)));
       params.set("limit", String(limit));
-      // Filtres optionnels
-      if (body.genre) params.set("genre", String(body.genre));
-      if (body.platform) params.set("platform", String(body.platform));
-      if (body.region) params.set("regionalLimitations", String(body.region));
-      if (body.price_from != null && body.price_from !== "") params.set("priceFrom", String(body.price_from));
-      if (body.price_to != null && body.price_to !== "") params.set("priceTo", String(body.price_to));
-      if (body.hide_unavailable) params.set("hideUnavailable", "1");
-      // Tri
-      const sortBy = (body.sort_by || "bestseller").toString();
-      params.set("sortBy", sortBy);
-      if (body.sort_type) params.set("sortType", String(body.sort_type));
+      // Filtres optionnels (ignorés si recherche par ID direct)
+      if (!directId) {
+        if (body.genre) params.set("genre", String(body.genre));
+        if (body.platform) params.set("platform", String(body.platform));
+        if (body.region) params.set("regionalLimitations", String(body.region));
+        if (body.price_from != null && body.price_from !== "") params.set("priceFrom", String(body.price_from));
+        if (body.price_to != null && body.price_to !== "") params.set("priceTo", String(body.price_to));
+        if (body.hide_unavailable) params.set("hideUnavailable", "1");
+        // Tri
+        const sortBy = (body.sort_by || "bestseller").toString();
+        params.set("sortBy", sortBy);
+        if (body.sort_type) params.set("sortType", String(body.sort_type));
+      }
       const r = await kgFetch(`/esa/api/v1/products?${params.toString()}`);
       if (!r.ok) return json({ error: r.body?.message || r.body?.error || `Kinguin ${r.status}` }, r.status || 502);
       const list = r.body?.results || r.body?.products || r.body?.data || [];
