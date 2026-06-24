@@ -202,16 +202,22 @@ async function saveVariantGroups(
   // 1) Snapshot existing groups + variants (preserve stock_unit + stock_deduction)
   const [existingGroupsRes, existingVariantsRes] = await Promise.all([
     supabase.from("product_variant_groups").select("id,name,sort_order,stock_unit").eq("product_id", productId),
-    supabase.from("product_variants").select("id,group_id,label,stock_deduction,stock_unit").eq("product_id", productId),
+    supabase.from("product_variants").select("id,group_id,label,stock_deduction,stock_unit,kinguin_product_id,kinguin_margin_percent,kinguin_meta").eq("product_id", productId),
   ]);
   const existingGroups = (existingGroupsRes.data || []) as Array<{ id: string; name: string | null; sort_order: number; stock_unit: string | null }>;
-  const existingVariants = (existingVariantsRes.data || []) as Array<{ id: string; group_id: string | null; label: string; stock_deduction: number | null; stock_unit: string | null }>;
+  const existingVariants = (existingVariantsRes.data || []) as Array<{ id: string; group_id: string | null; label: string; stock_deduction: number | null; stock_unit: string | null; kinguin_product_id: number | null; kinguin_margin_percent: number | null; kinguin_meta: any }>;
 
-  // Map (groupId|label) -> stock_deduction (and stock_unit) for restoration
-  const variantMetaByKey = new Map<string, { stock_deduction: number | null; stock_unit: string | null }>();
+  // Map (groupId|label) -> stock_deduction (and stock_unit + kinguin link) for restoration
+  const variantMetaByKey = new Map<string, { stock_deduction: number | null; stock_unit: string | null; kinguin_product_id: number | null; kinguin_margin_percent: number | null; kinguin_meta: any }>();
   for (const v of existingVariants) {
     const key = `${v.group_id || ""}|${(v.label || "").trim().toLowerCase()}`;
-    variantMetaByKey.set(key, { stock_deduction: v.stock_deduction, stock_unit: v.stock_unit });
+    variantMetaByKey.set(key, {
+      stock_deduction: v.stock_deduction,
+      stock_unit: v.stock_unit,
+      kinguin_product_id: v.kinguin_product_id,
+      kinguin_margin_percent: v.kinguin_margin_percent,
+      kinguin_meta: v.kinguin_meta,
+    });
   }
 
   // 2) Diff groups
