@@ -72,6 +72,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
       {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("products")} />}
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
+      {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
 
 
 
