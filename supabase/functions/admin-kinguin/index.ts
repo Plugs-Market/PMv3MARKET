@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping & balance ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("KINGUIN_API_KEY");
+      const configured = !!(await getApiToken("kinguin"));
       if (!configured) return json({ success: true, configured: false });
       // Kinguin n'expose pas d'endpoint /account public — on teste via /products?limit=1
       const acc = await kgFetch("/esa/api/v1/products?limit=1");
