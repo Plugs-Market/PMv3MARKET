@@ -142,21 +142,23 @@ Deno.serve(async (req) => {
       if (userIds.length) {
         const { data: fpRows } = await supabase
           .from("user_session_history")
-          .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .select("user_id, visitor_uid, fp_combined_hash, device_hash, last_seen_at")
           .in("user_id", userIds)
           .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
-        const fpMap = new Map<string, { fp: string | null; uid: string | null }>();
+        const fpMap = new Map<string, { fp: string | null; uid: string | null; dev: string | null }>();
         for (const r of fpRows || []) {
           const uid = r.user_id as string;
           if (!uid || fpMap.has(uid)) continue;
-          fpMap.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+          fpMap.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null, dev: (r as any).device_hash ?? null });
         }
         for (const u of decryptedUsers) {
           const m = fpMap.get(u.id);
           u.fp_combined_hash = m?.fp ?? null;
           u.visitor_uid = m?.uid ?? null;
+          u.device_hash = m?.dev ?? null;
         }
+
       }
 
       return new Response(
