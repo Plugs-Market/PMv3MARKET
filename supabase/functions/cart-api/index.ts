@@ -840,6 +840,17 @@ Deno.serve(async (req) => {
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
 
+      // Mark gift redemptions as claimed once the order is recorded.
+      const claimedRedemptionIds = [...new Set(
+        cartItems.filter((i: any) => i.gift_redemption_id).map((i: any) => i.gift_redemption_id),
+      )] as string[];
+      if (claimedRedemptionIds.length > 0) {
+        await supabase
+          .from("gift_redemptions")
+          .update({ status: "claimed", claimed_at: new Date().toISOString() })
+          .in("id", claimedRedemptionIds);
+      }
+
       // Track coupon use only when payment is final (balance). For crypto/PCS, tracked at confirmation.
       if (appliedCoupon && chosenMethod === "balance") {
         await supabase.from("coupon_uses").insert({
