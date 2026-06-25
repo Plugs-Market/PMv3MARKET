@@ -221,10 +221,11 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
   );
 };
 
-const FpRow = ({ hash, hidden, indent = true }: { hash?: string | null; hidden?: boolean; indent?: boolean }) => {
-  if (!hash) return null;
-  const short = `${hash.slice(0, 8)}…${hash.slice(-4)}`;
+const FpRow = ({ hash, hidden, indent = true, showMissing = false }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean }) => {
+  if (!hash && !showMissing) return null;
+  const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
+    if (!hash) return;
     e.stopPropagation();
     navigator.clipboard.writeText(hash).then(
       () => toast.success("Fingerprint copié"),
@@ -232,13 +233,13 @@ const FpRow = ({ hash, hidden, indent = true }: { hash?: string | null; hidden?:
     );
   };
   return (
-    <div className={`flex items-center gap-2 ${indent ? "pl-[18px]" : ""}`}>
+    <div className={`flex items-center gap-2 min-w-0 ${indent ? "pl-[18px]" : ""}`}>
       <Fingerprint size={11} className="text-muted-foreground shrink-0" />
       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fingerprint</span>
-      <span className="font-mono text-foreground/80 text-[11px] truncate" title={hidden ? "" : hash}>
+      <span className="font-mono text-foreground/80 text-[11px] truncate min-w-0" title={hidden || !hash ? "" : hash}>
         {hidden ? "••••••••" : short}
       </span>
-      {!hidden && (
+      {!hidden && hash && (
         <button
           type="button"
           onClick={copy}
@@ -341,6 +342,9 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       || (u.discord_global_name || "").toLowerCase().includes(q)
       || u.discord_id.includes(q)
       || (u.email || "").toLowerCase().includes(q)
+      || (u.last_ip || "").toLowerCase().includes(q)
+      || (u.fp_combined_hash || "").toLowerCase().includes(q)
+      || (u.visitor_uid || "").toLowerCase().includes(q)
     );
   }, [discordUsers, searchDiscord]);
 
@@ -592,7 +596,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     const q = searchSite.toLowerCase();
     if (!q) return users;
     return users.filter((u) =>
-      u.username.toLowerCase().includes(q) || (u.last_ip || "").toLowerCase().includes(q)
+      u.username.toLowerCase().includes(q)
+      || (u.last_ip || "").toLowerCase().includes(q)
+      || (u.fp_combined_hash || "").toLowerCase().includes(q)
+      || (u.visitor_uid || "").toLowerCase().includes(q)
     );
   }, [users, searchSite]);
   const filteredTg = useMemo(() => {
@@ -603,7 +610,9 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       (u.first_name || "").toLowerCase().includes(q) ||
       (u.last_name || "").toLowerCase().includes(q) ||
       String(u.chat_id).includes(q) ||
-      (u.last_ip || "").toLowerCase().includes(q)
+      (u.last_ip || "").toLowerCase().includes(q) ||
+      (u.fp_combined_hash || "").toLowerCase().includes(q) ||
+      (u.visitor_uid || "").toLowerCase().includes(q)
     );
   }, [tgUsers, searchTg]);
 
@@ -822,6 +831,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing />
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -834,7 +844,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </div>
                       );
                     })()}
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} />
                     <button
                       type="button"
                       onClick={() => setSessionsTarget({ userId: u.id, title: u.username })}
@@ -918,7 +927,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           <div className="flex items-center gap-2 mb-4">
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="text" placeholder="Rechercher par nom, ID ou IP..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
+              <input type="text" placeholder="Rechercher par nom, ID, IP ou fingerprint..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
             <Button
@@ -1020,6 +1029,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing /></div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1032,7 +1042,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} /></div>
                         <button
                           type="button"
                           onClick={() => setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) })}
@@ -1069,7 +1078,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Rechercher par nom, ID Discord ou email..."
+                placeholder="Rechercher par nom, ID Discord, IP ou fingerprint..."
                 value={searchDiscord}
                 onChange={(e) => setSearchDiscord(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -1218,6 +1227,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing />
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1230,7 +1240,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
-                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} />
                         {u.last_accept_language && (
                           <div className="flex items-center gap-2 pl-[18px]">
                             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Langue</span>
