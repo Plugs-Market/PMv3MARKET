@@ -5,14 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory, BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
-  const { user } = useAuth();
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [title, setTitle] = useState("");
   const [excerpt, setExcerpt] = useState("");

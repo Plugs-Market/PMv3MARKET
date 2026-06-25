@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
 import AdminBlogPostEditor from "@/components/AdminBlog/AdminBlogPostEditor";
 import CategoryCascader from "@/components/blog/CategoryCascader";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
@@ -13,7 +12,6 @@ type SortKey = "recent" | "oldest" | "title_asc" | "title_desc" | "views_desc";
 type StatusFilter = "all" | "published" | "draft";
 
 const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
-  const { user } = useAuth();
   const [posts, setPosts] = useState<(BlogPostSummary & { is_published: boolean })[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
