@@ -22,6 +22,11 @@ interface SessionRow {
   first_seen_at: string;
   last_seen_at: string;
   seen_count: number;
+  visitor_uid?: string | null;
+  fp_canvas_hash?: string | null;
+  fp_webgl_hash?: string | null;
+  fp_audio_hash?: string | null;
+  fp_combined_hash?: string | null;
 }
 
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
