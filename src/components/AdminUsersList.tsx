@@ -836,8 +836,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           >
                             {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                           </IpDisplayButton>
-                          {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
-
                           {siteIpCounts[u.last_ip] >= 1 && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
@@ -847,6 +845,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                               {siteIpCounts[u.last_ip]}
                             </span>
                           )}
+                          {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
+
                         </>
                       ) : (
                         <span className="font-mono text-muted-foreground">—</span>
@@ -1040,8 +1040,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             >
                               {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                             </IpDisplayButton>
-                            {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
-
                             {tgIpCounts[u.last_ip] >= 1 && (
                               <span
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
@@ -1051,6 +1049,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                                 {tgIpCounts[u.last_ip]}
                               </span>
                             )}
+                            {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
+
                           </div>
                         ) : (
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
@@ -1238,8 +1238,6 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                               >
                                 {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                               </IpDisplayButton>
-                              {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
-
                               {discordIpCounts[u.last_ip] > 1 && (
                                 <span
                                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
@@ -1249,6 +1247,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                                   {discordIpCounts[u.last_ip]}
                                 </span>
                               )}
+                              {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
+
                               {u.last_country && (
                                 <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
                                   {u.last_country}
