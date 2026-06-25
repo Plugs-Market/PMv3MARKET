@@ -4809,6 +4809,7 @@ export type Database = {
       }
       user_session_history: {
         Row: {
+          device_hash: string | null
           first_seen_at: string
           fp_audio_hash: string | null
           fp_canvas_hash: string | null
@@ -4827,6 +4828,7 @@ export type Database = {
           visitor_uid: string | null
         }
         Insert: {
+          device_hash?: string | null
           first_seen_at?: string
           fp_audio_hash?: string | null
           fp_canvas_hash?: string | null
@@ -4845,6 +4847,7 @@ export type Database = {
           visitor_uid?: string | null
         }
         Update: {
+          device_hash?: string | null
           first_seen_at?: string
           fp_audio_hash?: string | null
           fp_canvas_hash?: string | null
