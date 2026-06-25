@@ -111,7 +111,7 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
             Appareil partagé
             {lookup && (
               <span className="text-[10px] font-mono text-muted-foreground ml-1 truncate">
-                {lookup.kind === "uid" ? "UID" : "FP"} · {lookup.value.slice(0, 10)}…
+                {lookup.kind === "uid" ? "UID" : lookup.kind === "device" ? "DEV" : "FP"} · {lookup.value.slice(0, 10)}…
               </span>
             )}
           </DialogTitle>
