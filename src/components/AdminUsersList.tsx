@@ -221,7 +221,7 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
   );
 };
 
-const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void }) => {
+const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number }) => {
   if (!hash && !showMissing) return null;
   const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
