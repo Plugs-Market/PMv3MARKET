@@ -288,13 +288,72 @@ Deno.serve(async (req) => {
       }
       const col = v_uid ? "visitor_uid" : "fp_combined_hash";
       const val = (v_uid || v_fp)!;
-      const { data: rows, error } = await supabase
+      const { data: fpRows, error } = await supabase
         .from("user_session_history")
         .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
         .eq(col, val)
         .order("last_seen_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
+
+      // Identifier les sujets distincts liés à cet appareil
+      const userIdsSet = new Set<string>();
+      const chatIdsSet = new Set<number>();
+      const subjectKeysSet = new Set<string>();
+      for (const r of fpRows || []) {
+        if (r.user_id) userIdsSet.add(r.user_id);
+        else if (r.telegram_chat_id) chatIdsSet.add(Number(r.telegram_chat_id));
+        else if (r.subject_key) subjectKeysSet.add(String(r.subject_key));
+      }
+
+      // Récupérer TOUTES les sessions de ces sujets (pour englober les sessions sans fingerprint)
+      const extraRows: any[] = [];
+      const fetchPages = async (q: any) => {
+        const PAGE = 1000;
+        let from = 0;
+        while (true) {
+          const { data: page, error: e } = await q.range(from, from + PAGE - 1);
+          if (e) throw e;
+          if (!page || page.length === 0) break;
+          extraRows.push(...page);
+          if (page.length < PAGE) break;
+          from += PAGE;
+        }
+      };
+      if (userIdsSet.size) {
+        await fetchPages(
+          supabase.from("user_session_history")
+            .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+            .in("user_id", Array.from(userIdsSet))
+            .order("last_seen_at", { ascending: false })
+        );
+      }
+      if (chatIdsSet.size) {
+        await fetchPages(
+          supabase.from("user_session_history")
+            .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+            .in("telegram_chat_id", Array.from(chatIdsSet))
+            .order("last_seen_at", { ascending: false })
+        );
+      }
+      if (subjectKeysSet.size) {
+        await fetchPages(
+          supabase.from("user_session_history")
+            .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+            .in("subject_key", Array.from(subjectKeysSet))
+            .order("last_seen_at", { ascending: false })
+        );
+      }
+
+      // Fusion + dédoublonnage par (subject_key + ip + ua)
+      const seenRowKey = new Set<string>();
+      const rows: any[] = [];
+      for (const r of [...(fpRows || []), ...extraRows]) {
+        const k = `${r.subject_key}|${r.ip_encrypted || ""}|${r.user_agent_encrypted || ""}`;
+        if (seenRowKey.has(k)) continue;
+        seenRowKey.add(k);
+        rows.push(r);
+      }
 
       // Agréger par subject
       type SubjectAgg = {
@@ -309,7 +368,7 @@ Deno.serve(async (req) => {
         last_ua: string | null;
       };
       const map = new Map<string, SubjectAgg>();
-      for (const r of rows || []) {
+      for (const r of rows) {
         const key = r.user_id ? `u:${r.user_id}` : r.telegram_chat_id ? `t:${r.telegram_chat_id}` : `s:${r.subject_key}`;
         const ex = map.get(key);
         if (!ex) {
