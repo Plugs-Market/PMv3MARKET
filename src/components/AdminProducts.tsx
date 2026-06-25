@@ -3,11 +3,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
+import AdminGifts from "@/components/AdminGifts";
 import { CategoriesSection } from "@/components/AdminShop";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
@@ -24,7 +25,7 @@ type TicketButton = { id: string; label: string; panel_name: string };
 const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis">(
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts">(
     () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
@@ -229,6 +230,7 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
+    { id: "gifts", label: "Gifts", description: "Cadeaux à échanger contre des points", icon: Gift, onClick: () => goToSection("gifts") },
     { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
   ];
 
@@ -439,6 +441,11 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
   if (activeSection === "stocks") {
     return <AdminStocks onBack={goBackToHome} />;
   }
+
+  if (activeSection === "gifts") {
+    return <AdminGifts onBack={goBackToHome} />;
+  }
+
 
   const hideHeader = activeSection === "products" && productFormActive !== null;
 

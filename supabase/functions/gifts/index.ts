@@ -1,0 +1,275 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+async function resolveSession(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const h1 = await hashSessionToken(token);
+  const h2 = await legacySessionTokenHash(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [h1, h2])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, username, grade, points_balance")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  return user || null;
+}
+
+async function listGifts(supabase: ReturnType<typeof createClient>) {
+  const { data: items } = await supabase
+    .from("gift_items")
+    .select("id, product_id, variant_id, points_cost, sort_order, is_active, created_at")
+    .order("points_cost", { ascending: true });
+
+  const list = items || [];
+  const productIds = [...new Set(list.map((g) => g.product_id))];
+  const variantIds = [...new Set(list.map((g) => g.variant_id).filter(Boolean))] as string[];
+
+  const [prodsRes, varsRes] = await Promise.all([
+    productIds.length
+      ? supabase
+          .from("products")
+          .select("id, name, description, price, image_url, image_urls, is_active")
+          .in("id", productIds)
+      : Promise.resolve({ data: [] }),
+    variantIds.length
+      ? supabase
+          .from("product_variants")
+          .select("id, label, price, promo_price")
+          .in("id", variantIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const prodMap = new Map((prodsRes.data || []).map((p: any) => [p.id, p]));
+  const varMap = new Map((varsRes.data || []).map((v: any) => [v.id, v]));
+
+  return list.map((g) => {
+    const p: any = prodMap.get(g.product_id) || null;
+    const v: any = g.variant_id ? varMap.get(g.variant_id) || null : null;
+    return {
+      id: g.id,
+      product_id: g.product_id,
+      variant_id: g.variant_id,
+      points_cost: g.points_cost,
+      sort_order: g.sort_order,
+      is_active: g.is_active,
+      product: p
+        ? {
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            price: Number(p.price),
+            image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
+            is_active: p.is_active,
+          }
+        : null,
+      variant: v ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null } : null,
+    };
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  try {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const body = await req.json().catch(() => ({}));
+    const action = body.action as string;
+    const session_token = body.session_token as string | null;
+
+    // Public list (visible only — active and product active)
+    if (action === "public_list") {
+      const all = await listGifts(supabase);
+      const visible = all.filter((g) => g.is_active && g.product && g.product.is_active);
+      return json({ success: true, gifts: visible });
+    }
+
+    const user = await resolveSession(supabase, session_token || null);
+    if (!user) return json({ success: false, error: "Non authentifié" }, 401);
+
+    // Redeem (any authenticated user)
+    if (action === "redeem") {
+      const gift_item_id = String(body.gift_item_id || "");
+      if (!gift_item_id) return json({ success: false, error: "gift_item_id requis" }, 400);
+
+      const { data: gift } = await supabase
+        .from("gift_items")
+        .select("id, product_id, variant_id, points_cost, is_active")
+        .eq("id", gift_item_id)
+        .maybeSingle();
+      if (!gift || !gift.is_active) return json({ success: false, error: "Cadeau indisponible" }, 404);
+
+      // refresh user balance
+      const { data: u2 } = await supabase
+        .from("app_users")
+        .select("points_balance, username")
+        .eq("id", user.id)
+        .maybeSingle();
+      const balance = u2?.points_balance ?? 0;
+      if (balance < gift.points_cost) return json({ success: false, error: "Solde de points insuffisant" }, 400);
+
+      const [{ data: prod }, varRes] = await Promise.all([
+        supabase.from("products").select("name").eq("id", gift.product_id).maybeSingle(),
+        gift.variant_id
+          ? supabase.from("product_variants").select("label").eq("id", gift.variant_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      const newBalance = balance - gift.points_cost;
+      const { error: upErr } = await supabase
+        .from("app_users")
+        .update({ points_balance: newBalance })
+        .eq("id", user.id);
+      if (upErr) return json({ success: false, error: upErr.message }, 500);
+
+      const { data: redemption, error: rErr } = await supabase
+        .from("gift_redemptions")
+        .insert({
+          user_id: user.id,
+          gift_item_id: gift.id,
+          product_id: gift.product_id,
+          variant_id: gift.variant_id,
+          product_name: prod?.name || null,
+          variant_label: (varRes as any)?.data?.label || null,
+          points_spent: gift.points_cost,
+          status: "pending",
+        })
+        .select()
+        .single();
+      if (rErr) {
+        // rollback
+        await supabase.from("app_users").update({ points_balance: balance }).eq("id", user.id);
+        return json({ success: false, error: rErr.message }, 500);
+      }
+
+      // notify admin (best-effort)
+      try {
+        const { notifyAdmin } = await import("../_shared/notify-admin.ts");
+        await notifyAdmin(supabase, "gift_redeemed", {
+          username: u2?.username || user.username,
+          product: prod?.name || "",
+          variant: (varRes as any)?.data?.label || "",
+          points: gift.points_cost,
+        });
+      } catch { /* ignore */ }
+
+      return json({ success: true, redemption, new_points_balance: newBalance });
+    }
+
+    // Admin actions
+    if (user.grade !== "Admin") return json({ success: false, error: "Forbidden" }, 403);
+
+    if (action === "admin_list") {
+      const gifts = await listGifts(supabase);
+      return json({ success: true, gifts });
+    }
+
+    if (action === "admin_search_products") {
+      const q = String(body.query || "").trim();
+      let query = supabase
+        .from("products")
+        .select("id, name, image_url, image_urls, price")
+        .order("name")
+        .limit(30);
+      if (q) query = query.ilike("name", `%${q}%`);
+      const { data: prods } = await query;
+      const ids = (prods || []).map((p) => p.id);
+      const { data: variants } = ids.length
+        ? await supabase
+            .from("product_variants")
+            .select("id, product_id, label, price, promo_price, sort_order")
+            .in("product_id", ids)
+            .order("sort_order")
+        : { data: [] };
+      const byProd = new Map<string, any[]>();
+      for (const v of variants || []) {
+        const arr = byProd.get(v.product_id) || [];
+        arr.push(v);
+        byProd.set(v.product_id, arr);
+      }
+      const results = (prods || []).map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
+        price: Number(p.price),
+        variants: byProd.get(p.id) || [],
+      }));
+      return json({ success: true, products: results });
+    }
+
+    if (action === "admin_upsert") {
+      const id = body.id ? String(body.id) : null;
+      const product_id = String(body.product_id || "");
+      const variant_id = body.variant_id ? String(body.variant_id) : null;
+      const points_cost = Number(body.points_cost);
+      const sort_order = Number(body.sort_order ?? 0);
+      const is_active = body.is_active !== false;
+      if (!product_id || !Number.isFinite(points_cost) || points_cost < 0) {
+        return json({ success: false, error: "Champs invalides" }, 400);
+      }
+      if (id) {
+        const { error } = await supabase
+          .from("gift_items")
+          .update({ product_id, variant_id, points_cost, sort_order, is_active })
+          .eq("id", id);
+        if (error) return json({ success: false, error: error.message }, 500);
+      } else {
+        const { error } = await supabase
+          .from("gift_items")
+          .insert({ product_id, variant_id, points_cost, sort_order, is_active });
+        if (error) return json({ success: false, error: error.message }, 500);
+      }
+      return json({ success: true });
+    }
+
+    if (action === "admin_delete") {
+      const id = String(body.id || "");
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const { error } = await supabase.from("gift_items").delete().eq("id", id);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "admin_list_redemptions") {
+      const { data } = await supabase
+        .from("gift_redemptions")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      return json({ success: true, redemptions: data || [] });
+    }
+
+    if (action === "admin_update_redemption") {
+      const id = String(body.id || "");
+      const status = String(body.status || "");
+      const admin_note = body.admin_note != null ? String(body.admin_note) : null;
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const { error } = await supabase
+        .from("gift_redemptions")
+        .update({ status, admin_note })
+        .eq("id", id);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    return json({ success: false, error: "Action inconnue" }, 400);
+  } catch (e: any) {
+    console.error("[gifts] error", e);
+    return json({ success: false, error: e?.message || "Erreur serveur" }, 500);
+  }
+});

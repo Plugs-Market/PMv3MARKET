@@ -26,6 +26,7 @@ import BannedPage from "./pages/BannedPage.tsx";
 import ReferralsPage from "./pages/ReferralsPage.tsx";
 import TgInvitePage from "./pages/TgInvitePage.tsx";
 import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
+import GiftsPage from "./pages/GiftsPage.tsx";
 import RouteTransitions from "@/components/RouteTransitions";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 
@@ -95,6 +96,7 @@ const App = () => (
                     <Route path="/referrals" element={<ReferralsPage />} />
                     <Route path="/tg-invite" element={<TgInvitePage />} />
                     <Route path="/discord-verify/:token" element={<DiscordVerifyPage />} />
+                    <Route path="/gifts" element={<GiftsPage />} />
                   </Routes>
                 )}
               </RouteTransitions>

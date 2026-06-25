@@ -2640,6 +2640,114 @@ export type Database = {
         }
         Relationships: []
       }
+      gift_items: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          points_cost: number
+          product_id: string
+          sort_order: number
+          updated_at: string
+          variant_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          points_cost: number
+          product_id: string
+          sort_order?: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          points_cost?: number
+          product_id?: string
+          sort_order?: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gift_redemptions: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          gift_item_id: string | null
+          id: string
+          points_spent: number
+          product_id: string | null
+          product_name: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          variant_id: string | null
+          variant_label: string | null
+        }
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          gift_item_id?: string | null
+          id?: string
+          points_spent: number
+          product_id?: string | null
+          product_name?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          variant_id?: string | null
+          variant_label?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          gift_item_id?: string | null
+          id?: string
+          points_spent?: number
+          product_id?: string | null
+          product_name?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          variant_id?: string | null
+          variant_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_redemptions_gift_item_id_fkey"
+            columns: ["gift_item_id"]
+            isOneToOne: false
+            referencedRelation: "gift_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_redemptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_message_reactions: {
         Row: {
           created_at: string
