@@ -252,9 +252,9 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
           <p className="text-xs text-muted-foreground">Solde Points</p>
           <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
         </div>
-        <Button size="sm" variant="outline" className="gap-1" disabled>
+        <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
           <Gift size={14} />
-          Gifts (bientôt)
+          Gifts
         </Button>
       </div>
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
