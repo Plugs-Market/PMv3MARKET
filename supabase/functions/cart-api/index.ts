@@ -320,45 +320,62 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Check if same product+variant+selected_type already in cart
-      let query = supabase
-        .from("cart_items")
-        .select("id, quantity")
-        .eq("user_id", user.id)
-        .eq("product_id", product_id);
-
-      if (variant_id) {
-        query = query.eq("variant_id", variant_id);
-      } else {
-        query = query.is("variant_id", null);
-      }
-
-      if (selected_product_type) {
-        query = query.eq("selected_product_type", selected_product_type);
-      } else {
-        query = query.is("selected_product_type", null);
-      }
-
-      const { data: existing } = await query.maybeSingle();
-
-      if (existing) {
-        const { error } = await supabase
-          .from("cart_items")
-          .update({ quantity: existing.quantity + (quantity || 1) })
-          .eq("id", existing.id);
-        if (error) throw error;
-      } else {
+      // Gift cart lines are always inserted as a separate row (price=0, linked to redemption).
+      if (effectiveGiftRedemptionId) {
         const { error } = await supabase.from("cart_items").insert({
           user_id: user.id,
           product_id,
           variant_id: variant_id || null,
           variant_label: variant_label || null,
-          quantity: quantity || 1,
-          price,
+          quantity: 1,
+          price: 0,
           selected_product_type: selected_product_type || null,
+          gift_redemption_id: effectiveGiftRedemptionId,
         });
         if (error) throw error;
+      } else {
+        // Check if same product+variant+selected_type already in cart (paid lines only)
+        let query = supabase
+          .from("cart_items")
+          .select("id, quantity")
+          .eq("user_id", user.id)
+          .eq("product_id", product_id)
+          .is("gift_redemption_id", null);
+
+        if (variant_id) {
+          query = query.eq("variant_id", variant_id);
+        } else {
+          query = query.is("variant_id", null);
+        }
+
+        if (selected_product_type) {
+          query = query.eq("selected_product_type", selected_product_type);
+        } else {
+          query = query.is("selected_product_type", null);
+        }
+
+        const { data: existing } = await query.maybeSingle();
+
+        if (existing) {
+          const { error } = await supabase
+            .from("cart_items")
+            .update({ quantity: existing.quantity + (quantity || 1) })
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.from("cart_items").insert({
+            user_id: user.id,
+            product_id,
+            variant_id: variant_id || null,
+            variant_label: variant_label || null,
+            quantity: quantity || 1,
+            price: effectivePrice,
+            selected_product_type: selected_product_type || null,
+          });
+          if (error) throw error;
+        }
       }
+
 
       // Return updated count
       const { count } = await supabase
