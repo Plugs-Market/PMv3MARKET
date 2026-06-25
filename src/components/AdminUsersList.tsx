@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
+import SharedDeviceDialog from "@/components/SharedDeviceDialog";
 
 const DiscordIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -244,6 +245,15 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+
+  // Détecte UID cookie (UUID v4, 36 caractères) ou fingerprint hash (sha256 hex, 64 caractères)
+  const detectDeviceQuery = (q: string): { kind: "uid" | "fp"; value: string } | null => {
+    const t = q.trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return { kind: "uid", value: t.toLowerCase() };
+    if (/^[0-9a-f]{64}$/i.test(t)) return { kind: "fp", value: t.toLowerCase() };
+    return null;
+  };
 
   // Visiteurs (legacy — uniquement pour les sessions des utilisateurs inscrits/Telegram)
   interface VisitorRow {
@@ -649,9 +659,20 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
           <div className="flex items-center gap-2 mb-4">
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="text" placeholder="Rechercher par nom ou IP..." value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
+              <input type="text" placeholder="Rechercher par nom, IP, UID cookie ou fingerprint…" value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
             </div>
+            {detectDeviceQuery(searchSite) && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 gap-1 text-[10px] border-primary/30 text-primary"
+                onClick={() => setDeviceLookup(detectDeviceQuery(searchSite))}
+                title="Rechercher tous les sujets partageant cette empreinte appareil"
+              >
+                <Users size={14} /> Appareil
+              </Button>
+            )}
             <Button variant="ghost" size="icon" onClick={fetchUsers} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
 
@@ -1325,6 +1346,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         title={sessionsTarget?.title}
         onIpClick={handleLookupIp}
         hideSensitive={hideSensitive}
+      />
+      <SharedDeviceDialog
+        open={!!deviceLookup}
+        onOpenChange={(v) => !v && setDeviceLookup(null)}
+        lookup={deviceLookup}
       />
     </div>
   );
