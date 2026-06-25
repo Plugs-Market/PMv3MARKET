@@ -57,6 +57,8 @@ interface DiscordVerifiedUser {
   ban_reason?: string | null;
   ban_until?: string | null;
   banned_at?: string | null;
+  fp_combined_hash?: string | null;
+  visitor_uid?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
