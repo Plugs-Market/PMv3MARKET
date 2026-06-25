@@ -225,6 +225,10 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
+    { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
+  ];
+
+  const apiWidgets: WidgetItem[] = [
     { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
     { id: "kinguin", label: "Kinguin API", description: "Importer des clés de jeux (Steam, Xbox…)", icon: Gamepad2, onClick: () => onNavigate?.("kinguin") },
     { id: "cbdeau", label: "CBD'EAU API", description: "Importer le catalogue CBD français", icon: Leaf, onClick: () => onNavigate?.("cbdeau") },
