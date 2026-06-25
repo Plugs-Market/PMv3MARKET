@@ -152,7 +152,8 @@ Deno.serve(async (req) => {
         .eq("id", red.product_id)
         .maybeSingle();
       const types = (prod?.product_type || "").split(",").map((t: string) => t.trim()).filter(Boolean);
-      const preferred = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL"].find((t) => types.includes(t)) || types[0] || null;
+      // Priorité: SERVICES > ENVOIE POSTAL > MEET-UP > LIVRAISON (le meet-up est le dernier recours).
+      const preferred = ["SERVICES", "ENVOIE POSTAL", "MEET-UP", "LIVRAISON"].find((t) => types.includes(t)) || types[0] || null;
 
       let variantLabelEnc: string | null = null;
       if (red.variant_id) {
