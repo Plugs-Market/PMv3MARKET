@@ -29,6 +29,8 @@ interface SessionRow {
   fp_webgl_hash?: string | null;
   fp_audio_hash?: string | null;
   fp_combined_hash?: string | null;
+  shared_uid_count?: number | null;
+  shared_fp_count?: number | null;
 }
 
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
