@@ -1,5 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { decryptAES } from "../_shared/aes.ts";
+
+async function safeDecrypt(v: string | null | undefined): Promise<string | null> {
+  if (!v) return v ?? null;
+  try { return await decryptAES(v); } catch { return v; }
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +65,7 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
   const prodMap = new Map((prodsRes.data || []).map((p: any) => [p.id, p]));
   const varMap = new Map((varsRes.data || []).map((v: any) => [v.id, v]));
 
-  return list.map((g) => {
+  return await Promise.all(list.map(async (g) => {
     const p: any = prodMap.get(g.product_id) || null;
     const v: any = g.variant_id ? varMap.get(g.variant_id) || null : null;
     return {
@@ -72,8 +78,8 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
       product: p
         ? {
             id: p.id,
-            name: p.name,
-            description: p.description,
+            name: await safeDecrypt(p.name),
+            description: await safeDecrypt(p.description),
             price: Number(p.price),
             image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
             is_active: p.is_active,
@@ -81,7 +87,7 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
         : null,
       variant: v ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null } : null,
     };
-  });
+  }));
 }
 
 Deno.serve(async (req) => {
@@ -129,6 +135,8 @@ Deno.serve(async (req) => {
           ? supabase.from("product_variants").select("label").eq("id", gift.variant_id).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
+      const productName = await safeDecrypt(prod?.name);
+      const variantLabel = (varRes as any)?.data?.label || null;
 
       const newBalance = balance - gift.points_cost;
       const { error: upErr } = await supabase
@@ -144,8 +152,8 @@ Deno.serve(async (req) => {
           gift_item_id: gift.id,
           product_id: gift.product_id,
           variant_id: gift.variant_id,
-          product_name: prod?.name || null,
-          variant_label: (varRes as any)?.data?.label || null,
+          product_name: productName,
+          variant_label: variantLabel,
           points_spent: gift.points_cost,
           status: "pending",
         })
@@ -162,8 +170,8 @@ Deno.serve(async (req) => {
         const { notifyAdmin } = await import("../_shared/notify-admin.ts");
         await notifyAdmin(supabase, "gift_redeemed", {
           username: u2?.username || user.username,
-          product: prod?.name || "",
-          variant: (varRes as any)?.data?.label || "",
+          product: productName || "",
+          variant: variantLabel || "",
           points: gift.points_cost,
         });
       } catch { /* ignore */ }
@@ -180,15 +188,22 @@ Deno.serve(async (req) => {
     }
 
     if (action === "admin_search_products") {
-      const q = String(body.query || "").trim();
-      let query = supabase
+      const q = String(body.query || "").trim().toLowerCase();
+      const { data: prods } = await supabase
         .from("products")
         .select("id, name, image_url, image_urls, price")
-        .order("name")
-        .limit(30);
-      if (q) query = query.ilike("name", `%${q}%`);
-      const { data: prods } = await query;
-      const ids = (prods || []).map((p) => p.id);
+        .order("sort_order");
+      const decryptedProds = await Promise.all((prods || []).map(async (p: any) => ({
+        id: p.id,
+        name: await safeDecrypt(p.name) || "",
+        image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
+        price: Number(p.price),
+      })));
+      const filtered = q
+        ? decryptedProds.filter((p) => p.name.toLowerCase().includes(q))
+        : decryptedProds;
+      const limited = filtered.slice(0, 30);
+      const ids = limited.map((p) => p.id);
       const { data: variants } = ids.length
         ? await supabase
             .from("product_variants")
@@ -202,15 +217,10 @@ Deno.serve(async (req) => {
         arr.push(v);
         byProd.set(v.product_id, arr);
       }
-      const results = (prods || []).map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
-        price: Number(p.price),
-        variants: byProd.get(p.id) || [],
-      }));
+      const results = limited.map((p) => ({ ...p, variants: byProd.get(p.id) || [] }));
       return json({ success: true, products: results });
     }
+
 
     if (action === "admin_upsert") {
       const id = body.id ? String(body.id) : null;
