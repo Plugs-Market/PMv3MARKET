@@ -490,7 +490,7 @@ Deno.serve(async (req) => {
       subjects.sort((x, y) => new Date(y.last_seen_at).getTime() - new Date(x.last_seen_at).getTime());
 
       return new Response(
-        JSON.stringify({ success: true, subjects, ips, devices, lookup: { kind: v_uid ? "uid" : "fp", value: val } }),
+        JSON.stringify({ success: true, subjects, ips, devices, lookup: { kind: v_dev ? "device" : v_uid ? "uid" : "fp", value: val } }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
