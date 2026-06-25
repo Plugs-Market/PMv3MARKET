@@ -1180,9 +1180,9 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   <Card key={u.id} className="bg-card card-neon-border overflow-hidden">
                     {bannerUrl ? (
                       <div className="h-20 w-full bg-cover bg-center" style={{ backgroundImage: `url(${bannerUrl})` }} aria-hidden="true" />
-                    ) : accentHex ? (
-                      <div className="h-12 w-full" style={{ backgroundColor: accentHex }} aria-hidden="true" />
-                    ) : null}
+                    ) : (
+                      <div className="h-20 w-full" style={{ backgroundColor: accentHex || "hsl(var(--secondary))" }} aria-hidden="true" />
+                    )}
                     <CardContent className="p-4">
                       <div className="flex items-start gap-3">
                         {avatarUrl ? (
