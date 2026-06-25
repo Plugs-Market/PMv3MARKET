@@ -1082,20 +1082,21 @@ Deno.serve(async (req) => {
 
       // Fetch latest fingerprint per linked app_user_id from session history
       const linkedAppIds = Array.from(new Set(users.map((u) => u.app_user_id as string | null).filter(Boolean))) as string[];
-      const fpByApp = new Map<string, { fp: string | null; uid: string | null }>();
+      const fpByApp = new Map<string, { fp: string | null; uid: string | null; dev: string | null }>();
       if (linkedAppIds.length) {
         const { data: fpRows } = await supabase
           .from("user_session_history")
-          .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .select("user_id, visitor_uid, fp_combined_hash, device_hash, last_seen_at")
           .in("user_id", linkedAppIds)
           .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
         for (const r of fpRows || []) {
           const uid = (r as any).user_id as string;
           if (!uid || fpByApp.has(uid)) continue;
-          fpByApp.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+          fpByApp.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null, dev: (r as any).device_hash ?? null });
         }
       }
+
 
       const enriched = users.map((u) => {
         const guildsMap = userGuilds[u.id as string] || new Map();
