@@ -71,7 +71,7 @@ Après avoir copié le projet, vous devrez :
 | **Connexion** | Authentification sécurisée avec tokens de session |
 | **Déconnexion** | Invalidation de session côté serveur |
 | **Récupération de mot de passe** | Réinitialisation via seed phrase |
-| **Grades utilisateur** | Système de rôles : User, Admin, Demo Admin |
+| **Grades utilisateur** | Système de rôles : User, Admin |
 | **Rate limiting** | Protection contre les attaques par force brute |
 | **Hachage sécurisé** | Mots de passe et seeds hashés côté serveur |
 
@@ -85,7 +85,6 @@ Après avoir copié le projet, vous devrez :
 | **Telegram** | Configuration du bot, utilisateurs, message de bienvenue, annonces |
 | **FAQ** | Ajout, modification, suppression et réorganisation des questions |
 | **Website** | Personnalisation du titre, slogan et bannière du site |
-| **Mode Demo Admin** | Accès en lecture seule pour les comptes de démonstration |
 
 ### 🤖 Intégration Telegram
 
