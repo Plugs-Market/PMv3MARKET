@@ -172,54 +172,46 @@ const maskNumber = (n: number) => {
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
 
 const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: string; onLookup: (ip: string) => void; className?: string; title?: string; children: React.ReactNode }) => {
-  const [longPressTriggered, setLongPressTriggered] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  const startPress = () => {
-    setLongPressTriggered(false);
-    timerRef.current = window.setTimeout(() => {
-      setLongPressTriggered(true);
-      navigator.clipboard.writeText(ip).then(() => {
-        toast.success("IP copiée dans le presse-papier");
-      }).catch(() => {
-        toast.error("Impossible de copier l'IP");
-      });
-    }, 600);
-  };
-
-  const endPress = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  };
-
   const handleClick = (e: React.MouseEvent) => {
-    if (longPressTriggered) {
-      e.preventDefault();
-      e.stopPropagation();
-      setLongPressTriggered(false);
-      return;
-    }
+    e.preventDefault();
+    e.stopPropagation();
     onLookup(ip);
   };
-
   return (
     <button
       type="button"
       onClick={handleClick}
-      onMouseDown={startPress}
-      onMouseUp={endPress}
-      onMouseLeave={endPress}
-      onTouchStart={startPress}
-      onTouchEnd={endPress}
+      onContextMenu={(e) => e.preventDefault()}
       className={className}
-      title={title || "Clic long pour copier — Clic pour infos"}
+      title={title || "Voir les infos de l'IP"}
     >
       {children}
     </button>
   );
 };
+
+const CopyIpBtn = ({ ip }: { ip: string }) => {
+  const onClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigator.clipboard.writeText(ip).then(
+      () => toast.success("IP copiée"),
+      () => toast.error("Impossible de copier")
+    );
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
+      title="Copier l'IP"
+      aria-label="Copier l'IP"
+    >
+      <Copy size={11} />
+    </button>
+  );
+};
+
 
 const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number }) => {
   if (!hash && !showMissing) return null;
