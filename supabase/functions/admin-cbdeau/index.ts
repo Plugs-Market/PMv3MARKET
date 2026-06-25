@@ -220,7 +220,7 @@ Deno.serve(async (req) => {
 
     /* ---- debug raw ---- */
     if (action === "debug_raw") {
-      const key = Deno.env.get("CBDEAU_API_KEY");
+      const key = await getApiToken("cbdeau");
       if (!key) return json({ error: "no key" }, 500);
       const res = await fetch(XML_FEED(key));
       const xml = await res.text();
