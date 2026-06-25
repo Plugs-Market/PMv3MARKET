@@ -786,6 +786,7 @@ Deno.serve(async (req) => {
           .from("user_session_history")
           .select("telegram_chat_id, visitor_uid, fp_combined_hash, last_seen_at")
           .in("telegram_chat_id", chatIds)
+          .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
         const fpMap = new Map<number, { fp: string | null; uid: string | null }>();
         for (const r of fpRows || []) {

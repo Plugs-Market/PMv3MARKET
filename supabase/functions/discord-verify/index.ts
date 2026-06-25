@@ -1088,6 +1088,7 @@ Deno.serve(async (req) => {
           .from("user_session_history")
           .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
           .in("user_id", linkedAppIds)
+          .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
         for (const r of fpRows || []) {
           const uid = (r as any).user_id as string;
