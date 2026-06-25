@@ -1133,6 +1133,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   </CardContent>
                 </Card>
               ))}
+              <InfiniteSentinel hasMore={visibleTg < filteredTg.length} onLoadMore={() => setVisibleTg((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
