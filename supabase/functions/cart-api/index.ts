@@ -514,7 +514,7 @@ Deno.serve(async (req) => {
 
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, gift_redemption_id")
         .eq("user_id", user.id);
 
       if (cartErr) throw cartErr;
