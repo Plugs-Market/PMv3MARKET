@@ -849,7 +849,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing />
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
