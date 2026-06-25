@@ -68,7 +68,9 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
         const sessionToken = localStorage.getItem("plugs_market_token");
         const body: any = { action: "lookup_device", session_token: sessionToken };
         if (lookup.kind === "uid") body.visitor_uid = lookup.value;
+        else if (lookup.kind === "device") body.device_hash = lookup.value;
         else body.fp_combined_hash = lookup.value;
+
         const { data, error: fnErr } = await supabase.functions.invoke("admin-users", { body });
         if (cancelled) return;
         if (fnErr) throw fnErr;
