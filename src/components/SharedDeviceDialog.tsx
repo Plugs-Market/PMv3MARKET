@@ -232,7 +232,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                     <div key={i} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
                       <div className="flex items-center gap-2">
                         <Monitor size={13} className="text-primary shrink-0" />
-                        <span className="text-sm text-foreground truncate" title={d.ua}>{d.label}</span>
+                        <span className="text-sm text-foreground truncate flex-1 min-w-0" title={d.ua}>{d.label}</span>
+                        <CopyBtn text={d.ua} label="Appareil" />
                       </div>
                       <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                         <span className="flex items-center gap-1"><Clock size={10} /> {fmt(d.last_seen_at)}</span>
