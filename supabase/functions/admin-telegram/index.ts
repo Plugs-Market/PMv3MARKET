@@ -779,6 +779,27 @@ Deno.serve(async (req) => {
         })
       );
 
+      // Attach latest fingerprint per Telegram chat from session history
+      const chatIds = decryptedUsers.map((u: any) => Number(u.chat_id)).filter((n: number) => Number.isFinite(n));
+      if (chatIds.length) {
+        const { data: fpRows } = await supabase
+          .from("user_session_history")
+          .select("telegram_chat_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .in("telegram_chat_id", chatIds)
+          .order("last_seen_at", { ascending: false });
+        const fpMap = new Map<number, { fp: string | null; uid: string | null }>();
+        for (const r of fpRows || []) {
+          const cid = Number((r as any).telegram_chat_id);
+          if (!Number.isFinite(cid) || fpMap.has(cid)) continue;
+          fpMap.set(cid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+        }
+        for (const u of decryptedUsers) {
+          const m = fpMap.get(Number(u.chat_id));
+          u.fp_combined_hash = m?.fp ?? null;
+          u.visitor_uid = m?.uid ?? null;
+        }
+      }
+
       return new Response(
         JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

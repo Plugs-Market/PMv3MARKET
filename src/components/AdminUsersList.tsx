@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift, Fingerprint, Copy } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -57,6 +57,8 @@ interface DiscordVerifiedUser {
   ban_reason?: string | null;
   ban_until?: string | null;
   banned_at?: string | null;
+  fp_combined_hash?: string | null;
+  visitor_uid?: string | null;
 }
 
 // Discord public badges (from public_flags bitfield)
@@ -111,6 +113,8 @@ interface AdminUser {
   ban_reason?: string | null;
   ban_until?: string | null;
   banned_at?: string | null;
+  fp_combined_hash?: string | null;
+  visitor_uid?: string | null;
 }
 
 interface TelegramUser {
@@ -133,6 +137,8 @@ interface TelegramUser {
   last_ip?: string | null;
   last_ip_at?: string | null;
   last_user_agent?: string | null;
+  fp_combined_hash?: string | null;
+  visitor_uid?: string | null;
 }
 
 const GRADES: { value: string; label: string; classes: string }[] = [
@@ -212,6 +218,38 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
     >
       {children}
     </button>
+  );
+};
+
+const FpRow = ({ hash, hidden, indent = true }: { hash?: string | null; hidden?: boolean; indent?: boolean }) => {
+  if (!hash) return null;
+  const short = `${hash.slice(0, 8)}…${hash.slice(-4)}`;
+  const copy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(hash).then(
+      () => toast.success("Fingerprint copié"),
+      () => toast.error("Impossible de copier")
+    );
+  };
+  return (
+    <div className={`flex items-center gap-2 ${indent ? "pl-[18px]" : ""}`}>
+      <Fingerprint size={11} className="text-muted-foreground shrink-0" />
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fingerprint</span>
+      <span className="font-mono text-foreground/80 text-[11px] truncate" title={hidden ? "" : hash}>
+        {hidden ? "••••••••" : short}
+      </span>
+      {!hidden && (
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+          title="Copier le fingerprint complet"
+          aria-label="Copier le fingerprint"
+        >
+          <Copy size={11} />
+        </button>
+      )}
+    </div>
   );
 };
 
@@ -796,6 +834,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </div>
                       );
                     })()}
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} />
                     <button
                       type="button"
                       onClick={() => setSessionsTarget({ userId: u.id, title: u.username })}
@@ -993,6 +1032,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} /></div>
                         <button
                           type="button"
                           onClick={() => setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) })}
@@ -1190,6 +1230,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} />
                         {u.last_accept_language && (
                           <div className="flex items-center gap-2 pl-[18px]">
                             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Langue</span>
