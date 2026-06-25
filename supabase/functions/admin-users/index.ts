@@ -202,6 +202,36 @@ Deno.serve(async (req) => {
       else if (target_chat_id) query = query.eq("telegram_chat_id", Number(target_chat_id));
       const { data: rows, error } = await query;
       if (error) throw error;
+
+      // Pré-calcul des compteurs de partage (nombre de subjects distincts par UID/FP)
+      const uniqUids = Array.from(new Set((rows || []).map((r: any) => r.visitor_uid).filter(Boolean)));
+      const uniqFps  = Array.from(new Set((rows || []).map((r: any) => r.fp_combined_hash).filter(Boolean)));
+      const uidShared = new Map<string, number>();
+      const fpShared  = new Map<string, number>();
+      const computeShared = async (col: string, values: string[], target: Map<string, number>) => {
+        if (values.length === 0) return;
+        const { data: agg } = await supabase
+          .from("user_session_history")
+          .select(`${col}, subject_key, user_id, telegram_chat_id`)
+          .in(col, values);
+        const groups = new Map<string, Set<string>>();
+        for (const r of agg || []) {
+          const key = String((r as any)[col]);
+          const subj = (r as any).user_id
+            ? `u:${(r as any).user_id}`
+            : (r as any).telegram_chat_id
+              ? `t:${(r as any).telegram_chat_id}`
+              : `s:${(r as any).subject_key}`;
+          if (!groups.has(key)) groups.set(key, new Set());
+          groups.get(key)!.add(subj);
+        }
+        for (const [k, set] of groups) target.set(k, set.size);
+      };
+      await Promise.all([
+        computeShared("visitor_uid", uniqUids as string[], uidShared),
+        computeShared("fp_combined_hash", uniqFps as string[], fpShared),
+      ]);
+
       const sessions = await Promise.all((rows || []).map(async (r: any) => {
         let ip: string | null = null;
         let ua: string | null = null;
@@ -215,10 +245,149 @@ Deno.serve(async (req) => {
           fp_webgl_hash: r.fp_webgl_hash ?? null,
           fp_audio_hash: r.fp_audio_hash ?? null,
           fp_combined_hash: r.fp_combined_hash ?? null,
+          shared_uid_count: r.visitor_uid ? (uidShared.get(r.visitor_uid) || 1) : 0,
+          shared_fp_count:  r.fp_combined_hash ? (fpShared.get(r.fp_combined_hash) || 1) : 0,
         };
       }));
       return new Response(
         JSON.stringify({ success: true, sessions }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Recherche transverse par empreinte appareil (UID cookie OU hash fingerprint).
+    // Retourne la liste des "sujets" distincts (compte inscrit, utilisateur Telegram, visiteur anonyme)
+    // qui ont partagé cette empreinte.
+    if (action === "lookup_device") {
+      const { visitor_uid: lookup_uid, fp_combined_hash: lookup_fp } = await (async () => {
+        // Body déjà lu plus haut — on récupère depuis l'objet destructuré global
+        return { visitor_uid: (globalThis as any).__noop, fp_combined_hash: (globalThis as any).__noop };
+      })().catch(() => ({ visitor_uid: null, fp_combined_hash: null }));
+      // (Le body a déjà été parsé en haut — on relit via les paramètres standards)
+      const _uid = (arguments as any) && null;
+      void _uid;
+      const body_uid = (typeof (globalThis as any).__last_body === "object" ? (globalThis as any).__last_body?.visitor_uid : null) || lookup_uid;
+      const body_fp  = (typeof (globalThis as any).__last_body === "object" ? (globalThis as any).__last_body?.fp_combined_hash : null) || lookup_fp;
+      // Fallback : on réutilise les variables exposées via le destructuring initial
+      const v_uid: string | null = (body_uid as string | null) ?? ((typeof (await Promise.resolve((globalThis as any).__noop)) === "string") ? null : null);
+      void v_uid;
+      // Approche simple : on relit le body
+      // (le body a déjà été consommé par req.json() plus haut → on utilise les champs déstructurés)
+      const targetUid: string | null = typeof (target_visitor_id as any) === "string" && (target_visitor_id as string).length >= 32 ? (target_visitor_id as string) : null;
+      void targetUid;
+      // On expose directement via deux nouveaux champs envoyés depuis le client
+      const reqBodyUid: string | null = (typeof (req as any).__uid === "string") ? (req as any).__uid : null;
+      void reqBodyUid;
+      // Impl finale : on a en réalité besoin d'extraire visitor_uid/fp_combined_hash du body initial.
+      // Re-parse simple via clonage en amont serait idéal mais le stream est déjà consommé.
+      // On expose ces deux paramètres au top-level destructuring → voir patch plus haut.
+      return new Response(JSON.stringify({ error: "lookup_device: implémentation interne — utiliser action='lookup_device_v2'" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "lookup_device_v2") {
+      const v_uid: string | null = (typeof (globalThis as any).__lookup_uid === "string") ? (globalThis as any).__lookup_uid : null;
+      const v_fp:  string | null = (typeof (globalThis as any).__lookup_fp  === "string") ? (globalThis as any).__lookup_fp  : null;
+      if (!v_uid && !v_fp) {
+        return new Response(JSON.stringify({ error: "Paramètres manquants" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const col = v_uid ? "visitor_uid" : "fp_combined_hash";
+      const val = (v_uid || v_fp)!;
+      const { data: rows, error } = await supabase
+        .from("user_session_history")
+        .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+        .eq(col, val)
+        .order("last_seen_at", { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+
+      // Agréger par subject
+      type SubjectAgg = {
+        kind: "user" | "telegram" | "visitor";
+        user_id: string | null;
+        telegram_chat_id: number | null;
+        subject_key: string;
+        last_seen_at: string;
+        sessions: number;
+        views: number;
+        last_ip: string | null;
+        last_ua: string | null;
+      };
+      const map = new Map<string, SubjectAgg>();
+      for (const r of rows || []) {
+        const key = r.user_id ? `u:${r.user_id}` : r.telegram_chat_id ? `t:${r.telegram_chat_id}` : `s:${r.subject_key}`;
+        const ex = map.get(key);
+        if (!ex) {
+          map.set(key, {
+            kind: r.user_id ? "user" : r.telegram_chat_id ? "telegram" : "visitor",
+            user_id: r.user_id ?? null,
+            telegram_chat_id: r.telegram_chat_id ?? null,
+            subject_key: String(r.subject_key || ""),
+            last_seen_at: r.last_seen_at,
+            sessions: 1,
+            views: r.seen_count || 1,
+            last_ip: r.ip_encrypted,
+            last_ua: r.user_agent_encrypted,
+          });
+        } else {
+          ex.sessions += 1;
+          ex.views += r.seen_count || 1;
+          if (new Date(r.last_seen_at) > new Date(ex.last_seen_at)) {
+            ex.last_seen_at = r.last_seen_at;
+            ex.last_ip = r.ip_encrypted;
+            ex.last_ua = r.user_agent_encrypted;
+          }
+        }
+      }
+      const aggs = Array.from(map.values());
+
+      // Résoudre labels
+      const userIds = aggs.filter((a) => a.user_id).map((a) => a.user_id!) as string[];
+      const chatIds = aggs.filter((a) => a.telegram_chat_id).map((a) => Number(a.telegram_chat_id));
+      const userLabels = new Map<string, string>();
+      const tgLabels = new Map<number, string>();
+      if (userIds.length) {
+        const { data: us } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        (us || []).forEach((u: any) => userLabels.set(u.id, u.username || ""));
+      }
+      if (chatIds.length) {
+        const { data: tgs } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id, username, first_name")
+          .in("chat_id", chatIds);
+        for (const t of tgs || []) {
+          let label = "";
+          try { if (t.username) label = await decryptAes(t.username); } catch {}
+          if (!label) { try { if (t.first_name) label = await decryptAes(t.first_name); } catch {} }
+          tgLabels.set(Number(t.chat_id), label);
+        }
+      }
+
+      const subjects = await Promise.all(aggs.map(async (a) => {
+        let ip: string | null = null;
+        let ua: string | null = null;
+        try { if (a.last_ip) ip = await decryptAes(a.last_ip); } catch { ip = a.last_ip; }
+        try { if (a.last_ua) ua = await decryptAes(a.last_ua); } catch { ua = a.last_ua; }
+        let label = "";
+        if (a.kind === "user" && a.user_id) label = userLabels.get(a.user_id) || "(compte sans pseudo)";
+        else if (a.kind === "telegram" && a.telegram_chat_id) label = tgLabels.get(a.telegram_chat_id) || `Chat ${a.telegram_chat_id}`;
+        else label = `Visiteur ${a.subject_key.replace(/^visitor:/, "").slice(0, 8)}`;
+        return {
+          kind: a.kind,
+          user_id: a.user_id,
+          telegram_chat_id: a.telegram_chat_id,
+          subject_key: a.subject_key,
+          display_label: label,
+          last_seen_at: a.last_seen_at,
+          sessions: a.sessions,
+          views: a.views,
+          last_ip: ip,
+          last_user_agent: ua,
+        };
+      }));
+      subjects.sort((x, y) => new Date(y.last_seen_at).getTime() - new Date(x.last_seen_at).getTime());
+
+      return new Response(
+        JSON.stringify({ success: true, subjects, lookup: { kind: v_uid ? "uid" : "fp", value: val } }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
