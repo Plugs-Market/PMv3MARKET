@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import ImageLightbox from "@/components/ImageLightbox";
-import { useAuth } from "@/hooks/useAuth";
 
 interface MediaItem {
   bucket: string;
@@ -40,8 +39,6 @@ const formatSize = (n: number | null) => {
 };
 
 const AdminMedia = ({ onBack }: Props) => {
-  const { user } = useAuth();
-  const isDemoAdmin = user?.grade === "Demo Admin";
   const [items, setItems] = useState<MediaItem[]>([]);
   const [albums, setAlbums] = useState<AlbumItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -144,7 +141,6 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const handleDelete = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDemoAdmin) return;
     if (!confirm(`Supprimer définitivement ${item.name} du cloud ?`)) return;
     try {
       const { data, error } = await supabase.functions.invoke("admin-media", {
@@ -160,7 +156,6 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const openAddToAlbum = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDemoAdmin) return;
     try {
       const { data } = await supabase.functions.invoke("admin-media", {
         body: { action: "get_media_albums", session_token: token(), bucket: item.bucket, path: item.path },
@@ -208,7 +203,6 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const openEditMeta = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDemoAdmin) return;
     try {
       const { data } = await supabase.functions.invoke("admin-media", {
         body: { action: "get_metadata", session_token: token(), bucket: item.bucket, path: item.path },
@@ -274,7 +268,6 @@ const AdminMedia = ({ onBack }: Props) => {
   };
 
   const deleteAlbum = async (a: AlbumItem) => {
-    if (isDemoAdmin) return;
     if (!confirm(`Supprimer l'album "${a.name}" ? (les médias restent dans le cloud)`)) return;
     try {
       const { data, error } = await supabase.functions.invoke("admin-media", {
@@ -306,7 +299,7 @@ const AdminMedia = ({ onBack }: Props) => {
 
   const removeFromAlbum = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!openedAlbum || isDemoAdmin) return;
+    if (!openedAlbum) return;
     try {
       const { data, error } = await supabase.functions.invoke("admin-media", {
         body: { action: "remove_from_album", session_token: token(), album_id: openedAlbum.id, bucket: item.bucket, path: item.path },
@@ -363,7 +356,7 @@ const AdminMedia = ({ onBack }: Props) => {
                   >
                     <Download size={16} />
                   </span>
-                  {!isDemoAdmin && (
+                  
                     <>
                       <span
                         onClick={(e) => openEditMeta(item, e)}
@@ -380,7 +373,7 @@ const AdminMedia = ({ onBack }: Props) => {
                         <X size={16} />
                       </span>
                     </>
-                  )}
+                  
                 </div>
               </button>
             ))}
@@ -448,11 +441,11 @@ const AdminMedia = ({ onBack }: Props) => {
         </TabsContent>
 
         <TabsContent value="albums" className="mt-0">
-          {!isDemoAdmin && (
+          
             <Button onClick={() => setCreateAlbumOpen(true)} className="w-full mb-4 gap-2">
               <FolderPlus size={16} /> Créer un nouvel album
             </Button>
-          )}
+          
           {loading ? (
             <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
           ) : albums.length === 0 ? (
@@ -476,7 +469,7 @@ const AdminMedia = ({ onBack }: Props) => {
                     <p className="text-xs text-white font-medium truncate">{a.name}</p>
                     <p className="text-[10px] text-white/70">{a.count} média(s)</p>
                   </div>
-                  {!isDemoAdmin && (
+                  
                     <span
                       onClick={(e) => { e.stopPropagation(); deleteAlbum(a); }}
                       title="Supprimer l'album"
@@ -484,7 +477,7 @@ const AdminMedia = ({ onBack }: Props) => {
                     >
                       <Trash2 size={12} />
                     </span>
-                  )}
+                  
                 </button>
               ))}
             </div>
@@ -602,7 +595,7 @@ const AdminMedia = ({ onBack }: Props) => {
               >
                 <Download size={16} />
               </span>
-              {!isDemoAdmin && (
+              
                 <>
                   <span
                     onClick={(e) => openAddToAlbum(item, e)}
@@ -626,7 +619,7 @@ const AdminMedia = ({ onBack }: Props) => {
                     <Trash2 size={16} />
                   </span>
                 </>
-              )}
+              
             </div>
           </button>
         ))}
