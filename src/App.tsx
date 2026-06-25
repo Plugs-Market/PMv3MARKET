@@ -26,6 +26,7 @@ import BannedPage from "./pages/BannedPage.tsx";
 import ReferralsPage from "./pages/ReferralsPage.tsx";
 import TgInvitePage from "./pages/TgInvitePage.tsx";
 import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
+import GiftsPage from "./pages/GiftsPage.tsx";
 import RouteTransitions from "@/components/RouteTransitions";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 
