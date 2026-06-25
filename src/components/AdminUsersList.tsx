@@ -117,7 +117,9 @@ interface AdminUser {
   banned_at?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 interface TelegramUser {
   id: string;
