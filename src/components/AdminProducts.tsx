@@ -417,6 +417,21 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     );
   }
 
+  if (activeSection === "apis") {
+    return (
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Plug className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">API</h2>
+        </div>
+        <DraggableWidgetGrid items={apiWidgets} storageKey="admin_products_apis_order" />
+      </div>
+    );
+  }
+
   if (activeSection === "stocks") {
     return <AdminStocks onBack={goBackToHome} />;
   }
