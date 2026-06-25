@@ -237,7 +237,7 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false }: { hash?: st
       <Fingerprint size={11} className="text-muted-foreground shrink-0" />
       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fingerprint</span>
       <span className="font-mono text-foreground/80 text-[11px] truncate min-w-0" title={hidden || !hash ? "" : hash}>
-        {hidden ? "••••••••" : short}
+        {hash ? (hidden ? "••••••••" : short) : "—"}
       </span>
       {!hidden && hash && (
         <button
