@@ -336,6 +336,45 @@ Deno.serve(async (req) => {
       }
       const aggs = Array.from(map.values());
 
+      // Agréger IPs et User-Agents (déchiffrés) sur l'ensemble des sessions de cet appareil
+      type IpAgg = { ip: string; sessions: number; views: number; last_seen_at: string };
+      type UaAgg = { ua: string; label: string; sessions: number; views: number; last_seen_at: string };
+      const ipMap = new Map<string, IpAgg>();
+      const uaMap = new Map<string, UaAgg>();
+      const decCache = new Map<string, string>();
+      const decOnce = async (enc: string | null) => {
+        if (!enc) return null;
+        if (decCache.has(enc)) return decCache.get(enc)!;
+        let plain = enc;
+        try { plain = await decryptAes(enc); } catch {}
+        decCache.set(enc, plain);
+        return plain;
+      };
+      for (const r of rows || []) {
+        const ip = await decOnce(r.ip_encrypted);
+        const ua = await decOnce(r.user_agent_encrypted);
+        const seen = r.seen_count || 1;
+        const ts = r.last_seen_at;
+        if (ip) {
+          const ex = ipMap.get(ip);
+          if (!ex) ipMap.set(ip, { ip, sessions: 1, views: seen, last_seen_at: ts });
+          else {
+            ex.sessions += 1; ex.views += seen;
+            if (new Date(ts) > new Date(ex.last_seen_at)) ex.last_seen_at = ts;
+          }
+        }
+        if (ua) {
+          const ex = uaMap.get(ua);
+          if (!ex) uaMap.set(ua, { ua, label: ua, sessions: 1, views: seen, last_seen_at: ts });
+          else {
+            ex.sessions += 1; ex.views += seen;
+            if (new Date(ts) > new Date(ex.last_seen_at)) ex.last_seen_at = ts;
+          }
+        }
+      }
+      const ips = Array.from(ipMap.values()).sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
+      const devices = Array.from(uaMap.values()).sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
+
       // Résoudre labels
       const userIds = aggs.filter((a) => a.user_id).map((a) => a.user_id!) as string[];
       const chatIds = aggs.filter((a) => a.telegram_chat_id).map((a) => Number(a.telegram_chat_id));
@@ -359,10 +398,8 @@ Deno.serve(async (req) => {
       }
 
       const subjects = await Promise.all(aggs.map(async (a) => {
-        let ip: string | null = null;
-        let ua: string | null = null;
-        try { if (a.last_ip) ip = await decryptAes(a.last_ip); } catch { ip = a.last_ip; }
-        try { if (a.last_ua) ua = await decryptAes(a.last_ua); } catch { ua = a.last_ua; }
+        const ip = await decOnce(a.last_ip);
+        const ua = await decOnce(a.last_ua);
         let label = "";
         if (a.kind === "user" && a.user_id) label = userLabels.get(a.user_id) || "(compte sans pseudo)";
         else if (a.kind === "telegram" && a.telegram_chat_id) label = tgLabels.get(a.telegram_chat_id) || `Chat ${a.telegram_chat_id}`;
@@ -383,7 +420,7 @@ Deno.serve(async (req) => {
       subjects.sort((x, y) => new Date(y.last_seen_at).getTime() - new Date(x.last_seen_at).getTime());
 
       return new Response(
-        JSON.stringify({ success: true, subjects, lookup: { kind: v_uid ? "uid" : "fp", value: val } }),
+        JSON.stringify({ success: true, subjects, ips, devices, lookup: { kind: v_uid ? "uid" : "fp", value: val } }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
