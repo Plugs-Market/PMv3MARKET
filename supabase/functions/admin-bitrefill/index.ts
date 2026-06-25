@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping & balance ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("BITREFILL_API_KEY");
+      const configured = !!(await getApiToken("bitrefill"));
       if (!configured) return json({ success: true, configured: false });
       const ping = await brFetch("/ping");
       if (!ping.ok) return json({ success: true, configured: true, connected: false, error: ping.body?.error || `HTTP ${ping.status}` });
