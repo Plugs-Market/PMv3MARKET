@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
       }
       let query = supabase
         .from("user_session_history")
-        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id, visitor_uid, fp_canvas_hash, fp_webgl_hash, fp_audio_hash, fp_combined_hash")
+        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id, visitor_uid, fp_canvas_hash, fp_webgl_hash, fp_audio_hash, fp_combined_hash, device_hash")
         .order("last_seen_at", { ascending: false })
         .limit(500);
       if (target_subject_key) query = query.eq("subject_key", String(target_subject_key));
@@ -227,11 +227,13 @@ Deno.serve(async (req) => {
       const { data: rows, error } = await query;
       if (error) throw error;
 
-      // Pré-calcul des compteurs de partage (nombre de subjects distincts par UID/FP)
+      // Pré-calcul des compteurs de partage (nombre de subjects distincts par UID/FP/Device)
       const uniqUids = Array.from(new Set((rows || []).map((r: any) => r.visitor_uid).filter(Boolean)));
       const uniqFps  = Array.from(new Set((rows || []).map((r: any) => r.fp_combined_hash).filter(Boolean)));
+      const uniqDevs = Array.from(new Set((rows || []).map((r: any) => r.device_hash).filter(Boolean)));
       const uidShared = new Map<string, number>();
       const fpShared  = new Map<string, number>();
+      const devShared = new Map<string, number>();
       const computeShared = async (col: string, values: string[], target: Map<string, number>) => {
         if (values.length === 0) return;
         const { data: agg } = await supabase
@@ -254,6 +256,7 @@ Deno.serve(async (req) => {
       await Promise.all([
         computeShared("visitor_uid", uniqUids as string[], uidShared),
         computeShared("fp_combined_hash", uniqFps as string[], fpShared),
+        computeShared("device_hash", uniqDevs as string[], devShared),
       ]);
 
       const sessions = await Promise.all((rows || []).map(async (r: any) => {
@@ -269,10 +272,13 @@ Deno.serve(async (req) => {
           fp_webgl_hash: r.fp_webgl_hash ?? null,
           fp_audio_hash: r.fp_audio_hash ?? null,
           fp_combined_hash: r.fp_combined_hash ?? null,
+          device_hash: r.device_hash ?? null,
           shared_uid_count: r.visitor_uid ? (uidShared.get(r.visitor_uid) || 1) : 0,
           shared_fp_count:  r.fp_combined_hash ? (fpShared.get(r.fp_combined_hash) || 1) : 0,
+          shared_device_count: r.device_hash ? (devShared.get(r.device_hash) || 1) : 0,
         };
       }));
+
       return new Response(
         JSON.stringify({ success: true, sessions }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
