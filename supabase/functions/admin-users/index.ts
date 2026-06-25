@@ -137,6 +137,27 @@ Deno.serve(async (req) => {
         })
       );
 
+      // Attach latest fingerprint per user from session history
+      const userIds = decryptedUsers.map((u: any) => u.id).filter(Boolean);
+      if (userIds.length) {
+        const { data: fpRows } = await supabase
+          .from("user_session_history")
+          .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .in("user_id", userIds)
+          .order("last_seen_at", { ascending: false });
+        const fpMap = new Map<string, { fp: string | null; uid: string | null }>();
+        for (const r of fpRows || []) {
+          const uid = r.user_id as string;
+          if (!uid || fpMap.has(uid)) continue;
+          fpMap.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+        }
+        for (const u of decryptedUsers) {
+          const m = fpMap.get(u.id);
+          u.fp_combined_hash = m?.fp ?? null;
+          u.visitor_uid = m?.uid ?? null;
+        }
+      }
+
       return new Response(
         JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
