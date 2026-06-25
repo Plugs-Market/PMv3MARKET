@@ -227,6 +227,11 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
           );
         })()}
       </DialogContent>
+      <SharedDeviceDialog
+        open={!!deviceLookup}
+        onOpenChange={(v) => { if (!v) setDeviceLookup(null); }}
+        lookup={deviceLookup}
+      />
     </Dialog>
   );
 }
