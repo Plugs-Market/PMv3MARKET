@@ -23,8 +23,7 @@ async function authenticateAdmin(supabase: any, sessionToken: string) {
   const { data: user } = await supabase.from("app_users").select("id, username, grade, grades").eq("id", session.user_id).maybeSingle();
   if (!user) return null;
   const isAdmin = user.grade === "Admin" || (Array.isArray(user.grades) && user.grades.includes("Admin"));
-  const isDemoAdmin = user.grade === "Demo Admin" || (Array.isArray(user.grades) && user.grades.includes("Demo Admin"));
-  return { user, isAdmin, isDemoAdmin };
+  return { user, isAdmin };
 }
 
 function slugify(s: string) {
