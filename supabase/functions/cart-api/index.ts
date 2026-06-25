@@ -565,6 +565,8 @@ Deno.serve(async (req) => {
           }
         }
         for (const it of cartItems) {
+          // Gift lines are always free regardless of underlying price.
+          if (it.gift_redemption_id) { it.price = 0; continue; }
           const canonical = it.variant_id
             ? variantPriceMap[it.variant_id]
             : productPriceMap[it.product_id];
