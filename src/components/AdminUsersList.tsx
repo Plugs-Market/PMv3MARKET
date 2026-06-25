@@ -1230,6 +1230,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} />
                         {u.last_accept_language && (
                           <div className="flex items-center gap-2 pl-[18px]">
                             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Langue</span>
