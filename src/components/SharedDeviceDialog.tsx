@@ -206,7 +206,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                     <div key={i} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
                       <div className="flex items-center gap-2">
                         <Globe size={13} className="text-primary shrink-0" />
-                        <span className="font-mono text-sm text-foreground break-all">{ip.ip}</span>
+                        <span className="font-mono text-sm text-foreground break-all flex-1 min-w-0">{ip.ip}</span>
+                        <CopyBtn text={ip.ip} label="IP" />
                       </div>
                       <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                         <span className="flex items-center gap-1"><Clock size={10} /> {fmt(ip.last_seen_at)}</span>
