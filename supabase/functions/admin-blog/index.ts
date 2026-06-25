@@ -56,13 +56,7 @@ Deno.serve(async (req) => {
 
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
-    const isDemo = admin.grade === "Demo Admin";
-    const requireWrite = () => {
-      if (isDemo) {
-        return json({ error: "Compte démo en lecture seule" }, 403);
-      }
-      return null;
-    };
+    const requireWrite = () => null;
 
     // ===== COVER UPLOAD =====
     if (action === "create_blog_cover_upload_url") {
