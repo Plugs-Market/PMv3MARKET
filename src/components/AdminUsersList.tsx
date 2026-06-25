@@ -221,6 +221,38 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
   );
 };
 
+const FpRow = ({ hash, hidden, indent = true }: { hash?: string | null; hidden?: boolean; indent?: boolean }) => {
+  if (!hash) return null;
+  const short = `${hash.slice(0, 8)}…${hash.slice(-4)}`;
+  const copy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(hash).then(
+      () => toast.success("Fingerprint copié"),
+      () => toast.error("Impossible de copier")
+    );
+  };
+  return (
+    <div className={`flex items-center gap-2 ${indent ? "pl-[18px]" : ""}`}>
+      <Fingerprint size={11} className="text-muted-foreground shrink-0" />
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fingerprint</span>
+      <span className="font-mono text-foreground/80 text-[11px] truncate" title={hidden ? "" : hash}>
+        {hidden ? "••••••••" : short}
+      </span>
+      {!hidden && (
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+          title="Copier le fingerprint complet"
+          aria-label="Copier le fingerprint"
+        >
+          <Copy size={11} />
+        </button>
+      )}
+    </div>
+  );
+};
+
 const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
 
