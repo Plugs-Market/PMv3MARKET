@@ -120,12 +120,12 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
       <div className="space-y-4">
         <div>
           <label className="text-xs text-muted-foreground">Titre</label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre" disabled={isDemo} />
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre" />
         </div>
 
         <div>
           <label className="text-xs text-muted-foreground">Catégorie</label>
-          <fieldset disabled={isDemo}>
+          <fieldset>
             <CategoryCascader
               categories={cats}
               value={categoryId}
@@ -139,7 +139,7 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
 
         <div>
           <label className="text-xs text-muted-foreground">Auteur</label>
-          <Input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Admin" disabled={isDemo} />
+          <Input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Admin" />
         </div>
 
         <div>
@@ -150,28 +150,28 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
               <button
                 type="button"
                 onClick={() => setCover("")}
-                disabled={isDemo}
+               
                 className="absolute top-1 right-1 bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full p-1 disabled:opacity-40"
                 aria-label="Retirer"
               ><X size={14} /></button>
             </div>
           )}
           <div className="flex gap-2 flex-wrap">
-            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isDemo || uploadingCover}>
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploadingCover}>
               {uploadingCover ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Upload size={14} className="mr-1" />}
               Appareil
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)} disabled={isDemo || uploadingCover}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)} disabled={uploadingCover}>
               <ImageIcon size={14} className="mr-1" />Bibliothèque
             </Button>
           </div>
           <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
-          <Input className="mt-2" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="ou collez une URL https://..." disabled={isDemo} />
+          <Input className="mt-2" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="ou collez une URL https://..." />
         </div>
 
         <div>
           <label className="text-xs text-muted-foreground">Extrait</label>
-          <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} placeholder="Résumé court" disabled={isDemo} />
+          <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={2} placeholder="Résumé court" />
         </div>
 
         <div>
@@ -187,16 +187,16 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
               dangerouslySetInnerHTML={{ __html: markdownUser(content) }}
             />
           ) : (
-            <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={14} disabled={isDemo} />
+            <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={14} />
           )}
         </div>
 
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} disabled={isDemo} />
+          <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
           Publier (visible publiquement)
         </label>
 
-        <Button onClick={save} disabled={saving || isDemo} className="w-full">
+        <Button onClick={save} disabled={saving} className="w-full">
           <Save size={16} className="mr-2" />{saving ? "Enregistrement…" : "Enregistrer"}
         </Button>
       </div>

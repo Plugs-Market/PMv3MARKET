@@ -126,7 +126,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
         <h2 className="font-display text-xl font-bold neon-text">Articles</h2>
       </div>
 
-      <Button onClick={() => setEditingId("new")} disabled={isDemo} className="w-full mb-4">
+      <Button onClick={() => setEditingId("new")} className="w-full mb-4">
         <Plus size={16} className="mr-2" />Nouvel article
       </Button>
 
@@ -293,7 +293,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
                     size="sm"
                     className="flex-1 h-9"
                     onClick={() => togglePublish(p)}
-                    disabled={isDemo}
+                   
                   >
                     {p.is_published ? <EyeOff size={14} className="mr-1.5" /> : <Eye size={14} className="mr-1.5" />}
                     {p.is_published ? "Masquer" : "Publier"}
@@ -311,7 +311,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
                     size="sm"
                     className="h-9 px-3 text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => remove(p.id)}
-                    disabled={isDemo}
+                   
                     aria-label="Supprimer"
                   >
                     <Trash2 size={14} />
