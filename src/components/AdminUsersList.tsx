@@ -874,7 +874,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     })()}
                     <button
                       type="button"
-                      onClick={() => setSessionsTarget({ userId: u.id, title: u.username })}
+                      onClick={() => {
+                        if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                        else setSessionsTarget({ userId: u.id, title: u.username });
+                      }}
                       className="mt-1 ml-[18px] inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
                     >
                       <Clock size={10} /> Voir toutes les sessions
