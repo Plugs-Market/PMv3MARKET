@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { encryptAES } from "../_shared/aes.ts";
+import { getApiToken } from "../_shared/api-credentials.ts";
 
 
 const corsHeaders = {
