@@ -442,6 +442,11 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     return <AdminStocks onBack={goBackToHome} />;
   }
 
+  if (activeSection === "gifts") {
+    return <AdminGifts onBack={goBackToHome} />;
+  }
+
+
   const hideHeader = activeSection === "products" && productFormActive !== null;
 
   return (
