@@ -43,7 +43,7 @@ const ICON_LIBRARY: Record<string, React.ElementType> = {
   PartyPopper, Award, Medal, Heart, Shield, Target, Bolt, Gem, Flag, Coins, Gift,
 };
 
-type TierStep = { id: string; min: number; label: string; icon: React.ElementType; iconName: string };
+type TierStep = { id: string; min: number; label: string; icon: React.ElementType; iconName: string; pointsReward: number };
 
 function getTier(steps: TierStep[], count: number) {
   if (steps.length === 0) {
@@ -91,12 +91,13 @@ const ReferralsPage = () => {
         if (cancelled) return;
         if (data?.success && Array.isArray(data.tiers)) {
           const steps: TierStep[] = data.tiers
-            .map((t: { id: string; label: string; min_referrals: number; icon: string }) => ({
+            .map((t: { id: string; label: string; min_referrals: number; icon: string; points_reward?: number }) => ({
               id: t.id,
               label: t.label,
               min: Number(t.min_referrals) || 0,
               iconName: t.icon,
               icon: ICON_LIBRARY[t.icon] || Trophy,
+              pointsReward: Number(t.points_reward) || 0,
             }))
             .sort((a: TierStep, b: TierStep) => a.min - b.min);
           setTierSteps(steps);
@@ -616,6 +617,18 @@ const ReferralsPage = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {step.pointsReward > 0 && (
+                      <div className="flex items-center gap-1 mr-2">
+                        <Coins size={14} className={isReached ? "text-yellow-400" : "text-muted-foreground/40"} />
+                        <span
+                          className={`text-sm font-bold ${
+                            isReached ? "text-yellow-400" : "text-muted-foreground/60"
+                          }`}
+                        >
+                          {step.pointsReward}
+                        </span>
+                      </div>
+                    )}
                     <Users size={14} className={isReached ? "text-primary" : "text-muted-foreground/40"} />
                     <span
                       className={`text-sm font-bold ${
