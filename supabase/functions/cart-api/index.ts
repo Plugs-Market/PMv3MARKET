@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json();
-    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code, selected_product_type, payment_method } = body;
+    const { action, token, product_id, variant_id, variant_label, price, quantity, item_id, shipping_method_id, shipping_info, coupon_code, selected_product_type, payment_method, gift_redemption_id } = body;
 
     const user = await validateUser(supabase, token);
     if (!user) {
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     if (action === "get_cart") {
       const { data: items, error } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, created_at")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, created_at, gift_redemption_id")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
@@ -178,6 +178,50 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+
+      // Gift claim: validate the redemption belongs to this user and is still pending.
+      // Skip if a cart_item with this redemption already exists (idempotent).
+      let effectiveGiftRedemptionId: string | null = null;
+      let effectivePrice = price;
+      if (gift_redemption_id) {
+        const { data: redemption } = await supabase
+          .from("gift_redemptions")
+          .select("id, user_id, product_id, variant_id, status, claimed_at")
+          .eq("id", gift_redemption_id)
+          .maybeSingle();
+        if (!redemption || redemption.user_id !== user.id) {
+          return new Response(JSON.stringify({ success: false, error: "Cadeau introuvable" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (redemption.status !== "pending" || redemption.claimed_at) {
+          return new Response(JSON.stringify({ success: false, error: "Ce cadeau a déjà été récupéré" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (redemption.product_id !== product_id || (redemption.variant_id || null) !== (variant_id || null)) {
+          return new Response(JSON.stringify({ success: false, error: "Le produit ne correspond pas au cadeau" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: existingGiftItem } = await supabase
+          .from("cart_items")
+          .select("id")
+          .eq("gift_redemption_id", gift_redemption_id)
+          .maybeSingle();
+        if (existingGiftItem) {
+          const { count: c0 } = await supabase
+            .from("cart_items")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id);
+          return new Response(JSON.stringify({ success: true, cart_count: c0 || 0, already: true }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        effectiveGiftRedemptionId = gift_redemption_id;
+        effectivePrice = 0;
+      }
+
 
       // Block VITRINE products from being added to cart
       const { data: productCheck } = await supabase
@@ -276,45 +320,62 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Check if same product+variant+selected_type already in cart
-      let query = supabase
-        .from("cart_items")
-        .select("id, quantity")
-        .eq("user_id", user.id)
-        .eq("product_id", product_id);
-
-      if (variant_id) {
-        query = query.eq("variant_id", variant_id);
-      } else {
-        query = query.is("variant_id", null);
-      }
-
-      if (selected_product_type) {
-        query = query.eq("selected_product_type", selected_product_type);
-      } else {
-        query = query.is("selected_product_type", null);
-      }
-
-      const { data: existing } = await query.maybeSingle();
-
-      if (existing) {
-        const { error } = await supabase
-          .from("cart_items")
-          .update({ quantity: existing.quantity + (quantity || 1) })
-          .eq("id", existing.id);
-        if (error) throw error;
-      } else {
+      // Gift cart lines are always inserted as a separate row (price=0, linked to redemption).
+      if (effectiveGiftRedemptionId) {
         const { error } = await supabase.from("cart_items").insert({
           user_id: user.id,
           product_id,
           variant_id: variant_id || null,
           variant_label: variant_label || null,
-          quantity: quantity || 1,
-          price,
+          quantity: 1,
+          price: 0,
           selected_product_type: selected_product_type || null,
+          gift_redemption_id: effectiveGiftRedemptionId,
         });
         if (error) throw error;
+      } else {
+        // Check if same product+variant+selected_type already in cart (paid lines only)
+        let query = supabase
+          .from("cart_items")
+          .select("id, quantity")
+          .eq("user_id", user.id)
+          .eq("product_id", product_id)
+          .is("gift_redemption_id", null);
+
+        if (variant_id) {
+          query = query.eq("variant_id", variant_id);
+        } else {
+          query = query.is("variant_id", null);
+        }
+
+        if (selected_product_type) {
+          query = query.eq("selected_product_type", selected_product_type);
+        } else {
+          query = query.is("selected_product_type", null);
+        }
+
+        const { data: existing } = await query.maybeSingle();
+
+        if (existing) {
+          const { error } = await supabase
+            .from("cart_items")
+            .update({ quantity: existing.quantity + (quantity || 1) })
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.from("cart_items").insert({
+            user_id: user.id,
+            product_id,
+            variant_id: variant_id || null,
+            variant_label: variant_label || null,
+            quantity: quantity || 1,
+            price: effectivePrice,
+            selected_product_type: selected_product_type || null,
+          });
+          if (error) throw error;
+        }
       }
+
 
       // Return updated count
       const { count } = await supabase
@@ -453,7 +514,7 @@ Deno.serve(async (req) => {
 
       const { data: cartItems, error: cartErr } = await supabase
         .from("cart_items")
-        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type")
+        .select("id, product_id, variant_id, variant_label, quantity, price, selected_product_type, gift_redemption_id")
         .eq("user_id", user.id);
 
       if (cartErr) throw cartErr;
@@ -504,6 +565,8 @@ Deno.serve(async (req) => {
           }
         }
         for (const it of cartItems) {
+          // Gift lines are always free regardless of underlying price.
+          if (it.gift_redemption_id) { it.price = 0; continue; }
           const canonical = it.variant_id
             ? variantPriceMap[it.variant_id]
             : productPriceMap[it.product_id];
@@ -776,6 +839,17 @@ Deno.serve(async (req) => {
 
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
+
+      // Mark gift redemptions as claimed once the order is recorded.
+      const claimedRedemptionIds = [...new Set(
+        cartItems.filter((i: any) => i.gift_redemption_id).map((i: any) => i.gift_redemption_id),
+      )] as string[];
+      if (claimedRedemptionIds.length > 0) {
+        await supabase
+          .from("gift_redemptions")
+          .update({ status: "claimed", claimed_at: new Date().toISOString() })
+          .in("id", claimedRedemptionIds);
+      }
 
       // Track coupon use only when payment is final (balance). For crypto/PCS, tracked at confirmation.
       if (appliedCoupon && chosenMethod === "balance") {

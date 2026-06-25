@@ -576,6 +576,7 @@ export type Database = {
       cart_items: {
         Row: {
           created_at: string
+          gift_redemption_id: string | null
           id: string
           price: number
           product_id: string
@@ -587,6 +588,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          gift_redemption_id?: string | null
           id?: string
           price?: number
           product_id: string
@@ -598,6 +600,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          gift_redemption_id?: string | null
           id?: string
           price?: number
           product_id?: string
@@ -607,7 +610,15 @@ export type Database = {
           variant_id?: string | null
           variant_label?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cart_items_gift_redemption_id_fkey"
+            columns: ["gift_redemption_id"]
+            isOneToOne: false
+            referencedRelation: "gift_redemptions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       categories: {
         Row: {
@@ -2691,6 +2702,7 @@ export type Database = {
       gift_redemptions: {
         Row: {
           admin_note: string | null
+          claimed_at: string | null
           created_at: string
           gift_item_id: string | null
           id: string
@@ -2705,6 +2717,7 @@ export type Database = {
         }
         Insert: {
           admin_note?: string | null
+          claimed_at?: string | null
           created_at?: string
           gift_item_id?: string | null
           id?: string
@@ -2719,6 +2732,7 @@ export type Database = {
         }
         Update: {
           admin_note?: string | null
+          claimed_at?: string | null
           created_at?: string
           gift_item_id?: string | null
           id?: string
