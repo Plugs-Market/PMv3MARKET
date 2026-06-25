@@ -164,7 +164,6 @@ Deno.serve(async (req) => {
       users: {
         total: totalUsers,
         admins: adminCount,
-        demoAdmins: 0,
         members: memberCount,
         totalBalance: Math.round(totalBalance * 100) / 100,
         avgBalance: Math.round(avgBalance * 100) / 100,
