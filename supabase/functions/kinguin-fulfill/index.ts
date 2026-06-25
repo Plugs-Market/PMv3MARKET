@@ -16,14 +16,14 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function authHeaders(): Record<string, string> | null {
-  const key = Deno.env.get("KINGUIN_API_KEY");
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const key = await getApiToken("kinguin");
   if (!key) return null;
   return { "X-Api-Key": key };
 }
 
 async function kgFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
-  const h = authHeaders();
+  const h = await authHeaders();
   if (!h) return { ok: false, status: 401, body: { error: "KINGUIN_API_KEY non configurée" } };
   const res = await fetch(`${KINGUIN_BASE}${path}`, {
     ...init,
