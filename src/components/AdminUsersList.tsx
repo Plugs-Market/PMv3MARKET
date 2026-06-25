@@ -834,6 +834,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         </div>
                       );
                     })()}
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} />
                     <button
                       type="button"
                       onClick={() => setSessionsTarget({ userId: u.id, title: u.username })}
