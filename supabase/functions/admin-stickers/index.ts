@@ -81,8 +81,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Demo Admin = lecture seule à partir d'ici
-    if (auth.isDemoAdmin && !auth.isAdmin) return json({ success: false, error: "Lecture seule (Demo Admin)" }, 403);
 
     // ============ STICKER PACKS ============
     if (action === "create_sticker_pack" && formData) {
