@@ -124,9 +124,21 @@ function getClientIp(req: Request): string | null {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = buildCors(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  // Read/issue persistent visitor cookie (httpOnly, Secure, SameSite=None)
+  let visitorUid = readCookie(req, COOKIE_NAME);
+  let setCookieValue: string | null = null;
+  if (!visitorUid || !isUuidLike(visitorUid)) {
+    visitorUid = crypto.randomUUID();
+    setCookieValue = buildSetCookie(visitorUid);
+  }
+
+  const respHeaders: Record<string, string> = { ...corsHeaders, "Content-Type": "application/json" };
+  if (setCookieValue) respHeaders["Set-Cookie"] = setCookieValue;
 
   try {
     const supabase = createClient(
@@ -137,8 +149,8 @@ Deno.serve(async (req) => {
     const ip = getClientIp(req);
     if (!ip) {
       return new Response(
-        JSON.stringify({ success: true, tracked: false }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: true, tracked: false, visitor_uid: visitorUid }),
+        { status: 200, headers: respHeaders }
       );
     }
 
@@ -147,12 +159,22 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
-    const visitorId: string | undefined = typeof body?.visitor_id === "string" && body.visitor_id.trim().length > 0 && body.visitor_id.length <= 128 ? body.visitor_id.trim() : undefined;
+
+    // Hardware fingerprint signals (canvas / webgl / audio). Each is a hex SHA-256.
+    const pickHash = (v: unknown): string | null => {
+      if (typeof v !== "string") return null;
+      const s = v.trim();
+      if (s.length < 4 || s.length > 128) return null;
+      return s;
+    };
+    const fpCanvas = pickHash(body?.fp_canvas);
+    const fpWebgl = pickHash(body?.fp_webgl);
+    const fpAudio = pickHash(body?.fp_audio);
+    const fpCombined = pickHash(body?.fp_combined);
+
     let tgUser: any = null;
 
     // SECURITY: only trust the Telegram identity proven by a valid signed initData.
-    // Never accept `telegram_user` or `telegram_chat_id` from the body unsigned —
-    // that would let any client impersonate any Telegram user.
     if (initData) {
       tgUser = await verifyTelegramInitData(initData, await getBotTokens(supabase));
     }
@@ -169,7 +191,7 @@ Deno.serve(async (req) => {
     let banInfo: { scope: string; reason: string | null; until: string | null } | null = null;
 
     function isActiveBan(banUntil: string | null | undefined): boolean {
-      if (!banUntil) return true; // permanent
+      if (!banUntil) return true;
       return new Date(banUntil).getTime() > Date.now();
     }
 
@@ -182,10 +204,23 @@ Deno.serve(async (req) => {
           .eq("ip_hash", ipHash)
           .eq("ua_hash", uaHash)
           .maybeSingle();
+        const fpPatch: Record<string, unknown> = {};
+        if (visitorUid) fpPatch.visitor_uid = visitorUid;
+        if (fpCanvas) fpPatch.fp_canvas_hash = fpCanvas;
+        if (fpWebgl) fpPatch.fp_webgl_hash = fpWebgl;
+        if (fpAudio) fpPatch.fp_audio_hash = fpAudio;
+        if (fpCombined) fpPatch.fp_combined_hash = fpCombined;
+
         if (existing?.id) {
           await supabase
             .from("user_session_history")
-            .update({ last_seen_at: now, seen_count: (existing.seen_count || 1) + 1, ip_encrypted: encryptedIp, user_agent_encrypted: encryptedUa })
+            .update({
+              last_seen_at: now,
+              seen_count: (existing.seen_count || 1) + 1,
+              ip_encrypted: encryptedIp,
+              user_agent_encrypted: encryptedUa,
+              ...fpPatch,
+            })
             .eq("id", existing.id);
         } else {
           await supabase.from("user_session_history").insert({
@@ -199,6 +234,7 @@ Deno.serve(async (req) => {
             first_seen_at: now,
             last_seen_at: now,
             seen_count: 1,
+            ...fpPatch,
           });
         }
       } catch (e) {
@@ -207,7 +243,6 @@ Deno.serve(async (req) => {
     }
 
     // Site user via session token
-    let resolvedUserId: string | null = null;
     if (sessionToken) {
       const tokenHash = await hashSessionToken(sessionToken);
       const { data: session } = await supabase
@@ -222,7 +257,6 @@ Deno.serve(async (req) => {
         await supabase.from("app_users").update(patch).eq("id", session.user_id);
         await recordSession({ subjectKey: `user:${session.user_id}`, userId: session.user_id as string });
         trackedSite = true;
-        resolvedUserId = session.user_id as string;
 
         const { data: appUser } = await supabase
           .from("app_users")
@@ -263,7 +297,6 @@ Deno.serve(async (req) => {
       if (tgError) console.error("track telegram ip update error:", tgError);
       trackedTg = !tgError;
 
-      // Also update app_users if telegram_id is linked
       const appPatch: Record<string, unknown> = { last_ip: encryptedIp, last_ip_at: now };
       if (encryptedUa) appPatch.last_user_agent = encryptedUa;
       const { data: linkedUser, error: appTgError } = await supabase
@@ -294,16 +327,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Deterministic visitor fingerprint (ip+ua) — always compute for ban check
+    // Anonymous visitor history — keyed on stable cookie UID (fallback: ip+ua hash)
     const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
     const deterministicVisitorId = fingerprint.slice(0, 32);
+    const anonymousKey = visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`;
 
-    // Anonymous visitor history
     if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
-      await recordSession({ subjectKey: `visitor:${deterministicVisitorId}` });
+      await recordSession({ subjectKey: anonymousKey });
     }
 
-    // Visitor ban check (applies to everyone — IP+UA fingerprint ban)
+    // Visitor ban check (IP+UA fingerprint, kept for backwards compatibility)
     if (!banInfo) {
       const { data: vban } = await supabase
         .from("banned_visitors")
@@ -316,15 +349,16 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, trackedSite, trackedTg, banned: !!banInfo, ban: banInfo }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      JSON.stringify({ success: true, trackedSite, trackedTg, banned: !!banInfo, ban: banInfo, visitor_uid: visitorUid }),
+      { status: 200, headers: respHeaders }
     );
   } catch (e) {
     console.error("track-ip error:", e);
     return new Response(
       JSON.stringify({ success: false, error: "internal" }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 200, headers: respHeaders }
     );
   }
 });
+
 
