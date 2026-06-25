@@ -482,7 +482,7 @@ const CartPage = () => {
         body: {
           action: "checkout",
           token,
-          payment_method: selectedPaymentMethod,
+          payment_method: effectiveMethod,
           ...(hasPostalProducts && selectedShipping ? { shipping_method_id: selectedShipping, shipping_info: shippingInfo } : {}),
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
