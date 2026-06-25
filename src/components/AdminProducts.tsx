@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
@@ -24,7 +24,9 @@ type TicketButton = { id: string; label: string; panel_name: string };
 const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis">(
+    () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
+  );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
 
   // ---- Discord auto-post ----
@@ -215,6 +217,8 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
 
   const goToSection = (section: typeof activeSection) => {
     setActiveSection(section);
+    if (section === "apis") localStorage.setItem("admin_products_section", "apis");
+    else localStorage.removeItem("admin_products_section");
     scrollToPageTop();
   };
 
@@ -225,6 +229,10 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
+    { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
+  ];
+
+  const apiWidgets: WidgetItem[] = [
     { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
     { id: "kinguin", label: "Kinguin API", description: "Importer des clés de jeux (Steam, Xbox…)", icon: Gamepad2, onClick: () => onNavigate?.("kinguin") },
     { id: "cbdeau", label: "CBD'EAU API", description: "Importer le catalogue CBD français", icon: Leaf, onClick: () => onNavigate?.("cbdeau") },
@@ -409,6 +417,21 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
           <h2 className="font-display text-xl font-bold neon-text">Gestion Produits</h2>
         </div>
         <DraggableWidgetGrid items={productWidgets} storageKey="admin_products_order" />
+      </div>
+    );
+  }
+
+  if (activeSection === "apis") {
+    return (
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Plug className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">API</h2>
+        </div>
+        <DraggableWidgetGrid items={apiWidgets} storageKey="admin_products_apis_order" />
       </div>
     );
   }
