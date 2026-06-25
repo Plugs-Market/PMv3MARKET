@@ -188,15 +188,22 @@ Deno.serve(async (req) => {
     }
 
     if (action === "admin_search_products") {
-      const q = String(body.query || "").trim();
-      let query = supabase
+      const q = String(body.query || "").trim().toLowerCase();
+      const { data: prods } = await supabase
         .from("products")
         .select("id, name, image_url, image_urls, price")
-        .order("name")
-        .limit(30);
-      if (q) query = query.ilike("name", `%${q}%`);
-      const { data: prods } = await query;
-      const ids = (prods || []).map((p) => p.id);
+        .order("sort_order");
+      const decryptedProds = await Promise.all((prods || []).map(async (p: any) => ({
+        id: p.id,
+        name: await safeDecrypt(p.name) || "",
+        image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
+        price: Number(p.price),
+      })));
+      const filtered = q
+        ? decryptedProds.filter((p) => p.name.toLowerCase().includes(q))
+        : decryptedProds;
+      const limited = filtered.slice(0, 30);
+      const ids = limited.map((p) => p.id);
       const { data: variants } = ids.length
         ? await supabase
             .from("product_variants")
@@ -210,15 +217,10 @@ Deno.serve(async (req) => {
         arr.push(v);
         byProd.set(v.product_id, arr);
       }
-      const results = (prods || []).map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
-        price: Number(p.price),
-        variants: byProd.get(p.id) || [],
-      }));
+      const results = limited.map((p) => ({ ...p, variants: byProd.get(p.id) || [] }));
       return json({ success: true, products: results });
     }
+
 
     if (action === "admin_upsert") {
       const id = body.id ? String(body.id) : null;
