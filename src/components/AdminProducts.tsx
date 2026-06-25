@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
+import AdminGifts from "@/components/AdminGifts";
 import { CategoriesSection } from "@/components/AdminShop";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
