@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
+import SharedDeviceDialog from "@/components/SharedDeviceDialog";
 
 const DiscordIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
