@@ -219,7 +219,7 @@ const CopyIpBtn = ({ ip }: { ip: string }) => {
 };
 
 
-const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number }) => {
+const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount, sharedKey }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number; sharedKey?: string | null }) => {
   if (!hash && !showMissing) return null;
   const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
@@ -231,10 +231,12 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
     );
   };
   const openShared = (e: React.MouseEvent) => {
-    if (!hash || !onShared) return;
+    const key = sharedKey || hash;
+    if (!key || !onShared) return;
     e.stopPropagation();
-    onShared(hash);
+    onShared(key);
   };
+
   return (
     <div className={`flex items-center gap-2 min-w-0 ${indent ? "pl-[18px]" : ""}`}>
       <Fingerprint size={11} className="text-muted-foreground shrink-0" />
