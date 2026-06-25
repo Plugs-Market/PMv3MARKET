@@ -1032,6 +1032,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             </div>
                           );
                         })()}
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} /></div>
                         <button
                           type="button"
                           onClick={() => setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) })}
