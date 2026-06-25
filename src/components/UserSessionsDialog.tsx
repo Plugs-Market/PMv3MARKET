@@ -31,7 +31,10 @@ interface SessionRow {
   fp_combined_hash?: string | null;
   shared_uid_count?: number | null;
   shared_fp_count?: number | null;
+  device_hash?: string | null;
+  shared_device_count?: number | null;
 }
+
 
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
 
