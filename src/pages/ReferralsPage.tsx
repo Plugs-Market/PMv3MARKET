@@ -43,7 +43,7 @@ const ICON_LIBRARY: Record<string, React.ElementType> = {
   PartyPopper, Award, Medal, Heart, Shield, Target, Bolt, Gem, Flag, Coins, Gift,
 };
 
-type TierStep = { id: string; min: number; label: string; icon: React.ElementType; iconName: string };
+type TierStep = { id: string; min: number; label: string; icon: React.ElementType; iconName: string; pointsReward: number };
 
 function getTier(steps: TierStep[], count: number) {
   if (steps.length === 0) {
