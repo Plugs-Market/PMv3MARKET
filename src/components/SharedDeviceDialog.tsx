@@ -28,8 +28,9 @@ const CopyBtn = ({ text, label }: { text: string; label: string }) => (
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  lookup: { kind: "uid" | "fp"; value: string } | null;
+  lookup: { kind: "uid" | "fp" | "device"; value: string } | null;
 }
+
 
 interface SubjectRow {
   kind: "user" | "telegram" | "visitor";
