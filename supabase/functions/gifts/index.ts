@@ -108,6 +108,142 @@ Deno.serve(async (req) => {
     const user = await resolveSession(supabase, session_token || null);
     if (!user) return json({ success: false, error: "Non authentifié" }, 401);
 
+    // List the current user's pending (not yet picked up) gift redemptions.
+    if (action === "my_redemptions") {
+      const { data: reds } = await supabase
+        .from("gift_redemptions")
+        .select("id, gift_item_id, product_id, variant_id, product_name, variant_label, points_spent, status, claimed_at, created_at")
+        .eq("user_id", user.id)
+        .eq("status", "pending")
+        .is("claimed_at", null)
+        .order("created_at", { ascending: false });
+      const list = await Promise.all((reds || []).map(async (r: any) => ({
+        ...r,
+        product_name: await safeDecrypt(r.product_name),
+      })));
+      return json({ success: true, redemptions: list });
+    }
+
+    // Claim a pending redemption by adding the gift line to the cart for FREE.
+    if (action === "claim_to_cart") {
+      const redemption_id = String(body.redemption_id || "");
+      if (!redemption_id) return json({ success: false, error: "redemption_id requis" }, 400);
+      const { data: red } = await supabase
+        .from("gift_redemptions")
+        .select("id, user_id, product_id, variant_id, status, claimed_at")
+        .eq("id", redemption_id)
+        .maybeSingle();
+      if (!red || red.user_id !== user.id) return json({ success: false, error: "Cadeau introuvable" }, 404);
+      if (red.status !== "pending" || red.claimed_at) {
+        return json({ success: false, error: "Ce cadeau a déjà été récupéré" }, 400);
+      }
+      // Idempotent: if a cart line already exists, return success.
+      const { data: existing } = await supabase
+        .from("cart_items")
+        .select("id")
+        .eq("gift_redemption_id", redemption_id)
+        .maybeSingle();
+      if (existing) return json({ success: true, already: true });
+
+      // Choose a default selected_product_type based on product capabilities.
+      const { data: prod } = await supabase
+        .from("products")
+        .select("product_type")
+        .eq("id", red.product_id)
+        .maybeSingle();
+      const types = (prod?.product_type || "").split(",").map((t: string) => t.trim()).filter(Boolean);
+      const preferred = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL"].find((t) => types.includes(t)) || types[0] || null;
+
+      let variantLabelEnc: string | null = null;
+      if (red.variant_id) {
+        const { data: v } = await supabase
+          .from("product_variants").select("label").eq("id", red.variant_id).maybeSingle();
+        variantLabelEnc = v?.label ?? null;
+      }
+      const { error } = await supabase.from("cart_items").insert({
+        user_id: user.id,
+        product_id: red.product_id,
+        variant_id: red.variant_id,
+        variant_label: variantLabelEnc,
+        quantity: 1,
+        price: 0,
+        selected_product_type: preferred,
+        gift_redemption_id: redemption_id,
+      });
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    // Claim by creating an internal 0€ order + a support ticket so the team handles it.
+    if (action === "claim_via_ticket") {
+      const redemption_id = String(body.redemption_id || "");
+      if (!redemption_id) return json({ success: false, error: "redemption_id requis" }, 400);
+      const { data: red } = await supabase
+        .from("gift_redemptions")
+        .select("id, user_id, product_id, variant_id, product_name, variant_label, points_spent, status, claimed_at")
+        .eq("id", redemption_id)
+        .maybeSingle();
+      if (!red || red.user_id !== user.id) return json({ success: false, error: "Cadeau introuvable" }, 404);
+      if (red.status !== "pending" || red.claimed_at) {
+        return json({ success: false, error: "Ce cadeau a déjà été récupéré" }, 400);
+      }
+
+      const productName = (await safeDecrypt(red.product_name)) || "Cadeau";
+      const variantLabel = red.variant_label || null;
+
+      const { data: order, error: oErr } = await supabase
+        .from("orders")
+        .insert({ user_id: user.id, total: 0, status: "en_attente", payment_method: "gift" })
+        .select("id")
+        .single();
+      if (oErr) return json({ success: false, error: oErr.message }, 500);
+
+      const { error: oiErr } = await supabase.from("order_items").insert({
+        order_id: order.id,
+        product_id: red.product_id,
+        product_name: productName,
+        variant_label: variantLabel,
+        quantity: 1,
+        price: 0,
+      });
+      if (oiErr) return json({ success: false, error: oiErr.message }, 500);
+
+      const { data: ticket, error: tErr } = await supabase
+        .from("support_tickets")
+        .insert({ order_id: order.id, user_id: user.id })
+        .select("id")
+        .single();
+      if (tErr) return json({ success: false, error: tErr.message }, 500);
+
+      const { encryptAES } = await import("../_shared/aes.ts");
+      const systemMsg = `🎁 Récupération d'un cadeau\n\nProduit : ${productName}${variantLabel ? `\nVariante : ${variantLabel}` : ""}\nPoints dépensés : ${red.points_spent} pts\n\nL'équipe va te livrer ton cadeau via ce chat.`;
+      const encrypted = await encryptAES(systemMsg);
+      await supabase.from("ticket_messages").insert({
+        ticket_id: ticket.id,
+        sender_id: user.id,
+        sender_type: "admin",
+        encrypted_content: encrypted,
+      });
+
+      await supabase
+        .from("gift_redemptions")
+        .update({ status: "claimed", claimed_at: new Date().toISOString() })
+        .eq("id", redemption_id);
+
+      try {
+        const { notifyAdmin } = await import("../_shared/notify-admin.ts");
+        await notifyAdmin(supabase, "gift_redeemed", {
+          username: user.username,
+          product: productName,
+          variant: variantLabel || "",
+          points: red.points_spent,
+        });
+      } catch { /* ignore */ }
+
+      return json({ success: true, ticket_id: ticket.id, order_id: order.id });
+    }
+
+
     // Redeem (any authenticated user)
     if (action === "redeem") {
       const gift_item_id = String(body.gift_item_id || "");
