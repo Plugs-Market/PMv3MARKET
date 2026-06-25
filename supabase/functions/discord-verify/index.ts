@@ -1080,6 +1080,22 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Fetch latest fingerprint per linked app_user_id from session history
+      const linkedAppIds = Array.from(new Set(users.map((u) => u.app_user_id as string | null).filter(Boolean))) as string[];
+      const fpByApp = new Map<string, { fp: string | null; uid: string | null }>();
+      if (linkedAppIds.length) {
+        const { data: fpRows } = await supabase
+          .from("user_session_history")
+          .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .in("user_id", linkedAppIds)
+          .order("last_seen_at", { ascending: false });
+        for (const r of fpRows || []) {
+          const uid = (r as any).user_id as string;
+          if (!uid || fpByApp.has(uid)) continue;
+          fpByApp.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+        }
+      }
+
       const enriched = users.map((u) => {
         const guildsMap = userGuilds[u.id as string] || new Map();
         const verified_guilds = Array.from(guildsMap.entries()).map(([gid, gname]) => ({
@@ -1088,6 +1104,7 @@ Deno.serve(async (req) => {
           present: null,
         }));
         const e = enrichMap.get(u.discord_id as string) || {};
+        const fpRec = u.app_user_id ? fpByApp.get(u.app_user_id as string) : null;
         return {
           ...u,
           refresh_token_encrypted: undefined,
@@ -1103,6 +1120,8 @@ Deno.serve(async (req) => {
           premium_type: e.premium_type ?? null,
           bot: e.bot ?? null,
           system: e.system ?? null,
+          fp_combined_hash: fpRec?.fp ?? null,
+          visitor_uid: fpRec?.uid ?? null,
         };
       });
       return json({ users: enriched, enriched: !skipEnrich });
