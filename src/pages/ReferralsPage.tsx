@@ -91,12 +91,13 @@ const ReferralsPage = () => {
         if (cancelled) return;
         if (data?.success && Array.isArray(data.tiers)) {
           const steps: TierStep[] = data.tiers
-            .map((t: { id: string; label: string; min_referrals: number; icon: string }) => ({
+            .map((t: { id: string; label: string; min_referrals: number; icon: string; points_reward?: number }) => ({
               id: t.id,
               label: t.label,
               min: Number(t.min_referrals) || 0,
               iconName: t.icon,
               icon: ICON_LIBRARY[t.icon] || Trophy,
+              pointsReward: Number(t.points_reward) || 0,
             }))
             .sort((a: TierStep, b: TierStep) => a.min - b.min);
           setTierSteps(steps);
