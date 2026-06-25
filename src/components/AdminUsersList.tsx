@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift, Fingerprint, Copy } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift, Fingerprint, Copy, Loader2 } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -264,6 +264,30 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
   );
 };
 
+const PAGE_VISIBLE = 50;
+
+const InfiniteSentinel = ({ hasMore, onLoadMore }: { hasMore: boolean; onLoadMore: () => void }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) onLoadMore(); },
+      { rootMargin: "300px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasMore, onLoadMore]);
+  if (!hasMore) return null;
+  return (
+    <div ref={ref} className="flex items-center justify-center py-6 text-muted-foreground gap-2 text-xs">
+      <Loader2 size={16} className="animate-spin text-primary" />
+      Chargement des suivants…
+    </div>
+  );
+};
+
 const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
 
@@ -358,6 +382,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     );
   }, [discordUsers, searchDiscord]);
 
+
+  // Pagination "infinite scroll" — affiche 50 utilisateurs puis charge les suivants à l'approche du bas
+  const [visibleSite, setVisibleSite] = useState(PAGE_VISIBLE);
+  const [visibleTg, setVisibleTg] = useState(PAGE_VISIBLE);
+  const [visibleDiscord, setVisibleDiscord] = useState(PAGE_VISIBLE);
 
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
@@ -626,6 +655,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     );
   }, [tgUsers, searchTg]);
 
+  // Reset le compteur visible quand la liste/recherche change
+  useEffect(() => { setVisibleSite(PAGE_VISIBLE); }, [searchSite, users.length]);
+  useEffect(() => { setVisibleTg(PAGE_VISIBLE); }, [searchTg, tgUsers.length]);
+  useEffect(() => { setVisibleDiscord(PAGE_VISIBLE); }, [searchDiscord, discordUsers.length]);
+
+
 
 
   const siteIpCounts = useMemo(() => {
@@ -750,7 +785,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
             <div className="space-y-3">
-              {filteredSite.map((u) => {
+              {filteredSite.slice(0, visibleSite).map((u) => {
                 const dLink = discordLinkByAppUserId.get(u.id);
                 return (
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
@@ -943,6 +978,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 </div>
                 );
               })}
+              <InfiniteSentinel hasMore={visibleSite < filteredSite.length} onLoadMore={() => setVisibleSite((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
@@ -975,7 +1011,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Aucun utilisateur Telegram trouvé</p>
           ) : (
             <div className="space-y-3">
-              {filteredTg.map((u) => (
+              {filteredTg.slice(0, visibleTg).map((u) => (
                 <Card key={u.id} className={`bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between mb-2">
@@ -1097,6 +1133,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   </CardContent>
                 </Card>
               ))}
+              <InfiniteSentinel hasMore={visibleTg < filteredTg.length} onLoadMore={() => setVisibleTg((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
@@ -1126,7 +1163,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Aucun utilisateur Discord vérifié</p>
           ) : (
             <div className="space-y-3">
-              {filteredDiscord.map((u) => {
+              {filteredDiscord.slice(0, visibleDiscord).map((u) => {
                 const displayName = u.discord_global_name || u.discord_username || u.discord_id;
                 const avatarUrl = buildDiscordAvatarUrl(u.avatar, u.discord_id);
                 const bannerUrl = buildDiscordBannerUrl(u.banner, u.discord_id);
@@ -1312,6 +1349,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   </Card>
                 );
               })}
+              <InfiniteSentinel hasMore={visibleDiscord < filteredDiscord.length} onLoadMore={() => setVisibleDiscord((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
