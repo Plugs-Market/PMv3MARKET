@@ -1040,6 +1040,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             >
                               {hideSensitive ? maskIp(u.last_ip) : u.last_ip}
                             </IpDisplayButton>
+                            {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
+
                             {tgIpCounts[u.last_ip] >= 1 && (
                               <span
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold"
