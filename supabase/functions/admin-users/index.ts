@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
         let label = "";
         if (a.kind === "user" && a.user_id) label = userLabels.get(a.user_id) || "(compte sans pseudo)";
         else if (a.kind === "telegram" && a.telegram_chat_id) label = tgLabels.get(a.telegram_chat_id) || `Chat ${a.telegram_chat_id}`;
-        else label = `Visiteur ${a.subject_key.replace(/^visitor:/, "").slice(0, 8)}`;
+        else label = `Visiteur ${a.subject_key.replace(/^visitor:(fp:)?/, "").slice(0, 8)}`;
         return {
           kind: a.kind,
           user_id: a.user_id,
