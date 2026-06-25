@@ -173,7 +173,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                         {s.last_ip && (
                           <div className="flex items-center gap-2 pl-[20px]">
                             <Globe size={11} className="text-muted-foreground shrink-0" />
-                            <span className="font-mono text-xs text-foreground/80">{s.last_ip}</span>
+                            <span className="font-mono text-xs text-foreground/80 truncate">{s.last_ip}</span>
+                            <CopyBtn text={s.last_ip} label="IP" />
                           </div>
                         )}
                         {ua && (
