@@ -905,6 +905,8 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🎨 AMÉLIORATIONS ━━━━━━━━━━",
       "Ajout d'une vraie ligne vide entre la section « Type de produit » et les groupes de déclinaisons de prix dans l'embed Discord de l'auto-post produits, pour une meilleure lisibilité.",
       "Bouton « Auto-post » remis en place à côté du titre de la page Produits dans le panel admin.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer les edge functions `discord-verify`, `admin-discord` et `discord-product-autopost`.",
     ],
     files: {
       created: [],
@@ -938,6 +940,9 @@ export const changelogs: ChangelogEntry[] = [
       "Amélioration de la mise en forme de la description dans l'embed Discord auto-post des changelogs.",
       "Les changements sont désormais regroupés par section (titre de section) avec un saut de ligne entre chaque groupe.",
       "Le titre de chaque section apparaît en gras, suivi des bullet points de description en dessous.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer les edge functions `admin-discord` et `discord-changelog-autopost`.",
+      "Note : la règle CSS ajoutée à `src/index.css` est désormais déconseillée — voir v2.104.8 (utiliser `src/styles/global-overrides.css`).",
     ],
     files: {
       created: [],
@@ -966,6 +971,9 @@ export const changelogs: ChangelogEntry[] = [
       "Aucun doublon possible : chaque version n'est postée qu'une seule fois (mémoire serveur).",
       "À la première activation, l'historique n'est pas re-publié — seul le tout dernier changelog est envoyé.",
       "Déclenchement silencieux au chargement de l'app, sans aucune action manuelle requise.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260617013931_*.sql` (table de mémoire des changelogs déjà postés).",
+      "Déployer la nouvelle edge function `discord-changelog-autopost` et redéployer `admin-discord`.",
     ],
     files: {
       created: [
@@ -1037,6 +1045,8 @@ export const changelogs: ChangelogEntry[] = [
       "Le widget de liaison Telegram est désormais uniquement visible dans Paramètres et affiche « Délier » si le compte est déjà relié.",
       "Le bouton « Continuer avec Discord » est automatiquement masqué lorsque l'application est ouverte depuis une WebApp Telegram.",
       "En navigateur classique, le bouton Telegram redirige directement vers le bot principal avec une invitation préremplie.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Déployer la nouvelle edge function `telegram-start-redirect` et redéployer `auth-login`.",
     ],
     files: {
       created: [
@@ -1063,6 +1073,10 @@ export const changelogs: ChangelogEntry[] = [
       "Nouveau système de protection des sessions avec chiffrement renforcé pour les jetons d'authentification.",
       "Protection contre les détournements de connexion Discord grâce à un code de vérification unique à chaque tentative.",
       "Audit de sécurité complet du flux de connexion Discord pour garantir l'absence de contournement possible.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616235737_*.sql` (chiffrement renforcé des sessions Discord).",
+      "Créer le nouveau fichier partagé `supabase/functions/_shared/session-crypto.ts` (impact transversal).",
+      "Redéployer toutes les edge functions modifiées (≈30 fonctions admin + auth-login/logout/recover, cart-api, group-chat, invoice-api, ip-lookup, plugin-api, product-reviews, support-tickets, track-ip, user-referral, etc.) — la dépendance au shared chiffrement les rend toutes obsolètes sans redéploiement.",
     ],
     files: {
       created: [
@@ -1127,6 +1141,9 @@ export const changelogs: ChangelogEntry[] = [
       "Choix de la durée du ban : 1 heure, 24 heures, 7 jours, 30 jours ou Permanent.",
       "Saisie libre de la raison du bannissement.",
       "Synchronisation visuelle du statut banni / non banni sans rechargement de la page.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616231034_*.sql` (colonnes `is_banned`, `ban_reason`, `ban_until`, `banned_at` sur `discord_verified_users`).",
+      "Redéployer l'edge function `discord-verify`.",
     ],
     files: {
       created: [
@@ -1162,6 +1179,10 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🛡️ GARANTIES DE SÉCURITÉ ━━━━━━━━━━",
       "Authentification fiabilisée des deux côtés : validation de session liée (hash PBKDF2) pour Discord et validation HMAC (SHA-256) pour Telegram.",
       "Il n'est plus possible de bypass l'ID d'un utilisateur ou de lier un profil tiers à un autre compte.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616224608_*.sql` (colonnes `session_token_hash`, `pending_discord_id`, `pending_payload` sur `discord_link_intents`).",
+      "Redéployer l'edge function `discord-verify`.",
+      "Vérifier que le secret `NAME_DOMAINE` est bien défini (utilisé pour `site_base_url`).",
     ],
     files: {
       created: [
@@ -1197,6 +1218,9 @@ export const changelogs: ChangelogEntry[] = [
       "Chargement parallèle des données Discord via list_verified pour synchroniser les statuts de liaison sans surcharger les requêtes.",
       "━━━━━━━━━━ 🐛 FIXES ━━━━━━━━━━",
       "Correction des erreurs de balises JSX (DialogContent, Dialog) dans AdminDiscordUsers suite à l'ajout du toggle.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616221751_*.sql` (contrainte unique « un seul lien vérificateur actif » sur `discord_verification_links`).",
+      "Redéployer l'edge function `discord-verify`.",
     ],
     files: {
       created: [
@@ -1235,6 +1259,9 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🔄 HARMONISATION PAGE LIENS DISCORD ━━━━━━━━━━",
       "La page de gestion des liens Discord (AdminDiscordUsers) utilise désormais le même modèle visuel et les mêmes informations enrichies que la liste globale des utilisateurs.",
       "Unification complète de l'expérience entre l'onglet Discord de la liste utilisateurs et la page dédiée des liens de vérification.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616215123_*.sql` (colonnes IP/User-Agent/langue/pays sur `discord_verified_users` et `discord_verification_uses`).",
+      "Redéployer l'edge function `discord-verify`.",
     ],
     files: {
       created: [
@@ -1278,6 +1305,8 @@ export const changelogs: ChangelogEntry[] = [
       "Badges Discord visibles (HypeSquad, Active Developer, Nitro…).",
       "Date de création du compte calculée depuis le snowflake + ancienneté en années.",
       "Affichage du type Nitro (Classic / Boost / Basic).",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `discord-verify` (paramètre `skip_enrich` + cache 30 min).",
     ],
     files: {
       created: [],
@@ -1326,6 +1355,8 @@ export const changelogs: ChangelogEntry[] = [
       "Correction du bug qui empêchait d'afficher les liens de contact déjà enregistrés (Telegram, Signal, etc.).",
       "Le switch « Créer le ticket de vérification » dans les liens de contact est de nouveau fonctionnel et peut être activé ou désactivé normalement.",
       "Le chargement de la page ne reste plus bloqué en cas d'erreur réseau — l'interface se déverrouille automatiquement.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `admin-telegram`.",
     ],
     files: {
       modified: [
@@ -1355,6 +1386,8 @@ export const changelogs: ChangelogEntry[] = [
       "Il n'est plus possible d'ouvrir un ticket pour une commande encore en attente de paiement (status = en_attente).",
       "Vérification côté client : le bouton « Ouvrir un ticket » est masqué sur les commandes non payées.",
       "Vérification côté serveur : le endpoint support-tickets rejette la création avec un message explicite si la commande n'est pas payée.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `support-tickets` (blocage de création de ticket sur commande non payée).",
     ],
     files: {
       modified: [
@@ -1383,8 +1416,14 @@ export const changelogs: ChangelogEntry[] = [
       "Les composants AdminWallet / AdminEthWallet / AdminLtcWallet envoient désormais force_refresh: true à chaque chargement pour afficher le solde scanné le plus récent.",
       "━━━━━━━━━━ 🔁 PORTÉE ━━━━━━━━━━",
       "Correctifs appliqués aux 3 cryptos : Bitcoin, Ethereum, Litecoin — même architecture, même garanties.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616202125_*.sql` (3 fonctions SQL SECURITY DEFINER : `confirm_btc_invoice`, `confirm_eth_invoice`, `confirm_ltc_invoice` — confirmation atomique facture + crédit solde).",
+      "Redéployer les edge functions `invoice-api`, `eth-invoice-api`, `ltc-invoice-api`, `admin-wallet`, `admin-eth-wallet`, `admin-ltc-wallet`.",
     ],
     files: {
+      created: [
+        "supabase/migrations/20260616202125_faf6f750-3def-46bf-ab8f-545e29a7962f.sql",
+      ],
       modified: [
         "supabase/functions/invoice-api/index.ts",
         "supabase/functions/eth-invoice-api/index.ts",
@@ -1568,6 +1607,9 @@ export const changelogs: ChangelogEntry[] = [
       "Bénéfice : envois Telegram quasi instantanés sur les médias récurrents, réduction drastique de la consommation de bande passante côté Lovable Cloud.",
       "Cache associé au bot émetteur (hash du token) pour garantir la cohérence multi-bot.",
       "Stockage sécurisé : table verrouillée RLS deny-all, accessible uniquement par les edge functions de confiance.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260616155303_*.sql` (table `telegram_file_id_cache` avec RLS deny-all).",
+      "Redéployer les edge functions `admin-telegram` et `admin-website`.",
     ],
     files: {
       created: [
@@ -1636,6 +1678,9 @@ export const changelogs: ChangelogEntry[] = [
       "Les webhooks réservés aux administrateurs sont protégés : seuls les URLs publiques et sûres sont acceptées, avec blocage automatique des adresses locales ou internes.",
       "━━━━━━━━━━ 🔧 OUTILS ADMIN SÉCURISÉS ━━━━━━━━━━",
       "L'outil de géolocalisation d'adresses IP (réservé aux administrateurs) nécessite désormais une connexion stricte : seuls les requêtes POST authentifiées sont acceptées.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260614111348_*.sql` (chiffrement IP historique Discord).",
+      "Redéployer les edge functions `discord-verify`, `group-chat`, `user-referral`, `ip-lookup`, `plugin-api`.",
     ],
     files: {
       created: [
@@ -1666,6 +1711,9 @@ export const changelogs: ChangelogEntry[] = [
       "Nouvel onglet Historique avec la liste complète des annonces envoyées : date, bot utilisé, message, boutons, médias et résultats (envoyés / échecs / taux de réussite).",
       "Possibilité de réutiliser une ancienne annonce en un clic pour la renvoyer.",
       "Possibilité de supprimer une entrée de l'historique.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260614105242_*.sql` (table historique des annonces Telegram).",
+      "Redéployer l'edge function `admin-telegram`.",
     ],
     files: {
       created: [
@@ -1693,6 +1741,9 @@ export const changelogs: ChangelogEntry[] = [
       "L'envoi continue en arrière-plan même si vous fermez l'onglet ou le site — vous pouvez revenir plus tard pour voir la progression.",
       "Nouvelle barre de progression en direct avec le compteur envoyés / total.",
       "Si vous rouvrez la page pendant un envoi, le suivi reprend automatiquement.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260614104650_*.sql` (table de suivi de progression des envois Telegram).",
+      "Redéployer l'edge function `admin-telegram`.",
     ],
     files: {
       created: [
@@ -1729,6 +1780,10 @@ export const changelogs: ChangelogEntry[] = [
       "Widget Hub Vocal créé mais désactivé temporairement (message 'Bientôt disponible' au clic).",
       "Configuration complète : salon hub, catégorie, template de nom, permissions propriétaire.",
       "Nécessite un worker Gateway externe (cf. README_VOICE_HUB.md).",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer les migrations SQL `20260613092056_*.sql` et `20260613101112_*.sql` (tables `discord_stats_channels`, `discord_voice_hubs` + planification pg_cron de `discord-stats-tick` toutes les 10 minutes).",
+      "Déployer les nouvelles edge functions `discord-stats-tick` et `discord-voice-hub`, redéployer `admin-discord`.",
+      "Vérifier que `pg_cron` et `pg_net` sont activés sur le projet (utilisés par la planification 10 min).",
     ],
     files: {
       created: [
