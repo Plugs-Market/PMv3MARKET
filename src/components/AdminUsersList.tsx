@@ -1347,6 +1347,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         onIpClick={handleLookupIp}
         hideSensitive={hideSensitive}
       />
+      <SharedDeviceDialog
+        open={!!deviceLookup}
+        onOpenChange={(v) => !v && setDeviceLookup(null)}
+        lookup={deviceLookup}
+      />
     </div>
   );
 };
