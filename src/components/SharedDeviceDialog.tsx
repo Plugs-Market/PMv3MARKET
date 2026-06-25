@@ -1,9 +1,29 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Loader2, AlertTriangle, Globe, Monitor, Clock, Send, User as UserIcon, Eye, Repeat } from "lucide-react";
+import { Users, Loader2, AlertTriangle, Globe, Monitor, Clock, Send, User as UserIcon, Eye, Repeat, Copy } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+const copyText = (text: string, label: string) => (e: React.MouseEvent) => {
+  e.stopPropagation();
+  navigator.clipboard.writeText(text).then(
+    () => toast.success(`${label} copié`),
+    () => toast.error("Impossible de copier")
+  );
+};
+const CopyBtn = ({ text, label }: { text: string; label: string }) => (
+  <button
+    type="button"
+    onClick={copyText(text, label)}
+    className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
+    title={`Copier ${label.toLowerCase()}`}
+    aria-label={`Copier ${label.toLowerCase()}`}
+  >
+    <Copy size={11} />
+  </button>
+);
 
 interface Props {
   open: boolean;
@@ -153,7 +173,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                         {s.last_ip && (
                           <div className="flex items-center gap-2 pl-[20px]">
                             <Globe size={11} className="text-muted-foreground shrink-0" />
-                            <span className="font-mono text-xs text-foreground/80">{s.last_ip}</span>
+                            <span className="font-mono text-xs text-foreground/80 truncate">{s.last_ip}</span>
+                            <CopyBtn text={s.last_ip} label="IP" />
                           </div>
                         )}
                         {ua && (
@@ -185,7 +206,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                     <div key={i} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
                       <div className="flex items-center gap-2">
                         <Globe size={13} className="text-primary shrink-0" />
-                        <span className="font-mono text-sm text-foreground break-all">{ip.ip}</span>
+                        <span className="font-mono text-sm text-foreground break-all flex-1 min-w-0">{ip.ip}</span>
+                        <CopyBtn text={ip.ip} label="IP" />
                       </div>
                       <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                         <span className="flex items-center gap-1"><Clock size={10} /> {fmt(ip.last_seen_at)}</span>
@@ -210,7 +232,8 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                     <div key={i} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1">
                       <div className="flex items-center gap-2">
                         <Monitor size={13} className="text-primary shrink-0" />
-                        <span className="text-sm text-foreground truncate" title={d.ua}>{d.label}</span>
+                        <span className="text-sm text-foreground truncate flex-1 min-w-0" title={d.ua}>{d.label}</span>
+                        <CopyBtn text={d.ua} label="Appareil" />
                       </div>
                       <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                         <span className="flex items-center gap-1"><Clock size={10} /> {fmt(d.last_seen_at)}</span>
