@@ -655,6 +655,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     );
   }, [tgUsers, searchTg]);
 
+  // Reset le compteur visible quand la liste/recherche change
+  useEffect(() => { setVisibleSite(PAGE_VISIBLE); }, [searchSite, users.length]);
+  useEffect(() => { setVisibleTg(PAGE_VISIBLE); }, [searchTg, tgUsers.length]);
+  useEffect(() => { setVisibleDiscord(PAGE_VISIBLE); }, [searchDiscord, discordUsers.length]);
+
+
 
 
   const siteIpCounts = useMemo(() => {
