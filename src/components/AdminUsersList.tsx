@@ -221,7 +221,7 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
   );
 };
 
-const FpRow = ({ hash, hidden, indent = true, showMissing = false }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean }) => {
+const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void }) => {
   if (!hash && !showMissing) return null;
   const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
@@ -232,6 +232,11 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false }: { hash?: st
       () => toast.error("Impossible de copier")
     );
   };
+  const openShared = (e: React.MouseEvent) => {
+    if (!hash || !onShared) return;
+    e.stopPropagation();
+    onShared(hash);
+  };
   return (
     <div className={`flex items-center gap-2 min-w-0 ${indent ? "pl-[18px]" : ""}`}>
       <Fingerprint size={11} className="text-muted-foreground shrink-0" />
@@ -240,15 +245,28 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false }: { hash?: st
         {hash ? (hidden ? "••••••••" : short) : "—"}
       </span>
       {!hidden && hash && (
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
-          title="Copier le fingerprint complet"
-          aria-label="Copier le fingerprint"
-        >
-          <Copy size={11} />
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={copy}
+            className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+            title="Copier le fingerprint complet"
+            aria-label="Copier le fingerprint"
+          >
+            <Copy size={11} />
+          </button>
+          {onShared && (
+            <button
+              type="button"
+              onClick={openShared}
+              className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+              title="Voir les sujets partageant cet appareil"
+              aria-label="Voir l'appareil partagé"
+            >
+              <Users size={11} />
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -831,7 +849,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing />
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -1029,7 +1047,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing /></div>
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} /></div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1227,7 +1245,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
-                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing />
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
