@@ -162,7 +162,7 @@ const ReferralsPage = () => {
     load();
   }, []);
 
-  const handleBack = () => navigate("/?tab=contact");
+  const handleBack = () => navigate("/?tab=profile");
 
   const handleCopy = async () => {
     if (!referralLink) return;
