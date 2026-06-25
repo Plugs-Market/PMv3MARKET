@@ -135,6 +135,8 @@ Deno.serve(async (req) => {
           ? supabase.from("product_variants").select("label").eq("id", gift.variant_id).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
+      const productName = await safeDecrypt(prod?.name);
+      const variantLabel = (varRes as any)?.data?.label || null;
 
       const newBalance = balance - gift.points_cost;
       const { error: upErr } = await supabase
