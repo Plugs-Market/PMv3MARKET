@@ -687,15 +687,18 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return acc;
   }, [discordUsers]);
 
-  // Compteur global de sujets distincts par fingerprint (site + telegram + discord)
-  const fpSharedCounts = useMemo(() => {
+  // Compteur global de sujets distincts par DEVICE (fp_combined + UA).
+  // Plus précis que fp_combined seul : iOS Safari normalise canvas/webgl/audio
+  // → on dédoublonne par device_hash pour ne pas relier des appareils ≠ par erreur.
+  const deviceSharedCounts = useMemo(() => {
     const acc: Record<string, number> = {};
     const bump = (h?: string | null) => { if (h) acc[h] = (acc[h] || 0) + 1; };
-    for (const u of users) bump((u as any).fp_combined_hash);
-    for (const u of tgUsers) bump((u as any).fp_combined_hash);
-    for (const u of discordUsers) bump((u as any).fp_combined_hash);
+    for (const u of users) bump((u as any).device_hash);
+    for (const u of tgUsers) bump((u as any).device_hash);
+    for (const u of discordUsers) bump((u as any).device_hash);
     return acc;
   }, [users, tgUsers, discordUsers]);
+
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
 
