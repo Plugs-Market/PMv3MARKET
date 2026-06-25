@@ -169,7 +169,7 @@ async function fetchCsvDropPrices(key: string): Promise<Map<string, CsvDropRow>>
 
 async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
   if (!forceRefresh && _cache && Date.now() - _cache.at < CACHE_TTL_MS) return _cache.products;
-  const key = Deno.env.get("CBDEAU_API_KEY");
+  const key = await getApiToken("cbdeau");
   if (!key) throw new Error("CBDEAU_API_KEY non configurée");
   const res = await fetch(XML_FEED(key));
   if (!res.ok) throw new Error(`CBD'EAU HTTP ${res.status}`);
