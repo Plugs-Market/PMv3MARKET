@@ -383,6 +383,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   }, [discordUsers, searchDiscord]);
 
 
+  // Pagination "infinite scroll" — affiche 50 utilisateurs puis charge les suivants à l'approche du bas
+  const [visibleSite, setVisibleSite] = useState(PAGE_VISIBLE);
+  const [visibleTg, setVisibleTg] = useState(PAGE_VISIBLE);
+  const [visibleDiscord, setVisibleDiscord] = useState(PAGE_VISIBLE);
+
   // Toggle pour masquer les infos sensibles (IPs, IDs telegram, matériel, soldes)
   const [hideSensitive, setHideSensitive] = useState<boolean>(() => {
     try { return localStorage.getItem("admin_hide_sensitive") === "1"; } catch { return false; }
