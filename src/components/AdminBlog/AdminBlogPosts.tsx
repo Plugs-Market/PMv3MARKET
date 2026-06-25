@@ -14,7 +14,6 @@ type StatusFilter = "all" | "published" | "draft";
 
 const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [posts, setPosts] = useState<(BlogPostSummary & { is_published: boolean })[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);

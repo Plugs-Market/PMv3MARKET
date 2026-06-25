@@ -13,7 +13,6 @@ import CategoryCascader from "@/components/blog/CategoryCascader";
 
 const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack: () => void }) => {
   const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [title, setTitle] = useState("");
   const [excerpt, setExcerpt] = useState("");

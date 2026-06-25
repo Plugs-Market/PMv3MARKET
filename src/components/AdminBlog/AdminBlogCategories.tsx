@@ -67,7 +67,7 @@ const SiblingList = ({
       {drag.orderedItems.map((n, index) => {
         const isOpen = row.expanded.has(n.id);
         const isEditing = row.editing === n.id;
-        const draggable = !row.isDemo && !isEditing;
+        const draggable = !isEditing;
         return (
           <li key={n.id} style={{ paddingLeft: depth * 14 }}>
             <div
@@ -162,7 +162,7 @@ const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
       {drag.orderedItems.map((root, index) => {
         const isOpen = row.expanded.has(root.id);
         const isEditing = row.editing === root.id;
-        const draggable = !row.isDemo && !isEditing;
+        const draggable = !isEditing;
         return (
           <div
             key={root.id}
@@ -239,7 +239,6 @@ const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
 
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -368,7 +367,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
       ) : (
         <RootBlocks
           roots={tree}
-          isDemo={isDemo}
+
           expanded={expanded}
           toggle={toggle}
           editing={editing}

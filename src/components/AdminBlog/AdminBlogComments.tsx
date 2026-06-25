@@ -17,7 +17,6 @@ interface CommentRow {
 
 const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [items, setItems] = useState<CommentRow[]>([]);
   const [loading, setLoading] = useState(true);
 
