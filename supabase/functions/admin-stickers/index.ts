@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     }
 
     const auth = await authenticateAdmin(supabase, sessionToken);
-    if (!auth || (!auth.isAdmin && !auth.isDemoAdmin)) return json({ success: false, error: "Non autorisé" }, 403);
+    if (!auth || !auth.isAdmin) return json({ success: false, error: "Non autorisé" }, 403);
 
     // ============ LIST ============
     if (action === "list_all") {
