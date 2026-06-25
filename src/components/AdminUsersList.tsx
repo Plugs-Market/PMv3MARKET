@@ -245,37 +245,28 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
         {hash ? (hidden ? "••••••••" : short) : "—"}
       </span>
       {!hidden && hash && sharedCount && sharedCount >= 1 && (
-        <span
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold shrink-0"
-          title={`${sharedCount} sujets partagent cet appareil`}
+        <button
+          type="button"
+          onClick={openShared}
+          disabled={!onShared}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold shrink-0 hover:bg-amber-500/25 transition-colors disabled:cursor-default"
+          title={`${sharedCount} sujets partagent cet appareil — cliquer pour voir`}
+          aria-label="Voir l'appareil partagé"
         >
           <Users size={10} />
           {sharedCount}
-        </span>
+        </button>
       )}
       {!hidden && hash && (
-        <>
-          <button
-            type="button"
-            onClick={copy}
-            className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
-            title="Copier le fingerprint complet"
-            aria-label="Copier le fingerprint"
-          >
-            <Copy size={11} />
-          </button>
-          {onShared && (
-            <button
-              type="button"
-              onClick={openShared}
-              className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
-              title="Voir les sujets partageant cet appareil"
-              aria-label="Voir l'appareil partagé"
-            >
-              <Users size={11} />
-            </button>
-          )}
-        </>
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+          title="Copier le fingerprint complet"
+          aria-label="Copier le fingerprint"
+        >
+          <Copy size={11} />
+        </button>
       )}
     </div>
   );
