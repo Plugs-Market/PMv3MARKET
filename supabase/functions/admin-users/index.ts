@@ -291,18 +291,21 @@ Deno.serve(async (req) => {
     if (action === "lookup_device") {
       const v_uid: string | null = typeof lookup_visitor_uid === "string" && lookup_visitor_uid.length > 0 ? lookup_visitor_uid : null;
       const v_fp:  string | null = typeof lookup_fp_combined_hash === "string" && lookup_fp_combined_hash.length > 0 ? lookup_fp_combined_hash : null;
-      if (!v_uid && !v_fp) {
+      const v_dev: string | null = typeof lookup_device_hash === "string" && lookup_device_hash.length > 0 ? lookup_device_hash : null;
+      if (!v_uid && !v_fp && !v_dev) {
         return new Response(JSON.stringify({ error: "Paramètres manquants" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      const col = v_uid ? "visitor_uid" : "fp_combined_hash";
-      const val = (v_uid || v_fp)!;
+      // Préférer device_hash > visitor_uid > fp_combined_hash (du plus précis au plus laxiste)
+      const col = v_dev ? "device_hash" : v_uid ? "visitor_uid" : "fp_combined_hash";
+      const val = (v_dev || v_uid || v_fp)!;
       const { data: fpRows, error } = await supabase
         .from("user_session_history")
-        .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+        .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash, device_hash")
         .eq(col, val)
         .order("last_seen_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
+
 
       // Identifier les sujets distincts liés à cet appareil
       const userIdsSet = new Set<string>();
