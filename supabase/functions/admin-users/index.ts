@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token, target_visitor_id, ban_reason, ban_until, visitor_uid: lookup_visitor_uid, fp_combined_hash: lookup_fp_combined_hash } = await req.json();
+    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token, target_visitor_id, ban_reason, ban_until, visitor_uid: lookup_visitor_uid, fp_combined_hash: lookup_fp_combined_hash, device_hash: lookup_device_hash } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
@@ -142,21 +142,23 @@ Deno.serve(async (req) => {
       if (userIds.length) {
         const { data: fpRows } = await supabase
           .from("user_session_history")
-          .select("user_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .select("user_id, visitor_uid, fp_combined_hash, device_hash, last_seen_at")
           .in("user_id", userIds)
           .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
-        const fpMap = new Map<string, { fp: string | null; uid: string | null }>();
+        const fpMap = new Map<string, { fp: string | null; uid: string | null; dev: string | null }>();
         for (const r of fpRows || []) {
           const uid = r.user_id as string;
           if (!uid || fpMap.has(uid)) continue;
-          fpMap.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+          fpMap.set(uid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null, dev: (r as any).device_hash ?? null });
         }
         for (const u of decryptedUsers) {
           const m = fpMap.get(u.id);
           u.fp_combined_hash = m?.fp ?? null;
           u.visitor_uid = m?.uid ?? null;
+          u.device_hash = m?.dev ?? null;
         }
+
       }
 
       return new Response(
@@ -216,7 +218,7 @@ Deno.serve(async (req) => {
       }
       let query = supabase
         .from("user_session_history")
-        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id, visitor_uid, fp_canvas_hash, fp_webgl_hash, fp_audio_hash, fp_combined_hash")
+        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id, visitor_uid, fp_canvas_hash, fp_webgl_hash, fp_audio_hash, fp_combined_hash, device_hash")
         .order("last_seen_at", { ascending: false })
         .limit(500);
       if (target_subject_key) query = query.eq("subject_key", String(target_subject_key));
@@ -225,11 +227,13 @@ Deno.serve(async (req) => {
       const { data: rows, error } = await query;
       if (error) throw error;
 
-      // Pré-calcul des compteurs de partage (nombre de subjects distincts par UID/FP)
+      // Pré-calcul des compteurs de partage (nombre de subjects distincts par UID/FP/Device)
       const uniqUids = Array.from(new Set((rows || []).map((r: any) => r.visitor_uid).filter(Boolean)));
       const uniqFps  = Array.from(new Set((rows || []).map((r: any) => r.fp_combined_hash).filter(Boolean)));
+      const uniqDevs = Array.from(new Set((rows || []).map((r: any) => r.device_hash).filter(Boolean)));
       const uidShared = new Map<string, number>();
       const fpShared  = new Map<string, number>();
+      const devShared = new Map<string, number>();
       const computeShared = async (col: string, values: string[], target: Map<string, number>) => {
         if (values.length === 0) return;
         const { data: agg } = await supabase
@@ -252,6 +256,7 @@ Deno.serve(async (req) => {
       await Promise.all([
         computeShared("visitor_uid", uniqUids as string[], uidShared),
         computeShared("fp_combined_hash", uniqFps as string[], fpShared),
+        computeShared("device_hash", uniqDevs as string[], devShared),
       ]);
 
       const sessions = await Promise.all((rows || []).map(async (r: any) => {
@@ -267,10 +272,13 @@ Deno.serve(async (req) => {
           fp_webgl_hash: r.fp_webgl_hash ?? null,
           fp_audio_hash: r.fp_audio_hash ?? null,
           fp_combined_hash: r.fp_combined_hash ?? null,
+          device_hash: r.device_hash ?? null,
           shared_uid_count: r.visitor_uid ? (uidShared.get(r.visitor_uid) || 1) : 0,
           shared_fp_count:  r.fp_combined_hash ? (fpShared.get(r.fp_combined_hash) || 1) : 0,
+          shared_device_count: r.device_hash ? (devShared.get(r.device_hash) || 1) : 0,
         };
       }));
+
       return new Response(
         JSON.stringify({ success: true, sessions }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -283,18 +291,21 @@ Deno.serve(async (req) => {
     if (action === "lookup_device") {
       const v_uid: string | null = typeof lookup_visitor_uid === "string" && lookup_visitor_uid.length > 0 ? lookup_visitor_uid : null;
       const v_fp:  string | null = typeof lookup_fp_combined_hash === "string" && lookup_fp_combined_hash.length > 0 ? lookup_fp_combined_hash : null;
-      if (!v_uid && !v_fp) {
+      const v_dev: string | null = typeof lookup_device_hash === "string" && lookup_device_hash.length > 0 ? lookup_device_hash : null;
+      if (!v_uid && !v_fp && !v_dev) {
         return new Response(JSON.stringify({ error: "Paramètres manquants" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      const col = v_uid ? "visitor_uid" : "fp_combined_hash";
-      const val = (v_uid || v_fp)!;
+      // Préférer device_hash > visitor_uid > fp_combined_hash (du plus précis au plus laxiste)
+      const col = v_dev ? "device_hash" : v_uid ? "visitor_uid" : "fp_combined_hash";
+      const val = (v_dev || v_uid || v_fp)!;
       const { data: fpRows, error } = await supabase
         .from("user_session_history")
-        .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash")
+        .select("subject_key, user_id, telegram_chat_id, last_seen_at, seen_count, ip_encrypted, user_agent_encrypted, visitor_uid, fp_combined_hash, device_hash")
         .eq(col, val)
         .order("last_seen_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
+
 
       // Identifier les sujets distincts liés à cet appareil
       const userIdsSet = new Set<string>();
@@ -479,7 +490,7 @@ Deno.serve(async (req) => {
       subjects.sort((x, y) => new Date(y.last_seen_at).getTime() - new Date(x.last_seen_at).getTime());
 
       return new Response(
-        JSON.stringify({ success: true, subjects, ips, devices, lookup: { kind: v_uid ? "uid" : "fp", value: val } }),
+        JSON.stringify({ success: true, subjects, ips, devices, lookup: { kind: v_dev ? "device" : v_uid ? "uid" : "fp", value: val } }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

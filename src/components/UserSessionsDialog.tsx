@@ -31,7 +31,10 @@ interface SessionRow {
   fp_combined_hash?: string | null;
   shared_uid_count?: number | null;
   shared_fp_count?: number | null;
+  device_hash?: string | null;
+  shared_device_count?: number | null;
 }
+
 
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
 
@@ -39,7 +42,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp" | "device"; value: string } | null>(null);
 
   const copyToClipboard = async (text: string, label: string) => {
     try {
@@ -115,12 +118,15 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
         )}
 
         {!loading && !error && sessions.length > 0 && (() => {
-          // Compute device-sharing counts to flag matching sessions
+          // Compute device-sharing counts to flag matching sessions.
+          // Préfère device_hash (fp + UA) qui distingue vraiment les appareils.
           const fpCounts = new Map<string, number>();
           const uidCounts = new Map<string, number>();
+          const devCounts = new Map<string, number>();
           for (const s of sessions) {
             if (s.fp_combined_hash) fpCounts.set(s.fp_combined_hash, (fpCounts.get(s.fp_combined_hash) || 0) + 1);
             if (s.visitor_uid) uidCounts.set(s.visitor_uid, (uidCounts.get(s.visitor_uid) || 0) + 1);
+            if (s.device_hash) devCounts.set(s.device_hash, (devCounts.get(s.device_hash) || 0) + 1);
           }
           return (
           <div className="space-y-2">
@@ -128,8 +134,9 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
             {sessions.map((s) => {
               const ua = parseUserAgent(s.user_agent);
               const sameDevice =
-                (s.fp_combined_hash && (fpCounts.get(s.fp_combined_hash) || 0) > 1) ||
+                (s.device_hash && (devCounts.get(s.device_hash) || 0) > 1) ||
                 (s.visitor_uid && (uidCounts.get(s.visitor_uid) || 0) > 1);
+
               return (
                 <div key={s.id} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1.5">
                   <div className="flex items-center gap-2">
@@ -199,20 +206,25 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                           >
                             <Copy size={10} />
                           </button>
-                          {(s.shared_fp_count ?? 0) > 1 && (
+                          {((s.shared_device_count ?? 0) > 1 || (s.shared_fp_count ?? 0) > 1) && (
                             <button
                               type="button"
-                              onClick={() => setDeviceLookup({ kind: "fp", value: s.fp_combined_hash! })}
+                              onClick={() => setDeviceLookup(
+                                s.device_hash
+                                  ? { kind: "device", value: s.device_hash }
+                                  : { kind: "fp", value: s.fp_combined_hash! }
+                              )}
                               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold hover:bg-amber-500/25 transition-colors"
-                              title="Voir les sujets partageant ce fingerprint"
+                              title="Voir les comptes partageant cet appareil"
                             >
-                              <Users size={9} /> {s.shared_fp_count}
+                              <Users size={9} /> {s.shared_device_count || s.shared_fp_count}
                             </button>
                           )}
                         </div>
                       )}
                     </div>
                   )}
+
                   <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                     <span className="flex items-center gap-1"><Clock size={10} /> Dernière : {fmt(s.last_seen_at)}</span>
                     <span className="flex items-center gap-1"><Repeat size={10} /> {s.seen_count}×</span>

@@ -59,7 +59,9 @@ interface DiscordVerifiedUser {
   banned_at?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 // Discord public badges (from public_flags bitfield)
 const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
@@ -115,7 +117,9 @@ interface AdminUser {
   banned_at?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 interface TelegramUser {
   id: string;
@@ -139,7 +143,9 @@ interface TelegramUser {
   last_user_agent?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 const GRADES: { value: string; label: string; classes: string }[] = [
   { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
@@ -213,7 +219,7 @@ const CopyIpBtn = ({ ip }: { ip: string }) => {
 };
 
 
-const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number }) => {
+const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount, sharedKey }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number; sharedKey?: string | null }) => {
   if (!hash && !showMissing) return null;
   const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
@@ -225,10 +231,12 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
     );
   };
   const openShared = (e: React.MouseEvent) => {
-    if (!hash || !onShared) return;
+    const key = sharedKey || hash;
+    if (!key || !onShared) return;
     e.stopPropagation();
-    onShared(hash);
+    onShared(key);
   };
+
   return (
     <div className={`flex items-center gap-2 min-w-0 ${indent ? "pl-[18px]" : ""}`}>
       <Fingerprint size={11} className="text-muted-foreground shrink-0" />
@@ -318,7 +326,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
-  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp" | "device"; value: string } | null>(null);
 
   // Détecte UID cookie (UUID v4, 36 caractères) ou fingerprint hash (sha256 hex, 64 caractères)
   const detectDeviceQuery = (q: string): { kind: "uid" | "fp"; value: string } | null => {
@@ -679,15 +687,18 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return acc;
   }, [discordUsers]);
 
-  // Compteur global de sujets distincts par fingerprint (site + telegram + discord)
-  const fpSharedCounts = useMemo(() => {
+  // Compteur global de sujets distincts par DEVICE (fp_combined + UA).
+  // Plus précis que fp_combined seul : iOS Safari normalise canvas/webgl/audio
+  // → on dédoublonne par device_hash pour ne pas relier des appareils ≠ par erreur.
+  const deviceSharedCounts = useMemo(() => {
     const acc: Record<string, number> = {};
     const bump = (h?: string | null) => { if (h) acc[h] = (acc[h] || 0) + 1; };
-    for (const u of users) bump((u as any).fp_combined_hash);
-    for (const u of tgUsers) bump((u as any).fp_combined_hash);
-    for (const u of discordUsers) bump((u as any).fp_combined_hash);
+    for (const u of users) bump((u as any).device_hash);
+    for (const u of tgUsers) bump((u as any).device_hash);
+    for (const u of discordUsers) bump((u as any).device_hash);
     return acc;
   }, [users, tgUsers, discordUsers]);
+
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
 
@@ -888,7 +899,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedCount={u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} />
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -904,9 +915,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     <button
                       type="button"
                       onClick={() => {
-                        if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                        if (u.device_hash) setDeviceLookup({ kind: "device", value: u.device_hash });
+                        else if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
                         else setSessionsTarget({ userId: u.id, title: u.username });
                       }}
+
                       className="mt-1 ml-[18px] inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
                     >
                       <Clock size={10} /> Voir toutes les sessions
@@ -1092,7 +1105,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedCount={u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} /></div>
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} /></div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1108,9 +1121,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <button
                           type="button"
                           onClick={() => {
-                            if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                            if (u.device_hash) setDeviceLookup({ kind: "device", value: u.device_hash });
+                            else if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
                             else setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) });
                           }}
+
                           className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
                         >
                           <Clock size={10} /> Voir toutes les sessions
@@ -1296,7 +1311,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
-                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing sharedCount={(u as any).fp_combined_hash ? fpSharedCounts[(u as any).fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={(u as any).device_hash} sharedCount={(u as any).device_hash ? deviceSharedCounts[(u as any).device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: (u as any).device_hash ? "device" : "fp", value: h })} />
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (

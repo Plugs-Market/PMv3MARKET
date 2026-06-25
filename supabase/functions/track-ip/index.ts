@@ -210,6 +210,14 @@ Deno.serve(async (req) => {
         if (fpWebgl) fpPatch.fp_webgl_hash = fpWebgl;
         if (fpAudio) fpPatch.fp_audio_hash = fpAudio;
         if (fpCombined) fpPatch.fp_combined_hash = fpCombined;
+        // device_hash = sha256(fp_combined || ':' || ua_hash). Stricter than fp alone:
+        // distingue Safari vs WebView Telegram vs Discord embedded sur le même iPhone,
+        // et évite les collisions entre iPhones différents que iOS Safari normalise
+        // au même canvas/webgl/audio hash (anti-fingerprint Apple).
+        if (fpCombined && uaHash) {
+          fpPatch.device_hash = await hashTokenSHA256(`${fpCombined}:${uaHash}`);
+        }
+
 
         if (existing?.id) {
           await supabase
@@ -327,17 +335,24 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Anonymous visitor history — prefer the hardware fingerprint as a stable identity
-    // across cookie loss / Safari ITP / private mode. Fallback chain: fp → cookie UID → ip+ua.
+    // Anonymous visitor history — prefer device_hash (fp + UA) for stable identity
+    // across cookie loss / Safari ITP / private mode, while keeping distinct buckets
+    // when the same fingerprint is reused from another browser/app.
     const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
     const deterministicVisitorId = fingerprint.slice(0, 32);
-    const anonymousKey = fpCombined
-      ? `visitor:fp:${fpCombined}`
-      : (visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`);
+    const anonDeviceHash = fpCombined && uaHash
+      ? await hashTokenSHA256(`${fpCombined}:${uaHash}`)
+      : null;
+    const anonymousKey = anonDeviceHash
+      ? `visitor:dev:${anonDeviceHash}`
+      : fpCombined
+        ? `visitor:fp:${fpCombined}`
+        : (visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`);
 
     if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
       await recordSession({ subjectKey: anonymousKey });
     }
+
 
     // Visitor ban check (IP+UA fingerprint, kept for backwards compatibility)
     if (!banInfo) {

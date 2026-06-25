@@ -28,8 +28,9 @@ const CopyBtn = ({ text, label }: { text: string; label: string }) => (
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  lookup: { kind: "uid" | "fp"; value: string } | null;
+  lookup: { kind: "uid" | "fp" | "device"; value: string } | null;
 }
+
 
 interface SubjectRow {
   kind: "user" | "telegram" | "visitor";
@@ -67,7 +68,9 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
         const sessionToken = localStorage.getItem("plugs_market_token");
         const body: any = { action: "lookup_device", session_token: sessionToken };
         if (lookup.kind === "uid") body.visitor_uid = lookup.value;
+        else if (lookup.kind === "device") body.device_hash = lookup.value;
         else body.fp_combined_hash = lookup.value;
+
         const { data, error: fnErr } = await supabase.functions.invoke("admin-users", { body });
         if (cancelled) return;
         if (fnErr) throw fnErr;
@@ -108,7 +111,7 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
             Appareil partagé
             {lookup && (
               <span className="text-[10px] font-mono text-muted-foreground ml-1 truncate">
-                {lookup.kind === "uid" ? "UID" : "FP"} · {lookup.value.slice(0, 10)}…
+                {lookup.kind === "uid" ? "UID" : lookup.kind === "device" ? "DEV" : "FP"} · {lookup.value.slice(0, 10)}…
               </span>
             )}
           </DialogTitle>
