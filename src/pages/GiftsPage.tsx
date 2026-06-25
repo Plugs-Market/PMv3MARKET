@@ -113,7 +113,7 @@ const GiftsPage = () => {
       toast.success("Ticket de commande créé — l'équipe va te livrer ton cadeau");
       setClaimDialog(null);
       await load();
-      if (d.order_id) navigate(`/?profile=orders&order=${d.order_id}`);
+      if (d.order_id) navigate(`/?tab=contact&orders=1&ticket=${d.order_id}`);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
