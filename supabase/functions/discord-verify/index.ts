@@ -1124,6 +1124,8 @@ Deno.serve(async (req) => {
           system: e.system ?? null,
           fp_combined_hash: fpRec?.fp ?? null,
           visitor_uid: fpRec?.uid ?? null,
+          device_hash: fpRec?.dev ?? null,
+
         };
       });
       return json({ users: enriched, enriched: !skipEnrich });
