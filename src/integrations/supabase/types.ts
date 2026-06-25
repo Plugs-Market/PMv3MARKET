@@ -106,6 +106,30 @@ export type Database = {
         }
         Relationships: []
       }
+      api_credentials: {
+        Row: {
+          last_imported_from_env: boolean
+          provider: string
+          token_encrypted: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          last_imported_from_env?: boolean
+          provider: string
+          token_encrypted: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          last_imported_from_env?: boolean
+          provider?: string
+          token_encrypted?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       app_users: {
         Row: {
           avatar_url: string | null

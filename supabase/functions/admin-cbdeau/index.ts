@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
+import { getApiToken } from "../_shared/api-credentials.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -168,7 +169,7 @@ async function fetchCsvDropPrices(key: string): Promise<Map<string, CsvDropRow>>
 
 async function fetchFeed(forceRefresh = false): Promise<CbdProduct[]> {
   if (!forceRefresh && _cache && Date.now() - _cache.at < CACHE_TTL_MS) return _cache.products;
-  const key = Deno.env.get("CBDEAU_API_KEY");
+  const key = await getApiToken("cbdeau");
   if (!key) throw new Error("CBDEAU_API_KEY non configurée");
   const res = await fetch(XML_FEED(key));
   if (!res.ok) throw new Error(`CBD'EAU HTTP ${res.status}`);
@@ -219,7 +220,7 @@ Deno.serve(async (req) => {
 
     /* ---- debug raw ---- */
     if (action === "debug_raw") {
-      const key = Deno.env.get("CBDEAU_API_KEY");
+      const key = await getApiToken("cbdeau");
       if (!key) return json({ error: "no key" }, 500);
       const res = await fetch(XML_FEED(key));
       const xml = await res.text();
@@ -232,7 +233,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("CBDEAU_API_KEY");
+      const configured = !!(await getApiToken("cbdeau"));
       if (!configured) return json({ success: true, configured: false });
       try {
         const list = await fetchFeed();

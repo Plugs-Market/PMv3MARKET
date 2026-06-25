@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
+import { getApiToken } from "../_shared/api-credentials.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,14 +38,14 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 }
 
 /* ---------- Kinguin HTTP ---------- */
-function authHeaders(): Record<string, string> | null {
-  const key = Deno.env.get("KINGUIN_API_KEY");
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const key = await getApiToken("kinguin");
   if (!key) return null;
   return { "X-Api-Key": key };
 }
 
 async function kgFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
-  const h = authHeaders();
+  const h = await authHeaders();
   if (!h) return { ok: false, status: 401, body: { error: "KINGUIN_API_KEY non configurée" } };
   const res = await fetch(`${KINGUIN_BASE}${path}`, {
     ...init,
@@ -112,7 +113,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping & balance ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("KINGUIN_API_KEY");
+      const configured = !!(await getApiToken("kinguin"));
       if (!configured) return json({ success: true, configured: false });
       // Kinguin n'expose pas d'endpoint /account public — on teste via /products?limit=1
       const acc = await kgFetch("/esa/api/v1/products?limit=1");

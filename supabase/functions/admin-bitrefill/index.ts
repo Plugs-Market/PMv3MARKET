@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { getApiToken } from "../_shared/api-credentials.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,8 +72,8 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 }
 
 /* ---------- Bitrefill HTTP ---------- */
-function authHeaders(): Record<string, string> | null {
-  const key = Deno.env.get("BITREFILL_API_KEY");
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const key = await getApiToken("bitrefill");
   if (!key) return null;
   // Support both Personal (Bearer) and Business ("id:secret" → Basic)
   if (key.includes(":") && !key.startsWith("sk_")) {
@@ -82,7 +83,7 @@ function authHeaders(): Record<string, string> | null {
 }
 
 async function brFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
-  const h = authHeaders();
+  const h = await authHeaders();
   if (!h) return { ok: false, status: 401, body: { error: "BITREFILL_API_KEY non configurée" } };
   const res = await fetch(`${BITREFILL_BASE}${path}`, {
     ...init,
@@ -195,7 +196,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping & balance ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("BITREFILL_API_KEY");
+      const configured = !!(await getApiToken("bitrefill"));
       if (!configured) return json({ success: true, configured: false });
       const ping = await brFetch("/ping");
       if (!ping.ok) return json({ success: true, configured: true, connected: false, error: ping.body?.error || `HTTP ${ping.status}` });
