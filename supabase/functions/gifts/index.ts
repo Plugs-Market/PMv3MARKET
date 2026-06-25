@@ -152,8 +152,8 @@ Deno.serve(async (req) => {
           gift_item_id: gift.id,
           product_id: gift.product_id,
           variant_id: gift.variant_id,
-          product_name: prod?.name || null,
-          variant_label: (varRes as any)?.data?.label || null,
+          product_name: productName,
+          variant_label: variantLabel,
           points_spent: gift.points_cost,
           status: "pending",
         })
