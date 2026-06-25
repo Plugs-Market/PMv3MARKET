@@ -143,7 +143,9 @@ interface TelegramUser {
   last_user_agent?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 const GRADES: { value: string; label: string; classes: string }[] = [
   { value: "membre", label: "Membre", classes: "bg-muted/40 text-muted-foreground border-border" },
