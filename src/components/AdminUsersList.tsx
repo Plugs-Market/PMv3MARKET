@@ -244,6 +244,15 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
       <span className="font-mono text-foreground/80 text-[11px] truncate min-w-0" title={hidden || !hash ? "" : hash}>
         {hash ? (hidden ? "••••••••" : short) : "—"}
       </span>
+      {!hidden && hash && sharedCount && sharedCount >= 1 && (
+        <span
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold shrink-0"
+          title={`${sharedCount} sujets partagent cet appareil`}
+        >
+          <Users size={10} />
+          {sharedCount}
+        </span>
+      )}
       {!hidden && hash && (
         <>
           <button
