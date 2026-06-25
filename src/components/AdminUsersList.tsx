@@ -1010,7 +1010,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Aucun utilisateur Telegram trouvé</p>
           ) : (
             <div className="space-y-3">
-              {filteredTg.map((u) => (
+              {filteredTg.slice(0, visibleTg).map((u) => (
                 <Card key={u.id} className={`bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between mb-2">
