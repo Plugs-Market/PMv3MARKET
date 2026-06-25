@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token, target_visitor_id, ban_reason, ban_until, visitor_uid: lookup_visitor_uid, fp_combined_hash: lookup_fp_combined_hash } = await req.json();
+    const { action, target_user_id, target_chat_id, target_subject_key, new_grade, new_grades, new_balance, session_token, target_visitor_id, ban_reason, ban_until, visitor_uid: lookup_visitor_uid, fp_combined_hash: lookup_fp_combined_hash, device_hash: lookup_device_hash } = await req.json();
 
     const admin = await validateSession(supabase, session_token || null);
 
