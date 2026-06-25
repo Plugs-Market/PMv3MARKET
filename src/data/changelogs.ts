@@ -289,7 +289,8 @@ export const changelogs: ChangelogEntry[] = [
       "Dans le panel admin, onglet Website → Application, une nouvelle option « Popup d'installation » permet d'activer ou de désactiver cette notification.",
       "Cette option est désactivée par défaut : rien ne change pour tes visiteurs tant que tu ne l'actives pas.",
       "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
-      "Une mise à jour de la base de données est nécessaire pour ajouter ce réglage. Applique la migration SQL fournie.",
+      "Appliquer la migration SQL `20260621025823_*.sql` (ajoute la colonne `pwa_install_prompt_enabled` sur `site_settings`).",
+      "Redéployer l'edge function `admin-website` (lecture/écriture du nouveau réglage).",
     ],
     files: {
       created: [
@@ -395,6 +396,8 @@ export const changelogs: ChangelogEntry[] = [
       "Les lignes de catégories sont plus hautes et la poignée de drag plus large pour faciliter le déplacement sur mobile.",
       "━━━━━━━━━━ 🌐 NAVIGATION PUBLIQUE ━━━━━━━━━━",
       "Sur la page d'une catégorie, le bouton retour remonte maintenant vers la catégorie parente (ou l'accueil du blog si c'est une racine), au lieu de toujours revenir à l'accueil du blog.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260619181050_*.sql` (mise à jour du contenu de l'article « Démarrage — 1ère Étape », idempotente). Spécifique au projet source — les remix peuvent ignorer.",
     ],
     files: {
       created: [
@@ -422,11 +425,14 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🛠️ PANEL ADMIN ━━━━━━━━━━",
       "Sélecteur de catégories en cascade : seules les catégories racines apparaissent d'abord, puis une nouvelle liste à chaque niveau pour parcourir l'arborescence.",
       "Appliqué à la création/édition de catégories (choix du parent) et à la création/édition d'articles (choix de la catégorie de destination).",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260619112900_*.sql` (table `blog_post_views` + index uniques partiels user/visiteur, RLS deny-all, GRANT service_role).",
+      "Redéployer l'edge function `blog-public` (support `category_ids[]`, dédup vues via `visitor_id`/`session_token`).",
     ],
     files: {
       created: [
         "src/components/blog/CategoryCascader.tsx",
-        "supabase/migrations/20260619130000_blog_post_views.sql",
+        "supabase/migrations/20260619112900_f220fc5f-9b3a-4b64-b66a-eae5dfce06b3.sql",
       ],
       modified: [
         "supabase/functions/blog-public/index.ts",
@@ -467,15 +473,18 @@ export const changelogs: ChangelogEntry[] = [
       "Edge functions admin (`admin-blog`) valident le token de session + grade Admin.",
       "Affichage du contenu via `markdownUser` : HTML brut neutralisé, liens restreints à http(s)/mailto.",
       "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
-      "1. Appliquer la migration DB (création des tables blog_categories, blog_posts, blog_comments + RLS + GRANTs + triggers updated_at).",
-      "2. Aucun secret supplémentaire requis (réutilise SUPABASE_SERVICE_ROLE_KEY déjà présent).",
-      "3. Créer une première catégorie via Panel admin → Forums & Blogs → Catégories pour commencer.",
+      "1. Appliquer les migrations SQL `20260618211008_*.sql` (création des tables `blog_categories`, `blog_posts`, `blog_comments` + RLS + triggers updated_at) et `20260619110252_*.sql` (GRANTs publics SELECT).",
+      "2. Déployer les 3 nouvelles edge functions : `admin-blog`, `blog-public`, `blog-comments`.",
+      "3. Aucun secret supplémentaire requis (réutilise SUPABASE_SERVICE_ROLE_KEY déjà présent).",
+      "4. Créer une première catégorie via Panel admin → Forums & Blogs → Catégories pour commencer.",
     ],
     files: {
       created: [
         "supabase/functions/admin-blog/index.ts",
         "supabase/functions/blog-public/index.ts",
         "supabase/functions/blog-comments/index.ts",
+        "supabase/migrations/20260618211008_c520dded-be70-4da1-8cd5-6377fac24338.sql",
+        "supabase/migrations/20260619110252_46b4172b-548a-4aa7-b7a8-e0a330bd8b32.sql",
         "src/lib/blog.ts",
         "src/pages/blog/BlogHomePage.tsx",
         "src/pages/blog/BlogCategoryPage.tsx",
@@ -675,6 +684,8 @@ export const changelogs: ChangelogEntry[] = [
       "Tâches gérées : mise à jour des posts existants, suppression des posts orphelins, republication des posts manquants, création des nouveaux produits.",
       "Délai de 250 ms entre chaque appel Discord pour respecter les rate-limits.",
       "Compteurs retournés : total_tasks, processed, reposted, updated, deleted, failed.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `discord-product-autopost-verify`.",
     ],
     files: {
       modified: [
@@ -727,6 +738,8 @@ export const changelogs: ChangelogEntry[] = [
       "Cause racine : l'endpoint Discord `GET /channels/{id}/messages` n'inclut pas l'objet `member`, donc les rôles du membre étaient toujours vides côté scanner — la liste des rôles ignorés n'était jamais consultée.",
       "Le scanner récupère désormais explicitement le membre via `GET /guilds/{guild_id}/members/{user_id}` (avec cache par exécution) dès qu'au moins une règle a des rôles ignorés configurés.",
       "Les rôles ignorés sont maintenant correctement respectés pour : filtres de liens, invitations Discord, blocage @everyone/@here & rôles, et détection de spam.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `discord-automod-scan`.",
     ],
     files: {
       modified: [
@@ -748,6 +761,8 @@ export const changelogs: ChangelogEntry[] = [
       "━━━━━━━━━━ 🔧 NOUVELLE EDGE FUNCTION PUBLIQUE ━━━━━━━━━━",
       "Ajout de auth-providers-status : endpoint léger qui expose uniquement deux booléens (telegram_enabled, discord_login_enabled). Aucun secret n'est exposé.",
       "Tolérant aux remix anciens où les tables ne seraient pas encore présentes : renvoie false par défaut.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Déployer la nouvelle edge function `auth-providers-status` (entrée ajoutée dans `supabase/config.toml`). Sans ce déploiement, le fallback v2.104.9 affiche les boutons OAuth par défaut.",
     ],
     files: {
       created: [
@@ -800,6 +815,9 @@ export const changelogs: ChangelogEntry[] = [
       "Nouvelle migration filet de sécurité qui crée si nécessaire les 4 tables manquantes (configuration auto-post, historique des publications, panneaux et boutons de tickets).",
       "Le panneau admin charge désormais chaque combolist de façon indépendante : si la configuration échoue, la liste des serveurs s'affiche quand même.",
       "L'edge function Discord tolère désormais l'absence des tables d'auto-post et renvoie des valeurs par défaut au lieu d'erreurer.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260618170617_*.sql` (création des 4 tables d'auto-post Discord + tickets si absentes).",
+      "Redéployer l'edge function `admin-discord`.",
     ],
     files: {
       created: [
@@ -830,6 +848,9 @@ export const changelogs: ChangelogEntry[] = [
       "La configuration du service de redirection Telegram est maintenant correctement déployée lors des mises à jour de remix.",
       "━━━━━━━━━━ 🔧 CORRECTION WORKFLOW SYNC ━━━━━━━━━━",
       "Mise à jour du lien du dépôt source dans le workflow de synchronisation des remix pour pointer vers la bonne adresse.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Appliquer la migration SQL `20260617184814_*.sql` (filet de sécurité : crée si nécessaire les tables Discord — config, liens de vérification, traces de connexion, états OAuth).",
+      "Redéployer l'edge function `telegram-start-redirect` (nouvelle entrée dans `supabase/config.toml`).",
     ],
     files: {
       created: [
