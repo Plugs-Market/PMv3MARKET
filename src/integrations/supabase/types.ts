@@ -4786,6 +4786,10 @@ export type Database = {
       user_session_history: {
         Row: {
           first_seen_at: string
+          fp_audio_hash: string | null
+          fp_canvas_hash: string | null
+          fp_combined_hash: string | null
+          fp_webgl_hash: string | null
           id: string
           ip_encrypted: string
           ip_hash: string
@@ -4796,9 +4800,14 @@ export type Database = {
           ua_hash: string
           user_agent_encrypted: string | null
           user_id: string | null
+          visitor_uid: string | null
         }
         Insert: {
           first_seen_at?: string
+          fp_audio_hash?: string | null
+          fp_canvas_hash?: string | null
+          fp_combined_hash?: string | null
+          fp_webgl_hash?: string | null
           id?: string
           ip_encrypted: string
           ip_hash: string
@@ -4809,9 +4818,14 @@ export type Database = {
           ua_hash?: string
           user_agent_encrypted?: string | null
           user_id?: string | null
+          visitor_uid?: string | null
         }
         Update: {
           first_seen_at?: string
+          fp_audio_hash?: string | null
+          fp_canvas_hash?: string | null
+          fp_combined_hash?: string | null
+          fp_webgl_hash?: string | null
           id?: string
           ip_encrypted?: string
           ip_hash?: string
@@ -4822,6 +4836,7 @@ export type Database = {
           ua_hash?: string
           user_agent_encrypted?: string | null
           user_id?: string | null
+          visitor_uid?: string | null
         }
         Relationships: []
       }

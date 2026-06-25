@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat } from "lucide-react";
+import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat, Fingerprint, Cookie } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -22,6 +22,11 @@ interface SessionRow {
   first_seen_at: string;
   last_seen_at: string;
   seen_count: number;
+  visitor_uid?: string | null;
+  fp_canvas_hash?: string | null;
+  fp_webgl_hash?: string | null;
+  fp_audio_hash?: string | null;
+  fp_combined_hash?: string | null;
 }
 
 const maskIp = (ip: string) => ip.replace(/[0-9a-fA-F]/g, "•");
@@ -94,11 +99,22 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
           </div>
         )}
 
-        {!loading && !error && sessions.length > 0 && (
+        {!loading && !error && sessions.length > 0 && (() => {
+          // Compute device-sharing counts to flag matching sessions
+          const fpCounts = new Map<string, number>();
+          const uidCounts = new Map<string, number>();
+          for (const s of sessions) {
+            if (s.fp_combined_hash) fpCounts.set(s.fp_combined_hash, (fpCounts.get(s.fp_combined_hash) || 0) + 1);
+            if (s.visitor_uid) uidCounts.set(s.visitor_uid, (uidCounts.get(s.visitor_uid) || 0) + 1);
+          }
+          return (
           <div className="space-y-2">
             <div className="text-[11px] text-muted-foreground">{sessions.length} session{sessions.length > 1 ? "s" : ""}</div>
             {sessions.map((s) => {
               const ua = parseUserAgent(s.user_agent);
+              const sameDevice =
+                (s.fp_combined_hash && (fpCounts.get(s.fp_combined_hash) || 0) > 1) ||
+                (s.visitor_uid && (uidCounts.get(s.visitor_uid) || 0) > 1);
               return (
                 <div key={s.id} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1.5">
                   <div className="flex items-center gap-2">
@@ -114,6 +130,11 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                     ) : (
                       <span className="font-mono text-sm text-muted-foreground">—</span>
                     )}
+                    {sameDevice && (
+                      <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+                        Même appareil
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 pl-[20px]">
                     <Monitor size={11} className="text-muted-foreground shrink-0" />
@@ -121,6 +142,20 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                       {hideSensitive ? "••••" : (ua?.label || s.user_agent || "—")}
                     </span>
                   </div>
+                  {!hideSensitive && (s.visitor_uid || s.fp_combined_hash) && (
+                    <div className="flex flex-col gap-0.5 pl-[20px] text-[10px] text-muted-foreground font-mono">
+                      {s.visitor_uid && (
+                        <span className="flex items-center gap-1" title={`Cookie UID: ${s.visitor_uid}`}>
+                          <Cookie size={10} /> {s.visitor_uid.slice(0, 8)}…{s.visitor_uid.slice(-4)}
+                        </span>
+                      )}
+                      {s.fp_combined_hash && (
+                        <span className="flex items-center gap-1" title={`Fingerprint: ${s.fp_combined_hash}`}>
+                          <Fingerprint size={10} /> {s.fp_combined_hash.slice(0, 12)}…
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                     <span className="flex items-center gap-1"><Clock size={10} /> Dernière : {fmt(s.last_seen_at)}</span>
                     <span className="flex items-center gap-1"><Repeat size={10} /> {s.seen_count}×</span>
@@ -132,7 +167,8 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
               );
             })}
           </div>
-        )}
+          );
+        })()}
       </DialogContent>
     </Dialog>
   );
