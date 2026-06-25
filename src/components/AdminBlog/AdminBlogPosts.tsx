@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
 import AdminBlogPostEditor from "@/components/AdminBlog/AdminBlogPostEditor";
 import CategoryCascader from "@/components/blog/CategoryCascader";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
@@ -13,8 +12,6 @@ type SortKey = "recent" | "oldest" | "title_asc" | "title_desc" | "views_desc";
 type StatusFilter = "all" | "published" | "draft";
 
 const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
-  const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [posts, setPosts] = useState<(BlogPostSummary & { is_published: boolean })[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,7 +123,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
         <h2 className="font-display text-xl font-bold neon-text">Articles</h2>
       </div>
 
-      <Button onClick={() => setEditingId("new")} disabled={isDemo} className="w-full mb-4">
+      <Button onClick={() => setEditingId("new")} className="w-full mb-4">
         <Plus size={16} className="mr-2" />Nouvel article
       </Button>
 
@@ -293,7 +290,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
                     size="sm"
                     className="flex-1 h-9"
                     onClick={() => togglePublish(p)}
-                    disabled={isDemo}
+                   
                   >
                     {p.is_published ? <EyeOff size={14} className="mr-1.5" /> : <Eye size={14} className="mr-1.5" />}
                     {p.is_published ? "Masquer" : "Publier"}
@@ -311,7 +308,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
                     size="sm"
                     className="h-9 px-3 text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => remove(p.id)}
-                    disabled={isDemo}
+                   
                     aria-label="Supprimer"
                   >
                     <Trash2 size={14} />

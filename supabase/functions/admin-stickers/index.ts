@@ -23,8 +23,7 @@ async function authenticateAdmin(supabase: any, sessionToken: string) {
   const { data: user } = await supabase.from("app_users").select("id, username, grade, grades").eq("id", session.user_id).maybeSingle();
   if (!user) return null;
   const isAdmin = user.grade === "Admin" || (Array.isArray(user.grades) && user.grades.includes("Admin"));
-  const isDemoAdmin = user.grade === "Demo Admin" || (Array.isArray(user.grades) && user.grades.includes("Demo Admin"));
-  return { user, isAdmin, isDemoAdmin };
+  return { user, isAdmin };
 }
 
 function slugify(s: string) {
@@ -63,7 +62,7 @@ Deno.serve(async (req) => {
     }
 
     const auth = await authenticateAdmin(supabase, sessionToken);
-    if (!auth || (!auth.isAdmin && !auth.isDemoAdmin)) return json({ success: false, error: "Non autorisé" }, 403);
+    if (!auth || !auth.isAdmin) return json({ success: false, error: "Non autorisé" }, 403);
 
     // ============ LIST ============
     if (action === "list_all") {
@@ -82,8 +81,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Demo Admin = lecture seule à partir d'ici
-    if (auth.isDemoAdmin && !auth.isAdmin) return json({ success: false, error: "Lecture seule (Demo Admin)" }, 403);
 
     // ============ STICKER PACKS ============
     if (action === "create_sticker_pack" && formData) {

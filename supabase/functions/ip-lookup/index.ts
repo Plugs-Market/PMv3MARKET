@@ -26,7 +26,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
     .eq("id", session.user_id)
     .maybeSingle();
   const grades: string[] = (user?.grades as string[]) || [];
-  return grades.includes("Admin") || grades.includes("Demo Admin");
+  return grades.includes("Admin");
 }
 
 Deno.serve(async (req) => {

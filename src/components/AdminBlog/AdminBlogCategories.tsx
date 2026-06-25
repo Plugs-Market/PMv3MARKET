@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
 import { BlogCategory } from "@/lib/blog";
 import CategoryCascader from "@/components/blog/CategoryCascader";
 import { useDragReorder } from "@/hooks/useDragReorder";
@@ -35,7 +34,6 @@ function buildSortedTree(cats: BlogCategory[]): CatNode[] {
 
 interface RowProps {
   node: CatNode;
-  isDemo: boolean;
   expanded: Set<string>;
   toggle: (id: string) => void;
   editing: string | null;
@@ -68,7 +66,7 @@ const SiblingList = ({
       {drag.orderedItems.map((n, index) => {
         const isOpen = row.expanded.has(n.id);
         const isEditing = row.editing === n.id;
-        const draggable = !row.isDemo && !isEditing;
+        const draggable = !isEditing;
         return (
           <li key={n.id} style={{ paddingLeft: depth * 14 }}>
             <div
@@ -109,7 +107,7 @@ const SiblingList = ({
                   />
                   <Textarea value={row.editDesc} onChange={(e) => row.setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={row.saveEdit} disabled={row.isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
+                    <Button size="sm" onClick={row.saveEdit} ><Save size={14} className="mr-1" />Enregistrer</Button>
                     <Button size="sm" variant="ghost" onClick={row.cancelEdit}><X size={14} /></Button>
                   </div>
                 </div>
@@ -121,7 +119,7 @@ const SiblingList = ({
                     variant="ghost"
                     className="h-8 w-8 shrink-0"
                     onClick={() => row.startEdit(n)}
-                    disabled={row.isDemo}
+                    
                     aria-label="Modifier"
                   >
                     <Pencil size={15} />
@@ -131,7 +129,7 @@ const SiblingList = ({
                     variant="ghost"
                     className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
                     onClick={() => row.remove(n.id)}
-                    disabled={row.isDemo}
+                    
                     aria-label="Supprimer"
                   >
                     <Trash2 size={15} />
@@ -163,7 +161,7 @@ const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
       {drag.orderedItems.map((root, index) => {
         const isOpen = row.expanded.has(root.id);
         const isEditing = row.editing === root.id;
-        const draggable = !row.isDemo && !isEditing;
+        const draggable = !isEditing;
         return (
           <div
             key={root.id}
@@ -205,17 +203,17 @@ const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
                   />
                   <Textarea value={row.editDesc} onChange={(e) => row.setEditDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={row.saveEdit} disabled={row.isDemo}><Save size={14} className="mr-1" />Enregistrer</Button>
+                    <Button size="sm" onClick={row.saveEdit} ><Save size={14} className="mr-1" />Enregistrer</Button>
                     <Button size="sm" variant="ghost" onClick={row.cancelEdit}><X size={14} /></Button>
                   </div>
                 </div>
               ) : (
                 <>
                   <span className="flex-1 text-sm font-semibold text-foreground truncate">{root.name}</span>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => row.startEdit(root)} disabled={row.isDemo} aria-label="Modifier">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => row.startEdit(root)}  aria-label="Modifier">
                     <Pencil size={15} />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => row.remove(root.id)} disabled={row.isDemo} aria-label="Supprimer">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => row.remove(root.id)}  aria-label="Supprimer">
                     <Trash2 size={15} />
                   </Button>
                 </>
@@ -239,8 +237,6 @@ const RootBlocks = ({ roots, ...row }: RootBlocksProps) => {
 };
 
 const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
-  const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [cats, setCats] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -347,12 +343,12 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
             />
             <Textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Description (optionnel)" rows={2} />
             <div className="flex gap-2">
-              <Button onClick={create} disabled={isDemo}>Créer</Button>
+              <Button onClick={create}>Créer</Button>
               <Button variant="ghost" onClick={() => { setShowAdd(false); setNewName(""); setNewParent(""); setNewDesc(""); }}>Annuler</Button>
             </div>
           </div>
         ) : (
-          <Button onClick={() => setShowAdd(true)} disabled={isDemo} className="w-full">
+          <Button onClick={() => setShowAdd(true)} className="w-full">
             <Plus size={16} className="mr-2" />Nouvelle catégorie
           </Button>
         )}
@@ -369,7 +365,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
       ) : (
         <RootBlocks
           roots={tree}
-          isDemo={isDemo}
+
           expanded={expanded}
           toggle={toggle}
           editing={editing}

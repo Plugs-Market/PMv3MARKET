@@ -3,7 +3,6 @@ import { ArrowLeft, MessageSquare, Trash2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
 import { markdownUser } from "@/lib/markdownUser";
 
 interface CommentRow {
@@ -16,8 +15,6 @@ interface CommentRow {
 }
 
 const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
-  const { user } = useAuth();
-  const isDemo = user?.grade === "Demo Admin";
   const [items, setItems] = useState<CommentRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -53,11 +50,11 @@ const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
                 <span className="text-sm font-semibold text-primary">{c.author_name}</span>
                 <div className="flex items-center gap-2">
                   {c.is_hidden && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/20 text-destructive">Masqué</span>}
-                  <button onClick={() => act(c.is_hidden ? "show_comment" : "hide_comment", c.id)} disabled={isDemo}
+                  <button onClick={() => act(c.is_hidden ? "show_comment" : "hide_comment", c.id)}
                     className="text-muted-foreground hover:text-primary disabled:opacity-40">
                     {c.is_hidden ? <Eye size={14} /> : <EyeOff size={14} />}
                   </button>
-                  <button onClick={() => act("delete_comment", c.id)} disabled={isDemo}
+                  <button onClick={() => act("delete_comment", c.id)}
                     className="text-muted-foreground hover:text-destructive disabled:opacity-40">
                     <Trash2 size={14} />
                   </button>
