@@ -326,7 +326,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
-  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp" | "device"; value: string } | null>(null);
 
   // Détecte UID cookie (UUID v4, 36 caractères) ou fingerprint hash (sha256 hex, 64 caractères)
   const detectDeviceQuery = (q: string): { kind: "uid" | "fp"; value: string } | null => {
