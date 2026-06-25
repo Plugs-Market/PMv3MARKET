@@ -463,8 +463,9 @@ const CartPage = () => {
 
   const handleCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
-    if (!user || items.length === 0 || !selectedPaymentMethod) return;
-    if (selectedPaymentMethod === "balance" && !balanceCanAfford) return;
+    const effectiveMethod: CheckoutMethod = total <= 0 ? "balance" : (selectedPaymentMethod as CheckoutMethod);
+    if (!user || items.length === 0 || !effectiveMethod) return;
+    if (effectiveMethod === "balance" && total > 0 && !balanceCanAfford) return;
     if (needsShipping) { toast.error("Veuillez sélectionner un mode de livraison"); return; }
     if (needsFormData) { toast.error("Veuillez remplir les informations de livraison"); return; }
 
