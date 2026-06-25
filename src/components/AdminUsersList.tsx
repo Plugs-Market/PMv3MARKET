@@ -785,7 +785,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Chargement...</p>
           ) : (
             <div className="space-y-3">
-              {filteredSite.map((u) => {
+              {filteredSite.slice(0, visibleSite).map((u) => {
                 const dLink = discordLinkByAppUserId.get(u.id);
                 return (
                 <div key={u.id} className={`p-4 rounded-xl bg-card card-neon-border ${u.is_banned ? "border-destructive/30 opacity-80" : ""}`}>
