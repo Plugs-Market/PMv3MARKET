@@ -170,8 +170,8 @@ Deno.serve(async (req) => {
         const { notifyAdmin } = await import("../_shared/notify-admin.ts");
         await notifyAdmin(supabase, "gift_redeemed", {
           username: u2?.username || user.username,
-          product: prod?.name || "",
-          variant: (varRes as any)?.data?.label || "",
+          product: productName || "",
+          variant: variantLabel || "",
           points: gift.points_cost,
         });
       } catch { /* ignore */ }
