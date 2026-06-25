@@ -784,21 +784,23 @@ Deno.serve(async (req) => {
       if (chatIds.length) {
         const { data: fpRows } = await supabase
           .from("user_session_history")
-          .select("telegram_chat_id, visitor_uid, fp_combined_hash, last_seen_at")
+          .select("telegram_chat_id, visitor_uid, fp_combined_hash, device_hash, last_seen_at")
           .in("telegram_chat_id", chatIds)
           .not("fp_combined_hash", "is", null)
           .order("last_seen_at", { ascending: false });
-        const fpMap = new Map<number, { fp: string | null; uid: string | null }>();
+        const fpMap = new Map<number, { fp: string | null; uid: string | null; dev: string | null }>();
         for (const r of fpRows || []) {
           const cid = Number((r as any).telegram_chat_id);
           if (!Number.isFinite(cid) || fpMap.has(cid)) continue;
-          fpMap.set(cid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null });
+          fpMap.set(cid, { fp: (r as any).fp_combined_hash ?? null, uid: (r as any).visitor_uid ?? null, dev: (r as any).device_hash ?? null });
         }
         for (const u of decryptedUsers) {
           const m = fpMap.get(Number(u.chat_id));
           u.fp_combined_hash = m?.fp ?? null;
           u.visitor_uid = m?.uid ?? null;
+          u.device_hash = m?.dev ?? null;
         }
+
       }
 
       return new Response(
