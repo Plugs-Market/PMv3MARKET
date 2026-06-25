@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
 
     /* ---- ping ---- */
     if (action === "ping") {
-      const configured = !!Deno.env.get("CBDEAU_API_KEY");
+      const configured = !!(await getApiToken("cbdeau"));
       if (!configured) return json({ success: true, configured: false });
       try {
         const list = await fetchFeed();
