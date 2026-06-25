@@ -65,7 +65,7 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
   const prodMap = new Map((prodsRes.data || []).map((p: any) => [p.id, p]));
   const varMap = new Map((varsRes.data || []).map((v: any) => [v.id, v]));
 
-  return list.map((g) => {
+  return await Promise.all(list.map(async (g) => {
     const p: any = prodMap.get(g.product_id) || null;
     const v: any = g.variant_id ? varMap.get(g.variant_id) || null : null;
     return {
@@ -78,8 +78,8 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
       product: p
         ? {
             id: p.id,
-            name: p.name,
-            description: p.description,
+            name: await safeDecrypt(p.name),
+            description: await safeDecrypt(p.description),
             price: Number(p.price),
             image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
             is_active: p.is_active,
@@ -87,7 +87,7 @@ async function listGifts(supabase: ReturnType<typeof createClient>) {
         : null,
       variant: v ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null } : null,
     };
-  });
+  }));
 }
 
 Deno.serve(async (req) => {
