@@ -158,16 +158,58 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                     </span>
                   </div>
                   {!hideSensitive && (s.visitor_uid || s.fp_combined_hash) && (
-                    <div className="flex flex-col gap-0.5 pl-[20px] text-[10px] text-muted-foreground font-mono">
+                    <div className="flex flex-col gap-1 pl-[20px] text-[10px] text-muted-foreground font-mono">
                       {s.visitor_uid && (
-                        <span className="flex items-center gap-1" title={`Cookie UID: ${s.visitor_uid}`}>
-                          <Cookie size={10} /> {s.visitor_uid.slice(0, 8)}…{s.visitor_uid.slice(-4)}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Cookie size={10} className="shrink-0" />
+                          <span title={s.visitor_uid} className="truncate">
+                            {s.visitor_uid.slice(0, 8)}…{s.visitor_uid.slice(-4)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(s.visitor_uid!, "UID")}
+                            className="p-0.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                            title="Copier l'UID"
+                          >
+                            <Copy size={10} />
+                          </button>
+                          {(s.shared_uid_count ?? 0) > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setDeviceLookup({ kind: "uid", value: s.visitor_uid! })}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold hover:bg-amber-500/25 transition-colors"
+                              title="Voir les sujets partageant cet UID"
+                            >
+                              <Users size={9} /> {s.shared_uid_count}
+                            </button>
+                          )}
+                        </div>
                       )}
                       {s.fp_combined_hash && (
-                        <span className="flex items-center gap-1" title={`Fingerprint: ${s.fp_combined_hash}`}>
-                          <Fingerprint size={10} /> {s.fp_combined_hash.slice(0, 12)}…
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Fingerprint size={10} className="shrink-0" />
+                          <span title={s.fp_combined_hash} className="truncate">
+                            {s.fp_combined_hash.slice(0, 12)}…
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(s.fp_combined_hash!, "Fingerprint")}
+                            className="p-0.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                            title="Copier le fingerprint"
+                          >
+                            <Copy size={10} />
+                          </button>
+                          {(s.shared_fp_count ?? 0) > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setDeviceLookup({ kind: "fp", value: s.fp_combined_hash! })}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold hover:bg-amber-500/25 transition-colors"
+                              title="Voir les sujets partageant ce fingerprint"
+                            >
+                              <Users size={9} /> {s.shared_fp_count}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
