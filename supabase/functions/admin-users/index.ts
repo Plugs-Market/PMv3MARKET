@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       }
       let query = supabase
         .from("user_session_history")
-        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id")
+        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, user_id, telegram_chat_id, visitor_uid, fp_canvas_hash, fp_webgl_hash, fp_audio_hash, fp_combined_hash")
         .order("last_seen_at", { ascending: false })
         .limit(500);
       if (target_subject_key) query = query.eq("subject_key", String(target_subject_key));
@@ -207,7 +207,15 @@ Deno.serve(async (req) => {
         let ua: string | null = null;
         try { if (r.ip_encrypted) ip = await decryptAes(r.ip_encrypted); } catch { ip = r.ip_encrypted; }
         try { if (r.user_agent_encrypted) ua = await decryptAes(r.user_agent_encrypted); } catch { ua = r.user_agent_encrypted; }
-        return { id: r.id, ip, user_agent: ua, first_seen_at: r.first_seen_at, last_seen_at: r.last_seen_at, seen_count: r.seen_count };
+        return {
+          id: r.id, ip, user_agent: ua,
+          first_seen_at: r.first_seen_at, last_seen_at: r.last_seen_at, seen_count: r.seen_count,
+          visitor_uid: r.visitor_uid ?? null,
+          fp_canvas_hash: r.fp_canvas_hash ?? null,
+          fp_webgl_hash: r.fp_webgl_hash ?? null,
+          fp_audio_hash: r.fp_audio_hash ?? null,
+          fp_combined_hash: r.fp_combined_hash ?? null,
+        };
       }));
       return new Response(
         JSON.stringify({ success: true, sessions }),
