@@ -96,6 +96,7 @@ const App = () => (
                     <Route path="/referrals" element={<ReferralsPage />} />
                     <Route path="/tg-invite" element={<TgInvitePage />} />
                     <Route path="/discord-verify/:token" element={<DiscordVerifyPage />} />
+                    <Route path="/gifts" element={<GiftsPage />} />
                   </Routes>
                 )}
               </RouteTransitions>
