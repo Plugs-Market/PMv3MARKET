@@ -978,6 +978,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 </div>
                 );
               })}
+              <InfiniteSentinel hasMore={visibleSite < filteredSite.length} onLoadMore={() => setVisibleSite((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
