@@ -137,6 +137,8 @@ interface TelegramUser {
   last_ip?: string | null;
   last_ip_at?: string | null;
   last_user_agent?: string | null;
+  fp_combined_hash?: string | null;
+  visitor_uid?: string | null;
 }
 
 const GRADES: { value: string; label: string; classes: string }[] = [
