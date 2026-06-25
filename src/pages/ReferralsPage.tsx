@@ -617,6 +617,18 @@ const ReferralsPage = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {step.pointsReward > 0 && (
+                      <div className="flex items-center gap-1 mr-2">
+                        <Coins size={14} className={isReached ? "text-yellow-400" : "text-muted-foreground/40"} />
+                        <span
+                          className={`text-sm font-bold ${
+                            isReached ? "text-yellow-400" : "text-muted-foreground/60"
+                          }`}
+                        >
+                          {step.pointsReward}
+                        </span>
+                      </div>
+                    )}
                     <Users size={14} className={isReached ? "text-primary" : "text-muted-foreground/40"} />
                     <span
                       className={`text-sm font-bold ${
