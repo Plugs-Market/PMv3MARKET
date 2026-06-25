@@ -36,6 +36,40 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.110.0",
+    date: "2026-06-25",
+    title: "Admin Utilisateurs — popup appareil 3 onglets, copie IP & scroll infini 50/50",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🕵️ APPAREILS PARTAGÉS — POPUP REFONDUE ━━━━━━━━━━",
+      "Le bouton « Voir toutes les sessions » sur un utilisateur (Site / Telegram / Discord) ouvre désormais directement la popup transverse par fingerprint quand celui-ci est connu — beaucoup plus utile que l'ancien listing de sessions par compte.",
+      "Popup à 3 onglets : 📇 Comptes (tous les comptes — site, Telegram, visiteurs — qui partagent l'appareil), 🌐 IPs (historique complet de toutes les adresses IP utilisées par ce fingerprint), 📱 Appareils (types d'appareils/navigateurs différents détectés).",
+      "Agrégation backend complète : les IPs et appareils ne sont plus limités aux sessions ayant un fingerprint, mais incluent TOUTES les sessions des comptes liés (ex. plugs market passe de 3 à 131+ IPs visibles).",
+      "Bouton « Copier » à côté de chaque IP et de chaque appareil dans les 3 onglets de la popup.",
+      "━━━━━━━━━━ 📋 LISTING UTILISATEURS — COPIE IP & ORDRE ━━━━━━━━━━",
+      "Nouveau bouton 📋 « Copier l'IP » à côté de chaque adresse IP dans les listings Site / Telegram / Discord.",
+      "Suppression du « clic long pour copier » qui bloquait la copie sur mobile — un simple clic sur l'IP ouvre toujours la popup d'infos (lookup).",
+      "Ordre harmonisé : Adresse IP → badge nombre de comptes partageant l'IP → icône Copier (identique au layout fingerprint).",
+      "━━━━━━━━━━ 📜 SCROLL INFINI 50/50 ━━━━━━━━━━",
+      "Les 3 listings (Site, Telegram, Discord) affichent désormais 50 utilisateurs à la fois au lieu de tout charger — bien plus fluide sur les comptes avec 300+ utilisateurs Telegram.",
+      "Chargement automatique des 50 suivants à l'approche du bas de la liste, avec petit spinner « Chargement des suivants… ». Aucune action requise de l'utilisateur.",
+      "Le compteur visible se réinitialise automatiquement quand on tape dans la recherche ou rafraîchit la liste.",
+      "━━━━━━━━━━ 🎨 DISCORD — CARTE BANNIÈRE ━━━━━━━━━━",
+      "Correction d'affichage : l'avatar des utilisateurs Discord sans bannière était mal positionné. La bande de bannière a maintenant toujours la même hauteur (couleur d'accent ou fond secondaire si absente), pour un layout d'avatar identique à tous les utilisateurs.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE ━━━━━━━━━━",
+      "Redéployer l'edge function `admin-users` (logique `lookup_device` enrichie).",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminUsersList.tsx",
+        "src/components/SharedDeviceDialog.tsx",
+        "supabase/functions/admin-users/index.ts",
+      ],
+    },
+  },
+
+
+  {
     version: "2.109.0",
     date: "2026-06-24",
     title: "Tarifs VIP GOLD réels CBD'EAU, marge auto & masquage accueil corrigé",
