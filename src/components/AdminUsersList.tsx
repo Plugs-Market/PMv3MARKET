@@ -1103,7 +1103,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedCount={u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} /></div>
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} /></div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
