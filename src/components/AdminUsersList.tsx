@@ -245,6 +245,15 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [refreshingReach, setRefreshingReach] = useState(false);
   const [lookupIp, setLookupIp] = useState<string | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<{ userId?: string; chatId?: number; subjectKey?: string; title?: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+
+  // Détecte UID cookie (UUID v4, 36 caractères) ou fingerprint hash (sha256 hex, 64 caractères)
+  const detectDeviceQuery = (q: string): { kind: "uid" | "fp"; value: string } | null => {
+    const t = q.trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return { kind: "uid", value: t.toLowerCase() };
+    if (/^[0-9a-f]{64}$/i.test(t)) return { kind: "fp", value: t.toLowerCase() };
+    return null;
+  };
 
   // Visiteurs (legacy — uniquement pour les sessions des utilisateurs inscrits/Telegram)
   interface VisitorRow {
