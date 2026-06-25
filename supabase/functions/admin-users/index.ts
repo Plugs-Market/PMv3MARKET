@@ -259,34 +259,8 @@ Deno.serve(async (req) => {
     // Retourne la liste des "sujets" distincts (compte inscrit, utilisateur Telegram, visiteur anonyme)
     // qui ont partagé cette empreinte.
     if (action === "lookup_device") {
-      const { visitor_uid: lookup_uid, fp_combined_hash: lookup_fp } = await (async () => {
-        // Body déjà lu plus haut — on récupère depuis l'objet destructuré global
-        return { visitor_uid: (globalThis as any).__noop, fp_combined_hash: (globalThis as any).__noop };
-      })().catch(() => ({ visitor_uid: null, fp_combined_hash: null }));
-      // (Le body a déjà été parsé en haut — on relit via les paramètres standards)
-      const _uid = (arguments as any) && null;
-      void _uid;
-      const body_uid = (typeof (globalThis as any).__last_body === "object" ? (globalThis as any).__last_body?.visitor_uid : null) || lookup_uid;
-      const body_fp  = (typeof (globalThis as any).__last_body === "object" ? (globalThis as any).__last_body?.fp_combined_hash : null) || lookup_fp;
-      // Fallback : on réutilise les variables exposées via le destructuring initial
-      const v_uid: string | null = (body_uid as string | null) ?? ((typeof (await Promise.resolve((globalThis as any).__noop)) === "string") ? null : null);
-      void v_uid;
-      // Approche simple : on relit le body
-      // (le body a déjà été consommé par req.json() plus haut → on utilise les champs déstructurés)
-      const targetUid: string | null = typeof (target_visitor_id as any) === "string" && (target_visitor_id as string).length >= 32 ? (target_visitor_id as string) : null;
-      void targetUid;
-      // On expose directement via deux nouveaux champs envoyés depuis le client
-      const reqBodyUid: string | null = (typeof (req as any).__uid === "string") ? (req as any).__uid : null;
-      void reqBodyUid;
-      // Impl finale : on a en réalité besoin d'extraire visitor_uid/fp_combined_hash du body initial.
-      // Re-parse simple via clonage en amont serait idéal mais le stream est déjà consommé.
-      // On expose ces deux paramètres au top-level destructuring → voir patch plus haut.
-      return new Response(JSON.stringify({ error: "lookup_device: implémentation interne — utiliser action='lookup_device_v2'" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-
-    if (action === "lookup_device_v2") {
-      const v_uid: string | null = (typeof (globalThis as any).__lookup_uid === "string") ? (globalThis as any).__lookup_uid : null;
-      const v_fp:  string | null = (typeof (globalThis as any).__lookup_fp  === "string") ? (globalThis as any).__lookup_fp  : null;
+      const v_uid: string | null = typeof lookup_visitor_uid === "string" && lookup_visitor_uid.length > 0 ? lookup_visitor_uid : null;
+      const v_fp:  string | null = typeof lookup_fp_combined_hash === "string" && lookup_fp_combined_hash.length > 0 ? lookup_fp_combined_hash : null;
       if (!v_uid && !v_fp) {
         return new Response(JSON.stringify({ error: "Paramètres manquants" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
