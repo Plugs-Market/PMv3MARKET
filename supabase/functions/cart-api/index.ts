@@ -179,6 +179,50 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Gift claim: validate the redemption belongs to this user and is still pending.
+      // Skip if a cart_item with this redemption already exists (idempotent).
+      let effectiveGiftRedemptionId: string | null = null;
+      let effectivePrice = price;
+      if (gift_redemption_id) {
+        const { data: redemption } = await supabase
+          .from("gift_redemptions")
+          .select("id, user_id, product_id, variant_id, status, claimed_at")
+          .eq("id", gift_redemption_id)
+          .maybeSingle();
+        if (!redemption || redemption.user_id !== user.id) {
+          return new Response(JSON.stringify({ success: false, error: "Cadeau introuvable" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (redemption.status !== "pending" || redemption.claimed_at) {
+          return new Response(JSON.stringify({ success: false, error: "Ce cadeau a déjà été récupéré" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (redemption.product_id !== product_id || (redemption.variant_id || null) !== (variant_id || null)) {
+          return new Response(JSON.stringify({ success: false, error: "Le produit ne correspond pas au cadeau" }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: existingGiftItem } = await supabase
+          .from("cart_items")
+          .select("id")
+          .eq("gift_redemption_id", gift_redemption_id)
+          .maybeSingle();
+        if (existingGiftItem) {
+          const { count: c0 } = await supabase
+            .from("cart_items")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id);
+          return new Response(JSON.stringify({ success: true, cart_count: c0 || 0, already: true }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        effectiveGiftRedemptionId = gift_redemption_id;
+        effectivePrice = 0;
+      }
+
+
       // Block VITRINE products from being added to cart
       const { data: productCheck } = await supabase
         .from("products")
