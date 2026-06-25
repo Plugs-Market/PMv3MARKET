@@ -1121,9 +1121,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <button
                           type="button"
                           onClick={() => {
-                            if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                            if (u.device_hash) setDeviceLookup({ kind: "device", value: u.device_hash });
+                            else if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
                             else setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) });
                           }}
+
                           className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors"
                         >
                           <Clock size={10} /> Voir toutes les sessions
