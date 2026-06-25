@@ -17,8 +17,8 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function authHeaders(): Record<string, string> | null {
-  const key = Deno.env.get("BITREFILL_API_KEY");
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const key = await getApiToken("bitrefill");
   if (!key) return null;
   if (key.includes(":") && !key.startsWith("sk_")) {
     return { Authorization: "Basic " + btoa(key) };
@@ -27,7 +27,7 @@ function authHeaders(): Record<string, string> | null {
 }
 
 async function brFetch(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; body: any }> {
-  const h = authHeaders();
+  const h = await authHeaders();
   if (!h) return { ok: false, status: 401, body: { error: "BITREFILL_API_KEY non configurée" } };
   const res = await fetch(`${BITREFILL_BASE}${path}`, {
     ...init,
