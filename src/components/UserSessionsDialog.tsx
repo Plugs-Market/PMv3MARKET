@@ -42,7 +42,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp"; value: string } | null>(null);
+  const [deviceLookup, setDeviceLookup] = useState<{ kind: "uid" | "fp" | "device"; value: string } | null>(null);
 
   const copyToClipboard = async (text: string, label: string) => {
     try {
