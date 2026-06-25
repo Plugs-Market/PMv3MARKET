@@ -327,10 +327,13 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Anonymous visitor history — keyed on stable cookie UID (fallback: ip+ua hash)
+    // Anonymous visitor history — prefer the hardware fingerprint as a stable identity
+    // across cookie loss / Safari ITP / private mode. Fallback chain: fp → cookie UID → ip+ua.
     const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
     const deterministicVisitorId = fingerprint.slice(0, 32);
-    const anonymousKey = visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`;
+    const anonymousKey = fpCombined
+      ? `visitor:fp:${fpCombined}`
+      : (visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`);
 
     if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
       await recordSession({ subjectKey: anonymousKey });
