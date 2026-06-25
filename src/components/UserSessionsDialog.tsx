@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat } from "lucide-react";
+import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat, Fingerprint, Cookie } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { supabase } from "@/integrations/supabase/client";
 
