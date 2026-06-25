@@ -221,7 +221,7 @@ const IpDisplayButton = ({ ip, onLookup, className, title, children }: { ip: str
   );
 };
 
-const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void }) => {
+const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sharedCount }: { hash?: string | null; hidden?: boolean; indent?: boolean; showMissing?: boolean; onShared?: (hash: string) => void; sharedCount?: number }) => {
   if (!hash && !showMissing) return null;
   const short = hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : "—";
   const copy = (e: React.MouseEvent) => {
@@ -244,6 +244,15 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared }: {
       <span className="font-mono text-foreground/80 text-[11px] truncate min-w-0" title={hidden || !hash ? "" : hash}>
         {hash ? (hidden ? "••••••••" : short) : "—"}
       </span>
+      {!hidden && hash && sharedCount && sharedCount >= 1 && (
+        <span
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-bold shrink-0"
+          title={`${sharedCount} sujets partagent cet appareil`}
+        >
+          <Users size={10} />
+          {sharedCount}
+        </span>
+      )}
       {!hidden && hash && (
         <>
           <button
@@ -652,6 +661,16 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return acc;
   }, [discordUsers]);
 
+  // Compteur global de sujets distincts par fingerprint (site + telegram + discord)
+  const fpSharedCounts = useMemo(() => {
+    const acc: Record<string, number> = {};
+    const bump = (h?: string | null) => { if (h) acc[h] = (acc[h] || 0) + 1; };
+    for (const u of users) bump((u as any).fp_combined_hash);
+    for (const u of tgUsers) bump((u as any).fp_combined_hash);
+    for (const u of discordUsers) bump((u as any).fp_combined_hash);
+    return acc;
+  }, [users, tgUsers, discordUsers]);
+
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
 
 
@@ -849,7 +868,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
+                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedCount={u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -1047,7 +1066,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} /></div>
+                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedCount={u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} /></div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1245,7 +1264,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
-                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
+                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing sharedCount={(u as any).fp_combined_hash ? fpSharedCounts[(u as any).fp_combined_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: "fp", value: h })} />
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
