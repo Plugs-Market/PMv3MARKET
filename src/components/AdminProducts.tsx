@@ -217,6 +217,8 @@ const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?
 
   const goToSection = (section: typeof activeSection) => {
     setActiveSection(section);
+    if (section === "apis") localStorage.setItem("admin_products_section", "apis");
+    else localStorage.removeItem("admin_products_section");
     scrollToPageTop();
   };
 
