@@ -264,6 +264,30 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
   );
 };
 
+const PAGE_VISIBLE = 50;
+
+const InfiniteSentinel = ({ hasMore, onLoadMore }: { hasMore: boolean; onLoadMore: () => void }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) onLoadMore(); },
+      { rootMargin: "300px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasMore, onLoadMore]);
+  if (!hasMore) return null;
+  return (
+    <div ref={ref} className="flex items-center justify-center py-6 text-muted-foreground gap-2 text-xs">
+      <Loader2 size={16} className="animate-spin text-primary" />
+      Chargement des suivants…
+    </div>
+  );
+};
+
 const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
 
