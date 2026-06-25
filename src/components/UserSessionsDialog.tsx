@@ -206,20 +206,25 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                           >
                             <Copy size={10} />
                           </button>
-                          {(s.shared_fp_count ?? 0) > 1 && (
+                          {((s.shared_device_count ?? 0) > 1 || (s.shared_fp_count ?? 0) > 1) && (
                             <button
                               type="button"
-                              onClick={() => setDeviceLookup({ kind: "fp", value: s.fp_combined_hash! })}
+                              onClick={() => setDeviceLookup(
+                                s.device_hash
+                                  ? { kind: "device", value: s.device_hash }
+                                  : { kind: "fp", value: s.fp_combined_hash! }
+                              )}
                               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold hover:bg-amber-500/25 transition-colors"
-                              title="Voir les sujets partageant ce fingerprint"
+                              title="Voir les comptes partageant cet appareil"
                             >
-                              <Users size={9} /> {s.shared_fp_count}
+                              <Users size={9} /> {s.shared_device_count || s.shared_fp_count}
                             </button>
                           )}
                         </div>
                       )}
                     </div>
                   )}
+
                   <div className="flex items-center gap-3 pl-[20px] text-[10px] text-muted-foreground flex-wrap">
                     <span className="flex items-center gap-1"><Clock size={10} /> Dernière : {fmt(s.last_seen_at)}</span>
                     <span className="flex items-center gap-1"><Repeat size={10} /> {s.seen_count}×</span>
