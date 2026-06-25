@@ -24,7 +24,9 @@ type TicketButton = { id: string; label: string; panel_name: string };
 const AdminProducts = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const { user } = useAuth();
   const { categories, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis">(
+    () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
+  );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
 
   // ---- Discord auto-post ----
