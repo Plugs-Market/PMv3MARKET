@@ -59,7 +59,9 @@ interface DiscordVerifiedUser {
   banned_at?: string | null;
   fp_combined_hash?: string | null;
   visitor_uid?: string | null;
+  device_hash?: string | null;
 }
+
 
 // Discord public badges (from public_flags bitfield)
 const DISCORD_BADGES: { bit: number; label: string; emoji: string }[] = [
