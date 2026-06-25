@@ -1161,7 +1161,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <p className="text-muted-foreground text-center py-12">Aucun utilisateur Discord vérifié</p>
           ) : (
             <div className="space-y-3">
-              {filteredDiscord.map((u) => {
+              {filteredDiscord.slice(0, visibleDiscord).map((u) => {
                 const displayName = u.discord_global_name || u.discord_username || u.discord_id;
                 const avatarUrl = buildDiscordAvatarUrl(u.avatar, u.discord_id);
                 const bannerUrl = buildDiscordBannerUrl(u.banner, u.discord_id);
