@@ -1349,6 +1349,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                   </Card>
                 );
               })}
+              <InfiniteSentinel hasMore={visibleDiscord < filteredDiscord.length} onLoadMore={() => setVisibleDiscord((v) => v + PAGE_VISIBLE)} />
             </div>
           )}
         </TabsContent>
