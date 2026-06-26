@@ -36,6 +36,41 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.115.0",
+    date: "2026-06-26",
+    title: "Statuts inline tickets/commandes, page Transactions de rechargement dédiée, auto-annulation paiements >2h",
+    scope: "requires-config",
+    changes: [
+      "**Tickets — modification du statut inline** : sur la page Admin → Service client → Tickets, un sélecteur de statut (`open`, `replied`, `closed`) remplace le badge statique et permet de changer le statut directement depuis la liste, sans ouvrir le ticket (même UX que pour les commandes).",
+      "**Tickets archivés — bouton icône** : l'accès aux tickets archivés est déplacé sur la page Tickets via un bouton icône à gauche du bouton refresh (basculement liste active ⇄ archives). Le widget « Tickets archivés » de la page Service client est supprimé.",
+      "**Commandes archivées — bouton icône** : même traitement pour les commandes, basculement direct depuis la page Commandes via un bouton icône à gauche du refresh. Le widget « Commandes archivées » de la page Service client est supprimé.",
+      "**Modes de paiement — refonte UI** : l'historique des transactions de rechargement (BTC/LTC/ETH/PCS) est déplacé sur une page dédiée, accessible via un bouton icône à droite du titre « Modes de paiement ». La liste utilise une mise en page en cartes (au lieu d'un tableau) cohérente avec les listes Commandes / Utilisateurs / Produits.",
+      "**Transactions de rechargement — pagination 50/50 + scroll infini** : chargement automatique par lots de 50 via `IntersectionObserver`, scroll d'arrière-plan figé tant que la popup de changement de statut est ouverte.",
+      "**Transactions de rechargement — type de transaction** : chaque ligne affiche un badge supplémentaire indiquant l'origine — « Commande » (paiement d'une commande panier) ou « Wallet » (rechargement crédit wallet, y compris coupons PCS).",
+      "**Statut éditable** : le statut de chaque transaction (`pending`, `confirmed`, `expired`, `cancelled` pour crypto ; `open`, `completed`, `cancelled` pour PCS) reste modifiable directement depuis la nouvelle UI carte via le même badge interactif qu'avant.",
+      "**🆕 Auto-annulation des paiements crypto en attente > 2 h** : tout paiement BTC / LTC / ETH resté en `pending` ou `detected` depuis plus de **2 heures** passe automatiquement en `cancelled`. Si le paiement est rattaché à une **commande**, celle-ci passe également en `annulee`. Si c'était un **rechargement wallet**, seul le paiement est annulé. Plus de transactions fantômes qui restent éternellement « en attente ».",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "Exécuter les 2 migrations SQL **`20260626174212`** + **`20260626174228`** : création de la fonction `public.expire_stale_pending_invoices()` (`SECURITY DEFINER`, restreinte à `service_role` + `postgres`), planification d'un job **pg_cron** `expire-stale-pending-invoices` toutes les **5 minutes**, et exécution immédiate pour purger les paiements déjà périmés.",
+      "Pré-requis : extensions **`pg_cron`** et **`pg_net`** activées (déjà actives sur le projet source — vérifier côté remix sinon le job ne sera pas planifié).",
+      "Redéployer l'edge function **`admin-shop`** (action `list_recharge_transactions` enrichie avec `kind`, `kind_label`, `order_id`).",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260626174212_6026904b-28d2-44ca-a3e9-b297894a7500.sql",
+        "supabase/migrations/20260626174228_31065f8b-caa3-484b-990a-c149be3ef5ca.sql",
+      ],
+      modified: [
+        "src/components/AdminTickets.tsx",
+        "src/components/AdminOrders.tsx",
+        "src/components/AdminCustomerService.tsx",
+        "src/components/AdminPaymentMethods.tsx",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.114.0",
     date: "2026-06-26",
     title: "Historique des points (gains & dépenses) accessible depuis Profil et Gifts",
