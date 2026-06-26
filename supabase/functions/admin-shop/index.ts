@@ -1207,6 +1207,59 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "get_paypal_ff_settings") {
+      const { data, error } = await supabase
+        .from("paypal_ff_settings")
+        .select("paypal_email, instructions, is_active, min_amount, max_amount, updated_at")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, settings: data || null }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "update_paypal_ff_settings") {
+      const { paypal_email, instructions, is_active, min_amount, max_amount } = body || {};
+      const update: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (paypal_email !== undefined) update.paypal_email = String(paypal_email || "").trim() || null;
+      if (instructions !== undefined) update.instructions = String(instructions || "").trim() || null;
+      if (is_active !== undefined) update.is_active = !!is_active;
+      if (min_amount !== undefined) update.min_amount = Math.max(1, Number(min_amount) || 5);
+      if (max_amount !== undefined) update.max_amount = Math.max(update.min_amount || 1, Number(max_amount) || 10000);
+      // Ensure row exists then update.
+      await supabase.from("paypal_ff_settings").upsert({ id: 1, ...update }, { onConflict: "id" });
+      // If turning on, ensure payment method enabled visibility:
+      if (is_active !== undefined) {
+        await supabase.from("payment_methods")
+          .update({ is_enabled: !!is_active, updated_at: new Date().toISOString() })
+          .eq("code", "paypal_ff");
+      }
+      return okResponse();
+    }
+
+    if (action === "list_paypal_ff_attempts") {
+      const limit = Math.min(Number(body.limit) || 200, 500);
+      const { data, error } = await supabase
+        .from("paypal_ff_payment_attempts")
+        .select("id, order_id, user_id, transaction_id, normalized_transaction_id, payer_email, payer_name, amount_eur, status, reason, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      const userIds = Array.from(new Set((data || []).map((r: any) => r.user_id).filter(Boolean)));
+      let usersMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        (users || []).forEach((u: any) => { usersMap[u.id] = u.username; });
+      }
+      const enriched = (data || []).map((r: any) => ({ ...r, username: usersMap[r.user_id] || "—" }));
+      return new Response(
+        JSON.stringify({ success: true, attempts: enriched }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "list_recharge_transactions") {
       const limit = Math.min(Number(body.limit) || 200, 500);
 
