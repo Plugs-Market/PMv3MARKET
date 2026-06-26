@@ -208,6 +208,50 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
   };
 
+  const handleImageUpload = async (file: File) => {
+    if (!selectedTicket) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast.error("Format non supporté (JPG, PNG, WebP)");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Fichier trop volumineux (max 10 Mo)");
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_image");
+      formData.append("session_token", token || "");
+      formData.append("ticket_id", selectedTicket.id);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/support-tickets`,
+        {
+          method: "POST",
+          body: formData,
+          headers: {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+        }
+      );
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Image envoyée");
+        await fetchMessages(selectedTicket.id);
+      } else {
+        toast.error(data.error || "Erreur d'upload");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleRedeliver = async () => {
     if (!selectedTicket || redelivering) return;
     setRedelivering(true);
