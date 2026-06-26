@@ -1214,6 +1214,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           </div>
         </DialogContent>
       </Dialog>
+      <UserInfoDialog
+        open={!!infoUser}
+        onClose={() => setInfoUser(null)}
+        userId={infoUser?.id || null}
+        username={infoUser?.username}
+      />
     </div>
   );
 };
