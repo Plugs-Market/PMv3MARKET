@@ -19,4 +19,12 @@ export default defineConfig(({ mode }) => ({
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
+  // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
+  // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé et le worker ne charge jamais.
+  optimizeDeps: {
+    exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
+  },
+  worker: {
+    format: "es",
+  },
 }));
