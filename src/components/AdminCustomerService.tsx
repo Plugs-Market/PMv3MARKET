@@ -66,7 +66,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
       )}
 
       {showTickets ? (
-        <AdminTickets archivedView={isArchivedTickets} onFullScreenChange={setIsChildFullScreen} />
+        <AdminTickets onFullScreenChange={setIsChildFullScreen} />
       ) : showOrders ? (
         <AdminOrders archivedView={isArchivedOrders} onFullScreenChange={setIsChildFullScreen} />
       ) : null}
