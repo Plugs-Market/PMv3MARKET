@@ -607,9 +607,22 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                       <ShieldCheck size={14} className="text-green-400 shrink-0" />
                     )}
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase shrink-0 ${st.color}`}>
-                    {st.label}
-                  </span>
+                  <div className="shrink-0 pointer-events-auto relative z-10" onClick={(e) => e.stopPropagation()}>
+                    <Select
+                      value={ticket.status}
+                      onValueChange={(val) => updateTicketStatus(ticket.id, val)}
+                      disabled={updatingStatus}
+                    >
+                      <SelectTrigger className={`h-6 text-[10px] font-bold uppercase px-2 py-0 rounded-full border-0 w-auto gap-1 ${st.color}`}>
+                        <SelectValue>{st.label}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="open">🟡 Ouvert</SelectItem>
+                        <SelectItem value="replied">🟢 Répondu</SelectItem>
+                        <SelectItem value="closed">⚫ Fermé</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between relative pointer-events-none">
                   <span className="text-xs text-muted-foreground">
