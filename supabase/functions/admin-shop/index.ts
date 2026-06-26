@@ -1210,7 +1210,7 @@ Deno.serve(async (req) => {
     if (action === "get_paypal_ff_settings") {
       const { data, error } = await supabase
         .from("paypal_ff_settings")
-        .select("paypal_email, instructions, is_active, min_amount, max_amount, sandbox, updated_at")
+        .select("paypal_email, instructions, is_active, min_amount, max_amount, sandbox, ipn_only, updated_at")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw error;
