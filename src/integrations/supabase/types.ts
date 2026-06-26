@@ -3224,6 +3224,7 @@ export type Database = {
           paypal_ff_payer_name: string | null
           paypal_ff_transaction_id: string | null
           paypal_ff_verified_at: string | null
+          paypal_ff_verified_via: string | null
           status: string
           total: number
           user_id: string
@@ -3237,6 +3238,7 @@ export type Database = {
           paypal_ff_payer_name?: string | null
           paypal_ff_transaction_id?: string | null
           paypal_ff_verified_at?: string | null
+          paypal_ff_verified_via?: string | null
           status?: string
           total?: number
           user_id: string
@@ -3250,6 +3252,7 @@ export type Database = {
           paypal_ff_payer_name?: string | null
           paypal_ff_transaction_id?: string | null
           paypal_ff_verified_at?: string | null
+          paypal_ff_verified_via?: string | null
           status?: string
           total?: number
           user_id?: string
@@ -3345,6 +3348,7 @@ export type Database = {
           max_amount: number
           min_amount: number
           paypal_email: string | null
+          sandbox: boolean
           updated_at: string
         }
         Insert: {
@@ -3355,6 +3359,7 @@ export type Database = {
           max_amount?: number
           min_amount?: number
           paypal_email?: string | null
+          sandbox?: boolean
           updated_at?: string
         }
         Update: {
@@ -3365,6 +3370,7 @@ export type Database = {
           max_amount?: number
           min_amount?: number
           paypal_email?: string | null
+          sandbox?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -3396,6 +3402,72 @@ export type Database = {
           normalized_transaction_id?: string
           original_transaction_id?: string
           source?: string
+        }
+        Relationships: []
+      }
+      paypal_ipn_logs: {
+        Row: {
+          created_at: string
+          custom: string | null
+          id: string
+          matched_order_id: string | null
+          mc_currency: string | null
+          mc_gross: number | null
+          memo: string | null
+          normalized_txn_id: string | null
+          parent_txn_id: string | null
+          payer_email: string | null
+          payment_date: string | null
+          payment_status: string | null
+          raw_payload: Json | null
+          reason: string | null
+          receiver_email: string | null
+          source_ip: string | null
+          txn_id: string | null
+          txn_type: string | null
+          verification_result: string
+        }
+        Insert: {
+          created_at?: string
+          custom?: string | null
+          id?: string
+          matched_order_id?: string | null
+          mc_currency?: string | null
+          mc_gross?: number | null
+          memo?: string | null
+          normalized_txn_id?: string | null
+          parent_txn_id?: string | null
+          payer_email?: string | null
+          payment_date?: string | null
+          payment_status?: string | null
+          raw_payload?: Json | null
+          reason?: string | null
+          receiver_email?: string | null
+          source_ip?: string | null
+          txn_id?: string | null
+          txn_type?: string | null
+          verification_result: string
+        }
+        Update: {
+          created_at?: string
+          custom?: string | null
+          id?: string
+          matched_order_id?: string | null
+          mc_currency?: string | null
+          mc_gross?: number | null
+          memo?: string | null
+          normalized_txn_id?: string | null
+          parent_txn_id?: string | null
+          payer_email?: string | null
+          payment_date?: string | null
+          payment_status?: string | null
+          raw_payload?: Json | null
+          reason?: string | null
+          receiver_email?: string | null
+          source_ip?: string | null
+          txn_id?: string | null
+          txn_type?: string | null
+          verification_result?: string
         }
         Relationships: []
       }

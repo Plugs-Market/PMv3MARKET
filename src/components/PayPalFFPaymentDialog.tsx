@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import {
   AlertTriangle,
   Check,
   ExternalLink,
-  Circle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
@@ -38,6 +38,7 @@ export default function PayPalFFPaymentDialog({
   const [txDate, setTxDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const pollRef = useRef<number | null>(null);
 
   const amountStr = useMemo(() => amount.toFixed(2), [amount]);
   const note = useMemo(
@@ -45,6 +46,38 @@ export default function PayPalFFPaymentDialog({
     [orderId]
   );
   const progress = step === "pay" ? 50 : 90;
+
+  // Auto-detection poll: when dialog is open & not done, poll the server every 5s
+  // to see if IPN already validated the order. Stops on success or close.
+  useEffect(() => {
+    if (!open || done) {
+      if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+      return;
+    }
+    const token = localStorage.getItem("plugs_market_token");
+    const poll = async () => {
+      const { data } = await invokeWithRetry("cart-api", {
+        body: { action: "paypal_ff_check_status", token, order_id: orderId },
+      });
+      if (data?.success && data.status === "payee") {
+        setDone(true);
+        toast.success(
+          data.verified_via === "ipn"
+            ? "Paiement détecté automatiquement ✓"
+            : isRecharge ? "Solde crédité ✓" : "Paiement validé ✓"
+        );
+        if (typeof data.new_balance === "number") onVerified?.(data.new_balance);
+        setTimeout(() => onOpenChange(false), 1500);
+      }
+    };
+    // First poll quickly, then every 5s
+    const t = window.setTimeout(poll, 1500);
+    pollRef.current = window.setInterval(poll, 5000);
+    return () => {
+      window.clearTimeout(t);
+      if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+    };
+  }, [open, done, orderId, isRecharge, onOpenChange, onVerified]);
 
   const copy = (val: string, label: string) => {
     try {
@@ -235,17 +268,25 @@ export default function PayPalFFPaymentDialog({
               <p className="text-[11px] text-muted-foreground whitespace-pre-wrap px-1">{instructions}</p>
             )}
 
-            {/* Status */}
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400/60" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
-              </span>
-              En attente du paiement…
+            {/* Auto-detection status */}
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex items-start gap-2">
+              <Zap size={14} className="text-emerald-400 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wide">
+                  Détection automatique en cours
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400/60" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Dès que PayPal nous notifie de votre paiement, votre commande est validée automatiquement. Aucune saisie nécessaire.
+                </p>
+              </div>
             </div>
 
-            <Button onClick={() => setStep("confirm")} className="w-full h-11">
-              J'ai effectué le paiement
+            <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
+              Validation manuelle (si l'auto-détection tarde)
             </Button>
           </div>
         ) : (

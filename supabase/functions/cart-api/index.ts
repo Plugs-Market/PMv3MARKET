@@ -1272,6 +1272,71 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // PAYPAL F&F STATUS POLL - user-side poll to detect auto-verification via IPN.
+    if (action === "paypal_ff_check_status") {
+      const order_id = String(body.order_id || "").trim();
+      if (!order_id) {
+        return new Response(JSON.stringify({ success: false, error: "order_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: o } = await supabase
+        .from("orders")
+        .select("id, user_id, status, total, payment_method, paypal_ff_verified_via, paypal_ff_verified_at")
+        .eq("id", order_id)
+        .maybeSingle();
+      if (!o || o.user_id !== user.id) {
+        return new Response(JSON.stringify({ success: false, error: "Commande introuvable" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // If recharge order was just auto-paid via IPN, credit wallet now (idempotent).
+      let new_balance: number | null = null;
+      if (o.status === "payee" && o.paypal_ff_verified_via === "ipn") {
+        // Heuristic: a recharge order has the single placeholder product id.
+        const { data: items } = await supabase
+          .from("order_items")
+          .select("product_id, price")
+          .eq("order_id", o.id);
+        const isRecharge = (items || []).every((it: any) => it.product_id === "00000000-0000-0000-0000-000000000000");
+        if (isRecharge) {
+          // Check if already credited by looking at a marker in attempts (status='credited')
+          const { data: existing } = await supabase
+            .from("paypal_ff_payment_attempts")
+            .select("id")
+            .eq("order_id", o.id)
+            .eq("status", "credited")
+            .limit(1);
+          if (!existing || existing.length === 0) {
+            const { data: u } = await supabase
+              .from("app_users")
+              .select("balance_eur")
+              .eq("id", user.id)
+              .maybeSingle();
+            const newBal = Number(u?.balance_eur || 0) + Number(o.total);
+            await supabase.from("app_users").update({ balance_eur: newBal }).eq("id", user.id);
+            await supabase.from("paypal_ff_payment_attempts").insert({
+              order_id: o.id,
+              user_id: user.id,
+              transaction_id: "IPN_CREDIT",
+              normalized_transaction_id: "IPNCREDIT" + o.id.replace(/-/g, "").slice(0, 8).toUpperCase(),
+              amount_eur: o.total,
+              status: "credited",
+              reason: "wallet_credit_after_ipn",
+            });
+            new_balance = newBal;
+          }
+        }
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        status: o.status,
+        verified_via: o.paypal_ff_verified_via || null,
+        verified_at: o.paypal_ff_verified_at || null,
+        new_balance,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // PAYPAL F&F RECHARGE - Creates an en_attente order; user then submits txid via verify_paypal_ff_payment.
     if (action === "paypal_ff_recharge") {
       const { data: pps } = await supabase

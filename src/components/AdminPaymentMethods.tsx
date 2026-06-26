@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings, History, SlidersHorizontal, CheckSquare, X } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings, History, SlidersHorizontal, CheckSquare, X, Copy } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -553,8 +553,10 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
   const [paypal_email, setPaypalEmail] = useState("");
   const [instructions, setInstructions] = useState("");
   const [is_active, setIsActive] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
   const [min_amount, setMinAmount] = useState<number>(5);
   const [max_amount, setMaxAmount] = useState<number>(10000);
+  const [ipnUrl, setIpnUrl] = useState<string>("");
 
   useEffect(() => {
     if (!open) return;
@@ -564,12 +566,15 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
       const { data } = await supabase.functions.invoke("admin-shop", {
         body: { action: "get_paypal_ff_settings", session_token: token },
       });
-      if (data?.success && data.settings) {
-        setPaypalEmail(data.settings.paypal_email || "");
-        setInstructions(data.settings.instructions || "");
-        setIsActive(!!data.settings.is_active);
-        setMinAmount(Number(data.settings.min_amount) || 5);
-        setMaxAmount(Number(data.settings.max_amount) || 10000);
+      if (data?.success) {
+        const s = data.settings || {};
+        setPaypalEmail(s.paypal_email || "");
+        setInstructions(s.instructions || "");
+        setIsActive(!!s.is_active);
+        setSandbox(!!s.sandbox);
+        setMinAmount(Number(s.min_amount) || 5);
+        setMaxAmount(Number(s.max_amount) || 10000);
+        setIpnUrl(data.ipn_url || "");
       }
       setLoading(false);
     })();
@@ -586,7 +591,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
       body: {
         action: "update_paypal_ff_settings",
         session_token: token,
-        paypal_email, instructions, is_active, min_amount, max_amount,
+        paypal_email, instructions, is_active, sandbox, min_amount, max_amount,
       },
     });
     setSaving(false);
@@ -598,21 +603,49 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
     onClose();
   };
 
+  const copyIpn = () => {
+    if (!ipnUrl) return;
+    try {
+      navigator.clipboard.writeText(ipnUrl);
+      toast.success("URL IPN copiée");
+    } catch {}
+  };
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Configuration PayPal F&F</DialogTitle>
           <DialogDescription>
-            Paiement manuel — les clients soumettent leur ID de transaction PayPal pour validation automatique.
+            Vérification automatique via IPN PayPal (Instant Payment Notification) — fallback manuel par ID de transaction.
           </DialogDescription>
         </DialogHeader>
         {loading ? (
           <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" size={20} /></div>
         ) : (
           <div className="space-y-4">
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300/90 space-y-2">
+              <p><strong>Vérification automatique activée</strong> dès qu'IPN est configuré côté PayPal. Aucun saisie utilisateur requise : PayPal nous notifie en temps réel quand le paiement arrive.</p>
+              <ol className="list-decimal pl-4 space-y-0.5 text-[11px] text-emerald-200/80">
+                <li>PayPal → Paramètres du compte → Notifications</li>
+                <li>Instant Payment Notifications → Modifier</li>
+                <li>Coller l'URL IPN ci-dessous, cocher "Recevoir les messages IPN"</li>
+                <li>Enregistrer</li>
+              </ol>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground">URL IPN à coller dans PayPal</label>
+              <div className="flex gap-2 mt-1">
+                <Input readOnly value={ipnUrl} className="font-mono text-[11px] h-9" />
+                <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={copyIpn}>
+                  <Copy size={14} />
+                </Button>
+              </div>
+            </div>
+
             <div className="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-xs text-yellow-300/90">
-              ⚠️ Vérification manuelle : les clients doivent envoyer en mode <strong>Proche et Famille</strong> et soumettre l'ID de transaction PayPal. L'ID est verrouillé à vie pour empêcher la réutilisation.
+              ⚠️ L'email PayPal ci-dessous doit être votre <strong>email PayPal principal</strong> (celui qui reçoit les paiements). Sans correspondance exacte, l'IPN sera rejeté.
             </div>
 
             <div>
@@ -640,6 +673,14 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
                 <label className="text-xs font-semibold text-muted-foreground">Max (€)</label>
                 <Input type="number" min={1} value={max_amount} onChange={(e) => setMaxAmount(Number(e.target.value) || 10000)} />
               </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div>
+                <p className="text-sm font-semibold">Mode Sandbox (test)</p>
+                <p className="text-xs text-muted-foreground">Vérifie les IPN sur ipnpb.sandbox.paypal.com</p>
+              </div>
+              <Switch checked={sandbox} onCheckedChange={setSandbox} />
             </div>
 
             <div className="flex items-center justify-between rounded-lg border border-border p-3">
