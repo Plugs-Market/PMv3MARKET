@@ -93,9 +93,24 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
         </Button>
         <Gift className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1">Gifts</h2>
-        <Button onClick={() => { setEditing(null); setShowDialog(true); }} size="sm" className="gap-1">
-          <Plus size={16} /> Ajouter
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => setShowConfigDialog(true)}
+          title="Configurer les récompenses en points"
+          className="h-9 w-9"
+        >
+          <Coins size={16} />
         </Button>
+        <Button
+          onClick={() => { setEditing(null); setShowDialog(true); }}
+          size="icon"
+          title="Ajouter un cadeau"
+          className="h-9 w-9"
+        >
+          <Plus size={16} />
+        </Button>
+
       </div>
 
       {loading ? (
