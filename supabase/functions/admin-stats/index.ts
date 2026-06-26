@@ -59,7 +59,8 @@ Deno.serve(async (req) => {
       faqRes,
     ] = await Promise.all([
       supabase.from("app_users").select("id, grade, balance_eur, created_at"),
-      supabase.from("orders").select("id, total, status, created_at"),
+      // Inclut les commandes archivées (pas de filtre sur archived_at)
+      supabase.from("orders").select("id, total, status, created_at, archived_at").limit(100000),
       supabase.from("order_items").select("id, quantity, price"),
       supabase.from("products").select("id, product_type"),
       supabase.from("categories").select("id"),
