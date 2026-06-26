@@ -52,29 +52,7 @@ const GiftsPage = () => {
   const [working, setWorking] = useState<string | null>(null);
   const [claimDialog, setClaimDialog] = useState<MyRedemption | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyLimit, setHistoryLimit] = useState(50);
-  const historySentinelRef = useRef<HTMLDivElement | null>(null);
-  const visibleHistory = useMemo(() => history.slice(0, historyLimit), [history, historyLimit]);
 
-  useEffect(() => {
-    if (!historyOpen) return;
-    setHistoryLimit(50);
-  }, [historyOpen]);
-
-  useEffect(() => {
-    if (!historyOpen) return;
-    const el = historySentinelRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) {
-        setHistoryLimit((n) => (n < history.length ? n + 50 : n));
-      }
-    }, { root: el.parentElement, rootMargin: "120px" });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [historyOpen, history.length, visibleHistory.length]);
 
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
