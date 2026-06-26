@@ -82,7 +82,18 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
-  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "msg_desc" | "msg_asc">("newest");
+  const [filterPeriod, setFilterPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [statsTickets, setStatsTickets] = useState<Ticket[]>([]);
+  // Selection
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
+  // Status change confirm
+  const [statusChange, setStatusChange] = useState<{ ticket: Ticket; newStatus: string } | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
