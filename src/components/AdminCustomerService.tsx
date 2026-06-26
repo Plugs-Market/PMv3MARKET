@@ -7,7 +7,7 @@ import AdminTickets from "@/components/AdminTickets";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-type Section = "home" | "orders" | "tickets" | "orders_archived";
+type Section = "home" | "orders" | "tickets";
 
 const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
