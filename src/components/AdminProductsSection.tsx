@@ -401,7 +401,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
       const uploadPath = String(signed.path || "");
       const token = String(signed.token || "");
-      const uploadUrl = token && uploadPath
+      const uploadUrl = token && uploadPath && supabaseUrl
         ? `${supabaseUrl}/storage/v1/object/upload/sign/product-images/${encodeURI(uploadPath)}?token=${encodeURIComponent(token)}`
         : String(signed.signedUrl || "");
       const formData = new FormData();
@@ -438,6 +438,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     videoCancelRef.current = false;
     setVideoQueueTotal(files.length);
     setVideoQueueDone(0);
+      let successCount = 0;
     try {
       for (let i = 0; i < files.length; i++) {
         if (videoCancelRef.current) break;
@@ -445,6 +446,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           const url = await uploadOneVideo(files[i]);
           if (url) {
             setForm((f) => ({ ...f, video_urls: [...f.video_urls, url], video_group_ids: [...f.video_group_ids, ""] }));
+              successCount += 1;
             setVideoQueueDone((n) => n + 1);
           }
         } catch (err) {
@@ -452,8 +454,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
         }
       }
-      const done = videoQueueDone;
-      if (!videoCancelRef.current && done > 0) toast.success(`${done} vidéo(s) uploadée(s)`);
+      if (!videoCancelRef.current && successCount > 0) toast.success(`${successCount} vidéo(s) uploadée(s)`);
     } finally {
       setUploadingVideo(false);
       setVideoProgress(0);
