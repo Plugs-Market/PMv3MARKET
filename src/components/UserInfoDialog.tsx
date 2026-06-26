@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { Wallet, Globe, Monitor, Send, Fingerprint, Copy, Loader2, User as UserIcon } from "lucide-react";
+import { Wallet, Globe, Monitor, Send, Fingerprint, Copy, Loader2, User as UserIcon, Euro, ShoppingBag, Package } from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
