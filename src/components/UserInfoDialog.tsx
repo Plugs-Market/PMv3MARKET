@@ -165,6 +165,56 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
             <p className="text-[10px] text-muted-foreground font-mono break-all">
               ID: {user.id}
             </p>
+
+            {/* Stats boutique */}
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/40 border border-border flex items-center gap-2">
+                <Euro size={14} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Dépensé</p>
+                  <p className="text-sm font-bold text-primary">{totalSpent.toFixed(2)} €</p>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-secondary/40 border border-border flex items-center gap-2">
+                <ShoppingBag size={14} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Commandes</p>
+                  <p className="text-sm font-bold text-primary">{orderCount}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Listing commandes */}
+            {orders.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Package size={11} /> Historique ({orders.length})
+                </p>
+                <div className="space-y-1.5">
+                  {orders.map((o) => (
+                    <div key={o.id} className="p-2 rounded-lg bg-secondary/30 border border-border/50 text-[11px]">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-muted-foreground">
+                          {new Date(o.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${STATUS_STYLE[o.status] || "border-border text-muted-foreground"}`}>
+                          {STATUS_LABEL[o.status] || o.status}
+                        </span>
+                        <span className="ml-auto font-bold text-primary">{Number(o.total).toFixed(2)} €</span>
+                      </div>
+                      {o.items.slice(0, 3).map((it) => (
+                        <p key={it.id} className="text-foreground/80 truncate">
+                          ×{it.quantity} {it.product_name}{it.variant_label ? ` — ${it.variant_label}` : ""}
+                        </p>
+                      ))}
+                      {o.items.length > 3 && (
+                        <p className="text-muted-foreground italic">+ {o.items.length - 3} autre(s)</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>
