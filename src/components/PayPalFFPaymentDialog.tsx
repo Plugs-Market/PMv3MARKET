@@ -162,7 +162,7 @@ export default function PayPalFFPaymentDialog({
           {/* Progress */}
           <div className="mt-3">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
-              <span>Étape {step === "pay" ? "1" : "2"} / 2</span>
+              <span>{ipnOnly ? "En attente de la notification PayPal" : `Étape ${step === "pay" ? "1" : "2"} / 2`}</span>
               <span className="text-primary font-semibold">{progress}%</span>
             </div>
             <div className="h-1 rounded-full bg-muted overflow-hidden">
