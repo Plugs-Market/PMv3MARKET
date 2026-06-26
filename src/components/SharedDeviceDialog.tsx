@@ -75,7 +75,7 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
         if (cancelled) return;
         if (fnErr) throw fnErr;
         if (!data?.success) throw new Error(data?.error || "Erreur");
-        setSubjects(data.subjects || []);
+        setSubjects((data.subjects || []).filter((s: SubjectRow) => s.kind !== "visitor"));
         setIps(data.ips || []);
         // Dédupliquer les appareils par label (type) pour ne garder que les types différents
         const rawDevices: DeviceRow[] = data.devices || [];
