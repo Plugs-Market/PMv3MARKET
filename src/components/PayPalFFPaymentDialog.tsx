@@ -55,7 +55,7 @@ export default function PayPalFFPaymentDialog({
     () => `PM-${orderId.slice(0, 8).toUpperCase()}`,
     [orderId]
   );
-  const progress = step === "pay" ? 50 : 90;
+  const progress = ipnOnly ? 75 : (step === "pay" ? 50 : 90);
 
   // Auto-detection poll: when dialog is open & not done, poll the server every 5s
   // to see if IPN already validated the order. Stops on success or close.
