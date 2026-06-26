@@ -554,6 +554,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
   const [instructions, setInstructions] = useState("");
   const [is_active, setIsActive] = useState(false);
   const [sandbox, setSandbox] = useState(false);
+  const [ipn_only, setIpnOnly] = useState(false);
   const [min_amount, setMinAmount] = useState<number>(5);
   const [max_amount, setMaxAmount] = useState<number>(10000);
   const [ipnUrl, setIpnUrl] = useState<string>("");
