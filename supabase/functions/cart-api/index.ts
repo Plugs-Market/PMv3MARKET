@@ -1330,6 +1330,8 @@ Deno.serve(async (req) => {
       const raw_txid = String(body.transaction_id || "");
       const payer_email = String(body.payer_email || "").trim().toLowerCase();
       const payer_name = String(body.payer_name || "").trim();
+      const raw_amount = body.transaction_amount;
+      const raw_date = String(body.transaction_date || "").trim();
       if (!order_id) {
         return new Response(JSON.stringify({ success: false, error: "order_id requis" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -1337,6 +1339,18 @@ Deno.serve(async (req) => {
       }
       if (!payer_email && !payer_name) {
         return new Response(JSON.stringify({ success: false, error: "Email ou nom PayPal requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const txAmount = Number(raw_amount);
+      if (!Number.isFinite(txAmount) || txAmount <= 0) {
+        return new Response(JSON.stringify({ success: false, error: "Montant de la transaction requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const txDate = raw_date ? new Date(raw_date) : null;
+      if (!txDate || isNaN(txDate.getTime())) {
+        return new Response(JSON.stringify({ success: false, error: "Date de la transaction requise" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
@@ -1373,6 +1387,33 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Anti-fraud: amount must cover the order total (1 cent tolerance for rounding).
+      const orderTotal = Number(order.total);
+      if (txAmount + 0.01 < orderTotal) {
+        return new Response(JSON.stringify({
+          success: false,
+          error: `Le montant de la transaction (${txAmount.toFixed(2)} €) est inférieur au montant de la commande (${orderTotal.toFixed(2)} €).`,
+        }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      // Anti-fraud: transaction date must be at or after the order creation
+      // (60s tolerance for clock skew between PayPal and server).
+      const orderCreatedAt = new Date(order.created_at).getTime();
+      if (txDate.getTime() + 60_000 < orderCreatedAt) {
+        return new Response(JSON.stringify({
+          success: false,
+          error: "La date de la transaction PayPal est antérieure à la commande. Veuillez fournir l'ID d'un paiement effectué pour cette commande.",
+        }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      // Reject dates in the far future too (clock manipulation).
+      if (txDate.getTime() > Date.now() + 24 * 60 * 60_000) {
+        return new Response(JSON.stringify({
+          success: false,
+          error: "La date de la transaction est invalide.",
+        }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+
       // Log attempt (best-effort, ignore errors)
       await supabase.from("paypal_ff_payment_attempts").insert({
         user_id: user.id,
@@ -1381,9 +1422,10 @@ Deno.serve(async (req) => {
         normalized_transaction_id: txid,
         payer_email: payer_email || null,
         payer_name: payer_name || null,
-        amount_eur: order.total,
+        amount_eur: txAmount,
         status: "approved",
       }).then(() => {}, () => {});
+
 
       // Reserve transaction id in global registry (anti-replay across all orders, forever).
       const { data: reserved, error: reserveErr } = await supabase.rpc("reserve_paypal_ff_transaction_id", {

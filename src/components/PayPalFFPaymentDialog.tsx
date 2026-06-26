@@ -34,6 +34,8 @@ export default function PayPalFFPaymentDialog({
   const [txid, setTxid] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [txAmount, setTxAmount] = useState("");
+  const [txDate, setTxDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -66,6 +68,19 @@ export default function PayPalFFPaymentDialog({
       toast.error("Email ou nom PayPal requis");
       return;
     }
+    const parsedAmount = Number(txAmount.replace(",", "."));
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast.error("Montant de la transaction requis");
+      return;
+    }
+    if (parsedAmount + 0.01 < amount) {
+      toast.error(`Le montant doit être au moins ${amountStr} €`);
+      return;
+    }
+    if (!txDate) {
+      toast.error("Date de la transaction requise");
+      return;
+    }
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
     const { data, error } = await invokeWithRetry("cart-api", {
@@ -76,6 +91,8 @@ export default function PayPalFFPaymentDialog({
         transaction_id: cleaned,
         payer_email: email.trim() || null,
         payer_name: name.trim() || null,
+        transaction_amount: parsedAmount,
+        transaction_date: new Date(txDate).toISOString(),
       },
     });
     setLoading(false);
@@ -88,6 +105,7 @@ export default function PayPalFFPaymentDialog({
     if (typeof data.new_balance === "number") onVerified?.(data.new_balance);
     setTimeout(() => onOpenChange(false), 1200);
   };
+
 
   return (
     <Dialog open={open} onOpenChange={(o) => !loading && onOpenChange(o)}>
@@ -277,9 +295,35 @@ export default function PayPalFFPaymentDialog({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60">
+                <div>
+                  <label className="text-xs font-semibold">Montant envoyé (€) *</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={txAmount}
+                    onChange={(e) => setTxAmount(e.target.value)}
+                    placeholder={amountStr}
+                    className="mt-1 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold">Date du paiement *</label>
+                  <Input
+                    type="datetime-local"
+                    value={txDate}
+                    onChange={(e) => setTxDate(e.target.value)}
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
               <p className="text-[10px] text-muted-foreground">
-                * Email ou nom requis pour la vérification automatique.
+                * Email ou nom requis. Le montant doit être ≥ <strong>{amountStr} €</strong> et la date doit être postérieure à la création de la commande.
               </p>
+
             </div>
 
             <div className="flex gap-2">
