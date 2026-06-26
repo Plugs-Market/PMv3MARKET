@@ -36,6 +36,36 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.113.0",
+    date: "2026-06-26",
+    title: "Récompense automatique : 300 points par commande validée (paramétrable)",
+    scope: "requires-config",
+    changes: [
+      "Nouvelle règle de récompense **« Commande validée »** : **300 points offerts** dès qu'une commande passe au statut **Payée** ou **Livrée** (postal, services, meet-up, livraison).",
+      "Les points ne sont **jamais** crédités tant que la commande est « en attente de paiement » ni si elle est **annulée**.",
+      "Réservé aux commandes créées via le **ticket de vérification interne** : les utilisateurs qui contactent l'équipe via les boutons externes (Telegram, etc.) sans passer par un ticket ne reçoivent rien.",
+      "Une seule récompense par commande — impossible de la réclamer deux fois.",
+      "Les commandes gratuites (cadeaux échangés en points) sont exclues pour éviter le double crédit.",
+      "Comme les autres récompenses, les 300 points sont à **récupérer manuellement** depuis le widget « Solde de points » du profil.",
+      "Le montant (300 pts) est **modifiable** à tout moment depuis la popup **Admin → Boutique → Produits → Gifts → ⚙ Récompenses**, et la règle peut être désactivée.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "Exécuter les 2 migrations SQL **`20260626153444`** + **`20260626153453`** : ajout colonne `reference` + index unique partiel sur `points_rewards_pending`, seed de la règle `order_completed` (300 pts) dans `points_rewards_config`, création de la fonction trigger `award_points_on_order_completion()` et des triggers AFTER INSERT / AFTER UPDATE sur `public.orders`.",
+      "Aucun redéploiement d'edge function n'est nécessaire (logique 100% trigger SQL).",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260626153444_3038b6e1-4fae-4fc5-bd18-c8e94ff7586b.sql",
+        "supabase/migrations/20260626153453_8094c3b4-5918-4aa4-882a-239b8b3c20e3.sql",
+      ],
+      modified: [
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+
+
+  {
     version: "2.112.0",
     date: "2026-06-26",
     title: "Système Gifts (points → produits) + transcodage vidéo navigateur + fingerprint renforcé + panier 0€ instantané",
