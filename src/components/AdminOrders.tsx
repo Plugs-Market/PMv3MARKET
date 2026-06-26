@@ -521,6 +521,15 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
                       ))}
                     </div>
 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-2"
+                      onClick={() => setShippingOrder(order)}
+                    >
+                      <Truck size={16} /> Infos de livraison
+                    </Button>
+
                     {order.ticket && !false && (
                       <Button
                         variant="outline"
