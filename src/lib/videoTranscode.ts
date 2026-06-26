@@ -179,6 +179,42 @@ export async function transcodeToMp4H264(
 
   try {
     await ffmpeg.writeFile(inputName, await fetchFile(file));
+
+    // 1) Fast path: remux into MP4 without re-encoding (works when video is
+    //    already H.264/AAC, e.g. iPhone .mov H.264). ~instantaneous even
+    //    for big files. Falls back to full transcode if codecs incompatible.
+    let usedRemux = false;
+    try {
+      await withTimeout(
+        ffmpeg.exec([
+          "-i", inputName,
+          "-c", "copy",
+          "-movflags", "+faststart",
+          "-map", "0:v:0?",
+          "-map", "0:a:0?",
+          outputName,
+        ]),
+        30_000,
+        "Remux vidéo",
+      );
+      // Verify output is non-empty
+      const probe = await ffmpeg.readFile(outputName);
+      if (probe && (probe as Uint8Array).byteLength > 1024) {
+        usedRemux = true;
+        const blob = new Blob([probe], { type: "video/mp4" });
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "video";
+        onProgress?.({ phase: "transcode", ratio: 1 });
+        return new File([blob], `${baseName}.mp4`, { type: "video/mp4" });
+      }
+    } catch (e) {
+      console.debug("[videoTranscode] remux échoué, transcodage complet", e);
+    } finally {
+      if (!usedRemux) {
+        try { await ffmpeg.deleteFile(outputName); } catch { /* noop */ }
+      }
+    }
+
+    // 2) Full transcode fallback (HEVC, AV1, exotic audio, etc.)
     await withTimeout(
       ffmpeg.exec([
         "-i", inputName,
@@ -186,10 +222,12 @@ export async function transcodeToMp4H264(
         "-profile:v", "baseline",
         "-level", "3.1",
         "-preset", "ultrafast",
-        "-crf", "26",
-        "-vf", "scale='min(960,iw)':'-2'",
+        "-tune", "fastdecode",
+        "-crf", "28",
+        "-vf", "scale='min(854,iw)':'-2'",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
+        "-threads", "0",
         "-c:a", "aac",
         "-b:a", "96k",
         "-ac", "2",
