@@ -87,12 +87,14 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
   const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
