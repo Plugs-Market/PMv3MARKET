@@ -8,6 +8,7 @@ import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMet
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
