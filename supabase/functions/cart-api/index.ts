@@ -963,6 +963,7 @@ Deno.serve(async (req) => {
         new_balance: newBalance,
         payment_method: chosenMethod,
         coupon_id: appliedCoupon?.id || null,
+        paypal_ff_email: paypalFFEmail,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
