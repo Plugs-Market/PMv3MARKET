@@ -34,6 +34,8 @@ interface OrderDetails {
   total: number;
   status: string;
   created_at: string;
+  payment_method?: string | null;
+  order_type?: string;
   items: OrderItem[];
   shipping: ShippingField[];
 }
@@ -309,6 +311,25 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </button>
           {showOrderDetails && (
             <div className="mt-1 p-3 rounded-xl bg-card/50 border border-border space-y-3">
+              {/* Header info */}
+              <div className="grid grid-cols-2 gap-2 text-xs pb-2 border-b border-border">
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">Type</span>
+                  <span className="text-foreground font-medium">{orderDetails.order_type || "Commande"}</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">Passée le</span>
+                  <span className="text-foreground font-medium">
+                    {new Date(orderDetails.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </div>
+                {orderDetails.payment_method && (
+                  <div className="flex flex-col col-span-2">
+                    <span className="text-muted-foreground">Paiement</span>
+                    <span className="text-foreground font-medium uppercase">{orderDetails.payment_method}</span>
+                  </div>
+                )}
+              </div>
               {/* Items */}
               <div className="space-y-1.5">
                 {orderDetails.items.map((item) => (
