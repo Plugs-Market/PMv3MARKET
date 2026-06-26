@@ -223,16 +223,17 @@ const AdminOrders = ({
     onFullScreenChange?.(!!chatOrder?.ticket);
   }, [chatOrder?.ticket?.id]);
 
-  // Stats over ALL loaded orders (avant filtres)
+  // Stats sur TOUTES les commandes (actives + archivées)
   const stats = useMemo(() => {
+    const source = statsOrders.length ? statsOrders : orders;
     const byStatus: Record<string, number> = {};
     let total = 0;
-    for (const o of orders) {
+    for (const o of source) {
       byStatus[o.status] = (byStatus[o.status] || 0) + 1;
       if (o.status === "payee" || o.status === "livree") total += Number(o.total || 0);
     }
     return { count: orders.length, total, byStatus };
-  }, [orders]);
+  }, [orders, statsOrders]);
 
   const paymentMethodsAvailable = useMemo(() => {
     const set = new Set<string>();
