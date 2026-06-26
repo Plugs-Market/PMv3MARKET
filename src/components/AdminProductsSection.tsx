@@ -355,12 +355,17 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   };
 
   const uploadOneVideo = async (rawFile: File): Promise<string | null> => {
-    // Transcodage automatique si le navigateur ne sait pas lire ce conteneur/codec
-    // (typique : .mov HEVC iPhone, AVI, MKV, FLV, WMV, 3GP, MP4 HEVC…). Sinon,
-    // les visiteurs hors Safari iOS verraient un lecteur figé à 0 sec.
+    // Optim : on lance la pré-signature en PARALLÈLE de la conversion
+    // pour cacher la latence du round-trip serveur (~200-800 ms).
     let file = rawFile;
     setVideoCurrentName(rawFile.name);
     const transcodeToast = toast.loading(`Préparation de ${rawFile.name}…`);
+
+    // Pré-signature anticipée avec le nom d'origine (le path stockage n'a pas
+    // besoin de l'extension finale ; on uploade les octets quel que soit le format).
+    const signedPromise = callAdmin("create_product_video_upload_url", { file_name: rawFile.name })
+      .catch((e) => ({ success: false, error: e instanceof Error ? e.message : "prep failed" }));
+
     try {
       file = await ensureBrowserPlayableVideo(rawFile, (p) => {
         if (p.phase === "loading-ffmpeg") {
@@ -384,49 +389,62 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
       return null;
     }
-    const signed = await callAdmin("create_product_video_upload_url", { file_name: file.name });
+    const signed = await signedPromise;
     if (!signed?.success || !signed?.signedUrl) {
       toast.error(signed?.error || "Impossible de préparer l'upload");
       return null;
     }
     setVideoProgress(0);
     setVideoCurrentName(file.name);
-    await new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      const timeoutId = window.setTimeout(() => {
-        xhr.abort();
-        reject(new Error("Upload vidéo trop long ou bloqué"));
-      }, 20 * 60_000);
-      videoXhrRef.current = xhr;
-      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
-      const uploadPath = String(signed.path || "");
-      const token = String(signed.token || "");
-      const uploadUrl = token && uploadPath && supabaseUrl
-        ? `${supabaseUrl}/storage/v1/object/upload/sign/product-images/${encodeURI(uploadPath)}?token=${encodeURIComponent(token)}`
-        : String(signed.signedUrl || "");
-      const formData = new FormData();
-      formData.append("cacheControl", "3600");
-      formData.append("", file);
-      xhr.open("PUT", uploadUrl, true);
-      xhr.setRequestHeader("x-upsert", "false");
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) setVideoProgress(Math.round((ev.loaded / ev.total) * 100));
-      };
-      xhr.onload = () => {
-        window.clearTimeout(timeoutId);
-        if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
-      };
-      xhr.onerror = () => {
-        window.clearTimeout(timeoutId);
-        reject(new Error("Erreur réseau"));
-      };
-      xhr.onabort = () => {
-        window.clearTimeout(timeoutId);
-        reject(new Error(videoCancelRef.current ? "Upload annulé" : "Upload interrompu"));
-      };
-      xhr.send(formData);
-    });
+
+    // Wake lock pour éviter le throttling pendant l'upload
+    let wake: { release: () => Promise<void> } | null = null;
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+      wake = (await nav.wakeLock?.request("screen")) || null;
+    } catch { /* noop */ }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const timeoutId = window.setTimeout(() => {
+          xhr.abort();
+          reject(new Error("Upload vidéo trop long ou bloqué"));
+        }, 20 * 60_000);
+        videoXhrRef.current = xhr;
+        const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+        const uploadPath = String(signed.path || "");
+        const token = String(signed.token || "");
+        const uploadUrl = token && uploadPath && supabaseUrl
+          ? `${supabaseUrl}/storage/v1/object/upload/sign/product-images/${encodeURI(uploadPath)}?token=${encodeURIComponent(token)}`
+          : String(signed.signedUrl || "");
+        // PUT binaire direct : pas de multipart/form-data → pas de doublage mémoire,
+        // pas d'overhead d'encodage, et upload mesurable jusqu'au dernier octet.
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+        xhr.setRequestHeader("x-upsert", "false");
+        xhr.setRequestHeader("Cache-Control", "max-age=3600");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) setVideoProgress(Math.round((ev.loaded / ev.total) * 100));
+        };
+        xhr.onload = () => {
+          window.clearTimeout(timeoutId);
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
+        };
+        xhr.onerror = () => {
+          window.clearTimeout(timeoutId);
+          reject(new Error("Erreur réseau"));
+        };
+        xhr.onabort = () => {
+          window.clearTimeout(timeoutId);
+          reject(new Error(videoCancelRef.current ? "Upload annulé" : "Upload interrompu"));
+        };
+        xhr.send(file);
+      });
+    } finally {
+      try { await wake?.release(); } catch { /* noop */ }
+    }
     return signed.public_url as string;
   };
 
@@ -435,25 +453,32 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     if (files.length === 0) return;
     setUploadingVideo(true);
     videoCancelRef.current = false;
-    videoCancelRef.current = false;
     setVideoQueueTotal(files.length);
     setVideoQueueDone(0);
-      let successCount = 0;
+    let successCount = 0;
     try {
-      for (let i = 0; i < files.length; i++) {
-        if (videoCancelRef.current) break;
-        try {
-          const url = await uploadOneVideo(files[i]);
-          if (url) {
-            setForm((f) => ({ ...f, video_urls: [...f.video_urls, url], video_group_ids: [...f.video_group_ids, ""] }));
+      // Concurrence limitée (2 en parallèle) : meilleur débit qu'en sériel
+      // sans saturer la bande passante upload typique d'une fibre/4G.
+      const CONCURRENCY = 2;
+      let cursor = 0;
+      const worker = async () => {
+        while (!videoCancelRef.current) {
+          const i = cursor++;
+          if (i >= files.length) return;
+          try {
+            const url = await uploadOneVideo(files[i]);
+            if (url) {
+              setForm((f) => ({ ...f, video_urls: [...f.video_urls, url], video_group_ids: [...f.video_group_ids, ""] }));
               successCount += 1;
-            setVideoQueueDone((n) => n + 1);
+              setVideoQueueDone((n) => n + 1);
+            }
+          } catch (err) {
+            if (videoCancelRef.current) return;
+            toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
           }
-        } catch (err) {
-          if (videoCancelRef.current) break;
-          toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
       if (!videoCancelRef.current && successCount > 0) toast.success(`${successCount} vidéo(s) uploadée(s)`);
     } finally {
       setUploadingVideo(false);
