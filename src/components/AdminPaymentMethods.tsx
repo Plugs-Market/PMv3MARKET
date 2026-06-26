@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings } from "lucide-react";
+import { ArrowLeft, CreditCard, Bitcoin, Loader2, ListOrdered, RefreshCw, Check, Settings, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { scrollToPageTop } from "@/lib/scroll";
 
 interface PaymentMethod {
   id: string;
@@ -60,28 +61,11 @@ const fmtDate = (s: string) => {
 
 const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
 
-const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
-  const [methods, setMethods] = useState<PaymentMethod[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [updatingCode, setUpdatingCode] = useState<string | null>(null);
-
+const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
   const [filter, setFilter] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
-
-  const load = async () => {
-    setLoading(true);
-    const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
-      body: { action: "list_payment_methods", session_token: token },
-    });
-    if (error || !data?.success) {
-      toast.error(data?.error || "Erreur de chargement");
-    } else {
-      setMethods(data.methods || []);
-    }
-    setLoading(false);
-  };
+  const [updatingTx, setUpdatingTx] = useState<string | null>(null);
 
   const loadTxs = async () => {
     setLoadingTxs(true);
@@ -97,28 +81,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
     setLoadingTxs(false);
   };
 
-  useEffect(() => {
-    load();
-    loadTxs();
-  }, []);
-
-  const toggle = async (m: PaymentMethod, value: boolean) => {
-    setUpdatingCode(m.code);
-    setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: value } : x)));
-    const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
-      body: { action: "update_payment_method", session_token: token, code: m.code, is_enabled: value },
-    });
-    if (error || !data?.success) {
-      toast.error(data?.error || "Erreur");
-      setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: !value } : x)));
-    } else {
-      toast.success(value ? `${m.label} activé` : `${m.label} désactivé`);
-    }
-    setUpdatingCode(null);
-  };
-
-  const [updatingTx, setUpdatingTx] = useState<string | null>(null);
+  useEffect(() => { loadTxs(); }, []);
 
   const updateTxStatus = async (tx: RechargeTx, newStatus: string) => {
     if (newStatus === tx.status) return;
@@ -147,8 +110,172 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
+        <ListOrdered className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text flex-1">Transactions de rechargement</h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={loadTxs}
+          disabled={loadingTxs}
+          className="shrink-0"
+          aria-label="Rafraîchir"
+        >
+          <RefreshCw size={16} className={loadingTxs ? "animate-spin" : ""} />
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        {(["all", "btc", "ltc", "eth", "pcs"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+              filter === f
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-muted/70"
+            }`}
+          >
+            {f === "all" ? "Tous" : METHOD_LABELS[f]}
+          </button>
+        ))}
+      </div>
+
+      {loadingTxs ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="animate-spin text-primary" size={20} />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-8 text-sm text-muted-foreground bg-card card-neon-border rounded-xl">
+          Aucune transaction
+        </div>
+      ) : (
+        <div className="rounded-xl bg-card card-neon-border overflow-hidden">
+          <div className="max-h-[70vh] overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-card/95 backdrop-blur z-10">
+                <tr className="border-b border-border">
+                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Date</th>
+                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Méthode</th>
+                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Utilisateur</th>
+                  <th className="text-right px-3 py-2 font-semibold text-muted-foreground">Montant</th>
+                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => (
+                  <tr key={`${t.method}-${t.id}`} className="border-b border-border/50 last:border-0">
+                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{fmtDate(t.created_at)}</td>
+                    <td className="px-3 py-2">
+                      <span className="font-bold">{METHOD_LABELS[t.method]}</span>
+                    </td>
+                    <td className="px-3 py-2 truncate max-w-[120px]" title={t.username}>{t.username}</td>
+                    <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                      {t.amount_eur.toFixed(2)}€
+                    </td>
+                    <td className="px-3 py-2">
+                      <Popover>
+                        <PopoverTrigger asChild disabled={updatingTx === `${t.method}-${t.id}`}>
+                          <button
+                            type="button"
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 cursor-pointer ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}
+                          >
+                            {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-44 p-1" align="end">
+                          <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
+                            Modifier le statut
+                          </div>
+                          {getStatusOptions(t.method).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => updateTxStatus(t, s)}
+                              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
+                            >
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
+                                {s}
+                              </span>
+                              {t.status === s && <Check size={12} className="text-primary" />}
+                            </button>
+                          ))}
+                        </PopoverContent>
+                      </Popover>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-3 py-2 text-[10px] text-muted-foreground border-t border-border">
+            {filtered.length} transaction(s) affichée(s)
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [updatingCode, setUpdatingCode] = useState<string | null>(null);
+  const [view, setView] = useState<"methods" | "transactions">("methods");
+
+  const load = async () => {
+    setLoading(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: { action: "list_payment_methods", session_token: token },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur de chargement");
+    } else {
+      setMethods(data.methods || []);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const toggle = async (m: PaymentMethod, value: boolean) => {
+    setUpdatingCode(m.code);
+    setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: value } : x)));
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: { action: "update_payment_method", session_token: token, code: m.code, is_enabled: value },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur");
+      setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: !value } : x)));
+    } else {
+      toast.success(value ? `${m.label} activé` : `${m.label} désactivé`);
+    }
+    setUpdatingCode(null);
+  };
+
+  if (view === "transactions") {
+    return <RechargeTransactionsPage onBack={() => { setView("methods"); scrollToPageTop(); }} />;
+  }
+
+  return (
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
         <CreditCard className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Modes de paiement</h2>
+        <h2 className="font-display text-xl font-bold neon-text flex-1">Modes de paiement</h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => { setView("transactions"); scrollToPageTop(); }}
+          className="shrink-0"
+          aria-label="Historique des transactions"
+          title="Historique des transactions"
+        >
+          <History size={18} />
+        </Button>
       </div>
 
       <p className="text-sm text-muted-foreground mb-4">
@@ -198,113 +325,6 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
           })}
         </div>
       )}
-
-      {/* === Transactions de rechargement === */}
-      <div className="mt-10">
-        <div className="flex items-center gap-3 mb-3">
-          <ListOrdered className="text-primary" size={20} />
-          <h3 className="font-display text-lg font-bold neon-text flex-1">Transactions de rechargement</h3>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={loadTxs}
-            disabled={loadingTxs}
-            className="shrink-0"
-            aria-label="Rafraîchir"
-          >
-            <RefreshCw size={16} className={loadingTxs ? "animate-spin" : ""} />
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2 mb-3">
-          {(["all", "btc", "ltc", "eth", "pcs"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
-                filter === f
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-muted/70"
-              }`}
-            >
-              {f === "all" ? "Tous" : METHOD_LABELS[f]}
-            </button>
-          ))}
-        </div>
-
-        {loadingTxs ? (
-          <div className="flex justify-center py-8">
-            <Loader2 className="animate-spin text-primary" size={20} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-8 text-sm text-muted-foreground bg-card card-neon-border rounded-xl">
-            Aucune transaction
-          </div>
-        ) : (
-          <div className="rounded-xl bg-card card-neon-border overflow-hidden">
-            <div className="max-h-[500px] overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-card/95 backdrop-blur z-10">
-                  <tr className="border-b border-border">
-                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Date</th>
-                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Méthode</th>
-                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Utilisateur</th>
-                    <th className="text-right px-3 py-2 font-semibold text-muted-foreground">Montant</th>
-                    <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((t) => (
-                    <tr key={`${t.method}-${t.id}`} className="border-b border-border/50 last:border-0">
-                      <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{fmtDate(t.created_at)}</td>
-                      <td className="px-3 py-2">
-                        <span className="font-bold">{METHOD_LABELS[t.method]}</span>
-                      </td>
-                      <td className="px-3 py-2 truncate max-w-[120px]" title={t.username}>{t.username}</td>
-                      <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">
-                        {t.amount_eur.toFixed(2)}€
-                      </td>
-                      <td className="px-3 py-2">
-                        <Popover>
-                          <PopoverTrigger asChild disabled={updatingTx === `${t.method}-${t.id}`}>
-                            <button
-                              type="button"
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 cursor-pointer ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}
-                            >
-                              {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
-                            </button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-44 p-1" align="end">
-                            <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
-                              Modifier le statut
-                            </div>
-                            {getStatusOptions(t.method).map((s) => (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => updateTxStatus(t, s)}
-                                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
-                              >
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
-                                  {s}
-                                </span>
-                                {t.status === s && <Check size={12} className="text-primary" />}
-                              </button>
-                            ))}
-                          </PopoverContent>
-                        </Popover>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="px-3 py-2 text-[10px] text-muted-foreground border-t border-border">
-              {filtered.length} transaction(s) affichée(s)
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
