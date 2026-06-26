@@ -33,25 +33,50 @@ const GRADE_COLORS: Record<string, string> = {
   membre: "bg-secondary text-muted-foreground border-border",
 };
 
+interface UserOrder {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  payment_method?: string | null;
+  items: { id: string; product_name: string; variant_label: string | null; quantity: number; price: number }[];
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  en_attente: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  payee: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+  livree: "bg-green-500/15 text-green-400 border-green-500/30",
+  annulee: "bg-destructive/15 text-destructive border-destructive/30",
+};
+const STATUS_LABEL: Record<string, string> = {
+  en_attente: "En attente", payee: "Payée", livree: "Livrée", annulee: "Annulée",
+};
+
 const UserInfoDialog = ({ userId, onClose }: Props) => {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<UserInfo | null>(null);
+  const [orders, setOrders] = useState<UserOrder[]>([]);
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [orderCount, setOrderCount] = useState(0);
 
   useEffect(() => {
-    if (!userId) { setUser(null); return; }
+    if (!userId) { setUser(null); setOrders([]); setTotalSpent(0); setOrderCount(0); return; }
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
     setLoading(true);
-    supabase.functions
-      .invoke("admin-users", { body: { action: "list_users", session_token: token } })
-      .then(({ data, error }) => {
-        if (error || !data?.success) {
-          toast.error("Erreur de chargement");
-          return;
+    Promise.all([
+      supabase.functions.invoke("admin-users", { body: { action: "list_users", session_token: token } }),
+      supabase.functions.invoke("admin-shop", { body: { action: "user_order_history", session_token: token, target_user_id: userId } }),
+    ])
+      .then(([usersRes, ordersRes]) => {
+        const u = usersRes.data?.success ? (usersRes.data.users || []).find((x: UserInfo) => x.id === userId) : null;
+        setUser(u || null);
+        if (!u) toast.error("Utilisateur introuvable");
+        if (ordersRes.data?.success) {
+          setOrders(ordersRes.data.orders || []);
+          setTotalSpent(Number(ordersRes.data.total_spent || 0));
+          setOrderCount(Number(ordersRes.data.order_count || 0));
         }
-        const found = (data.users || []).find((u: UserInfo) => u.id === userId);
-        setUser(found || null);
-        if (!found) toast.error("Utilisateur introuvable");
       })
       .finally(() => setLoading(false));
   }, [userId]);
