@@ -1098,7 +1098,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                         {isSelected && <span className="h-2 w-2 rounded-sm bg-primary-foreground" />}
                       </span>
                     )}
-                    <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setInfoUser({ id: ticket.user_id, username: ticket.username }); }}
+                      className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors text-left relative z-10 pointer-events-auto"
+                    >
+                      {ticket.username}
+                    </button>
                     {ticket.is_verified && (
                       <ShieldCheck size={14} className="text-green-400 shrink-0" />
                     )}
