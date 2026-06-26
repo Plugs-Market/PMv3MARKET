@@ -125,23 +125,36 @@ const AdminOrders = ({
 
   const token = localStorage.getItem("plugs_market_token");
 
+  const [statsOrders, setStatsOrders] = useState<Order[]>([]);
+
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-shop", {
-        body: { action: "list_orders", session_token: token, archived: archivedView },
-      });
+      const [mainRes, otherRes] = await Promise.all([
+        supabase.functions.invoke("admin-shop", {
+          body: { action: "list_orders", session_token: token, archived: archivedView },
+        }),
+        supabase.functions.invoke("admin-shop", {
+          body: { action: "list_orders", session_token: token, archived: !archivedView },
+        }),
+      ]);
+      const { data, error } = mainRes;
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur");
         return;
       }
-      setOrders(
-        (data.orders || []).map((order: any) => ({
-          ...order,
-          is_verified: !!order.is_verified,
-          has_meetup: !!order.has_meetup,
-        }))
-      );
+      const mainOrders = (data.orders || []).map((order: any) => ({
+        ...order,
+        is_verified: !!order.is_verified,
+        has_meetup: !!order.has_meetup,
+      }));
+      setOrders(mainOrders);
+      const otherOrders = (otherRes?.data?.orders || []).map((order: any) => ({
+        ...order,
+        is_verified: !!order.is_verified,
+        has_meetup: !!order.has_meetup,
+      }));
+      setStatsOrders([...mainOrders, ...otherOrders]);
     } catch {
       toast.error("Erreur de connexion");
     } finally {
