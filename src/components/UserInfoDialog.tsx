@@ -123,9 +123,19 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-secondary/50">
-              <Wallet size={14} className="text-primary" />
-              <span className="font-medium">{Number(user.balance_eur).toFixed(2)} €</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="flex items-center gap-1.5 py-2 px-2 rounded-lg bg-secondary/50 min-w-0">
+                <Wallet size={13} className="text-primary shrink-0" />
+                <span className="font-semibold text-[12px] truncate">{Number(user.balance_eur).toFixed(2)} €</span>
+              </div>
+              <div className="flex items-center gap-1.5 py-2 px-2 rounded-lg bg-amber-500/10 border border-amber-500/30 min-w-0">
+                <Sparkles size={13} className="text-amber-400 shrink-0" />
+                <span className="font-semibold text-[12px] text-amber-300 truncate">{pointsBalance} pts</span>
+              </div>
+              <div className="flex items-center gap-1.5 py-2 px-2 rounded-lg bg-fuchsia-500/10 border border-fuchsia-500/30 min-w-0">
+                <Users size={13} className="text-fuchsia-400 shrink-0" />
+                <span className="font-semibold text-[12px] text-fuchsia-300 truncate">{referralCount}</span>
+              </div>
             </div>
 
             {user.telegram_id && (
@@ -159,14 +169,9 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
                   </button>
                 </div>
               )}
-              {user.last_user_agent && (
-                <div className="flex items-start gap-2">
-                  <Monitor size={12} className="text-muted-foreground mt-0.5" />
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">UA</span>
-                  <span className="text-foreground/80 text-[10px] break-all flex-1">{user.last_user_agent}</span>
-                </div>
-              )}
             </div>
+
+
 
             <p className="text-[10px] text-muted-foreground font-mono break-all">
               ID: {user.id}
