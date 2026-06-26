@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { Wallet, Globe, Monitor, Send, Fingerprint, Copy, Loader2, User as UserIcon } from "lucide-react";
+import { Wallet, Globe, Monitor, Send, Fingerprint, Copy, Loader2, User as UserIcon, Euro, ShoppingBag, Package } from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
@@ -33,25 +33,50 @@ const GRADE_COLORS: Record<string, string> = {
   membre: "bg-secondary text-muted-foreground border-border",
 };
 
+interface UserOrder {
+  id: string;
+  total: number;
+  status: string;
+  created_at: string;
+  payment_method?: string | null;
+  items: { id: string; product_name: string; variant_label: string | null; quantity: number; price: number }[];
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  en_attente: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  payee: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+  livree: "bg-green-500/15 text-green-400 border-green-500/30",
+  annulee: "bg-destructive/15 text-destructive border-destructive/30",
+};
+const STATUS_LABEL: Record<string, string> = {
+  en_attente: "En attente", payee: "Payée", livree: "Livrée", annulee: "Annulée",
+};
+
 const UserInfoDialog = ({ userId, onClose }: Props) => {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<UserInfo | null>(null);
+  const [orders, setOrders] = useState<UserOrder[]>([]);
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [orderCount, setOrderCount] = useState(0);
 
   useEffect(() => {
-    if (!userId) { setUser(null); return; }
+    if (!userId) { setUser(null); setOrders([]); setTotalSpent(0); setOrderCount(0); return; }
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
     setLoading(true);
-    supabase.functions
-      .invoke("admin-users", { body: { action: "list_users", session_token: token } })
-      .then(({ data, error }) => {
-        if (error || !data?.success) {
-          toast.error("Erreur de chargement");
-          return;
+    Promise.all([
+      supabase.functions.invoke("admin-users", { body: { action: "list_users", session_token: token } }),
+      supabase.functions.invoke("admin-shop", { body: { action: "user_order_history", session_token: token, target_user_id: userId } }),
+    ])
+      .then(([usersRes, ordersRes]) => {
+        const u = usersRes.data?.success ? (usersRes.data.users || []).find((x: UserInfo) => x.id === userId) : null;
+        setUser(u || null);
+        if (!u) toast.error("Utilisateur introuvable");
+        if (ordersRes.data?.success) {
+          setOrders(ordersRes.data.orders || []);
+          setTotalSpent(Number(ordersRes.data.total_spent || 0));
+          setOrderCount(Number(ordersRes.data.order_count || 0));
         }
-        const found = (data.users || []).find((u: UserInfo) => u.id === userId);
-        setUser(found || null);
-        if (!found) toast.error("Utilisateur introuvable");
       })
       .finally(() => setLoading(false));
   }, [userId]);
@@ -140,6 +165,56 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
             <p className="text-[10px] text-muted-foreground font-mono break-all">
               ID: {user.id}
             </p>
+
+            {/* Stats boutique */}
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/40 border border-border flex items-center gap-2">
+                <Euro size={14} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Dépensé</p>
+                  <p className="text-sm font-bold text-primary">{totalSpent.toFixed(2)} €</p>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-secondary/40 border border-border flex items-center gap-2">
+                <ShoppingBag size={14} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Commandes</p>
+                  <p className="text-sm font-bold text-primary">{orderCount}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Listing commandes */}
+            {orders.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Package size={11} /> Historique ({orders.length})
+                </p>
+                <div className="space-y-1.5">
+                  {orders.map((o) => (
+                    <div key={o.id} className="p-2 rounded-lg bg-secondary/30 border border-border/50 text-[11px]">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-muted-foreground">
+                          {new Date(o.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${STATUS_STYLE[o.status] || "border-border text-muted-foreground"}`}>
+                          {STATUS_LABEL[o.status] || o.status}
+                        </span>
+                        <span className="ml-auto font-bold text-primary">{Number(o.total).toFixed(2)} €</span>
+                      </div>
+                      {o.items.slice(0, 3).map((it) => (
+                        <p key={it.id} className="text-foreground/80 truncate">
+                          ×{it.quantity} {it.product_name}{it.variant_label ? ` — ${it.variant_label}` : ""}
+                        </p>
+                      ))}
+                      {o.items.length > 3 && (
+                        <p className="text-muted-foreground italic">+ {o.items.length - 3} autre(s)</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>
