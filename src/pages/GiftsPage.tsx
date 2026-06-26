@@ -138,6 +138,19 @@ const GiftsPage = () => {
     }
   };
 
+  const openHistory = async () => {
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    try {
+      const d = await call("points_history");
+      setHistory((d.items || []) as HistoryItem[]);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -155,8 +168,19 @@ const GiftsPage = () => {
             <p className="text-xs text-muted-foreground">Solde Points</p>
             <p className="text-xl font-bold text-foreground">{(user.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={openHistory}
+            aria-label="Historique des points"
+            title="Historique des points"
+          >
+            <History size={20} className="text-primary" />
+          </Button>
         </div>
       )}
+
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
