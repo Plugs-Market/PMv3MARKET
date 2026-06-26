@@ -1,19 +1,33 @@
 /**
- * Device fingerprinting combining 3 independent signals:
- *  - Canvas: text + shape rendering hash (GPU/driver/fonts)
- *  - WebGL:  vendor/renderer/extensions/parameters
- *  - Audio:  OfflineAudioContext oscillator output hash
+ * Device fingerprinting v2 — combine hardware signals + un install_id
+ * persistant pour garantir l'unicité par navigateur, même quand iOS Safari /
+ * Telegram WebView normalise canvas/webgl/audio à des valeurs identiques
+ * pour tous les iPhones du même iOS.
  *
- * Each signal is hashed independently (SHA-256, hex). The combined hash is
- * SHA-256(canvas|webgl|audio). Results are cached per browser session.
+ * Signaux:
+ *  - canvas (texte + formes)
+ *  - webgl  (vendor/renderer/extensions/paramètres)
+ *  - audio  (OfflineAudioContext)
+ *  - env    (screen, dpr, timezone, langs, hardware, touch, plugins, fonts,
+ *            performance, codecs vidéo/audio, intl, navigator features...)
+ *  - install_id : UUID v4 persisté en localStorage + (best-effort) IndexedDB
+ *    + cookie js (fallback) -> survit aux purges partielles.
+ *
+ * combined = sha256(canvas|webgl|audio|env|install_id)
  */
 
-const CACHE_KEY = "pm_device_fp_v1";
+const CACHE_KEY = "pm_device_fp_v2";
+const INSTALL_KEY = "pm_install_id_v1";
+const COOKIE_INSTALL_KEY = "pm_iid";
+const IDB_NAME = "pm_install_db";
+const IDB_STORE = "kv";
 
 export interface DeviceFingerprint {
   canvas: string;
   webgl: string;
   audio: string;
+  env: string;
+  install_id: string;
   combined: string;
 }
 
@@ -25,11 +39,100 @@ async function sha256Hex(input: string): Promise<string> {
     .join("");
 }
 
+function uuid(): string {
+  try { return crypto.randomUUID(); } catch {}
+  // Fallback RFC4122 v4
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+
+function readCookie(name: string): string | null {
+  try {
+    const raw = document.cookie || "";
+    for (const part of raw.split(/;\s*/)) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq) === name) {
+        return decodeURIComponent(part.slice(eq + 1));
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function writeCookie(name: string, value: string) {
+  try {
+    const twoYears = 60 * 60 * 24 * 365 * 2;
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${twoYears}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch {}
+}
+
+function idbGet(key: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => { try { req.result.createObjectStore(IDB_STORE); } catch {} };
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const store = tx.objectStore(IDB_STORE);
+          const g = store.get(key);
+          g.onsuccess = () => resolve(typeof g.result === "string" ? g.result : null);
+          g.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      };
+    } catch { resolve(null); }
+  });
+}
+
+function idbSet(key: string, value: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => { try { req.result.createObjectStore(IDB_STORE); } catch {} };
+      req.onerror = () => resolve();
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(value, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch { resolve(); }
+      };
+    } catch { resolve(); }
+  });
+}
+
+async function getInstallId(): Promise<string> {
+  // 1) localStorage (le plus durable côté UX)
+  let id: string | null = null;
+  try { id = localStorage.getItem(INSTALL_KEY); } catch {}
+  // 2) IndexedDB (survit à certaines purges localStorage)
+  if (!id) id = await idbGet(INSTALL_KEY).catch(() => null);
+  // 3) cookie JS de fallback
+  if (!id) id = readCookie(COOKIE_INSTALL_KEY);
+
+  if (!id || !/^[a-f0-9-]{16,64}$/i.test(id)) {
+    id = uuid();
+  }
+
+  // Re-écrit partout pour resynchroniser les stores qui auraient été vidés.
+  try { localStorage.setItem(INSTALL_KEY, id); } catch {}
+  idbSet(INSTALL_KEY, id).catch(() => {});
+  writeCookie(COOKIE_INSTALL_KEY, id);
+  return id;
+}
+
 async function canvasSignal(): Promise<string> {
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = 280;
-    canvas.height = 60;
+    canvas.width = 300;
+    canvas.height = 80;
     const ctx = canvas.getContext("2d");
     if (!ctx) return "no-canvas";
     ctx.textBaseline = "top";
@@ -37,18 +140,20 @@ async function canvasSignal(): Promise<string> {
     ctx.fillStyle = "#f60";
     ctx.fillRect(125, 1, 62, 20);
     ctx.fillStyle = "#069";
-    ctx.fillText("Plugs Market 🔒 fp-v1", 2, 15);
+    ctx.fillText("Plugs Market 🔒 fp-v2", 2, 15);
     ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
-    ctx.fillText("Plugs Market 🔒 fp-v1", 4, 17);
+    ctx.fillText("Plugs Market 🔒 fp-v2", 4, 17);
     ctx.beginPath();
     ctx.arc(50, 30, 20, 0, Math.PI * 2, true);
     ctx.closePath();
     ctx.fillStyle = "rgb(255,0,255)";
     ctx.fill();
+    // Forme additionnelle pour plus d'entropie
+    ctx.strokeStyle = "rgba(0,0,0,0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(10, 50, 280, 25);
     return await sha256Hex(canvas.toDataURL());
-  } catch {
-    return "err-canvas";
-  }
+  } catch { return "err-canvas"; }
 }
 
 async function webglSignal(): Promise<string> {
@@ -62,21 +167,14 @@ async function webglSignal(): Promise<string> {
     const version = gl.getParameter(gl.VERSION);
     const shading = gl.getParameter(gl.SHADING_LANGUAGE_VERSION);
     const params = [
-      gl.MAX_TEXTURE_SIZE,
-      gl.MAX_RENDERBUFFER_SIZE,
-      gl.MAX_VIEWPORT_DIMS,
-      gl.MAX_VERTEX_ATTRIBS,
-      gl.MAX_VERTEX_UNIFORM_VECTORS,
-      gl.MAX_FRAGMENT_UNIFORM_VECTORS,
-    ].map((p) => {
-      try { return String(gl.getParameter(p)); } catch { return "?"; }
-    });
+      gl.MAX_TEXTURE_SIZE, gl.MAX_RENDERBUFFER_SIZE, gl.MAX_VIEWPORT_DIMS,
+      gl.MAX_VERTEX_ATTRIBS, gl.MAX_VERTEX_UNIFORM_VECTORS, gl.MAX_FRAGMENT_UNIFORM_VECTORS,
+      gl.MAX_TEXTURE_IMAGE_UNITS, gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS, gl.ALIASED_LINE_WIDTH_RANGE,
+      gl.ALIASED_POINT_SIZE_RANGE,
+    ].map((p) => { try { return String(gl.getParameter(p)); } catch { return "?"; } });
     const exts = (gl.getSupportedExtensions() || []).sort().join(",");
-    const payload = [vendor, renderer, version, shading, ...params, exts].join("|");
-    return await sha256Hex(payload);
-  } catch {
-    return "err-webgl";
-  }
+    return await sha256Hex([vendor, renderer, version, shading, ...params, exts].join("|"));
+  } catch { return "err-webgl"; }
 }
 
 async function audioSignal(): Promise<string> {
@@ -88,38 +186,99 @@ async function audioSignal(): Promise<string> {
     const oscillator = ctx.createOscillator();
     oscillator.type = "triangle";
     oscillator.frequency.setValueAtTime(10000, ctx.currentTime);
-
     const compressor = ctx.createDynamicsCompressor();
-    const setOrDefault = (p: AudioParam | undefined, v: number) => {
-      try { p?.setValueAtTime?.(v, ctx.currentTime); } catch {}
-    };
+    const setOrDefault = (p: AudioParam | undefined, v: number) => { try { p?.setValueAtTime?.(v, ctx.currentTime); } catch {} };
     setOrDefault((compressor as any).threshold, -50);
     setOrDefault((compressor as any).knee, 40);
     setOrDefault((compressor as any).ratio, 12);
     setOrDefault((compressor as any).attack, 0);
     setOrDefault((compressor as any).release, 0.25);
-
     oscillator.connect(compressor);
     compressor.connect(ctx.destination);
     oscillator.start(0);
-
     const buffer = await new Promise<AudioBuffer>((resolve, reject) => {
       ctx.oncomplete = (e) => resolve(e.renderedBuffer);
-      const startResult: any = ctx.startRendering();
-      if (startResult && typeof startResult.then === "function") {
-        startResult.then(resolve, reject);
-      }
+      const r: any = ctx.startRendering();
+      if (r && typeof r.then === "function") r.then(resolve, reject);
       setTimeout(() => reject(new Error("audio-timeout")), 1500);
     });
-
     const data = buffer.getChannelData(0);
-    // Sum a stable slice
     let sum = 0;
     for (let i = 4500; i < 5000; i++) sum += Math.abs(data[i] || 0);
     return await sha256Hex(sum.toString());
-  } catch {
-    return "err-audio";
-  }
+  } catch { return "err-audio"; }
+}
+
+async function envSignal(): Promise<string> {
+  try {
+    const n: any = navigator;
+    const s = screen || ({} as any);
+    const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
+    const locale = (() => { try { return Intl.DateTimeFormat().resolvedOptions().locale || ""; } catch { return ""; } })();
+    const num = (() => { try { return new Intl.NumberFormat().format(1234567.89); } catch { return ""; } })();
+    const dateFmt = (() => { try { return new Intl.DateTimeFormat().format(new Date(1700000000000)); } catch { return ""; } })();
+    const tzOffset = new Date().getTimezoneOffset();
+
+    const langs = Array.isArray(n.languages) ? n.languages.join(",") : (n.language || "");
+    const plugins = (() => {
+      try { return Array.from(n.plugins || []).map((p: any) => `${p.name}|${p.filename}`).sort().join(";"); } catch { return ""; }
+    })();
+    const mime = (() => {
+      try { return Array.from(n.mimeTypes || []).map((m: any) => m.type).sort().join(","); } catch { return ""; }
+    })();
+
+    // Codecs supportés -> varient sensiblement entre versions iOS / appareils
+    const video = document.createElement("video");
+    const audio = document.createElement("audio");
+    const codecs = [
+      `mp4:${video.canPlayType('video/mp4; codecs="avc1.42E01E"')}`,
+      `webm:${video.canPlayType('video/webm; codecs="vp9"')}`,
+      `hevc:${video.canPlayType('video/mp4; codecs="hvc1"')}`,
+      `av1:${video.canPlayType('video/mp4; codecs="av01.0.05M.08"')}`,
+      `aac:${audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')}`,
+      `opus:${audio.canPlayType('audio/ogg; codecs="opus"')}`,
+    ].join(";");
+
+    // Détection rapide de fonts (test largeur)
+    const fonts = (() => {
+      try {
+        const test = document.createElement("span");
+        test.style.cssText = "position:absolute;left:-9999px;font-size:72px;visibility:hidden;";
+        test.textContent = "mmmmmmmmmmlli";
+        document.body.appendChild(test);
+        const measure = (f: string) => { test.style.fontFamily = `'${f}',monospace`; return test.offsetWidth + "x" + test.offsetHeight; };
+        const list = ["Arial","Helvetica","Times","Courier","Verdana","Georgia","Palatino","Garamond","Comic Sans MS","Trebuchet MS","Impact","Tahoma","Andale Mono","Apple Color Emoji","Helvetica Neue","San Francisco","Segoe UI"];
+        const sig = list.map((f) => `${f}:${measure(f)}`).join(",");
+        document.body.removeChild(test);
+        return sig;
+      } catch { return ""; }
+    })();
+
+    const payload = [
+      `ua:${n.userAgent || ""}`,
+      `plat:${n.platform || ""}`,
+      `vendor:${n.vendor || ""}`,
+      `langs:${langs}`,
+      `tz:${tz}|${tzOffset}`,
+      `locale:${locale}`,
+      `intl:${num}|${dateFmt}`,
+      `screen:${s.width}x${s.height}@${(window as any).devicePixelRatio || 1}`,
+      `avail:${s.availWidth}x${s.availHeight}`,
+      `color:${s.colorDepth}|${s.pixelDepth}`,
+      `hc:${n.hardwareConcurrency || 0}`,
+      `mem:${n.deviceMemory || 0}`,
+      `touch:${n.maxTouchPoints || 0}`,
+      `cookie:${n.cookieEnabled ? 1 : 0}`,
+      `dnt:${n.doNotTrack || ""}`,
+      `pdf:${n.pdfViewerEnabled ? 1 : 0}`,
+      `webdriver:${n.webdriver ? 1 : 0}`,
+      `plugins:${plugins}`,
+      `mime:${mime}`,
+      `codecs:${codecs}`,
+      `fonts:${fonts}`,
+    ].join("||");
+    return await sha256Hex(payload);
+  } catch { return "err-env"; }
 }
 
 let _inFlight: Promise<DeviceFingerprint> | null = null;
@@ -127,25 +286,22 @@ let _inFlight: Promise<DeviceFingerprint> | null = null;
 export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
   try {
     const cached = sessionStorage.getItem(CACHE_KEY);
-    if (cached) return JSON.parse(cached) as DeviceFingerprint;
+    if (cached) {
+      const fp = JSON.parse(cached) as DeviceFingerprint;
+      if (fp.install_id && fp.combined) return fp;
+    }
   } catch {}
   if (_inFlight) return _inFlight;
 
   _inFlight = (async () => {
-    const [canvas, webgl, audio] = await Promise.all([
-      canvasSignal(),
-      webglSignal(),
-      audioSignal(),
+    const [canvas, webgl, audio, env, install_id] = await Promise.all([
+      canvasSignal(), webglSignal(), audioSignal(), envSignal(), getInstallId(),
     ]);
-    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}`);
-    const fp: DeviceFingerprint = { canvas, webgl, audio, combined };
+    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${env}|${install_id}`);
+    const fp: DeviceFingerprint = { canvas, webgl, audio, env, install_id, combined };
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(fp)); } catch {}
     return fp;
   })();
 
-  try {
-    return await _inFlight;
-  } finally {
-    _inFlight = null;
-  }
+  try { return await _inFlight; } finally { _inFlight = null; }
 }
