@@ -9,6 +9,7 @@ import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
+import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
