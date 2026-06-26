@@ -128,37 +128,57 @@ Deno.serve(async (req) => {
     }
 
     // Claim a single pending reward → credit points to the user.
+    // SECURITY: do the CAS (claimed_at NULL → now()) FIRST and check the
+    // returned rows. Only then credit the balance. Prevents two parallel
+    // claim requests from each crediting the points before the marker lands.
     if (action === "rewards_claim") {
       const reward_id = String(body.reward_id || "");
       if (!reward_id) return json({ success: false, error: "reward_id requis" }, 400);
-      const { data: r } = await supabase
-        .from("points_rewards_pending")
-        .select("id, user_id, points, claimed_at")
-        .eq("id", reward_id)
-        .maybeSingle();
-      if (!r || r.user_id !== user.id) return json({ success: false, error: "Récompense introuvable" }, 404);
-      if (r.claimed_at) return json({ success: false, error: "Déjà récupérée" }, 400);
-      const { data: u2 } = await supabase
-        .from("app_users")
-        .select("points_balance")
-        .eq("id", user.id)
-        .maybeSingle();
-      const newBalance = (u2?.points_balance ?? 0) + r.points;
-      const { error: upErr } = await supabase
-        .from("app_users")
-        .update({ points_balance: newBalance })
-        .eq("id", user.id);
-      if (upErr) return json({ success: false, error: upErr.message }, 500);
-      const { error: rErr } = await supabase
+
+      // Atomic claim: only one concurrent request can flip claimed_at from NULL.
+      const { data: claimed, error: claimErr } = await supabase
         .from("points_rewards_pending")
         .update({ claimed_at: new Date().toISOString() })
         .eq("id", reward_id)
-        .is("claimed_at", null);
-      if (rErr) {
-        await supabase.from("app_users").update({ points_balance: u2?.points_balance ?? 0 }).eq("id", user.id);
-        return json({ success: false, error: rErr.message }, 500);
+        .eq("user_id", user.id)
+        .is("claimed_at", null)
+        .select("id, points");
+      if (claimErr) return json({ success: false, error: claimErr.message }, 500);
+      if (!claimed || claimed.length === 0) {
+        return json({ success: false, error: "Récompense introuvable ou déjà récupérée" }, 400);
       }
-      return json({ success: true, new_points_balance: newBalance, claimed_points: r.points });
+      const points = Number(claimed[0].points) || 0;
+      if (points <= 0) {
+        return json({ success: true, new_points_balance: user.points_balance ?? 0, claimed_points: 0 });
+      }
+
+      // Credit via optimistic CAS loop to avoid lost updates.
+      let newBalance = 0;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const { data: u2 } = await supabase
+          .from("app_users")
+          .select("points_balance")
+          .eq("id", user.id)
+          .maybeSingle();
+        const current = Number(u2?.points_balance ?? 0);
+        newBalance = current + points;
+        const { data: upRows, error: upErr } = await supabase
+          .from("app_users")
+          .update({ points_balance: newBalance })
+          .eq("id", user.id)
+          .eq("points_balance", current)
+          .select("id");
+        if (upErr) {
+          await supabase.from("points_rewards_pending").update({ claimed_at: null }).eq("id", reward_id);
+          return json({ success: false, error: upErr.message }, 500);
+        }
+        if (upRows && upRows.length > 0) {
+          return json({ success: true, new_points_balance: newBalance, claimed_points: points });
+        }
+      }
+      // CAS exhausted → rollback the claim marker so the user can retry.
+      await supabase.from("points_rewards_pending").update({ claimed_at: null }).eq("id", reward_id);
+      return json({ success: false, error: "Conflit de mise à jour, réessayez" }, 409);
     }
 
 
@@ -330,11 +350,18 @@ Deno.serve(async (req) => {
       const variantLabel = (varRes as any)?.data?.label || null;
 
       const newBalance = balance - gift.points_cost;
-      const { error: upErr } = await supabase
+      // CAS: only debit if the balance is still exactly what we read.
+      // Prevents two parallel redeem requests from spending the same balance twice.
+      const { data: upRows, error: upErr } = await supabase
         .from("app_users")
         .update({ points_balance: newBalance })
-        .eq("id", user.id);
+        .eq("id", user.id)
+        .eq("points_balance", balance)
+        .select("id");
       if (upErr) return json({ success: false, error: upErr.message }, 500);
+      if (!upRows || upRows.length === 0) {
+        return json({ success: false, error: "Solde modifié entre temps, réessayez" }, 409);
+      }
 
       const { data: redemption, error: rErr } = await supabase
         .from("gift_redemptions")
