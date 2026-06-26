@@ -1381,6 +1381,12 @@ Deno.serve(async (req) => {
         }
         throw reserveErr;
       }
+      if (reserved === false) {
+        // Reservation returned false → either malformed or already used.
+        return new Response(JSON.stringify({ success: false, error: PAYPAL_FF_DUPLICATE_MESSAGE }), {
+          status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       // Mark order as paid (trigger enforces uniqueness of paypal_ff_transaction_id on orders table too).
       const { error: updateErr } = await supabase
