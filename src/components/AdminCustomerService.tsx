@@ -26,7 +26,6 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "orders_archived", label: "Commandes archivées", description: "Voir les commandes archivées", icon: Archive, onClick: () => goToSection("orders_archived") },
-    { id: "tickets_archived", label: "Tickets archivés", description: "Voir les tickets archivés", icon: Archive, onClick: () => goToSection("tickets_archived") },
   ];
 
   if (activeSection === "home") {
