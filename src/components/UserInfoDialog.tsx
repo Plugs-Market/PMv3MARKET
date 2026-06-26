@@ -63,7 +63,7 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
 
 
   useEffect(() => {
-    if (!userId) { setUser(null); setOrders([]); setTotalSpent(0); setOrderCount(0); return; }
+    if (!userId) { setUser(null); setOrders([]); setTotalSpent(0); setOrderCount(0); setPointsBalance(0); setReferralCount(0); return; }
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
     setLoading(true);
@@ -79,8 +79,11 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
           setOrders(ordersRes.data.orders || []);
           setTotalSpent(Number(ordersRes.data.total_spent || 0));
           setOrderCount(Number(ordersRes.data.order_count || 0));
+          setPointsBalance(Number(ordersRes.data.points_balance || 0));
+          setReferralCount(Number(ordersRes.data.referral_count || 0));
         }
       })
+
       .finally(() => setLoading(false));
   }, [userId]);
 
