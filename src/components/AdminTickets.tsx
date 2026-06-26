@@ -128,11 +128,21 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const fetchTickets = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
-        body: { action: "list_tickets", session_token: token, archived: archivedView },
-      });
-      if (data?.success) setTickets(data.tickets || []);
-      else toast.error(data?.error || "Erreur");
+      const [mainRes, otherRes] = await Promise.all([
+        supabase.functions.invoke("support-tickets", {
+          body: { action: "list_tickets", session_token: token, archived: archivedView },
+        }),
+        supabase.functions.invoke("support-tickets", {
+          body: { action: "list_tickets", session_token: token, archived: !archivedView },
+        }),
+      ]);
+      const { data } = mainRes;
+      if (data?.success) {
+        const main = data.tickets || [];
+        setTickets(main);
+        const other = (otherRes?.data?.tickets || []) as Ticket[];
+        setStatsTickets([...main, ...other]);
+      } else toast.error(data?.error || "Erreur");
     } catch {
       toast.error("Erreur de connexion");
     } finally {
