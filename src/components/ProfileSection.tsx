@@ -2,13 +2,14 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
+import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
   const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number }[]>([]);
@@ -286,6 +288,16 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
             <p className="text-xs text-muted-foreground">Solde Points</p>
             <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Historique des points"
+            title="Historique des points"
+          >
+            <History size={18} className="text-primary" />
+          </Button>
           <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
             <Gift size={14} />
             Gifts
@@ -331,6 +343,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         </button>
       </div>
 
+      <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
 };
