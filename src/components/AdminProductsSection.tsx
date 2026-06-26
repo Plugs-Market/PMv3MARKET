@@ -375,8 +375,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         toast.dismiss(transcodeToast);
       }
     } catch (err) {
-      toast.error(`Conversion impossible : ${err instanceof Error ? err.message : "erreur inconnue"}`, { id: transcodeToast });
-      return null;
+      console.warn("[product-video-upload] conversion fallback", err);
+      toast.warning("Conversion impossible sur cet appareil, upload de la vidéo originale…", { id: transcodeToast });
+      file = rawFile;
     }
 
     if (file.size > 1024 * 1024 * 1024) {
@@ -388,28 +389,43 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       toast.error(signed?.error || "Impossible de préparer l'upload");
       return null;
     }
-    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
-    const uploadUrl = signed.signedUrl.startsWith("http")
-      ? signed.signedUrl
-      : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
     setVideoProgress(0);
     setVideoCurrentName(file.name);
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      const timeoutId = window.setTimeout(() => {
+        xhr.abort();
+        reject(new Error("Upload vidéo trop long ou bloqué"));
+      }, 20 * 60_000);
       videoXhrRef.current = xhr;
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadPath = String(signed.path || "");
+      const token = String(signed.token || "");
+      const uploadUrl = token && uploadPath
+        ? `${supabaseUrl}/storage/v1/object/upload/sign/product-images/${encodeURI(uploadPath)}?token=${encodeURIComponent(token)}`
+        : String(signed.signedUrl || "");
+      const formData = new FormData();
+      formData.append("cacheControl", "3600");
+      formData.append("", file);
       xhr.open("PUT", uploadUrl, true);
-      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
       xhr.setRequestHeader("x-upsert", "false");
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) setVideoProgress(Math.round((ev.loaded / ev.total) * 100));
       };
       xhr.onload = () => {
+        window.clearTimeout(timeoutId);
         if (xhr.status >= 200 && xhr.status < 300) resolve();
         else reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200) || ""}`));
       };
-      xhr.onerror = () => reject(new Error("Erreur réseau"));
-      xhr.onabort = () => reject(new Error("Upload annulé"));
-      xhr.send(file);
+      xhr.onerror = () => {
+        window.clearTimeout(timeoutId);
+        reject(new Error("Erreur réseau"));
+      };
+      xhr.onabort = () => {
+        window.clearTimeout(timeoutId);
+        reject(new Error(videoCancelRef.current ? "Upload annulé" : "Upload interrompu"));
+      };
+      xhr.send(formData);
     });
     return signed.public_url as string;
   };
@@ -436,8 +452,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           toast.error(`Erreur upload vidéo${err instanceof Error ? `: ${err.message}` : ""}`);
         }
       }
-      const done = files.length;
-      if (done > 0) toast.success(`${done} vidéo(s) uploadée(s)`);
+      const done = videoQueueDone;
+      if (!videoCancelRef.current && done > 0) toast.success(`${done} vidéo(s) uploadée(s)`);
     } finally {
       setUploadingVideo(false);
       setVideoProgress(0);
