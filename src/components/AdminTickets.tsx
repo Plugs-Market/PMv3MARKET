@@ -699,6 +699,64 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <p className="text-sm text-muted-foreground">Ticket fermé</p>
           </div>
         ) : null}
+
+        {/* Context menu (admin own messages) */}
+        {contextMenu && (() => {
+          const msg = messages.find((m) => m.id === contextMenu.msgId);
+          if (!msg || msg.sender_type !== "admin") return null;
+          const isImage = msg.content.startsWith("[IMAGE]");
+          const menuW = 200;
+          const itemCount = isImage ? 1 : 2;
+          const menuH = itemCount * 44 + 8;
+          const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
+          const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
+          return (
+            <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
+              <div
+                className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
+                style={{ left: x, top: y, width: menuW }}
+                onClick={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              >
+                {!isImage && (
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                    onClick={() => handleEditStart(msg)}
+                  >
+                    <Pencil size={16} className="text-primary" />
+                    Modifier
+                  </button>
+                )}
+                <button
+                  className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                  onClick={() => handleDeleteMsg(msg)}
+                >
+                  <Trash2 size={16} />
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Edit modal */}
+        {editingMsg && (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-4" onClick={() => { setEditingMsg(null); setEditInput(""); }}>
+            <div className="bg-card border border-border/60 rounded-2xl w-full max-w-sm shadow-xl p-4" onClick={(e) => e.stopPropagation()}>
+              <p className="text-sm font-semibold mb-2">Modifier le message</p>
+              <Input
+                value={editInput}
+                onChange={(e) => setEditInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleEditConfirm()}
+                autoFocus
+              />
+              <div className="flex justify-end gap-2 mt-3">
+                <Button variant="outline" size="sm" onClick={() => { setEditingMsg(null); setEditInput(""); }}>Annuler</Button>
+                <Button size="sm" onClick={handleEditConfirm} disabled={!editInput.trim()}>Enregistrer</Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
