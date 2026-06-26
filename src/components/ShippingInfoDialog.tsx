@@ -37,7 +37,7 @@ const ShippingInfoDialog = ({ open, onOpenChange, orderId, orderStatus, isAdmin 
       .finally(() => setLoading(false));
   }, [open, orderId]);
 
-  const canEdit = orderStatus !== "livree" && orderStatus !== "annulee";
+  const canEdit = isAdmin || (orderStatus !== "livree" && orderStatus !== "annulee");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
