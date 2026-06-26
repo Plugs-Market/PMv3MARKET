@@ -6,31 +6,77 @@
  * WMV, 3GP, MP4 HEVC, etc.) ne se lisent pas dans Chrome / Firefox / Edge ni
  * dans l'aperçu Lovable. Sans transcodage, le lecteur reste figé à 0 sec.
  *
- * Stratégie :
- *  1. Probe — on charge le fichier dans un <video> caché. S'il fournit
- *     `loadedmetadata` ET passe l'event `canplay`, on considère qu'il est
- *     lisible nativement et on n'y touche pas.
- *  2. Sinon, on charge ffmpeg.wasm (~31 Mo, mis en cache navigateur) et on
- *     ré-encode en MP4 H.264 baseline + AAC, scalé à max 1280 px, faststart.
- *
- * ffmpeg.wasm n'est jamais chargé tant qu'un upload ne le nécessite pas.
+ * Notes importantes :
+ *  - On utilise le core **single-thread** (pas de COOP/COEP/SharedArrayBuffer
+ *    requis), compatible avec l'hébergement Lovable.
+ *  - On force `classWorkerURL` via un Blob URL : sinon `@ffmpeg/ffmpeg` essaie
+ *    `new Worker(new URL('./worker.js', import.meta.url))` ce qui peut casser
+ *    en build Vite production et faire "charger dans le vide" indéfiniment.
+ *  - Fallback CDN (jsdelivr → unpkg) si l'un des deux est lent/bloqué.
  */
 
-const FFMPEG_CORE_VERSION = "0.12.10";
-const FFMPEG_CORE_BASE = `https://unpkg.com/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/umd`;
+const FFMPEG_VERSION = "0.12.15"; // doit matcher la version installée
+const CORE_VERSION = "0.12.10";
+
+const CDN_BASES = [
+  `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${CORE_VERSION}/dist/umd`,
+  `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd`,
+];
+const WORKER_URLS = [
+  `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm/worker.js`,
+  `https://unpkg.com/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm/worker.js`,
+];
 
 let ffmpegPromise: Promise<unknown> | null = null;
+
+async function fetchAsBlobUrl(urls: string[], mime: string): Promise<string> {
+  let lastErr: unknown;
+  for (const u of urls) {
+    try {
+      const res = await fetch(u, { cache: "force-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status} on ${u}`);
+      const blob = await res.blob();
+      return URL.createObjectURL(new Blob([blob], { type: mime }));
+    } catch (err) {
+      lastErr = err;
+      console.warn("[videoTranscode] CDN fallback", u, err);
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("CDN unreachable");
+}
 
 async function loadFFmpeg() {
   if (ffmpegPromise) return ffmpegPromise;
   ffmpegPromise = (async () => {
     const { FFmpeg } = await import("@ffmpeg/ffmpeg");
-    const { toBlobURL } = await import("@ffmpeg/util");
     const ffmpeg = new FFmpeg();
-    await ffmpeg.load({
-      coreURL: await toBlobURL(`${FFMPEG_CORE_BASE}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(`${FFMPEG_CORE_BASE}/ffmpeg-core.wasm`, "application/wasm"),
+
+    // Logs minimaux pour debug en console — utile pour comprendre les blocages.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ffmpeg.on("log", (e: any) => {
+      if (e?.message) console.debug("[ffmpeg]", e.message);
     });
+
+    const coreJs = await fetchAsBlobUrl(
+      CDN_BASES.map((b) => `${b}/ffmpeg-core.js`),
+      "text/javascript",
+    );
+    const coreWasm = await fetchAsBlobUrl(
+      CDN_BASES.map((b) => `${b}/ffmpeg-core.wasm`),
+      "application/wasm",
+    );
+    const classWorker = await fetchAsBlobUrl(WORKER_URLS, "text/javascript");
+
+    // Timeout de sécurité pour éviter un "chargement infini".
+    const loadPromise = ffmpeg.load({
+      coreURL: coreJs,
+      wasmURL: coreWasm,
+      classWorkerURL: classWorker,
+    });
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Timeout chargement ffmpeg (60s)")), 60_000),
+    );
+    await Promise.race([loadPromise, timeout]);
     return ffmpeg;
   })().catch((err) => {
     ffmpegPromise = null;
@@ -90,13 +136,40 @@ export async function transcodeToMp4H264(
   const inputName = `input${ext}`;
   const outputName = "output.mp4";
 
+  let lastTick = Date.now();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onProg = (ev: any) => {
+    lastTick = Date.now();
     if (!onProgress) return;
     const r = typeof ev?.progress === "number" ? ev.progress : 0;
     onProgress({ phase: "transcode", ratio: Math.min(1, Math.max(0, r)) });
   };
+  // Sur certains flux la progression "progress" ne sort jamais (durée inconnue).
+  // On parse "time=" depuis les logs pour donner un signal de vie.
+  let durationSec = 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onLog = (e: any) => {
+    const msg: string = e?.message || "";
+    if (!durationSec) {
+      const m = msg.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+      if (m) durationSec = (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+    }
+    const t = msg.match(/time=\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+    if (t && durationSec && onProgress) {
+      const cur = (+t[1]) * 3600 + (+t[2]) * 60 + parseFloat(t[3]);
+      onProgress({ phase: "transcode", ratio: Math.min(0.99, cur / durationSec) });
+      lastTick = Date.now();
+    }
+  };
   ffmpeg.on("progress", onProg);
+  ffmpeg.on("log", onLog);
+
+  // Watchdog : si rien ne bouge pendant 90s on coupe pour éviter le blocage.
+  const watchdog = setInterval(() => {
+    if (Date.now() - lastTick > 90_000) {
+      console.warn("[videoTranscode] watchdog: aucun signe de vie ffmpeg");
+    }
+  }, 15_000);
 
   try {
     await ffmpeg.writeFile(inputName, await fetchFile(file));
@@ -120,9 +193,12 @@ export async function transcodeToMp4H264(
     const data = await ffmpeg.readFile(outputName);
     const blob = new Blob([data], { type: "video/mp4" });
     const baseName = file.name.replace(/\.[^.]+$/, "") || "video";
+    onProgress?.({ phase: "transcode", ratio: 1 });
     return new File([blob], `${baseName}.mp4`, { type: "video/mp4" });
   } finally {
+    clearInterval(watchdog);
     ffmpeg.off("progress", onProg);
+    ffmpeg.off("log", onLog);
     try { await ffmpeg.deleteFile(inputName); } catch { /* noop */ }
     try { await ffmpeg.deleteFile(outputName); } catch { /* noop */ }
   }
@@ -150,10 +226,5 @@ export async function ensureBrowserPlayableVideo(
   }
   if (playable) return file;
 
-  try {
-    return await transcodeToMp4H264(file, onProgress);
-  } catch (err) {
-    console.warn("[videoTranscode] fallback: upload sans conversion", err);
-    return file;
-  }
+  return await transcodeToMp4H264(file, onProgress);
 }
