@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import ImageLightbox from "@/components/ImageLightbox";
+
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
