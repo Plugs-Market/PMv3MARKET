@@ -326,9 +326,20 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-primary font-medium">{filteredOrders.length} commande{filteredOrders.length > 1 ? "s" : ""}</p>
-        <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
-          <RefreshCw size={16} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setArchivedView((v) => !v)}
+            className="shrink-0"
+            title={archivedView ? "Voir les commandes actives" : "Voir les commandes archivées"}
+          >
+            {archivedView ? <ArchiveRestore size={16} className="text-primary" /> : <Archive size={16} />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
+            <RefreshCw size={16} />
+          </Button>
+        </div>
       </div>
       <Input
         value={searchQuery}
