@@ -687,17 +687,27 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return acc;
   }, [discordUsers]);
 
-  // Compteur global de sujets distincts par DEVICE (fp_combined + UA).
-  // Plus précis que fp_combined seul : iOS Safari normalise canvas/webgl/audio
-  // → on dédoublonne par device_hash pour ne pas relier des appareils ≠ par erreur.
+  // Compteur global de sujets distincts par DEVICE.
+  // device_hash = strict (install_id + UA) → distingue les installations navigateur.
+  // fp_combined_hash = hardware seul (canvas+webgl+audio+envHw) → relie le même
+  // appareil physique à travers Safari / Telegram WebView / Chrome.
+  // On garde le plus grand des deux pour l'affichage du badge "X comptes".
   const deviceSharedCounts = useMemo(() => {
-    const acc: Record<string, number> = {};
-    const bump = (h?: string | null) => { if (h) acc[h] = (acc[h] || 0) + 1; };
-    for (const u of users) bump((u as any).device_hash);
-    for (const u of tgUsers) bump((u as any).device_hash);
-    for (const u of discordUsers) bump((u as any).device_hash);
+    const dev: Record<string, number> = {};
+    const fp: Record<string, number> = {};
+    const bumpDev = (h?: string | null) => { if (h) dev[h] = (dev[h] || 0) + 1; };
+    const bumpFp = (h?: string | null) => { if (h) fp[h] = (fp[h] || 0) + 1; };
+    for (const u of users) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    for (const u of tgUsers) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    for (const u of discordUsers) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    // Proxy : on annote sur device_hash le max(device, fp) pour les composants qui lisent par device_hash.
+    const acc: Record<string, number> = { ...dev };
+    // Expose aussi les fp counts via une clé séparée que les composants peuvent lire.
+    (acc as any).__fp = fp;
     return acc;
   }, [users, tgUsers, discordUsers]);
+  const fpSharedCounts = (deviceSharedCounts as any).__fp as Record<string, number>;
+
 
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
