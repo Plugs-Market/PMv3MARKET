@@ -30,7 +30,9 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
   const [gifts, setGifts] = useState<GiftItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
+  const [showConfigDialog, setShowConfigDialog] = useState(false);
   const [editing, setEditing] = useState<GiftItem | null>(null);
+
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
