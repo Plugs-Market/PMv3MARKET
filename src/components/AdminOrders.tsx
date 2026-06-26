@@ -562,6 +562,15 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
           })}
         </div>
       )}
+
+      {shippingOrder && (
+        <ShippingInfoDialog
+          open={!!shippingOrder}
+          onOpenChange={(v) => { if (!v) setShippingOrder(null); }}
+          orderId={shippingOrder.id}
+          orderStatus={shippingOrder.status}
+        />
+      )}
     </div>
   );
 };
