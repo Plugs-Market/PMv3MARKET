@@ -51,6 +51,7 @@ const CartPage = () => {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
   const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth"; orderId: string; amount: number } | null>(null);
+  const [paypalFFDialog, setPaypalFFDialog] = useState<{ open: boolean; orderId: string; amount: number; email: string } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
     discount_value: number; scope: string; product_ids: string[];
