@@ -334,6 +334,63 @@ Deno.serve(async (req) => {
     }
 
 
+    // === USER/ADMIN: Update shipping fields for an order ===
+    if (action === "update_shipping_fields") {
+      const { order_id, fields } = body;
+      if (!order_id || !Array.isArray(fields)) {
+        return json({ success: false, error: "Paramètres manquants" });
+      }
+
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, user_id, status")
+        .eq("id", order_id)
+        .maybeSingle();
+      if (!order) return json({ success: false, error: "Commande introuvable" });
+      if (!isAdmin && order.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (!isAdmin && (order.status === "livree" || order.status === "annulee")) {
+        return json({ success: false, error: "Cette commande ne peut plus être modifiée" });
+      }
+
+      // Fetch existing rows to know which labels exist
+      const { data: existing } = await supabase
+        .from("order_shipping_fields")
+        .select("id, field_label")
+        .eq("order_id", order_id);
+
+      const byLabel: Record<string, string> = {};
+      for (const f of fields) {
+        if (!f || typeof f.label !== "string" || typeof f.value !== "string") continue;
+        const v = f.value.trim().slice(0, 500);
+        if (!v) continue;
+        byLabel[f.label] = v;
+      }
+
+      // Update existing rows; ignore unknown labels (don't allow arbitrary new fields)
+      for (const row of existing || []) {
+        const newVal = byLabel[(row as any).field_label];
+        if (newVal === undefined) continue;
+        const enc = await encryptAES(newVal);
+        await supabase
+          .from("order_shipping_fields")
+          .update({ encrypted_value: enc })
+          .eq("id", (row as any).id);
+      }
+
+      // Return updated decrypted list
+      const { data: refreshed } = await supabase
+        .from("order_shipping_fields")
+        .select("field_label, encrypted_value")
+        .eq("order_id", order_id);
+      const decrypted = await Promise.all(
+        (refreshed || []).map(async (f: any) => ({
+          label: f.field_label,
+          value: await decryptAES(f.encrypted_value),
+        }))
+      );
+      return json({ success: true, shipping: decrypted });
+    }
+
     // === USER/ADMIN: Get messages for a ticket ===
     if (action === "get_messages") {
       const { ticket_id } = body;
