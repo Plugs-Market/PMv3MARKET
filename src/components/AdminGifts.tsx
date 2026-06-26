@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff } from "lucide-react";
+import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff, Settings, Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +30,9 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
   const [gifts, setGifts] = useState<GiftItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
+  const [showConfigDialog, setShowConfigDialog] = useState(false);
   const [editing, setEditing] = useState<GiftItem | null>(null);
+
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -91,9 +93,24 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
         </Button>
         <Gift className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1">Gifts</h2>
-        <Button onClick={() => { setEditing(null); setShowDialog(true); }} size="sm" className="gap-1">
-          <Plus size={16} /> Ajouter
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => setShowConfigDialog(true)}
+          title="Configurer les récompenses en points"
+          className="h-9 w-9"
+        >
+          <Coins size={16} />
         </Button>
+        <Button
+          onClick={() => { setEditing(null); setShowDialog(true); }}
+          size="icon"
+          title="Ajouter un cadeau"
+          className="h-9 w-9"
+        >
+          <Plus size={16} />
+        </Button>
+
       </div>
 
       {loading ? (
@@ -142,9 +159,107 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
         onSaved={() => { setShowDialog(false); refresh(); }}
         call={call}
       />
+      <RewardsConfigDialog
+        open={showConfigDialog}
+        onOpenChange={setShowConfigDialog}
+        call={call}
+      />
     </div>
   );
 };
+
+const RewardsConfigDialog = ({
+  open,
+  onOpenChange,
+  call,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  call: (action: string, extra?: Record<string, unknown>) => Promise<any>;
+}) => {
+  const [rules, setRules] = useState<{ rule_key: string; label: string; points: number; enabled: boolean }[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    call("admin_rewards_config_list")
+      .then((d) => setRules((d.rules || []).map((r: any) => ({ ...r, points: Number(r.points) || 0 }))))
+      .catch((e) => toast.error(e.message))
+      .finally(() => setLoading(false));
+  }, [open, call]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await call("admin_rewards_config_update", { rules });
+      toast.success("Configuration sauvegardée");
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Coins size={18} className="text-primary" />Récompenses en points</DialogTitle>
+          <DialogDescription>Configure les points offerts à l'utilisateur pour chaque action. Chaque récompense est récupérable une seule fois depuis son profil.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {loading ? (
+            <div className="flex justify-center py-6"><Loader2 className="animate-spin text-primary" /></div>
+          ) : rules.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Aucune règle configurée.</p>
+          ) : (
+            rules.map((r, idx) => (
+              <div key={r.rule_key} className="space-y-1.5 p-3 rounded-lg border border-border/40">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-sm font-semibold">{r.label}</Label>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    onClick={() => {
+                      const copy = [...rules];
+                      copy[idx] = { ...r, enabled: !r.enabled };
+                      setRules(copy);
+                    }}
+                    title={r.enabled ? "Désactiver" : "Activer"}
+                  >
+                    {r.enabled ? <Power size={14} className="text-green-400" /> : <PowerOff size={14} className="text-muted-foreground" />}
+                  </Button>
+                </div>
+                <Input
+                  type="number"
+                  min={0}
+                  value={r.points}
+                  onChange={(e) => {
+                    const copy = [...rules];
+                    copy[idx] = { ...r, points: Number(e.target.value) || 0 };
+                    setRules(copy);
+                  }}
+                  placeholder="Points offerts"
+                />
+              </div>
+            ))
+          )}
+          <div className="flex gap-2 pt-2">
+            <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)} disabled={saving}>Annuler</Button>
+            <Button className="flex-1" onClick={handleSave} disabled={saving || loading}>
+              {saving ? <Loader2 size={16} className="animate-spin" /> : "Sauvegarder"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 
 const GiftFormDialog = ({
   open,

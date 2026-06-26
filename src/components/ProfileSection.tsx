@@ -38,6 +38,39 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [tgBusy, setTgBusy] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+  const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number }[]>([]);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+
+  const loadRewards = async () => {
+    if (!appUser) { setPendingRewards([]); return; }
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("gifts", {
+        body: { action: "rewards_pending", session_token: token },
+      });
+      if (data?.success) setPendingRewards(data.rewards || []);
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => { loadRewards(); /* eslint-disable-next-line */ }, [appUser?.id]);
+
+  const handleClaimReward = async (id: string) => {
+    setClaimingId(id);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("gifts", {
+        body: { action: "rewards_claim", session_token: token, reward_id: id },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+      toast.success(`+${data.claimed_points} points crédités`);
+      await Promise.all([refreshUser(), loadRewards()]);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setClaimingId(null);
+    }
+  };
+
 
   useEffect(() => {
     refreshUser();
@@ -246,17 +279,40 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
           Recharger
         </Button>
       </div>
-      <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
-        <Coins className="text-primary" size={22} />
-        <div className="flex-1">
-          <p className="text-xs text-muted-foreground">Solde Points</p>
-          <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
+      <div className="p-4 rounded-2xl bg-card card-neon-border mb-6 space-y-3">
+        <div className="flex items-center gap-3">
+          <Coins className="text-primary" size={22} />
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground">Solde Points</p>
+            <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
+          </div>
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
+            <Gift size={14} />
+            Gifts
+          </Button>
         </div>
-        <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
-          <Gift size={14} />
-          Gifts
-        </Button>
+        {pendingRewards.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-border/40">
+            {pendingRewards.map((r) => (
+              <div key={r.id} className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground truncate">{r.label}</p>
+                  <p className="text-sm font-semibold text-primary">+{r.points.toLocaleString("fr-FR")} pts</p>
+                </div>
+                <Button
+                  size="sm"
+                  className="gap-1"
+                  onClick={() => handleClaimReward(r.id)}
+                  disabled={claimingId === r.id}
+                >
+                  {claimingId === r.id ? "..." : "Récupérer"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
       <RechargeDialog open={showRecharge} onOpenChange={setShowRecharge} />
       <div className="space-y-2">
         <button

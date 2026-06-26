@@ -108,6 +108,60 @@ Deno.serve(async (req) => {
     const user = await resolveSession(supabase, session_token || null);
     if (!user) return json({ success: false, error: "Non authentifié" }, 401);
 
+    // List pending (unclaimed) points rewards for the current user.
+    if (action === "rewards_pending") {
+      const { data: pend } = await supabase
+        .from("points_rewards_pending")
+        .select("id, rule_key, points, created_at")
+        .eq("user_id", user.id)
+        .is("claimed_at", null)
+        .order("created_at", { ascending: true });
+      const keys = [...new Set((pend || []).map((p: any) => p.rule_key))];
+      const { data: cfgs } = keys.length
+        ? await supabase.from("points_rewards_config").select("rule_key, label").in("rule_key", keys)
+        : { data: [] };
+      const labels = new Map((cfgs || []).map((c: any) => [c.rule_key, c.label]));
+      return json({
+        success: true,
+        rewards: (pend || []).map((p: any) => ({ ...p, label: labels.get(p.rule_key) || p.rule_key })),
+      });
+    }
+
+    // Claim a single pending reward → credit points to the user.
+    if (action === "rewards_claim") {
+      const reward_id = String(body.reward_id || "");
+      if (!reward_id) return json({ success: false, error: "reward_id requis" }, 400);
+      const { data: r } = await supabase
+        .from("points_rewards_pending")
+        .select("id, user_id, points, claimed_at")
+        .eq("id", reward_id)
+        .maybeSingle();
+      if (!r || r.user_id !== user.id) return json({ success: false, error: "Récompense introuvable" }, 404);
+      if (r.claimed_at) return json({ success: false, error: "Déjà récupérée" }, 400);
+      const { data: u2 } = await supabase
+        .from("app_users")
+        .select("points_balance")
+        .eq("id", user.id)
+        .maybeSingle();
+      const newBalance = (u2?.points_balance ?? 0) + r.points;
+      const { error: upErr } = await supabase
+        .from("app_users")
+        .update({ points_balance: newBalance })
+        .eq("id", user.id);
+      if (upErr) return json({ success: false, error: upErr.message }, 500);
+      const { error: rErr } = await supabase
+        .from("points_rewards_pending")
+        .update({ claimed_at: new Date().toISOString() })
+        .eq("id", reward_id)
+        .is("claimed_at", null);
+      if (rErr) {
+        await supabase.from("app_users").update({ points_balance: u2?.points_balance ?? 0 }).eq("id", user.id);
+        return json({ success: false, error: rErr.message }, 500);
+      }
+      return json({ success: true, new_points_balance: newBalance, claimed_points: r.points });
+    }
+
+
     // List the current user's pending (not yet picked up) gift redemptions.
     if (action === "my_redemptions") {
       const { data: reds } = await supabase
@@ -414,7 +468,32 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "admin_rewards_config_list") {
+      const { data } = await supabase
+        .from("points_rewards_config")
+        .select("rule_key, label, points, enabled, updated_at")
+        .order("rule_key");
+      return json({ success: true, rules: data || [] });
+    }
+
+    if (action === "admin_rewards_config_update") {
+      const rules = Array.isArray(body.rules) ? body.rules : null;
+      if (!rules) return json({ success: false, error: "rules requis" }, 400);
+      for (const r of rules) {
+        const rule_key = String(r.rule_key || "");
+        const points = Number(r.points);
+        const enabled = r.enabled !== false;
+        if (!rule_key || !Number.isFinite(points) || points < 0) continue;
+        await supabase
+          .from("points_rewards_config")
+          .update({ points: Math.round(points), enabled })
+          .eq("rule_key", rule_key);
+      }
+      return json({ success: true });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
+
   } catch (e: any) {
     console.error("[gifts] error", e);
     return json({ success: false, error: e?.message || "Erreur serveur" }, 500);

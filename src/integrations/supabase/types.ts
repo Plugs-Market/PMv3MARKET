@@ -3439,6 +3439,68 @@ export type Database = {
         }
         Relationships: []
       }
+      points_rewards_config: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          label: string
+          points: number
+          rule_key: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          label: string
+          points?: number
+          rule_key: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          label?: string
+          points?: number
+          rule_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      points_rewards_pending: {
+        Row: {
+          claimed_at: string | null
+          created_at: string
+          id: string
+          points: number
+          rule_key: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          points: number
+          rule_key: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          points?: number
+          rule_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "points_rewards_pending_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_categories: {
         Row: {
           category_id: string
