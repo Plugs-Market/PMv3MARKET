@@ -288,6 +288,16 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
             <p className="text-xs text-muted-foreground">Solde Points</p>
             <p className="text-xl font-bold text-foreground">{(appUser.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Historique des points"
+            title="Historique des points"
+          >
+            <History size={18} className="text-primary" />
+          </Button>
           <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
             <Gift size={14} />
             Gifts
