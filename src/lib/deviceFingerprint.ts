@@ -328,10 +328,13 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
   if (_inFlight) return _inFlight;
 
   _inFlight = (async () => {
-    const [canvas, webgl, audio, env, install_id] = await Promise.all([
-      canvasSignal(), webglSignal(), audioSignal(), envSignal(), getInstallId(),
+    const [canvas, webgl, audio, env, envHw, install_id] = await Promise.all([
+      canvasSignal(), webglSignal(), audioSignal(), envSignal(), envHardwareSignal(), getInstallId(),
     ]);
-    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${env}|${install_id}`);
+    // combined = hardware uniquement (canvas+webgl+audio+envHw) → identique entre
+    // navigateurs/comptes du même appareil. Le `device_hash` côté serveur reste
+    // strict (install_id + UA) pour distinguer 2 installations différentes.
+    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${envHw}`);
     const fp: DeviceFingerprint = { canvas, webgl, audio, env, install_id, combined };
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(fp)); } catch {}
     return fp;
@@ -339,3 +342,4 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
 
   try { return await _inFlight; } finally { _inFlight = null; }
 }
+
