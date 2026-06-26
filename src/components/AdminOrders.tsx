@@ -252,7 +252,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
     }
   };
 
-  useEffect(() => { fetchOrders(); }, []);
+  useEffect(() => { fetchOrders(); /* eslint-disable-next-line */ }, [archivedView]);
 
   useEffect(() => {
     onFullScreenChange?.(!!chatOrder?.ticket);
