@@ -343,6 +343,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
         </button>
       </div>
 
+      <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
 };
