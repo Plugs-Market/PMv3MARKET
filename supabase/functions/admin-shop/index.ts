@@ -1210,7 +1210,7 @@ Deno.serve(async (req) => {
     if (action === "get_paypal_ff_settings") {
       const { data, error } = await supabase
         .from("paypal_ff_settings")
-        .select("paypal_email, instructions, is_active, min_amount, max_amount, sandbox, updated_at")
+        .select("paypal_email, instructions, is_active, min_amount, max_amount, sandbox, ipn_only, updated_at")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw error;
@@ -1223,12 +1223,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_paypal_ff_settings") {
-      const { paypal_email, instructions, is_active, min_amount, max_amount, sandbox } = body || {};
+      const { paypal_email, instructions, is_active, min_amount, max_amount, sandbox, ipn_only } = body || {};
       const update: Record<string, any> = { updated_at: new Date().toISOString() };
       if (paypal_email !== undefined) update.paypal_email = String(paypal_email || "").trim() || null;
       if (instructions !== undefined) update.instructions = String(instructions || "").trim() || null;
       if (is_active !== undefined) update.is_active = !!is_active;
       if (sandbox !== undefined) update.sandbox = !!sandbox;
+      if (ipn_only !== undefined) update.ipn_only = !!ipn_only;
       if (min_amount !== undefined) update.min_amount = Math.max(1, Number(min_amount) || 5);
       if (max_amount !== undefined) update.max_amount = Math.max(update.min_amount || 1, Number(max_amount) || 10000);
       // Ensure row exists then update.

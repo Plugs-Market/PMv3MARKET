@@ -1256,7 +1256,7 @@ Deno.serve(async (req) => {
     if (action === "get_paypal_ff_info") {
       const { data: pps } = await supabase
         .from("paypal_ff_settings")
-        .select("paypal_email, instructions, is_active")
+        .select("paypal_email, instructions, is_active, ipn_only")
         .eq("id", 1)
         .maybeSingle();
       if (!pps?.is_active || !pps?.paypal_email) {
@@ -1269,8 +1269,10 @@ Deno.serve(async (req) => {
         success: true,
         paypal_ff_email: pps.paypal_email,
         instructions: pps.instructions || null,
+        ipn_only: !!pps.ipn_only,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
     // PAYPAL F&F STATUS POLL - user-side poll to detect auto-verification via IPN.
     if (action === "paypal_ff_check_status") {
@@ -1391,6 +1393,19 @@ Deno.serve(async (req) => {
     // PAYPAL F&F VERIFY - User submits PayPal txid + email/name; if accepted, marks order as paid
     // (and credits wallet if the order is a recharge).
     if (action === "verify_paypal_ff_payment") {
+      // Block manual verification entirely when admin enabled ipn_only mode (security).
+      const { data: ppsCfg } = await supabase
+        .from("paypal_ff_settings")
+        .select("ipn_only")
+        .eq("id", 1)
+        .maybeSingle();
+      if (ppsCfg?.ipn_only) {
+        return new Response(JSON.stringify({
+          success: false,
+          error: "La validation manuelle est désactivée. Le paiement sera détecté automatiquement par PayPal (IPN).",
+        }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
       const order_id = String(body.order_id || "").trim();
       const raw_txid = String(body.transaction_id || "");
       const payer_email = String(body.payer_email || "").trim().toLowerCase();

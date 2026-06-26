@@ -3344,6 +3344,7 @@ export type Database = {
           created_at: string
           id: number
           instructions: string | null
+          ipn_only: boolean
           is_active: boolean
           max_amount: number
           min_amount: number
@@ -3355,6 +3356,7 @@ export type Database = {
           created_at?: string
           id?: number
           instructions?: string | null
+          ipn_only?: boolean
           is_active?: boolean
           max_amount?: number
           min_amount?: number
@@ -3366,6 +3368,7 @@ export type Database = {
           created_at?: string
           id?: number
           instructions?: string | null
+          ipn_only?: boolean
           is_active?: boolean
           max_amount?: number
           min_amount?: number

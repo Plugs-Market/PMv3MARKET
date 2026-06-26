@@ -1,0 +1,1 @@
+ALTER TABLE public.paypal_ff_settings ADD COLUMN IF NOT EXISTS ipn_only boolean NOT NULL DEFAULT false;

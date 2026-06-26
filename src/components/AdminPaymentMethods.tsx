@@ -554,6 +554,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
   const [instructions, setInstructions] = useState("");
   const [is_active, setIsActive] = useState(false);
   const [sandbox, setSandbox] = useState(false);
+  const [ipn_only, setIpnOnly] = useState(false);
   const [min_amount, setMinAmount] = useState<number>(5);
   const [max_amount, setMaxAmount] = useState<number>(10000);
   const [ipnUrl, setIpnUrl] = useState<string>("");
@@ -572,6 +573,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
         setInstructions(s.instructions || "");
         setIsActive(!!s.is_active);
         setSandbox(!!s.sandbox);
+        setIpnOnly(!!s.ipn_only);
         setMinAmount(Number(s.min_amount) || 5);
         setMaxAmount(Number(s.max_amount) || 10000);
         setIpnUrl(data.ipn_url || "");
@@ -591,7 +593,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
       body: {
         action: "update_paypal_ff_settings",
         session_token: token,
-        paypal_email, instructions, is_active, sandbox, min_amount, max_amount,
+        paypal_email, instructions, is_active, sandbox, ipn_only, min_amount, max_amount,
       },
     });
     setSaving(false);
@@ -681,6 +683,14 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
                 <p className="text-xs text-muted-foreground">Vérifie les IPN sur ipnpb.sandbox.paypal.com</p>
               </div>
               <Switch checked={sandbox} onCheckedChange={setSandbox} />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3">
+              <div className="pr-3">
+                <p className="text-sm font-semibold text-emerald-300">IPN seul (recommandé)</p>
+                <p className="text-xs text-muted-foreground">Désactive la validation manuelle par l'utilisateur. Seule la notification PayPal valide le paiement (0 risque de fraude).</p>
+              </div>
+              <Switch checked={ipn_only} onCheckedChange={setIpnOnly} />
             </div>
 
             <div className="flex items-center justify-between rounded-lg border border-border p-3">

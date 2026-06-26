@@ -38,14 +38,24 @@ export default function PayPalFFPaymentDialog({
   const [txDate, setTxDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [ipnOnly, setIpnOnly] = useState(false);
   const pollRef = useRef<number | null>(null);
+
+  // Fetch ipn_only flag once the dialog opens.
+  useEffect(() => {
+    if (!open) return;
+    const token = localStorage.getItem("plugs_market_token");
+    invokeWithRetry("cart-api", { body: { action: "get_paypal_ff_info", token } })
+      .then(({ data }) => { if (data?.success) setIpnOnly(!!data.ipn_only); })
+      .catch(() => {});
+  }, [open]);
 
   const amountStr = useMemo(() => amount.toFixed(2), [amount]);
   const note = useMemo(
     () => `PM-${orderId.slice(0, 8).toUpperCase()}`,
     [orderId]
   );
-  const progress = step === "pay" ? 50 : 90;
+  const progress = ipnOnly ? 75 : (step === "pay" ? 50 : 90);
 
   // Auto-detection poll: when dialog is open & not done, poll the server every 5s
   // to see if IPN already validated the order. Stops on success or close.
@@ -152,7 +162,7 @@ export default function PayPalFFPaymentDialog({
           {/* Progress */}
           <div className="mt-3">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
-              <span>Étape {step === "pay" ? "1" : "2"} / 2</span>
+              <span>{ipnOnly ? "En attente de la notification PayPal" : `Étape ${step === "pay" ? "1" : "2"} / 2`}</span>
               <span className="text-primary font-semibold">{progress}%</span>
             </div>
             <div className="h-1 rounded-full bg-muted overflow-hidden">
@@ -285,10 +295,14 @@ export default function PayPalFFPaymentDialog({
               </div>
             </div>
 
-            <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
-              Validation manuelle (si l'auto-détection tarde)
-            </Button>
+            {!ipnOnly && (
+              <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
+                Validation manuelle (si l'auto-détection tarde)
+              </Button>
+            )}
           </div>
+        ) : ipnOnly ? (
+          <div className="p-5 text-xs text-muted-foreground">Validation manuelle désactivée par l'administrateur.</div>
         ) : (
           <div className="p-5 space-y-4">
             <div className="rounded-xl border border-border/80 bg-card/60 p-4 space-y-3">
