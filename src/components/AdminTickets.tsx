@@ -138,7 +138,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     if (data?.success) setMessages(data.messages || []);
   };
 
-  useEffect(() => { fetchTickets(); }, []);
+  useEffect(() => { fetchTickets(); /* eslint-disable-next-line */ }, [archivedView]);
 
   // Auto-open a specific ticket when navigated with an orderId (from AdminOrders)
   useEffect(() => {
