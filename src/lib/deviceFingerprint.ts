@@ -16,7 +16,7 @@
  * combined = sha256(canvas|webgl|audio|env|install_id)
  */
 
-const CACHE_KEY = "pm_device_fp_v2";
+const CACHE_KEY = "pm_device_fp_v3";
 const INSTALL_KEY = "pm_install_id_v1";
 const COOKIE_INSTALL_KEY = "pm_iid";
 const IDB_NAME = "pm_install_db";
