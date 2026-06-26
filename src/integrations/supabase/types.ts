@@ -5089,6 +5089,7 @@ export type Database = {
         }
         Returns: Json
       }
+      expire_stale_pending_invoices: { Args: never; Returns: undefined }
       track_telegram_interaction: {
         Args: {
           p_chat_id: number
