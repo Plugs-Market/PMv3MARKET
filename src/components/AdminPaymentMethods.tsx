@@ -593,7 +593,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
       body: {
         action: "update_paypal_ff_settings",
         session_token: token,
-        paypal_email, instructions, is_active, sandbox, min_amount, max_amount,
+        paypal_email, instructions, is_active, sandbox, ipn_only, min_amount, max_amount,
       },
     });
     setSaving(false);
