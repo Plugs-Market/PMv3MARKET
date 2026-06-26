@@ -118,6 +118,7 @@ const AdminOrders = ({
 
   // Wallet
   const [walletUserId, setWalletUserId] = useState<string | null>(null);
+  const [infoUserId, setInfoUserId] = useState<string | null>(null);
   const [walletAmount, setWalletAmount] = useState("");
   const [walletLoading, setWalletLoading] = useState(false);
 
