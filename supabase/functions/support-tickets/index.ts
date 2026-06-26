@@ -319,6 +319,8 @@ Deno.serve(async (req) => {
           total: order.total,
           status: order.status,
           created_at: order.created_at,
+          payment_method: order.payment_method,
+          order_type: orderType,
           items: items || [],
           shipping: decryptedShipping,
           has_bitrefill_items: hasBitrefillItems,
