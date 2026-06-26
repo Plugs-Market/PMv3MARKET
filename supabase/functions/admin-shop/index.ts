@@ -790,6 +790,46 @@ Deno.serve(async (req) => {
     }
 
     // LIST ORDERS (admin)
+    if (action === "user_order_history") {
+      const target_user_id = body.target_user_id;
+      if (!target_user_id) {
+        return new Response(JSON.stringify({ success: false, error: "target_user_id requis" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: orders, error: ordErr } = await supabase
+        .from("orders")
+        .select("id, total, status, created_at, payment_method, archived_at")
+        .eq("user_id", target_user_id)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (ordErr) throw ordErr;
+
+      const paid = (orders || []).filter((o: any) => o.status === "payee" || o.status === "livree");
+      const totalSpent = paid.reduce((s: number, o: any) => s + Number(o.total || 0), 0);
+
+      // items per order
+      const orderIds = (orders || []).map((o: any) => o.id);
+      const itemsMap: Record<string, any[]> = {};
+      if (orderIds.length > 0) {
+        const { data: allItems } = await supabase
+          .from("order_items")
+          .select("id, order_id, product_name, variant_label, quantity, price")
+          .in("order_id", orderIds);
+        for (const it of allItems || []) {
+          if (!itemsMap[it.order_id]) itemsMap[it.order_id] = [];
+          itemsMap[it.order_id].push(it);
+        }
+      }
+      const enriched = (orders || []).map((o: any) => ({ ...o, items: itemsMap[o.id] || [] }));
+
+      return new Response(JSON.stringify({
+        success: true,
+        total_spent: totalSpent,
+        order_count: paid.length,
+        total_orders: (orders || []).length,
+        orders: enriched,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "list_orders") {
       const archivedOnly = !!body.archived;
       let q = supabase
