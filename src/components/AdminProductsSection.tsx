@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/imageCompression";
+import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { FolderOpen } from "lucide-react";
 
@@ -353,7 +354,31 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     });
   };
 
-  const uploadOneVideo = async (file: File): Promise<string | null> => {
+  const uploadOneVideo = async (rawFile: File): Promise<string | null> => {
+    // Transcodage automatique si le navigateur ne sait pas lire ce conteneur/codec
+    // (typique : .mov HEVC iPhone, AVI, MKV, FLV, WMV, 3GP, MP4 HEVC…). Sinon,
+    // les visiteurs hors Safari iOS verraient un lecteur figé à 0 sec.
+    let file = rawFile;
+    setVideoCurrentName(rawFile.name);
+    const transcodeToast = toast.loading(`Préparation de ${rawFile.name}…`);
+    try {
+      file = await ensureBrowserPlayableVideo(rawFile, (p) => {
+        if (p.phase === "loading-ffmpeg") {
+          toast.loading("Chargement du convertisseur vidéo (1ère fois ~30 Mo)…", { id: transcodeToast });
+        } else if (p.phase === "transcode") {
+          toast.loading(`Conversion en MP4 H.264… ${Math.round(p.ratio * 100)}%`, { id: transcodeToast });
+        }
+      });
+      if (file !== rawFile) {
+        toast.success(`Converti en MP4 (${(file.size / 1024 / 1024).toFixed(1)} Mo)`, { id: transcodeToast });
+      } else {
+        toast.dismiss(transcodeToast);
+      }
+    } catch (err) {
+      toast.error(`Conversion impossible : ${err instanceof Error ? err.message : "erreur inconnue"}`, { id: transcodeToast });
+      return null;
+    }
+
     if (file.size > 1024 * 1024 * 1024) {
       toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
       return null;
