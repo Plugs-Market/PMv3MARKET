@@ -350,11 +350,18 @@ Deno.serve(async (req) => {
       const variantLabel = (varRes as any)?.data?.label || null;
 
       const newBalance = balance - gift.points_cost;
-      const { error: upErr } = await supabase
+      // CAS: only debit if the balance is still exactly what we read.
+      // Prevents two parallel redeem requests from spending the same balance twice.
+      const { data: upRows, error: upErr } = await supabase
         .from("app_users")
         .update({ points_balance: newBalance })
-        .eq("id", user.id);
+        .eq("id", user.id)
+        .eq("points_balance", balance)
+        .select("id");
       if (upErr) return json({ success: false, error: upErr.message }, 500);
+      if (!upRows || upRows.length === 0) {
+        return json({ success: false, error: "Solde modifié entre temps, réessayez" }, 409);
+      }
 
       const { data: redemption, error: rErr } = await supabase
         .from("gift_redemptions")
