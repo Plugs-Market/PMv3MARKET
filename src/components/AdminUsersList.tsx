@@ -909,7 +909,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} />
+                    {(() => { const dc = u.device_hash ? deviceSharedCounts[u.device_hash] || 1 : 1; const fc = u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (u.device_hash ? "device" : "fp"); const val = useFp ? (u.fp_combined_hash || u.device_hash) : (u.device_hash || u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
