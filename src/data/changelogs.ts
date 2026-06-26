@@ -147,12 +147,16 @@ export const changelogs: ChangelogEntry[] = [
     title: "Historique des points (gains & dépenses) accessible depuis Profil et Gifts",
     scope: "safe-remix",
     changes: [
+      "━━━━━━━━━━ 🎁 POPUP HISTORIQUE PARTAGÉE ━━━━━━━━━━",
       "Nouveau composant partagé **`PointsHistoryDialog`** : popup unique qui liste tous les mouvements de points (gains et dépenses) d'un utilisateur, du plus récent au plus ancien, avec libellé descriptif (parrainage, commande validée, échange Gift, etc.), date et delta signé (+/-).",
+      "━━━━━━━━━━ 🔘 ACCÈS DEPUIS GIFTS & PROFIL ━━━━━━━━━━",
       "**Page Gifts** : nouveau bouton icône « Historique » à droite du solde de points qui ouvre cette popup.",
       "**Section Profil** : nouveau bouton icône « Historique » à gauche du bouton **Gifts** qui ouvre exactement la même popup partagée.",
+      "━━━━━━━━━━ 📜 PAGINATION & UX ━━━━━━━━━━",
       "Pagination automatique côté client : chargement par lots de **50 lignes** via `IntersectionObserver` (scroll infini fluide, sans bouton « charger plus »).",
       "Anti-débordement : libellés longs cassés en mots (`break-words`) et largeur de la popup contrainte (`w-[calc(100vw-1rem)]`) pour rester lisible sur mobile 414 px.",
       "Verrouillage du scroll d'arrière-plan : tant que la popup est ouverte, seul son contenu défile (comportement natif Radix Dialog), le reste du site reste figé jusqu'à fermeture.",
+      "━━━━━━━━━━ ⚙ EDGE FUNCTION ━━━━━━━━━━",
       "Nouvelle action `points_history` ajoutée à l'edge function **`gifts`** : retourne l'historique paginé d'un utilisateur authentifié à partir des tables `points_rewards_pending` et `gift_redemptions` (aucune table SQL créée, aucune migration nécessaire).",
     ],
     files: {
