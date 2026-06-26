@@ -11,6 +11,7 @@ import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Pack
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
+import UserInfoDialog from "@/components/UserInfoDialog";
 
 interface Ticket {
   id: string;
@@ -80,6 +81,7 @@ interface AdminTicketsProps {
 const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView: archivedViewProp = false }: AdminTicketsProps = {}) => {
   const [archivedView, setArchivedView] = useState(archivedViewProp);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [infoUser, setInfoUser] = useState<{ id: string; username: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "msg_desc" | "msg_asc">("newest");
@@ -568,7 +570,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+              <button
+                onClick={() => setInfoUser({ id: selectedTicket.user_id, username: selectedTicket.username })}
+                className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors text-left"
+              >
+                {selectedTicket.username}
+              </button>
               {selectedTicket.is_verified && (
                 <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0">
                   <ShieldCheck size={10} className="mr-0.5" /> Vérifié
@@ -1091,7 +1098,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                         {isSelected && <span className="h-2 w-2 rounded-sm bg-primary-foreground" />}
                       </span>
                     )}
-                    <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setInfoUser({ id: ticket.user_id, username: ticket.username }); }}
+                      className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors text-left relative z-10 pointer-events-auto"
+                    >
+                      {ticket.username}
+                    </button>
                     {ticket.is_verified && (
                       <ShieldCheck size={14} className="text-green-400 shrink-0" />
                     )}
@@ -1202,6 +1214,10 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           </div>
         </DialogContent>
       </Dialog>
+      <UserInfoDialog
+        userId={infoUser?.id || null}
+        onClose={() => setInfoUser(null)}
+      />
     </div>
   );
 };
