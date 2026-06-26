@@ -34,6 +34,8 @@ interface OrderDetails {
   total: number;
   status: string;
   created_at: string;
+  payment_method?: string | null;
+  order_type?: string;
   items: OrderItem[];
   shipping: ShippingField[];
 }
