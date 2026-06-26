@@ -257,6 +257,87 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
   };
 
+  // Close context menu on outside interaction
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [contextMenu]);
+
+  const handleMsgLongPressStart = (msg: Message, e: React.TouchEvent | React.MouseEvent) => {
+    if (msg.sender_type !== "admin") return;
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    longPressTimer.current = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(30);
+      setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
+    }, 500);
+  };
+  const handleMsgLongPressEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleEditStart = (msg: Message) => {
+    setContextMenu(null);
+    if (msg.content.startsWith("[IMAGE]")) {
+      toast.error("Les images ne peuvent pas être modifiées");
+      return;
+    }
+    setEditingMsg({ id: msg.id, content: msg.content });
+    setEditInput(msg.content);
+  };
+
+  const handleEditConfirm = async () => {
+    if (!editingMsg) return;
+    const text = editInput.trim();
+    if (!text) return;
+    const prev = editingMsg.content;
+    setMessages((prevMsgs) => prevMsgs.map((m) => m.id === editingMsg.id ? { ...m, content: text, edited_at: new Date().toISOString() } : m));
+    const id = editingMsg.id;
+    setEditingMsg(null);
+    setEditInput("");
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "edit_ticket_message", session_token: token, message_id: id, content: text },
+      });
+      if (!data?.success) {
+        toast.error(data?.error || "Erreur");
+        setMessages((prevMsgs) => prevMsgs.map((m) => m.id === id ? { ...m, content: prev } : m));
+      }
+    } catch {
+      toast.error("Erreur réseau");
+      setMessages((prevMsgs) => prevMsgs.map((m) => m.id === id ? { ...m, content: prev } : m));
+    }
+  };
+
+  const handleDeleteMsg = async (msg: Message) => {
+    setContextMenu(null);
+    if (!confirm("Supprimer ce message ?")) return;
+    const snapshot = messages;
+    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "delete_ticket_message", session_token: token, message_id: msg.id },
+      });
+      if (!data?.success) {
+        toast.error(data?.error || "Erreur");
+        setMessages(snapshot);
+      }
+    } catch {
+      toast.error("Erreur réseau");
+      setMessages(snapshot);
+    }
+  };
+
+
   const handleRedeliver = async () => {
     if (!selectedTicket || redelivering) return;
     setRedelivering(true);
