@@ -282,7 +282,48 @@ const GiftsPage = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><History size={18} className="text-primary" />Historique des points</DialogTitle>
+            <DialogDescription>Tous tes gains et dépenses de points.</DialogDescription>
+          </DialogHeader>
+          {historyLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+          ) : history.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8 text-sm">Aucun mouvement de points pour l'instant.</p>
+          ) : (
+            <div className="space-y-2 pt-2">
+              {history.map((h) => {
+                const positive = h.points > 0;
+                return (
+                  <div key={`${h.kind}-${h.id}`} className="flex items-start gap-3 p-3 rounded-xl bg-card/60 border border-border/60">
+                    <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${positive ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}>
+                      {positive ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {h.kind === "earn" ? h.label : `Échange : ${h.label}`}
+                        {h.variant_label ? ` — ${h.variant_label}` : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(h.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                        {h.kind === "spend" && h.status ? ` · ${h.status}` : ""}
+                      </p>
+                    </div>
+                    <p className={`text-sm font-bold whitespace-nowrap ${positive ? "text-emerald-400" : "text-rose-400"}`}>
+                      {positive ? "+" : ""}{h.points.toLocaleString("fr-FR")} pts
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+
   );
 };
 
