@@ -3472,6 +3472,7 @@ export type Database = {
           created_at: string
           id: string
           points: number
+          reference: string | null
           rule_key: string
           user_id: string
         }
@@ -3480,6 +3481,7 @@ export type Database = {
           created_at?: string
           id?: string
           points: number
+          reference?: string | null
           rule_key: string
           user_id: string
         }
@@ -3488,6 +3490,7 @@ export type Database = {
           created_at?: string
           id?: string
           points?: number
+          reference?: string | null
           rule_key?: string
           user_id?: string
         }
