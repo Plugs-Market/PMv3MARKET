@@ -8,6 +8,7 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 
 interface Invoice {
   id: string;
