@@ -794,7 +794,7 @@ Deno.serve(async (req) => {
       const archivedOnly = !!body.archived;
       let q = supabase
         .from("orders")
-        .select("id, user_id, total, status, created_at, archived_at")
+        .select("id, user_id, total, status, created_at, archived_at, payment_method")
         .order("created_at", { ascending: false })
         .limit(200);
       if (archivedOnly) q = q.not("archived_at", "is", null);
