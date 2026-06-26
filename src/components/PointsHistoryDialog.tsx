@@ -30,6 +30,7 @@ export const PointsHistoryDialog = ({ open, onOpenChange }: Props) => {
       setLoading(true);
       try {
         const token = localStorage.getItem("plugs_market_token");
+        if (!token) { setHistory([]); return; }
         const { data, error } = await supabase.functions.invoke("gifts", {
           body: { action: "points_history", session_token: token },
         });
