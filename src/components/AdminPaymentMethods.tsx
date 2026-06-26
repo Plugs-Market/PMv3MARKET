@@ -776,7 +776,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
                     className="w-full justify-center gap-2"
                   >
                     <Settings size={14} />
-                    Configurer PayPal F&F (email, instructions, montants)
+                    Configurer PayPal F&F
                   </Button>
                 )}
               </div>
