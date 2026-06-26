@@ -117,6 +117,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
   const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+  const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
 
   useEffect(() => {
     if (initialTicketOrderId) {
