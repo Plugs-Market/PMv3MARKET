@@ -1316,6 +1316,21 @@ Deno.serve(async (req) => {
           order_id: r.order_id,
         });
       });
+      (ppffOrdersRes.data || []).forEach((o: any) => {
+        userIds.add(o.user_id);
+        const isRecharge = false; // unknown without order_items; we'll classify by total context below in UI
+        txs.push({
+          id: o.id, method: "paypal_ff", user_id: o.user_id,
+          amount_eur: Number(o.total), crypto_amount: null,
+          status: o.status, txid: o.paypal_ff_transaction_id || null,
+          created_at: o.created_at, confirmed_at: o.paypal_ff_verified_at,
+          kind: isRecharge ? "wallet" : "order",
+          kind_label: "PayPal F&F",
+          order_id: o.id,
+          payer_email: o.paypal_ff_payer_email || null,
+          payer_name: o.paypal_ff_payer_name || null,
+        });
+      });
 
 
       // Resolve usernames
