@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff, Settings, Coins } from "lucide-react";
+import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff, Settings, Coins, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
