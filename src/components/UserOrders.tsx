@@ -5,6 +5,7 @@ import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
 
