@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
+import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
 
 interface Message {
   id: string;
@@ -347,20 +348,17 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                   <span className="text-primary font-bold">{Number(orderDetails.total).toFixed(2)} €</span>
                 </div>
               </div>
-              {/* Shipping info */}
+              {/* Shipping info (editable) */}
               {orderDetails.shipping.length > 0 && (
-                <div className="border-t border-border pt-2 space-y-1">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Truck size={13} className="text-primary" />
-                    <span className="text-xs font-semibold text-foreground">Livraison</span>
-                  </div>
-                  {orderDetails.shipping.map((f, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs">
-                      <span className="text-muted-foreground shrink-0">{f.label} :</span>
-                      <span className="text-foreground break-all flex-1">{f.value}</span>
-                      <CopyButton value={f.value} />
-                    </div>
-                  ))}
+                <div className="border-t border-border pt-2">
+                  <ShippingFieldsEditor
+                    orderId={orderDetails.id}
+                    fields={orderDetails.shipping}
+                    canEdit={orderDetails.status !== "livree" && orderDetails.status !== "annulee"}
+                    onUpdated={(shipping) =>
+                      setOrderDetails((d) => (d ? { ...d, shipping } : d))
+                    }
+                  />
                 </div>
               )}
             </div>

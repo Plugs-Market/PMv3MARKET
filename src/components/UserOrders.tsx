@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
-import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2 } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
 
 interface BitrefillDelivery {
@@ -116,6 +117,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
   const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+  const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
 
   useEffect(() => {
     if (initialTicketOrderId) {
@@ -290,15 +292,26 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                     )}
                     {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
                     {(order.ticket || order.status !== "en_attente") && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full gap-2"
-                        onClick={() => setTicketOrderId(order.id)}
-                      >
-                        <MessageCircle size={16} />
-                        {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 gap-2"
+                          onClick={() => setTicketOrderId(order.id)}
+                        >
+                          <MessageCircle size={16} />
+                          {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          title="Infos de livraison"
+                          onClick={() => setShippingDialog({ orderId: order.id, status: order.status })}
+                        >
+                          <Truck size={16} />
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -318,6 +331,14 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
           method={resumePay.method}
           orderId={resumePay.orderId}
           amountEur={resumePay.amount}
+        />
+      )}
+      {shippingDialog && (
+        <ShippingInfoDialog
+          open={!!shippingDialog}
+          onOpenChange={(v) => { if (!v) setShippingDialog(null); }}
+          orderId={shippingDialog.orderId}
+          orderStatus={shippingDialog.status}
         />
       )}
     </div>
