@@ -26,6 +26,9 @@ interface RechargeTx {
   txid: string | null;
   created_at: string;
   confirmed_at: string | null;
+  kind?: "wallet" | "order";
+  kind_label?: string;
+  order_id?: string | null;
 }
 
 const ICONS: Record<string, JSX.Element> = {
