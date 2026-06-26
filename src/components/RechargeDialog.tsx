@@ -315,7 +315,21 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
-            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && (
+            {isEnabled("paypal_ff") && (
+              <button
+                onClick={() => setMethod("paypal_ff")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-sky-500/20 flex items-center justify-center shrink-0">
+                  <span className="text-base font-bold text-sky-400">P</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">PayPal Friends & Family</p>
+                  <p className="text-xs text-muted-foreground">Validation manuelle via ID de transaction</p>
+                </div>
+              </button>
+            )}
+            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && !isEnabled("paypal_ff") && (
               <p className="text-center text-sm text-muted-foreground py-6">
                 Aucun mode de paiement disponible pour le moment.
               </p>
