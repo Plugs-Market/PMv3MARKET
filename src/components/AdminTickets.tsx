@@ -566,6 +566,26 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         {/* Input */}
         {!false && selectedTicket.status !== "closed" ? (
           <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleImageUpload(file);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || sending}
+              title="Envoyer une image"
+            >
+              {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+            </Button>
             <Input
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
