@@ -813,6 +813,8 @@ const AdminOrders = ({
           isAdmin
         />
       )}
+
+      <UserInfoDialog userId={infoUserId} onClose={() => setInfoUserId(null)} />
     </div>
   );
 };
