@@ -38,7 +38,17 @@ export default function PayPalFFPaymentDialog({
   const [txDate, setTxDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [ipnOnly, setIpnOnly] = useState(false);
   const pollRef = useRef<number | null>(null);
+
+  // Fetch ipn_only flag once the dialog opens.
+  useEffect(() => {
+    if (!open) return;
+    const token = localStorage.getItem("plugs_market_token");
+    invokeWithRetry("cart-api", { body: { action: "get_paypal_ff_info", token } })
+      .then(({ data }) => { if (data?.success) setIpnOnly(!!data.ipn_only); })
+      .catch(() => {});
+  }, [open]);
 
   const amountStr = useMemo(() => amount.toFixed(2), [amount]);
   const note = useMemo(
