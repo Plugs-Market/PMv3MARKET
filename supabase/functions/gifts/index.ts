@@ -468,7 +468,32 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    if (action === "admin_rewards_config_list") {
+      const { data } = await supabase
+        .from("points_rewards_config")
+        .select("rule_key, label, points, enabled, updated_at")
+        .order("rule_key");
+      return json({ success: true, rules: data || [] });
+    }
+
+    if (action === "admin_rewards_config_update") {
+      const rules = Array.isArray(body.rules) ? body.rules : null;
+      if (!rules) return json({ success: false, error: "rules requis" }, 400);
+      for (const r of rules) {
+        const rule_key = String(r.rule_key || "");
+        const points = Number(r.points);
+        const enabled = r.enabled !== false;
+        if (!rule_key || !Number.isFinite(points) || points < 0) continue;
+        await supabase
+          .from("points_rewards_config")
+          .update({ points: Math.round(points), enabled })
+          .eq("rule_key", rule_key);
+      }
+      return json({ success: true });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
+
   } catch (e: any) {
     console.error("[gifts] error", e);
     return json({ success: false, error: e?.message || "Erreur serveur" }, 500);
