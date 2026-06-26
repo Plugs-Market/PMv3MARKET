@@ -898,50 +898,169 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
   // Ticket list
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* Stats banner */}
+      <div className="grid grid-cols-4 gap-2">
+        <div className="rounded-xl bg-card/60 border border-border/60 p-2.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Total</p>
+          <p className="text-sm font-bold text-primary mt-0.5">{stats.total}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 border border-border/60 p-2.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Ouverts</p>
+          <p className="text-sm font-bold text-yellow-400 mt-0.5">{stats.byStatus.open || 0}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 border border-border/60 p-2.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Répondus</p>
+          <p className="text-sm font-bold text-green-400 mt-0.5">{stats.byStatus.replied || 0}</p>
+        </div>
+        <div className="rounded-xl bg-card/60 border border-border/60 p-2.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Fermés</p>
+          <p className="text-sm font-bold text-muted-foreground mt-0.5">{stats.byStatus.closed || 0}</p>
+        </div>
+      </div>
+
+      {/* Header toolbar */}
       <div className="flex items-center justify-between">
-        <p className="text-sm text-primary font-medium">{filteredTickets.length}/{tickets.length} ticket{tickets.length > 1 ? "s" : ""}</p>
+        <p className="text-sm text-primary font-medium">
+          {filteredTickets.length} / {stats.count} ticket{stats.count > 1 ? "s" : ""}
+        </p>
         <div className="flex items-center gap-1">
+          <Button
+            variant={selectionMode ? "default" : "ghost"}
+            size="icon"
+            onClick={() => { if (selectionMode) exitSelectionMode(); else setSelectionMode(true); }}
+            className="shrink-0 h-8 w-8"
+            title="Mode sélection"
+          >
+            <CheckSquare size={15} />
+          </Button>
+          <Button
+            variant={showFilters ? "default" : "ghost"}
+            size="icon"
+            onClick={() => setShowFilters((v) => !v)}
+            className="shrink-0 h-8 w-8 relative"
+            title="Filtres"
+          >
+            <SlidersHorizontal size={15} />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setArchivedView((v) => !v)}
-            className="shrink-0"
+            className="shrink-0 h-8 w-8"
             title={archivedView ? "Voir les tickets actifs" : "Voir les tickets archivés"}
           >
-            {archivedView ? <ArchiveRestore size={16} className="text-primary" /> : <Archive size={16} />}
+            {archivedView ? <ArchiveRestore size={15} className="text-primary" /> : <Archive size={15} />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={fetchTickets} className="shrink-0">
-            <RefreshCw size={16} />
+          <Button variant="ghost" size="icon" onClick={fetchTickets} className="shrink-0 h-8 w-8" title="Rafraîchir">
+            <RefreshCw size={15} />
           </Button>
         </div>
       </div>
 
+      <Input
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 Rechercher par nom, ID ticket ou commande..."
+        className="w-full h-9 text-sm"
+      />
 
-      {/* Filters */}
-      <div className="flex gap-2">
-        <select
-          value={filterTicketStatus}
-          onChange={(e) => setFilterTicketStatus(e.target.value)}
-          className="flex-1 h-9 rounded-xl bg-card border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
-        >
-          <option value="all">📋 Tous les statuts</option>
-          <option value="open">🟡 Ouvert</option>
-          <option value="replied">🟢 Répondu</option>
-          <option value="closed">⚫ Fermé</option>
-        </select>
-        <select
-          value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
-          className="flex-1 h-9 rounded-xl bg-card border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
-        >
-          <option value="newest">🕐 Plus récents</option>
-          <option value="oldest">🕐 Plus anciens</option>
-        </select>
-      </div>
+      {/* Filtres avancés */}
+      {showFilters && (
+        <div className="rounded-xl border border-border/60 bg-card/60 p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-foreground">Filtres avancés</p>
+            {activeFilterCount > 0 && (
+              <button onClick={resetFilters} className="text-[11px] text-primary hover:underline">
+                Réinitialiser
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-1.5 flex-wrap">
+            {([
+              ["all", "Toutes"], ["today", "24h"], ["7d", "7 jours"], ["30d", "30 jours"],
+            ] as [typeof filterPeriod, string][]).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setFilterPeriod(v)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                  filterPeriod === v
+                    ? "bg-primary/20 border-primary/50 text-primary"
+                    : "bg-background border-border/50 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={filterTicketStatus}
+              onChange={(e) => setFilterTicketStatus(e.target.value)}
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+            >
+              <option value="all">📋 Tous statuts</option>
+              <option value="open">🟡 Ouvert</option>
+              <option value="replied">🟢 Répondu</option>
+              <option value="closed">⚫ Fermé</option>
+            </select>
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+            >
+              <option value="newest">🕐 Récents</option>
+              <option value="oldest">🕐 Anciens</option>
+              <option value="msg_desc">💬 Messages ↓</option>
+              <option value="msg_asc">💬 Messages ↑</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {/* Sélection — barre d'actions groupées */}
+      {selectionMode && (
+        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">
+          <span className="text-xs font-medium text-foreground px-1">
+            {selected.size} sélection{selected.size > 1 ? "s" : ""}
+          </span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="ghost" className="h-7 text-[11px] px-2" onClick={selectAllVisible}>Tout</Button>
+            <Button size="sm" variant="ghost" className="h-7 text-[11px] px-2" onClick={clearSelection}>Aucun</Button>
+            <Button
+              size="sm" variant="outline"
+              className="h-7 text-[11px] px-2 gap-1"
+              disabled={selected.size === 0 || bulkLoading}
+              onClick={() => setBulkStatusOpen(true)}
+            >
+              Statut
+            </Button>
+            <Button
+              size="sm" variant="outline"
+              className="h-7 text-[11px] px-2 gap-1"
+              disabled={selected.size === 0 || bulkLoading}
+              onClick={bulkArchive}
+            >
+              {archivedView ? <ArchiveRestore size={12} /> : <Archive size={12} />}
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={exitSelectionMode}>
+              <X size={14} />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
-        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="animate-spin text-primary" />
+        </div>
       ) : filteredTickets.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
           <MessageCircle size={40} className="text-muted-foreground" />
@@ -951,34 +1070,41 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         <div className="space-y-3">
           {filteredTickets.map((ticket) => {
             const st = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
+            const isSelected = selected.has(ticket.id);
             return (
               <div
                 key={ticket.id}
-                className="relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow"
+                className={`relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow ${isSelected ? "ring-2 ring-primary/60" : ""}`}
               >
-                <button onClick={() => setSelectedTicket(ticket)} className="absolute inset-0" aria-label="Ouvrir le ticket" />
+                <button
+                  onClick={() => {
+                    if (selectionMode) toggleSelect(ticket.id);
+                    else setSelectedTicket(ticket);
+                  }}
+                  className="absolute inset-0"
+                  aria-label="Ouvrir le ticket"
+                />
                 <div className="flex items-center justify-between mb-1 relative pointer-events-none">
                   <div className="flex items-center gap-2 min-w-0">
+                    {selectionMode && (
+                      <span className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? "bg-primary border-primary" : "border-border"}`}>
+                        {isSelected && <span className="h-2 w-2 rounded-sm bg-primary-foreground" />}
+                      </span>
+                    )}
                     <span className="text-sm font-semibold text-foreground truncate">{ticket.username}</span>
                     {ticket.is_verified && (
                       <ShieldCheck size={14} className="text-green-400 shrink-0" />
                     )}
                   </div>
                   <div className="shrink-0 pointer-events-auto relative z-10" onClick={(e) => e.stopPropagation()}>
-                    <Select
-                      value={ticket.status}
-                      onValueChange={(val) => updateTicketStatus(ticket.id, val)}
+                    <button
+                      onClick={() => setStatusChange({ ticket, newStatus: ticket.status })}
                       disabled={updatingStatus}
+                      className={`h-6 text-[10px] font-bold uppercase px-2 py-0 rounded-full inline-flex items-center gap-1 ${st.color}`}
                     >
-                      <SelectTrigger className={`h-6 text-[10px] font-bold uppercase px-2 py-0 rounded-full border-0 w-auto gap-1 ${st.color}`}>
-                        <SelectValue>{st.label}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="open">🟡 Ouvert</SelectItem>
-                        <SelectItem value="replied">🟢 Répondu</SelectItem>
-                        <SelectItem value="closed">⚫ Fermé</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      {st.label}
+                      <ChevronDown size={10} />
+                    </button>
                   </div>
                 </div>
                 <div className="flex items-center justify-between relative pointer-events-none">
@@ -1007,6 +1133,75 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           })}
         </div>
       )}
+
+      {/* Status change confirm dialog */}
+      <Dialog open={!!statusChange} onOpenChange={(o) => !o && setStatusChange(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Changer le statut</DialogTitle>
+            <DialogDescription>
+              Ticket #{statusChange?.ticket.id.slice(0, 8)} · {statusChange?.ticket.username}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-2 py-2">
+            {(["open", "replied", "closed"] as const).map((s) => {
+              const meta = TICKET_STATUS[s];
+              const selectedSt = statusChange?.newStatus === s;
+              return (
+                <button
+                  key={s}
+                  onClick={() => statusChange && setStatusChange({ ...statusChange, newStatus: s })}
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg border text-sm transition-colors ${selectedSt ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-card/80"}`}
+                >
+                  <span className="font-medium">{meta.label}</span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${meta.color}`}>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setStatusChange(null)}>Annuler</Button>
+            <Button
+              disabled={updatingStatus || !statusChange || statusChange.newStatus === statusChange.ticket.status}
+              onClick={async () => {
+                if (!statusChange) return;
+                await updateTicketStatus(statusChange.ticket.id, statusChange.newStatus);
+                setStatusChange(null);
+              }}
+            >
+              Confirmer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk status dialog */}
+      <Dialog open={bulkStatusOpen} onOpenChange={setBulkStatusOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Changer le statut</DialogTitle>
+            <DialogDescription>
+              {selected.size} ticket{selected.size > 1 ? "s" : ""} sélectionné{selected.size > 1 ? "s" : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-2 py-2">
+            {(["open", "replied", "closed"] as const).map((s) => {
+              const meta = TICKET_STATUS[s];
+              return (
+                <button
+                  key={s}
+                  onClick={() => bulkUpdateStatus(s)}
+                  disabled={bulkLoading}
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-card hover:bg-card/80 text-sm"
+                >
+                  <span className="font-medium">{meta.label}</span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${meta.color}`}>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
