@@ -181,6 +181,47 @@ Deno.serve(async (req) => {
       return json({ success: false, error: "Conflit de mise à jour, réessayez" }, 409);
     }
 
+    // Full points history for the current user (earnings + spendings).
+    if (action === "points_history") {
+      const [earnRes, spendRes, cfgRes] = await Promise.all([
+        supabase
+          .from("points_rewards_pending")
+          .select("id, rule_key, points, created_at, claimed_at, reference")
+          .eq("user_id", user.id)
+          .not("claimed_at", "is", null)
+          .order("claimed_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("gift_redemptions")
+          .select("id, product_name, variant_label, points_spent, status, created_at")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(200),
+        supabase.from("points_rewards_config").select("rule_key, label"),
+      ]);
+      const labels = new Map((cfgRes.data || []).map((c: any) => [c.rule_key, c.label]));
+      const earn = (earnRes.data || []).map((r: any) => ({
+        kind: "earn" as const,
+        id: r.id,
+        date: r.claimed_at || r.created_at,
+        points: Number(r.points) || 0,
+        label: labels.get(r.rule_key) || r.rule_key,
+        rule_key: r.rule_key,
+        reference: r.reference || null,
+      }));
+      const spend = await Promise.all((spendRes.data || []).map(async (r: any) => ({
+        kind: "spend" as const,
+        id: r.id,
+        date: r.created_at,
+        points: -(Number(r.points_spent) || 0),
+        label: await safeDecrypt(r.product_name) || "Cadeau",
+        variant_label: r.variant_label || null,
+        status: r.status,
+      })));
+      const items = [...earn, ...spend].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      return json({ success: true, items, balance: user.points_balance ?? 0 });
+    }
+
 
     // List the current user's pending (not yet picked up) gift redemptions.
     if (action === "my_redemptions") {

@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Gift, Loader2, Coins, ShoppingCart, MessageCircle, Clock } from "lucide-react";
+import { ArrowLeft, Gift, Loader2, Coins, ShoppingCart, MessageCircle, Clock, History, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
@@ -28,6 +29,18 @@ type MyRedemption = {
   created_at: string;
 };
 
+type HistoryItem = {
+  kind: "earn" | "spend";
+  id: string;
+  date: string;
+  points: number;
+  label: string;
+  variant_label?: string | null;
+  status?: string;
+  rule_key?: string;
+  reference?: string | null;
+};
+
 const GiftsPage = () => {
   const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
@@ -37,6 +50,10 @@ const GiftsPage = () => {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
   const [claimDialog, setClaimDialog] = useState<MyRedemption | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -121,6 +138,19 @@ const GiftsPage = () => {
     }
   };
 
+  const openHistory = async () => {
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    try {
+      const d = await call("points_history");
+      setHistory((d.items || []) as HistoryItem[]);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   return (
     <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
@@ -138,8 +168,19 @@ const GiftsPage = () => {
             <p className="text-xs text-muted-foreground">Solde Points</p>
             <p className="text-xl font-bold text-foreground">{(user.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={openHistory}
+            aria-label="Historique des points"
+            title="Historique des points"
+          >
+            <History size={20} className="text-primary" />
+          </Button>
         </div>
       )}
+
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
@@ -241,7 +282,48 @@ const GiftsPage = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><History size={18} className="text-primary" />Historique des points</DialogTitle>
+            <DialogDescription>Tous tes gains et dépenses de points.</DialogDescription>
+          </DialogHeader>
+          {historyLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+          ) : history.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8 text-sm">Aucun mouvement de points pour l'instant.</p>
+          ) : (
+            <div className="space-y-2 pt-2">
+              {history.map((h) => {
+                const positive = h.points > 0;
+                return (
+                  <div key={`${h.kind}-${h.id}`} className="flex items-start gap-3 p-3 rounded-xl bg-card/60 border border-border/60">
+                    <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${positive ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}>
+                      {positive ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {h.kind === "earn" ? h.label : `Échange : ${h.label}`}
+                        {h.variant_label ? ` — ${h.variant_label}` : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(h.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                        {h.kind === "spend" && h.status ? ` · ${h.status}` : ""}
+                      </p>
+                    </div>
+                    <p className={`text-sm font-bold whitespace-nowrap ${positive ? "text-emerald-400" : "text-rose-400"}`}>
+                      {positive ? "+" : ""}{h.points.toLocaleString("fr-FR")} pts
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+
   );
 };
 
