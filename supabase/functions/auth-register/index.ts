@@ -269,7 +269,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { error: insertError } = await supabase.from("app_users").insert(insertPayload);
+    const { data: insertedUser, error: insertError } = await supabase
+      .from("app_users")
+      .insert(insertPayload)
+      .select("id")
+      .single();
 
     if (insertError) {
       console.error("Insert error:", insertError);
@@ -278,6 +282,25 @@ Deno.serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // Grant signup points reward (claimable from profile)
+    try {
+      const { data: cfg } = await supabase
+        .from("points_rewards_config")
+        .select("points, enabled")
+        .eq("rule_key", "signup")
+        .maybeSingle();
+      if (cfg?.enabled && cfg.points > 0 && insertedUser?.id) {
+        await supabase.from("points_rewards_pending").insert({
+          user_id: insertedUser.id,
+          rule_key: "signup",
+          points: cfg.points,
+        });
+      }
+    } catch (e) {
+      console.error("signup reward insert error:", e);
+    }
+
 
     // Notify admin via Telegram (fire-and-forget)
     notifyAdmin(
