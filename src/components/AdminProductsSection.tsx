@@ -1527,7 +1527,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 <div className="flex flex-col sm:flex-row gap-2">
                   <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                     <Video size={16} className="text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">Ajouter des vidéos (max 1 Go)</span>
+                    <span className="text-sm text-muted-foreground">Ajouter des vidéos (max 120 Mo)</span>
                     <input
                       type="file"
                       accept="video/*"
