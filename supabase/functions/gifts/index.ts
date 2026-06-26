@@ -498,7 +498,7 @@ Deno.serve(async (req) => {
     if (action === "admin_rewards_config_list") {
       const { data } = await supabase
         .from("points_rewards_config")
-        .select("rule_key, label, points, enabled, updated_at")
+        .select("rule_key, label, points, enabled, tiers, updated_at")
         .order("rule_key");
       return json({ success: true, rules: data || [] });
     }
@@ -511,9 +511,24 @@ Deno.serve(async (req) => {
         const points = Number(r.points);
         const enabled = r.enabled !== false;
         if (!rule_key || !Number.isFinite(points) || points < 0) continue;
+        // Sanitize tiers: array of { min_total: number>=0, points: int>=0 }, sorted asc, no dupes
+        let tiers: { min_total: number; points: number }[] = [];
+        if (Array.isArray(r.tiers)) {
+          const seen = new Set<number>();
+          for (const t of r.tiers) {
+            const min_total = Number(t?.min_total);
+            const pts = Number(t?.points);
+            if (!Number.isFinite(min_total) || min_total < 0) continue;
+            if (!Number.isFinite(pts) || pts < 0) continue;
+            if (seen.has(min_total)) continue;
+            seen.add(min_total);
+            tiers.push({ min_total, points: Math.round(pts) });
+          }
+          tiers.sort((a, b) => a.min_total - b.min_total);
+        }
         await supabase
           .from("points_rewards_config")
-          .update({ points: Math.round(points), enabled })
+          .update({ points: Math.round(points), enabled, tiers })
           .eq("rule_key", rule_key);
       }
       return json({ success: true });
