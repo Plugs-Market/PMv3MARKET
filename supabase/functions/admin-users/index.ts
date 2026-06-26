@@ -307,14 +307,17 @@ Deno.serve(async (req) => {
       if (error) throw error;
 
 
-      // Identifier les sujets distincts liés à cet appareil
+      // Identifier les sujets distincts liés à cet appareil.
+      // Une même ligne peut représenter à la fois un compte site ET un compte
+      // Telegram lié : on conserve les deux identités pour que le compteur du
+      // listing et la popup affichent exactement les mêmes comptes.
       const userIdsSet = new Set<string>();
       const chatIdsSet = new Set<number>();
       const subjectKeysSet = new Set<string>();
       for (const r of fpRows || []) {
         if (r.user_id) userIdsSet.add(r.user_id);
-        else if (r.telegram_chat_id) chatIdsSet.add(Number(r.telegram_chat_id));
-        else if (r.subject_key) subjectKeysSet.add(String(r.subject_key));
+        if (r.telegram_chat_id) chatIdsSet.add(Number(r.telegram_chat_id));
+        if (!r.user_id && !r.telegram_chat_id && r.subject_key) subjectKeysSet.add(String(r.subject_key));
       }
 
       // Récupérer TOUTES les sessions de ces sujets (pour englober les sessions sans fingerprint)
@@ -366,11 +369,14 @@ Deno.serve(async (req) => {
         rows.push(r);
       }
 
-      // Agréger par subject
+      // Agréger par identité visible (site, Telegram, visiteur). Les visiteurs
+      // restent renvoyés pour les onglets IP/Appareils, mais le frontend les
+      // masque dans l'onglet Comptes.
       type SubjectAgg = {
-        kind: "user" | "telegram" | "visitor";
+        kind: "user" | "telegram" | "visitor" | "discord";
         user_id: string | null;
         telegram_chat_id: number | null;
+        discord_id?: string | null;
         subject_key: string;
         last_seen_at: string;
         sessions: number;
@@ -379,31 +385,61 @@ Deno.serve(async (req) => {
         last_ua: string | null;
       };
       const map = new Map<string, SubjectAgg>();
-      for (const r of rows) {
-        const key = r.user_id ? `u:${r.user_id}` : r.telegram_chat_id ? `t:${r.telegram_chat_id}` : `s:${r.subject_key}`;
+      const touchAgg = (key: string, patch: Omit<SubjectAgg, "sessions" | "views" | "last_ip" | "last_ua" | "last_seen_at">, r: any) => {
         const ex = map.get(key);
         if (!ex) {
           map.set(key, {
-            kind: r.user_id ? "user" : r.telegram_chat_id ? "telegram" : "visitor",
-            user_id: r.user_id ?? null,
-            telegram_chat_id: r.telegram_chat_id ?? null,
-            subject_key: String(r.subject_key || ""),
+            ...patch,
             last_seen_at: r.last_seen_at,
             sessions: 1,
             views: r.seen_count || 1,
             last_ip: r.ip_encrypted,
             last_ua: r.user_agent_encrypted,
           });
-        } else {
-          ex.sessions += 1;
-          ex.views += r.seen_count || 1;
-          if (new Date(r.last_seen_at) > new Date(ex.last_seen_at)) {
-            ex.last_seen_at = r.last_seen_at;
-            ex.last_ip = r.ip_encrypted;
-            ex.last_ua = r.user_agent_encrypted;
-          }
+          return;
+        }
+        ex.sessions += 1;
+        ex.views += r.seen_count || 1;
+        if (new Date(r.last_seen_at) > new Date(ex.last_seen_at)) {
+          ex.last_seen_at = r.last_seen_at;
+          ex.last_ip = r.ip_encrypted;
+          ex.last_ua = r.user_agent_encrypted;
+        }
+      };
+      for (const r of rows) {
+        const subjectKey = String(r.subject_key || "");
+        if (r.user_id) {
+          touchAgg(`u:${r.user_id}`, { kind: "user", user_id: r.user_id, telegram_chat_id: null, subject_key: subjectKey }, r);
+        }
+        if (r.telegram_chat_id) {
+          touchAgg(`t:${r.telegram_chat_id}`, { kind: "telegram", user_id: r.user_id ?? null, telegram_chat_id: Number(r.telegram_chat_id), subject_key: subjectKey }, r);
+        }
+        if (!r.user_id && !r.telegram_chat_id) {
+          touchAgg(`s:${subjectKey}`, { kind: "visitor", user_id: null, telegram_chat_id: null, subject_key: subjectKey }, r);
         }
       }
+
+      // Ajouter les comptes Discord liés aux comptes site trouvés pour que les
+      // fingerprints affichés dans l'onglet Discord soient listés dans la même popup.
+      const linkedUserAggs = Array.from(map.values()).filter((a) => a.kind === "user" && a.user_id);
+      const discordLabels = new Map<string, { id: string; label: string; app_user_id: string }>();
+      if (linkedUserAggs.length) {
+        const { data: dcs } = await supabase
+          .from("discord_verified_users")
+          .select("discord_id, discord_username, discord_global_name, app_user_id")
+          .in("app_user_id", linkedUserAggs.map((a) => a.user_id!));
+        for (const d of dcs || []) {
+          const appUid = (d as any).app_user_id as string | null;
+          const did = (d as any).discord_id as string | null;
+          if (!appUid || !did) continue;
+          const base = map.get(`u:${appUid}`);
+          if (!base) continue;
+          const label = ((d as any).discord_global_name || (d as any).discord_username || `Discord ${did}`) as string;
+          discordLabels.set(did, { id: did, label, app_user_id: appUid });
+          map.set(`d:${did}`, { ...base, kind: "discord", discord_id: did, subject_key: `discord:${did}` });
+        }
+      }
+
       const aggs = Array.from(map.values());
 
       // Agréger IPs et User-Agents (déchiffrés) sur l'ensemble des sessions de cet appareil
@@ -461,8 +497,8 @@ Deno.serve(async (req) => {
           .in("chat_id", chatIds);
         for (const t of tgs || []) {
           let label = "";
-          try { if (t.username) label = await decryptAes(t.username); } catch {}
-          if (!label) { try { if (t.first_name) label = await decryptAes(t.first_name); } catch {} }
+          try { if (t.first_name) label = await decryptAes(t.first_name); } catch {}
+          if (!label) { try { if (t.username) label = await decryptAes(t.username); } catch {} }
           tgLabels.set(Number(t.chat_id), label);
         }
       }
@@ -473,11 +509,13 @@ Deno.serve(async (req) => {
         let label = "";
         if (a.kind === "user" && a.user_id) label = userLabels.get(a.user_id) || "(compte sans pseudo)";
         else if (a.kind === "telegram" && a.telegram_chat_id) label = tgLabels.get(a.telegram_chat_id) || `Chat ${a.telegram_chat_id}`;
+        else if (a.kind === "discord" && a.discord_id) label = discordLabels.get(a.discord_id)?.label || `Discord ${a.discord_id}`;
         else label = `Visiteur ${a.subject_key.replace(/^visitor:(fp:)?/, "").slice(0, 8)}`;
         return {
           kind: a.kind,
           user_id: a.user_id,
           telegram_chat_id: a.telegram_chat_id,
+          discord_id: a.discord_id ?? null,
           subject_key: a.subject_key,
           display_label: label,
           last_seen_at: a.last_seen_at,

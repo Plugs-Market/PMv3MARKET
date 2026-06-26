@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Loader2, AlertTriangle, Globe, Monitor, Clock, Send, User as UserIcon, Eye, Repeat, Copy } from "lucide-react";
+import { Users, Loader2, AlertTriangle, Globe, Monitor, Clock, Send, User as UserIcon, Eye, Repeat, Copy, MessageSquare } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -33,9 +33,10 @@ interface Props {
 
 
 interface SubjectRow {
-  kind: "user" | "telegram" | "visitor";
+  kind: "user" | "telegram" | "visitor" | "discord";
   user_id: string | null;
   telegram_chat_id: number | null;
+  discord_id?: string | null;
   subject_key: string;
   display_label: string;
   last_seen_at: string;
@@ -156,13 +157,15 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
                 <div className="space-y-2">
                   {subjects.map((s, i) => {
                     const ua = parseUserAgent(s.last_user_agent);
-                    const Icon = s.kind === "user" ? UserIcon : s.kind === "telegram" ? Send : Eye;
+                    const Icon = s.kind === "user" ? UserIcon : s.kind === "telegram" ? Send : s.kind === "discord" ? MessageSquare : Eye;
                     const tag =
                       s.kind === "user" ? "Compte site" :
-                      s.kind === "telegram" ? "Telegram" : "Visiteur";
+                      s.kind === "telegram" ? "Telegram" :
+                      s.kind === "discord" ? "Discord" : "Visiteur";
                     const tagCls =
                       s.kind === "user" ? "bg-primary/15 text-primary border-primary/30" :
                       s.kind === "telegram" ? "bg-sky-500/15 text-sky-400 border-sky-500/30" :
+                      s.kind === "discord" ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" :
                       "bg-muted/20 text-muted-foreground border-border";
                     return (
                       <div key={i} className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-1.5">

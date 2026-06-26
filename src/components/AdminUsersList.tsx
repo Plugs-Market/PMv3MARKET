@@ -708,6 +708,15 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   }, [users, tgUsers, discordUsers]);
   const fpSharedCounts = (deviceSharedCounts as any).__fp as Record<string, number>;
 
+  const getSharedDeviceLookup = useCallback((deviceHash?: string | null, fpHash?: string | null) => {
+    const dc = deviceHash ? deviceSharedCounts[deviceHash] || 1 : 1;
+    const fc = fpHash ? fpSharedCounts[fpHash] || 1 : 1;
+    const useFp = fc > dc;
+    const kind: "device" | "fp" = useFp ? "fp" : (deviceHash ? "device" : "fp");
+    const value = useFp ? (fpHash || deviceHash || "") : (deviceHash || fpHash || "");
+    return { kind, value, count: Math.max(dc, fc) };
+  }, [deviceSharedCounts, fpSharedCounts]);
+
 
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
@@ -909,7 +918,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    {(() => { const dc = u.device_hash ? deviceSharedCounts[u.device_hash] || 1 : 1; const fc = u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (u.device_hash ? "device" : "fp"); const val = useFp ? (u.fp_combined_hash || u.device_hash) : (u.device_hash || u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}
+                    {(() => { const lookup = getSharedDeviceLookup(u.device_hash, u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={lookup.value || undefined} sharedCount={lookup.count} onShared={(h) => setDeviceLookup({ kind: lookup.kind, value: lookup.value || h })} />); })()}
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -925,8 +934,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     <button
                       type="button"
                       onClick={() => {
-                        if (u.device_hash) setDeviceLookup({ kind: "device", value: u.device_hash });
-                        else if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                        const lookup = getSharedDeviceLookup(u.device_hash, u.fp_combined_hash);
+                        if (lookup.value) setDeviceLookup({ kind: lookup.kind, value: lookup.value });
                         else setSessionsTarget({ userId: u.id, title: u.username });
                       }}
 
@@ -1115,7 +1124,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1">{(() => { const dc = u.device_hash ? deviceSharedCounts[u.device_hash] || 1 : 1; const fc = u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (u.device_hash ? "device" : "fp"); const val = useFp ? (u.fp_combined_hash || u.device_hash) : (u.device_hash || u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}</div>
+                        <div className="mt-1">{(() => { const lookup = getSharedDeviceLookup(u.device_hash, u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={lookup.value || undefined} sharedCount={lookup.count} onShared={(h) => setDeviceLookup({ kind: lookup.kind, value: lookup.value || h })} />); })()}</div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1131,8 +1140,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         <button
                           type="button"
                           onClick={() => {
-                            if (u.device_hash) setDeviceLookup({ kind: "device", value: u.device_hash });
-                            else if (u.fp_combined_hash) setDeviceLookup({ kind: "fp", value: u.fp_combined_hash });
+                            const lookup = getSharedDeviceLookup(u.device_hash, u.fp_combined_hash);
+                            if (lookup.value) setDeviceLookup({ kind: lookup.kind, value: lookup.value });
                             else setSessionsTarget({ chatId: u.chat_id, title: u.username || u.first_name || String(u.chat_id) });
                           }}
 
@@ -1321,7 +1330,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
-                        {(() => { const dh = (u as any).device_hash as string | undefined; const fh = (u as any).fp_combined_hash as string | undefined; const dc = dh ? deviceSharedCounts[dh] || 1 : 1; const fc = fh ? fpSharedCounts[fh] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (dh ? "device" : "fp"); const val = useFp ? (fh || dh) : (dh || fh); return (<FpRow hash={fh} hidden={hideSensitive} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}
+                        {(() => { const dh = (u as any).device_hash as string | undefined; const fh = (u as any).fp_combined_hash as string | undefined; const lookup = getSharedDeviceLookup(dh, fh); return (<FpRow hash={fh} hidden={hideSensitive} showMissing sharedKey={lookup.value || undefined} sharedCount={lookup.count} onShared={(h) => setDeviceLookup({ kind: lookup.kind, value: lookup.value || h })} />); })()}
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
