@@ -385,8 +385,12 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       file = rawFile;
     }
 
-    if (file.size > 1024 * 1024 * 1024) {
-      toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
+    if (rawFile.size > 120 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 120 Mo) — ${rawFile.name}`);
+      return null;
+    }
+    if (file.size > 120 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde après conversion (max 120 Mo) — ${file.name}`);
       return null;
     }
     const signed = await signedPromise;
