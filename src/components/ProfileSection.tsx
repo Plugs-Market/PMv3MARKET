@@ -45,8 +45,9 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
 
   const loadRewards = async () => {
     if (!appUser) { setPendingRewards([]); return; }
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) { setPendingRewards([]); return; }
     try {
-      const token = localStorage.getItem("plugs_market_token");
       const { data } = await supabase.functions.invoke("gifts", {
         body: { action: "rewards_pending", session_token: token },
       });
