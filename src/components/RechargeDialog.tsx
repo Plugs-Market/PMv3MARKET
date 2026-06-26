@@ -359,6 +359,22 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
 
+        {/* PAYPAL F&F FLOW */}
+        {method === "paypal_ff" && (
+          <div className="space-y-4">
+            {renderAmountSelector(createPaypalFFRecharge)}
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-500/10 border border-sky-500/20">
+              <CreditCard className="text-sky-400 shrink-0" size={14} />
+              <p className="text-xs text-sky-300">
+                Vous renseignerez votre ID de transaction PayPal après création. Votre solde sera crédité automatiquement après vérification.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
+              ← Changer de méthode
+            </Button>
+          </div>
+        )}
+
         {/* BTC/LTC FLOW — SELECT */}
         {(method === "btc" || method === "ltc" || method === "eth") && step === "select" && !loadingPending && (
           <div className="space-y-4">
