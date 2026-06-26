@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Gift, Loader2, Coins, ShoppingCart, MessageCircle, Clock, History, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,27 @@ const GiftsPage = () => {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [historyLimit, setHistoryLimit] = useState(50);
+  const historySentinelRef = useRef<HTMLDivElement | null>(null);
+  const visibleHistory = useMemo(() => history.slice(0, historyLimit), [history, historyLimit]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    setHistoryLimit(50);
+  }, [historyOpen]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const el = historySentinelRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        setHistoryLimit((n) => (n < history.length ? n + 50 : n));
+      }
+    }, { root: el.parentElement, rootMargin: "120px" });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [historyOpen, history.length, visibleHistory.length]);
 
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
@@ -284,42 +305,47 @@ const GiftsPage = () => {
       </Dialog>
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><History size={18} className="text-primary" />Historique des points</DialogTitle>
-            <DialogDescription>Tous tes gains et dépenses de points.</DialogDescription>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-md max-h-[85vh] p-0 overflow-hidden flex flex-col gap-0">
+          <DialogHeader className="p-4 pb-3 border-b border-border/60 shrink-0">
+            <DialogTitle className="flex items-center gap-2 text-base"><History size={18} className="text-primary" />Historique des points</DialogTitle>
+            <DialogDescription className="text-xs">Tous tes gains et dépenses de points.</DialogDescription>
           </DialogHeader>
-          {historyLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
-          ) : history.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8 text-sm">Aucun mouvement de points pour l'instant.</p>
-          ) : (
-            <div className="space-y-2 pt-2">
-              {history.map((h) => {
-                const positive = h.points > 0;
-                return (
-                  <div key={`${h.kind}-${h.id}`} className="flex items-start gap-3 p-3 rounded-xl bg-card/60 border border-border/60">
-                    <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${positive ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}>
-                      {positive ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">
-                        {h.kind === "earn" ? h.label : `Échange : ${h.label}`}
-                        {h.variant_label ? ` — ${h.variant_label}` : ""}
+          <div className="flex-1 overflow-y-auto overscroll-contain p-3">
+            {historyLoading ? (
+              <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>
+            ) : history.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8 text-sm">Aucun mouvement de points pour l'instant.</p>
+            ) : (
+              <div className="space-y-2">
+                {visibleHistory.map((h) => {
+                  const positive = h.points > 0;
+                  return (
+                    <div key={`${h.kind}-${h.id}`} className="flex items-start gap-2 p-2.5 rounded-xl bg-card/60 border border-border/60 min-w-0">
+                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${positive ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}>
+                        {positive ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-semibold text-foreground break-words leading-snug">
+                          {h.kind === "earn" ? h.label : `Échange : ${h.label}`}
+                          {h.variant_label ? ` — ${h.variant_label}` : ""}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {new Date(h.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                          {h.kind === "spend" && h.status ? ` · ${h.status}` : ""}
+                        </p>
+                      </div>
+                      <p className={`shrink-0 text-[13px] font-bold whitespace-nowrap ${positive ? "text-emerald-400" : "text-rose-400"}`}>
+                        {positive ? "+" : ""}{h.points.toLocaleString("fr-FR")} pts
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(h.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
-                        {h.kind === "spend" && h.status ? ` · ${h.status}` : ""}
-                      </p>
                     </div>
-                    <p className={`text-sm font-bold whitespace-nowrap ${positive ? "text-emerald-400" : "text-rose-400"}`}>
-                      {positive ? "+" : ""}{h.points.toLocaleString("fr-FR")} pts
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+                <div ref={historySentinelRef} className="h-6 flex items-center justify-center">
+                  {historyLimit < history.length && <Loader2 size={16} className="animate-spin text-muted-foreground" />}
+                </div>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
