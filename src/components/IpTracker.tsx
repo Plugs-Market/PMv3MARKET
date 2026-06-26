@@ -73,6 +73,8 @@ const IpTracker = () => {
             fp_canvas: fp?.canvas,
             fp_webgl: fp?.webgl,
             fp_audio: fp?.audio,
+            fp_env: fp?.env,
+            fp_install_id: fp?.install_id,
             fp_combined: fp?.combined,
           }),
         });
