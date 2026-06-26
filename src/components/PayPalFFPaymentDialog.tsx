@@ -295,10 +295,14 @@ export default function PayPalFFPaymentDialog({
               </div>
             </div>
 
-            <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
-              Validation manuelle (si l'auto-détection tarde)
-            </Button>
+            {!ipnOnly && (
+              <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
+                Validation manuelle (si l'auto-détection tarde)
+              </Button>
+            )}
           </div>
+        ) : ipnOnly ? (
+          <div className="p-5 text-xs text-muted-foreground">Validation manuelle désactivée par l'administrateur.</div>
         ) : (
           <div className="p-5 space-y-4">
             <div className="rounded-xl border border-border/80 bg-card/60 p-4 space-y-3">
