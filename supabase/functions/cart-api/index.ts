@@ -1357,20 +1357,21 @@ Deno.serve(async (req) => {
       await supabase.from("paypal_ff_payment_attempts").insert({
         user_id: user.id,
         order_id: order.id,
-        transaction_id: txid,
+        transaction_id: raw_txid,
+        normalized_transaction_id: txid,
         payer_email: payer_email || null,
         payer_name: payer_name || null,
         amount_eur: order.total,
+        status: "approved",
       }).then(() => {}, () => {});
 
       // Reserve transaction id in global registry (anti-replay across all orders, forever).
-      const { error: reserveErr } = await supabase.rpc("reserve_paypal_ff_transaction_id", {
-        p_transaction_id: txid,
-        p_user_id: user.id,
-        p_order_id: order.id,
-        p_amount_eur: order.total,
-        p_payer_email: payer_email || null,
-        p_payer_name: payer_name || null,
+      const { data: reserved, error: reserveErr } = await supabase.rpc("reserve_paypal_ff_transaction_id", {
+        _transaction_id: txid,
+        _order_id: order.id,
+        _user_id: user.id,
+        _amount_eur: order.total,
+        _source: "cart-api/verify_paypal_ff_payment",
       });
       if (reserveErr) {
         if (isPaypalFFDuplicateError(reserveErr)) {
