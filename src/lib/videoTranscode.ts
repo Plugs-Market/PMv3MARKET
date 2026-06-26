@@ -2,29 +2,25 @@
  * Transcodage automatique des vidéos vers MP4 (H.264 + AAC) côté navigateur,
  * via ffmpeg.wasm chargé à la demande.
  *
- * Pourquoi : les vidéos iPhone .mov (HEVC) et certains formats (AVI, MKV, FLV,
- * WMV, 3GP, MP4 HEVC, etc.) ne se lisent pas dans Chrome / Firefox / Edge ni
- * dans l'aperçu Lovable. Sans transcodage, le lecteur reste figé à 0 sec.
- *
- * Notes importantes :
- *  - On utilise le core **single-thread** (pas de COOP/COEP/SharedArrayBuffer
- *    requis), compatible avec l'hébergement Lovable.
- *  - On force `classWorkerURL` via un Blob URL : sinon `@ffmpeg/ffmpeg` essaie
- *    `new Worker(new URL('./worker.js', import.meta.url))` ce qui peut casser
- *    en build Vite production et faire "charger dans le vide" indéfiniment.
- *  - Fallback CDN (jsdelivr → unpkg) si l'un des deux est lent/bloqué.
+ * Approche fiable :
+ *  - On laisse Vite bundler le worker natif de @ffmpeg/ffmpeg (via
+ *    `new URL('./worker.js', import.meta.url)`). C'est la SEULE façon que les
+ *    imports relatifs internes du worker (`./const.js`, `./errors.js`…)
+ *    résolvent correctement. Surcharger `classWorkerURL` avec un Blob fait
+ *    "charger dans le vide" car ces imports relatifs cassent.
+ *  - `@ffmpeg/ffmpeg` et `@ffmpeg/util` sont exclus du pre-bundle Vite
+ *    (voir vite.config.ts) sinon `import.meta.url` dans le code pré-bundlé
+ *    pointe vers un cache `.vite/deps/` où `worker.js` n'existe pas.
+ *  - Core (ffmpeg-core.js + .wasm) est récupéré en ESM depuis le CDN puis
+ *    transformé en Blob URL pour pouvoir être dynamiquement `import()`-é
+ *    depuis le worker (qui est de type module).
  */
 
-const FFMPEG_VERSION = "0.12.15"; // doit matcher la version installée
 const CORE_VERSION = "0.12.10";
 
-const CDN_BASES = [
-  `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${CORE_VERSION}/dist/umd`,
-  `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd`,
-];
-const WORKER_URLS = [
-  `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm/worker.js`,
-  `https://unpkg.com/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm/worker.js`,
+const CORE_BASES_ESM = [
+  `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${CORE_VERSION}/dist/esm`,
+  `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/esm`,
 ];
 
 let ffmpegPromise: Promise<unknown> | null = null;
@@ -51,30 +47,27 @@ async function loadFFmpeg() {
     const { FFmpeg } = await import("@ffmpeg/ffmpeg");
     const ffmpeg = new FFmpeg();
 
-    // Logs minimaux pour debug en console — utile pour comprendre les blocages.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ffmpeg.on("log", (e: any) => {
       if (e?.message) console.debug("[ffmpeg]", e.message);
     });
 
     const coreJs = await fetchAsBlobUrl(
-      CDN_BASES.map((b) => `${b}/ffmpeg-core.js`),
+      CORE_BASES_ESM.map((b) => `${b}/ffmpeg-core.js`),
       "text/javascript",
     );
     const coreWasm = await fetchAsBlobUrl(
-      CDN_BASES.map((b) => `${b}/ffmpeg-core.wasm`),
+      CORE_BASES_ESM.map((b) => `${b}/ffmpeg-core.wasm`),
       "application/wasm",
     );
-    const classWorker = await fetchAsBlobUrl(WORKER_URLS, "text/javascript");
 
-    // Timeout de sécurité pour éviter un "chargement infini".
     const loadPromise = ffmpeg.load({
       coreURL: coreJs,
       wasmURL: coreWasm,
-      classWorkerURL: classWorker,
+      // PAS de classWorkerURL : on laisse Vite bundler le worker natif.
     });
     const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Timeout chargement ffmpeg (60s)")), 60_000),
+      setTimeout(() => reject(new Error("Timeout chargement ffmpeg (90s)")), 90_000),
     );
     await Promise.race([loadPromise, timeout]);
     return ffmpeg;
@@ -87,8 +80,6 @@ async function loadFFmpeg() {
 
 /**
  * Renvoie true si le navigateur sait décoder ce fichier vidéo.
- * On exige `canplay` (pas juste `loadedmetadata`) car certains conteneurs
- * exposent leurs metadata sans pouvoir décoder le flux (ex: HEVC dans .mov).
  */
 export function isBrowserPlayable(file: File): Promise<boolean> {
   return new Promise((resolve) => {
@@ -120,9 +111,6 @@ export interface TranscodeProgress {
   ratio: number;
 }
 
-/**
- * Transcode le fichier en MP4 (H.264 high + AAC) jouable partout.
- */
 export async function transcodeToMp4H264(
   file: File,
   onProgress?: (p: TranscodeProgress) => void,
@@ -144,8 +132,6 @@ export async function transcodeToMp4H264(
     const r = typeof ev?.progress === "number" ? ev.progress : 0;
     onProgress({ phase: "transcode", ratio: Math.min(1, Math.max(0, r)) });
   };
-  // Sur certains flux la progression "progress" ne sort jamais (durée inconnue).
-  // On parse "time=" depuis les logs pour donner un signal de vie.
   let durationSec = 0;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onLog = (e: any) => {
@@ -164,7 +150,6 @@ export async function transcodeToMp4H264(
   ffmpeg.on("progress", onProg);
   ffmpeg.on("log", onLog);
 
-  // Watchdog : si rien ne bouge pendant 90s on coupe pour éviter le blocage.
   const watchdog = setInterval(() => {
     if (Date.now() - lastTick > 90_000) {
       console.warn("[videoTranscode] watchdog: aucun signe de vie ffmpeg");
@@ -204,10 +189,6 @@ export async function transcodeToMp4H264(
   }
 }
 
-/**
- * Si la vidéo n'est pas lisible nativement par le navigateur, la transcode
- * automatiquement en MP4 H.264. Sinon, renvoie le fichier d'origine.
- */
 export async function ensureBrowserPlayableVideo(
   file: File,
   onProgress?: (p: TranscodeProgress) => void,
