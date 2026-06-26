@@ -305,11 +305,32 @@ Deno.serve(async (req) => {
         .select("field_label, encrypted_value")
         .eq("order_id", order_id);
 
+      // Find the shipping method (by title from "Livraison: <title>" item) to attach field types
+      let methodFieldByLabel: Record<string, any> = {};
+      if (shippingItem) {
+        const shippingTitle = String(shippingItem.product_name).replace(/^Livraison:\s*/, "").trim();
+        const { data: sm } = await supabase
+          .from("shipping_methods")
+          .select("form_fields")
+          .eq("title", shippingTitle)
+          .maybeSingle();
+        const formFields = Array.isArray((sm as any)?.form_fields) ? (sm as any).form_fields : [];
+        for (const f of formFields) {
+          if (f && typeof f.label === "string") methodFieldByLabel[f.label] = f;
+        }
+      }
+
       const decryptedShipping = await Promise.all(
-        (shippingFields || []).map(async (f: any) => ({
-          label: f.field_label,
-          value: await decryptAES(f.encrypted_value),
-        }))
+        (shippingFields || []).map(async (f: any) => {
+          const meta = methodFieldByLabel[f.field_label] || {};
+          return {
+            label: f.field_label,
+            value: await decryptAES(f.encrypted_value),
+            type: typeof meta.type === "string" ? meta.type : "text",
+            placeholder: typeof meta.placeholder === "string" ? meta.placeholder : "",
+            required: !!meta.required,
+          };
+        })
       );
 
       return json({
