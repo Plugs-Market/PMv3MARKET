@@ -25,6 +25,27 @@ const CORE_BASES_ESM = [
 
 let ffmpegPromise: Promise<unknown> | null = null;
 
+const TRANSCODE_TIMEOUT_MS = 3 * 60_000;
+const LOAD_TIMEOUT_MS = 75_000;
+const MOBILE_MAX_TRANSCODE_SIZE = 120 * 1024 * 1024;
+
+function isLikelyMobileBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  return /iPhone|iPad|iPod|Android/i.test(ua) || !!coarse;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(`${label} trop long`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timeoutId) clearTimeout(timeoutId);
+  }) as Promise<T>;
+}
+
 async function fetchAsBlobUrl(urls: string[], mime: string): Promise<string> {
   let lastErr: unknown;
   for (const u of urls) {
@@ -61,15 +82,15 @@ async function loadFFmpeg() {
       "application/wasm",
     );
 
-    const loadPromise = ffmpeg.load({
-      coreURL: coreJs,
-      wasmURL: coreWasm,
-      // PAS de classWorkerURL : on laisse Vite bundler le worker natif.
-    });
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Timeout chargement ffmpeg (90s)")), 90_000),
+    await withTimeout(
+      ffmpeg.load({
+        coreURL: coreJs,
+        wasmURL: coreWasm,
+        // PAS de classWorkerURL : on laisse Vite bundler le worker natif.
+      }),
+      LOAD_TIMEOUT_MS,
+      "Chargement ffmpeg",
     );
-    await Promise.race([loadPromise, timeout]);
     return ffmpeg;
   })().catch((err) => {
     ffmpegPromise = null;
@@ -158,23 +179,27 @@ export async function transcodeToMp4H264(
 
   try {
     await ffmpeg.writeFile(inputName, await fetchFile(file));
-    await ffmpeg.exec([
-      "-i", inputName,
-      "-c:v", "libx264",
-      "-profile:v", "high",
-      "-level", "4.0",
-      "-preset", "veryfast",
-      "-crf", "23",
-      "-vf", "scale='min(1280,iw)':'-2'",
-      "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart",
-      "-c:a", "aac",
-      "-b:a", "128k",
-      "-ac", "2",
-      "-map", "0:v:0?",
-      "-map", "0:a:0?",
-      outputName,
-    ]);
+    await withTimeout(
+      ffmpeg.exec([
+        "-i", inputName,
+        "-c:v", "libx264",
+        "-profile:v", "baseline",
+        "-level", "3.1",
+        "-preset", "ultrafast",
+        "-crf", "26",
+        "-vf", "scale='min(960,iw)':'-2'",
+        "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart",
+        "-c:a", "aac",
+        "-b:a", "96k",
+        "-ac", "2",
+        "-map", "0:v:0?",
+        "-map", "0:a:0?",
+        outputName,
+      ]),
+      TRANSCODE_TIMEOUT_MS,
+      "Conversion vidéo",
+    );
     const data = await ffmpeg.readFile(outputName);
     const blob = new Blob([data], { type: "video/mp4" });
     const baseName = file.name.replace(/\.[^.]+$/, "") || "video";
@@ -206,6 +231,14 @@ export async function ensureBrowserPlayableVideo(
     playable = true;
   }
   if (playable) return file;
+
+  // Sur mobile (notamment iPhone/Safari), ffmpeg.wasm est instable et peut rester
+  // bloqué en mémoire. On tente seulement les petits fichiers, sinon l'upload
+  // continue avec l'original au lieu de bloquer l'admin.
+  if (isLikelyMobileBrowser() && file.size > MOBILE_MAX_TRANSCODE_SIZE) {
+    console.warn("[videoTranscode] mobile fallback: fichier trop lourd pour ffmpeg.wasm");
+    return file;
+  }
 
   return await transcodeToMp4H264(file, onProgress);
 }
