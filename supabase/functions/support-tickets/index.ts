@@ -337,7 +337,7 @@ Deno.serve(async (req) => {
 
       const { data: messages, error } = await supabase
         .from("ticket_messages")
-        .select("id, sender_id, sender_type, encrypted_content, created_at")
+        .select("id, sender_id, sender_type, encrypted_content, created_at, edited_at")
         .eq("ticket_id", ticket_id)
         .order("created_at", { ascending: true });
 
@@ -368,6 +368,7 @@ Deno.serve(async (req) => {
             sender_type: m.sender_type,
             content,
             created_at: m.created_at,
+            edited_at: m.edited_at,
           };
         })
       );
@@ -578,6 +579,63 @@ Deno.serve(async (req) => {
         .update({ is_verified: verified })
         .eq("id", user_id);
 
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+
+    // === ADMIN: Edit ticket message (text only) ===
+    if (action === "edit_ticket_message") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { message_id, content } = body;
+      if (!message_id || !content?.trim()) return json({ success: false, error: "Paramètres manquants" });
+
+      const { data: msg } = await supabase
+        .from("ticket_messages")
+        .select("id, encrypted_content")
+        .eq("id", message_id)
+        .maybeSingle();
+      if (!msg) return json({ success: false, error: "Message introuvable" });
+
+      const current = await decryptAES(msg.encrypted_content);
+      if (current.startsWith("[IMAGE]")) {
+        return json({ success: false, error: "Les images ne peuvent pas être modifiées" });
+      }
+
+      const encrypted = await encryptAES(content.trim());
+      const { error } = await supabase
+        .from("ticket_messages")
+        .update({ encrypted_content: encrypted, edited_at: new Date().toISOString() })
+        .eq("id", message_id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+    // === ADMIN: Delete ticket message ===
+    if (action === "delete_ticket_message") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { message_id } = body;
+      if (!message_id) return json({ success: false, error: "Paramètres manquants" });
+
+      // If it's an image, also remove the storage object
+      const { data: msg } = await supabase
+        .from("ticket_messages")
+        .select("id, encrypted_content")
+        .eq("id", message_id)
+        .maybeSingle();
+      if (msg) {
+        try {
+          const current = await decryptAES(msg.encrypted_content);
+          if (current.startsWith("[IMAGE]")) {
+            const match = current.slice(7).match(/ticket-attachments\/([^?]+)/);
+            if (match) {
+              await supabase.storage.from("ticket-attachments").remove([match[1]]);
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
+      const { error } = await supabase.from("ticket_messages").delete().eq("id", message_id);
       if (error) throw error;
       return json({ success: true });
     }

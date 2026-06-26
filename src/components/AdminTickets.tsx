@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore, ImagePlus, Loader2 } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore, ImagePlus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
@@ -27,6 +27,7 @@ interface Message {
   sender_type: string;
   content: string;
   created_at: string;
+  edited_at?: string | null;
 }
 
 interface OrderItem {
@@ -88,6 +89,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [redelivering, setRedelivering] = useState(false);
   const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
+  const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
+  const [editInput, setEditInput] = useState("");
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -95,6 +99,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const isNearBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
@@ -251,6 +256,87 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       setUploading(false);
     }
   };
+
+  // Close context menu on outside interaction
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [contextMenu]);
+
+  const handleMsgLongPressStart = (msg: Message, e: React.TouchEvent | React.MouseEvent) => {
+    if (msg.sender_type !== "admin") return;
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    longPressTimer.current = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(30);
+      setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
+    }, 500);
+  };
+  const handleMsgLongPressEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleEditStart = (msg: Message) => {
+    setContextMenu(null);
+    if (msg.content.startsWith("[IMAGE]")) {
+      toast.error("Les images ne peuvent pas être modifiées");
+      return;
+    }
+    setEditingMsg({ id: msg.id, content: msg.content });
+    setEditInput(msg.content);
+  };
+
+  const handleEditConfirm = async () => {
+    if (!editingMsg) return;
+    const text = editInput.trim();
+    if (!text) return;
+    const prev = editingMsg.content;
+    setMessages((prevMsgs) => prevMsgs.map((m) => m.id === editingMsg.id ? { ...m, content: text, edited_at: new Date().toISOString() } : m));
+    const id = editingMsg.id;
+    setEditingMsg(null);
+    setEditInput("");
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "edit_ticket_message", session_token: token, message_id: id, content: text },
+      });
+      if (!data?.success) {
+        toast.error(data?.error || "Erreur");
+        setMessages((prevMsgs) => prevMsgs.map((m) => m.id === id ? { ...m, content: prev } : m));
+      }
+    } catch {
+      toast.error("Erreur réseau");
+      setMessages((prevMsgs) => prevMsgs.map((m) => m.id === id ? { ...m, content: prev } : m));
+    }
+  };
+
+  const handleDeleteMsg = async (msg: Message) => {
+    setContextMenu(null);
+    if (!confirm("Supprimer ce message ?")) return;
+    const snapshot = messages;
+    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+    try {
+      const { data } = await supabase.functions.invoke("support-tickets", {
+        body: { action: "delete_ticket_message", session_token: token, message_id: msg.id },
+      });
+      if (!data?.success) {
+        toast.error(data?.error || "Erreur");
+        setMessages(snapshot);
+      }
+    } catch {
+      toast.error("Erreur réseau");
+      setMessages(snapshot);
+    }
+  };
+
 
   const handleRedeliver = async () => {
     if (!selectedTicket || redelivering) return;
@@ -534,11 +620,21 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
             return (
               <div key={msg.id} className={`flex ${isAdmin ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
-                  isAdmin
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-accent/30 border border-accent rounded-bl-md"
-                }`}>
+                <div
+                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 select-none ${
+                    isAdmin
+                      ? "bg-primary text-primary-foreground rounded-br-md"
+                      : "bg-accent/30 border border-accent rounded-bl-md"
+                  } ${isAdmin && contextMenu?.msgId === msg.id ? "ring-2 ring-primary-foreground/40" : ""}`}
+                  onTouchStart={(e) => handleMsgLongPressStart(msg, e)}
+                  onTouchEnd={handleMsgLongPressEnd}
+                  onTouchCancel={handleMsgLongPressEnd}
+                  onContextMenu={(e) => {
+                    if (msg.sender_type !== "admin") return;
+                    e.preventDefault();
+                    setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
+                  }}
+                >
                   <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${selectedTicket.username}`}
                   </p>
@@ -554,7 +650,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     renderTicketContent(msg.content)
                   )}
                   <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                    {dateStr} · {timeStr}
+                    {dateStr} · {timeStr}{msg.edited_at ? " · modifié" : ""}
                   </p>
                 </div>
               </div>
@@ -603,6 +699,64 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <p className="text-sm text-muted-foreground">Ticket fermé</p>
           </div>
         ) : null}
+
+        {/* Context menu (admin own messages) */}
+        {contextMenu && (() => {
+          const msg = messages.find((m) => m.id === contextMenu.msgId);
+          if (!msg || msg.sender_type !== "admin") return null;
+          const isImage = msg.content.startsWith("[IMAGE]");
+          const menuW = 200;
+          const itemCount = isImage ? 1 : 2;
+          const menuH = itemCount * 44 + 8;
+          const x = Math.min(contextMenu.x, window.innerWidth - menuW - 8);
+          const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
+          return (
+            <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
+              <div
+                className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
+                style={{ left: x, top: y, width: menuW }}
+                onClick={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              >
+                {!isImage && (
+                  <button
+                    className="flex items-center gap-3 w-full px-4 py-3 text-sm text-foreground hover:bg-accent/50 active:bg-accent transition-colors"
+                    onClick={() => handleEditStart(msg)}
+                  >
+                    <Pencil size={16} className="text-primary" />
+                    Modifier
+                  </button>
+                )}
+                <button
+                  className="flex items-center gap-3 w-full px-4 py-3 text-sm text-destructive hover:bg-destructive/10 active:bg-destructive/20 transition-colors"
+                  onClick={() => handleDeleteMsg(msg)}
+                >
+                  <Trash2 size={16} />
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Edit modal */}
+        {editingMsg && (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-4" onClick={() => { setEditingMsg(null); setEditInput(""); }}>
+            <div className="bg-card border border-border/60 rounded-2xl w-full max-w-sm shadow-xl p-4" onClick={(e) => e.stopPropagation()}>
+              <p className="text-sm font-semibold mb-2">Modifier le message</p>
+              <Input
+                value={editInput}
+                onChange={(e) => setEditInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleEditConfirm()}
+                autoFocus
+              />
+              <div className="flex justify-end gap-2 mt-3">
+                <Button variant="outline" size="sm" onClick={() => { setEditingMsg(null); setEditInput(""); }}>Annuler</Button>
+                <Button size="sm" onClick={handleEditConfirm} disabled={!editInput.trim()}>Enregistrer</Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

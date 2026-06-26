@@ -4965,6 +4965,7 @@ export type Database = {
       ticket_messages: {
         Row: {
           created_at: string
+          edited_at: string | null
           encrypted_content: string
           id: string
           sender_id: string
@@ -4973,6 +4974,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          edited_at?: string | null
           encrypted_content: string
           id?: string
           sender_id: string
@@ -4981,6 +4983,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          edited_at?: string | null
           encrypted_content?: string
           id?: string
           sender_id?: string
