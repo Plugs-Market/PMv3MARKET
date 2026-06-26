@@ -355,6 +355,13 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   };
 
   const uploadOneVideo = async (rawFile: File): Promise<string | null> => {
+    // Limite stricte à 120 Mo pour garantir la compatibilité avec ffmpeg.wasm
+    // sur iOS Safari (au-delà, l'onglet plante par manque de RAM wasm).
+    if (rawFile.size > 120 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 120 Mo) — ${rawFile.name}`);
+      return null;
+    }
+
     // Optim : on lance la pré-signature en PARALLÈLE de la conversion
     // pour cacher la latence du round-trip serveur (~200-800 ms).
     let file = rawFile;
@@ -385,10 +392,6 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       file = rawFile;
     }
 
-    if (file.size > 1024 * 1024 * 1024) {
-      toast.error(`Vidéo trop lourde (max 1 Go) — ${file.name}`);
-      return null;
-    }
     const signed = await signedPromise;
     if (!signed?.success || !signed?.signedUrl) {
       toast.error(signed?.error || "Impossible de préparer l'upload");
@@ -1524,7 +1527,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 <div className="flex flex-col sm:flex-row gap-2">
                   <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border cursor-pointer hover:border-primary transition-colors">
                     <Video size={16} className="text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">Ajouter des vidéos (max 1 Go)</span>
+                    <span className="text-sm text-muted-foreground">Ajouter des vidéos (max 120 Mo)</span>
                     <input
                       type="file"
                       accept="video/*"
