@@ -71,7 +71,8 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScreenChange?: (fs: boolean) => void; archivedView?: boolean }) => {
+const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = false }: { onFullScreenChange?: (fs: boolean) => void; archivedView?: boolean }) => {
+  const [archivedView, setArchivedView] = useState(archivedViewProp);
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -251,7 +252,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
     }
   };
 
-  useEffect(() => { fetchOrders(); }, []);
+  useEffect(() => { fetchOrders(); /* eslint-disable-next-line */ }, [archivedView]);
 
   useEffect(() => {
     onFullScreenChange?.(!!chatOrder?.ticket);
@@ -325,9 +326,20 @@ const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScree
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-primary font-medium">{filteredOrders.length} commande{filteredOrders.length > 1 ? "s" : ""}</p>
-        <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
-          <RefreshCw size={16} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setArchivedView((v) => !v)}
+            className="shrink-0"
+            title={archivedView ? "Voir les commandes actives" : "Voir les commandes archivées"}
+          >
+            {archivedView ? <ArchiveRestore size={16} className="text-primary" /> : <Archive size={16} />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={fetchOrders} className="shrink-0">
+            <RefreshCw size={16} />
+          </Button>
+        </div>
       </div>
       <Input
         value={searchQuery}
