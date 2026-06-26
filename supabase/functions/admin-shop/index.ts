@@ -830,19 +830,22 @@ Deno.serve(async (req) => {
       const points_balance = Number((uRow as any)?.points_balance || 0);
       const linkedTg = (uRow as any)?.telegram_id ? Number((uRow as any).telegram_id) : null;
 
-      const { count: appRefs } = await supabase
-        .from("app_users")
-        .select("id", { count: "exact", head: true })
+      // Referrals tracked in telegram_interactions (both by user_id and by linked chat_id)
+      const { count: byUser } = await supabase
+        .from("telegram_interactions")
+        .select("chat_id", { count: "exact", head: true })
         .eq("referred_by_user_id", target_user_id);
-      let tgRefs = 0;
+      let byChat = 0;
       if (linkedTg) {
         const { count } = await supabase
           .from("telegram_interactions")
           .select("chat_id", { count: "exact", head: true })
-          .eq("referred_by_chat_id", linkedTg);
-        tgRefs = Number(count || 0);
+          .eq("referred_by_chat_id", linkedTg)
+          .or(`referred_by_user_id.is.null,referred_by_user_id.neq.${target_user_id}`);
+        byChat = Number(count || 0);
       }
-      const referral_count = Number(appRefs || 0) + tgRefs;
+      const referral_count = Number(byUser || 0) + byChat;
+
 
       return new Response(JSON.stringify({
         success: true,
