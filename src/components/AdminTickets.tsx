@@ -570,7 +570,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-foreground truncate">{selectedTicket.username}</p>
+              <button
+                onClick={() => setInfoUser({ id: selectedTicket.user_id, username: selectedTicket.username })}
+                className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors text-left"
+              >
+                {selectedTicket.username}
+              </button>
               {selectedTicket.is_verified && (
                 <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0">
                   <ShieldCheck size={10} className="mr-0.5" /> Vérifié
