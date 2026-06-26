@@ -268,17 +268,25 @@ export default function PayPalFFPaymentDialog({
               <p className="text-[11px] text-muted-foreground whitespace-pre-wrap px-1">{instructions}</p>
             )}
 
-            {/* Status */}
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400/60" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
-              </span>
-              En attente du paiement…
+            {/* Auto-detection status */}
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex items-start gap-2">
+              <Zap size={14} className="text-emerald-400 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wide">
+                  Détection automatique en cours
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400/60" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Dès que PayPal nous notifie de votre paiement, votre commande est validée automatiquement. Aucune saisie nécessaire.
+                </p>
+              </div>
             </div>
 
-            <Button onClick={() => setStep("confirm")} className="w-full h-11">
-              J'ai effectué le paiement
+            <Button onClick={() => setStep("confirm")} variant="outline" className="w-full h-11">
+              Validation manuelle (si l'auto-détection tarde)
             </Button>
           </div>
         ) : (
