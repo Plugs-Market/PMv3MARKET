@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, TicketCheck, Headset, Archive } from "lucide-react";
+import { ArrowLeft, ClipboardList, TicketCheck, Headset } from "lucide-react";
 import AdminOrders from "@/components/AdminOrders";
 import AdminTickets from "@/components/AdminTickets";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -25,7 +25,6 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const widgets: WidgetItem[] = [
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
-    { id: "orders_archived", label: "Commandes archivées", description: "Voir les commandes archivées", icon: Archive, onClick: () => goToSection("orders_archived") },
   ];
 
   if (activeSection === "home") {
@@ -46,12 +45,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const titles: Record<Exclude<Section, "home">, string> = {
     orders: "Commandes",
     tickets: "Tickets",
-    orders_archived: "Commandes archivées",
   };
-
-  const isArchivedOrders = activeSection === "orders_archived";
-  const showOrders = activeSection === "orders" || isArchivedOrders;
-  const showTickets = activeSection === "tickets";
 
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}>
@@ -65,10 +59,10 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
         </div>
       )}
 
-      {showTickets ? (
+      {activeSection === "tickets" ? (
         <AdminTickets onFullScreenChange={setIsChildFullScreen} />
-      ) : showOrders ? (
-        <AdminOrders archivedView={isArchivedOrders} onFullScreenChange={setIsChildFullScreen} />
+      ) : activeSection === "orders" ? (
+        <AdminOrders onFullScreenChange={setIsChildFullScreen} />
       ) : null}
     </div>
   );
