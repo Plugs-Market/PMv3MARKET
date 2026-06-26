@@ -26,6 +26,9 @@ interface RechargeTx {
   txid: string | null;
   created_at: string;
   confirmed_at: string | null;
+  kind?: "wallet" | "order";
+  kind_label?: string;
+  order_id?: string | null;
 }
 
 const ICONS: Record<string, JSX.Element> = {
@@ -182,8 +185,21 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
                       <span className="font-semibold text-foreground truncate">{t.username}</span>
                       <span className="text-[10px] font-bold text-muted-foreground shrink-0">{METHOD_LABELS[t.method]}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">{fmtDate(t.created_at)}</p>
+                    <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${
+                        t.kind === "order"
+                          ? "bg-purple-500/20 text-purple-300"
+                          : "bg-cyan-500/20 text-cyan-300"
+                      }`}>
+                        {t.kind === "order" ? "Commande" : "Wallet"}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground truncate" title={t.kind_label}>
+                        {t.kind_label || (t.kind === "order" ? "Paiement commande" : "Rechargement wallet")}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{fmtDate(t.created_at)}</p>
                   </div>
+
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className="font-bold text-foreground whitespace-nowrap">{t.amount_eur.toFixed(2)}€</span>
                     <Popover>

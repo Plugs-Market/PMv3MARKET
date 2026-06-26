@@ -1144,13 +1144,13 @@ Deno.serve(async (req) => {
       // Fetch crypto invoices in parallel
       const [btcRes, ltcRes, ethRes, pcsOrdersRes] = await Promise.all([
         supabase.from("invoices")
-          .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at")
+          .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("ltc_invoices")
-          .select("id, user_id, amount_eur, ltc_amount, status, txid, confirmed_at, created_at")
+          .select("id, user_id, amount_eur, ltc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("eth_invoices")
-          .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at")
+          .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
@@ -1160,34 +1160,22 @@ Deno.serve(async (req) => {
 
       const txs: any[] = [];
       const userIds = new Set<string>();
-
-      (btcRes.data || []).forEach((r: any) => {
+      const pushCrypto = (method: "btc" | "ltc" | "eth", r: any, cryptoAmount: any) => {
         userIds.add(r.user_id);
+        const isOrder = !!r.pending_order_id;
         txs.push({
-          id: r.id, method: "btc", user_id: r.user_id,
-          amount_eur: Number(r.amount_eur), crypto_amount: r.btc_amount,
+          id: r.id, method, user_id: r.user_id,
+          amount_eur: Number(r.amount_eur), crypto_amount: cryptoAmount,
           status: r.status, txid: r.txid,
           created_at: r.created_at, confirmed_at: r.confirmed_at,
+          kind: isOrder ? "order" : "wallet",
+          kind_label: isOrder ? "Paiement commande" : "Rechargement wallet",
+          order_id: r.pending_order_id || null,
         });
-      });
-      (ltcRes.data || []).forEach((r: any) => {
-        userIds.add(r.user_id);
-        txs.push({
-          id: r.id, method: "ltc", user_id: r.user_id,
-          amount_eur: Number(r.amount_eur), crypto_amount: r.ltc_amount,
-          status: r.status, txid: r.txid,
-          created_at: r.created_at, confirmed_at: r.confirmed_at,
-        });
-      });
-      (ethRes.data || []).forEach((r: any) => {
-        userIds.add(r.user_id);
-        txs.push({
-          id: r.id, method: "eth", user_id: r.user_id,
-          amount_eur: Number(r.amount_eur), crypto_amount: r.eth_amount,
-          status: r.status, txid: r.txid,
-          created_at: r.created_at, confirmed_at: r.confirmed_at,
-        });
-      });
+      };
+      (btcRes.data || []).forEach((r: any) => pushCrypto("btc", r, r.btc_amount));
+      (ltcRes.data || []).forEach((r: any) => pushCrypto("ltc", r, r.ltc_amount));
+      (ethRes.data || []).forEach((r: any) => pushCrypto("eth", r, r.eth_amount));
       (pcsOrdersRes.data || []).forEach((r: any) => {
         const o = r.orders;
         if (!o) return;
@@ -1197,8 +1185,12 @@ Deno.serve(async (req) => {
           amount_eur: Number(r.price), crypto_amount: null,
           status: o.status, txid: null,
           created_at: r.created_at, confirmed_at: o.status === "completed" ? o.created_at : null,
+          kind: "wallet",
+          kind_label: "Rechargement wallet (coupon PCS)",
+          order_id: r.order_id,
         });
       });
+
 
       // Resolve usernames
       let usersMap: Record<string, string> = {};
