@@ -71,7 +71,8 @@ const maskText = (text: string) => {
 };
 const maskId = (id: string) => id.slice(0, 3) + "••••";
 
-const AdminOrders = ({ onFullScreenChange, archivedView = false }: { onFullScreenChange?: (fs: boolean) => void; archivedView?: boolean }) => {
+const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = false }: { onFullScreenChange?: (fs: boolean) => void; archivedView?: boolean }) => {
+  const [archivedView, setArchivedView] = useState(archivedViewProp);
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
