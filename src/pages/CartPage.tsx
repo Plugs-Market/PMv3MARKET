@@ -381,6 +381,7 @@ const CartPage = () => {
   if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
   if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
+  if (isEnabled("paypal_ff")) availableMethods.push({ code: "paypal_ff", label: "PayPal Friends & Family", icon: CreditCard, hint: "Validation manuelle" });
 
   useEffect(() => {
     if (!selectedPaymentMethod && availableMethods.length > 0) {
