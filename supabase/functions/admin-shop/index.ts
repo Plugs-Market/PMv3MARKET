@@ -1358,15 +1358,17 @@ Deno.serve(async (req) => {
 
       const cryptoStatuses = ["pending", "confirmed", "expired", "cancelled"];
       const pcsStatuses = ["open", "completed", "cancelled"];
+      const orderStatuses = ["en_attente", "payee", "livree", "annulee", "remboursee"];
 
       let table: string | null = null;
       if (method === "btc") table = "invoices";
       else if (method === "ltc") table = "ltc_invoices";
       else if (method === "eth") table = "eth_invoices";
       else if (method === "pcs") table = "orders";
+      else if (method === "paypal_ff") table = "orders";
       if (!table) return errResponse("Méthode inconnue");
 
-      const allowed = method === "pcs" ? pcsStatuses : cryptoStatuses;
+      const allowed = method === "pcs" ? pcsStatuses : (method === "paypal_ff" ? orderStatuses : cryptoStatuses);
       if (!allowed.includes(status)) return errResponse("Statut non autorisé");
 
       const update: Record<string, any> = { status };
