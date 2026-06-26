@@ -685,6 +685,14 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
               <Switch checked={sandbox} onCheckedChange={setSandbox} />
             </div>
 
+            <div className="flex items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3">
+              <div className="pr-3">
+                <p className="text-sm font-semibold text-emerald-300">IPN seul (recommandé)</p>
+                <p className="text-xs text-muted-foreground">Désactive la validation manuelle par l'utilisateur. Seule la notification PayPal valide le paiement (0 risque de fraude).</p>
+              </div>
+              <Switch checked={ipn_only} onCheckedChange={setIpnOnly} />
+            </div>
+
             <div className="flex items-center justify-between rounded-lg border border-border p-3">
               <div>
                 <p className="text-sm font-semibold">Activer PayPal F&F</p>
