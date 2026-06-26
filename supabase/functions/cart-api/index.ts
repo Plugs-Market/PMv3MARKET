@@ -499,7 +499,7 @@ Deno.serve(async (req) => {
     // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
     if (action === "checkout") {
       const chosenMethod = (payment_method || "balance") as string;
-      const validMethods = ["balance", "btc", "ltc", "eth", "pcs"];
+      const validMethods = ["balance", "btc", "ltc", "eth", "pcs", "paypal_ff"];
       if (!validMethods.includes(chosenMethod)) {
         return new Response(JSON.stringify({ success: false, error: "Méthode de paiement invalide" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -518,6 +518,23 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+      }
+
+      // For paypal_ff, also ensure settings are fully configured before accepting checkout.
+      let paypalFFEmail: string | null = null;
+      if (chosenMethod === "paypal_ff") {
+        const { data: pps } = await supabase
+          .from("paypal_ff_settings")
+          .select("paypal_email, is_active")
+          .eq("id", 1)
+          .maybeSingle();
+        if (!pps?.is_active || !pps?.paypal_email) {
+          return new Response(JSON.stringify({ success: false, error: "PayPal F&F n'est pas configuré" }), {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        paypalFFEmail = pps.paypal_email;
       }
 
       const { data: cartItems, error: cartErr } = await supabase
