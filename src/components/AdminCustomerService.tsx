@@ -47,13 +47,11 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     orders: "Commandes",
     tickets: "Tickets",
     orders_archived: "Commandes archivées",
-    tickets_archived: "Tickets archivés",
   };
 
   const isArchivedOrders = activeSection === "orders_archived";
-  const isArchivedTickets = activeSection === "tickets_archived";
   const showOrders = activeSection === "orders" || isArchivedOrders;
-  const showTickets = activeSection === "tickets" || isArchivedTickets;
+  const showTickets = activeSection === "tickets";
 
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}>
