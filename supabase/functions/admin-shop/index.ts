@@ -1264,7 +1264,7 @@ Deno.serve(async (req) => {
       const limit = Math.min(Number(body.limit) || 200, 500);
 
       // Fetch crypto invoices in parallel
-      const [btcRes, ltcRes, ethRes, pcsOrdersRes] = await Promise.all([
+      const [btcRes, ltcRes, ethRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
         supabase.from("invoices")
           .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
@@ -1277,6 +1277,10 @@ Deno.serve(async (req) => {
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
           .ilike("product_name", "Rechargement PCS%")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("orders")
+          .select("id, user_id, total, status, payment_method, paypal_ff_transaction_id, paypal_ff_payer_email, paypal_ff_payer_name, paypal_ff_verified_at, created_at")
+          .eq("payment_method", "paypal_ff")
           .order("created_at", { ascending: false }).limit(limit),
       ]);
 
