@@ -71,7 +71,8 @@ interface AdminTicketsProps {
   archivedView?: boolean;
 }
 
-const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView = false }: AdminTicketsProps = {}) => {
+const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView: archivedViewProp = false }: AdminTicketsProps = {}) => {
+  const [archivedView, setArchivedView] = useState(archivedViewProp);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
