@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, TicketCheck, Headset } from "lucide-react";
+import { ArrowLeft, ClipboardList, TicketCheck, Headset, ListOrdered } from "lucide-react";
 import AdminOrders from "@/components/AdminOrders";
 import AdminTickets from "@/components/AdminTickets";
+import { RechargeTransactionsPage } from "@/components/AdminPaymentMethods";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-type Section = "home" | "orders" | "tickets";
+type Section = "home" | "orders" | "tickets" | "transactions";
 
 const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -25,6 +26,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const widgets: WidgetItem[] = [
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
+    { id: "transactions", label: "Transactions", description: "Historique des transactions de rechargement", icon: ListOrdered, onClick: () => goToSection("transactions") },
   ];
 
   if (activeSection === "home") {
@@ -42,7 +44,11 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     );
   }
 
-  const titles: Record<Exclude<Section, "home">, string> = {
+  if (activeSection === "transactions") {
+    return <RechargeTransactionsPage onBack={goBackToHome} />;
+  }
+
+  const titles: Record<"orders" | "tickets", string> = {
     orders: "Commandes",
     tickets: "Tickets",
   };
@@ -55,7 +61,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
             <ArrowLeft size={20} />
           </Button>
           <Headset className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">{titles[activeSection]}</h2>
+          <h2 className="font-display text-xl font-bold neon-text">{titles[activeSection as "orders" | "tickets"]}</h2>
         </div>
       )}
 

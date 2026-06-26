@@ -64,7 +64,7 @@ const fmtDate = (s: string) => {
 
 const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
 
-const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
+export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
   const [filter, setFilter] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
