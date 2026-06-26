@@ -569,6 +569,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
           onOpenChange={(v) => { if (!v) setShippingOrder(null); }}
           orderId={shippingOrder.id}
           orderStatus={shippingOrder.status}
+          isAdmin
         />
       )}
     </div>
