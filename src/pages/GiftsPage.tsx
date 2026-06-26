@@ -29,6 +29,18 @@ type MyRedemption = {
   created_at: string;
 };
 
+type HistoryItem = {
+  kind: "earn" | "spend";
+  id: string;
+  date: string;
+  points: number;
+  label: string;
+  variant_label?: string | null;
+  status?: string;
+  rule_key?: string;
+  reference?: string | null;
+};
+
 const GiftsPage = () => {
   const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
@@ -38,6 +50,10 @@ const GiftsPage = () => {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
   const [claimDialog, setClaimDialog] = useState<MyRedemption | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
