@@ -2,6 +2,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import {
+  isValidPaypalFFTransactionId,
+  normalizePaypalFFTransactionId,
+  isPaypalFFDuplicateError,
+  PAYPAL_FF_DUPLICATE_MESSAGE,
+  PAYPAL_FF_INVALID_FORMAT_MESSAGE,
+  PAYPAL_FF_AMOUNT_MISMATCH_MESSAGE,
+} from "../_shared/paypal-ff.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -491,7 +499,7 @@ Deno.serve(async (req) => {
     // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
     if (action === "checkout") {
       const chosenMethod = (payment_method || "balance") as string;
-      const validMethods = ["balance", "btc", "ltc", "eth", "pcs"];
+      const validMethods = ["balance", "btc", "ltc", "eth", "pcs", "paypal_ff"];
       if (!validMethods.includes(chosenMethod)) {
         return new Response(JSON.stringify({ success: false, error: "Méthode de paiement invalide" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -510,6 +518,23 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+      }
+
+      // For paypal_ff, also ensure settings are fully configured before accepting checkout.
+      let paypalFFEmail: string | null = null;
+      if (chosenMethod === "paypal_ff") {
+        const { data: pps } = await supabase
+          .from("paypal_ff_settings")
+          .select("paypal_email, is_active")
+          .eq("id", 1)
+          .maybeSingle();
+        if (!pps?.is_active || !pps?.paypal_email) {
+          return new Response(JSON.stringify({ success: false, error: "PayPal F&F n'est pas configuré" }), {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        paypalFFEmail = pps.paypal_email;
       }
 
       const { data: cartItems, error: cartErr } = await supabase
@@ -938,6 +963,7 @@ Deno.serve(async (req) => {
         new_balance: newBalance,
         payment_method: chosenMethod,
         coupon_id: appliedCoupon?.id || null,
+        paypal_ff_email: paypalFFEmail,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -1224,6 +1250,205 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true, order_id: order.id }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // PAYPAL F&F RECHARGE - Creates an en_attente order; user then submits txid via verify_paypal_ff_payment.
+    if (action === "paypal_ff_recharge") {
+      const { data: pps } = await supabase
+        .from("paypal_ff_settings")
+        .select("paypal_email, is_active, min_amount, max_amount")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!pps?.is_active || !pps?.paypal_email) {
+        return new Response(JSON.stringify({ success: false, error: "PayPal F&F n'est pas configuré" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const amount_eur = parseFloat(body.amount_eur);
+      const minAmt = Number(pps.min_amount) || 5;
+      const maxAmt = Number(pps.max_amount) || 10000;
+      if (!amount_eur || amount_eur < minAmt || amount_eur > maxAmt) {
+        return new Response(JSON.stringify({ success: false, error: `Montant invalide (${minAmt}-${maxAmt}€)` }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: order, error: orderErr } = await supabase
+        .from("orders")
+        .insert({
+          user_id: user.id,
+          total: amount_eur,
+          status: "en_attente",
+          payment_method: "paypal_ff",
+        })
+        .select("id")
+        .single();
+      if (orderErr) throw orderErr;
+
+      await supabase.from("order_items").insert({
+        order_id: order.id,
+        product_id: "00000000-0000-0000-0000-000000000000",
+        product_name: `Rechargement PayPal F&F — ${amount_eur.toFixed(2)}€`,
+        variant_label: null,
+        quantity: 1,
+        price: amount_eur,
+      });
+
+      return new Response(JSON.stringify({
+        success: true,
+        order_id: order.id,
+        amount_eur,
+        paypal_ff_email: pps.paypal_email,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // PAYPAL F&F VERIFY - User submits PayPal txid + email/name; if accepted, marks order as paid
+    // (and credits wallet if the order is a recharge).
+    if (action === "verify_paypal_ff_payment") {
+      const order_id = String(body.order_id || "").trim();
+      const raw_txid = String(body.transaction_id || "");
+      const payer_email = String(body.payer_email || "").trim().toLowerCase();
+      const payer_name = String(body.payer_name || "").trim();
+      if (!order_id) {
+        return new Response(JSON.stringify({ success: false, error: "order_id requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!payer_email && !payer_name) {
+        return new Response(JSON.stringify({ success: false, error: "Email ou nom PayPal requis" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const txid = normalizePaypalFFTransactionId(raw_txid);
+      if (!isValidPaypalFFTransactionId(txid)) {
+        return new Response(JSON.stringify({ success: false, error: PAYPAL_FF_INVALID_FORMAT_MESSAGE }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: order, error: orderFetchErr } = await supabase
+        .from("orders")
+        .select("id, user_id, total, status, payment_method, created_at")
+        .eq("id", order_id)
+        .maybeSingle();
+      if (orderFetchErr || !order) {
+        return new Response(JSON.stringify({ success: false, error: "Commande introuvable" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (order.user_id !== user.id) {
+        return new Response(JSON.stringify({ success: false, error: "Accès refusé" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (order.payment_method !== "paypal_ff") {
+        return new Response(JSON.stringify({ success: false, error: "Cette commande n'utilise pas PayPal F&F" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (order.status !== "en_attente") {
+        return new Response(JSON.stringify({ success: false, error: "Cette commande n'est plus en attente de paiement" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Log attempt (best-effort, ignore errors)
+      await supabase.from("paypal_ff_payment_attempts").insert({
+        user_id: user.id,
+        order_id: order.id,
+        transaction_id: raw_txid,
+        normalized_transaction_id: txid,
+        payer_email: payer_email || null,
+        payer_name: payer_name || null,
+        amount_eur: order.total,
+        status: "approved",
+      }).then(() => {}, () => {});
+
+      // Reserve transaction id in global registry (anti-replay across all orders, forever).
+      const { data: reserved, error: reserveErr } = await supabase.rpc("reserve_paypal_ff_transaction_id", {
+        _transaction_id: txid,
+        _order_id: order.id,
+        _user_id: user.id,
+        _amount_eur: order.total,
+        _source: "cart-api/verify_paypal_ff_payment",
+      });
+      if (reserveErr) {
+        if (isPaypalFFDuplicateError(reserveErr)) {
+          return new Response(JSON.stringify({ success: false, error: PAYPAL_FF_DUPLICATE_MESSAGE }), {
+            status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw reserveErr;
+      }
+      if (reserved === false) {
+        // Reservation returned false → either malformed or already used.
+        return new Response(JSON.stringify({ success: false, error: PAYPAL_FF_DUPLICATE_MESSAGE }), {
+          status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Mark order as paid (trigger enforces uniqueness of paypal_ff_transaction_id on orders table too).
+      const { error: updateErr } = await supabase
+        .from("orders")
+        .update({
+          status: "payee",
+          paypal_ff_transaction_id: txid,
+          paypal_ff_payer_email: payer_email || null,
+          paypal_ff_payer_name: payer_name || null,
+          paypal_ff_verified_at: new Date().toISOString(),
+        })
+        .eq("id", order.id);
+      if (updateErr) {
+        if (isPaypalFFDuplicateError(updateErr)) {
+          return new Response(JSON.stringify({ success: false, error: PAYPAL_FF_DUPLICATE_MESSAGE }), {
+            status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        throw updateErr;
+      }
+
+      // If this is a wallet recharge order, credit balance immediately.
+      const { data: items } = await supabase
+        .from("order_items")
+        .select("product_id, product_name, price")
+        .eq("order_id", order.id);
+      const isRecharge =
+        (items || []).length === 1 &&
+        items![0].product_id === "00000000-0000-0000-0000-000000000000" &&
+        String(items![0].product_name || "").startsWith("Rechargement PayPal F&F");
+
+      let new_balance: number | null = null;
+      if (isRecharge) {
+        const { data: u } = await supabase.from("app_users").select("balance").eq("id", user.id).maybeSingle();
+        const balance = Number(u?.balance || 0) + Number(order.total);
+        new_balance = balance;
+        await supabase.from("app_users").update({ balance }).eq("id", user.id);
+        await supabase.from("orders").update({ status: "payee" }).eq("id", order.id);
+      }
+
+      // Notify admin
+      notifyAdmin(
+        supabase,
+        "order_created",
+        {
+          username: user.username,
+          order_id: order.id,
+          total: Number(order.total).toFixed(2),
+          items_count: (items || []).length,
+        },
+        {
+          text: isRecharge ? "💳 Rechargement PayPal F&F" : "📦 Commande payée (PayPal F&F)",
+          url: `${SITE_BASE_URL}/?admin=${isRecharge ? "transactions" : "orders"}&order=${order.id}`,
+        },
+      );
+
+      return new Response(JSON.stringify({
+        success: true,
+        order_id: order.id,
+        new_balance,
+        is_recharge: isRecharge,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // GET COUNT

@@ -8,6 +8,7 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 
 interface Invoice {
   id: string;
@@ -24,7 +25,8 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
-  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs">("choose");
+  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("choose");
+  const [paypalFFDialog, setPaypalFFDialog] = useState<{ orderId: string; amount: number; email: string } | null>(null);
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
   const [loading, setLoading] = useState(false);
@@ -111,6 +113,26 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       setLoading(false);
     }
   };
+
+  const createPaypalFFRecharge = async (amount: number) => {
+    setLoading(true);
+    try {
+      const { data, error } = await invokeWithRetry("cart-api", {
+        body: { action: "paypal_ff_recharge", token: getToken(), amount_eur: amount },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la création");
+        return;
+      }
+      setPaypalFFDialog({ orderId: data.order_id, amount: Number(data.amount_eur), email: data.paypal_ff_email || "" });
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
 
   // Poll payment status
   useEffect(() => {
@@ -294,7 +316,21 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
-            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && (
+            {isEnabled("paypal_ff") && (
+              <button
+                onClick={() => setMethod("paypal_ff")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-sky-500/20 flex items-center justify-center shrink-0">
+                  <span className="text-base font-bold text-sky-400">P</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">PayPal Friends & Family</p>
+                  <p className="text-xs text-muted-foreground">Validation manuelle via ID de transaction</p>
+                </div>
+              </button>
+            )}
+            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && !isEnabled("paypal_ff") && (
               <p className="text-center text-sm text-muted-foreground py-6">
                 Aucun mode de paiement disponible pour le moment.
               </p>
@@ -316,6 +352,22 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
               <CreditCard className="text-blue-500 shrink-0" size={14} />
               <p className="text-xs text-blue-400">
                 Une commande sera créée avec un ticket de support. Envoyez vos codes PCS en photo dans le ticket.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
+              ← Changer de méthode
+            </Button>
+          </div>
+        )}
+
+        {/* PAYPAL F&F FLOW */}
+        {method === "paypal_ff" && (
+          <div className="space-y-4">
+            {renderAmountSelector(createPaypalFFRecharge)}
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-500/10 border border-sky-500/20">
+              <CreditCard className="text-sky-400 shrink-0" size={14} />
+              <p className="text-xs text-sky-300">
+                Vous renseignerez votre ID de transaction PayPal après création. Votre solde sera crédité automatiquement après vérification.
               </p>
             </div>
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
@@ -453,6 +505,34 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
       </DialogContent>
+      {paypalFFDialog && (
+        <PayPalFFPaymentDialog
+          open={true}
+          onOpenChange={(v) => {
+            if (!v) {
+              setPaypalFFDialog(null);
+              handleClose();
+            }
+          }}
+          orderId={paypalFFDialog.orderId}
+          amount={paypalFFDialog.amount}
+          paypalEmail={paypalFFDialog.email}
+          isRecharge
+          onVerified={(nb) => {
+            if (typeof nb === "number") {
+              const stored = localStorage.getItem("plugs_market_user");
+              if (stored) {
+                try {
+                  const u = JSON.parse(stored);
+                  u.balance_eur = nb;
+                  localStorage.setItem("plugs_market_user", JSON.stringify(u));
+                  window.dispatchEvent(new Event("focus"));
+                } catch {}
+              }
+            }
+          }}
+        />
+      )}
     </Dialog>
   );
 };

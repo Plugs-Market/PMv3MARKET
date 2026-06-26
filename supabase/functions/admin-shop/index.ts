@@ -1207,11 +1207,64 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "get_paypal_ff_settings") {
+      const { data, error } = await supabase
+        .from("paypal_ff_settings")
+        .select("paypal_email, instructions, is_active, min_amount, max_amount, updated_at")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, settings: data || null }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "update_paypal_ff_settings") {
+      const { paypal_email, instructions, is_active, min_amount, max_amount } = body || {};
+      const update: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (paypal_email !== undefined) update.paypal_email = String(paypal_email || "").trim() || null;
+      if (instructions !== undefined) update.instructions = String(instructions || "").trim() || null;
+      if (is_active !== undefined) update.is_active = !!is_active;
+      if (min_amount !== undefined) update.min_amount = Math.max(1, Number(min_amount) || 5);
+      if (max_amount !== undefined) update.max_amount = Math.max(update.min_amount || 1, Number(max_amount) || 10000);
+      // Ensure row exists then update.
+      await supabase.from("paypal_ff_settings").upsert({ id: 1, ...update }, { onConflict: "id" });
+      // If turning on, ensure payment method enabled visibility:
+      if (is_active !== undefined) {
+        await supabase.from("payment_methods")
+          .update({ is_enabled: !!is_active, updated_at: new Date().toISOString() })
+          .eq("code", "paypal_ff");
+      }
+      return okResponse();
+    }
+
+    if (action === "list_paypal_ff_attempts") {
+      const limit = Math.min(Number(body.limit) || 200, 500);
+      const { data, error } = await supabase
+        .from("paypal_ff_payment_attempts")
+        .select("id, order_id, user_id, transaction_id, normalized_transaction_id, payer_email, payer_name, amount_eur, status, reason, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      const userIds = Array.from(new Set((data || []).map((r: any) => r.user_id).filter(Boolean)));
+      let usersMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        (users || []).forEach((u: any) => { usersMap[u.id] = u.username; });
+      }
+      const enriched = (data || []).map((r: any) => ({ ...r, username: usersMap[r.user_id] || "—" }));
+      return new Response(
+        JSON.stringify({ success: true, attempts: enriched }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (action === "list_recharge_transactions") {
       const limit = Math.min(Number(body.limit) || 200, 500);
 
       // Fetch crypto invoices in parallel
-      const [btcRes, ltcRes, ethRes, pcsOrdersRes] = await Promise.all([
+      const [btcRes, ltcRes, ethRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
         supabase.from("invoices")
           .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
@@ -1224,6 +1277,10 @@ Deno.serve(async (req) => {
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
           .ilike("product_name", "Rechargement PCS%")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("orders")
+          .select("id, user_id, total, status, payment_method, paypal_ff_transaction_id, paypal_ff_payer_email, paypal_ff_payer_name, paypal_ff_verified_at, created_at")
+          .eq("payment_method", "paypal_ff")
           .order("created_at", { ascending: false }).limit(limit),
       ]);
 
@@ -1259,6 +1316,21 @@ Deno.serve(async (req) => {
           order_id: r.order_id,
         });
       });
+      (ppffOrdersRes.data || []).forEach((o: any) => {
+        userIds.add(o.user_id);
+        const isRecharge = false; // unknown without order_items; we'll classify by total context below in UI
+        txs.push({
+          id: o.id, method: "paypal_ff", user_id: o.user_id,
+          amount_eur: Number(o.total), crypto_amount: null,
+          status: o.status, txid: o.paypal_ff_transaction_id || null,
+          created_at: o.created_at, confirmed_at: o.paypal_ff_verified_at,
+          kind: isRecharge ? "wallet" : "order",
+          kind_label: "PayPal F&F",
+          order_id: o.id,
+          payer_email: o.paypal_ff_payer_email || null,
+          payer_name: o.paypal_ff_payer_name || null,
+        });
+      });
 
 
       // Resolve usernames
@@ -1286,15 +1358,17 @@ Deno.serve(async (req) => {
 
       const cryptoStatuses = ["pending", "confirmed", "expired", "cancelled"];
       const pcsStatuses = ["open", "completed", "cancelled"];
+      const orderStatuses = ["en_attente", "payee", "livree", "annulee", "remboursee"];
 
       let table: string | null = null;
       if (method === "btc") table = "invoices";
       else if (method === "ltc") table = "ltc_invoices";
       else if (method === "eth") table = "eth_invoices";
       else if (method === "pcs") table = "orders";
+      else if (method === "paypal_ff") table = "orders";
       if (!table) return errResponse("Méthode inconnue");
 
-      const allowed = method === "pcs" ? pcsStatuses : cryptoStatuses;
+      const allowed = method === "pcs" ? pcsStatuses : (method === "paypal_ff" ? orderStatuses : cryptoStatuses);
       if (!allowed.includes(status)) return errResponse("Statut non autorisé");
 
       const update: Record<string, any> = { status };

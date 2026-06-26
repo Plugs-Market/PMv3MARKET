@@ -22,7 +22,7 @@ interface PaymentMethod {
 
 interface RechargeTx {
   id: string;
-  method: "btc" | "ltc" | "eth" | "pcs";
+  method: "btc" | "ltc" | "eth" | "pcs" | "paypal_ff";
   user_id: string;
   username: string;
   amount_eur: number;
@@ -41,9 +41,10 @@ const ICONS: Record<string, JSX.Element> = {
   ltc: <div className="w-10 h-10 rounded-full bg-blue-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ł</span></div>,
   eth: <div className="w-10 h-10 rounded-full bg-indigo-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ξ</span></div>,
   pcs: <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center"><CreditCard size={20} className="text-blue-500" /></div>,
+  paypal_ff: <div className="w-10 h-10 rounded-full bg-sky-500/20 flex items-center justify-center"><span className="text-base font-bold text-sky-400">P</span></div>,
 };
 
-const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS" };
+const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS", paypal_ff: "PayPal F&F" };
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-yellow-500/20 text-yellow-400",
@@ -52,12 +53,18 @@ const STATUS_STYLES: Record<string, string> = {
   expired: "bg-red-500/20 text-red-400",
   cancelled: "bg-muted text-muted-foreground",
   open: "bg-yellow-500/20 text-yellow-400",
+  en_attente: "bg-yellow-500/20 text-yellow-400",
+  payee: "bg-green-500/20 text-green-400",
+  livree: "bg-green-500/20 text-green-400",
+  annulee: "bg-red-500/20 text-red-400",
+  remboursee: "bg-muted text-muted-foreground",
 };
 
 const CRYPTO_STATUSES = ["pending", "confirmed", "expired", "cancelled"] as const;
 const PCS_STATUSES = ["open", "completed", "cancelled"] as const;
+const ORDER_STATUSES = ["en_attente", "payee", "livree", "annulee", "remboursee"] as const;
 const getStatusOptions = (method: string): readonly string[] =>
-  method === "pcs" ? PCS_STATUSES : CRYPTO_STATUSES;
+  method === "pcs" ? PCS_STATUSES : method === "paypal_ff" ? ORDER_STATUSES : CRYPTO_STATUSES;
 
 const fmtDate = (s: string) => {
   try {
@@ -72,7 +79,7 @@ const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", et
 export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
-  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
+  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterKind, setFilterKind] = useState<"all" | "wallet" | "order">("all");
   const [filterPeriod, setFilterPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
@@ -540,11 +547,128 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
 
 
 
+const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [paypal_email, setPaypalEmail] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [is_active, setIsActive] = useState(false);
+  const [min_amount, setMinAmount] = useState<number>(5);
+  const [max_amount, setMaxAmount] = useState<number>(10000);
+
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      setLoading(true);
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "get_paypal_ff_settings", session_token: token },
+      });
+      if (data?.success && data.settings) {
+        setPaypalEmail(data.settings.paypal_email || "");
+        setInstructions(data.settings.instructions || "");
+        setIsActive(!!data.settings.is_active);
+        setMinAmount(Number(data.settings.min_amount) || 5);
+        setMaxAmount(Number(data.settings.max_amount) || 10000);
+      }
+      setLoading(false);
+    })();
+  }, [open]);
+
+  const save = async () => {
+    if (is_active && !paypal_email.trim()) {
+      toast.error("L'email PayPal est requis pour activer ce mode de paiement");
+      return;
+    }
+    setSaving(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: {
+        action: "update_paypal_ff_settings",
+        session_token: token,
+        paypal_email, instructions, is_active, min_amount, max_amount,
+      },
+    });
+    setSaving(false);
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur d'enregistrement");
+      return;
+    }
+    toast.success("Configuration PayPal F&F enregistrée");
+    onClose();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Configuration PayPal F&F</DialogTitle>
+          <DialogDescription>
+            Paiement manuel — les clients soumettent leur ID de transaction PayPal pour validation automatique.
+          </DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" size={20} /></div>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-xs text-yellow-300/90">
+              ⚠️ Vérification manuelle : les clients doivent envoyer en mode <strong>Proche et Famille</strong> et soumettre l'ID de transaction PayPal. L'ID est verrouillé à vie pour empêcher la réutilisation.
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground">Email PayPal du marchand *</label>
+              <Input value={paypal_email} onChange={(e) => setPaypalEmail(e.target.value)} placeholder="votre@email.com" />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground">Instructions affichées au client</label>
+              <textarea
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                rows={3}
+                className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                placeholder="Ex: Utilisez impérativement l'option 'Proche et Famille'..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Min (€)</label>
+                <Input type="number" min={1} value={min_amount} onChange={(e) => setMinAmount(Number(e.target.value) || 1)} />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Max (€)</label>
+                <Input type="number" min={1} value={max_amount} onChange={(e) => setMaxAmount(Number(e.target.value) || 10000)} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div>
+                <p className="text-sm font-semibold">Activer PayPal F&F</p>
+                <p className="text-xs text-muted-foreground">Visible côté utilisateur uniquement si activé</p>
+              </div>
+              <Switch checked={is_active} onCheckedChange={setIsActive} />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" onClick={onClose} className="flex-1" disabled={saving}>Annuler</Button>
+              <Button onClick={save} disabled={saving} className="flex-1">
+                {saving && <Loader2 className="animate-spin mr-2" size={14} />}Enregistrer
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
   const [view, setView] = useState<"methods" | "transactions">("methods");
+  const [showPayPalConfig, setShowPayPalConfig] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -644,11 +768,24 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
                     Configurer le wallet {METHOD_LABELS[m.code]}
                   </Button>
                 )}
+                {m.code === "paypal_ff" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPayPalConfig(true)}
+                    className="w-full justify-center gap-2"
+                  >
+                    <Settings size={14} />
+                    Configurer PayPal F&F (email, instructions, montants)
+                  </Button>
+                )}
               </div>
             );
           })}
         </div>
       )}
+
+      <PayPalFFSettingsDialog open={showPayPalConfig} onClose={() => setShowPayPalConfig(false)} />
     </div>
   );
 };

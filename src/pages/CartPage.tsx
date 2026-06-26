@@ -8,6 +8,7 @@ import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMet
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,6 +51,7 @@ const CartPage = () => {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
   const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth"; orderId: string; amount: number } | null>(null);
+  const [paypalFFDialog, setPaypalFFDialog] = useState<{ open: boolean; orderId: string; amount: number; email: string } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
     discount_value: number; scope: string; product_ids: string[];
@@ -379,6 +381,7 @@ const CartPage = () => {
   if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
   if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
+  if (isEnabled("paypal_ff")) availableMethods.push({ code: "paypal_ff", label: "PayPal Friends & Family", icon: CreditCard, hint: "Validation manuelle" });
 
   useEffect(() => {
     if (!selectedPaymentMethod && availableMethods.length > 0) {
@@ -527,6 +530,14 @@ const CartPage = () => {
         toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
         refreshCart();
         await goToOrderTicket(data.order_id);
+      } else if (method === "paypal_ff") {
+        refreshCart();
+        setPaypalFFDialog({
+          open: true,
+          orderId: data.order_id,
+          amount: Number(data.order_total),
+          email: data.paypal_ff_email || "",
+        });
       } else {
         refreshCart();
         setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
@@ -962,6 +973,23 @@ const CartPage = () => {
           method={cryptoDialog.method}
           orderId={cryptoDialog.orderId}
           amountEur={cryptoDialog.amount}
+        />
+      )}
+
+      {paypalFFDialog && (
+        <PayPalFFPaymentDialog
+          open={paypalFFDialog.open}
+          onOpenChange={(v) => {
+            if (!v) {
+              setPaypalFFDialog(null);
+              // Navigate to ticket after dialog closes (whether validated or postponed).
+              const id = paypalFFDialog.orderId;
+              setTimeout(() => navigate(`/?tab=contact&orders=1&order=${id}`, { replace: true }), 50);
+            }
+          }}
+          orderId={paypalFFDialog.orderId}
+          amount={paypalFFDialog.amount}
+          paypalEmail={paypalFFDialog.email}
         />
       )}
 

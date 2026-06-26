@@ -3220,6 +3220,10 @@ export type Database = {
           created_at: string
           id: string
           payment_method: string
+          paypal_ff_payer_email: string | null
+          paypal_ff_payer_name: string | null
+          paypal_ff_transaction_id: string | null
+          paypal_ff_verified_at: string | null
           status: string
           total: number
           user_id: string
@@ -3229,6 +3233,10 @@ export type Database = {
           created_at?: string
           id?: string
           payment_method?: string
+          paypal_ff_payer_email?: string | null
+          paypal_ff_payer_name?: string | null
+          paypal_ff_transaction_id?: string | null
+          paypal_ff_verified_at?: string | null
           status?: string
           total?: number
           user_id: string
@@ -3238,6 +3246,10 @@ export type Database = {
           created_at?: string
           id?: string
           payment_method?: string
+          paypal_ff_payer_email?: string | null
+          paypal_ff_payer_name?: string | null
+          paypal_ff_transaction_id?: string | null
+          paypal_ff_verified_at?: string | null
           status?: string
           total?: number
           user_id?: string
@@ -3271,6 +3283,119 @@ export type Database = {
           label?: string
           sort_order?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      paypal_ff_payment_attempts: {
+        Row: {
+          amount_eur: number
+          created_at: string
+          id: string
+          normalized_transaction_id: string
+          order_id: string | null
+          payer_email: string | null
+          payer_name: string | null
+          reason: string | null
+          status: string
+          transaction_id: string
+          user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          created_at?: string
+          id?: string
+          normalized_transaction_id: string
+          order_id?: string | null
+          payer_email?: string | null
+          payer_name?: string | null
+          reason?: string | null
+          status?: string
+          transaction_id: string
+          user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          created_at?: string
+          id?: string
+          normalized_transaction_id?: string
+          order_id?: string | null
+          payer_email?: string | null
+          payer_name?: string | null
+          reason?: string | null
+          status?: string
+          transaction_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paypal_ff_payment_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      paypal_ff_settings: {
+        Row: {
+          created_at: string
+          id: number
+          instructions: string | null
+          is_active: boolean
+          max_amount: number
+          min_amount: number
+          paypal_email: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          instructions?: string | null
+          is_active?: boolean
+          max_amount?: number
+          min_amount?: number
+          paypal_email?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          instructions?: string | null
+          is_active?: boolean
+          max_amount?: number
+          min_amount?: number
+          paypal_email?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      paypal_ff_used_transaction_ids: {
+        Row: {
+          amount_eur: number | null
+          created_at: string
+          first_order_id: string | null
+          first_user_id: string | null
+          normalized_transaction_id: string
+          original_transaction_id: string
+          source: string
+        }
+        Insert: {
+          amount_eur?: number | null
+          created_at?: string
+          first_order_id?: string | null
+          first_user_id?: string | null
+          normalized_transaction_id: string
+          original_transaction_id: string
+          source?: string
+        }
+        Update: {
+          amount_eur?: number | null
+          created_at?: string
+          first_order_id?: string | null
+          first_user_id?: string | null
+          normalized_transaction_id?: string
+          original_transaction_id?: string
+          source?: string
         }
         Relationships: []
       }
@@ -5093,6 +5218,24 @@ export type Database = {
         Returns: Json
       }
       expire_stale_pending_invoices: { Args: never; Returns: undefined }
+      is_paypal_ff_transaction_id_used: {
+        Args: { _exclude_order_id?: string; _transaction_id: string }
+        Returns: boolean
+      }
+      normalize_paypal_ff_transaction_id: {
+        Args: { _transaction_id: string }
+        Returns: string
+      }
+      reserve_paypal_ff_transaction_id: {
+        Args: {
+          _amount_eur?: number
+          _order_id?: string
+          _source?: string
+          _transaction_id: string
+          _user_id?: string
+        }
+        Returns: boolean
+      }
       track_telegram_interaction: {
         Args: {
           p_chat_id: number
