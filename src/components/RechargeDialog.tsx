@@ -129,6 +129,9 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     } finally {
       setLoading(false);
     }
+  };
+
+
 
   // Poll payment status
   useEffect(() => {
