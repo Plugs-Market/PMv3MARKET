@@ -81,6 +81,7 @@ interface AdminTicketsProps {
 const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView: archivedViewProp = false }: AdminTicketsProps = {}) => {
   const [archivedView, setArchivedView] = useState(archivedViewProp);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [infoUser, setInfoUser] = useState<{ id: string; username: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [filterTicketStatus, setFilterTicketStatus] = useState("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "msg_desc" | "msg_asc">("newest");
