@@ -138,18 +138,8 @@ const GiftsPage = () => {
     }
   };
 
-  const openHistory = async () => {
-    setHistoryOpen(true);
-    setHistoryLoading(true);
-    try {
-      const d = await call("points_history");
-      setHistory((d.items || []) as HistoryItem[]);
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
+  const openHistory = () => setHistoryOpen(true);
+
 
   return (
     <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
