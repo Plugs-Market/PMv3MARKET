@@ -292,15 +292,26 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                     )}
                     {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
                     {(order.ticket || order.status !== "en_attente") && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full gap-2"
-                        onClick={() => setTicketOrderId(order.id)}
-                      >
-                        <MessageCircle size={16} />
-                        {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 gap-2"
+                          onClick={() => setTicketOrderId(order.id)}
+                        >
+                          <MessageCircle size={16} />
+                          {order.ticket ? "Voir le ticket" : "Ouvrir un ticket"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          title="Infos de livraison"
+                          onClick={() => setShippingDialog({ orderId: order.id, status: order.status })}
+                        >
+                          <Truck size={16} />
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>
