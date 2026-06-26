@@ -91,7 +91,7 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
 
   return (
     <Dialog open={!!userId} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="w-[92vw] max-w-sm p-4 max-h-[85vh] overflow-y-auto">
+      <DialogContent className="w-[92vw] max-w-sm p-4 max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-sm">
             <UserIcon size={14} className="text-primary" />
@@ -114,13 +114,14 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
                   Inscrit le {new Date(user.created_at).toLocaleDateString("fr-FR")}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1 justify-end">
+              <div className="flex flex-wrap gap-1 justify-end max-w-[55%] shrink-0">
                 {grades.map((g) => (
-                  <span key={g} className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${GRADE_COLORS[g] || GRADE_COLORS.membre}`}>
+                  <span key={g} className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border whitespace-nowrap ${GRADE_COLORS[g] || GRADE_COLORS.membre}`}>
                     {g}
                   </span>
                 ))}
               </div>
+
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
