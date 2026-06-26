@@ -768,11 +768,24 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
                     Configurer le wallet {METHOD_LABELS[m.code]}
                   </Button>
                 )}
+                {m.code === "paypal_ff" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPayPalConfig(true)}
+                    className="w-full justify-center gap-2"
+                  >
+                    <Settings size={14} />
+                    Configurer PayPal F&F (email, instructions, montants)
+                  </Button>
+                )}
               </div>
             );
           })}
         </div>
       )}
+
+      <PayPalFFSettingsDialog open={showPayPalConfig} onClose={() => setShowPayPalConfig(false)} />
     </div>
   );
 };
