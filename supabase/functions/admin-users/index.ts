@@ -497,8 +497,8 @@ Deno.serve(async (req) => {
           .in("chat_id", chatIds);
         for (const t of tgs || []) {
           let label = "";
-          try { if (t.username) label = await decryptAes(t.username); } catch {}
-          if (!label) { try { if (t.first_name) label = await decryptAes(t.first_name); } catch {} }
+          try { if (t.first_name) label = await decryptAes(t.first_name); } catch {}
+          if (!label) { try { if (t.username) label = await decryptAes(t.username); } catch {} }
           tgLabels.set(Number(t.chat_id), label);
         }
       }
