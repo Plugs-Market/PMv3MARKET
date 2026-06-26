@@ -1422,9 +1422,10 @@ Deno.serve(async (req) => {
         normalized_transaction_id: txid,
         payer_email: payer_email || null,
         payer_name: payer_name || null,
-        amount_eur: order.total,
+        amount_eur: txAmount,
         status: "approved",
       }).then(() => {}, () => {});
+
 
       // Reserve transaction id in global registry (anti-replay across all orders, forever).
       const { data: reserved, error: reserveErr } = await supabase.rpc("reserve_paypal_ff_transaction_id", {
