@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore, ImagePlus, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
@@ -87,12 +87,14 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [showOrderDetails, setShowOrderDetails] = useState(true);
   const [redelivering, setRedelivering] = useState(false);
   const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
@@ -203,6 +205,50 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       toast.error("Erreur");
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleImageUpload = async (file: File) => {
+    if (!selectedTicket) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast.error("Format non supporté (JPG, PNG, WebP)");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Fichier trop volumineux (max 10 Mo)");
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("action", "upload_image");
+      formData.append("session_token", token || "");
+      formData.append("ticket_id", selectedTicket.id);
+      formData.append("file", file);
+
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/support-tickets`,
+        {
+          method: "POST",
+          body: formData,
+          headers: {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+        }
+      );
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Image envoyée");
+        await fetchMessages(selectedTicket.id);
+      } else {
+        toast.error(data.error || "Erreur d'upload");
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -520,6 +566,26 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         {/* Input */}
         {!false && selectedTicket.status !== "closed" ? (
           <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleImageUpload(file);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || sending}
+              title="Envoyer une image"
+            >
+              {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+            </Button>
             <Input
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
