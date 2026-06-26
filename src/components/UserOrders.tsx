@@ -5,6 +5,7 @@ import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
+import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
 
@@ -117,7 +118,33 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
   const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+  const [resumePaypal, setResumePaypal] = useState<{ orderId: string; amount: number; email: string; instructions?: string | null; isRecharge: boolean } | null>(null);
+  const [loadingResumePaypal, setLoadingResumePaypal] = useState<string | null>(null);
   const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
+
+  const handleResumePaypal = async (order: Order) => {
+    setLoadingResumePaypal(order.id);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await invokeWithRetry("cart-api", {
+        body: { action: "get_paypal_ff_info", token },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Impossible de reprendre le paiement");
+        return;
+      }
+      const isRecharge = order.items.some((it) => /^Rechargement/i.test(it.product_name || ""));
+      setResumePaypal({
+        orderId: order.id,
+        amount: Number(order.total),
+        email: data.paypal_ff_email,
+        instructions: data.instructions,
+        isRecharge,
+      });
+    } finally {
+      setLoadingResumePaypal(null);
+    }
+  };
 
   useEffect(() => {
     if (initialTicketOrderId) {
@@ -290,6 +317,17 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         Reprendre le paiement ({order.payment_method.toUpperCase()})
                       </Button>
                     )}
+                    {order.status === "en_attente" && order.payment_method === "paypal_ff" && (
+                      <Button
+                        size="sm"
+                        className="w-full gap-2"
+                        disabled={loadingResumePaypal === order.id}
+                        onClick={() => handleResumePaypal(order)}
+                      >
+                        {loadingResumePaypal === order.id ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />}
+                        Reprendre le paiement (PayPal F&F)
+                      </Button>
+                    )}
                     {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
                     {(order.ticket || order.status !== "en_attente") && (
                       <div className="flex items-center gap-2">
@@ -331,6 +369,17 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
           method={resumePay.method}
           orderId={resumePay.orderId}
           amountEur={resumePay.amount}
+        />
+      )}
+      {resumePaypal && (
+        <PayPalFFPaymentDialog
+          open={!!resumePaypal}
+          onOpenChange={(v) => { if (!v) setResumePaypal(null); }}
+          orderId={resumePaypal.orderId}
+          amount={resumePaypal.amount}
+          paypalEmail={resumePaypal.email}
+          instructions={resumePaypal.instructions}
+          isRecharge={resumePaypal.isRecharge}
         />
       )}
       {shippingDialog && (
