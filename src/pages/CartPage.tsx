@@ -976,6 +976,23 @@ const CartPage = () => {
         />
       )}
 
+      {paypalFFDialog && (
+        <PayPalFFPaymentDialog
+          open={paypalFFDialog.open}
+          onOpenChange={(v) => {
+            if (!v) {
+              setPaypalFFDialog(null);
+              // Navigate to ticket after dialog closes (whether validated or postponed).
+              const id = paypalFFDialog.orderId;
+              setTimeout(() => navigate(`/?tab=contact&orders=1&order=${id}`, { replace: true }), 50);
+            }
+          }}
+          orderId={paypalFFDialog.orderId}
+          amount={paypalFFDialog.amount}
+          paypalEmail={paypalFFDialog.email}
+        />
+      )}
+
       <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
     </div>
   );
