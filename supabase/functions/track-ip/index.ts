@@ -170,7 +170,11 @@ Deno.serve(async (req) => {
     const fpCanvas = pickHash(body?.fp_canvas);
     const fpWebgl = pickHash(body?.fp_webgl);
     const fpAudio = pickHash(body?.fp_audio);
+    const fpEnv = pickHash(body?.fp_env);
     const fpCombined = pickHash(body?.fp_combined);
+    const fpInstallId = typeof body?.fp_install_id === "string" && /^[a-f0-9-]{16,64}$/i.test(body.fp_install_id.trim())
+      ? body.fp_install_id.trim()
+      : null;
 
     let tgUser: any = null;
 
