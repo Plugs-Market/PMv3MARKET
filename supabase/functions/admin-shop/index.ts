@@ -821,14 +821,40 @@ Deno.serve(async (req) => {
       }
       const enriched = (orders || []).map((o: any) => ({ ...o, items: itemsMap[o.id] || [] }));
 
+      // points balance + referral counts (app + telegram via linked chat_id)
+      const { data: uRow } = await supabase
+        .from("app_users")
+        .select("points_balance, telegram_id")
+        .eq("id", target_user_id)
+        .maybeSingle();
+      const points_balance = Number((uRow as any)?.points_balance || 0);
+      const linkedTg = (uRow as any)?.telegram_id ? Number((uRow as any).telegram_id) : null;
+
+      const { count: appRefs } = await supabase
+        .from("app_users")
+        .select("id", { count: "exact", head: true })
+        .eq("referred_by_user_id", target_user_id);
+      let tgRefs = 0;
+      if (linkedTg) {
+        const { count } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id", { count: "exact", head: true })
+          .eq("referred_by_chat_id", linkedTg);
+        tgRefs = Number(count || 0);
+      }
+      const referral_count = Number(appRefs || 0) + tgRefs;
+
       return new Response(JSON.stringify({
         success: true,
         total_spent: totalSpent,
         order_count: paid.length,
         total_orders: (orders || []).length,
+        points_balance,
+        referral_count,
         orders: enriched,
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
     if (action === "list_orders") {
       const archivedOnly = !!body.archived;
