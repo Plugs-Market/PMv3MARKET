@@ -67,11 +67,16 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [filter, setFilter] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
   const [updatingTx, setUpdatingTx] = useState<string | null>(null);
 
+  const PAGE_SIZE = 50;
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
   const loadTxs = async () => {
     setLoadingTxs(true);
+    setVisible(PAGE_SIZE);
     const token = localStorage.getItem("plugs_market_token");
     const { data, error } = await supabase.functions.invoke("admin-shop", {
-      body: { action: "list_recharge_transactions", session_token: token, limit: 200 },
+      body: { action: "list_recharge_transactions", session_token: token, limit: 500 },
     });
     if (error || !data?.success) {
       toast.error(data?.error || "Erreur chargement transactions");
@@ -82,6 +87,7 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   useEffect(() => { loadTxs(); }, []);
+  useEffect(() => { setVisible(PAGE_SIZE); }, [filter]);
 
   const updateTxStatus = async (tx: RechargeTx, newStatus: string) => {
     if (newStatus === tx.status) return;
@@ -103,6 +109,21 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   const filtered = filter === "all" ? txs : txs.filter((t) => t.method === filter);
+  const shown = filtered.slice(0, visible);
+  const hasMore = visible < filtered.length;
+
+  useEffect(() => {
+    if (!hasMore || loadingTxs) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        setVisible((v) => Math.min(v + PAGE_SIZE, filtered.length));
+      }
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, loadingTxs, filtered.length]);
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -124,7 +145,7 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap gap-2 mb-4">
         {(["all", "btc", "ltc", "eth", "pcs"] as const).map((f) => (
           <button
             key={f}
@@ -149,72 +170,71 @@ const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
           Aucune transaction
         </div>
       ) : (
-        <div className="rounded-xl bg-card card-neon-border overflow-hidden">
-          <div className="max-h-[70vh] overflow-y-auto">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-card/95 backdrop-blur z-10">
-                <tr className="border-b border-border">
-                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Date</th>
-                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Méthode</th>
-                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Utilisateur</th>
-                  <th className="text-right px-3 py-2 font-semibold text-muted-foreground">Montant</th>
-                  <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Statut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((t) => (
-                  <tr key={`${t.method}-${t.id}`} className="border-b border-border/50 last:border-0">
-                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{fmtDate(t.created_at)}</td>
-                    <td className="px-3 py-2">
-                      <span className="font-bold">{METHOD_LABELS[t.method]}</span>
-                    </td>
-                    <td className="px-3 py-2 truncate max-w-[120px]" title={t.username}>{t.username}</td>
-                    <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">
-                      {t.amount_eur.toFixed(2)}€
-                    </td>
-                    <td className="px-3 py-2">
-                      <Popover>
-                        <PopoverTrigger asChild disabled={updatingTx === `${t.method}-${t.id}`}>
+        <>
+          <div className="space-y-2">
+            {shown.map((t) => {
+              const key = `${t.method}-${t.id}`;
+              return (
+                <div key={key} className="p-3 rounded-xl bg-card card-neon-border flex items-center gap-3">
+                  <div className="shrink-0">{ICONS[t.method] || <div className="w-10 h-10 rounded-full bg-muted" />}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-foreground truncate">{t.username}</span>
+                      <span className="text-[10px] font-bold text-muted-foreground shrink-0">{METHOD_LABELS[t.method]}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{fmtDate(t.created_at)}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className="font-bold text-foreground whitespace-nowrap">{t.amount_eur.toFixed(2)}€</span>
+                    <Popover>
+                      <PopoverTrigger asChild disabled={updatingTx === key}>
+                        <button
+                          type="button"
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 cursor-pointer ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}
+                        >
+                          {updatingTx === key ? "..." : t.status}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-44 p-1" align="end">
+                        <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
+                          Modifier le statut
+                        </div>
+                        {getStatusOptions(t.method).map((s) => (
                           <button
+                            key={s}
                             type="button"
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase transition hover:opacity-80 cursor-pointer ${STATUS_STYLES[t.status] || "bg-muted text-muted-foreground"}`}
+                            onClick={() => updateTxStatus(t, s)}
+                            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
                           >
-                            {updatingTx === `${t.method}-${t.id}` ? "..." : t.status}
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
+                              {s}
+                            </span>
+                            {t.status === s && <Check size={12} className="text-primary" />}
                           </button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-44 p-1" align="end">
-                          <div className="text-[10px] text-muted-foreground px-2 py-1 uppercase font-semibold">
-                            Modifier le statut
-                          </div>
-                          {getStatusOptions(t.method).map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => updateTxStatus(t, s)}
-                              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-muted text-xs"
-                            >
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${STATUS_STYLES[s] || "bg-muted text-muted-foreground"}`}>
-                                {s}
-                              </span>
-                              {t.status === s && <Check size={12} className="text-primary" />}
-                            </button>
-                          ))}
-                        </PopoverContent>
-                      </Popover>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        ))}
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="px-3 py-2 text-[10px] text-muted-foreground border-t border-border">
-            {filtered.length} transaction(s) affichée(s)
-          </div>
-        </div>
+
+          {hasMore && (
+            <div ref={sentinelRef} className="flex justify-center py-6">
+              <Loader2 className="animate-spin text-primary" size={18} />
+            </div>
+          )}
+
+          <p className="text-center text-[10px] text-muted-foreground mt-3">
+            {shown.length} / {filtered.length} transaction(s)
+          </p>
+        </>
       )}
     </div>
   );
 };
+
 
 const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
