@@ -1252,6 +1252,26 @@ Deno.serve(async (req) => {
       });
     }
 
+    // PAYPAL F&F PUBLIC INFO - returns merchant email + instructions so users can resume a pending payment.
+    if (action === "get_paypal_ff_info") {
+      const { data: pps } = await supabase
+        .from("paypal_ff_settings")
+        .select("paypal_email, instructions, is_active")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!pps?.is_active || !pps?.paypal_email) {
+        return new Response(JSON.stringify({ success: false, error: "PayPal F&F n'est pas configuré" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        paypal_ff_email: pps.paypal_email,
+        instructions: pps.instructions || null,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // PAYPAL F&F RECHARGE - Creates an en_attente order; user then submits txid via verify_paypal_ff_payment.
     if (action === "paypal_ff_recharge") {
       const { data: pps } = await supabase
