@@ -573,6 +573,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
         setInstructions(s.instructions || "");
         setIsActive(!!s.is_active);
         setSandbox(!!s.sandbox);
+        setIpnOnly(!!s.ipn_only);
         setMinAmount(Number(s.min_amount) || 5);
         setMaxAmount(Number(s.max_amount) || 10000);
         setIpnUrl(data.ipn_url || "");
