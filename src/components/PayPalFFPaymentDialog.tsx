@@ -295,9 +295,35 @@ export default function PayPalFFPaymentDialog({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60">
+                <div>
+                  <label className="text-xs font-semibold">Montant envoyé (€) *</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={txAmount}
+                    onChange={(e) => setTxAmount(e.target.value)}
+                    placeholder={amountStr}
+                    className="mt-1 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold">Date du paiement *</label>
+                  <Input
+                    type="datetime-local"
+                    value={txDate}
+                    onChange={(e) => setTxDate(e.target.value)}
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
               <p className="text-[10px] text-muted-foreground">
-                * Email ou nom requis pour la vérification automatique.
+                * Email ou nom requis. Le montant doit être ≥ <strong>{amountStr} €</strong> et la date doit être postérieure à la création de la commande.
               </p>
+
             </div>
 
             <div className="flex gap-2">
