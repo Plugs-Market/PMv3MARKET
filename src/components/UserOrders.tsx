@@ -333,6 +333,14 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
           amountEur={resumePay.amount}
         />
       )}
+      {shippingDialog && (
+        <ShippingInfoDialog
+          open={!!shippingDialog}
+          onOpenChange={(v) => { if (!v) setShippingDialog(null); }}
+          orderId={shippingDialog.orderId}
+          orderStatus={shippingDialog.status}
+        />
+      )}
     </div>
   );
 };
