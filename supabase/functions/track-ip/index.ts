@@ -214,11 +214,15 @@ Deno.serve(async (req) => {
         if (fpWebgl) fpPatch.fp_webgl_hash = fpWebgl;
         if (fpAudio) fpPatch.fp_audio_hash = fpAudio;
         if (fpCombined) fpPatch.fp_combined_hash = fpCombined;
-        // device_hash = sha256(fp_combined || ':' || ua_hash). Stricter than fp alone:
-        // distingue Safari vs WebView Telegram vs Discord embedded sur le même iPhone,
-        // et évite les collisions entre iPhones différents que iOS Safari normalise
-        // au même canvas/webgl/audio hash (anti-fingerprint Apple).
-        if (fpCombined && uaHash) {
+        // device_hash v2 : on inclut install_id (UUID persistant côté client en
+        // localStorage + IndexedDB + cookie js) pour garantir l'unicité par
+        // installation, même quand iOS Safari / Telegram WebView normalise
+        // canvas/webgl/audio à des valeurs identiques entre iPhones différents.
+        // Hiérarchie d'identité, du plus fort au plus faible :
+        //   install_id (UUID navigateur) > device_hash (fp+UA) > fp_combined
+        if (fpInstallId) {
+          fpPatch.device_hash = await hashTokenSHA256(`iid:${fpInstallId}:${uaHash}`);
+        } else if (fpCombined && uaHash) {
           fpPatch.device_hash = await hashTokenSHA256(`${fpCombined}:${uaHash}`);
         }
 
