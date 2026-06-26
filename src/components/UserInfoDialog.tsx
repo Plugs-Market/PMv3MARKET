@@ -58,6 +58,9 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
   const [orders, setOrders] = useState<UserOrder[]>([]);
   const [totalSpent, setTotalSpent] = useState(0);
   const [orderCount, setOrderCount] = useState(0);
+  const [pointsBalance, setPointsBalance] = useState(0);
+  const [referralCount, setReferralCount] = useState(0);
+
 
   useEffect(() => {
     if (!userId) { setUser(null); setOrders([]); setTotalSpent(0); setOrderCount(0); return; }
