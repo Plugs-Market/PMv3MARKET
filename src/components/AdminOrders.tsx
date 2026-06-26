@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
+import UserInfoDialog from "@/components/UserInfoDialog";
 
 interface OrderItem {
   id: string;
