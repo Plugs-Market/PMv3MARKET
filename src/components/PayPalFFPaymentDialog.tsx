@@ -38,6 +38,7 @@ export default function PayPalFFPaymentDialog({
   const [txDate, setTxDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const pollRef = useRef<number | null>(null);
 
   const amountStr = useMemo(() => amount.toFixed(2), [amount]);
   const note = useMemo(
@@ -45,6 +46,38 @@ export default function PayPalFFPaymentDialog({
     [orderId]
   );
   const progress = step === "pay" ? 50 : 90;
+
+  // Auto-detection poll: when dialog is open & not done, poll the server every 5s
+  // to see if IPN already validated the order. Stops on success or close.
+  useEffect(() => {
+    if (!open || done) {
+      if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+      return;
+    }
+    const token = localStorage.getItem("plugs_market_token");
+    const poll = async () => {
+      const { data } = await invokeWithRetry("cart-api", {
+        body: { action: "paypal_ff_check_status", token, order_id: orderId },
+      });
+      if (data?.success && data.status === "payee") {
+        setDone(true);
+        toast.success(
+          data.verified_via === "ipn"
+            ? "Paiement détecté automatiquement ✓"
+            : isRecharge ? "Solde crédité ✓" : "Paiement validé ✓"
+        );
+        if (typeof data.new_balance === "number") onVerified?.(data.new_balance);
+        setTimeout(() => onOpenChange(false), 1500);
+      }
+    };
+    // First poll quickly, then every 5s
+    const t = window.setTimeout(poll, 1500);
+    pollRef.current = window.setInterval(poll, 5000);
+    return () => {
+      window.clearTimeout(t);
+      if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+    };
+  }, [open, done, orderId, isRecharge, onOpenChange, onVerified]);
 
   const copy = (val: string, label: string) => {
     try {
