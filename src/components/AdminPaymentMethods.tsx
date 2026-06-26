@@ -22,7 +22,7 @@ interface PaymentMethod {
 
 interface RechargeTx {
   id: string;
-  method: "btc" | "ltc" | "eth" | "pcs";
+  method: "btc" | "ltc" | "eth" | "pcs" | "paypal_ff";
   user_id: string;
   username: string;
   amount_eur: number;
