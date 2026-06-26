@@ -371,6 +371,17 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
           amountEur={resumePay.amount}
         />
       )}
+      {resumePaypal && (
+        <PayPalFFPaymentDialog
+          open={!!resumePaypal}
+          onOpenChange={(v) => { if (!v) setResumePaypal(null); }}
+          orderId={resumePaypal.orderId}
+          amount={resumePaypal.amount}
+          paypalEmail={resumePaypal.email}
+          instructions={resumePaypal.instructions}
+          isRecharge={resumePaypal.isRecharge}
+        />
+      )}
       {shippingDialog && (
         <ShippingInfoDialog
           open={!!shippingDialog}
