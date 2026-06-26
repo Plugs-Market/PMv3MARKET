@@ -2,6 +2,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import {
+  isValidPaypalFFTransactionId,
+  normalizePaypalFFTransactionId,
+  isPaypalFFDuplicateError,
+  PAYPAL_FF_DUPLICATE_MESSAGE,
+  PAYPAL_FF_INVALID_FORMAT_MESSAGE,
+  PAYPAL_FF_AMOUNT_MISMATCH_MESSAGE,
+} from "../_shared/paypal-ff.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
