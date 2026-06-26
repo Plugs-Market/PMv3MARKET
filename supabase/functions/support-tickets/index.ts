@@ -337,7 +337,7 @@ Deno.serve(async (req) => {
 
       const { data: messages, error } = await supabase
         .from("ticket_messages")
-        .select("id, sender_id, sender_type, encrypted_content, created_at")
+        .select("id, sender_id, sender_type, encrypted_content, created_at, edited_at")
         .eq("ticket_id", ticket_id)
         .order("created_at", { ascending: true });
 
@@ -368,6 +368,7 @@ Deno.serve(async (req) => {
             sender_type: m.sender_type,
             content,
             created_at: m.created_at,
+            edited_at: m.edited_at,
           };
         })
       );
