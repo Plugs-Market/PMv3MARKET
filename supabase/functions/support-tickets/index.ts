@@ -232,7 +232,7 @@ Deno.serve(async (req) => {
       // Verify access
       const { data: order } = await supabase
         .from("orders")
-        .select("id, user_id, total, status, created_at")
+        .select("id, user_id, total, status, created_at, payment_method")
         .eq("id", order_id)
         .maybeSingle();
       if (!order) return json({ success: false, error: "Commande introuvable" });
@@ -244,6 +244,18 @@ Deno.serve(async (req) => {
         .select("id, product_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_invoice_id, kinguin_status, kinguin_order_id, kinguin_delivery")
         .eq("order_id", order_id)
         .order("created_at", { ascending: true });
+
+      // Determine order type from payment method + items
+      let orderType = "Commande";
+      const shippingItem = (items || []).find((it: any) => typeof it.product_name === "string" && it.product_name.startsWith("Livraison:"));
+      if (order.payment_method === "meetup") {
+        orderType = "Meetup";
+      } else if (shippingItem) {
+        const title = String(shippingItem.product_name).replace(/^Livraison:\s*/, "").trim();
+        orderType = `Envoi postal — ${title}`;
+      } else {
+        orderType = "Services";
+      }
 
       // Detect Bitrefill / Kinguin items and whether the admin can retry/repost the delivery.
       let hasBitrefillFailed = false;
@@ -307,6 +319,8 @@ Deno.serve(async (req) => {
           total: order.total,
           status: order.status,
           created_at: order.created_at,
+          payment_method: order.payment_method,
+          order_type: orderType,
           items: items || [],
           shipping: decryptedShipping,
           has_bitrefill_items: hasBitrefillItems,
