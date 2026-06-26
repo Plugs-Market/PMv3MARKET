@@ -7,7 +7,7 @@ import AdminTickets from "@/components/AdminTickets";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-type Section = "home" | "orders" | "tickets" | "orders_archived" | "tickets_archived";
+type Section = "home" | "orders" | "tickets" | "orders_archived";
 
 const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -26,7 +26,6 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "orders_archived", label: "Commandes archivées", description: "Voir les commandes archivées", icon: Archive, onClick: () => goToSection("orders_archived") },
-    { id: "tickets_archived", label: "Tickets archivés", description: "Voir les tickets archivés", icon: Archive, onClick: () => goToSection("tickets_archived") },
   ];
 
   if (activeSection === "home") {
@@ -48,13 +47,11 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     orders: "Commandes",
     tickets: "Tickets",
     orders_archived: "Commandes archivées",
-    tickets_archived: "Tickets archivés",
   };
 
   const isArchivedOrders = activeSection === "orders_archived";
-  const isArchivedTickets = activeSection === "tickets_archived";
   const showOrders = activeSection === "orders" || isArchivedOrders;
-  const showTickets = activeSection === "tickets" || isArchivedTickets;
+  const showTickets = activeSection === "tickets";
 
   return (
     <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}>
@@ -69,7 +66,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
       )}
 
       {showTickets ? (
-        <AdminTickets archivedView={isArchivedTickets} onFullScreenChange={setIsChildFullScreen} />
+        <AdminTickets onFullScreenChange={setIsChildFullScreen} />
       ) : showOrders ? (
         <AdminOrders archivedView={isArchivedOrders} onFullScreenChange={setIsChildFullScreen} />
       ) : null}
