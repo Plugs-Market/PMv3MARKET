@@ -461,18 +461,98 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
   };
 
+  const stats = useMemo(() => {
+    const source = statsTickets.length ? statsTickets : tickets;
+    const byStatus: Record<string, number> = {};
+    for (const t of source) byStatus[t.status] = (byStatus[t.status] || 0) + 1;
+    return { count: tickets.length, total: source.length, byStatus };
+  }, [tickets, statsTickets]);
+
   const filteredTickets = useMemo(() => {
     let result = [...tickets];
-    if (filterTicketStatus !== "all") {
-      result = result.filter((t) => t.status === filterTicketStatus);
+    if (filterTicketStatus !== "all") result = result.filter((t) => t.status === filterTicketStatus);
+
+    if (filterPeriod !== "all") {
+      const ranges: Record<string, number> = { today: 24, "7d": 24 * 7, "30d": 24 * 30 };
+      const cutoff = Date.now() - ranges[filterPeriod] * 3600 * 1000;
+      result = result.filter((t) => new Date(t.updated_at).getTime() >= cutoff);
     }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter((t) =>
+        t.username.toLowerCase().includes(q) ||
+        t.id.toLowerCase().includes(q) ||
+        t.order_id.toLowerCase().includes(q)
+      );
+    }
+
     result.sort((a, b) => {
-      const da = new Date(a.updated_at).getTime();
-      const db = new Date(b.updated_at).getTime();
-      return sortOrder === "newest" ? db - da : da - db;
+      switch (sortOrder) {
+        case "msg_desc": return b.message_count - a.message_count;
+        case "msg_asc": return a.message_count - b.message_count;
+        case "oldest": return new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime();
+        case "newest":
+        default: return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+      }
     });
     return result;
-  }, [tickets, filterTicketStatus, sortOrder]);
+  }, [tickets, filterTicketStatus, sortOrder, filterPeriod, searchQuery]);
+
+  const activeFilterCount =
+    (filterTicketStatus !== "all" ? 1 : 0) +
+    (filterPeriod !== "all" ? 1 : 0);
+
+  const resetFilters = () => {
+    setFilterTicketStatus("all"); setFilterPeriod("all"); setSortOrder("newest");
+  };
+
+  // ---- Selection helpers
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const selectAllVisible = () => setSelected(new Set(filteredTickets.map((t) => t.id)));
+  const clearSelection = () => setSelected(new Set());
+  const exitSelectionMode = () => { setSelectionMode(false); setSelected(new Set()); };
+
+  const bulkUpdateStatus = async (newStatus: string) => {
+    if (selected.size === 0) return;
+    setBulkLoading(true);
+    let ok = 0, fail = 0;
+    for (const id of selected) {
+      try {
+        const { data } = await supabase.functions.invoke("support-tickets", {
+          body: { action: "update_ticket_status", session_token: token, ticket_id: id, status: newStatus },
+        });
+        if (data?.success) ok++; else fail++;
+      } catch { fail++; }
+    }
+    setTickets((prev) => prev.map((t) => selected.has(t.id) ? { ...t, status: newStatus } : t));
+    setBulkLoading(false); setBulkStatusOpen(false); exitSelectionMode();
+    toast[fail ? "warning" : "success"](`Statut: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
+  };
+
+  const bulkArchive = async () => {
+    if (selected.size === 0) return;
+    if (!confirm(`${archivedView ? "Désarchiver" : "Archiver"} ${selected.size} ticket(s) ?`)) return;
+    setBulkLoading(true);
+    let ok = 0, fail = 0;
+    for (const id of selected) {
+      try {
+        const { data } = await supabase.functions.invoke("support-tickets", {
+          body: { action: archivedView ? "unarchive_ticket" : "archive_ticket", session_token: token, ticket_id: id },
+        });
+        if (data?.success) ok++; else fail++;
+      } catch { fail++; }
+    }
+    setTickets((prev) => prev.filter((t) => !selected.has(t.id)));
+    setBulkLoading(false); exitSelectionMode();
+    toast[fail ? "warning" : "success"](`${archivedView ? "Désarchivage" : "Archivage"}: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
+  };
 
   // Chat view
   if (selectedTicket) {
