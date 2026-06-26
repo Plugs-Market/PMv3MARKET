@@ -89,6 +89,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [redelivering, setRedelivering] = useState(false);
   const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
+  const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
+  const [editInput, setEditInput] = useState("");
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -96,6 +99,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const isNearBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
