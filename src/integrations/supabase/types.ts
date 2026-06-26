@@ -3446,6 +3446,7 @@ export type Database = {
           label: string
           points: number
           rule_key: string
+          tiers: Json
           updated_at: string
         }
         Insert: {
@@ -3454,6 +3455,7 @@ export type Database = {
           label: string
           points?: number
           rule_key: string
+          tiers?: Json
           updated_at?: string
         }
         Update: {
@@ -3462,6 +3464,7 @@ export type Database = {
           label?: string
           points?: number
           rule_key?: string
+          tiers?: Json
           updated_at?: string
         }
         Relationships: []
