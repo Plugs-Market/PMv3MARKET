@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import {
   AlertTriangle,
   Check,
   ExternalLink,
-  Circle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
