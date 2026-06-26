@@ -113,6 +113,23 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     }
   };
 
+  const createPaypalFFRecharge = async (amount: number) => {
+    setLoading(true);
+    try {
+      const { data, error } = await invokeWithRetry("cart-api", {
+        body: { action: "paypal_ff_recharge", token: getToken(), amount_eur: amount },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur lors de la création");
+        return;
+      }
+      setPaypalFFDialog({ orderId: data.order_id, amount: Number(data.amount_eur), email: data.paypal_ff_email || "" });
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setLoading(false);
+    }
+
   // Poll payment status
   useEffect(() => {
     if ((method !== "btc" && method !== "ltc" && method !== "eth") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
