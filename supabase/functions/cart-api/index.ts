@@ -1256,7 +1256,7 @@ Deno.serve(async (req) => {
     if (action === "get_paypal_ff_info") {
       const { data: pps } = await supabase
         .from("paypal_ff_settings")
-        .select("paypal_email, instructions, is_active")
+        .select("paypal_email, instructions, is_active, ipn_only")
         .eq("id", 1)
         .maybeSingle();
       if (!pps?.is_active || !pps?.paypal_email) {
@@ -1269,8 +1269,10 @@ Deno.serve(async (req) => {
         success: true,
         paypal_ff_email: pps.paypal_email,
         instructions: pps.instructions || null,
+        ipn_only: !!pps.ipn_only,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
     // PAYPAL F&F STATUS POLL - user-side poll to detect auto-verification via IPN.
     if (action === "paypal_ff_check_status") {
