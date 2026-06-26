@@ -11,6 +11,7 @@ import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Pack
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
+import UserInfoDialog from "@/components/UserInfoDialog";
 
 interface Ticket {
   id: string;
