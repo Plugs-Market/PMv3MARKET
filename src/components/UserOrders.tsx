@@ -317,6 +317,17 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         Reprendre le paiement ({order.payment_method.toUpperCase()})
                       </Button>
                     )}
+                    {order.status === "en_attente" && order.payment_method === "paypal_ff" && (
+                      <Button
+                        size="sm"
+                        className="w-full gap-2"
+                        disabled={loadingResumePaypal === order.id}
+                        onClick={() => handleResumePaypal(order)}
+                      >
+                        {loadingResumePaypal === order.id ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />}
+                        Reprendre le paiement (PayPal F&F)
+                      </Button>
+                    )}
                     {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
                     {(order.ticket || order.status !== "en_attente") && (
                       <div className="flex items-center gap-2">
