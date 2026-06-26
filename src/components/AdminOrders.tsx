@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet, Archive, ArchiveRestore } from "lucide-react";
+import { RefreshCw, Package, ChevronDown, ChevronUp, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Plus, Minus, Wallet, Archive, ArchiveRestore, Truck } from "lucide-react";
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
+import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 
 interface OrderItem {
   id: string;
@@ -77,6 +78,7 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [shippingOrder, setShippingOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -519,6 +521,15 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
                       ))}
                     </div>
 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-2"
+                      onClick={() => setShippingOrder(order)}
+                    >
+                      <Truck size={16} /> Infos de livraison
+                    </Button>
+
                     {order.ticket && !false && (
                       <Button
                         variant="outline"
@@ -550,6 +561,16 @@ const AdminOrders = ({ onFullScreenChange, archivedView: archivedViewProp = fals
             );
           })}
         </div>
+      )}
+
+      {shippingOrder && (
+        <ShippingInfoDialog
+          open={!!shippingOrder}
+          onOpenChange={(v) => { if (!v) setShippingOrder(null); }}
+          orderId={shippingOrder.id}
+          orderStatus={shippingOrder.status}
+          isAdmin
+        />
       )}
     </div>
   );

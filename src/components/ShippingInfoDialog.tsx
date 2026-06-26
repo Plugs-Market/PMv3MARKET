@@ -9,9 +9,10 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   orderId: string;
   orderStatus: string;
+  isAdmin?: boolean;
 }
 
-const ShippingInfoDialog = ({ open, onOpenChange, orderId, orderStatus }: Props) => {
+const ShippingInfoDialog = ({ open, onOpenChange, orderId, orderStatus, isAdmin = false }: Props) => {
   const [loading, setLoading] = useState(true);
   const [shipping, setShipping] = useState<ShippingField[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ const ShippingInfoDialog = ({ open, onOpenChange, orderId, orderStatus }: Props)
       .finally(() => setLoading(false));
   }, [open, orderId]);
 
-  const canEdit = orderStatus !== "livree" && orderStatus !== "annulee";
+  const canEdit = isAdmin || (orderStatus !== "livree" && orderStatus !== "annulee");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
