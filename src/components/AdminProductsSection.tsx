@@ -355,6 +355,13 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   };
 
   const uploadOneVideo = async (rawFile: File): Promise<string | null> => {
+    // Limite stricte à 120 Mo pour garantir la compatibilité avec ffmpeg.wasm
+    // sur iOS Safari (au-delà, l'onglet plante par manque de RAM wasm).
+    if (rawFile.size > 120 * 1024 * 1024) {
+      toast.error(`Vidéo trop lourde (max 120 Mo) — ${rawFile.name}`);
+      return null;
+    }
+
     // Optim : on lance la pré-signature en PARALLÈLE de la conversion
     // pour cacher la latence du round-trip serveur (~200-800 ms).
     let file = rawFile;
@@ -385,14 +392,6 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       file = rawFile;
     }
 
-    if (rawFile.size > 120 * 1024 * 1024) {
-      toast.error(`Vidéo trop lourde (max 120 Mo) — ${rawFile.name}`);
-      return null;
-    }
-    if (file.size > 120 * 1024 * 1024) {
-      toast.error(`Vidéo trop lourde après conversion (max 120 Mo) — ${file.name}`);
-      return null;
-    }
     const signed = await signedPromise;
     if (!signed?.success || !signed?.signedUrl) {
       toast.error(signed?.error || "Impossible de préparer l'upload");
