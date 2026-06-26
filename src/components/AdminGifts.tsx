@@ -177,7 +177,9 @@ const RewardsConfigDialog = ({
   onOpenChange: (v: boolean) => void;
   call: (action: string, extra?: Record<string, unknown>) => Promise<any>;
 }) => {
-  const [rules, setRules] = useState<{ rule_key: string; label: string; points: number; enabled: boolean }[]>([]);
+  type Tier = { min_total: number; points: number };
+  type Rule = { rule_key: string; label: string; points: number; enabled: boolean; tiers: Tier[] };
+  const [rules, setRules] = useState<Rule[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -185,10 +187,44 @@ const RewardsConfigDialog = ({
     if (!open) return;
     setLoading(true);
     call("admin_rewards_config_list")
-      .then((d) => setRules((d.rules || []).map((r: any) => ({ ...r, points: Number(r.points) || 0 }))))
+      .then((d) =>
+        setRules(
+          (d.rules || []).map((r: any) => ({
+            ...r,
+            points: Number(r.points) || 0,
+            tiers: Array.isArray(r.tiers)
+              ? r.tiers.map((t: any) => ({
+                  min_total: Number(t?.min_total) || 0,
+                  points: Number(t?.points) || 0,
+                }))
+              : [],
+          }))
+        )
+      )
       .catch((e) => toast.error(e.message))
       .finally(() => setLoading(false));
   }, [open, call]);
+
+  const updateRule = (idx: number, patch: Partial<Rule>) => {
+    setRules((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  };
+  const updateTier = (ridx: number, tidx: number, patch: Partial<Tier>) => {
+    setRules((prev) =>
+      prev.map((r, i) =>
+        i === ridx ? { ...r, tiers: r.tiers.map((t, j) => (j === tidx ? { ...t, ...patch } : t)) } : r
+      )
+    );
+  };
+  const addTier = (ridx: number) => {
+    setRules((prev) =>
+      prev.map((r, i) => (i === ridx ? { ...r, tiers: [...r.tiers, { min_total: 0, points: 0 }] } : r))
+    );
+  };
+  const removeTier = (ridx: number, tidx: number) => {
+    setRules((prev) =>
+      prev.map((r, i) => (i === ridx ? { ...r, tiers: r.tiers.filter((_, j) => j !== tidx) } : r))
+    );
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -217,34 +253,101 @@ const RewardsConfigDialog = ({
             <p className="text-sm text-muted-foreground text-center py-4">Aucune règle configurée.</p>
           ) : (
             rules.map((r, idx) => (
-              <div key={r.rule_key} className="space-y-1.5 p-3 rounded-lg border border-border/40">
+              <div key={r.rule_key} className="space-y-2 p-3 rounded-lg border border-border/40">
                 <div className="flex items-center justify-between gap-2">
                   <Label className="text-sm font-semibold">{r.label}</Label>
                   <Button
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7"
-                    onClick={() => {
-                      const copy = [...rules];
-                      copy[idx] = { ...r, enabled: !r.enabled };
-                      setRules(copy);
-                    }}
+                    onClick={() => updateRule(idx, { enabled: !r.enabled })}
                     title={r.enabled ? "Désactiver" : "Activer"}
                   >
                     {r.enabled ? <Power size={14} className="text-green-400" /> : <PowerOff size={14} className="text-muted-foreground" />}
                   </Button>
                 </div>
-                <Input
-                  type="number"
-                  min={0}
-                  value={r.points}
-                  onChange={(e) => {
-                    const copy = [...rules];
-                    copy[idx] = { ...r, points: Number(e.target.value) || 0 };
-                    setRules(copy);
-                  }}
-                  placeholder="Points offerts"
-                />
+                <div className="space-y-1">
+                  <Label className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                    {r.rule_key === "order_completed" ? "Points par défaut (si aucun palier ne correspond)" : "Points offerts"}
+                  </Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={r.points}
+                    onChange={(e) => updateRule(idx, { points: Number(e.target.value) || 0 })}
+                    placeholder="Points"
+                  />
+                </div>
+
+                {r.rule_key === "order_completed" && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        Paliers par tranche d'achat
+                      </Label>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6"
+                        onClick={() => addTier(idx)}
+                        title="Ajouter un palier"
+                      >
+                        <Plus size={14} />
+                      </Button>
+                    </div>
+                    {r.tiers.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground italic">
+                        Aucun palier. La valeur par défaut sera utilisée.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {r.tiers.map((t, tidx) => (
+                          <div key={tidx} className="flex items-center gap-1.5">
+                            <div className="flex-1">
+                              <div className="relative">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={t.min_total}
+                                  onChange={(e) => updateTier(idx, tidx, { min_total: Number(e.target.value) || 0 })}
+                                  className="pl-9 h-9 text-sm"
+                                  placeholder="Min"
+                                />
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">≥ €</span>
+                              </div>
+                            </div>
+                            <div className="flex-1">
+                              <div className="relative">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={t.points}
+                                  onChange={(e) => updateTier(idx, tidx, { points: Number(e.target.value) || 0 })}
+                                  className="pr-10 h-9 text-sm"
+                                  placeholder="Points"
+                                />
+                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">pts</span>
+                              </div>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 shrink-0"
+                              onClick={() => removeTier(idx, tidx)}
+                              title="Supprimer ce palier"
+                            >
+                              <X size={14} className="text-destructive" />
+                            </Button>
+                          </div>
+                        ))}
+                        <p className="text-[10px] text-muted-foreground">
+                          Le palier le plus élevé atteint par le total de la commande sera appliqué.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))
           )}
