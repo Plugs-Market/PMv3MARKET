@@ -530,6 +530,14 @@ const CartPage = () => {
         toast.success("Commande créée ! Envoyez vos codes PCS dans le ticket.");
         refreshCart();
         await goToOrderTicket(data.order_id);
+      } else if (method === "paypal_ff") {
+        refreshCart();
+        setPaypalFFDialog({
+          open: true,
+          orderId: data.order_id,
+          amount: Number(data.order_total),
+          email: data.paypal_ff_email || "",
+        });
       } else {
         refreshCart();
         setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
