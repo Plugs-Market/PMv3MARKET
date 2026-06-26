@@ -687,17 +687,27 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     return acc;
   }, [discordUsers]);
 
-  // Compteur global de sujets distincts par DEVICE (fp_combined + UA).
-  // Plus précis que fp_combined seul : iOS Safari normalise canvas/webgl/audio
-  // → on dédoublonne par device_hash pour ne pas relier des appareils ≠ par erreur.
+  // Compteur global de sujets distincts par DEVICE.
+  // device_hash = strict (install_id + UA) → distingue les installations navigateur.
+  // fp_combined_hash = hardware seul (canvas+webgl+audio+envHw) → relie le même
+  // appareil physique à travers Safari / Telegram WebView / Chrome.
+  // On garde le plus grand des deux pour l'affichage du badge "X comptes".
   const deviceSharedCounts = useMemo(() => {
-    const acc: Record<string, number> = {};
-    const bump = (h?: string | null) => { if (h) acc[h] = (acc[h] || 0) + 1; };
-    for (const u of users) bump((u as any).device_hash);
-    for (const u of tgUsers) bump((u as any).device_hash);
-    for (const u of discordUsers) bump((u as any).device_hash);
+    const dev: Record<string, number> = {};
+    const fp: Record<string, number> = {};
+    const bumpDev = (h?: string | null) => { if (h) dev[h] = (dev[h] || 0) + 1; };
+    const bumpFp = (h?: string | null) => { if (h) fp[h] = (fp[h] || 0) + 1; };
+    for (const u of users) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    for (const u of tgUsers) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    for (const u of discordUsers) { bumpDev((u as any).device_hash); bumpFp((u as any).fp_combined_hash); }
+    // Proxy : on annote sur device_hash le max(device, fp) pour les composants qui lisent par device_hash.
+    const acc: Record<string, number> = { ...dev };
+    // Expose aussi les fp counts via une clé séparée que les composants peuvent lire.
+    (acc as any).__fp = fp;
     return acc;
   }, [users, tgUsers, discordUsers]);
+  const fpSharedCounts = (deviceSharedCounts as any).__fp as Record<string, number>;
+
 
 
   const formatDate = useCallback((iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), []);
@@ -899,7 +909,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       )}
 
                     </div>
-                    <FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} />
+                    {(() => { const dc = u.device_hash ? deviceSharedCounts[u.device_hash] || 1 : 1; const fc = u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (u.device_hash ? "device" : "fp"); const val = useFp ? (u.fp_combined_hash || u.device_hash) : (u.device_hash || u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}
                     {(() => {
                       const ua = parseUserAgent(u.last_user_agent);
                       return (
@@ -1105,7 +1115,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <span className="font-mono text-muted-foreground">— (en attente d'ouverture Mini App)</span>
                         )}
 
-                        <div className="mt-1"><FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={u.device_hash} sharedCount={u.device_hash ? deviceSharedCounts[u.device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: u.device_hash ? "device" : "fp", value: h })} /></div>
+                        <div className="mt-1">{(() => { const dc = u.device_hash ? deviceSharedCounts[u.device_hash] || 1 : 1; const fc = u.fp_combined_hash ? fpSharedCounts[u.fp_combined_hash] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (u.device_hash ? "device" : "fp"); const val = useFp ? (u.fp_combined_hash || u.device_hash) : (u.device_hash || u.fp_combined_hash); return (<FpRow hash={u.fp_combined_hash} hidden={hideSensitive} indent={false} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}</div>
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (
@@ -1311,7 +1321,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                             <span className="font-mono text-muted-foreground">—</span>
                           )}
                         </div>
-                        <FpRow hash={(u as any).fp_combined_hash} hidden={hideSensitive} showMissing sharedKey={(u as any).device_hash} sharedCount={(u as any).device_hash ? deviceSharedCounts[(u as any).device_hash] : undefined} onShared={(h) => setDeviceLookup({ kind: (u as any).device_hash ? "device" : "fp", value: h })} />
+                        {(() => { const dh = (u as any).device_hash as string | undefined; const fh = (u as any).fp_combined_hash as string | undefined; const dc = dh ? deviceSharedCounts[dh] || 1 : 1; const fc = fh ? fpSharedCounts[fh] || 1 : 1; const useFp = fc > dc; const k = useFp ? "fp" : (dh ? "device" : "fp"); const val = useFp ? (fh || dh) : (dh || fh); return (<FpRow hash={fh} hidden={hideSensitive} showMissing sharedKey={val || undefined} sharedCount={Math.max(dc, fc)} onShared={(h) => setDeviceLookup({ kind: k as any, value: val || h })} />); })()}
                         {(() => {
                           const ua = parseUserAgent(u.last_user_agent);
                           return (

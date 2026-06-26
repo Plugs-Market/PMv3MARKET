@@ -16,7 +16,7 @@
  * combined = sha256(canvas|webgl|audio|env|install_id)
  */
 
-const CACHE_KEY = "pm_device_fp_v2";
+const CACHE_KEY = "pm_device_fp_v3";
 const INSTALL_KEY = "pm_install_id_v1";
 const COOKIE_INSTALL_KEY = "pm_iid";
 const IDB_NAME = "pm_install_db";
@@ -209,6 +209,40 @@ async function audioSignal(): Promise<string> {
   } catch { return "err-audio"; }
 }
 
+/**
+ * envHardwareSignal — env limité aux signaux **strictement hardware**.
+ * Volontairement SANS user-agent / plateforme / langue / timezone / plugins :
+ * ces champs varient entre Safari, Telegram WebView, Chrome, etc. sur le même
+ * appareil. On veut que `fp_combined` (qui inclut ce signal) reste identique
+ * pour les différents navigateurs/comptes d'un même utilisateur.
+ */
+async function envHardwareSignal(): Promise<string> {
+  try {
+    const n: any = navigator;
+    const s = screen || ({} as any);
+    const video = document.createElement("video");
+    const audio = document.createElement("audio");
+    const codecs = [
+      `mp4:${video.canPlayType('video/mp4; codecs="avc1.42E01E"')}`,
+      `webm:${video.canPlayType('video/webm; codecs="vp9"')}`,
+      `hevc:${video.canPlayType('video/mp4; codecs="hvc1"')}`,
+      `av1:${video.canPlayType('video/mp4; codecs="av01.0.05M.08"')}`,
+      `aac:${audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')}`,
+      `opus:${audio.canPlayType('audio/ogg; codecs="opus"')}`,
+    ].join(";");
+    const payload = [
+      `screen:${s.width}x${s.height}@${(window as any).devicePixelRatio || 1}`,
+      `avail:${s.availWidth}x${s.availHeight}`,
+      `color:${s.colorDepth}|${s.pixelDepth}`,
+      `hc:${n.hardwareConcurrency || 0}`,
+      `mem:${n.deviceMemory || 0}`,
+      `touch:${n.maxTouchPoints || 0}`,
+      `codecs:${codecs}`,
+    ].join("||");
+    return await sha256Hex(payload);
+  } catch { return "err-envhw"; }
+}
+
 async function envSignal(): Promise<string> {
   try {
     const n: any = navigator;
@@ -294,10 +328,13 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
   if (_inFlight) return _inFlight;
 
   _inFlight = (async () => {
-    const [canvas, webgl, audio, env, install_id] = await Promise.all([
-      canvasSignal(), webglSignal(), audioSignal(), envSignal(), getInstallId(),
+    const [canvas, webgl, audio, env, envHw, install_id] = await Promise.all([
+      canvasSignal(), webglSignal(), audioSignal(), envSignal(), envHardwareSignal(), getInstallId(),
     ]);
-    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${env}|${install_id}`);
+    // combined = hardware uniquement (canvas+webgl+audio+envHw) → identique entre
+    // navigateurs/comptes du même appareil. Le `device_hash` côté serveur reste
+    // strict (install_id + UA) pour distinguer 2 installations différentes.
+    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${envHw}`);
     const fp: DeviceFingerprint = { canvas, webgl, audio, env, install_id, combined };
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(fp)); } catch {}
     return fp;
@@ -305,3 +342,4 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
 
   try { return await _inFlight; } finally { _inFlight = null; }
 }
+
