@@ -79,7 +79,7 @@ const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", et
 export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
-  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs">("all");
+  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterKind, setFilterKind] = useState<"all" | "wallet" | "order">("all");
   const [filterPeriod, setFilterPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
