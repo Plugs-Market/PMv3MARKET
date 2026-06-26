@@ -118,7 +118,33 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
   const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+  const [resumePaypal, setResumePaypal] = useState<{ orderId: string; amount: number; email: string; instructions?: string | null; isRecharge: boolean } | null>(null);
+  const [loadingResumePaypal, setLoadingResumePaypal] = useState<string | null>(null);
   const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
+
+  const handleResumePaypal = async (order: Order) => {
+    setLoadingResumePaypal(order.id);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await invokeWithRetry("cart-api", {
+        body: { action: "get_paypal_ff_info", token },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Impossible de reprendre le paiement");
+        return;
+      }
+      const isRecharge = order.items.some((it) => /^Rechargement/i.test(it.product_name || ""));
+      setResumePaypal({
+        orderId: order.id,
+        amount: Number(order.total),
+        email: data.paypal_ff_email,
+        instructions: data.instructions,
+        isRecharge,
+      });
+    } finally {
+      setLoadingResumePaypal(null);
+    }
+  };
 
   useEffect(() => {
     if (initialTicketOrderId) {
