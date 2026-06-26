@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export type PaymentMethodCode = "btc" | "ltc" | "eth" | "pcs";
+export type PaymentMethodCode = "btc" | "ltc" | "eth" | "pcs" | "paypal_ff";
 
 export const usePaymentMethods = () => {
   const [enabled, setEnabled] = useState<Set<PaymentMethodCode>>(
-    new Set(["btc", "ltc", "eth", "pcs"])
+    new Set(["btc", "ltc", "eth", "pcs", "paypal_ff"])
   );
   const [loading, setLoading] = useState(true);
 
