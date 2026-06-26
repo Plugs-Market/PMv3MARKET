@@ -620,11 +620,21 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
             return (
               <div key={msg.id} className={`flex ${isAdmin ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
-                  isAdmin
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-accent/30 border border-accent rounded-bl-md"
-                }`}>
+                <div
+                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 select-none ${
+                    isAdmin
+                      ? "bg-primary text-primary-foreground rounded-br-md"
+                      : "bg-accent/30 border border-accent rounded-bl-md"
+                  } ${isAdmin && contextMenu?.msgId === msg.id ? "ring-2 ring-primary-foreground/40" : ""}`}
+                  onTouchStart={(e) => handleMsgLongPressStart(msg, e)}
+                  onTouchEnd={handleMsgLongPressEnd}
+                  onTouchCancel={handleMsgLongPressEnd}
+                  onContextMenu={(e) => {
+                    if (msg.sender_type !== "admin") return;
+                    e.preventDefault();
+                    setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
+                  }}
+                >
                   <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                     {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${selectedTicket.username}`}
                   </p>
@@ -640,7 +650,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                     renderTicketContent(msg.content)
                   )}
                   <p className={`text-[10px] mt-1 ${isAdmin ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                    {dateStr} · {timeStr}
+                    {dateStr} · {timeStr}{msg.edited_at ? " · modifié" : ""}
                   </p>
                 </div>
               </div>
