@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
+import UserInfoDialog from "@/components/UserInfoDialog";
 
 interface OrderItem {
   id: string;
@@ -117,6 +118,7 @@ const AdminOrders = ({
 
   // Wallet
   const [walletUserId, setWalletUserId] = useState<string | null>(null);
+  const [infoUserId, setInfoUserId] = useState<string | null>(null);
   const [walletAmount, setWalletAmount] = useState("");
   const [walletLoading, setWalletLoading] = useState(false);
 
@@ -592,7 +594,7 @@ const AdminOrders = ({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
                         className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors underline decoration-dotted underline-offset-2"
-                        onClick={(e) => { e.stopPropagation(); setWalletUserId(order.user_id); setWalletAmount(""); }}
+                        onClick={(e) => { e.stopPropagation(); setInfoUserId(order.user_id); }}
                       >
                         {order.username}
                       </span>
@@ -811,6 +813,8 @@ const AdminOrders = ({
           isAdmin
         />
       )}
+
+      <UserInfoDialog userId={infoUserId} onClose={() => setInfoUserId(null)} />
     </div>
   );
 };
