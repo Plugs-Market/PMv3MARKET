@@ -348,14 +348,16 @@ Deno.serve(async (req) => {
     // when the same fingerprint is reused from another browser/app.
     const fingerprint = await hashTokenSHA256(`${ipHash}|${uaHash}`);
     const deterministicVisitorId = fingerprint.slice(0, 32);
-    const anonDeviceHash = fpCombined && uaHash
-      ? await hashTokenSHA256(`${fpCombined}:${uaHash}`)
-      : null;
-    const anonymousKey = anonDeviceHash
-      ? `visitor:dev:${anonDeviceHash}`
-      : fpCombined
-        ? `visitor:fp:${fpCombined}`
-        : (visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`);
+    const anonDeviceHash = fpInstallId
+      ? await hashTokenSHA256(`iid:${fpInstallId}:${uaHash}`)
+      : (fpCombined && uaHash ? await hashTokenSHA256(`${fpCombined}:${uaHash}`) : null);
+    const anonymousKey = fpInstallId
+      ? `visitor:iid:${fpInstallId}`
+      : anonDeviceHash
+        ? `visitor:dev:${anonDeviceHash}`
+        : fpCombined
+          ? `visitor:fp:${fpCombined}`
+          : (visitorUid ? `visitor:${visitorUid}` : `visitor:${deterministicVisitorId}`);
 
     if (!trackedSite && (!Number.isFinite(tgChatId) || tgChatId <= 0)) {
       await recordSession({ subjectKey: anonymousKey });
