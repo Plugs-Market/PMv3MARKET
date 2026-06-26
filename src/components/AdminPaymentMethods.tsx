@@ -41,9 +41,10 @@ const ICONS: Record<string, JSX.Element> = {
   ltc: <div className="w-10 h-10 rounded-full bg-blue-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ł</span></div>,
   eth: <div className="w-10 h-10 rounded-full bg-indigo-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ξ</span></div>,
   pcs: <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center"><CreditCard size={20} className="text-blue-500" /></div>,
+  paypal_ff: <div className="w-10 h-10 rounded-full bg-sky-500/20 flex items-center justify-center"><span className="text-base font-bold text-sky-400">P</span></div>,
 };
 
-const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS" };
+const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS", paypal_ff: "PayPal F&F" };
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-yellow-500/20 text-yellow-400",
@@ -52,12 +53,18 @@ const STATUS_STYLES: Record<string, string> = {
   expired: "bg-red-500/20 text-red-400",
   cancelled: "bg-muted text-muted-foreground",
   open: "bg-yellow-500/20 text-yellow-400",
+  en_attente: "bg-yellow-500/20 text-yellow-400",
+  payee: "bg-green-500/20 text-green-400",
+  livree: "bg-green-500/20 text-green-400",
+  annulee: "bg-red-500/20 text-red-400",
+  remboursee: "bg-muted text-muted-foreground",
 };
 
 const CRYPTO_STATUSES = ["pending", "confirmed", "expired", "cancelled"] as const;
 const PCS_STATUSES = ["open", "completed", "cancelled"] as const;
+const ORDER_STATUSES = ["en_attente", "payee", "livree", "annulee", "remboursee"] as const;
 const getStatusOptions = (method: string): readonly string[] =>
-  method === "pcs" ? PCS_STATUSES : CRYPTO_STATUSES;
+  method === "pcs" ? PCS_STATUSES : method === "paypal_ff" ? ORDER_STATUSES : CRYPTO_STATUSES;
 
 const fmtDate = (s: string) => {
   try {
