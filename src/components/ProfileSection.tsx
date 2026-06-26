@@ -38,6 +38,39 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [tgBusy, setTgBusy] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+  const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number }[]>([]);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+
+  const loadRewards = async () => {
+    if (!appUser) { setPendingRewards([]); return; }
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("gifts", {
+        body: { action: "rewards_pending", session_token: token },
+      });
+      if (data?.success) setPendingRewards(data.rewards || []);
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => { loadRewards(); /* eslint-disable-next-line */ }, [appUser?.id]);
+
+  const handleClaimReward = async (id: string) => {
+    setClaimingId(id);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("gifts", {
+        body: { action: "rewards_claim", session_token: token, reward_id: id },
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+      toast.success(`+${data.claimed_points} points crédités`);
+      await Promise.all([refreshUser(), loadRewards()]);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setClaimingId(null);
+    }
+  };
+
 
   useEffect(() => {
     refreshUser();
