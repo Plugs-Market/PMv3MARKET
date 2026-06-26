@@ -91,7 +91,7 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
 
   return (
     <Dialog open={!!userId} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="w-[92vw] max-w-sm p-4 max-h-[85vh] overflow-y-auto">
+      <DialogContent className="w-[92vw] max-w-sm p-4 max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-sm">
             <UserIcon size={14} className="text-primary" />
