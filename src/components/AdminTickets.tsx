@@ -27,6 +27,7 @@ interface Message {
   sender_type: string;
   content: string;
   created_at: string;
+  edited_at?: string | null;
 }
 
 interface OrderItem {
