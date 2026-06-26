@@ -504,6 +504,34 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
       </DialogContent>
+      {paypalFFDialog && (
+        <PayPalFFPaymentDialog
+          open={true}
+          onOpenChange={(v) => {
+            if (!v) {
+              setPaypalFFDialog(null);
+              handleClose();
+            }
+          }}
+          orderId={paypalFFDialog.orderId}
+          amount={paypalFFDialog.amount}
+          paypalEmail={paypalFFDialog.email}
+          isRecharge
+          onVerified={(nb) => {
+            if (typeof nb === "number") {
+              const stored = localStorage.getItem("plugs_market_user");
+              if (stored) {
+                try {
+                  const u = JSON.parse(stored);
+                  u.balance_eur = nb;
+                  localStorage.setItem("plugs_market_user", JSON.stringify(u));
+                  window.dispatchEvent(new Event("focus"));
+                } catch {}
+              }
+            }
+          }}
+        />
+      )}
     </Dialog>
   );
 };
