@@ -395,3 +395,82 @@ html[data-theme="minimal"] #root::after {
   .minimal-product-page .gallery { position: static; }
   .minimal-navlinks { gap: 14px; font-size: 13px; }
 }
+
+/* ============================================================
+ * Overrides pour les pages neon en fallback
+ * (cart, infos, blog, gifts, referrals, terms, privacy, chat…)
+ * Objectif : harmoniser sans casser la fonctionnalité.
+ * ============================================================ */
+
+/* Désactive halos/animations néon violets */
+html[data-theme="minimal"] .animate-pulse-glow,
+html[data-theme="minimal"] .shadow-glow,
+html[data-theme="minimal"] [class*="shadow-violet"],
+html[data-theme="minimal"] [class*="shadow-purple"],
+html[data-theme="minimal"] [class*="shadow-cyan"] {
+  box-shadow: 0 8px 24px -10px rgba(0,0,0,0.5) !important;
+}
+
+/* Force fond éditorial sur les conteneurs racine des pages neon */
+html[data-theme="minimal"] .min-h-screen,
+html[data-theme="minimal"] main {
+  background:
+    radial-gradient(900px 500px at 10% -10%, hsl(16 92% 60% / 0.08), transparent 60%),
+    radial-gradient(700px 500px at 110% 10%, hsl(38 88% 62% / 0.06), transparent 55%),
+    hsl(var(--background)) !important;
+}
+
+/* Typographie display sérif sur tous les gros titres */
+html[data-theme="minimal"] h1,
+html[data-theme="minimal"] h2,
+html[data-theme="minimal"] .text-3xl,
+html[data-theme="minimal"] .text-4xl,
+html[data-theme="minimal"] .text-5xl {
+  font-family: var(--font-display) !important;
+  letter-spacing: -0.028em;
+  font-weight: 500;
+}
+
+/* Cartes et surfaces glassmorphism → cartes éditoriales chaudes */
+html[data-theme="minimal"] .glass,
+html[data-theme="minimal"] .bg-card,
+html[data-theme="minimal"] .bg-card\/50,
+html[data-theme="minimal"] [class*="backdrop-blur"] {
+  background: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Boutons primaires gradient violet → corail uni */
+html[data-theme="minimal"] .bg-gradient-to-r,
+html[data-theme="minimal"] .bg-gradient-to-br,
+html[data-theme="minimal"] .bg-gradient-to-tr,
+html[data-theme="minimal"] [class*="from-primary"],
+html[data-theme="minimal"] [class*="to-accent"] {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+
+/* Texte gradient violet/cyan → accent ambré uni */
+html[data-theme="minimal"] .bg-clip-text.text-transparent {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  color: hsl(var(--accent)) !important;
+}
+
+/* Bordures néon */
+html[data-theme="minimal"] [class*="border-primary"],
+html[data-theme="minimal"] [class*="border-accent"] {
+  border-color: hsl(var(--accent) / 0.4) !important;
+}
+
+/* Bottom nav (mobile) — fond cohérent */
+html[data-theme="minimal"] nav[class*="fixed"][class*="bottom"] {
+  background: hsl(var(--card) / 0.92) !important;
+  border-color: hsl(var(--border)) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+}
+
