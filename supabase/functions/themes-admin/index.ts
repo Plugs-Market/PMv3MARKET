@@ -24,21 +24,72 @@ const json = (data: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", ...corsHeaders },
   });
 
-const fetchWithCap = async (url: string, accept: string) => {
+// --- SSRF guard ---------------------------------------------------------
+// Bloque loopback, link-local, métadonnées cloud, RFC1918, IPv6 privées.
+const isBlockedHost = (host: string): boolean => {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!h) return true;
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")
+      || h.endsWith(".internal") || h.endsWith(".lan")) return true;
+  // IPv4
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [parseInt(m[1], 10), parseInt(m[2], 10)];
+    if (a === 10) return true;
+    if (a === 127) return true;
+    if (a === 0) return true;
+    if (a === 169 && b === 254) return true;       // link-local + cloud metadata
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a >= 224) return true;                      // multicast / reserved
+    return false;
+  }
+  // IPv6
+  if (h.includes(":")) {
+    if (h === "::1" || h === "::") return true;
+    if (/^fe[89ab][0-9a-f]:/.test(h)) return true; // link-local
+    if (/^f[cd][0-9a-f]{2}:/.test(h)) return true; // unique-local
+    return false;
+  }
+  return false;
+};
+
+const assertSafeUrl = (raw: string): URL => {
+  let u: URL;
+  try { u = new URL(raw); } catch { throw new Error("URL invalide"); }
+  if (u.protocol !== "https:") throw new Error("HTTPS requis");
+  if (u.username || u.password) throw new Error("Identifiants dans l'URL interdits");
+  if (isBlockedHost(u.hostname)) throw new Error("Hôte interdit (privé / loopback / métadonnées)");
+  return u;
+};
+
+const fetchWithCap = async (rawUrl: string, accept: string) => {
+  // Pas de redirect: on revalide manuellement à chaque hop pour fermer le SSRF via redirection
+  let url = assertSafeUrl(rawUrl).toString();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: accept, "User-Agent": "PMv2-Themes/1.0" },
-      redirect: "follow",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const len = parseInt(res.headers.get("content-length") ?? "0", 10);
-    if (len > MAX_BYTES) throw new Error("Fichier trop volumineux (>200KB)");
-    const text = await res.text();
-    if (text.length > MAX_BYTES) throw new Error("Contenu trop volumineux (>200KB)");
-    return text;
+    for (let hop = 0; hop < 4; hop++) {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: accept, "User-Agent": "PMv2-Themes/1.0" },
+        redirect: "manual",
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get("location");
+        await res.body?.cancel().catch(() => {});
+        if (!loc) throw new Error("Redirection sans Location");
+        url = assertSafeUrl(new URL(loc, url).toString()).toString();
+        continue;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const len = parseInt(res.headers.get("content-length") ?? "0", 10);
+      if (len > MAX_BYTES) throw new Error("Fichier trop volumineux (>200KB)");
+      const text = await res.text();
+      if (text.length > MAX_BYTES) throw new Error("Contenu trop volumineux (>200KB)");
+      return text;
+    }
+    throw new Error("Trop de redirections");
   } finally {
     clearTimeout(timeout);
   }
@@ -46,10 +97,31 @@ const fetchWithCap = async (url: string, accept: string) => {
 
 const sanitizeCss = (css: string): string => {
   let out = css.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  if (/<\/?\s*style/i.test(out)) throw new Error("CSS rejeté: balise <style>");
+  // Strip /* ... */ comments to prevent obfuscated bypasses
+  out = out.replace(/\/\*[\s\S]*?\*\//g, "");
+  if (/<\s*\/?\s*style/i.test(out)) throw new Error("CSS rejeté: balise <style>");
+  if (/<\s*\/?\s*script/i.test(out)) throw new Error("CSS rejeté: balise <script>");
   if (/@import\b/i.test(out)) throw new Error("CSS rejeté: @import interdit");
+  if (/@charset\b/i.test(out)) throw new Error("CSS rejeté: @charset interdit");
   if (/expression\s*\(/i.test(out)) throw new Error("CSS rejeté: expression() interdit");
-  if (/javascript\s*:/i.test(out)) throw new Error("CSS rejeté: javascript: interdit");
+  if (/-moz-binding\b/i.test(out)) throw new Error("CSS rejeté: -moz-binding interdit");
+  if (/behaviou?r\s*:/i.test(out)) throw new Error("CSS rejeté: behavior interdit");
+  // Contrôle des schémas dans url(...) : autorise data: (image), # et chemins relatifs uniquement.
+  // Bloque http(s)://, javascript:, vbscript:, file: — empêche exfiltration IP/UA.
+  const urlRegex = /url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = urlRegex.exec(out)) !== null) {
+    const v = m[2].trim().toLowerCase();
+    if (v.startsWith("javascript:") || v.startsWith("vbscript:") || v.startsWith("file:")) {
+      throw new Error("CSS rejeté: schéma url() interdit");
+    }
+    if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("//")) {
+      throw new Error("CSS rejeté: url() distant interdit (utilisez data: ou chemin local)");
+    }
+    if (v.startsWith("data:") && !v.startsWith("data:image/")) {
+      throw new Error("CSS rejeté: data: non-image interdit");
+    }
+  }
   return out;
 };
 
@@ -140,9 +212,9 @@ Deno.serve(async (req) => {
     // --- install (default) ---
     const url: string = (body?.url ?? "").toString().trim();
     if (!url) return json({ success: false, error: "url requis" }, 400);
-    let parsed: URL;
-    try { parsed = new URL(url); } catch { return json({ success: false, error: "URL invalide" }, 400); }
-    if (parsed.protocol !== "https:") return json({ success: false, error: "HTTPS requis" }, 400);
+    try { assertSafeUrl(url); } catch (e: any) {
+      return json({ success: false, error: e?.message ?? "URL invalide" }, 400);
+    }
 
     const manifestText = await fetchWithCap(url, "application/json");
     let manifest: any;
@@ -156,6 +228,11 @@ Deno.serve(async (req) => {
     const version = String(manifest.version ?? "1.0.0").trim().slice(0, 20);
     const description = manifest.description ? String(manifest.description).slice(0, 500) : null;
     const preview_url = manifest.preview_url ? String(manifest.preview_url).slice(0, 500) : null;
+    if (preview_url) {
+      try { assertSafeUrl(preview_url); } catch (e: any) {
+        return json({ success: false, error: `preview_url: ${e?.message}` }, 400);
+      }
+    }
     const extendsParent = String(manifest.extends ?? "neon");
     if (!ALLOWED_PARENTS.includes(extendsParent)) {
       return json({ success: false, error: `extends doit être l'un de : ${ALLOWED_PARENTS.join(", ")}` }, 400);
@@ -166,12 +243,8 @@ Deno.serve(async (req) => {
     let cssText: string | null = null;
     if (manifest.css_url) {
       const cssUrl = String(manifest.css_url);
-      let cssUrlParsed: URL;
-      try { cssUrlParsed = new URL(cssUrl); } catch {
-        return json({ success: false, error: "css_url invalide" }, 400);
-      }
-      if (cssUrlParsed.protocol !== "https:") {
-        return json({ success: false, error: "css_url doit être en HTTPS" }, 400);
+      try { assertSafeUrl(cssUrl); } catch (e: any) {
+        return json({ success: false, error: `css_url: ${e?.message}` }, 400);
       }
       cssText = sanitizeCss(await fetchWithCap(cssUrl, "text/css"));
     }
