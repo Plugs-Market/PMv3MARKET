@@ -212,9 +212,9 @@ Deno.serve(async (req) => {
     // --- install (default) ---
     const url: string = (body?.url ?? "").toString().trim();
     if (!url) return json({ success: false, error: "url requis" }, 400);
-    let parsed: URL;
-    try { parsed = new URL(url); } catch { return json({ success: false, error: "URL invalide" }, 400); }
-    if (parsed.protocol !== "https:") return json({ success: false, error: "HTTPS requis" }, 400);
+    try { assertSafeUrl(url); } catch (e: any) {
+      return json({ success: false, error: e?.message ?? "URL invalide" }, 400);
+    }
 
     const manifestText = await fetchWithCap(url, "application/json");
     let manifest: any;
@@ -228,6 +228,11 @@ Deno.serve(async (req) => {
     const version = String(manifest.version ?? "1.0.0").trim().slice(0, 20);
     const description = manifest.description ? String(manifest.description).slice(0, 500) : null;
     const preview_url = manifest.preview_url ? String(manifest.preview_url).slice(0, 500) : null;
+    if (preview_url) {
+      try { assertSafeUrl(preview_url); } catch (e: any) {
+        return json({ success: false, error: `preview_url: ${e?.message}` }, 400);
+      }
+    }
     const extendsParent = String(manifest.extends ?? "neon");
     if (!ALLOWED_PARENTS.includes(extendsParent)) {
       return json({ success: false, error: `extends doit être l'un de : ${ALLOWED_PARENTS.join(", ")}` }, 400);
@@ -238,12 +243,8 @@ Deno.serve(async (req) => {
     let cssText: string | null = null;
     if (manifest.css_url) {
       const cssUrl = String(manifest.css_url);
-      let cssUrlParsed: URL;
-      try { cssUrlParsed = new URL(cssUrl); } catch {
-        return json({ success: false, error: "css_url invalide" }, 400);
-      }
-      if (cssUrlParsed.protocol !== "https:") {
-        return json({ success: false, error: "css_url doit être en HTTPS" }, 400);
+      try { assertSafeUrl(cssUrl); } catch (e: any) {
+        return json({ success: false, error: `css_url: ${e?.message}` }, 400);
       }
       cssText = sanitizeCss(await fetchWithCap(cssUrl, "text/css"));
     }
