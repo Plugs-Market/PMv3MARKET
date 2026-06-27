@@ -1,43 +1,47 @@
 /* ============================================================
- * Thème "minimal" — Apple-like
- * Scope strict via html[data-theme="minimal"]
- * Pages dédiées + tokens + typo ; aucune logique métier modifiée.
+ * Thème "minimal" — Editorial Bold (refonte)
+ * Garde l'architecture (mêmes classes .minimal-*) mais propose
+ * une direction riche et contrastée : fond charbon chaud, cartes
+ * crème, accent corail/ambré, typo display sérif éditoriale.
  * ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Instrument+Serif&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap');
 
 html[data-theme="minimal"] {
-  --background: 0 0% 99%;
-  --foreground: 0 0% 7%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 7%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 7%;
-  --primary: 211 100% 50%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 210 16% 96%;
-  --secondary-foreground: 0 0% 10%;
-  --muted: 210 16% 96%;
-  --muted-foreground: 215 12% 42%;
-  --accent: 211 100% 50%;
-  --accent-foreground: 0 0% 100%;
-  --destructive: 0 72% 51%;
+  --background: 28 14% 9%;          /* charbon chaud */
+  --foreground: 36 38% 94%;          /* crème */
+  --card: 30 18% 13%;                /* carte plus claire que le fond */
+  --card-foreground: 36 38% 94%;
+  --popover: 30 18% 13%;
+  --popover-foreground: 36 38% 94%;
+  --primary: 16 92% 60%;             /* corail/ambre */
+  --primary-foreground: 28 30% 8%;
+  --secondary: 30 14% 18%;
+  --secondary-foreground: 36 38% 94%;
+  --muted: 30 12% 16%;
+  --muted-foreground: 33 18% 70%;
+  --accent: 38 88% 62%;              /* ambre doré */
+  --accent-foreground: 28 30% 8%;
+  --destructive: 0 72% 55%;
   --destructive-foreground: 0 0% 100%;
-  --border: 215 16% 91%;
-  --input: 215 16% 93%;
-  --ring: 211 100% 50%;
-  --radius: 1rem;
+  --border: 30 14% 22%;
+  --input: 30 14% 18%;
+  --ring: 16 92% 60%;
+  --radius: 1.25rem;
 
-  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-display: 'Fraunces', 'Instrument Serif', Georgia, serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html[data-theme="minimal"],
 html[data-theme="minimal"] body,
 html[data-theme="minimal"] #root {
-  background: #fafafa !important;
+  background:
+    radial-gradient(1200px 700px at 10% -10%, hsl(16 92% 60% / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, hsl(38 88% 62% / 0.08), transparent 55%),
+    hsl(var(--background)) !important;
   color: hsl(var(--foreground));
   font-family: var(--font-body);
   letter-spacing: -0.011em;
@@ -52,10 +56,8 @@ html[data-theme="minimal"] #root::after {
   display: none !important;
 }
 
-/* Composants spécifiques au thème minimal */
 .minimal-root {
   min-height: 100vh;
-  background: #fafafa;
   color: hsl(var(--foreground));
   font-family: var(--font-body);
   padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
@@ -65,16 +67,16 @@ html[data-theme="minimal"] #root::after {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: hsl(var(--background) / 0.72);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .minimal-topnav-inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 16px 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -83,53 +85,55 @@ html[data-theme="minimal"] #root::after {
 
 .minimal-logo {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 24px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: hsl(var(--foreground));
+  font-style: italic;
 }
 
-.minimal-navlinks {
-  display: flex;
-  gap: 24px;
-  font-size: 14px;
-}
+.minimal-navlinks { display: flex; gap: 22px; font-size: 14px; }
 .minimal-navlinks a, .minimal-navlinks button {
-  color: hsl(var(--foreground) / 0.78);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
+  color: hsl(var(--foreground) / 0.72);
+  background: none; border: 0; cursor: pointer; font: inherit;
+  transition: color 160ms;
 }
 .minimal-navlinks a:hover, .minimal-navlinks button:hover {
-  color: hsl(var(--foreground));
+  color: hsl(var(--accent));
 }
 
 .minimal-hero {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 72px 24px 40px;
+  padding: 88px 24px 48px;
   text-align: center;
+  position: relative;
 }
 .minimal-hero h1 {
   font-family: var(--font-display);
-  font-size: clamp(44px, 8vw, 88px);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  font-weight: 400;
+  font-size: clamp(48px, 9vw, 104px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-weight: 500;
   color: hsl(var(--foreground));
-  margin: 0 0 18px;
+  margin: 0 0 22px;
+}
+.minimal-hero h1 em {
+  font-style: italic;
+  color: hsl(var(--accent));
+  font-weight: 400;
 }
 .minimal-hero p {
   font-size: clamp(16px, 2vw, 19px);
   color: hsl(var(--muted-foreground));
   max-width: 620px;
   margin: 0 auto;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .minimal-toolbar {
   max-width: 1100px;
-  margin: 32px auto 16px;
+  margin: 36px auto 18px;
   padding: 0 24px;
   display: flex;
   flex-wrap: wrap;
@@ -141,19 +145,23 @@ html[data-theme="minimal"] #root::after {
   border: 1px solid hsl(var(--border));
   background: hsl(var(--card));
   border-radius: 9999px;
-  padding: 8px 16px;
+  padding: 9px 18px;
   font-size: 13px;
   font-weight: 500;
-  color: hsl(var(--foreground));
+  color: hsl(var(--foreground) / 0.85);
   cursor: pointer;
-  transition: all 180ms;
+  transition: all 180ms ease;
   white-space: nowrap;
 }
-.minimal-chip:hover { border-color: hsl(var(--foreground) / 0.4); }
+.minimal-chip:hover {
+  border-color: hsl(var(--accent) / 0.6);
+  color: hsl(var(--foreground));
+}
 .minimal-chip[data-active="true"] {
-  background: hsl(var(--foreground));
-  color: hsl(0 0% 100%);
-  border-color: hsl(var(--foreground));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+  box-shadow: 0 6px 20px -8px hsl(var(--primary) / 0.6);
 }
 
 .minimal-search {
@@ -165,7 +173,7 @@ html[data-theme="minimal"] #root::after {
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: 9999px;
-  padding: 9px 16px;
+  padding: 10px 18px;
 }
 .minimal-search input {
   flex: 1;
@@ -179,11 +187,11 @@ html[data-theme="minimal"] #root::after {
 
 .minimal-grid {
   max-width: 1100px;
-  margin: 24px auto 80px;
+  margin: 28px auto 96px;
   padding: 0 24px;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 28px;
+  gap: 32px;
 }
 
 .minimal-product-row {
@@ -191,45 +199,64 @@ html[data-theme="minimal"] #root::after {
   grid-template-columns: 360px 1fr;
   gap: 40px;
   align-items: center;
-  background: hsl(var(--card));
+  background: linear-gradient(180deg, hsl(var(--card)), hsl(30 16% 11%));
   border: 1px solid hsl(var(--border));
   border-radius: 24px;
   padding: 28px;
-  box-shadow: 0 1px 2px rgba(15,23,42,.03), 0 8px 32px -16px rgba(15,23,42,.08);
-  transition: transform 220ms cubic-bezier(.16,1,.3,1), box-shadow 220ms;
+  box-shadow:
+    0 1px 0 hsl(36 38% 94% / 0.04) inset,
+    0 20px 60px -28px rgba(0,0,0,0.7);
+  transition: transform 260ms cubic-bezier(.16,1,.3,1), box-shadow 260ms, border-color 220ms;
   cursor: pointer;
   text-decoration: none;
   color: inherit;
+  position: relative;
+  overflow: hidden;
+}
+.minimal-product-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(600px 200px at 20% 0%, hsl(var(--accent) / 0.07), transparent 60%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms;
 }
 .minimal-product-row:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(15,23,42,.05), 0 16px 48px -16px rgba(15,23,42,.14);
+  transform: translateY(-3px);
+  border-color: hsl(var(--accent) / 0.4);
+  box-shadow:
+    0 1px 0 hsl(36 38% 94% / 0.06) inset,
+    0 30px 80px -28px rgba(0,0,0,0.85);
 }
+.minimal-product-row:hover::after { opacity: 1; }
+
 .minimal-product-img {
   aspect-ratio: 1 / 1;
   border-radius: 18px;
-  background: hsl(var(--secondary));
+  background:
+    linear-gradient(135deg, hsl(30 16% 20%), hsl(28 14% 12%));
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid hsl(var(--border));
 }
-.minimal-product-img img {
-  width: 100%; height: 100%; object-fit: cover;
-}
+.minimal-product-img img { width: 100%; height: 100%; object-fit: cover; }
+
 .minimal-product-info h2 {
   font-family: var(--font-display);
-  font-size: 36px;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  font-weight: 400;
+  font-size: 38px;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  font-weight: 500;
   margin: 0 0 12px;
   color: hsl(var(--foreground));
 }
 .minimal-product-info p {
   color: hsl(var(--muted-foreground));
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.6;
   margin: 0 0 18px;
   max-width: 52ch;
   display: -webkit-box;
@@ -238,9 +265,11 @@ html[data-theme="minimal"] #root::after {
   overflow: hidden;
 }
 .minimal-price {
-  font-size: 22px;
-  font-weight: 500;
-  color: hsl(var(--foreground));
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  color: hsl(var(--accent));
+  letter-spacing: -0.01em;
 }
 .minimal-cta {
   display: inline-flex;
@@ -250,17 +279,18 @@ html[data-theme="minimal"] #root::after {
   color: hsl(var(--primary-foreground));
   border: 0;
   border-radius: 9999px;
-  padding: 11px 22px;
+  padding: 12px 24px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  margin-top: 16px;
-  transition: transform 160ms, box-shadow 160ms;
+  margin-top: 18px;
+  transition: transform 160ms, box-shadow 200ms, background 160ms;
   text-decoration: none;
 }
 .minimal-cta:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -8px hsl(var(--primary) / 0.5);
+  box-shadow: 0 12px 30px -10px hsl(var(--primary) / 0.7);
+  background: hsl(16 92% 64%);
 }
 
 .minimal-empty {
@@ -274,7 +304,7 @@ html[data-theme="minimal"] #root::after {
 .minimal-product-page {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 48px 24px 80px;
+  padding: 56px 24px 96px;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   gap: 64px;
@@ -282,26 +312,27 @@ html[data-theme="minimal"] #root::after {
 }
 .minimal-product-page .gallery {
   position: sticky;
-  top: 88px;
+  top: 96px;
   aspect-ratio: 4 / 5;
-  background: hsl(var(--secondary));
+  background: linear-gradient(135deg, hsl(30 16% 20%), hsl(28 14% 12%));
+  border: 1px solid hsl(var(--border));
   border-radius: 28px;
   overflow: hidden;
+  box-shadow: 0 30px 80px -28px rgba(0,0,0,0.8);
 }
-.minimal-product-page .gallery img {
-  width: 100%; height: 100%; object-fit: cover;
-}
+.minimal-product-page .gallery img { width: 100%; height: 100%; object-fit: cover; }
 .minimal-product-page h1 {
   font-family: var(--font-display);
-  font-size: clamp(40px, 6vw, 64px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 400;
+  font-size: clamp(40px, 6vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.032em;
+  font-weight: 500;
   margin: 0 0 20px;
+  color: hsl(var(--foreground));
 }
 .minimal-product-page .desc {
   font-size: 17px;
-  line-height: 1.7;
+  line-height: 1.75;
   color: hsl(var(--muted-foreground));
   margin: 0 0 28px;
   white-space: pre-wrap;
@@ -316,15 +347,22 @@ html[data-theme="minimal"] #root::after {
   align-items: center;
   margin-bottom: 10px;
   cursor: pointer;
-  transition: all 160ms;
+  transition: all 180ms ease;
+  color: hsl(var(--foreground));
 }
+.minimal-variant:hover { border-color: hsl(var(--accent) / 0.5); }
 .minimal-variant[data-selected="true"] {
   border-color: hsl(var(--primary));
-  background: hsl(var(--primary) / 0.04);
-  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12);
+  background: hsl(var(--primary) / 0.08);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.18);
 }
 .minimal-variant .lbl { font-weight: 500; font-size: 15px; }
-.minimal-variant .price { font-weight: 600; font-size: 16px; }
+.minimal-variant .price {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  color: hsl(var(--accent));
+}
 
 .minimal-back {
   display: inline-flex;
@@ -338,21 +376,21 @@ html[data-theme="minimal"] #root::after {
   margin-bottom: 18px;
   padding: 0;
 }
-.minimal-back:hover { color: hsl(var(--foreground)); }
+.minimal-back:hover { color: hsl(var(--accent)); }
 
 @media (max-width: 760px) {
-  .minimal-hero { padding: 48px 20px 24px; }
+  .minimal-hero { padding: 56px 20px 28px; }
   .minimal-product-row {
     grid-template-columns: 1fr;
     gap: 18px;
     padding: 18px;
   }
-  .minimal-product-img { max-height: 320px; }
-  .minimal-product-info h2 { font-size: 28px; }
+  .minimal-product-img { max-height: 340px; }
+  .minimal-product-info h2 { font-size: 30px; }
   .minimal-product-page {
     grid-template-columns: 1fr;
     gap: 28px;
-    padding: 24px 18px 60px;
+    padding: 28px 18px 72px;
   }
   .minimal-product-page .gallery { position: static; }
   .minimal-navlinks { gap: 14px; font-size: 13px; }
