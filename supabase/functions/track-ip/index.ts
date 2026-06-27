@@ -3,11 +3,44 @@ import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-cry
 
 const COOKIE_NAME = "pm_vid";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 2; // 2 years
+const MAX_UA_LENGTH = 1024;            // cap user-agent before encryption / storage
+const MAX_BODY_BYTES = 16 * 1024;      // 16 KB request body cap
+
+// Allowed origins for credentialed CORS. Anything else falls back to a
+// non-credentialed wildcard response, so third-party sites can never coerce
+// the browser into sending / receiving the httpOnly visitor cookie.
+const ALLOWED_ORIGIN_HOSTS = new Set<string>([
+  "plugs-market.fr",
+  "www.plugs-market.fr",
+  "v2.plugs-market.fr",
+  "plugsmarketv2.lovable.app",
+]);
+const ALLOWED_ORIGIN_SUFFIXES = [".lovable.app", ".lovable.dev"];
+
+function isAllowedOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    if (u.protocol !== "https:" && u.hostname !== "localhost" && u.hostname !== "127.0.0.1") {
+      return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    }
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+    if (ALLOWED_ORIGIN_HOSTS.has(u.hostname)) return true;
+    return ALLOWED_ORIGIN_SUFFIXES.some((s) => u.hostname.endsWith(s));
+  } catch {
+    return false;
+  }
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 function buildCors(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  // Reflect origin to allow credentials (cookie). Falls back to "*" without creds.
-  if (origin) {
+  if (origin && isAllowedOrigin(origin)) {
     return {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Credentials": "true",
@@ -90,7 +123,7 @@ async function verifyTelegramInitData(initData: string, botTokens: string[]) {
       const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
       const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
       const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (computed === hash) {
+      if (timingSafeEqualHex(computed, hash)) {
         const user = JSON.parse(params.get("user") || "null");
         return user?.id ? user : null;
       }
@@ -154,9 +187,20 @@ Deno.serve(async (req) => {
       );
     }
 
-    const userAgent = req.headers.get("user-agent") || "";
+    const rawUserAgent = req.headers.get("user-agent") || "";
+    // Cap UA to prevent DB bloat / DoS via oversized headers.
+    const userAgent = rawUserAgent.length > MAX_UA_LENGTH
+      ? rawUserAgent.slice(0, MAX_UA_LENGTH)
+      : rawUserAgent;
 
-    const body = await req.json().catch(() => ({}));
+    // Cap request body before parsing to avoid memory blow-ups from huge fp_* fields.
+    let body: any = {};
+    try {
+      const raw = await req.text();
+      if (raw.length <= MAX_BODY_BYTES) {
+        body = JSON.parse(raw);
+      }
+    } catch { body = {}; }
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
 
