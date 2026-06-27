@@ -19,13 +19,14 @@ import Index from "@/pages/Index";
  */
 const MinimalHome = () => {
   const [params] = useSearchParams();
-  if (params.has("tab") || params.has("orders") || params.has("ticket")) {
-    return <Index />;
-  }
   const { products, categories, loading } = useShopData();
   const { count: cartCount } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  if (params.has("tab") || params.has("orders") || params.has("ticket")) {
+    return <Index />;
+  }
 
   const [selectedCat, setSelectedCat] = useState<string>("__all__");
   const [query, setQuery] = useState("");
