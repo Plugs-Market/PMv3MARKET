@@ -29,6 +29,7 @@ import DiscordVerifyPage from "./pages/DiscordVerifyPage.tsx";
 import GiftsPage from "./pages/GiftsPage.tsx";
 import RouteTransitions from "@/components/RouteTransitions";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import { SkinProvider } from "@/skins/SkinProvider";
 
 
 
@@ -66,6 +67,7 @@ const App = () => (
   <AppErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <SiteMetaLoader>
+      <SkinProvider>
       <AuthProvider>
         <CartProvider>
           <TooltipProvider>
@@ -104,6 +106,7 @@ const App = () => (
           </TooltipProvider>
         </CartProvider>
       </AuthProvider>
+      </SkinProvider>
       </SiteMetaLoader>
     </QueryClientProvider>
   </AppErrorBoundary>
