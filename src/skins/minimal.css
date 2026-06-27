@@ -60,12 +60,59 @@ html[data-skin="minimal"] {
 }
 
 /* ===== Reset des effets néon ===== */
-html[data-skin="minimal"] body {
-  background: hsl(var(--background));
+html[data-skin="minimal"],
+html[data-skin="minimal"] body,
+html[data-skin="minimal"] #root {
+  background: #fafbfc !important;
   color: hsl(var(--foreground));
   font-family: var(--font-body);
   font-feature-settings: "ss01", "cv11";
   letter-spacing: -0.011em;
+}
+
+/* Tue tous les fonds néon globaux (radial gradients, halos violet/cyan) */
+html[data-skin="minimal"] body::before,
+html[data-skin="minimal"] body::after,
+html[data-skin="minimal"] #root::before,
+html[data-skin="minimal"] #root::after {
+  background: none !important;
+  display: none !important;
+}
+
+/* Force texte par défaut foncé sur fond clair */
+html[data-skin="minimal"] .text-white { color: hsl(var(--foreground)) !important; }
+html[data-skin="minimal"] .text-foreground { color: hsl(var(--foreground)) !important; }
+
+/* Tous les containers / sections sombres → fond carte clair */
+html[data-skin="minimal"] [class*="bg-card"],
+html[data-skin="minimal"] [class*="bg-background"],
+html[data-skin="minimal"] [class*="bg-secondary"],
+html[data-skin="minimal"] [class*="bg-muted"] {
+  background-color: hsl(var(--card)) !important;
+}
+
+/* Cards : ombre Apple douce + bordure fine */
+html[data-skin="minimal"] [class*="rounded-2xl"],
+html[data-skin="minimal"] [class*="rounded-xl"] {
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.08);
+  border-color: hsl(var(--border)) !important;
+}
+
+/* Supprime les glows colorés résiduels */
+html[data-skin="minimal"] [style*="box-shadow"][style*="hsl(265"],
+html[data-skin="minimal"] [style*="box-shadow"][style*="hsl(220"] {
+  box-shadow: 0 4px 16px -8px rgba(15,23,42,.1) !important;
+}
+
+/* Force tous les titres avec font serif élégante */
+html[data-skin="minimal"] [class*="font-display"],
+html[data-skin="minimal"] [class*="text-2xl"],
+html[data-skin="minimal"] [class*="text-3xl"],
+html[data-skin="minimal"] [class*="text-4xl"],
+html[data-skin="minimal"] [class*="text-5xl"] {
+  font-family: var(--font-display) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.025em;
 }
 
 html[data-skin="minimal"] h1,
