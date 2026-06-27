@@ -24,10 +24,6 @@ const MinimalHome = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  if (params.has("tab") || params.has("orders") || params.has("ticket")) {
-    return <Index />;
-  }
-
   const [selectedCat, setSelectedCat] = useState<string>("__all__");
   const [query, setQuery] = useState("");
 
@@ -54,6 +50,10 @@ const MinimalHome = () => {
     if (variants.length === 0) return p.price ?? 0;
     return Math.min(...variants.map((v) => v.promo_price ?? v.price));
   };
+
+  if (params.has("tab") || params.has("orders") || params.has("ticket")) {
+    return <Index />;
+  }
 
   return (
     <div className="minimal-root">
