@@ -1,0 +1,30 @@
+/**
+ * ThemeRouter
+ * Monte les <Route> du thème actif. Routes manquantes → fallback neon.
+ */
+import { Route, Routes, useLocation } from "react-router-dom";
+import { useMemo } from "react";
+import { useTheme } from "./ThemeProvider";
+import { resolveThemeRoutes } from "./registry";
+import NotFound from "@/pages/NotFound";
+import RouteTransitions from "@/components/RouteTransitions";
+
+export const ThemeRouter = () => {
+  const { theme } = useTheme();
+  const routes = useMemo(() => resolveThemeRoutes(theme), [theme]);
+
+  return (
+    <RouteTransitions>
+      {(loc) => (
+        <Routes location={loc} key={theme}>
+          {routes.map((r) => (
+            <Route key={r.path} path={r.path} element={r.element} />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      )}
+    </RouteTransitions>
+  );
+};
+
+export default ThemeRouter;

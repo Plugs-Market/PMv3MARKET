@@ -4209,6 +4209,7 @@ export type Database = {
           banner_videos: string[]
           chat_enabled: boolean
           chat_reopen_at: string | null
+          default_theme_slug: string
           default_view_mode: string
           id: number
           meetup_ticket_enabled: boolean
@@ -4232,6 +4233,7 @@ export type Database = {
           banner_videos?: string[]
           chat_enabled?: boolean
           chat_reopen_at?: string | null
+          default_theme_slug?: string
           default_view_mode?: string
           id?: number
           meetup_ticket_enabled?: boolean
@@ -4255,6 +4257,7 @@ export type Database = {
           banner_videos?: string[]
           chat_enabled?: boolean
           chat_reopen_at?: string | null
+          default_theme_slug?: string
           default_view_mode?: string
           id?: number
           meetup_ticket_enabled?: boolean
@@ -5162,6 +5165,51 @@ export type Database = {
           primary_foreground?: string
           secondary?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      themes: {
+        Row: {
+          description: string | null
+          enabled: boolean
+          id: string
+          installed_at: string
+          kind: string
+          manifest: Json
+          name: string
+          preview_url: string | null
+          slug: string
+          source_url: string | null
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          installed_at?: string
+          kind?: string
+          manifest?: Json
+          name: string
+          preview_url?: string | null
+          slug: string
+          source_url?: string | null
+          updated_at?: string
+          version?: string
+        }
+        Update: {
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          installed_at?: string
+          kind?: string
+          manifest?: Json
+          name?: string
+          preview_url?: string | null
+          slug?: string
+          source_url?: string | null
+          updated_at?: string
+          version?: string
         }
         Relationships: []
       }

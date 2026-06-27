@@ -6,3 +6,6 @@ verify_jwt = false
 [functions.auth-providers-status]
 verify_jwt = false
 
+
+[functions.themes-admin]
+verify_jwt = false
