@@ -79,6 +79,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     ensureCss(theme);
   }, [theme]);
 
+  // Garde-fou : si jamais le défaut admin change, on s'aligne (pas d'override user).
+  useEffect(() => {
+    if (adminDefault && adminDefault !== theme) {
+      setThemeState(adminDefault);
+    }
+  }, [adminDefault]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const setTheme = useCallback((slug: string) => {
     if (!isValidThemeSlug(slug)) return;
     setThemeState(slug);
