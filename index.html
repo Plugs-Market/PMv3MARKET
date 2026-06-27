@@ -105,6 +105,19 @@
     
   
     <script>
+      // Apply saved UI skin synchronously BEFORE app render to prevent flash
+      (function(){
+        try {
+          var v = localStorage.getItem('ui_skin');
+          if (!v) {
+            var ur = localStorage.getItem('plugs_market_user');
+            if (ur) { try { v = (JSON.parse(ur) || {}).ui_skin; } catch(e){} }
+          }
+          if (v === 'minimal' || v === 'default') {
+            document.documentElement.setAttribute('data-skin', v);
+          }
+        } catch(e){}
+      })();
       // Apply saved theme synchronously BEFORE app render to prevent flash
       (function(){
         try {

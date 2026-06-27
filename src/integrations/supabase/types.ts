@@ -152,6 +152,7 @@ export type Database = {
           referral_points_claimed: number
           seed_hash: string
           telegram_id: number | null
+          ui_skin: string
           updated_at: string
           username: string
         }
@@ -176,6 +177,7 @@ export type Database = {
           referral_points_claimed?: number
           seed_hash: string
           telegram_id?: number | null
+          ui_skin?: string
           updated_at?: string
           username: string
         }
@@ -200,6 +202,7 @@ export type Database = {
           referral_points_claimed?: number
           seed_hash?: string
           telegram_id?: number | null
+          ui_skin?: string
           updated_at?: string
           username?: string
         }

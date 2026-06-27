@@ -29,6 +29,7 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
+import { ForceDefaultSkin } from "@/skins/SkinProvider";
 
 
 
@@ -47,6 +48,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   }
 
   return (
+    <ForceDefaultSkin>
     <div className="min-h-screen bg-background">
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
@@ -80,6 +82,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
 
       <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
     </div>
+    </ForceDefaultSkin>
   );
 };
 

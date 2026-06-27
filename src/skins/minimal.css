@@ -1,0 +1,190 @@
+/* ============================================================
+ * Skin: "minimal" — Inspiré Apple
+ * Activé via html[data-skin="minimal"]
+ * Override des tokens HSL + tweaks structurels (bordures, ombres,
+ * gradients, glow, typo) sans toucher aux composants.
+ * ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Instrument+Serif&display=swap');
+
+html[data-skin="minimal"] {
+  /* ===== Palette claire Apple-like ===== */
+  --background: 210 20% 98%;            /* #fafbfc */
+  --foreground: 0 0% 5%;                /* #0d0d0d */
+
+  --card: 0 0% 100%;                    /* #ffffff */
+  --card-foreground: 0 0% 8%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 8%;
+
+  --primary: 217 91% 60%;               /* #3b82f6 */
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 210 25% 94%;             /* #e8ecf1 */
+  --secondary-foreground: 0 0% 10%;
+
+  --muted: 210 20% 95%;
+  --muted-foreground: 215 15% 45%;
+
+  --accent: 217 91% 60%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 70% 55%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 215 20% 88%;
+  --input: 215 20% 92%;
+  --ring: 217 91% 60%;
+
+  --radius: 1.25rem;
+
+  --glow-violet: 217 91% 60%;
+  --glow-blue: 217 91% 60%;
+  --gradient-from: 217 91% 60%;
+  --gradient-to: 217 91% 50%;
+
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 0 0% 8%;
+  --sidebar-primary: 217 91% 60%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 25% 94%;
+  --sidebar-accent-foreground: 0 0% 10%;
+  --sidebar-border: 215 20% 88%;
+  --sidebar-ring: 217 91% 60%;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+
+  color-scheme: light;
+}
+
+/* ===== Reset des effets néon ===== */
+html[data-skin="minimal"] body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "cv11";
+  letter-spacing: -0.011em;
+}
+
+html[data-skin="minimal"] h1,
+html[data-skin="minimal"] h2,
+html[data-skin="minimal"] h3,
+html[data-skin="minimal"] h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-weight: 400;
+}
+
+/* Neutralise les classes néon */
+html[data-skin="minimal"] .neon-text {
+  background: none !important;
+  -webkit-text-fill-color: hsl(var(--foreground)) !important;
+  color: hsl(var(--foreground)) !important;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+html[data-skin="minimal"] .neon-gradient {
+  background: hsl(var(--primary)) !important;
+}
+
+html[data-skin="minimal"] .card-neon-border {
+  border: 1px solid hsl(var(--border)) !important;
+  background: hsl(var(--card)) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -8px rgba(15, 23, 42, 0.08);
+}
+
+html[data-skin="minimal"] .neon-shadow,
+html[data-skin="minimal"] .neon-glow {
+  box-shadow: 0 4px 24px -8px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Top bar & bottom nav scrim → blanc translucide */
+html[data-skin="minimal"] .app-top-bar {
+  background: linear-gradient(180deg,
+    hsl(0 0% 100% / 0.92) 0%,
+    hsl(0 0% 100% / 0.78) 100%) !important;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+html[data-skin="minimal"] .app-bottom-nav-scrim {
+  background:
+    linear-gradient(180deg,
+      hsl(0 0% 100% / 0) 0%,
+      hsl(0 0% 100% / 0.78) 40%,
+      hsl(0 0% 100% / 0.96) 100%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* Cartes & containers : rayon plus généreux, ombres douces */
+html[data-skin="minimal"] [class*="rounded-xl"],
+html[data-skin="minimal"] [class*="rounded-2xl"] {
+  border-radius: 1.25rem;
+}
+
+html[data-skin="minimal"] [class*="rounded-full"] {
+  border-radius: 9999px;
+}
+
+/* Boutons primaires : flat, pas de gradient */
+html[data-skin="minimal"] button[class*="bg-primary"],
+html[data-skin="minimal"] .bg-primary {
+  background: hsl(var(--primary)) !important;
+  box-shadow: 0 1px 2px rgba(59, 130, 246, 0.2), 0 4px 12px -4px rgba(59, 130, 246, 0.3);
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-skin="minimal"] button[class*="bg-primary"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.25), 0 8px 20px -4px rgba(59, 130, 246, 0.35);
+}
+
+/* Inputs : fond clair, bordure douce */
+html[data-skin="minimal"] input,
+html[data-skin="minimal"] textarea,
+html[data-skin="minimal"] select {
+  background: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+html[data-skin="minimal"] input::placeholder,
+html[data-skin="minimal"] textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Badges discrets */
+html[data-skin="minimal"] [class*="bg-primary/10"],
+html[data-skin="minimal"] [class*="bg-primary/20"] {
+  background: hsl(var(--primary) / 0.08) !important;
+  color: hsl(var(--primary)) !important;
+}
+
+/* Liens : underline subtil au hover */
+html[data-skin="minimal"] a {
+  color: hsl(var(--primary));
+}
+
+/* Scrollbars discrètes */
+html[data-skin="minimal"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+html[data-skin="minimal"] ::-webkit-scrollbar-thumb {
+  background: hsl(215 15% 80%);
+  border-radius: 4px;
+}
+html[data-skin="minimal"] ::-webkit-scrollbar-thumb:hover {
+  background: hsl(215 15% 65%);
+}
+
+/* Status bar mobile (Apple light) */
+html[data-skin="minimal"] meta[name="theme-color"] {
+  /* géré côté JS via SkinProvider si nécessaire */
+}
