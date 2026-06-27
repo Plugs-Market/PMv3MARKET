@@ -105,16 +105,17 @@
     
   
     <script>
-      // Apply saved UI skin synchronously BEFORE app render to prevent flash
+      // Apply saved active theme synchronously BEFORE app render to prevent flash
       (function(){
         try {
-          var v = localStorage.getItem('ui_skin');
+          var v = localStorage.getItem('pmv2_active_theme');
           if (!v) {
             var ur = localStorage.getItem('plugs_market_user');
             if (ur) { try { v = (JSON.parse(ur) || {}).ui_skin; } catch(e){} }
           }
-          if (v === 'minimal' || v === 'default') {
-            document.documentElement.setAttribute('data-skin', v);
+          if (v === 'neon' || v === 'minimal' || v === 'default') {
+            var slug = v === 'default' ? 'neon' : v;
+            document.documentElement.setAttribute('data-theme', slug);
           }
         } catch(e){}
       })();
