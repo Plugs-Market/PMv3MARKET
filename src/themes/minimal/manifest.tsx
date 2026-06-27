@@ -1,22 +1,24 @@
 /**
- * Thème "minimal" — Apple-like, vraie alternative au thème néon.
- * Ne définit QUE les routes qu'il refond. Les autres routes (cart, blog, etc.)
- * font fallback vers le thème neon via `resolveThemeRoutes`.
+ * Thème "minimal" — Editorial Bold.
+ *
+ * Mode "skin-only" : aucune route propre. Toutes les routes publiques
+ * sont fournies par le thème `neon` (fallback automatique dans
+ * `resolveThemeRoutes`). Le thème ne fait que recolorer/restyler via
+ * `theme.css` (tokens HSL + overrides ciblés), ce qui garantit :
+ *  - couverture de TOUTES les pages publiques (home, produit, panier,
+ *    blog, infos, gifts, chat, referrals, etc.)
+ *  - aucune perte de fonctionnalité (bottom nav, sections menu/avis/
+ *    infos/profil, filtres, panier, etc.)
+ *  - le panel admin reste intact (forcé en thème neon via ForceNeonTheme)
  */
-import MinimalHome from "./pages/MinimalHome";
-import MinimalProduct from "./pages/MinimalProduct";
 import type { BuiltinTheme } from "../registry";
 
 export const minimalTheme: BuiltinTheme = {
   slug: "minimal",
-  name: "Apple Minimal",
-  version: "1.0.0",
+  name: "Editorial Bold",
+  version: "2.0.0",
   description:
-    "Interface épurée inspirée Apple — fond clair, typographie serif, focus produit.",
+    "Refonte éditoriale chaude — charbon ambré, typo serif Fraunces, accents corail/doré. Couvre toutes les pages publiques.",
   loadCss: () => import("./theme.css"),
-  routes: [
-    { path: "/", element: <MinimalHome /> },
-    { path: "/index", element: <MinimalHome /> },
-    { path: "/product/:id", element: <MinimalProduct /> },
-  ],
+  routes: [],
 };
