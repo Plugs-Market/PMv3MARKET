@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Search, ShoppingCart, User } from "lucide-react";
 import { useShopData } from "@/hooks/useShopData";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
+import Index from "@/pages/Index";
 
 /**
  * Home minimal — vraie UI alternative.
@@ -11,12 +12,21 @@ import { useAuth } from "@/hooks/useAuth";
  * recherche + liste produit pleine largeur (image carrée 360px + détails à droite).
  *
  * Réutilise useShopData / useCart / useAuth → aucune divergence métier.
+ *
+ * Fallback : si l'URL contient un paramètre `tab` / `orders` / `ticket`
+ * (profil, avis, FAQ, commandes, ticket…), on rend la page Index originale
+ * pour garder toutes les fonctionnalités accessibles depuis le menu.
  */
 const MinimalHome = () => {
+  const [params] = useSearchParams();
   const { products, categories, loading } = useShopData();
   const { count: cartCount } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  if (params.has("tab") || params.has("orders") || params.has("ticket")) {
+    return <Index />;
+  }
 
   const [selectedCat, setSelectedCat] = useState<string>("__all__");
   const [query, setQuery] = useState("");
