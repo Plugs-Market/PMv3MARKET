@@ -40,6 +40,22 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 
 function buildCors(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
+  if (origin && isAllowedOrigin(origin)) {
+    return {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin",
+      "Access-Control-Allow-Headers":
+        "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    };
+  }
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  };
+}
+  const origin = req.headers.get("origin") || "";
   // Reflect origin to allow credentials (cookie). Falls back to "*" without creds.
   if (origin) {
     return {
