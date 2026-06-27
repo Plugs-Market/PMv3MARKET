@@ -605,8 +605,10 @@ Deno.serve(async (req) => {
       || req.headers.get("x-real-ip")
       || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
       || null;
-    const userAgent = req.headers.get("user-agent") || null;
-    const acceptLanguage = req.headers.get("accept-language") || null;
+    const rawUa = req.headers.get("user-agent") || null;
+    const userAgent = rawUa && rawUa.length > 1024 ? rawUa.slice(0, 1024) : rawUa;
+    const rawAcceptLang = req.headers.get("accept-language") || null;
+    const acceptLanguage = rawAcceptLang && rawAcceptLang.length > 256 ? rawAcceptLang.slice(0, 256) : rawAcceptLang;
     const country = req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || null;
     const nowIsoClient = new Date().toISOString();
 
