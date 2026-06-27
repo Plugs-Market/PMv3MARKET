@@ -187,9 +187,20 @@ Deno.serve(async (req) => {
       );
     }
 
-    const userAgent = req.headers.get("user-agent") || "";
+    const rawUserAgent = req.headers.get("user-agent") || "";
+    // Cap UA to prevent DB bloat / DoS via oversized headers.
+    const userAgent = rawUserAgent.length > MAX_UA_LENGTH
+      ? rawUserAgent.slice(0, MAX_UA_LENGTH)
+      : rawUserAgent;
 
-    const body = await req.json().catch(() => ({}));
+    // Cap request body before parsing to avoid memory blow-ups from huge fp_* fields.
+    let body: any = {};
+    try {
+      const raw = await req.text();
+      if (raw.length <= MAX_BODY_BYTES) {
+        body = JSON.parse(raw);
+      }
+    } catch { body = {}; }
     const sessionToken: string | undefined = typeof body?.session_token === "string" ? body.session_token : undefined;
     const initData = typeof body?.telegram_init_data === "string" ? body.telegram_init_data : "";
 
