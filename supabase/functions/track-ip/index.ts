@@ -123,7 +123,7 @@ async function verifyTelegramInitData(initData: string, botTokens: string[]) {
       const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
       const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
       const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (computed === hash) {
+      if (timingSafeEqualHex(computed, hash)) {
         const user = JSON.parse(params.get("user") || "null");
         return user?.id ? user : null;
       }
