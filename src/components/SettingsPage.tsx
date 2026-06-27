@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2, HardDrive, ChevronRight } from "lucide-react";
 import StoragePage from "@/components/StoragePage";
 import DiscordLinkWidget from "@/components/DiscordLinkWidget";
-import ThemeSelector from "@/themes/ThemeSelector";
+
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -332,12 +332,6 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
       </div>
 
       {/* Apparence / Thème */}
-      <div className="space-y-3 mt-6">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">
-          Apparence
-        </h3>
-        <ThemeSelector />
-      </div>
 
       {/* Data & storage section */}
       <div className="space-y-3 mt-6">

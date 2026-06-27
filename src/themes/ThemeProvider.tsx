@@ -24,15 +24,9 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const readInitial = (): string => {
+  // Sélecteur user retiré : on purge tout override local et on force le défaut.
   try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    if (v && isValidThemeSlug(v)) return v;
-    const userRaw = localStorage.getItem("plugs_market_user");
-    if (userRaw) {
-      const u = JSON.parse(userRaw);
-      const s = u?.ui_skin;
-      if (s && isValidThemeSlug(s)) return s;
-    }
+    localStorage.removeItem(STORAGE_KEY);
   } catch { /* ignore */ }
   return DEFAULT_THEME_SLUG;
 };
@@ -84,6 +78,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     apply(theme);
     ensureCss(theme);
   }, [theme]);
+
+  // Garde-fou : si jamais le défaut admin change, on s'aligne (pas d'override user).
+  useEffect(() => {
+    if (adminDefault && adminDefault !== theme) {
+      setThemeState(adminDefault);
+    }
+  }, [adminDefault]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setTheme = useCallback((slug: string) => {
     if (!isValidThemeSlug(slug)) return;
