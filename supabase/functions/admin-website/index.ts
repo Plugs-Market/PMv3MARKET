@@ -399,7 +399,10 @@ Deno.serve(async (req) => {
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);
-  } catch (e) {
-    return json({ success: false, error: e.message }, 500);
+  } catch (e: any) {
+    if (e instanceof ConfigError) {
+      return json({ success: false, error: e.message, code: "MISSING_AES_KEY" }, 500);
+    }
+    return json({ success: false, error: e?.message ?? "Erreur serveur" }, 500);
   }
 });
