@@ -29,7 +29,7 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
-import AdminThemes from "@/components/AdminThemes";
+
 import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 
 
@@ -78,7 +78,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
       {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "themes" && <AdminThemes onBack={() => navigateAdmin("website")} />}
+      
 
 
 
