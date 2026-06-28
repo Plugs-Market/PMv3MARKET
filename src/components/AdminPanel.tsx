@@ -78,7 +78,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
       {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "themes" && <AdminThemes onBack={() => navigateAdmin("website")} />}
+      
 
 
 
