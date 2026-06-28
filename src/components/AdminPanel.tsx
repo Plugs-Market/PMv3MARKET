@@ -29,7 +29,7 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
-import AdminThemes from "@/components/AdminThemes";
+
 import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 
 
