@@ -16,7 +16,6 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
     { id: "sync", label: "Sync Remix", description: "Copier le workflow GitHub Actions", icon: RefreshCw, onClick: () => onNavigate?.("sync") },
     { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
     { id: "api_credentials", label: "Clés API", description: "Gérer les tokens Bitrefill / Kinguin / CBD'Eau (chiffré AES)", icon: KeyRound, onClick: () => onNavigate?.("api_credentials") },
-    { id: "themes", label: "Thèmes", description: "Gérer l'apparence du site, installer des thèmes", icon: Palette, onClick: () => onNavigate?.("themes") },
   ];
 
 
