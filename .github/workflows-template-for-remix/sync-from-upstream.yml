@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.118.0
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.118.1
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -16,16 +16,16 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    après chaque merge (Database → Migrations). Lovable Cloud ne fournit pas
 #    de SUPABASE_DB_URL pour les projets remix.
 #
-# ℹ️ Les edge functions ne sont PAS redéployées automatiquement par la sync GitHub
-#    elle-même. Lovable Cloud les déploie quand on commit via l'éditeur Lovable,
-#    mais pas lors d'un merge GitHub. Le workflow deploy-edge-functions.yml
-#    (optionnel) ne fonctionne que pour un backend Supabase externe.
+# ℹ️ Le workflow force maintenant un marqueur de redéploiement dans CHAQUE
+#    dossier supabase/functions/<name>/ pour éviter les remixes où seules
+#    certaines edge functions sont déployées. Après merge, Lovable Cloud voit
+#    chaque fonction comme modifiée et redéploie tout le backend functionnel.
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.118.0"
+        description: "Version source à copier : main ou tag ex v2.118.1"
         required: true
         default: "main"
 
@@ -184,10 +184,9 @@ jobs:
              || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
                    .github/workflows/sync-from-upstream.yml 2>/dev/null || true
 
-          # Workflow optionnel de déploiement auto des edge functions. Il ne fonctionne
-          # QUE si le remix utilise un backend Supabase externe avec les secrets
-          # SUPABASE_ACCESS_TOKEN et SUPABASE_PROJECT_ID. Sur Lovable Cloud, il est
-          # skipped gracieusement. Idempotent : on l'écrase à chaque sync.
+          # Workflow optionnel de déploiement auto des edge functions pour les remixes
+          # qui utilisent un backend externe. Sur Lovable Cloud, le marqueur
+          # .lovable-redeploy ci-dessous est le mécanisme principal.
           cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/deploy-edge-functions.yml \
              .github/workflows/deploy-edge-functions.yml 2>/dev/null || true
 
@@ -285,6 +284,37 @@ jobs:
           PY
           fi
 
+          # Sécurité remix : ces fonctions sont indispensables pour que les panneaux
+          # admin Telegram / Discord / API puissent enregistrer leurs tokens/configs.
+          # Si l'une manque dans la source copiée, on échoue clairement au lieu de
+          # livrer un remix dont les boutons "Connecter" ne sauvegardent rien.
+          CRITICAL_FNS="admin-telegram admin-discord discord-verify discord-interactions telegram-webhook telegram-create-invite admin-api-credentials admin-shop cart-api track-ip auth-login auth-logout auth-register auth-recover"
+          MISSING_CRITICAL=""
+          for fn in $CRITICAL_FNS; do
+            if [ ! -f "supabase/functions/$fn/index.ts" ]; then
+              MISSING_CRITICAL="$MISSING_CRITICAL $fn"
+            fi
+          done
+          if [ -n "$MISSING_CRITICAL" ]; then
+            echo "❌ Edge functions critiques absentes après copie :$MISSING_CRITICAL"
+            echo "➡️ Stop : le remix ne pourrait pas sauvegarder les tokens/configs admin correctement."
+            exit 1
+          fi
+
+          # Force le redéploiement de TOUTES les edge functions dans les remixes.
+          # Cause corrigée : certaines fonctions (ex: admin-telegram/admin-discord)
+          # pouvaient être copiées mais pas redéployées si leur code n'avait pas changé.
+          SOURCE_SHA=$(git -C /tmp/plugsmarket-source rev-parse HEAD)
+          while IFS= read -r fn; do
+            [ -z "$fn" ] && continue
+            [ -d "supabase/functions/$fn" ] || continue
+            {
+              echo "source_ref=${{ steps.source_ref.outputs.ref }}"
+              echo "source_sha=$SOURCE_SHA"
+              echo "reason=force-lovable-cloud-edge-function-redeploy"
+            } > "supabase/functions/$fn/.lovable-redeploy"
+          done < /tmp/source_fns.txt
+
           git add -A
           echo "━━━━━━━━━━ Fichiers modifiés détectés ━━━━━━━━━━"
           git status --short || true
@@ -318,6 +348,8 @@ jobs:
             | sort -u || true)
 
           DELETED_FUNCTIONS=$(cat /tmp/deleted_fns.txt 2>/dev/null | grep -v '^$' || true)
+
+          ALL_FUNCTIONS=$(cat /tmp/source_fns.txt 2>/dev/null | grep -v '^$' || true)
 
           # --- Secrets requis : on scanne TOUTES les edge functions de la source,
           # pas seulement les modifiées. Un gros saut de versions peut introduire
@@ -381,6 +413,7 @@ jobs:
           {
             echo "new_migrations<<EOF"; echo "${NEW_MIGRATIONS:-(aucune)}"; echo "EOF"
             echo "changed_functions<<EOF"; echo "${CHANGED_FUNCTIONS:-(aucune)}"; echo "EOF"
+            echo "all_functions<<EOF"; echo "${ALL_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "deleted_functions<<EOF"; echo "${DELETED_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "shared_changed<<EOF"; echo "${SHARED_CHANGED:-(aucun)}"; echo "EOF"
             echo "required_secrets<<EOF"; echo "${REQUIRED_SECRETS:-(aucun)}"; echo "EOF"
@@ -408,6 +441,7 @@ jobs:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
           CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
+          ALL_FUNCTIONS: ${{ steps.detect.outputs.all_functions }}
           DELETED_FUNCTIONS: ${{ steps.detect.outputs.deleted_functions }}
           SHARED_CHANGED: ${{ steps.detect.outputs.shared_changed }}
           REQUIRED_SECRETS: ${{ steps.detect.outputs.required_secrets }}
@@ -423,7 +457,7 @@ jobs:
             echo "### 🤖 Ce qui se passe après merge sur main"
             echo ""
             echo "- ✅ **config.toml** fusionné : ajout des nouvelles sections \`[functions.xxx]\`, **mise à jour** des sections existantes (verify_jwt, import_map…), suppression des sections orphelines."
-            echo "- ✅ **Edge functions** redéployées automatiquement par **Lovable Cloud** via sa sync GitHub native (dès que \`supabase/functions/**\` change sur \`main\`)."
+            echo "- ✅ **Edge functions** : ce workflow force un fichier \`.lovable-redeploy\` dans **chaque** dossier \`supabase/functions/<name>/\`, donc Lovable Cloud redéploie toutes les fonctions après merge au lieu d'en oublier certaines."
             echo "- ✅ **Edge functions supprimées côté source** : retirées du repo remix par ce workflow (Lovable Cloud les désactive automatiquement)."
             echo "- ⚠️ **Migrations SQL** à appliquer **manuellement** côté Lovable Cloud (Database → Migrations), **dans l'ordre chronologique listé ci-dessous**."
             echo ""
@@ -448,9 +482,15 @@ jobs:
               echo '```'
               echo ""
             fi
-            echo "### ⚡ Edge Functions modifiées (redéploiement auto par Lovable Cloud)"
+            echo "### ⚡ Edge Functions modifiées par le diff"
             echo '```'
             echo "$CHANGED_FUNCTIONS"
+            echo '```'
+            echo ""
+            echo "### 🔁 Edge Functions forcées au redéploiement complet"
+            echo "Ces fonctions reçoivent le marqueur \`.lovable-redeploy\` pour éviter les remixes où l'enregistrement Telegram/Discord échoue car \`admin-telegram\` ou \`admin-discord\` n'a pas été redéployée :"
+            echo '```'
+            echo "$ALL_FUNCTIONS"
             echo '```'
             echo ""
             if [ -n "$DELETED_FUNCTIONS" ] && [ "$DELETED_FUNCTIONS" != "(aucune)" ]; then
@@ -488,7 +528,7 @@ jobs:
             echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent."
             echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
             echo "4. **Lovable Cloud** du remix → Edge Functions → Logs : confirme l'absence d'erreurs."
-            echo "5. **Preview** du remix : teste les features impactées."
+            echo "5. **Preview** du remix : teste immédiatement Admin → Telegram/Discord → Connecter un token. Si une sauvegarde renvoie encore \`Function not found\`, ouvre l'éditeur Lovable du remix une fois puis relance le test."
           } > /tmp/pr-body.md
 
           gh pr create \
@@ -501,5 +541,5 @@ jobs:
 # ℹ️ Pas de job `apply-migrations` ici : Lovable Cloud ne fournit pas de
 #    SUPABASE_DB_URL pour les projets remix. Les migrations SQL doivent être
 #    appliquées manuellement via l'UI Lovable Cloud (Database → Migrations)
-#    après chaque merge. Les edge functions sont redéployées automatiquement
-#    par Lovable Cloud dès qu'un fichier `supabase/functions/**` change sur `main`.
+#    après chaque merge. Les edge functions sont forcées au redéploiement via
+#    le marqueur `supabase/functions/<name>/.lovable-redeploy` généré plus haut.

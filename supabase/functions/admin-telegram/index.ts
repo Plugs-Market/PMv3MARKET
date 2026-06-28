@@ -111,7 +111,8 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 
 // Simple AES-GCM encrypt/decrypt for bot token storage
 async function getKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
@@ -2732,8 +2733,11 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error("Admin Telegram error:", error);
+    const message = error instanceof Error && error.message.includes("AES_ENCRYPTION_KEY")
+      ? "Configuration backend incomplète : AES_ENCRYPTION_KEY manque sur ce remix"
+      : "Erreur serveur";
     return new Response(
-      JSON.stringify({ error: "Erreur serveur" }),
+      JSON.stringify({ error: message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

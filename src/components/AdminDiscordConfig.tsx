@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 
 interface AdminDiscordConfigProps { onBack: () => void; }
 
@@ -47,7 +48,8 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       const body: any = { action: "save_oauth", session_token: sessionToken, client_id: oauthClientId.trim() };
       if (oauthClientSecret && !oauthClientSecret.includes("•")) body.client_secret = oauthClientSecret.trim();
       const { data, error } = await supabase.functions.invoke("discord-verify", { body });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde OAuth2");
+      if (message) { toast.error(message); return; }
       toast.success("OAuth2 enregistré");
       loadOAuth();
     } finally { setOauthLoading(false); }
@@ -83,7 +85,8 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-discord", {
         body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token");
+      if (message) { toast.error(message); return; }
       toast.success(`Bot ${data.bot_info?.username} connecté !`);
       setBotToken("•".repeat(20) + botToken.slice(-4));
       await loadConfig();
@@ -97,7 +100,8 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-discord", {
         body: { action: "disconnect", session_token: sessionToken },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur déconnexion");
+      if (message) { toast.error(message); return; }
       setBotInfo(null); setIsConnected(false); setBotToken("");
       toast.success("Bot déconnecté");
     } finally { setLoading(false); }
@@ -111,7 +115,8 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-discord", {
         body: { action: "save_public_key", session_token: sessionToken, public_key: pk },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde clé publique");
+      if (message) { toast.error(message); return; }
       toast.success("Clé publique enregistrée");
       await loadConfig();
     } finally { setPublicKeySaving(false); }
@@ -123,7 +128,8 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-discord", {
         body: { action: "test_bot", session_token: sessionToken },
       });
-      if (error || data?.error) { toast.error(data?.error || "Le bot ne répond pas"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Le bot ne répond pas");
+      if (message) { toast.error(message); return; }
       toast.success("Le bot répond correctement !");
     } finally { setTestLoading(false); }
   };

@@ -15,10 +15,10 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.114.0` (dernière version : **v2.114.0** — Historique des points (gains & dépenses) accessible depuis Profil et Gifts).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.118.1` (dernière version : **v2.118.1** — remix fiabilisé avec redéploiement forcé des edge functions).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
-     git tag -a v2.114.1 -m "Nouvelle feature X"
+     git tag -a v2.118.2 -m "Nouvelle feature X"
      git push --tags
      ```
 
@@ -40,12 +40,12 @@ Côté remix, en local :
 git fetch upstream --tags
 
 # Option A — version unique (toujours safe)
-git cherry-pick v2.114.0
+git cherry-pick v2.118.1
 
 # Option B — plage de versions (fonctionne seulement si les tags
 # pointent vers des commits DISTINCTS, c.-à-d. pour les versions
 # taguées APRÈS la mise en place de ce système)
-git cherry-pick v2.113.0^..v2.114.0
+git cherry-pick v2.118.0^..v2.118.1
 ```
 
 > **Pour l'historique existant (v2.88.0 → v2.92.1)** : les 7 premiers tags pointent vers le même commit consolidé. Utilise plutôt la **méthode chat IA** (cf. §2) ou compare manuellement avec `git diff upstream/main -- src/` pour synchroniser un remix qui n'a pas encore ces versions.
@@ -58,9 +58,10 @@ git add -A && git cherry-pick --continue
 
 Push GitHub → Lovable Cloud du remix sync automatiquement.
 - ✅ Frontend `src/**`
-- ✅ Edge functions `supabase/functions/**` (redéploiement auto)
+- ✅ Edge functions `supabase/functions/**` (redéploiement forcé via marqueur `.lovable-redeploy` généré par `sync-from-upstream.yml`)
 - ✅ Migrations SQL `supabase/migrations/**` : les fichiers sont copiés dans la PR, puis le workflow GitHub lance automatiquement `apply-migrations` après merge sur `main` si le secret GitHub `SUPABASE_DB_URL` existe dans le repo remix. À configurer une seule fois par repo remix.
 - ✅ `supabase/config.toml` (déclarations de fonctions, `verify_jwt`)
+- ✅ Templates `.github/workflows-template-for-remix/**` dont `deploy-edge-functions.yml` pour backend Supabase externe
 
 ### Ce que GitHub NE sync PAS (à faire manuellement après push)
 
@@ -113,13 +114,21 @@ Ces fichiers contiennent le branding ou les données propres au remix :
 
 Ces fichiers sont régénérés automatiquement par Lovable Cloud sur le remix.
 
+## 🧪 Validation anti-remix incomplet
+
+Le workflow `sync-from-upstream.yml` vérifie maintenant que les fonctions critiques existent (`admin-telegram`, `admin-discord`, `discord-verify`, `telegram-webhook`, `admin-api-credentials`, `cart-api`, `track-ip`, auth, etc.) et génère un fichier `supabase/functions/<name>/.lovable-redeploy` dans chaque fonction copiée.
+
+Objectif : éviter les remixes où le panel admin existe mais où l'enregistrement des tokens Telegram/Discord/API échoue car la fonction backend n'a jamais été redéployée.
+
+---
+
 ## ✅ Toujours safe à copier
 
 - `src/components/**` (sauf composants liés au branding listés au-dessus)
 - `src/hooks/**`
 - `src/pages/**`
 - `src/lib/**`
-- `supabase/functions/**` (edge functions — redéploiement automatique)
+- `supabase/functions/**` (edge functions — le workflow ajoute `.lovable-redeploy` dans chaque fonction pour forcer le redéploiement)
 - `supabase/migrations/**` (rejouer dans l'ordre via `supabase--migration`)
 
 ---
@@ -149,7 +158,8 @@ Si le champ `scope` est absent → considérer comme `safe-remix` par défaut.
 
 Après une sync `requires-config`, vérifier que ces secrets existent côté remix :
 
-- `TELEGRAM_BOT_TOKEN` — token du bot Telegram du remix
+- `AES_ENCRYPTION_KEY` — obligatoire pour sessions, tokens bot Telegram/Discord et clés API chiffrées
+- `TELEGRAM_BOT_TOKEN` — token du bot Telegram du remix (fallback/env ; préférer la sauvegarde DB via panel admin)
 - `TENOR_API_KEY` — clé Tenor pour les GIFs (partageable)
 - `LOVABLE_API_KEY` — auto-fourni si Lovable AI utilisé
 - Clés BTCPay / ETH / LTC wallets — propres à chaque remix
