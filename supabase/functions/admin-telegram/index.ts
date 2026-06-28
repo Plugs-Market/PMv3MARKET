@@ -256,13 +256,22 @@ Deno.serve(async (req) => {
         );
       }
 
-      // Validate token with Telegram API
-      const tgRes = await fetch(`https://api.telegram.org/bot${bot_token}/getMe`);
-      const tgData = await tgRes.json();
-
-      if (!tgRes.ok || !tgData.ok) {
+      // Pre-validate token format to avoid calling Telegram with garbage
+      const token = String(bot_token).trim();
+      if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) {
         return new Response(
-          JSON.stringify({ error: "Token invalide — vérifiez avec @BotFather" }),
+          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Validate token with Telegram API
+      const tgRes = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+      const tgData = await tgRes.json().catch(() => ({}));
+
+      if (!tgRes.ok || !tgData?.ok) {
+        return new Response(
+          JSON.stringify({ error: `Token invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
