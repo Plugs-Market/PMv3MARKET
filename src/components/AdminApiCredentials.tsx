@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 
 type Item = {
   provider: "bitrefill" | "kinguin" | "cbdeau";
@@ -27,8 +28,8 @@ const call = async (action: string, payload: Record<string, unknown> = {}) => {
   const { data, error } = await supabase.functions.invoke("admin-api-credentials", {
     body: { action, session_token, ...payload },
   });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  const message = await getAdminFunctionErrorMessage(data, error, "Action API impossible");
+  if (message) throw new Error(message);
   return data;
 };
 

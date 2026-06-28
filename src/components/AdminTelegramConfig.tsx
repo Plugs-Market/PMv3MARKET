@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 
 interface AdminTelegramConfigProps {
   onBack: () => void;}
@@ -66,7 +67,8 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token");
+      if (message) { toast.error(message); return; }
       if (data?.bot_info) {
         setBotInfo(data.bot_info);
         setIsConnected(true);
@@ -83,7 +85,8 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "disconnect", session_token: sessionToken },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur déconnexion");
+      if (message) { toast.error(message); return; }
       setBotInfo(null);
       setIsConnected(false);
       setBotToken("");
@@ -102,7 +105,8 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "save_backup_token", session_token: sessionToken, bot_token: backupBotToken.trim() },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token secours");
+      if (message) { toast.error(message); return; }
       setBackupBotToken("•".repeat(20) + backupBotToken.slice(-4));
       setHasBackup(true);
       toast.success(
@@ -120,7 +124,8 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "clear_backup_token", session_token: sessionToken },
       });
-      if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur suppression token secours");
+      if (message) { toast.error(message); return; }
       setBackupBotToken("");
       setHasBackup(false);
       toast.success("Token de secours supprimé");
@@ -134,7 +139,8 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
         body: { action: "test_bot", session_token: sessionToken },
       });
-      if (error || data?.error) { toast.error(data?.error || "Le bot ne répond pas"); return; }
+      const message = await getAdminFunctionErrorMessage(data, error, "Le bot ne répond pas");
+      if (message) { toast.error(message); return; }
       toast.success("Le bot fonctionne correctement !");
     } catch { toast.error("Erreur de test"); }
     finally { setTestLoading(false); }
@@ -155,8 +161,9 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           telegram_id: trimmed === "" ? null : Number(trimmed),
         },
       });
-      if (error || data?.error) {
-        toast.error(data?.error || "Erreur sauvegarde");
+      const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde");
+      if (message) {
+        toast.error(message);
         return;
       }
       toast.success(trimmed ? "Telegram ID admin lié ✅" : "Liaison supprimée");

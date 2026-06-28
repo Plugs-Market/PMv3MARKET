@@ -60,8 +60,8 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé.</li>
           <li>Les <b>edge functions supprimées</b> côté source sont retirées du remix automatiquement.</li>
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés.</li>
-          <li>Le workflow optionnel <code>deploy-edge-functions.yml</code> est aussi copié (utile seulement si le remix utilise un Supabase externe avec <code>SUPABASE_ACCESS_TOKEN</code>).</li>
-          <li><b>Les edge functions ne sont PAS redéployées</b> par le simple merge GitHub sur Lovable Cloud : ouvre l'éditeur Lovable du remix une fois pour déclencher le redéploiement, ou utilise le workflow optionnel ci-dessus.</li>
+          <li>Le workflow ajoute un marqueur <code>.lovable-redeploy</code> dans chaque dossier <code>supabase/functions</code> pour forcer le redéploiement complet côté Lovable Cloud.</li>
+          <li>Le workflow optionnel <code>deploy-edge-functions.yml</code> est aussi copié pour les remixes qui utilisent un backend externe avec <code>SUPABASE_ACCESS_TOKEN</code>.</li>
           <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
           <li>Les règles CSS globales sont à mettre dans <code>src/styles/global-overrides.css</code> (synchronisé) — <code>src/index.css</code> reste figé par remix.</li>
         </ul>
@@ -72,7 +72,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Ajoute UNE SEULE FOIS le secret GitHub Actions : <b>UPSTREAM_TOKEN</b> (PAT classique scope <code>repo</code>, accès source + remix)</li>
           <li>Actions → <i>Update remix depuis Plugs Market v2</i> → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
           <li>Après merge : applique les <b>migrations SQL</b> et vérifie les <b>secrets / buckets</b> listés dans la PR (Cloud → Secrets / Storage)</li>
-          <li>Ouvre l'éditeur Lovable du remix une fois pour déclencher le <b>redéploiement des edge functions</b></li>
+          <li>Teste Admin → Telegram/Discord → Connecter un token : la PR liste maintenant toutes les fonctions forcées au redéploiement.</li>
         </ol>
       </div>
 

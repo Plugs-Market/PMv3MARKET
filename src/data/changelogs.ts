@@ -36,6 +36,47 @@ export interface ChangelogEntry {
 export const changelogs: ChangelogEntry[] = [
 
   {
+    version: "2.118.1",
+    date: "2026-06-28",
+    title: "Remix fiabilisé : redéploiement forcé des edge functions",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔁 REMIX — EDGE FUNCTIONS TOUJOURS DÉPLOYÉES ━━━━━━━━━━",
+      "Correction du problème où, après un remix/sync GitHub, certaines edge functions comme `admin-telegram`, `admin-discord` ou `admin-api-credentials` n'étaient pas redéployées : les tokens bot pouvaient alors ne pas se sauvegarder même si l'UI était présente.",
+      "Le workflow `sync-from-upstream.yml` vérifie maintenant la présence des fonctions critiques (`admin-telegram`, `admin-discord`, `discord-verify`, `telegram-webhook`, `cart-api`, `track-ip`, auth, etc.) et stoppe la sync si une fonction indispensable manque.",
+      "Le workflow génère automatiquement un marqueur `.lovable-redeploy` dans chaque dossier `supabase/functions/<name>` pour forcer Lovable Cloud à voir toutes les fonctions comme modifiées et à redéployer le backend complet du remix après merge.",
+      "Ajout d'un workflow template `deploy-edge-functions.yml` pour les remixes qui utilisent un Supabase externe : il déploie toutes les edge functions si les secrets GitHub `SUPABASE_ACCESS_TOKEN` et `SUPABASE_PROJECT_ID` existent, sinon il se désactive proprement sur Lovable Cloud.",
+      "━━━━━━━━━━ 🧯 MESSAGES D'ERREUR ADMIN PLUS CLAIRS ━━━━━━━━━━",
+      "Les pages Admin Telegram, Discord et API affichent maintenant une erreur explicite quand une fonction serveur est absente/non déployée ou quand `AES_ENCRYPTION_KEY` manque, au lieu d'un simple message générique de sauvegarde impossible.",
+      "Les fonctions `admin-telegram` et `admin-discord` renvoient maintenant une erreur contrôlée si `AES_ENCRYPTION_KEY` n'est pas configurée, ce qui évite les crashs silencieux pendant l'enregistrement des tokens.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "Aucune migration SQL requise.",
+      "Après merge de cette version sur un remix Lovable Cloud, vérifier que la PR contient les marqueurs `.lovable-redeploy`, puis tester Admin → Telegram/Discord/API. Si le backend externe est utilisé, copier `.github/workflows-template-for-remix/deploy-edge-functions.yml` dans `.github/workflows/` et définir `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_ID`.",
+      "Secret indispensable à vérifier sur chaque remix : `AES_ENCRYPTION_KEY` (utilisé pour chiffrer sessions, tokens bot et clés API).",
+    ],
+    files: {
+      created: [
+        "src/lib/adminFunctionErrors.ts",
+        ".github/workflows-template-for-remix/deploy-edge-functions.yml",
+      ],
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/components/AdminTelegramConfig.tsx",
+        "src/components/AdminDiscordConfig.tsx",
+        "src/components/AdminApiCredentials.tsx",
+        "supabase/functions/admin-telegram/index.ts",
+        "supabase/functions/admin-discord/index.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "REMIX_SYNC.md",
+        ".lovable/REMIX_SYNC.md",
+      ],
+    },
+  },
+
+  {
     version: "2.118.0",
     date: "2026-06-28",
     title: "Sécurité user-agent durcie + système de thèmes installables (mis en pause)",

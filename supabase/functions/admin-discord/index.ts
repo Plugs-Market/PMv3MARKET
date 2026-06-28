@@ -32,7 +32,8 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 }
 
 async function getKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
@@ -2096,7 +2097,11 @@ ${rows}
     });
 
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
+    const rawMessage = (e as Error).message || "Erreur serveur";
+    const message = rawMessage.includes("AES_ENCRYPTION_KEY")
+      ? "Configuration backend incomplète : AES_ENCRYPTION_KEY manque sur ce remix"
+      : rawMessage;
+    return new Response(JSON.stringify({ error: message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
