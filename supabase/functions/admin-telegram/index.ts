@@ -319,12 +319,19 @@ Deno.serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      // Validate token via Telegram getMe (don't activate webhook)
-      const tgRes = await fetch(`https://api.telegram.org/bot${bot_token}/getMe`);
-      const tgData = await tgRes.json();
-      if (!tgRes.ok || !tgData.ok) {
+      const bToken = String(bot_token).trim();
+      if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(bToken)) {
         return new Response(
-          JSON.stringify({ error: "Token de secours invalide — vérifiez avec @BotFather" }),
+          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Validate token via Telegram getMe (don't activate webhook)
+      const tgRes = await fetch(`https://api.telegram.org/bot${bToken}/getMe`);
+      const tgData = await tgRes.json().catch(() => ({}));
+      if (!tgRes.ok || !tgData?.ok) {
+        return new Response(
+          JSON.stringify({ error: `Token de secours invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
