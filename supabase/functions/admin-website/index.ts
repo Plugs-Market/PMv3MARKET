@@ -13,13 +13,25 @@ function json(data: unknown, status = 200) {
   });
 }
 
+class ConfigError extends Error {}
+
 async function verifyAdmin(supabase: any, sessionToken: string) {
-  const tokenHash = await hashSessionToken(sessionToken);
+  let tokenHash: string;
+  let legacyHash: string;
+  try {
+    tokenHash = await hashSessionToken(sessionToken);
+    legacyHash = await legacySessionTokenHash(sessionToken);
+  } catch (e: any) {
+    if (String(e?.message || "").includes("AES_ENCRYPTION_KEY")) {
+      throw new ConfigError("AES_ENCRYPTION_KEY n'est pas configuré sur ce projet. Ajoutez-le dans les secrets Lovable Cloud puis réessayez.");
+    }
+    throw e;
+  }
 
   const { data: session } = await supabase
     .from("session_tokens")
     .select("user_id, expires_at")
-    .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)])
+    .in("token_hash", [tokenHash, legacyHash])
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
 
@@ -387,7 +399,10 @@ Deno.serve(async (req) => {
     }
 
     return json({ success: false, error: "Action inconnue" }, 400);
-  } catch (e) {
-    return json({ success: false, error: e.message }, 500);
+  } catch (e: any) {
+    if (e instanceof ConfigError) {
+      return json({ success: false, error: e.message, code: "MISSING_AES_KEY" }, 500);
+    }
+    return json({ success: false, error: e?.message ?? "Erreur serveur" }, 500);
   }
 });
