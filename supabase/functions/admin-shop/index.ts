@@ -1185,11 +1185,27 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_payment_methods") {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("payment_methods")
         .select("id, code, label, is_enabled, sort_order")
         .order("sort_order", { ascending: true });
       if (error) throw error;
+      // Auto-seed defaults on fresh remixes where the seed migration didn't populate the catalog.
+      if (!data || data.length === 0) {
+        const defaults = [
+          { code: "btc", label: "Bitcoin (BTC)", is_enabled: true, sort_order: 1 },
+          { code: "ltc", label: "Litecoin (LTC)", is_enabled: true, sort_order: 2 },
+          { code: "eth", label: "Ethereum (ETH)", is_enabled: true, sort_order: 3 },
+          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 4 },
+          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 5 },
+        ];
+        await supabase.from("payment_methods").upsert(defaults, { onConflict: "code", ignoreDuplicates: true });
+        const reread = await supabase
+          .from("payment_methods")
+          .select("id, code, label, is_enabled, sort_order")
+          .order("sort_order", { ascending: true });
+        data = reread.data || [];
+      }
       return new Response(
         JSON.stringify({ success: true, methods: data || [] }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
