@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-import heroVideoAsset from "@/assets/hero-banner.mp4.asset.json";
-import heroBannerAsset from "@/assets/hero-banner.jpg.asset.json";
 
-// Default theme media bundled via Lovable CDN — served from cache, no DB hit.
-const DEFAULT_BANNER_URL = heroBannerAsset.url;
-const DEFAULT_BANNER_VIDEOS = [heroVideoAsset.url];
+// Default theme media shipped as static public files so they survive a remix
+// (Lovable Assets are tied to the upstream project_id and don't serve from a
+// remixed project — these fallbacks always work).
+const DEFAULT_BANNER_URL = "/defaults/hero-banner.jpg";
+const DEFAULT_BANNER_VIDEOS = ["/defaults/hero-banner.mp4"];
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = {
