@@ -112,7 +112,7 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
     supabase.from("categories").select("id,name,sort_order").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
-    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled,show_on_home,is_active").order("is_pinned", { ascending: false }).order("sort_order"),
+    supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled,show_on_home,is_active,referral_cashback_enabled,referral_cashback_percent").order("is_pinned", { ascending: false }).order("sort_order"),
     supabase.from("product_categories").select("product_id,category_id"),
     supabase.from("product_subcategories").select("product_id,subcategory_id"),
     supabase.from("product_variants").select("id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction,kinguin_product_id,kinguin_margin_percent,kinguin_meta").order("sort_order"),
@@ -176,6 +176,8 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       stock_tracking_enabled: !!p.stock_tracking_enabled,
       show_on_home: p.show_on_home !== false,
       is_active: p.is_active !== false,
+      referral_cashback_enabled: !!p.referral_cashback_enabled,
+      referral_cashback_percent: Number(p.referral_cashback_percent ?? 0),
       image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
       video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
@@ -516,7 +518,7 @@ Deno.serve(async (req) => {
 
     // --- ADD PRODUCT ---
     if (action === "add_product") {
-      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, show_on_home, is_active } = body;
+      const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, show_on_home, is_active, referral_cashback_enabled, referral_cashback_percent } = body;
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const encDesc = description ? await encryptAES(description) : null;
@@ -539,6 +541,8 @@ Deno.serve(async (req) => {
         stats_public: !!stats_public,
         show_on_home: show_on_home !== false,
         is_active: is_active !== false,
+        referral_cashback_enabled: !!referral_cashback_enabled,
+        referral_cashback_percent: Math.max(0, Math.min(100, Number(referral_cashback_percent) || 0)),
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
       if (error) throw error;
@@ -562,7 +566,7 @@ Deno.serve(async (req) => {
 
     // --- UPDATE PRODUCT ---
     if (action === "update_product") {
-      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, show_on_home, is_active } = body;
+      const { id, name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, show_on_home, is_active, referral_cashback_enabled, referral_cashback_percent } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       let finalImgs: string[] | null = null;
@@ -589,6 +593,8 @@ Deno.serve(async (req) => {
       if (stats_public !== undefined) updates.stats_public = !!stats_public;
       if (show_on_home !== undefined) updates.show_on_home = !!show_on_home;
       if (is_active !== undefined) updates.is_active = !!is_active;
+      if (referral_cashback_enabled !== undefined) updates.referral_cashback_enabled = !!referral_cashback_enabled;
+      if (referral_cashback_percent !== undefined) updates.referral_cashback_percent = Math.max(0, Math.min(100, Number(referral_cashback_percent) || 0));
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;
