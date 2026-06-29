@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.118.1"
+        description: "Version source à copier : main ou tag ex v2.119.0"
         required: true
         default: "main"
 
