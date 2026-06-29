@@ -881,28 +881,79 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           </div>
           <div className="space-y-4 py-2">
 
-            <Input
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="Nom du produit..."
-             
-            />
-            <Textarea
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Description..."
-              rows={3}
-             
-            />
-            <Input
-              type="number"
-              value={form.price}
-              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-              placeholder="Prix (€)..."
-              step="0.01"
-              min="0"
-             
-            />
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">Titre</label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="Nom du produit..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">Description</label>
+              <Textarea
+                value={form.description}
+                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                placeholder="Description..."
+                rows={3}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">Prix (€)</label>
+              <Input
+                type="number"
+                value={form.price}
+                onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                placeholder="Prix (€)..."
+                step="0.01"
+                min="0"
+              />
+            </div>
+
+            {/* Cashback parrainage */}
+            <div className="rounded-xl border border-border bg-secondary/30 p-3 space-y-3">
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, referral_cashback_enabled: !f.referral_cashback_enabled }))}
+                className="w-full flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2 text-left">
+                  <TrendingUp size={16} className={form.referral_cashback_enabled ? "text-primary" : "text-muted-foreground"} />
+                  <div>
+                    <div className="text-sm font-medium text-foreground">Cashback parrainage</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Crédite un % au parrain (POSTAL & SERVICES uniquement, parrain inscrit)
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                    form.referral_cashback_enabled ? "bg-primary border-primary" : "bg-secondary border-border"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-background transition-transform ${
+                      form.referral_cashback_enabled ? "translate-x-5" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+              {form.referral_cashback_enabled && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground">Pourcentage reversé au parrain (%)</label>
+                  <Input
+                    type="number"
+                    value={form.referral_cashback_percent}
+                    onChange={(e) => setForm((f) => ({ ...f, referral_cashback_percent: e.target.value }))}
+                    placeholder="ex: 5"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                  />
+                </div>
+              )}
+            </div>
+
 
             {/* Product Types (multi-select) */}
             <div className="space-y-2">
