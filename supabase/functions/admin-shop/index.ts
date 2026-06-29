@@ -593,6 +593,8 @@ Deno.serve(async (req) => {
       if (stats_public !== undefined) updates.stats_public = !!stats_public;
       if (show_on_home !== undefined) updates.show_on_home = !!show_on_home;
       if (is_active !== undefined) updates.is_active = !!is_active;
+      if (referral_cashback_enabled !== undefined) updates.referral_cashback_enabled = !!referral_cashback_enabled;
+      if (referral_cashback_percent !== undefined) updates.referral_cashback_percent = Math.max(0, Math.min(100, Number(referral_cashback_percent) || 0));
       if (Object.keys(updates).length > 0) {
         const { error } = await supabase.from("products").update(updates).eq("id", id);
         if (error) throw error;
