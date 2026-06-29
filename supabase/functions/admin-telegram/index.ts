@@ -701,8 +701,7 @@ Deno.serve(async (req) => {
 
       const { error } = await supabase
         .from("telegram_welcome")
-        .update(updateData)
-        .eq("id", 1);
+        .upsert({ id: 1, ...updateData }, { onConflict: "id" });
 
       if (error) {
         console.error("save_welcome update error:", error);
