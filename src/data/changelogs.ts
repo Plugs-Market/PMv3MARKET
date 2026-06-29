@@ -34,6 +34,47 @@ export interface ChangelogEntry {
  * Le champ `files` permet de savoir exactement quels fichiers comparer lors d'une mise à jour cross-projet.
  */
 export const changelogs: ChangelogEntry[] = [
+  {
+    version: "2.119.0",
+    date: "2026-06-29",
+    title: "Cashback parrainage par produit + UI éditeur produit",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 💸 CASHBACK PARRAINAGE PAR PRODUIT ━━━━━━━━━━",
+      "Nouveau système permettant à l'admin de configurer un **pourcentage de cashback parrainage** par produit (toggle on/off + champ %). À chaque commande payée, le parrain inscrit sur le site reçoit automatiquement sur son portefeuille la somme des % définis sur chaque ligne de panier éligible.",
+      "Éligibilité : uniquement les produits de type **ENVOIE POSTAL** ou **SERVICES** et uniquement si le parrain est un membre **inscrit sur le site** (un parrain qui n'utilise que le bot Telegram sans compte web ne gagne rien).",
+      "Exemple : panier de 3 produits à 100 € chacun avec respectivement 5 %, 3 % et 0 % → le parrain reçoit **8 €** sur son wallet.",
+      "━━━━━━━━━━ 🛡️ GARDE-FOUS DE SÉCURITÉ ━━━━━━━━━━",
+      "Cashback crédité **une seule fois**, lors de la **première transition** d'une commande vers le statut « payée ». Les changements de statut manuels effectués ensuite par un admin ne peuvent plus jamais re-créditer le parrain.",
+      "Insertion atomique avec contrainte d'unicité sur `order_id` : impossible de doubler un paiement même en cas de course concurrente. Le solde du parrain n'est mis à jour que si la ligne de crédit a réellement été insérée.",
+      "Plafonds défensifs : le pourcentage est borné à 100 %, le montant crédité ne peut jamais excéder le total de la commande, et le montant doit être ≥ 0 (CHECK SQL).",
+      "Exclusions : auto-parrainage interdit (acheteur ≠ parrain), commandes payées avec un gift ignorées, RLS forcée sur la table de crédits + écritures réservées au trigger `SECURITY DEFINER`.",
+      "━━━━━━━━━━ ✨ UI ÉDITEUR PRODUIT ━━━━━━━━━━",
+      "Ajout des libellés **Titre**, **Description** et **Prix (€)** au-dessus de chaque champ du formulaire de création/édition produit pour une meilleure lisibilité.",
+      "Nouvelle section **Cashback parrainage** juste sous le champ Prix : toggle d'activation + champ pourcentage qui apparaît dynamiquement.",
+      "━━━━━━━━━━ 🐛 CORRECTIFS ━━━━━━━━━━",
+      "Correction du bug où la configuration cashback d'un produit semblait revenir à « désactivé » à la réouverture de la fiche produit. Les champs `referral_cashback_enabled` et `referral_cashback_percent` n'étaient pas exposés par le hook `useShopData` — désormais persistés et relus correctement.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "**Migrations SQL à appliquer** sur le remix (Database → Migrations) :",
+      "1. Ajout colonnes `products.referral_cashback_enabled` (boolean, défaut false) et `products.referral_cashback_percent` (numeric, défaut 0).",
+      "2. Création table `public.referral_cashback_credits` (order_id UNIQUE, referrer_user_id, buyer_user_id, amount_eur, created_at) + GRANTs + RLS + FORCE RLS + CHECK `amount_eur >= 0`.",
+      "3. Fonction `public.award_referral_cashback_on_order()` (SECURITY DEFINER) + trigger `trg_award_referral_cashback` sur `public.orders` (AFTER INSERT OR UPDATE OF status).",
+      "Aucun nouveau secret. Aucune nouvelle edge function. Aucun bucket storage.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminProductsSection.tsx",
+        "src/hooks/useShopData.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "CHANGELOG.md",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+      ],
+    },
+  },
+
 
   {
     version: "2.118.1",
