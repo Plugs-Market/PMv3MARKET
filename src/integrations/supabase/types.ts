@@ -3985,6 +3985,8 @@ export type Database = {
           name: string
           price: number
           product_type: string
+          referral_cashback_enabled: boolean
+          referral_cashback_percent: number
           show_on_home: boolean
           sort_order: number
           stats_public: boolean
@@ -4018,6 +4020,8 @@ export type Database = {
           name: string
           price?: number
           product_type?: string
+          referral_cashback_enabled?: boolean
+          referral_cashback_percent?: number
           show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
@@ -4051,6 +4055,8 @@ export type Database = {
           name?: string
           price?: number
           product_type?: string
+          referral_cashback_enabled?: boolean
+          referral_cashback_percent?: number
           show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
@@ -4096,6 +4102,33 @@ export type Database = {
           id?: string
           key?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      referral_cashback_credits: {
+        Row: {
+          amount_eur: number
+          buyer_user_id: string
+          created_at: string
+          id: string
+          order_id: string
+          referrer_user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          buyer_user_id: string
+          created_at?: string
+          id?: string
+          order_id: string
+          referrer_user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          buyer_user_id?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+          referrer_user_id?: string
         }
         Relationships: []
       }
