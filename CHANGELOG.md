@@ -8,6 +8,23 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.119.0] - 2026-06-29
+
+### Cashback parrainage par produit + UI éditeur produit
+
+- **Cashback parrainage par produit** : nouveau toggle on/off + champ pourcentage dans l'éditeur admin produit. À chaque commande **payée**, le parrain inscrit sur le site reçoit automatiquement sur son wallet la somme des cashbacks définis sur chaque ligne de panier éligible (ENVOIE POSTAL & SERVICES uniquement).
+- **Garde-fous** : crédit unique lors de la **première transition vers `payée`** (les changements de statut manuels ultérieurs ne re-créditent plus), insertion atomique idempotente (`UNIQUE(order_id)`), plafond `montant ≤ total commande`, pourcentage borné `0–100 %`, contrainte `amount_eur ≥ 0`, auto-parrainage interdit, paiement `gift` exclu, RLS forcée.
+- **UI éditeur produit** : ajout des libellés **Titre / Description / Prix (€)** au-dessus de chaque champ pour une meilleure lisibilité. Nouvelle section **Cashback parrainage** sous le prix.
+- **Fix** : le toggle cashback revenait à « désactivé » à la réouverture du produit. Les champs `referral_cashback_enabled` / `referral_cashback_percent` sont désormais exposés par `useShopData` et relus correctement.
+
+**Edge functions impactées** : `admin-shop` (modifiée — list/add/update produit étendus).
+**Migrations SQL à appliquer manuellement sur les remixes** :
+1. `products.referral_cashback_enabled` + `products.referral_cashback_percent`.
+2. Table `public.referral_cashback_credits` (+ GRANTs, RLS forcée, CHECK amount ≥ 0).
+3. Fonction `award_referral_cashback_on_order()` + trigger `trg_award_referral_cashback` sur `public.orders`.
+
+---
+
 ## [2.97.1] - 2026-06-12
 
 ### Tchat groupe — lecteur vidéo, preview frame & upload poster
