@@ -56,6 +56,8 @@ interface ProductForm {
   stats_public: boolean;
   show_on_home: boolean;
   is_active: boolean;
+  referral_cashback_enabled: boolean;
+  referral_cashback_percent: string;
 }
 
 const emptyForm: ProductForm = {
@@ -76,6 +78,8 @@ const emptyForm: ProductForm = {
   stats_public: false,
   show_on_home: true,
   is_active: true,
+  referral_cashback_enabled: false,
+  referral_cashback_percent: "",
 };
 
 const newGid = () => `g_${Math.random().toString(36).slice(2, 10)}`;
