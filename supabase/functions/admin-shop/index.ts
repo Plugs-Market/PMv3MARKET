@@ -541,6 +541,8 @@ Deno.serve(async (req) => {
         stats_public: !!stats_public,
         show_on_home: show_on_home !== false,
         is_active: is_active !== false,
+        referral_cashback_enabled: !!referral_cashback_enabled,
+        referral_cashback_percent: Math.max(0, Math.min(100, Number(referral_cashback_percent) || 0)),
         sort_order: (maxOrder?.sort_order ?? 0) + 1,
       }).select("id").single();
       if (error) throw error;
