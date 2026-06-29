@@ -176,6 +176,8 @@ async function loadShopData(supabase: ReturnType<typeof createClient>) {
       stock_tracking_enabled: !!p.stock_tracking_enabled,
       show_on_home: p.show_on_home !== false,
       is_active: p.is_active !== false,
+      referral_cashback_enabled: !!p.referral_cashback_enabled,
+      referral_cashback_percent: Number(p.referral_cashback_percent ?? 0),
       image_group_ids: Array.isArray(p.image_group_ids) ? p.image_group_ids : [],
       video_group_ids: Array.isArray(p.video_group_ids) ? p.video_group_ids : [],
       category_ids: pcMap.get(p.id) || [],
