@@ -222,6 +222,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       stats_public: !!p.stats_public,
       show_on_home: p.show_on_home !== false,
       is_active: p.is_active !== false,
+      referral_cashback_enabled: !!(p as any).referral_cashback_enabled,
+      referral_cashback_percent: (p as any).referral_cashback_percent != null ? String((p as any).referral_cashback_percent) : "",
     });
     enterForm("edit", p.name);
   };
