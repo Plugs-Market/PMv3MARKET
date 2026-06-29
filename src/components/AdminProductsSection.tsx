@@ -552,6 +552,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       stats_public: form.stats_public,
       show_on_home: form.show_on_home,
       is_active: form.is_active,
+      referral_cashback_enabled: form.referral_cashback_enabled,
+      referral_cashback_percent: form.referral_cashback_percent ? Math.max(0, Math.min(100, parseFloat(form.referral_cashback_percent) || 0)) : 0,
       category_ids: form.category_ids,
       subcategory_ids: form.subcategory_ids,
       variants: form.variants
