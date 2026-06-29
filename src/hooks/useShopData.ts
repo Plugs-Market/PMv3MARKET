@@ -152,6 +152,8 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     stats_public: !!p.stats_public,
     show_on_home: p.show_on_home !== false,
     is_active: p.is_active !== false,
+    referral_cashback_enabled: !!p.referral_cashback_enabled,
+    referral_cashback_percent: Number(p.referral_cashback_percent ?? 0),
     stock_unit: p.stock_unit === "g" ? "g" : "unit",
     stock_tracking_enabled: !!p.stock_tracking_enabled,
     stocks: p.stocks && typeof p.stocks === "object"
