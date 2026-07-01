@@ -177,12 +177,20 @@ Deno.serve(async (req) => {
 
   let matchedOrder: any = null;
   if (orderIdPrefix) {
+    // PostgREST ne supporte pas fiablement le cast ::text sur UUID dans un ilike.
+    // On récupère les commandes PayPal F&F candidates et on filtre côté JS.
     const { data: orders } = await supabase
       .from("orders")
       .select("id, user_id, total, status, payment_method")
-      .ilike("id::text", `${orderIdPrefix}%`)
-      .limit(2);
-    if (orders && orders.length === 1) matchedOrder = orders[0];
+      .eq("payment_method", "paypal_ff")
+      .in("status", ["en_attente", "payee", "livree"])
+      .order("created_at", { ascending: false })
+      .limit(500);
+    const prefix = orderIdPrefix.toLowerCase();
+    const candidates = (orders || []).filter((o: any) =>
+      String(o.id).toLowerCase().startsWith(prefix)
+    );
+    if (candidates.length === 1) matchedOrder = candidates[0];
   }
 
   if (!matchedOrder) {
