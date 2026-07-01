@@ -1292,21 +1292,114 @@ Deno.serve(async (req) => {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+
+      // Recovery path: before the DB idempotency fix, PayPal IPN could be VERIFIED
+      // but fail on the final order update because the transaction id had already
+      // been reserved for the same order. When the buyer comes back, safely replay
+      // only those already-verified IPN logs for their own pending order.
+      let effectiveOrder = o;
+      if (effectiveOrder.status === "en_attente" && effectiveOrder.payment_method === "paypal_ff") {
+        const { data: pps } = await supabase
+          .from("paypal_ff_settings")
+          .select("paypal_email")
+          .eq("id", 1)
+          .maybeSingle();
+        const expectedPaypalEmail = String(pps?.paypal_email || "").trim().toLowerCase();
+
+        const { data: recoverableLogs } = await supabase
+          .from("paypal_ipn_logs")
+          .select("id, normalized_txn_id, payer_email, receiver_email, mc_gross, mc_currency, payment_status, reason, created_at")
+          .eq("matched_order_id", effectiveOrder.id)
+          .eq("verification_result", "error")
+          .ilike("reason", "update_failed=%")
+          .order("created_at", { ascending: false })
+          .limit(5);
+
+        const recoverable = (recoverableLogs || []).find((log: any) => {
+          const tx = String(log.normalized_txn_id || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+          const receiver = String(log.receiver_email || "").trim().toLowerCase();
+          const currency = String(log.mc_currency || "").toUpperCase();
+          const amount = Number(log.mc_gross);
+          return (
+            tx.length >= 8 &&
+            log.payment_status === "Completed" &&
+            (!currency || currency === "EUR") &&
+            amount + 0.01 >= Number(effectiveOrder.total) &&
+            !!expectedPaypalEmail &&
+            receiver === expectedPaypalEmail
+          );
+        });
+
+        if (recoverable) {
+          const txid = normalizePaypalFFTransactionId(recoverable.normalized_txn_id);
+          const amount = Number(recoverable.mc_gross);
+          const { data: reserved } = await supabase.rpc("reserve_paypal_ff_transaction_id", {
+            _transaction_id: txid,
+            _order_id: effectiveOrder.id,
+            _user_id: effectiveOrder.user_id,
+            _amount_eur: amount,
+            _source: "cart-api/paypal_ff_check_status_recovery",
+          });
+
+          if (reserved) {
+            const { data: updatedOrder, error: recoveryErr } = await supabase
+              .from("orders")
+              .update({
+                status: "payee",
+                paypal_ff_transaction_id: txid,
+                paypal_ff_payer_email: recoverable.payer_email || null,
+                paypal_ff_verified_at: new Date().toISOString(),
+                paypal_ff_verified_via: "ipn",
+              })
+              .eq("id", effectiveOrder.id)
+              .eq("status", "en_attente")
+              .select("id, user_id, status, total, payment_method, paypal_ff_verified_via, paypal_ff_verified_at")
+              .maybeSingle();
+
+            if (!recoveryErr && updatedOrder) {
+              effectiveOrder = updatedOrder;
+              await supabase.from("paypal_ff_payment_attempts").insert({
+                order_id: effectiveOrder.id,
+                user_id: effectiveOrder.user_id,
+                transaction_id: recoverable.normalized_txn_id,
+                normalized_transaction_id: txid,
+                payer_email: recoverable.payer_email || null,
+                amount_eur: amount,
+                status: "approved",
+                reason: "ipn_recovered_on_buyer_return",
+              }).then(() => {}, () => {});
+              await supabase.from("paypal_ipn_logs").insert({
+                txn_id: recoverable.normalized_txn_id,
+                normalized_txn_id: txid,
+                payer_email: recoverable.payer_email || null,
+                receiver_email: recoverable.receiver_email || null,
+                mc_gross: amount,
+                mc_currency: recoverable.mc_currency || null,
+                payment_status: recoverable.payment_status || null,
+                matched_order_id: effectiveOrder.id,
+                verification_result: "approved",
+                reason: "recovered_on_buyer_return",
+              }).then(() => {}, () => {});
+            }
+          }
+        }
+      }
+
       // If recharge order was just auto-paid via IPN, credit wallet now (idempotent).
       let new_balance: number | null = null;
-      if (o.status === "payee" && o.paypal_ff_verified_via === "ipn") {
+      if (effectiveOrder.status === "payee" && effectiveOrder.paypal_ff_verified_via === "ipn") {
         // Heuristic: a recharge order has the single placeholder product id.
         const { data: items } = await supabase
           .from("order_items")
           .select("product_id, price")
-          .eq("order_id", o.id);
+          .eq("order_id", effectiveOrder.id);
         const isRecharge = (items || []).every((it: any) => it.product_id === "00000000-0000-0000-0000-000000000000");
         if (isRecharge) {
           // Check if already credited by looking at a marker in attempts (status='credited')
           const { data: existing } = await supabase
             .from("paypal_ff_payment_attempts")
             .select("id")
-            .eq("order_id", o.id)
+            .eq("order_id", effectiveOrder.id)
             .eq("status", "credited")
             .limit(1);
           if (!existing || existing.length === 0) {
@@ -1315,14 +1408,14 @@ Deno.serve(async (req) => {
               .select("balance_eur")
               .eq("id", user.id)
               .maybeSingle();
-            const newBal = Number(u?.balance_eur || 0) + Number(o.total);
+            const newBal = Number(u?.balance_eur || 0) + Number(effectiveOrder.total);
             await supabase.from("app_users").update({ balance_eur: newBal }).eq("id", user.id);
             await supabase.from("paypal_ff_payment_attempts").insert({
-              order_id: o.id,
+              order_id: effectiveOrder.id,
               user_id: user.id,
               transaction_id: "IPN_CREDIT",
-              normalized_transaction_id: "IPNCREDIT" + o.id.replace(/-/g, "").slice(0, 8).toUpperCase(),
-              amount_eur: o.total,
+              normalized_transaction_id: "IPNCREDIT" + effectiveOrder.id.replace(/-/g, "").slice(0, 8).toUpperCase(),
+              amount_eur: effectiveOrder.total,
               status: "credited",
               reason: "wallet_credit_after_ipn",
             });
@@ -1332,9 +1425,9 @@ Deno.serve(async (req) => {
       }
       return new Response(JSON.stringify({
         success: true,
-        status: o.status,
-        verified_via: o.paypal_ff_verified_via || null,
-        verified_at: o.paypal_ff_verified_at || null,
+        status: effectiveOrder.status,
+        verified_via: effectiveOrder.paypal_ff_verified_via || null,
+        verified_at: effectiveOrder.paypal_ff_verified_at || null,
         new_balance,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
