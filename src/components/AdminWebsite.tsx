@@ -633,6 +633,32 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Home size={16} className="text-primary" />
+                Page d'accueil par défaut
+              </h3>
+              <p className="text-[11px] text-muted-foreground">Choisissez ce qui s'affiche sous la bannière : le catalogue de produits ou une page d'accueil dynamique (carrousels produits & blog).</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHomeLayout("catalog")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-lg border transition-colors ${homeLayout === "catalog" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <LayoutGrid size={18} />
+                  <span className="text-sm font-medium">Catalogue</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHomeLayout("home_page")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-lg border transition-colors ${homeLayout === "home_page" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Newspaper size={18} />
+                  <span className="text-sm font-medium">Home Page</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <LayoutGrid size={16} className="text-primary" />
                 Affichage produits par défaut
               </h3>
