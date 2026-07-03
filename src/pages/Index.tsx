@@ -340,6 +340,13 @@ const Index = () => {
               setSelectedSubcategoryId("");
               savePreferredMenu("__all__");
             }}
+            onViewAllPromos={() => {
+              setHomeLandingDismissed(true);
+              setSelectedCategoryId("__all__");
+              setSelectedSubcategoryId("");
+              setSortBy("promo");
+              savePreferredMenu("__all__");
+            }}
             onSelectCategory={(id) => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId(id);
