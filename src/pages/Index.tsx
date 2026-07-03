@@ -343,6 +343,7 @@ const Index = () => {
               setSelectedCategoryId("__all__");
               setSelectedSubcategoryId("");
               savePreferredMenu("__all__");
+              scrollToPageTop();
             }}
             onViewAllPromos={() => {
               setHomeLandingDismissed(true);
@@ -350,6 +351,7 @@ const Index = () => {
               setSelectedSubcategoryId("");
               setSortBy("promo");
               savePreferredMenu("__all__");
+              scrollToPageTop();
             }}
             onSelectCategory={(id) => {
               setHomeLandingDismissed(true);
