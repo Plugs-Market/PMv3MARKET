@@ -65,6 +65,16 @@ const Index = () => {
     } catch {}
     return "list";
   });
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">(() => {
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c.home_layout === "home_page" || c.home_layout === "catalog") return c.home_layout;
+      }
+    } catch {}
+    return "catalog";
+  });
 
   // Clear query params after reading them
   useEffect(() => {
