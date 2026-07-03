@@ -7,6 +7,7 @@ import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import MenuSelector from "@/components/MenuSelector";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
+import HomePageLayout from "@/components/HomePageLayout";
 
 import ContactSection from "@/components/ContactSection";
 import ProfileSection from "@/components/ProfileSection";
@@ -64,6 +65,16 @@ const Index = () => {
     } catch {}
     return "list";
   });
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">(() => {
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c.home_layout === "home_page" || c.home_layout === "catalog") return c.home_layout;
+      }
+    } catch {}
+    return "catalog";
+  });
 
   // Clear query params after reading them
   useEffect(() => {
@@ -76,24 +87,32 @@ const Index = () => {
   // Priorite cache local : on ne setState que si la valeur differe vraiment (evite le flash).
   useEffect(() => {
     const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
-    if (userExplicit) return;
+
+
 
     const apply = (data: any) => {
       const mode = data?.default_view_mode;
-      if (mode === "grid" || mode === "list") {
-        try {
-          const raw = localStorage.getItem("site_settings_cache");
-          const cached = raw ? JSON.parse(raw) : {};
-          localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
-        } catch {}
+      const layout = data?.home_layout;
+      try {
+        const raw = localStorage.getItem("site_settings_cache");
+        const cached = raw ? JSON.parse(raw) : {};
+        const patch: Record<string, unknown> = { ...cached };
+        if (mode === "grid" || mode === "list") patch.default_view_mode = mode;
+        if (layout === "home_page" || layout === "catalog") patch.home_layout = layout;
+        localStorage.setItem("site_settings_cache", JSON.stringify(patch));
+      } catch {}
+      if (!userExplicit && (mode === "grid" || mode === "list")) {
         setViewMode((prev) => (prev === mode ? prev : mode));
+      }
+      if (layout === "home_page" || layout === "catalog") {
+        setHomeLayout((prev) => (prev === layout ? prev : layout));
       }
     };
 
     const fetchFromClient = () =>
       supabase
         .from("site_settings")
-        .select("default_view_mode")
+        .select("default_view_mode, home_layout")
         .eq("id", 1)
         .maybeSingle()
         .then(({ data }) => apply(data));
@@ -288,16 +307,26 @@ const Index = () => {
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
         {!selectedCategoryId && !loading ? (
-          <MenuSelector
-            categories={categories}
-            products={products}
-            onSelect={(id) => {
-              const actualId = id === "__all__" ? "__all__" : id;
-              setSelectedCategoryId(actualId);
-              setSelectedSubcategoryId("");
-              savePreferredMenu(actualId);
-            }}
-          />
+          homeLayout === "home_page" ? (
+            <HomePageLayout
+              onViewAllProducts={() => {
+                setSelectedCategoryId("__all__");
+                setSelectedSubcategoryId("");
+                savePreferredMenu("__all__");
+              }}
+            />
+          ) : (
+            <MenuSelector
+              categories={categories}
+              products={products}
+              onSelect={(id) => {
+                const actualId = id === "__all__" ? "__all__" : id;
+                setSelectedCategoryId(actualId);
+                setSelectedSubcategoryId("");
+                savePreferredMenu(actualId);
+              }}
+            />
+          )
         ) : (
           <>
             <div className="px-4 mb-[25px]">

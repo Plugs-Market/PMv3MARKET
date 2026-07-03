@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [bannerVideos, setBannerVideos] = useState<string[]>([]);
   const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">("catalog");
   // PWA configurable fields
   const [pwaName, setPwaName] = useState("");
   const [pwaShortName, setPwaShortName] = useState("");
@@ -104,6 +105,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setBannerVideos(Array.isArray(st.banner_videos) ? st.banner_videos : []);
         setPwaIconUrl(st.pwa_icon_url || "");
         setDefaultViewMode(st.default_view_mode || "list");
+        setHomeLayout(st.home_layout === "home_page" ? "home_page" : "catalog");
         setPwaName(st.pwa_name || "");
         setPwaShortName(st.pwa_short_name || "");
         setPwaDescription(st.pwa_description || "");
@@ -296,15 +298,15 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode },
+        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: homeLayout },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-      // Mise a jour immediate du cache localStorage pour eviter le flash au prochain refresh
       updateSiteSettingsCache({
         site_title: siteTitle,
         site_slogan: siteSlogan,
         banner_url: bannerUrl || null,
         default_view_mode: defaultViewMode,
+        home_layout: homeLayout,
         updated_at: data.updated_at || new Date().toISOString(),
       });
       toast.success("Paramètres enregistrés");
@@ -625,6 +627,32 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                   <FolderOpen size={18} />
                   <span className="text-xs">Bibliothèque</span>
                   <span className="text-[10px]">Réutiliser une vidéo</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Home size={16} className="text-primary" />
+                Page d'accueil par défaut
+              </h3>
+              <p className="text-[11px] text-muted-foreground">Choisissez ce qui s'affiche sous la bannière : le catalogue de produits ou une page d'accueil dynamique (carrousels produits & blog).</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHomeLayout("catalog")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-lg border transition-colors ${homeLayout === "catalog" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <LayoutGrid size={18} />
+                  <span className="text-sm font-medium">Catalogue</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHomeLayout("home_page")}
+                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-3 rounded-lg border transition-colors ${homeLayout === "home_page" ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Newspaper size={18} />
+                  <span className="text-sm font-medium">Home Page</span>
                 </button>
               </div>
             </div>
