@@ -263,7 +263,7 @@ Deno.serve(async (req) => {
 
     if (action === "update_settings") {
       const {
-        site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode,
+        site_title, site_slogan, banner_url, pwa_icon_url, default_view_mode, home_layout,
         pwa_name, pwa_short_name, pwa_description,
         pwa_theme_color, pwa_background_color,
         pwa_display, pwa_orientation, pwa_categories, pwa_icon_maskable,
@@ -274,6 +274,7 @@ Deno.serve(async (req) => {
       if (banner_url !== undefined) updates.banner_url = banner_url;
       if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
       if (default_view_mode !== undefined && (default_view_mode === "list" || default_view_mode === "grid")) updates.default_view_mode = default_view_mode;
+      if (home_layout !== undefined && (home_layout === "catalog" || home_layout === "home_page")) updates.home_layout = home_layout;
 
       // PWA fields
       const hexRe = /^#[0-9a-fA-F]{6}$/;
