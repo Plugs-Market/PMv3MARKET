@@ -21,6 +21,7 @@ import { markdownUser } from "@/lib/markdownUser";
  */
 interface Props {
   onViewAllProducts: () => void;
+  onViewAllPromos?: () => void;
   onSelectCategory?: (id: string) => void;
 }
 
