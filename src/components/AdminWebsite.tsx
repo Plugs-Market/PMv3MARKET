@@ -13,6 +13,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 import { compressImage } from "@/lib/imageCompression";
 import { compressVideo } from "@/lib/videoCompression";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 
 
 interface IconPreset {
