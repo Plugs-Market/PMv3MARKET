@@ -1,7 +1,7 @@
 import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw } from "lucide-react";
 import { DBCategory } from "@/hooks/useShopData";
 
-export type SortOption = "default" | "alpha" | "recent";
+export type SortOption = "default" | "alpha" | "recent" | "promo";
 
 interface FiltersPopupProps {
   open: boolean;
