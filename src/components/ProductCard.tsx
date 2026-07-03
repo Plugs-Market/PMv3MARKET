@@ -18,9 +18,10 @@ interface ProductCardProps {
   product: DBProduct;
   index: number;
   compact?: boolean;
+  promoDiscount?: number;
 }
 
-const ProductCard = ({ product, index, compact }: ProductCardProps) => {
+const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProps) => {
   const navigate = useNavigate();
 
   const goToProduct = () => navigate(`/product/${product.id}`);
