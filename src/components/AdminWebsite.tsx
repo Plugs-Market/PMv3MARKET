@@ -105,6 +105,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setBannerVideos(Array.isArray(st.banner_videos) ? st.banner_videos : []);
         setPwaIconUrl(st.pwa_icon_url || "");
         setDefaultViewMode(st.default_view_mode || "list");
+        setHomeLayout(st.home_layout === "home_page" ? "home_page" : "catalog");
         setPwaName(st.pwa_name || "");
         setPwaShortName(st.pwa_short_name || "");
         setPwaDescription(st.pwa_description || "");
