@@ -106,6 +106,11 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
             <Star size={11} className="fill-current" />
           </span>
         )}
+        {promoDiscount && promoDiscount > 0 && (
+          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-sm">
+            <Tag size={10} /> -{promoDiscount}%
+          </span>
+        )}
         {product.stock_tracking_enabled && (() => {
           const byGroup = product.stocks?.byGroup || {};
           const total = product.stocks?.total ?? 0;
