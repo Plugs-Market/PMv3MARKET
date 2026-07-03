@@ -25,7 +25,7 @@ interface AdminWebsiteProps {
   onBack: () => void;
   onNavigate?: (tab: string) => void;}
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config";
 
 interface SocialLink {
   id?: string;
