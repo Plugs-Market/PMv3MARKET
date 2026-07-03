@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { flushSync } from "react-dom";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
+import { scrollToPageTop } from "@/lib/scroll";
+
 
 /**
  * Wrap <Routes> to provide smooth crossfade transitions between pages.
