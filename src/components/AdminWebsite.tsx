@@ -677,6 +677,16 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
                   <span className="text-sm font-medium">Home Page</span>
                 </button>
               </div>
+              {homeLayout === "home_page" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={() => goToSection("home_page_config")}
+                >
+                  <LayoutGrid size={16} /> Configurer la Home Page
+                </Button>
+              )}
             </div>
 
             <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
