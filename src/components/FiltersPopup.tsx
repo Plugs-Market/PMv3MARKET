@@ -139,6 +139,7 @@ const FiltersPopup = ({
                 <option value="default">📊 Ordre par défaut</option>
                 <option value="alpha">🔤 Alphabétique</option>
                 <option value="recent">🕐 Plus récents</option>
+                <option value="promo">🔥 Meilleures promos</option>
               </select>
             </div>
 
