@@ -106,12 +106,13 @@ const Index = () => {
       if (!userExplicit && (mode === "grid" || mode === "list")) {
         setViewMode((prev) => (prev === mode ? prev : mode));
       }
-      if (layout === "home_page" || layout === "catalog") {
-        setHomeLayout((prev) => (prev === layout ? prev : layout));
-        if (layout === "home_page") {
-          setSelectedCategoryId((prev) => (prev === "__all__" && !homeLandingDismissed ? "" : prev));
-        }
+      const nextLayout: "home_page" | "catalog" =
+        layout === "home_page" || layout === "catalog" ? layout : "catalog";
+      setHomeLayout((prev) => (prev === nextLayout ? prev : nextLayout));
+      if (nextLayout === "home_page") {
+        setSelectedCategoryId((prev) => (prev === "__all__" && !homeLandingDismissed ? "" : prev));
       }
+
     };
 
     const fetchFromClient = () =>
