@@ -280,6 +280,20 @@ Deno.serve(async (req) => {
         }
         updates.home_layout = home_layout;
       }
+      if (body.home_page_blocks !== undefined) {
+        const allowed = new Set(["categories","best_sellers","new_products","reviews","promos","blog"]);
+        if (!Array.isArray(body.home_page_blocks)) {
+          return json({ success: false, error: "home_page_blocks invalide" }, 400);
+        }
+        const seen = new Set<string>();
+        const cleaned: Array<{ id: string; enabled: boolean }> = [];
+        for (const b of body.home_page_blocks) {
+          if (!b || typeof b.id !== "string" || !allowed.has(b.id) || seen.has(b.id)) continue;
+          seen.add(b.id);
+          cleaned.push({ id: b.id, enabled: b.enabled !== false });
+        }
+        updates.home_page_blocks = cleaned;
+      }
 
       // PWA fields
       const hexRe = /^#[0-9a-fA-F]{6}$/;

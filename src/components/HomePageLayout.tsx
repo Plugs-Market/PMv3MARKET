@@ -8,6 +8,7 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { supabase } from "@/integrations/supabase/client";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
+import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, type HomePageBlock } from "@/components/AdminHomePageConfig";
 
 /**
  * Home page dynamique (home_layout = "home_page").
@@ -79,6 +80,30 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [reviews, setReviews] = useState<HomeReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
+  const [blocks, setBlocks] = useState<HomePageBlock[]>(() => {
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.home_page_blocks) return normalizeHomePageBlocks(parsed.home_page_blocks);
+      }
+    } catch { /* ignore */ }
+    return DEFAULT_HOME_PAGE_BLOCKS;
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        const raw = localStorage.getItem("site_settings_cache");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setBlocks(normalizeHomePageBlocks(parsed?.home_page_blocks));
+        }
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("site-settings-cache-updated", sync);
+    return () => window.removeEventListener("site-settings-cache-updated", sync);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -149,74 +174,67 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     return Math.round(((v.price - (v.promo_price as number)) / v.price) * 100);
   };
 
-  return (
-    <div className="px-4 py-6 space-y-10">
+  const sectionsMap: Record<string, React.ReactNode> = {
+    categories: visibleCategories.length > 0 ? (
+      <section>
+        <SectionHeader
+          icon={LayoutGrid}
+          title="Catégories"
+          action={
+            <button
+              onClick={onViewAllProducts}
+              className="text-xs text-primary hover:underline flex items-center gap-1"
+            >
+              Tout voir <ArrowRight size={12} />
+            </button>
+          }
+        />
+        <div className="grid grid-cols-4 gap-2">
+          {visibleCategories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => onSelectCategory?.(cat.id)}
+              className="aspect-square rounded-xl bg-card card-neon-border flex flex-col items-center justify-center gap-1 p-2 hover:neon-glow transition-all active:scale-95"
+            >
+              {cat.icon ? (
+                <span className="text-2xl leading-none">{cat.icon}</span>
+              ) : (
+                <LayoutGrid size={20} className="text-primary" />
+              )}
+              <span className="text-[10px] font-medium text-foreground text-center line-clamp-2">
+                {cat.name}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+    ) : null,
 
-      {/* Section Catégories */}
-      {visibleCategories.length > 0 && (
-        <section>
-          <SectionHeader
-            icon={LayoutGrid}
-            title="Catégories"
-            action={
-              <button
-                onClick={onViewAllProducts}
-                className="text-xs text-primary hover:underline flex items-center gap-1"
-              >
-                Tout voir <ArrowRight size={12} />
-              </button>
-            }
-          />
-          <div className="grid grid-cols-4 gap-2">
-            {visibleCategories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => onSelectCategory?.(cat.id)}
-                className="aspect-square rounded-xl bg-card card-neon-border flex flex-col items-center justify-center gap-1 p-2 hover:neon-glow transition-all active:scale-95"
-              >
-                {cat.icon ? (
-                  <span className="text-2xl leading-none">{cat.icon}</span>
-                ) : (
-                  <LayoutGrid size={20} className="text-primary" />
-                )}
-                <span className="text-[10px] font-medium text-foreground text-center line-clamp-2">
-                  {cat.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+    best_sellers: bestSellers.length > 0 ? (
+      <section>
+        <SectionHeader
+          icon={Star}
+          title="Best-sellers"
+          action={
+            <button
+              onClick={onViewAllProducts}
+              className="text-xs text-primary hover:underline flex items-center gap-1"
+            >
+              Tout voir <ArrowRight size={12} />
+            </button>
+          }
+        />
+        <HScroll>
+          {bestSellers.map((product, i) => (
+            <div key={product.id} className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]">
+              <ProductCard product={product} index={i} compact />
+            </div>
+          ))}
+        </HScroll>
+      </section>
+    ) : null,
 
-      {/* Section Best-sellers */}
-      {bestSellers.length > 0 && (
-        <section>
-          <SectionHeader
-            icon={Star}
-            title="Best-sellers"
-            action={
-              <button
-                onClick={onViewAllProducts}
-                className="text-xs text-primary hover:underline flex items-center gap-1"
-              >
-                Tout voir <ArrowRight size={12} />
-              </button>
-            }
-          />
-          <HScroll>
-            {bestSellers.map((product, i) => (
-              <div
-                key={product.id}
-                className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
-              >
-                <ProductCard product={product} index={i} compact />
-              </div>
-            ))}
-          </HScroll>
-        </section>
-      )}
-
-      {/* Section Nouveautés */}
+    new_products: (
       <section>
         <SectionHeader
           icon={Sparkles}
@@ -237,123 +255,103 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
         ) : (
           <HScroll>
             {recentProducts.map((product, i) => (
-              <div
-                key={product.id}
-                className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
-              >
+              <div key={product.id} className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]">
                 <ProductCard product={product} index={i} compact />
               </div>
             ))}
           </HScroll>
         )}
       </section>
+    ),
 
-      {/* Section Avis clients */}
-      {(loadingReviews || reviews.length > 0) && (
-        <section>
-          <SectionHeader
-            icon={MessageSquareQuote}
-            title="Avis clients"
-            action={
-              reviews.length > 0 ? (
-                <div className="flex items-center gap-1.5">
-                  <Stars value={Math.round(avgRating)} />
-                  <span className="text-xs font-medium text-foreground">
-                    {avgRating.toFixed(1)} · {reviews.length}
+    reviews: (loadingReviews || reviews.length > 0) ? (
+      <section>
+        <SectionHeader
+          icon={MessageSquareQuote}
+          title="Avis clients"
+          action={
+            reviews.length > 0 ? (
+              <div className="flex items-center gap-1.5">
+                <Stars value={Math.round(avgRating)} />
+                <span className="text-xs font-medium text-foreground">
+                  {avgRating.toFixed(1)} · {reviews.length}
+                </span>
+              </div>
+            ) : null
+          }
+        />
+        {loadingReviews ? (
+          <p className="text-muted-foreground text-sm">Chargement…</p>
+        ) : (
+          <HScroll>
+            {reviews.map((r) => (
+              <Link
+                key={r.id}
+                to={`/product/${r.product_id}`}
+                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] rounded-xl bg-card card-neon-border p-4 space-y-2 hover:neon-glow transition-shadow"
+              >
+                <div className="flex items-center justify-between">
+                  <Stars value={r.rating} />
+                  <span className="text-[10px] text-muted-foreground">
+                    {new Date(r.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}
                   </span>
                 </div>
-              ) : null
-            }
-          />
-          {loadingReviews ? (
-            <p className="text-muted-foreground text-sm">Chargement…</p>
-          ) : (
-            <HScroll>
-              {reviews.map((r) => (
-                <Link
-                  key={r.id}
-                  to={`/product/${r.product_id}`}
-                  className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] rounded-xl bg-card card-neon-border p-4 space-y-2 hover:neon-glow transition-shadow"
-                >
-                  <div className="flex items-center justify-between">
-                    <Stars value={r.rating} />
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(r.created_at).toLocaleDateString("fr-FR", {
-                        day: "2-digit",
-                        month: "short",
-                      })}
-                    </span>
+                <p
+                  className="text-sm text-foreground line-clamp-4"
+                  dangerouslySetInnerHTML={{ __html: markdownUser(r.comment || "") }}
+                />
+                <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                  {r.product_image && (
+                    <img src={r.product_image} alt="" className="w-8 h-8 rounded-md object-cover" loading="lazy" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-medium text-foreground truncate">{r.product_name}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      {r.is_anonymous ? "Anonyme" : r.username || "Utilisateur"}
+                    </p>
                   </div>
-                  <p
-                    className="text-sm text-foreground line-clamp-4"
-                    dangerouslySetInnerHTML={{ __html: markdownUser(r.comment || "") }}
-                  />
-                  <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                    {r.product_image && (
-                      <img
-                        src={r.product_image}
-                        alt=""
-                        className="w-8 h-8 rounded-md object-cover"
-                        loading="lazy"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-medium text-foreground truncate">
-                        {r.product_name}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground truncate">
-                        {r.is_anonymous ? "Anonyme" : r.username || "Utilisateur"}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </HScroll>
-          )}
-        </section>
-      )}
-
-      {/* Section Promos */}
-      {promoProducts.length > 0 && (
-        <section>
-          <SectionHeader
-            icon={Flame}
-            title="Promotions"
-            action={
-              <button
-                onClick={onViewAllPromos ?? onViewAllProducts}
-                className="text-xs text-primary hover:underline flex items-center gap-1"
-              >
-                Toutes les offres <ArrowRight size={12} />
-              </button>
-            }
-          />
-          <HScroll>
-            {promoProducts
-              .slice()
-              .sort((a, b) => promoDiscount(b) - promoDiscount(a))
-              .map((product, i) => (
-                <div
-                  key={product.id}
-                  className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
-                >
-                  <ProductCard product={product} index={i} compact promoDiscount={promoDiscount(product)} />
                 </div>
-              ))}
+              </Link>
+            ))}
           </HScroll>
-        </section>
-      )}
+        )}
+      </section>
+    ) : null,
 
-      {/* Section Blog */}
+    promos: promoProducts.length > 0 ? (
+      <section>
+        <SectionHeader
+          icon={Flame}
+          title="Promotions"
+          action={
+            <button
+              onClick={onViewAllPromos ?? onViewAllProducts}
+              className="text-xs text-primary hover:underline flex items-center gap-1"
+            >
+              Toutes les offres <ArrowRight size={12} />
+            </button>
+          }
+        />
+        <HScroll>
+          {promoProducts
+            .slice()
+            .sort((a, b) => promoDiscount(b) - promoDiscount(a))
+            .map((product, i) => (
+              <div key={product.id} className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]">
+                <ProductCard product={product} index={i} compact promoDiscount={promoDiscount(product)} />
+              </div>
+            ))}
+        </HScroll>
+      </section>
+    ) : null,
+
+    blog: (
       <section>
         <SectionHeader
           icon={Newspaper}
           title="Derniers articles"
           action={
-            <Link
-              to="/blog"
-              className="text-xs text-primary hover:underline flex items-center gap-1"
-            >
+            <Link to="/blog" className="text-xs text-primary hover:underline flex items-center gap-1">
               Voir le blog <ArrowRight size={12} />
             </Link>
           }
@@ -365,18 +363,26 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
         ) : (
           <HScroll>
             {posts.map((post) => (
-              <div
-                key={post.id}
-                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%]"
-              >
+              <div key={post.id} className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%]">
                 <BlogPostCard post={post} />
               </div>
             ))}
           </HScroll>
         )}
       </section>
+    ),
+  };
+
+  return (
+    <div className="px-4 py-6 space-y-10">
+      {blocks
+        .filter((b) => b.enabled)
+        .map((b) => (
+          <div key={b.id}>{sectionsMap[b.id]}</div>
+        ))}
     </div>
   );
 };
 
 export default HomePageLayout;
+

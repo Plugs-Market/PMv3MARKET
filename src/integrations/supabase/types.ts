@@ -4245,6 +4245,7 @@ export type Database = {
           default_theme_slug: string
           default_view_mode: string
           home_layout: string
+          home_page_blocks: Json | null
           id: number
           meetup_ticket_enabled: boolean
           pwa_background_color: string
@@ -4270,6 +4271,7 @@ export type Database = {
           default_theme_slug?: string
           default_view_mode?: string
           home_layout?: string
+          home_page_blocks?: Json | null
           id?: number
           meetup_ticket_enabled?: boolean
           pwa_background_color?: string
@@ -4295,6 +4297,7 @@ export type Database = {
           default_theme_slug?: string
           default_view_mode?: string
           home_layout?: string
+          home_page_blocks?: Json | null
           id?: number
           meetup_ticket_enabled?: boolean
           pwa_background_color?: string
