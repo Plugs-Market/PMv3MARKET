@@ -312,6 +312,42 @@ const HomePageLayout = ({ onViewAllProducts, onSelectCategory }: Props) => {
         </section>
       )}
 
+      {/* Section Promos */}
+      {promoProducts.length > 0 && (
+        <section>
+          <SectionHeader
+            icon={Flame}
+            title="Promotions"
+            action={
+              <button
+                onClick={onViewAllProducts}
+                className="text-xs text-primary hover:underline flex items-center gap-1"
+              >
+                Toutes les offres <ArrowRight size={12} />
+              </button>
+            }
+          />
+          <HScroll>
+            {promoProducts.map((product, i) => {
+              const discount = promoDiscount(product);
+              return (
+                <div
+                  key={product.id}
+                  className="relative snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
+                >
+                  {discount > 0 && (
+                    <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[10px] font-bold shadow-lg flex items-center gap-1">
+                      <Tag size={10} /> -{discount}%
+                    </span>
+                  )}
+                  <ProductCard product={product} index={i} compact />
+                </div>
+              );
+            })}
+          </HScroll>
+        </section>
+      )}
+
       {/* Section Blog */}
       <section>
         <SectionHeader
