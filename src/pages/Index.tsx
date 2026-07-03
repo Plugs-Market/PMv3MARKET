@@ -87,7 +87,8 @@ const Index = () => {
   // Priorite cache local : on ne setState que si la valeur differe vraiment (evite le flash).
   useEffect(() => {
     const userExplicit = localStorage.getItem("product_view_mode_user_set") === "true";
-    if (userExplicit) return;
+
+
 
     const apply = (data: any) => {
       const mode = data?.default_view_mode;
