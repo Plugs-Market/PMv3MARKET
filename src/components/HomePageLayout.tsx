@@ -80,6 +80,30 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [reviews, setReviews] = useState<HomeReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
+  const [blocks, setBlocks] = useState<HomePageBlock[]>(() => {
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.home_page_blocks) return normalizeHomePageBlocks(parsed.home_page_blocks);
+      }
+    } catch { /* ignore */ }
+    return DEFAULT_HOME_PAGE_BLOCKS;
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        const raw = localStorage.getItem("site_settings_cache");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setBlocks(normalizeHomePageBlocks(parsed?.home_page_blocks));
+        }
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("site-settings-cache-updated", sync);
+    return () => window.removeEventListener("site-settings-cache-updated", sync);
+  }, []);
 
   useEffect(() => {
     (async () => {
