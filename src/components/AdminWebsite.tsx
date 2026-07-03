@@ -298,15 +298,15 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode },
+        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: homeLayout },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
-      // Mise a jour immediate du cache localStorage pour eviter le flash au prochain refresh
       updateSiteSettingsCache({
         site_title: siteTitle,
         site_slogan: siteSlogan,
         banner_url: bannerUrl || null,
         default_view_mode: defaultViewMode,
+        home_layout: homeLayout,
         updated_at: data.updated_at || new Date().toISOString(),
       });
       toast.success("Paramètres enregistrés");
