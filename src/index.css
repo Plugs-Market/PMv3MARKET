@@ -154,6 +154,14 @@
   .neon-glow {
     box-shadow: 0 0 20px hsl(265 85% 65% / 0.3), 0 0 40px hsl(220 85% 60% / 0.15);
   }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes chat-msg-flash-kf {
