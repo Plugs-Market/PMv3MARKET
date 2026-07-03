@@ -284,6 +284,17 @@ const Index = () => {
   }, [activeTab, visibleCount, filteredProducts.length]);
 
   const handleTabChange = (tab: Tab) => {
+    // Cliquer sur "Accueil" doit toujours ramener sur la page d'accueil configurée dans l'admin.
+    if (tab === "menu" && homeLayout === "home_page") {
+      setHomeLandingDismissed(false);
+      setSelectedCategoryId("");
+      setSelectedSubcategoryId("");
+      setSearchQuery("");
+      try {
+        localStorage.removeItem("selected_category_id");
+        localStorage.removeItem("selected_subcategory_id");
+      } catch {}
+    }
     setActiveTab(tab);
     setVisitedTabs((prev) => new Set(prev).add(tab));
     // Scroll to top on tab change (new navigation within the app)
