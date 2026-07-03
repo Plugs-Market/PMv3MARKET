@@ -314,7 +314,13 @@ const Index = () => {
                 setSelectedSubcategoryId("");
                 savePreferredMenu("__all__");
               }}
+              onSelectCategory={(id) => {
+                setSelectedCategoryId(id);
+                setSelectedSubcategoryId("");
+                savePreferredMenu(id);
+              }}
             />
+
           ) : (
             <MenuSelector
               categories={categories}
