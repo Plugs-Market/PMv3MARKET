@@ -174,10 +174,8 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     return Math.round(((v.price - (v.promo_price as number)) / v.price) * 100);
   };
 
-  return (
-    <div className="px-4 py-6 space-y-10">
-
-      {/* Section Catégories */}
+  const sectionsMap: Record<string, React.ReactNode> = {
+    categories: visibleCategories.length > 0 && (
       {visibleCategories.length > 0 && (
         <section>
           <SectionHeader
