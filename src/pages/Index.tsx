@@ -167,6 +167,14 @@ const Index = () => {
   const isAdmin = user?.grade === "Admin";
   const noMenuFilter = !effectiveCategoryId && !selectedSubcategoryId;
 
+  const promoDiscountOf = (p: typeof products[number]): number => {
+    const v = p.variants.find(
+      (x) => x.promo_price != null && (x.promo_price as number) > 0 && (x.promo_price as number) < x.price,
+    );
+    if (!v) return 0;
+    return Math.round(((v.price - (v.promo_price as number)) / v.price) * 100);
+  };
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let result = products
@@ -175,6 +183,7 @@ const Index = () => {
         if (noMenuFilter && p.show_on_home === false) return false;
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
+        if (sortBy === "promo" && promoDiscountOf(p) <= 0) return false;
         if (q) {
           const inName = p.name.toLowerCase().includes(q);
           const inDesc = (p.description || "").toLowerCase().includes(q);
@@ -187,6 +196,8 @@ const Index = () => {
       result = [...result].sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === "recent") {
       result = [...result].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    } else if (sortBy === "promo") {
+      result = [...result].sort((a, b) => promoDiscountOf(b) - promoDiscountOf(a));
     } else {
       result = [...result].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
@@ -327,6 +338,13 @@ const Index = () => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId("__all__");
               setSelectedSubcategoryId("");
+              savePreferredMenu("__all__");
+            }}
+            onViewAllPromos={() => {
+              setHomeLandingDismissed(true);
+              setSelectedCategoryId("__all__");
+              setSelectedSubcategoryId("");
+              setSortBy("promo");
               savePreferredMenu("__all__");
             }}
             onSelectCategory={(id) => {

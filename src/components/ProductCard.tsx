@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
-import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star } from "lucide-react";
+import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star, Tag } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
@@ -18,9 +18,10 @@ interface ProductCardProps {
   product: DBProduct;
   index: number;
   compact?: boolean;
+  promoDiscount?: number;
 }
 
-const ProductCard = ({ product, index, compact }: ProductCardProps) => {
+const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProps) => {
   const navigate = useNavigate();
 
   const goToProduct = () => navigate(`/product/${product.id}`);
@@ -103,6 +104,11 @@ const ProductCard = ({ product, index, compact }: ProductCardProps) => {
             className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-[0_0_10px_-2px_hsl(var(--primary)/0.8)]"
           >
             <Star size={11} className="fill-current" />
+          </span>
+        )}
+        {promoDiscount && promoDiscount > 0 && (
+          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-sm">
+            <Tag size={10} /> -{promoDiscount}%
           </span>
         )}
         {product.stock_tracking_enabled && (() => {

@@ -21,6 +21,7 @@ import { markdownUser } from "@/lib/markdownUser";
  */
 interface Props {
   onViewAllProducts: () => void;
+  onViewAllPromos?: () => void;
   onSelectCategory?: (id: string) => void;
 }
 
@@ -72,7 +73,7 @@ const Stars = ({ value }: { value: number }) => (
   </div>
 );
 
-const HomePageLayout = ({ onViewAllProducts, onSelectCategory }: Props) => {
+const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }: Props) => {
   const { products, categories, loading: loadingProducts } = useShopData();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
@@ -320,7 +321,7 @@ const HomePageLayout = ({ onViewAllProducts, onSelectCategory }: Props) => {
             title="Promotions"
             action={
               <button
-                onClick={onViewAllProducts}
+                onClick={onViewAllPromos ?? onViewAllProducts}
                 className="text-xs text-primary hover:underline flex items-center gap-1"
               >
                 Toutes les offres <ArrowRight size={12} />
@@ -328,22 +329,17 @@ const HomePageLayout = ({ onViewAllProducts, onSelectCategory }: Props) => {
             }
           />
           <HScroll>
-            {promoProducts.map((product, i) => {
-              const discount = promoDiscount(product);
-              return (
+            {promoProducts
+              .slice()
+              .sort((a, b) => promoDiscount(b) - promoDiscount(a))
+              .map((product, i) => (
                 <div
                   key={product.id}
-                  className="relative snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
+                  className="snap-start shrink-0 w-[70%] sm:w-[45%] md:w-[30%]"
                 >
-                  {discount > 0 && (
-                    <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full bg-gradient-to-r from-primary to-accent text-primary-foreground text-[10px] font-bold shadow-lg flex items-center gap-1">
-                      <Tag size={10} /> -{discount}%
-                    </span>
-                  )}
-                  <ProductCard product={product} index={i} compact />
+                  <ProductCard product={product} index={i} compact promoDiscount={promoDiscount(product)} />
                 </div>
-              );
-            })}
+              ))}
           </HScroll>
         </section>
       )}
