@@ -91,20 +91,27 @@ const Index = () => {
 
     const apply = (data: any) => {
       const mode = data?.default_view_mode;
-      if (mode === "grid" || mode === "list") {
-        try {
-          const raw = localStorage.getItem("site_settings_cache");
-          const cached = raw ? JSON.parse(raw) : {};
-          localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, default_view_mode: mode }));
-        } catch {}
+      const layout = data?.home_layout;
+      try {
+        const raw = localStorage.getItem("site_settings_cache");
+        const cached = raw ? JSON.parse(raw) : {};
+        const patch: Record<string, unknown> = { ...cached };
+        if (mode === "grid" || mode === "list") patch.default_view_mode = mode;
+        if (layout === "home_page" || layout === "catalog") patch.home_layout = layout;
+        localStorage.setItem("site_settings_cache", JSON.stringify(patch));
+      } catch {}
+      if (!userExplicit && (mode === "grid" || mode === "list")) {
         setViewMode((prev) => (prev === mode ? prev : mode));
+      }
+      if (layout === "home_page" || layout === "catalog") {
+        setHomeLayout((prev) => (prev === layout ? prev : layout));
       }
     };
 
     const fetchFromClient = () =>
       supabase
         .from("site_settings")
-        .select("default_view_mode")
+        .select("default_view_mode, home_layout")
         .eq("id", 1)
         .maybeSingle()
         .then(({ data }) => apply(data));
