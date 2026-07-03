@@ -65,7 +65,7 @@ const Index = () => {
     } catch {}
     return "list";
   });
-  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">(() => {
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page" | null>(() => {
     try {
       const raw = localStorage.getItem("site_settings_cache");
       if (raw) {
@@ -73,9 +73,10 @@ const Index = () => {
         if (c.home_layout === "home_page" || c.home_layout === "catalog") return c.home_layout;
       }
     } catch {}
-    return "catalog";
+    return null;
   });
   const [homeLandingDismissed, setHomeLandingDismissed] = useState(false);
+
 
   // Clear query params after reading them
   useEffect(() => {
@@ -105,12 +106,13 @@ const Index = () => {
       if (!userExplicit && (mode === "grid" || mode === "list")) {
         setViewMode((prev) => (prev === mode ? prev : mode));
       }
-      if (layout === "home_page" || layout === "catalog") {
-        setHomeLayout((prev) => (prev === layout ? prev : layout));
-        if (layout === "home_page") {
-          setSelectedCategoryId((prev) => (prev === "__all__" && !homeLandingDismissed ? "" : prev));
-        }
+      const nextLayout: "home_page" | "catalog" =
+        layout === "home_page" || layout === "catalog" ? layout : "catalog";
+      setHomeLayout((prev) => (prev === nextLayout ? prev : nextLayout));
+      if (nextLayout === "home_page") {
+        setSelectedCategoryId((prev) => (prev === "__all__" && !homeLandingDismissed ? "" : prev));
       }
+
     };
 
     const fetchFromClient = () =>
@@ -332,7 +334,9 @@ const Index = () => {
 
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
-        {homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery && !loading ? (
+        {homeLayout === null ? (
+          <div className="px-4 py-10 text-center text-sm text-muted-foreground">Chargement…</div>
+        ) : homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery && !loading ? (
           <HomePageLayout
             onViewAllProducts={() => {
               setHomeLandingDismissed(true);
