@@ -4244,6 +4244,7 @@ export type Database = {
           chat_reopen_at: string | null
           default_theme_slug: string
           default_view_mode: string
+          home_layout: string
           id: number
           meetup_ticket_enabled: boolean
           pwa_background_color: string
@@ -4268,6 +4269,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_theme_slug?: string
           default_view_mode?: string
+          home_layout?: string
           id?: number
           meetup_ticket_enabled?: boolean
           pwa_background_color?: string
@@ -4292,6 +4294,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_theme_slug?: string
           default_view_mode?: string
+          home_layout?: string
           id?: number
           meetup_ticket_enabled?: boolean
           pwa_background_color?: string
