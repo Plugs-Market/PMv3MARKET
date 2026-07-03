@@ -515,6 +515,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
 
   if (activeSection === "home_page_config") {
     return <AdminHomePageConfig onBack={() => goToSection("site")} />;
+  }
 
   const goBackToHome = () => goToSection("home");
 
