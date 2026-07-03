@@ -126,7 +126,7 @@ const Index = () => {
       inflight
         .then((data: any) => {
           if (data) apply(data);
-          else fetchFromClient();
+          if (!data || (data.home_layout !== "home_page" && data.home_layout !== "catalog")) fetchFromClient();
         })
         .catch(() => { fetchFromClient(); });
       return;
