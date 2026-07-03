@@ -307,16 +307,26 @@ const Index = () => {
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
         {!selectedCategoryId && !loading ? (
-          <MenuSelector
-            categories={categories}
-            products={products}
-            onSelect={(id) => {
-              const actualId = id === "__all__" ? "__all__" : id;
-              setSelectedCategoryId(actualId);
-              setSelectedSubcategoryId("");
-              savePreferredMenu(actualId);
-            }}
-          />
+          homeLayout === "home_page" ? (
+            <HomePageLayout
+              onViewAllProducts={() => {
+                setSelectedCategoryId("__all__");
+                setSelectedSubcategoryId("");
+                savePreferredMenu("__all__");
+              }}
+            />
+          ) : (
+            <MenuSelector
+              categories={categories}
+              products={products}
+              onSelect={(id) => {
+                const actualId = id === "__all__" ? "__all__" : id;
+                setSelectedCategoryId(actualId);
+                setSelectedSubcategoryId("");
+                savePreferredMenu(actualId);
+              }}
+            />
+          )
         ) : (
           <>
             <div className="px-4 mb-[25px]">
