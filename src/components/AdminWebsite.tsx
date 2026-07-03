@@ -116,6 +116,14 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
         setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
+        updateSiteSettingsCache({
+          site_title: st.site_title || "",
+          site_slogan: st.site_slogan || "",
+          banner_url: st.banner_url || null,
+          default_view_mode: st.default_view_mode || "list",
+          home_layout: st.home_layout === "home_page" ? "home_page" : "catalog",
+          updated_at: st.updated_at,
+        });
       }
     } catch {
       toast.error("Erreur de chargement");
@@ -295,19 +303,28 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   };
 
   const handleSave = async () => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const requestedHomeLayout = homeLayout;
     setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: homeLayout },
+        body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: requestedHomeLayout },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      const savedHomeLayout = data.settings?.home_layout === "home_page" ? "home_page" : "catalog";
+      if (savedHomeLayout !== requestedHomeLayout) {
+        setHomeLayout(savedHomeLayout);
+        toast.error("La page d'accueil n'a pas été enregistrée");
+        return;
+      }
+      setHomeLayout(savedHomeLayout);
       updateSiteSettingsCache({
         site_title: siteTitle,
         site_slogan: siteSlogan,
         banner_url: bannerUrl || null,
         default_view_mode: defaultViewMode,
-        home_layout: homeLayout,
-        updated_at: data.updated_at || new Date().toISOString(),
+        home_layout: savedHomeLayout,
+        updated_at: data.settings?.updated_at || data.updated_at || new Date().toISOString(),
       });
       toast.success("Paramètres enregistrés");
     } catch { toast.error("Erreur réseau"); }

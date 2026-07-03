@@ -274,7 +274,12 @@ Deno.serve(async (req) => {
       if (banner_url !== undefined) updates.banner_url = banner_url;
       if (pwa_icon_url !== undefined) updates.pwa_icon_url = pwa_icon_url;
       if (default_view_mode !== undefined && (default_view_mode === "list" || default_view_mode === "grid")) updates.default_view_mode = default_view_mode;
-      if (home_layout !== undefined && (home_layout === "catalog" || home_layout === "home_page")) updates.home_layout = home_layout;
+      if (home_layout !== undefined) {
+        if (home_layout !== "catalog" && home_layout !== "home_page") {
+          return json({ success: false, error: "Page d'accueil invalide" }, 400);
+        }
+        updates.home_layout = home_layout;
+      }
 
       // PWA fields
       const hexRe = /^#[0-9a-fA-F]{6}$/;
@@ -304,9 +309,18 @@ Deno.serve(async (req) => {
       if (pwa_icon_maskable !== undefined) updates.pwa_icon_maskable = Boolean(pwa_icon_maskable);
       if (body.pwa_install_prompt_enabled !== undefined) updates.pwa_install_prompt_enabled = Boolean(body.pwa_install_prompt_enabled);
 
-      const { error } = await supabase.from("site_settings").update(updates).eq("id", 1);
+      const { data: saved, error } = await supabase
+        .from("site_settings")
+        .update(updates)
+        .eq("id", 1)
+        .select("*")
+        .maybeSingle();
       if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true, updated_at: updates.updated_at });
+      if (!saved) return json({ success: false, error: "Paramètres introuvables" }, 404);
+      if (home_layout !== undefined && saved.home_layout !== home_layout) {
+        return json({ success: false, error: "La page d'accueil n'a pas été enregistrée" }, 500);
+      }
+      return json({ success: true, updated_at: updates.updated_at, settings: saved });
     }
 
     if (action === "remove_pwa_icon") {

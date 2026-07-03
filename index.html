@@ -66,7 +66,7 @@
         } catch(e){}
         // 2) In PARALLEL with bundle download, fetch fresh settings (1st visit gain ~300-500ms)
         try {
-          var p = fetch(SUPA + '/rest/v1/site_settings?id=eq.1&select=site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at,default_view_mode', {
+          var p = fetch(SUPA + '/rest/v1/site_settings?id=eq.1&select=site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at,default_view_mode,home_layout', {
             headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, Accept: 'application/vnd.pgrst.object+json' },
             credentials: 'omit'
           }).then(function(r){ return r.ok ? r.json() : null; }).then(function(s){
