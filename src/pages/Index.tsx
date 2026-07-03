@@ -165,7 +165,7 @@ const Index = () => {
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
   const isAdmin = user?.grade === "Admin";
-  const noMenuFilter = !effectiveCategoryId && !selectedSubcategoryId;
+  const noMenuFilter = !selectedCategoryId && !selectedSubcategoryId;
 
   const promoDiscountOf = (p: typeof products[number]): number => {
     const v = p.variants.find(
