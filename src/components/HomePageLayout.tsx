@@ -37,8 +37,8 @@ interface HomeReview {
 }
 
 const HScroll = ({ children }: { children: React.ReactNode }) => (
-  <div className="-mx-4 px-4 overflow-x-auto snap-x snap-mandatory scrollbar-none">
-    <div className="flex gap-3 pb-2">{children}</div>
+  <div className="-mx-4 pl-4 overflow-x-auto snap-x snap-mandatory scrollbar-none">
+    <div className="flex gap-3 pb-2 pr-4">{children}</div>
   </div>
 );
 
