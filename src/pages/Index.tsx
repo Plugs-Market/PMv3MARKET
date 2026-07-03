@@ -65,7 +65,7 @@ const Index = () => {
     } catch {}
     return "list";
   });
-  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">(() => {
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page" | null>(() => {
     try {
       const raw = localStorage.getItem("site_settings_cache");
       if (raw) {
@@ -73,9 +73,10 @@ const Index = () => {
         if (c.home_layout === "home_page" || c.home_layout === "catalog") return c.home_layout;
       }
     } catch {}
-    return "catalog";
+    return null;
   });
   const [homeLandingDismissed, setHomeLandingDismissed] = useState(false);
+
 
   // Clear query params after reading them
   useEffect(() => {
