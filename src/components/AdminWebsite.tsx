@@ -45,6 +45,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
   const [bannerVideos, setBannerVideos] = useState<string[]>([]);
   const [pwaIconUrl, setPwaIconUrl] = useState("");
   const [defaultViewMode, setDefaultViewMode] = useState<"list" | "grid">("list");
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page">("catalog");
   // PWA configurable fields
   const [pwaName, setPwaName] = useState("");
   const [pwaShortName, setPwaShortName] = useState("");
