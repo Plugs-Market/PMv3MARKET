@@ -34,7 +34,7 @@ const Index = () => {
       const saved = localStorage.getItem("selected_category_id");
       if (saved) return saved;
     } catch {}
-    return user?.preferred_menu_id || "__all__";
+    return user?.preferred_menu_id || "";
   });
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState(() => {
     try {
@@ -75,6 +75,7 @@ const Index = () => {
     } catch {}
     return "catalog";
   });
+  const [homeLandingDismissed, setHomeLandingDismissed] = useState(false);
 
   // Clear query params after reading them
   useEffect(() => {
@@ -106,6 +107,9 @@ const Index = () => {
       }
       if (layout === "home_page" || layout === "catalog") {
         setHomeLayout((prev) => (prev === layout ? prev : layout));
+        if (layout === "home_page") {
+          setSelectedCategoryId((prev) => (prev === "__all__" && !homeLandingDismissed ? "" : prev));
+        }
       }
     };
 
@@ -306,33 +310,33 @@ const Index = () => {
 
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
-        {!selectedCategoryId && !loading ? (
-          homeLayout === "home_page" ? (
-            <HomePageLayout
-              onViewAllProducts={() => {
-                setSelectedCategoryId("__all__");
-                setSelectedSubcategoryId("");
-                savePreferredMenu("__all__");
-              }}
-              onSelectCategory={(id) => {
-                setSelectedCategoryId(id);
-                setSelectedSubcategoryId("");
-                savePreferredMenu(id);
-              }}
-            />
-
-          ) : (
-            <MenuSelector
-              categories={categories}
-              products={products}
-              onSelect={(id) => {
-                const actualId = id === "__all__" ? "__all__" : id;
-                setSelectedCategoryId(actualId);
-                setSelectedSubcategoryId("");
-                savePreferredMenu(actualId);
-              }}
-            />
-          )
+        {homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery && !loading ? (
+          <HomePageLayout
+            onViewAllProducts={() => {
+              setHomeLandingDismissed(true);
+              setSelectedCategoryId("__all__");
+              setSelectedSubcategoryId("");
+              savePreferredMenu("__all__");
+            }}
+            onSelectCategory={(id) => {
+              setHomeLandingDismissed(true);
+              setSelectedCategoryId(id);
+              setSelectedSubcategoryId("");
+              savePreferredMenu(id);
+            }}
+          />
+        ) : !selectedCategoryId && !loading ? (
+          <MenuSelector
+            categories={categories}
+            products={products}
+            onSelect={(id) => {
+              setHomeLandingDismissed(true);
+              const actualId = id === "__all__" ? "__all__" : id;
+              setSelectedCategoryId(actualId);
+              setSelectedSubcategoryId("");
+              savePreferredMenu(actualId);
+            }}
+          />
         ) : (
           <>
             <div className="px-4 mb-[25px]">
