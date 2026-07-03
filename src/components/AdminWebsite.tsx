@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
