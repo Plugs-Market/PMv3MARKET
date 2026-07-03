@@ -73,7 +73,7 @@ const Stars = ({ value }: { value: number }) => (
   </div>
 );
 
-const HomePageLayout = ({ onViewAllProducts, onSelectCategory }: Props) => {
+const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }: Props) => {
   const { products, categories, loading: loadingProducts } = useShopData();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
