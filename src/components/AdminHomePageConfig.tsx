@@ -271,6 +271,74 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         </div>
       )}
 
+      <div className="pt-4 border-t border-border/40 space-y-3">
+        <div className="flex items-center gap-2">
+          <Megaphone className="text-primary" size={18} />
+          <h3 className="font-display text-base font-bold text-foreground">Bannière d'annonces</h3>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Messages défilants affichés sous le hero banner. Supporte le formatage&nbsp;:
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">**gras**</code>
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">*italique*</code>
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">[lien](https://…)</code>
+        </p>
+
+        {announcements.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">Aucune annonce. Ajoutez-en une ci-dessous.</p>
+        ) : (
+          <div className="space-y-2">
+            {announcements.map((a, i) => (
+              <div key={a.id} className={`p-3 rounded-xl bg-card card-neon-border space-y-2 ${!a.enabled ? "opacity-60" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">Message #{i + 1}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => toggleAnnouncement(a.id)}
+                      aria-label={a.enabled ? "Masquer" : "Afficher"}
+                      className={`p-2 rounded-lg border transition-colors ${
+                        a.enabled
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-card text-muted-foreground"
+                      }`}
+                    >
+                      {a.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeAnnouncement(a.id)}
+                      aria-label="Supprimer"
+                      className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:border-destructive transition-colors"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+                <Textarea
+                  value={a.text}
+                  onChange={(e) => updateAnnouncementText(a.id, e.target.value)}
+                  placeholder="Ex : **Livraison offerte** dès 50€ ! [En savoir plus](https://…)"
+                  maxLength={500}
+                  rows={2}
+                  className="text-sm"
+                />
+                <p className="text-[10px] text-muted-foreground text-right">{a.text.length}/500</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full gap-2"
+          onClick={addAnnouncement}
+          disabled={announcements.length >= 30}
+        >
+          <Plus size={16} /> Ajouter une annonce
+        </Button>
+      </div>
+
       <Button className="w-full gap-2" onClick={save} disabled={saving || loading}>
         <Save size={16} /> {saving ? "Enregistrement..." : "Enregistrer la configuration"}
       </Button>
