@@ -24,7 +24,9 @@ import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 interface Props {
   onViewAllProducts: () => void;
   onViewAllPromos?: () => void;
+  onViewAllRecent?: () => void;
   onSelectCategory?: (id: string) => void;
+
 }
 
 interface HomeReview {
