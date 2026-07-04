@@ -367,7 +367,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
           <p className="text-muted-foreground text-sm">Aucun article pour le moment.</p>
         ) : (
           <HScroll>
-            {posts.map((post) => (
+            {posts.slice(0, limitOf("blog")).map((post) => (
               <div key={post.id} className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%]">
                 <BlogPostCard post={post} />
               </div>
