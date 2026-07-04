@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Megaphone } from "lucide-react";
 import { markdownUser } from "@/lib/markdownUser";
 import type { HomeAnnouncement } from "@/components/AdminHomePageConfig";
@@ -11,12 +11,24 @@ interface Props {
 
 /**
  * Bannière défilante d'annonces (marquee).
- * - Affiche tous les messages actifs à la suite, séparés par un point neon.
- * - Boucle infiniment de droite à gauche via CSS keyframes.
- * - Rendu HTML via markdownUser (sécurisé + gras/italique/liens).
+ * - Défile automatiquement de droite à gauche via CSS keyframes.
+ * - Au clic/pointer down, l'animation se met en pause.
+ * - L'utilisateur peut faire glisser pour avancer/reculer manuellement dans les messages.
+ * - Boucle infinie : le contenu est dupliqué et l'offset est modulo la moitié de la largeur.
  */
 const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
   const enabled = useMemo(() => items.filter((a) => a.enabled && a.text.trim()), [items]);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragState = useRef({
+    startX: 0,
+    startOffset: 0,
+    halfWidth: 0,
+    moved: false,
+  });
+  const offsetRef = useRef(0);
 
   if (enabled.length === 0) return null;
 
@@ -25,7 +37,6 @@ const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
     .map((a) => markdownUser(a.text).replace(/<br\s*\/?>/g, " "))
     .join(separator);
 
-  // Duration scales with content length so short bans don't fly by.
   const totalLen = enabled.reduce((n, a) => n + a.text.length, 0);
   const duration = Math.max(18, Math.min(90, Math.round(totalLen / 6)));
 
@@ -35,6 +46,78 @@ const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
   const labelStyle: React.CSSProperties = textColor
     ? { color: textColor, backgroundColor: "rgba(0,0,0,0.15)" }
     : {};
+
+  const applyOffset = (px: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const half = dragState.current.halfWidth || track.scrollWidth / 2;
+    // wrap into [-half, 0] for seamless loop
+    let x = px % half;
+    if (x > 0) x -= half;
+    offsetRef.current = x;
+    track.style.transform = `translateX(${x}px)`;
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const track = trackRef.current;
+    if (!track) return;
+    // Capture current animated position to resume from it
+    const rect = track.getBoundingClientRect();
+    const parentRect = track.parentElement!.getBoundingClientRect();
+    const currentX = rect.left - parentRect.left;
+    dragState.current.halfWidth = track.scrollWidth / 2;
+    dragState.current.startX = e.clientX;
+    dragState.current.startOffset = currentX;
+    dragState.current.moved = false;
+    offsetRef.current = currentX;
+    // Freeze animation by switching to manual transform
+    track.style.animationPlayState = "paused";
+    track.style.animation = "none";
+    track.style.transform = `translateX(${currentX}px)`;
+    setDragging(true);
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragState.current.startX;
+    if (Math.abs(dx) > 3) dragState.current.moved = true;
+    // Drag faster than natural scroll: multiplier 1.8
+    applyOffset(dragState.current.startOffset + dx * 1.8);
+  };
+
+  const endDrag = (e: React.PointerEvent) => {
+    if (!dragging) return;
+    setDragging(false);
+    const track = trackRef.current;
+    if (!track) return;
+    try {
+      (e.target as Element).releasePointerCapture?.(e.pointerId);
+    } catch { /* ignore */ }
+    // Resume CSS animation from the current offset
+    const half = dragState.current.halfWidth || track.scrollWidth / 2;
+    const current = offsetRef.current;
+    // Compute negative delay so animation continues from current position
+    // Animation goes from 0 to -50% (i.e. -half) over `duration` seconds
+    const progress = Math.min(1, Math.max(0, -current / half));
+    const delay = -progress * duration;
+    track.style.transform = "";
+    track.style.animation = "";
+    track.style.animationName = "announcement-marquee";
+    track.style.animationDuration = `${duration}s`;
+    track.style.animationTimingFunction = "linear";
+    track.style.animationIterationCount = "infinite";
+    track.style.animationDelay = `${delay}s`;
+    track.style.animationPlayState = "running";
+  };
+
+  // Prevent click navigation on links if user dragged
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (dragState.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
 
   return (
     <div
@@ -60,8 +143,18 @@ const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
             Infos
           </span>
         </div>
-        <div className="flex-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className="flex-1 overflow-hidden touch-pan-y select-none"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onClickCapture={onClickCapture}
+          style={{ cursor: dragging ? "grabbing" : "grab" }}
+        >
           <div
+            ref={trackRef}
             className="flex whitespace-nowrap will-change-transform announcement-marquee-track"
             style={{ animationDuration: `${duration}s` }}
           >
