@@ -4238,6 +4238,8 @@ export type Database = {
       }
       site_settings: {
         Row: {
+          announcement_bg_color: string | null
+          announcement_text_color: string | null
           banner_url: string | null
           banner_videos: string[]
           chat_enabled: boolean
@@ -4265,6 +4267,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          announcement_bg_color?: string | null
+          announcement_text_color?: string | null
           banner_url?: string | null
           banner_videos?: string[]
           chat_enabled?: boolean
@@ -4292,6 +4296,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          announcement_bg_color?: string | null
+          announcement_text_color?: string | null
           banner_url?: string | null
           banner_videos?: string[]
           chat_enabled?: boolean
