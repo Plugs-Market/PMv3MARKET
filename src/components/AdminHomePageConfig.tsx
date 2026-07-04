@@ -81,9 +81,25 @@ interface Props {
   onBack: () => void;
 }
 
+export const DEFAULT_ANNOUNCEMENT_BG = "#0f172a";
+export const DEFAULT_ANNOUNCEMENT_TEXT = "#e2e8f0";
+
+export const ANNOUNCEMENT_BG_PRESETS = [
+  "#0f172a", "#1e293b", "#020617", "#111827",
+  "#7c3aed", "#2563eb", "#0ea5e9", "#059669",
+  "#dc2626", "#ea580c", "#f59e0b", "#f5f5f4",
+];
+export const ANNOUNCEMENT_TEXT_PRESETS = [
+  "#ffffff", "#e2e8f0", "#f8fafc", "#facc15",
+  "#22d3ee", "#a78bfa", "#f472b6", "#4ade80",
+  "#0f172a", "#1e293b", "#111827", "#000000",
+];
+
 const AdminHomePageConfig = ({ onBack }: Props) => {
   const [blocks, setBlocks] = useState<HomePageBlock[]>(DEFAULT_HOME_PAGE_BLOCKS);
   const [announcements, setAnnouncements] = useState<HomeAnnouncement[]>([]);
+  const [bgColor, setBgColor] = useState<string>(DEFAULT_ANNOUNCEMENT_BG);
+  const [textColor, setTextColor] = useState<string>(DEFAULT_ANNOUNCEMENT_TEXT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -96,6 +112,8 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         if (data?.success && data.settings) {
           setBlocks(normalizeHomePageBlocks(data.settings.home_page_blocks));
           setAnnouncements(normalizeHomeAnnouncements(data.settings.home_announcements));
+          if (data.settings.announcement_bg_color) setBgColor(data.settings.announcement_bg_color);
+          if (data.settings.announcement_text_color) setTextColor(data.settings.announcement_text_color);
         }
       } finally {
         setLoading(false);
@@ -145,6 +163,8 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           session_token: sessionToken,
           home_page_blocks: blocks,
           home_announcements: cleanedAnn,
+          announcement_bg_color: bgColor,
+          announcement_text_color: textColor,
         },
       });
       if (error || !data?.success) throw new Error(data?.error || "Erreur");
@@ -153,7 +173,13 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         const cached = raw ? JSON.parse(raw) : {};
         localStorage.setItem(
           "site_settings_cache",
-          JSON.stringify({ ...cached, home_page_blocks: blocks, home_announcements: cleanedAnn }),
+          JSON.stringify({
+            ...cached,
+            home_page_blocks: blocks,
+            home_announcements: cleanedAnn,
+            announcement_bg_color: bgColor,
+            announcement_text_color: textColor,
+          }),
         );
         window.dispatchEvent(new Event("site-settings-cache-updated"));
       } catch { /* ignore */ }
