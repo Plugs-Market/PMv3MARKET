@@ -5,6 +5,8 @@ import type { HomeAnnouncement } from "@/components/AdminHomePageConfig";
 
 interface Props {
   items: HomeAnnouncement[];
+  bgColor?: string | null;
+  textColor?: string | null;
 }
 
 /**
@@ -13,7 +15,7 @@ interface Props {
  * - Boucle infiniment de droite à gauche via CSS keyframes.
  * - Rendu HTML via markdownUser (sécurisé + gras/italique/liens).
  */
-const AnnouncementMarquee = ({ items }: Props) => {
+const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
   const enabled = useMemo(() => items.filter((a) => a.enabled && a.text.trim()), [items]);
 
   if (enabled.length === 0) return null;
