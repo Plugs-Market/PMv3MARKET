@@ -29,16 +29,36 @@ const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
   const totalLen = enabled.reduce((n, a) => n + a.text.length, 0);
   const duration = Math.max(18, Math.min(90, Math.round(totalLen / 6)));
 
+  const hasCustomBg = !!bgColor;
+  const wrapperStyle: React.CSSProperties = hasCustomBg ? { backgroundColor: bgColor as string } : {};
+  const textStyle: React.CSSProperties = textColor ? { color: textColor } : {};
+  const labelStyle: React.CSSProperties = textColor
+    ? { color: textColor, backgroundColor: "rgba(0,0,0,0.15)" }
+    : {};
+
   return (
     <div
-      className="relative overflow-hidden border-y border-primary/25 bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10"
+      className={`relative overflow-hidden border-y border-primary/25 ${
+        hasCustomBg ? "" : "bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10"
+      }`}
+      style={wrapperStyle}
       role="region"
       aria-label="Annonces"
     >
       <div className="flex items-center">
-        <div className="shrink-0 flex items-center gap-1.5 px-3 py-2 bg-primary/15 border-r border-primary/25 z-10">
-          <Megaphone size={14} className="text-primary" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-primary">Infos</span>
+        <div
+          className={`shrink-0 flex items-center gap-1.5 px-3 py-2 border-r border-primary/25 z-10 ${
+            hasCustomBg ? "" : "bg-primary/15"
+          }`}
+          style={labelStyle}
+        >
+          <Megaphone size={14} style={textStyle} className={textColor ? "" : "text-primary"} />
+          <span
+            className={`text-[11px] font-bold uppercase tracking-wider ${textColor ? "" : "text-primary"}`}
+            style={textStyle}
+          >
+            Infos
+          </span>
         </div>
         <div className="flex-1 overflow-hidden">
           <div
@@ -46,11 +66,13 @@ const AnnouncementMarquee = ({ items, bgColor, textColor }: Props) => {
             style={{ animationDuration: `${duration}s` }}
           >
             <div
-              className="px-6 py-2 text-sm text-foreground/90"
+              className={`px-6 py-2 text-sm ${textColor ? "" : "text-foreground/90"}`}
+              style={textStyle}
               dangerouslySetInnerHTML={{ __html: html }}
             />
             <div
-              className="px-6 py-2 text-sm text-foreground/90"
+              className={`px-6 py-2 text-sm ${textColor ? "" : "text-foreground/90"}`}
+              style={textStyle}
               aria-hidden="true"
               dangerouslySetInnerHTML={{ __html: html }}
             />
