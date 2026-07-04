@@ -109,7 +109,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     (async () => {
       try {
         const { data } = await invokeWithRetry("blog-public", {
-          body: { action: "list_posts", limit: 10 },
+          body: { action: "list_posts", limit: 50 },
         });
         if (data?.success) setPosts(data.items || []);
       } finally {
@@ -122,7 +122,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
         const { data } = await supabase.functions.invoke("product-reviews", {
           body: { action: "get_all_reviews" },
         });
-        if (data?.success) setReviews((data.reviews || []).slice(0, 12));
+        if (data?.success) setReviews(data.reviews || []);
       } finally {
         setLoadingReviews(false);
       }
@@ -134,17 +134,22 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     [products],
   );
 
+  const limitOf = (id: string) => {
+    const b = blocks.find((x) => x.id === id);
+    return b?.limit ?? 12;
+  };
+
   const promoProducts = useMemo(
     () =>
       activeProducts
         .filter((p) => p.variants.some((v) => v.promo_price != null && (v.promo_price as number) > 0))
-        .slice(0, 10),
-    [activeProducts],
+        .slice(0, limitOf("promos")),
+    [activeProducts, blocks],
   );
 
   const bestSellers = useMemo(
-    () => activeProducts.filter((p) => p.is_pinned).slice(0, 12),
-    [activeProducts],
+    () => activeProducts.filter((p) => p.is_pinned).slice(0, limitOf("best_sellers")),
+    [activeProducts, blocks],
   );
 
   const recentProducts = useMemo(
@@ -152,13 +157,13 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
       activeProducts
         .slice()
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 12),
-    [activeProducts],
+        .slice(0, limitOf("new_products")),
+    [activeProducts, blocks],
   );
 
   const visibleCategories = useMemo(
-    () => categories.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, 8),
-    [categories],
+    () => categories.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, limitOf("categories")),
+    [categories, blocks],
   );
 
   const avgRating = useMemo(
@@ -284,7 +289,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
           <p className="text-muted-foreground text-sm">Chargement…</p>
         ) : (
           <HScroll>
-            {reviews.map((r) => (
+            {reviews.slice(0, limitOf("reviews")).map((r) => (
               <Link
                 key={r.id}
                 to={`/product/${r.product_id}`}
@@ -362,7 +367,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
           <p className="text-muted-foreground text-sm">Aucun article pour le moment.</p>
         ) : (
           <HScroll>
-            {posts.map((post) => (
+            {posts.slice(0, limitOf("blog")).map((post) => (
               <div key={post.id} className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%]">
                 <BlogPostCard post={post} />
               </div>

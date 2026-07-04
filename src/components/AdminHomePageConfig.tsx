@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper } from "lucide-react";
+import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
@@ -8,39 +11,45 @@ import { useDragReorder } from "@/hooks/useDragReorder";
 export interface HomePageBlock {
   id: string;
   enabled: boolean;
+  limit: number;
 }
 
-export const HOME_PAGE_BLOCK_DEFS: Record<string, { label: string; description: string; icon: any }> = {
-  categories: { label: "Catégories", description: "Accès rapide aux catégories", icon: LayoutGrid },
-  best_sellers: { label: "Best-sellers", description: "Produits épinglés", icon: Star },
-  new_products: { label: "Nouveautés", description: "Derniers produits ajoutés", icon: Sparkles },
-  reviews: { label: "Avis clients", description: "Carrousel d'avis", icon: MessageSquareQuote },
-  promos: { label: "Promotions", description: "Produits en promo", icon: Flame },
-  blog: { label: "Derniers articles", description: "Blog & actualités", icon: Newspaper },
+export const HOME_PAGE_BLOCK_DEFS: Record<string, { label: string; description: string; icon: any; defaultLimit: number; itemLabel: string }> = {
+  categories: { label: "Catégories", description: "Accès rapide aux catégories", icon: LayoutGrid, defaultLimit: 8, itemLabel: "catégories" },
+  best_sellers: { label: "Best-sellers", description: "Produits épinglés", icon: Star, defaultLimit: 12, itemLabel: "produits" },
+  new_products: { label: "Nouveautés", description: "Derniers produits ajoutés", icon: Sparkles, defaultLimit: 12, itemLabel: "produits" },
+  reviews: { label: "Avis clients", description: "Carrousel d'avis", icon: MessageSquareQuote, defaultLimit: 12, itemLabel: "avis" },
+  promos: { label: "Promotions", description: "Produits en promo", icon: Flame, defaultLimit: 10, itemLabel: "produits" },
+  blog: { label: "Derniers articles", description: "Blog & actualités", icon: Newspaper, defaultLimit: 10, itemLabel: "articles" },
 };
 
-export const DEFAULT_HOME_PAGE_BLOCKS: HomePageBlock[] = [
-  { id: "categories", enabled: true },
-  { id: "best_sellers", enabled: true },
-  { id: "new_products", enabled: true },
-  { id: "reviews", enabled: true },
-  { id: "promos", enabled: true },
-  { id: "blog", enabled: true },
-];
+export const DEFAULT_HOME_PAGE_BLOCKS: HomePageBlock[] = Object.entries(HOME_PAGE_BLOCK_DEFS).map(
+  ([id, def]) => ({ id, enabled: true, limit: def.defaultLimit }),
+);
 
 export const normalizeHomePageBlocks = (raw: unknown): HomePageBlock[] => {
   const allowed = Object.keys(HOME_PAGE_BLOCK_DEFS);
   const arr = Array.isArray(raw) ? raw : [];
   const seen = new Set<string>();
   const out: HomePageBlock[] = [];
+  const clampLimit = (n: unknown, fallback: number) => {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return fallback;
+    return Math.max(1, Math.min(50, Math.floor(v)));
+  };
   for (const b of arr) {
     if (b && typeof b.id === "string" && allowed.includes(b.id) && !seen.has(b.id)) {
       seen.add(b.id);
-      out.push({ id: b.id, enabled: (b as any).enabled !== false });
+      const def = HOME_PAGE_BLOCK_DEFS[b.id];
+      out.push({
+        id: b.id,
+        enabled: (b as any).enabled !== false,
+        limit: clampLimit((b as any).limit, def.defaultLimit),
+      });
     }
   }
   for (const id of allowed) {
-    if (!seen.has(id)) out.push({ id, enabled: true });
+    if (!seen.has(id)) out.push({ id, enabled: true, limit: HOME_PAGE_BLOCK_DEFS[id].defaultLimit });
   }
   return out;
 };
@@ -77,6 +86,11 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, enabled: !b.enabled } : b)));
   };
 
+  const setLimit = (id: string, value: number) => {
+    const clamped = Math.max(1, Math.min(50, Math.floor(value)));
+    setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, limit: clamped } : b)));
+  };
+
   const save = async () => {
     const sessionToken = localStorage.getItem("plugs_market_token");
     setSaving(true);
@@ -85,7 +99,6 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         body: { action: "update_settings", session_token: sessionToken, home_page_blocks: blocks },
       });
       if (error || !data?.success) throw new Error(data?.error || "Erreur");
-      // Update cache so HomePageLayout picks it up immediately
       try {
         const raw = localStorage.getItem("site_settings_cache");
         const cached = raw ? JSON.parse(raw) : {};
@@ -114,7 +127,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Réorganisez les blocs par glisser-déposer et activez / désactivez chaque section.
+        Réorganisez par glisser-déposer, activez / désactivez, et éditez le nombre d'éléments affichés pour chaque bloc.
       </p>
 
       {loading ? (
@@ -136,7 +149,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                 onDrop={() => drag.onDrop(index)}
                 onDragEnd={drag.onDragEnd}
                 onTouchStart={(e) => drag.onTouchStart(e, index)}
-                className={`flex items-center gap-3 p-3 rounded-xl bg-card card-neon-border transition-all ${
+                className={`flex items-center gap-2 p-3 rounded-xl bg-card card-neon-border transition-all ${
                   drag.dragIndex === index ? "opacity-50" : ""
                 } ${isOver ? "ring-2 ring-primary" : ""} ${!block.enabled ? "opacity-60" : ""}`}
               >
@@ -144,8 +157,52 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                 <Icon size={18} className="text-primary shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground">{def.label}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">{def.description}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {def.description} · {block.limit} {def.itemLabel}
+                  </p>
                 </div>
+
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Modifier le nombre d'éléments"
+                      className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-56 space-y-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Nombre à afficher</Label>
+                      <p className="text-[11px] text-muted-foreground">Entre 1 et 50 {def.itemLabel}.</p>
+                    </div>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={block.limit}
+                      onChange={(e) => setLimit(block.id, Number(e.target.value) || 1)}
+                    />
+                    <div className="flex gap-2">
+                      {[6, 12, 18, 24].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setLimit(block.id, n)}
+                          className={`flex-1 text-xs py-1 rounded-md border transition-colors ${
+                            block.limit === n
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+
                 <button
                   type="button"
                   onClick={() => toggle(block.id)}

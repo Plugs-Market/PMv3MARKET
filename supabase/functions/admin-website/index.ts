@@ -282,15 +282,21 @@ Deno.serve(async (req) => {
       }
       if (body.home_page_blocks !== undefined) {
         const allowed = new Set(["categories","best_sellers","new_products","reviews","promos","blog"]);
+        const defaultLimits: Record<string, number> = {
+          categories: 8, best_sellers: 12, new_products: 12, reviews: 12, promos: 10, blog: 10,
+        };
         if (!Array.isArray(body.home_page_blocks)) {
           return json({ success: false, error: "home_page_blocks invalide" }, 400);
         }
         const seen = new Set<string>();
-        const cleaned: Array<{ id: string; enabled: boolean }> = [];
+        const cleaned: Array<{ id: string; enabled: boolean; limit: number }> = [];
         for (const b of body.home_page_blocks) {
           if (!b || typeof b.id !== "string" || !allowed.has(b.id) || seen.has(b.id)) continue;
           seen.add(b.id);
-          cleaned.push({ id: b.id, enabled: b.enabled !== false });
+          let limit = Number((b as any).limit);
+          if (!Number.isFinite(limit)) limit = defaultLimits[b.id];
+          limit = Math.max(1, Math.min(50, Math.floor(limit)));
+          cleaned.push({ id: b.id, enabled: b.enabled !== false, limit });
         }
         updates.home_page_blocks = cleaned;
       }
