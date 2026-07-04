@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil } from "lucide-react";
+import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil, Megaphone, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
