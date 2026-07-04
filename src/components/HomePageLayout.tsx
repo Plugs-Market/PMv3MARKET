@@ -109,7 +109,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     (async () => {
       try {
         const { data } = await invokeWithRetry("blog-public", {
-          body: { action: "list_posts", limit: 10 },
+          body: { action: "list_posts", limit: 50 },
         });
         if (data?.success) setPosts(data.items || []);
       } finally {
@@ -122,7 +122,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
         const { data } = await supabase.functions.invoke("product-reviews", {
           body: { action: "get_all_reviews" },
         });
-        if (data?.success) setReviews((data.reviews || []).slice(0, 12));
+        if (data?.success) setReviews(data.reviews || []);
       } finally {
         setLoadingReviews(false);
       }
