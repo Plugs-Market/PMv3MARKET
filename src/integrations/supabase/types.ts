@@ -4244,6 +4244,7 @@ export type Database = {
           chat_reopen_at: string | null
           default_theme_slug: string
           default_view_mode: string
+          home_announcements: Json
           home_layout: string
           home_page_blocks: Json | null
           id: number
@@ -4270,6 +4271,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_theme_slug?: string
           default_view_mode?: string
+          home_announcements?: Json
           home_layout?: string
           home_page_blocks?: Json | null
           id?: number
@@ -4296,6 +4298,7 @@ export type Database = {
           chat_reopen_at?: string | null
           default_theme_slug?: string
           default_view_mode?: string
+          home_announcements?: Json
           home_layout?: string
           home_page_blocks?: Json | null
           id?: number
