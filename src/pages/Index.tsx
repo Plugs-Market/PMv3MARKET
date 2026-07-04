@@ -354,6 +354,15 @@ const Index = () => {
               savePreferredMenu("__all__");
               scrollToPageTop();
             }}
+            onViewAllRecent={() => {
+              setHomeLandingDismissed(true);
+              setSelectedCategoryId("__all__");
+              setSelectedSubcategoryId("");
+              setSortBy("recent");
+              savePreferredMenu("__all__");
+              scrollToPageTop();
+            }}
+
             onSelectCategory={(id) => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId(id);
