@@ -372,8 +372,10 @@ const Index = () => {
               const actualId = id === "__all__" ? "__all__" : id;
               setSelectedCategoryId(actualId);
               setSelectedSubcategoryId("");
+              setSortBy("default");
               savePreferredMenu(actualId);
             }}
+
           />
         ) : (
           <>
