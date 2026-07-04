@@ -409,13 +409,16 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
   };
 
   return (
-    <div className="px-4 py-6 space-y-10">
-      {blocks
-        .filter((b) => b.enabled)
-        .map((b) => (
-          <div key={b.id}>{sectionsMap[b.id]}</div>
-        ))}
-    </div>
+    <>
+      <AnnouncementMarquee items={announcements} />
+      <div className="px-4 py-6 space-y-10">
+        {blocks
+          .filter((b) => b.enabled)
+          .map((b) => (
+            <div key={b.id}>{sectionsMap[b.id]}</div>
+          ))}
+      </div>
+    </>
   );
 };
 
