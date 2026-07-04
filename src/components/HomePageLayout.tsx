@@ -134,17 +134,22 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     [products],
   );
 
+  const limitOf = (id: string) => {
+    const b = blocks.find((x) => x.id === id);
+    return b?.limit ?? 12;
+  };
+
   const promoProducts = useMemo(
     () =>
       activeProducts
         .filter((p) => p.variants.some((v) => v.promo_price != null && (v.promo_price as number) > 0))
-        .slice(0, 10),
-    [activeProducts],
+        .slice(0, limitOf("promos")),
+    [activeProducts, blocks],
   );
 
   const bestSellers = useMemo(
-    () => activeProducts.filter((p) => p.is_pinned).slice(0, 12),
-    [activeProducts],
+    () => activeProducts.filter((p) => p.is_pinned).slice(0, limitOf("best_sellers")),
+    [activeProducts, blocks],
   );
 
   const recentProducts = useMemo(
@@ -152,13 +157,13 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
       activeProducts
         .slice()
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 12),
-    [activeProducts],
+        .slice(0, limitOf("new_products")),
+    [activeProducts, blocks],
   );
 
   const visibleCategories = useMemo(
-    () => categories.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, 8),
-    [categories],
+    () => categories.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, limitOf("categories")),
+    [categories, blocks],
   );
 
   const avgRating = useMemo(
