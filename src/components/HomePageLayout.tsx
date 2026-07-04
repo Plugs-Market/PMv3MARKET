@@ -8,7 +8,8 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { supabase } from "@/integrations/supabase/client";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
-import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, type HomePageBlock } from "@/components/AdminHomePageConfig";
+import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/AdminHomePageConfig";
+import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 
 /**
  * Home page dynamique (home_layout = "home_page").
