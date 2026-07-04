@@ -298,7 +298,8 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
           title="Nouveautés"
           action={
             <button
-              onClick={onViewAllProducts}
+              onClick={onViewAllRecent ?? onViewAllProducts}
+
               className="text-xs text-primary hover:underline flex items-center gap-1"
             >
               Tous les produits <ArrowRight size={12} />
