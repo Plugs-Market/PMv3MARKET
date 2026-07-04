@@ -24,7 +24,9 @@ import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 interface Props {
   onViewAllProducts: () => void;
   onViewAllPromos?: () => void;
+  onViewAllRecent?: () => void;
   onSelectCategory?: (id: string) => void;
+
 }
 
 interface HomeReview {
@@ -75,7 +77,7 @@ const Stars = ({ value }: { value: number }) => (
   </div>
 );
 
-const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }: Props) => {
+const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, onSelectCategory }: Props) => {
   const { products, categories, loading: loadingProducts } = useShopData();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
@@ -296,7 +298,8 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
           title="Nouveautés"
           action={
             <button
-              onClick={onViewAllProducts}
+              onClick={onViewAllRecent ?? onViewAllProducts}
+
               className="text-xs text-primary hover:underline flex items-center gap-1"
             >
               Tous les produits <ArrowRight size={12} />
