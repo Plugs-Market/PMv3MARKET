@@ -316,6 +316,24 @@ Deno.serve(async (req) => {
         updates.home_announcements = cleanedAnn;
       }
 
+      const hexOrNull = (v: unknown): string | null | undefined => {
+        if (v === null) return null;
+        if (v === undefined) return undefined;
+        const s = String(v).trim();
+        if (!s) return null;
+        return /^#[0-9a-fA-F]{6}$/.test(s) ? s : undefined;
+      };
+      if (body.announcement_bg_color !== undefined) {
+        const v = hexOrNull(body.announcement_bg_color);
+        if (v === undefined) return json({ success: false, error: "Couleur de fond invalide (hex #rrggbb)" }, 400);
+        updates.announcement_bg_color = v;
+      }
+      if (body.announcement_text_color !== undefined) {
+        const v = hexOrNull(body.announcement_text_color);
+        if (v === undefined) return json({ success: false, error: "Couleur de texte invalide (hex #rrggbb)" }, 400);
+        updates.announcement_text_color = v;
+      }
+
       // PWA fields
       const hexRe = /^#[0-9a-fA-F]{6}$/;
       if (pwa_name !== undefined) updates.pwa_name = pwa_name ? String(pwa_name).substring(0, 60) : null;

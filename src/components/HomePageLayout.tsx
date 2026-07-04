@@ -96,6 +96,13 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
     const parsed = readCache();
     return normalizeHomeAnnouncements(parsed?.home_announcements);
   });
+  const [bannerColors, setBannerColors] = useState<{ bg: string | null; text: string | null }>(() => {
+    const parsed = readCache();
+    return {
+      bg: parsed?.announcement_bg_color ?? null,
+      text: parsed?.announcement_text_color ?? null,
+    };
+  });
 
   useEffect(() => {
     const sync = () => {
@@ -103,6 +110,10 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
       if (parsed) {
         setBlocks(normalizeHomePageBlocks(parsed.home_page_blocks));
         setAnnouncements(normalizeHomeAnnouncements(parsed.home_announcements));
+        setBannerColors({
+          bg: parsed.announcement_bg_color ?? null,
+          text: parsed.announcement_text_color ?? null,
+        });
       }
     };
     window.addEventListener("site-settings-cache-updated", sync);
@@ -115,20 +126,29 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
       try {
         const { data } = await supabase
           .from("site_settings")
-          .select("home_page_blocks, home_announcements")
+          .select("home_page_blocks, home_announcements, announcement_bg_color, announcement_text_color")
           .eq("id", 1)
           .maybeSingle();
         if (!data) return;
         const nextBlocks = normalizeHomePageBlocks((data as any).home_page_blocks);
         const nextAnn = normalizeHomeAnnouncements((data as any).home_announcements);
+        const nextBg = (data as any).announcement_bg_color ?? null;
+        const nextText = (data as any).announcement_text_color ?? null;
         setBlocks(nextBlocks);
         setAnnouncements(nextAnn);
+        setBannerColors({ bg: nextBg, text: nextText });
         try {
           const raw = localStorage.getItem("site_settings_cache");
           const cached = raw ? JSON.parse(raw) : {};
           localStorage.setItem(
             "site_settings_cache",
-            JSON.stringify({ ...cached, home_page_blocks: nextBlocks, home_announcements: nextAnn }),
+            JSON.stringify({
+              ...cached,
+              home_page_blocks: nextBlocks,
+              home_announcements: nextAnn,
+              announcement_bg_color: nextBg,
+              announcement_text_color: nextText,
+            }),
           );
         } catch { /* ignore */ }
       } catch { /* ignore */ }
@@ -410,7 +430,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
 
   return (
     <>
-      <AnnouncementMarquee items={announcements} />
+      <AnnouncementMarquee items={announcements} bgColor={bannerColors.bg} textColor={bannerColors.text} />
       <div className="px-4 py-6 space-y-10">
         {blocks
           .filter((b) => b.enabled)

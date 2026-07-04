@@ -1,0 +1,1 @@
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS announcement_bg_color text; ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS announcement_text_color text;

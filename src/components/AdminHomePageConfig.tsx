@@ -81,9 +81,25 @@ interface Props {
   onBack: () => void;
 }
 
+export const DEFAULT_ANNOUNCEMENT_BG = "#0f172a";
+export const DEFAULT_ANNOUNCEMENT_TEXT = "#e2e8f0";
+
+export const ANNOUNCEMENT_BG_PRESETS = [
+  "#0f172a", "#1e293b", "#020617", "#111827",
+  "#7c3aed", "#2563eb", "#0ea5e9", "#059669",
+  "#dc2626", "#ea580c", "#f59e0b", "#f5f5f4",
+];
+export const ANNOUNCEMENT_TEXT_PRESETS = [
+  "#ffffff", "#e2e8f0", "#f8fafc", "#facc15",
+  "#22d3ee", "#a78bfa", "#f472b6", "#4ade80",
+  "#0f172a", "#1e293b", "#111827", "#000000",
+];
+
 const AdminHomePageConfig = ({ onBack }: Props) => {
   const [blocks, setBlocks] = useState<HomePageBlock[]>(DEFAULT_HOME_PAGE_BLOCKS);
   const [announcements, setAnnouncements] = useState<HomeAnnouncement[]>([]);
+  const [bgColor, setBgColor] = useState<string>(DEFAULT_ANNOUNCEMENT_BG);
+  const [textColor, setTextColor] = useState<string>(DEFAULT_ANNOUNCEMENT_TEXT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -96,6 +112,8 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         if (data?.success && data.settings) {
           setBlocks(normalizeHomePageBlocks(data.settings.home_page_blocks));
           setAnnouncements(normalizeHomeAnnouncements(data.settings.home_announcements));
+          if (data.settings.announcement_bg_color) setBgColor(data.settings.announcement_bg_color);
+          if (data.settings.announcement_text_color) setTextColor(data.settings.announcement_text_color);
         }
       } finally {
         setLoading(false);
@@ -145,6 +163,8 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           session_token: sessionToken,
           home_page_blocks: blocks,
           home_announcements: cleanedAnn,
+          announcement_bg_color: bgColor,
+          announcement_text_color: textColor,
         },
       });
       if (error || !data?.success) throw new Error(data?.error || "Erreur");
@@ -153,7 +173,13 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         const cached = raw ? JSON.parse(raw) : {};
         localStorage.setItem(
           "site_settings_cache",
-          JSON.stringify({ ...cached, home_page_blocks: blocks, home_announcements: cleanedAnn }),
+          JSON.stringify({
+            ...cached,
+            home_page_blocks: blocks,
+            home_announcements: cleanedAnn,
+            announcement_bg_color: bgColor,
+            announcement_text_color: textColor,
+          }),
         );
         window.dispatchEvent(new Event("site-settings-cache-updated"));
       } catch { /* ignore */ }
@@ -282,6 +308,57 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">*italique*</code>
           <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">[lien](https://…)</code>
         </p>
+
+        <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-card card-neon-border">
+          {[
+            { label: "Fond", value: bgColor, setValue: setBgColor, presets: ANNOUNCEMENT_BG_PRESETS, reset: DEFAULT_ANNOUNCEMENT_BG },
+            { label: "Texte", value: textColor, setValue: setTextColor, presets: ANNOUNCEMENT_TEXT_PRESETS, reset: DEFAULT_ANNOUNCEMENT_TEXT },
+          ].map((c) => (
+            <div key={c.label} className="space-y-1.5">
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">{c.label}</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={c.value}
+                  onChange={(e) => c.setValue(e.target.value)}
+                  className="w-10 h-9 rounded cursor-pointer bg-transparent border border-border/40 shrink-0"
+                />
+                <Input
+                  value={c.value}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (/^#[0-9a-fA-F]{0,6}$/.test(v)) c.setValue(v);
+                  }}
+                  className="h-9 text-xs font-mono uppercase"
+                  maxLength={7}
+                />
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {c.presets.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={hex}
+                    onClick={() => c.setValue(hex)}
+                    className={`h-6 rounded border transition-transform hover:scale-110 ${
+                      c.value.toLowerCase() === hex.toLowerCase() ? "border-primary ring-2 ring-primary/40" : "border-border/40"
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="col-span-2 rounded-lg overflow-hidden border border-border/40">
+            <div
+              className="px-3 py-2 text-sm text-center"
+              style={{ backgroundColor: bgColor, color: textColor }}
+            >
+              Aperçu de la bannière
+            </div>
+          </div>
+        </div>
+
 
         {announcements.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">Aucune annonce. Ajoutez-en une ci-dessous.</p>
