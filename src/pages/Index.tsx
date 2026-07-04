@@ -342,6 +342,7 @@ const Index = () => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId("__all__");
               setSelectedSubcategoryId("");
+              setSortBy("default");
               savePreferredMenu("__all__");
               scrollToPageTop();
             }}
@@ -357,8 +358,10 @@ const Index = () => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId(id);
               setSelectedSubcategoryId("");
+              setSortBy("default");
               savePreferredMenu(id);
             }}
+
           />
         ) : !selectedCategoryId && !loading ? (
           <MenuSelector
@@ -369,8 +372,10 @@ const Index = () => {
               const actualId = id === "__all__" ? "__all__" : id;
               setSelectedCategoryId(actualId);
               setSelectedSubcategoryId("");
+              setSortBy("default");
               savePreferredMenu(actualId);
             }}
+
           />
         ) : (
           <>
