@@ -55,12 +55,35 @@ export const normalizeHomePageBlocks = (raw: unknown): HomePageBlock[] => {
   return out;
 };
 
+export interface HomeAnnouncement {
+  id: string;
+  text: string;
+  enabled: boolean;
+}
+
+export const normalizeHomeAnnouncements = (raw: unknown): HomeAnnouncement[] => {
+  if (!Array.isArray(raw)) return [];
+  const out: HomeAnnouncement[] = [];
+  for (const a of raw.slice(0, 30)) {
+    if (!a || typeof a.text !== "string") continue;
+    const text = a.text.trim();
+    if (!text) continue;
+    out.push({
+      id: typeof a.id === "string" && a.id ? a.id : (crypto.randomUUID?.() ?? String(Math.random())),
+      text: text.slice(0, 500),
+      enabled: a.enabled !== false,
+    });
+  }
+  return out;
+};
+
 interface Props {
   onBack: () => void;
 }
 
 const AdminHomePageConfig = ({ onBack }: Props) => {
   const [blocks, setBlocks] = useState<HomePageBlock[]>(DEFAULT_HOME_PAGE_BLOCKS);
+  const [announcements, setAnnouncements] = useState<HomeAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -72,6 +95,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         });
         if (data?.success && data.settings) {
           setBlocks(normalizeHomePageBlocks(data.settings.home_page_blocks));
+          setAnnouncements(normalizeHomeAnnouncements(data.settings.home_announcements));
         }
       } finally {
         setLoading(false);
@@ -92,12 +116,36 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, limit: clamped } : b)));
   };
 
+  const addAnnouncement = () => {
+    setAnnouncements((prev) => [
+      ...prev,
+      { id: crypto.randomUUID?.() ?? String(Math.random()), text: "", enabled: true },
+    ]);
+  };
+  const updateAnnouncementText = (id: string, text: string) => {
+    setAnnouncements((prev) => prev.map((a) => (a.id === id ? { ...a, text: text.slice(0, 500) } : a)));
+  };
+  const toggleAnnouncement = (id: string) => {
+    setAnnouncements((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
+  };
+  const removeAnnouncement = (id: string) => {
+    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+  };
+
   const save = async () => {
     const sessionToken = localStorage.getItem("plugs_market_token");
     setSaving(true);
     try {
+      const cleanedAnn = announcements
+        .map((a) => ({ ...a, text: a.text.trim() }))
+        .filter((a) => a.text.length > 0);
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, home_page_blocks: blocks },
+        body: {
+          action: "update_settings",
+          session_token: sessionToken,
+          home_page_blocks: blocks,
+          home_announcements: cleanedAnn,
+        },
       });
       if (error || !data?.success) throw new Error(data?.error || "Erreur");
       try {
@@ -105,10 +153,11 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         const cached = raw ? JSON.parse(raw) : {};
         localStorage.setItem(
           "site_settings_cache",
-          JSON.stringify({ ...cached, home_page_blocks: blocks }),
+          JSON.stringify({ ...cached, home_page_blocks: blocks, home_announcements: cleanedAnn }),
         );
         window.dispatchEvent(new Event("site-settings-cache-updated"));
       } catch { /* ignore */ }
+      setAnnouncements(cleanedAnn);
       toast.success("Configuration enregistrée");
     } catch (e: any) {
       toast.error(e?.message || "Erreur lors de l'enregistrement");
