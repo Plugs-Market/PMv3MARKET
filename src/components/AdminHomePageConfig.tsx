@@ -309,6 +309,57 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">[lien](https://…)</code>
         </p>
 
+        <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-card card-neon-border">
+          {[
+            { label: "Fond", value: bgColor, setValue: setBgColor, presets: ANNOUNCEMENT_BG_PRESETS, reset: DEFAULT_ANNOUNCEMENT_BG },
+            { label: "Texte", value: textColor, setValue: setTextColor, presets: ANNOUNCEMENT_TEXT_PRESETS, reset: DEFAULT_ANNOUNCEMENT_TEXT },
+          ].map((c) => (
+            <div key={c.label} className="space-y-1.5">
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">{c.label}</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={c.value}
+                  onChange={(e) => c.setValue(e.target.value)}
+                  className="w-10 h-9 rounded cursor-pointer bg-transparent border border-border/40 shrink-0"
+                />
+                <Input
+                  value={c.value}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (/^#[0-9a-fA-F]{0,6}$/.test(v)) c.setValue(v);
+                  }}
+                  className="h-9 text-xs font-mono uppercase"
+                  maxLength={7}
+                />
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {c.presets.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={hex}
+                    onClick={() => c.setValue(hex)}
+                    className={`h-6 rounded border transition-transform hover:scale-110 ${
+                      c.value.toLowerCase() === hex.toLowerCase() ? "border-primary ring-2 ring-primary/40" : "border-border/40"
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="col-span-2 rounded-lg overflow-hidden border border-border/40">
+            <div
+              className="px-3 py-2 text-sm text-center"
+              style={{ backgroundColor: bgColor, color: textColor }}
+            >
+              Aperçu de la bannière
+            </div>
+          </div>
+        </div>
+
+
         {announcements.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">Aucune annonce. Ajoutez-en une ci-dessous.</p>
         ) : (
