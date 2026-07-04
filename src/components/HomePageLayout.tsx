@@ -289,7 +289,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
           <p className="text-muted-foreground text-sm">Chargement…</p>
         ) : (
           <HScroll>
-            {reviews.map((r) => (
+            {reviews.slice(0, limitOf("reviews")).map((r) => (
               <Link
                 key={r.id}
                 to={`/product/${r.product_id}`}
