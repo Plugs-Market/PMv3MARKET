@@ -301,6 +301,21 @@ Deno.serve(async (req) => {
         updates.home_page_blocks = cleaned;
       }
 
+      if (body.home_announcements !== undefined) {
+        if (!Array.isArray(body.home_announcements)) {
+          return json({ success: false, error: "home_announcements invalide" }, 400);
+        }
+        const cleanedAnn: Array<{ id: string; text: string; enabled: boolean }> = [];
+        for (const a of body.home_announcements.slice(0, 30)) {
+          if (!a || typeof a.text !== "string") continue;
+          const text = a.text.trim().slice(0, 500);
+          if (!text) continue;
+          const id = typeof a.id === "string" && a.id ? a.id.slice(0, 40) : crypto.randomUUID();
+          cleanedAnn.push({ id, text, enabled: a.enabled !== false });
+        }
+        updates.home_announcements = cleanedAnn;
+      }
+
       // PWA fields
       const hexRe = /^#[0-9a-fA-F]{6}$/;
       if (pwa_name !== undefined) updates.pwa_name = pwa_name ? String(pwa_name).substring(0, 60) : null;

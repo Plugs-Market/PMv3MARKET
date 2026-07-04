@@ -8,7 +8,8 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { supabase } from "@/integrations/supabase/client";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
-import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, type HomePageBlock } from "@/components/AdminHomePageConfig";
+import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/AdminHomePageConfig";
+import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 
 /**
  * Home page dynamique (home_layout = "home_page").
@@ -80,29 +81,58 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [reviews, setReviews] = useState<HomeReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
-  const [blocks, setBlocks] = useState<HomePageBlock[]>(() => {
+  const readCache = () => {
     try {
       const raw = localStorage.getItem("site_settings_cache");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.home_page_blocks) return normalizeHomePageBlocks(parsed.home_page_blocks);
-      }
+      if (raw) return JSON.parse(raw);
     } catch { /* ignore */ }
-    return DEFAULT_HOME_PAGE_BLOCKS;
+    return null;
+  };
+  const [blocks, setBlocks] = useState<HomePageBlock[]>(() => {
+    const parsed = readCache();
+    return parsed?.home_page_blocks ? normalizeHomePageBlocks(parsed.home_page_blocks) : DEFAULT_HOME_PAGE_BLOCKS;
+  });
+  const [announcements, setAnnouncements] = useState<HomeAnnouncement[]>(() => {
+    const parsed = readCache();
+    return normalizeHomeAnnouncements(parsed?.home_announcements);
   });
 
   useEffect(() => {
     const sync = () => {
-      try {
-        const raw = localStorage.getItem("site_settings_cache");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          setBlocks(normalizeHomePageBlocks(parsed?.home_page_blocks));
-        }
-      } catch { /* ignore */ }
+      const parsed = readCache();
+      if (parsed) {
+        setBlocks(normalizeHomePageBlocks(parsed.home_page_blocks));
+        setAnnouncements(normalizeHomeAnnouncements(parsed.home_announcements));
+      }
     };
     window.addEventListener("site-settings-cache-updated", sync);
     return () => window.removeEventListener("site-settings-cache-updated", sync);
+  }, []);
+
+  // Fetch fresh announcements + blocks from DB (public read) on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("site_settings")
+          .select("home_page_blocks, home_announcements")
+          .eq("id", 1)
+          .maybeSingle();
+        if (!data) return;
+        const nextBlocks = normalizeHomePageBlocks((data as any).home_page_blocks);
+        const nextAnn = normalizeHomeAnnouncements((data as any).home_announcements);
+        setBlocks(nextBlocks);
+        setAnnouncements(nextAnn);
+        try {
+          const raw = localStorage.getItem("site_settings_cache");
+          const cached = raw ? JSON.parse(raw) : {};
+          localStorage.setItem(
+            "site_settings_cache",
+            JSON.stringify({ ...cached, home_page_blocks: nextBlocks, home_announcements: nextAnn }),
+          );
+        } catch { /* ignore */ }
+      } catch { /* ignore */ }
+    })();
   }, []);
 
   useEffect(() => {
@@ -379,13 +409,16 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
   };
 
   return (
-    <div className="px-4 py-6 space-y-10">
-      {blocks
-        .filter((b) => b.enabled)
-        .map((b) => (
-          <div key={b.id}>{sectionsMap[b.id]}</div>
-        ))}
-    </div>
+    <>
+      <AnnouncementMarquee items={announcements} />
+      <div className="px-4 py-6 space-y-10">
+        {blocks
+          .filter((b) => b.enabled)
+          .map((b) => (
+            <div key={b.id}>{sectionsMap[b.id]}</div>
+          ))}
+      </div>
+    </>
   );
 };
 

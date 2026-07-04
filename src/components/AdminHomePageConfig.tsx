@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil } from "lucide-react";
+import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil, Megaphone, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,12 +55,35 @@ export const normalizeHomePageBlocks = (raw: unknown): HomePageBlock[] => {
   return out;
 };
 
+export interface HomeAnnouncement {
+  id: string;
+  text: string;
+  enabled: boolean;
+}
+
+export const normalizeHomeAnnouncements = (raw: unknown): HomeAnnouncement[] => {
+  if (!Array.isArray(raw)) return [];
+  const out: HomeAnnouncement[] = [];
+  for (const a of raw.slice(0, 30)) {
+    if (!a || typeof a.text !== "string") continue;
+    const text = a.text.trim();
+    if (!text) continue;
+    out.push({
+      id: typeof a.id === "string" && a.id ? a.id : (crypto.randomUUID?.() ?? String(Math.random())),
+      text: text.slice(0, 500),
+      enabled: a.enabled !== false,
+    });
+  }
+  return out;
+};
+
 interface Props {
   onBack: () => void;
 }
 
 const AdminHomePageConfig = ({ onBack }: Props) => {
   const [blocks, setBlocks] = useState<HomePageBlock[]>(DEFAULT_HOME_PAGE_BLOCKS);
+  const [announcements, setAnnouncements] = useState<HomeAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -71,6 +95,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         });
         if (data?.success && data.settings) {
           setBlocks(normalizeHomePageBlocks(data.settings.home_page_blocks));
+          setAnnouncements(normalizeHomeAnnouncements(data.settings.home_announcements));
         }
       } finally {
         setLoading(false);
@@ -91,12 +116,36 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, limit: clamped } : b)));
   };
 
+  const addAnnouncement = () => {
+    setAnnouncements((prev) => [
+      ...prev,
+      { id: crypto.randomUUID?.() ?? String(Math.random()), text: "", enabled: true },
+    ]);
+  };
+  const updateAnnouncementText = (id: string, text: string) => {
+    setAnnouncements((prev) => prev.map((a) => (a.id === id ? { ...a, text: text.slice(0, 500) } : a)));
+  };
+  const toggleAnnouncement = (id: string) => {
+    setAnnouncements((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
+  };
+  const removeAnnouncement = (id: string) => {
+    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+  };
+
   const save = async () => {
     const sessionToken = localStorage.getItem("plugs_market_token");
     setSaving(true);
     try {
+      const cleanedAnn = announcements
+        .map((a) => ({ ...a, text: a.text.trim() }))
+        .filter((a) => a.text.length > 0);
       const { data, error } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_settings", session_token: sessionToken, home_page_blocks: blocks },
+        body: {
+          action: "update_settings",
+          session_token: sessionToken,
+          home_page_blocks: blocks,
+          home_announcements: cleanedAnn,
+        },
       });
       if (error || !data?.success) throw new Error(data?.error || "Erreur");
       try {
@@ -104,10 +153,11 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         const cached = raw ? JSON.parse(raw) : {};
         localStorage.setItem(
           "site_settings_cache",
-          JSON.stringify({ ...cached, home_page_blocks: blocks }),
+          JSON.stringify({ ...cached, home_page_blocks: blocks, home_announcements: cleanedAnn }),
         );
         window.dispatchEvent(new Event("site-settings-cache-updated"));
       } catch { /* ignore */ }
+      setAnnouncements(cleanedAnn);
       toast.success("Configuration enregistrée");
     } catch (e: any) {
       toast.error(e?.message || "Erreur lors de l'enregistrement");
@@ -220,6 +270,74 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           })}
         </div>
       )}
+
+      <div className="pt-4 border-t border-border/40 space-y-3">
+        <div className="flex items-center gap-2">
+          <Megaphone className="text-primary" size={18} />
+          <h3 className="font-display text-base font-bold text-foreground">Bannière d'annonces</h3>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Messages défilants affichés sous le hero banner. Supporte le formatage&nbsp;:
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">**gras**</code>
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">*italique*</code>
+          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">[lien](https://…)</code>
+        </p>
+
+        {announcements.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">Aucune annonce. Ajoutez-en une ci-dessous.</p>
+        ) : (
+          <div className="space-y-2">
+            {announcements.map((a, i) => (
+              <div key={a.id} className={`p-3 rounded-xl bg-card card-neon-border space-y-2 ${!a.enabled ? "opacity-60" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">Message #{i + 1}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => toggleAnnouncement(a.id)}
+                      aria-label={a.enabled ? "Masquer" : "Afficher"}
+                      className={`p-2 rounded-lg border transition-colors ${
+                        a.enabled
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-card text-muted-foreground"
+                      }`}
+                    >
+                      {a.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeAnnouncement(a.id)}
+                      aria-label="Supprimer"
+                      className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:border-destructive transition-colors"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+                <Textarea
+                  value={a.text}
+                  onChange={(e) => updateAnnouncementText(a.id, e.target.value)}
+                  placeholder="Ex : **Livraison offerte** dès 50€ ! [En savoir plus](https://…)"
+                  maxLength={500}
+                  rows={2}
+                  className="text-sm"
+                />
+                <p className="text-[10px] text-muted-foreground text-right">{a.text.length}/500</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full gap-2"
+          onClick={addAnnouncement}
+          disabled={announcements.length >= 30}
+        >
+          <Plus size={16} /> Ajouter une annonce
+        </Button>
+      </div>
 
       <Button className="w-full gap-2" onClick={save} disabled={saving || loading}>
         <Save size={16} /> {saving ? "Enregistrement..." : "Enregistrer la configuration"}
