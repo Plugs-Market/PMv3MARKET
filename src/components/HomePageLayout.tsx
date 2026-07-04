@@ -430,7 +430,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onSelectCategory }
 
   return (
     <>
-      <AnnouncementMarquee items={announcements} />
+      <AnnouncementMarquee items={announcements} bgColor={bannerColors.bg} textColor={bannerColors.text} />
       <div className="px-4 py-6 space-y-10">
         {blocks
           .filter((b) => b.enabled)
