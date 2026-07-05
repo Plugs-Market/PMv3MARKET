@@ -74,6 +74,106 @@ export const changelogs: ChangelogEntry[] = [
   },
 
   {
+    version: "2.119.3",
+    date: "2026-07-04",
+    title: "Nouvelle Home Page configurable + bannière d'annonces défilante",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🏠 HOME PAGE MODULAIRE ━━━━━━━━━━",
+      "Nouvelle page d'accueil composée de **blocs réordonnables** : Catégories, Best-sellers, Nouveautés, Avis clients, Promotions, Derniers articles.",
+      "Chaque bloc peut être **activé/désactivé** individuellement et son **nombre d'éléments affichés** est configurable (1 à 50) depuis Admin → Config Home.",
+      "Réorganisation par **glisser-déposer** (souris + tactile) avec sauvegarde immédiate.",
+      "━━━━━━━━━━ 📣 BANNIÈRE D'ANNONCES DÉFILANTE ━━━━━━━━━━",
+      "Nouvelle bannière d'annonces défilante en haut de la Home Page. L'admin peut ajouter jusqu'à **30 messages** avec formatage Markdown (**gras**, *italique*, [liens](https://…)).",
+      "Chaque annonce peut être activée/désactivée individuellement. Pause automatique au survol / clic.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "**Migrations SQL à appliquer** (Database → Migrations) :",
+      "1. Colonne `site_settings.home_page_blocks` (jsonb) — configuration des blocs de la Home.",
+      "2. Colonne `site_settings.home_announcements` (jsonb, défaut `[]`) — liste des messages d'annonce.",
+      "Edge function `admin-website` modifiée (accepte `home_page_blocks` et `home_announcements`) — redéploiement forcé automatiquement.",
+      "Aucun nouveau secret. Aucun nouveau bucket.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260703184656_e032f7bf-269c-418a-b530-4e7c494d9c61.sql",
+        "supabase/migrations/20260704111805_612930d9-48a4-456e-91da-88c5c931c6a3.sql",
+        "src/components/AdminHomePageConfig.tsx",
+        "src/components/AnnouncementMarquee.tsx",
+      ],
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/components/HomePageLayout.tsx",
+        "src/pages/Index.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "src/integrations/supabase/types.ts",
+      ],
+    },
+  },
+
+  {
+    version: "2.119.2",
+    date: "2026-07-03",
+    title: "Sélecteur de mise en page : Catalogue vs Home Page",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🎛️ CHOIX DE LA MISE EN PAGE D'ACCUEIL ━━━━━━━━━━",
+      "L'admin peut désormais choisir entre deux mises en page pour la page d'accueil du site :",
+      "• **Catalogue** (mode historique) — grille de produits directe avec filtres.",
+      "• **Home Page** — page d'accueil composée de blocs (catégories, best-sellers, nouveautés, avis, promos, blog).",
+      "Le choix se fait depuis Admin → Site & Apparence et s'applique immédiatement pour tous les visiteurs.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "**Migration SQL à appliquer** : ajout de la colonne `site_settings.home_layout` (text, défaut `'catalog'`, valeurs autorisées : `catalog` ou `home_page`).",
+      "Edge function `admin-website` modifiée pour accepter le nouveau champ — redéploiement automatique.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260703111927_8671b804-e673-4db0-b673-36669a995691.sql",
+        "src/components/HomePageLayout.tsx",
+      ],
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/pages/Index.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "src/integrations/supabase/types.ts",
+      ],
+    },
+  },
+
+  {
+    version: "2.119.1",
+    date: "2026-07-01",
+    title: "Durcissement anti-rejeu PayPal Friends & Family (IPN)",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🛡️ ANTI-REJEU IPN PAYPAL FF ━━━━━━━━━━",
+      "Renforcement de l'idempotence des paiements PayPal Friends & Family : impossible qu'une même notification IPN rejouée ou qu'un même identifiant de transaction crédite deux commandes différentes.",
+      "Nouvelle fonction sécurisée `reserve_paypal_ff_transaction_id` (SECURITY DEFINER, service_role uniquement) qui verrouille l'ID de transaction au niveau base avant tout traitement. Récupération sûre des anciennes réservations incomplètes.",
+      "Nouveau trigger `enforce_unique_paypal_ff_txid_on_order` sur `orders` : rejette toute tentative d'insérer/modifier une commande avec un ID de transaction PayPal FF déjà utilisé (`23505 PAYPAL_FF_TRANSACTION_ALREADY_USED`).",
+      "━━━━━━━━━━ 🔒 VERROUILLAGE RLS ━━━━━━━━━━",
+      "Les tables `paypal_ff_used_transaction_ids` et `paypal_ff_payment_attempts` sont désormais **totalement inaccessibles** depuis le client (policy `USING (false)` pour anon et authenticated). Seul le service_role via edge functions peut les lire/écrire.",
+      "Révocation des droits d'exécution de `award_referral_cashback_on_order` pour anon/authenticated — la fonction ne s'exécute que via le trigger interne.",
+      "━━━━━━━━━━ 🐛 CORRECTIF DE DONNÉES ━━━━━━━━━━",
+      "Rejeu manuel d'une IPN PayPal bloquée par un ancien enregistrement fantôme (`IPNREPLAY2B1FE710`) qui empêchait la validation légitime de la commande `2b1fe710`. La commande est désormais correctement marquée « payée ».",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "**Migrations SQL à appliquer** (Database → Migrations) :",
+      "1. Fonction `reserve_paypal_ff_transaction_id` (création + révocation des droits publics).",
+      "2. Policies RLS `No client access to paypal_ff_used_transaction_ids` et `No client access to paypal_ff_payment_attempts`.",
+      "3. Version finale de `reserve_paypal_ff_transaction_id` + trigger `enforce_unique_paypal_ff_txid_on_order`.",
+      "Le correctif de données (rejeu IPN) est spécifique au projet source et NE DOIT PAS être appliqué sur les remix.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260701072900_b158fb70-aa0b-4960-a97c-95418ab58255.sql",
+        "supabase/migrations/20260701074713_b7076ffe-7640-4778-9384-2c20aaf56cca.sql",
+        "supabase/migrations/20260701074758_b2f251e9-a17e-4af3-b6d9-cac54d15c6ec.sql",
+        "supabase/migrations/20260701084447_c2ed4eda-f73e-4ac8-846f-d20e04a48d77.sql",
+      ],
+    },
+  },
+
+
+
+  {
     version: "2.119.0",
     date: "2026-06-29",
     title: "Cashback parrainage par produit + UI éditeur produit",
