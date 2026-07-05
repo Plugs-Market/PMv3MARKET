@@ -35,6 +35,45 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.120.0",
+    date: "2026-07-05",
+    title: "Bannière d'annonces personnalisable + scrub tactile + fix filtres Home",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🎨 BANNIÈRE D'ANNONCES PERSONNALISABLE ━━━━━━━━━━",
+      "L'admin peut désormais choisir la **couleur de fond** et la **couleur du texte** de la bannière d'annonces défilante en haut de la page d'accueil, directement depuis la page de configuration des annonces (mêmes palettes de couleurs que le reste du panel).",
+      "Si aucune couleur n'est choisie, la bannière garde son apparence par défaut (gradient néon cyan/violet du thème).",
+      "━━━━━━━━━━ 👆 SCRUB TACTILE SUR LA BANNIÈRE ━━━━━━━━━━",
+      "En plus de la pause au clic déjà en place, l'utilisateur peut maintenant **glisser le doigt (ou la souris) sur la bannière** pour faire défiler les annonces plus vite en avant ou en arrière que le défilement automatique.",
+      "Le défilement automatique reprend dès le relâchement.",
+      "━━━━━━━━━━ 🐛 CORRECTIFS FILTRES HOME ━━━━━━━━━━",
+      "Correction du bug où, après avoir cliqué sur « Toutes les offres » dans le bloc Promotions puis quitté la Home, sélectionner une autre catégorie ne montrait plus aucun produit (le filtre promo restait actif). Le filtre est maintenant reset à l'entrée d'une nouvelle catégorie.",
+      "Le lien « Tous les produits » du carrousel **Nouveautés** applique désormais bien le tri **Plus récent** au lieu du tri par défaut.",
+      "━━━━━━━━━━ 🚀 ACTION REQUISE APRÈS REMIX ━━━━━━━━━━",
+      "**Migration SQL à appliquer** (Database → Migrations) : ajout des colonnes `site_settings.announcement_bg_color` (text) et `site_settings.announcement_text_color` (text).",
+      "Edge function `admin-website` modifiée (accepte les nouveaux champs couleur) — redéploiement forcé automatiquement par le marqueur `.lovable-redeploy` de la sync.",
+      "Aucun nouveau secret. Aucun nouveau bucket.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260704112427_7bd2705c-c48c-4e80-8530-6eafc5788bf3.sql",
+      ],
+      modified: [
+        "src/components/AdminHomePageConfig.tsx",
+        "src/components/AnnouncementMarquee.tsx",
+        "src/components/HomePageLayout.tsx",
+        "src/pages/Index.tsx",
+        "supabase/functions/admin-website/index.ts",
+        "src/integrations/supabase/types.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+      ],
+    },
+  },
+
+  {
     version: "2.119.0",
     date: "2026-06-29",
     title: "Cashback parrainage par produit + UI éditeur produit",
