@@ -165,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password, seed_phrase: seedPhrase },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur lors de l'inscription" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur lors de l'inscription") };
       }
       return { success: true };
     } catch {
