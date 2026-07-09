@@ -65,14 +65,14 @@ Deno.serve(async (req) => {
     if (!seedPhrase || !newPassword) {
       return new Response(
         JSON.stringify({ error: "Phrase de récupération et nouveau mot de passe requis" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     if (newPassword.length < 8) {
       return new Response(
         JSON.stringify({ error: "Le mot de passe doit contenir au moins 8 caractères" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     if (normalizedUsername && (normalizedUsername.length < 3 || normalizedUsername.length > 30)) {
       return new Response(
         JSON.stringify({ error: "Le pseudo doit contenir entre 3 et 30 caractères" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     if (isLimited) {
       return new Response(
         JSON.stringify({ error: "Trop de tentatives. Réessayez dans 15 minutes." }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
     if (!user) {
       return new Response(
         JSON.stringify({ error: "Phrase de récupération invalide" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
       if (existingUsername) {
         return new Response(
           JSON.stringify({ error: "Ce pseudo est déjà pris" }),
-          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
     }
@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
       if (!verifiedTg) {
         return new Response(
           JSON.stringify({ error: "Vérification Telegram invalide" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const tgId = Number(verifiedTg.id);
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
         if (clash && clash.id !== user.id) {
           return new Response(
             JSON.stringify({ error: "Ce compte Telegram est déjà lié à un autre utilisateur" }),
-            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         updatePayload.telegram_id = tgId;
