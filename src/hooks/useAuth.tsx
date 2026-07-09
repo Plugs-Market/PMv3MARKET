@@ -1,6 +1,36 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+async function extractInvokeError(data: unknown, error: unknown, fallback: string): Promise<string> {
+  const payload = data as { error?: unknown; message?: unknown } | null;
+  const fromData = typeof payload?.error === "string"
+    ? payload.error
+    : typeof payload?.message === "string"
+      ? payload.message
+      : null;
+  if (fromData) return fromData;
+
+  const err = error as { context?: Response; message?: string } | null;
+  if (err?.context instanceof Response) {
+    try {
+      const text = await err.context.clone().text();
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === "string") return parsed.error;
+          if (typeof parsed?.message === "string") return parsed.message;
+        } catch {
+          return text;
+        }
+      }
+    } catch {}
+  }
+  if (err?.message && !/Edge Function returned a non-2xx/i.test(err.message) && !/Failed to fetch/i.test(err.message)) {
+    return err.message;
+  }
+  return fallback;
+}
+
 interface AppUser {
   id: string;
   username: string;
