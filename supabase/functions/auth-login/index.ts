@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
       if (!sessionToken || !file) {
         return new Response(
           JSON.stringify({ success: false, error: "Données manquantes" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -167,13 +167,13 @@ Deno.serve(async (req) => {
       if (!allowed.includes(file.type)) {
         return new Response(
           JSON.stringify({ success: false, error: "Format non supporté (JPG, PNG, WebP)" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       if (file.size > 2 * 1024 * 1024) {
         return new Response(
           JSON.stringify({ success: false, error: "Image trop volumineuse (max 2 Mo)" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
       if (!sessionToken) {
         return new Response(
           JSON.stringify({ success: false, error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
       if (!initData) {
         return new Response(
           JSON.stringify({ success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       // SECURITY: tighter replay window (5 min) for passwordless login than the
@@ -297,14 +297,14 @@ Deno.serve(async (req) => {
       if (!verified) {
         return new Response(
           JSON.stringify({ success: false, error: "Signature Telegram invalide ou expirée" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const tgId = Number(verified.id);
       if (!Number.isFinite(tgId) || tgId <= 0 || !Number.isInteger(tgId)) {
         return new Response(
           JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
       if (await checkRateLimit(supabase, rlKey)) {
         return new Response(
           JSON.stringify({ success: false, error: "Trop de tentatives. Réessayez dans 15 minutes." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -337,7 +337,7 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(storedTgId) || storedTgId !== tgId) {
         return new Response(
           JSON.stringify({ success: false, error: "Profil Telegram non associé à ce compte" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -400,7 +400,7 @@ Deno.serve(async (req) => {
       if (!sessionToken) {
         return new Response(
           JSON.stringify({ success: false, error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const tokenHash = await hashTokenSHA256(sessionToken);
@@ -432,14 +432,14 @@ Deno.serve(async (req) => {
       if (!verified) {
         return new Response(
           JSON.stringify({ success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const tgId = Number(verified.id);
       if (!Number.isFinite(tgId) || tgId <= 0) {
         return new Response(
           JSON.stringify({ success: false, error: "Identifiant Telegram invalide" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -479,7 +479,7 @@ Deno.serve(async (req) => {
       if (!sessionToken) {
         return new Response(
           JSON.stringify({ success: false, error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       // Validate session but don't need to do anything DB-side for now
@@ -497,7 +497,7 @@ Deno.serve(async (req) => {
     if (!username || !password) {
       return new Response(
         JSON.stringify({ error: "Pseudo et mot de passe requis" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -505,7 +505,7 @@ Deno.serve(async (req) => {
     if (!normalizedUsername) {
       return new Response(
         JSON.stringify({ error: "Pseudo et mot de passe requis" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -517,7 +517,7 @@ Deno.serve(async (req) => {
     if (isLimited) {
       return new Response(
         JSON.stringify({ error: "Trop de tentatives. Réessayez dans 15 minutes." }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

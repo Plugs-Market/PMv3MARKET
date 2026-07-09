@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
     if (!username || !password || !seedPhrase) {
       return new Response(
         JSON.stringify({ error: "Pseudo, mot de passe et phrase de récupération requis" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
     if (isLimited) {
       return new Response(
         JSON.stringify({ error: "Trop de tentatives d'inscription. Réessayez dans 30 minutes." }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -172,14 +172,14 @@ Deno.serve(async (req) => {
     if (normalizedUsername.length < 3 || normalizedUsername.length > 30) {
       return new Response(
         JSON.stringify({ error: "Le pseudo doit contenir entre 3 et 30 caractères" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     if (password.length < 8) {
       return new Response(
         JSON.stringify({ error: "Le mot de passe doit contenir au moins 8 caractères" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
     if (words.length !== 16) {
       return new Response(
         JSON.stringify({ error: "La phrase de récupération doit contenir exactement 16 mots" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -209,7 +209,7 @@ Deno.serve(async (req) => {
     if (existingUsername) {
       return new Response(
         JSON.stringify({ error: "Ce pseudo est déjà pris" }),
-        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
     if (existingSeed) {
       return new Response(
         JSON.stringify({ error: "Cette phrase de récupération est déjà utilisée" }),
-        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
