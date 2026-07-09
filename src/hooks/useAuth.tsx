@@ -1,6 +1,36 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+async function extractInvokeError(data: unknown, error: unknown, fallback: string): Promise<string> {
+  const payload = data as { error?: unknown; message?: unknown } | null;
+  const fromData = typeof payload?.error === "string"
+    ? payload.error
+    : typeof payload?.message === "string"
+      ? payload.message
+      : null;
+  if (fromData) return fromData;
+
+  const err = error as { context?: Response; message?: string } | null;
+  if (err?.context instanceof Response) {
+    try {
+      const text = await err.context.clone().text();
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === "string") return parsed.error;
+          if (typeof parsed?.message === "string") return parsed.message;
+        } catch {
+          return text;
+        }
+      }
+    } catch {}
+  }
+  if (err?.message && !/Edge Function returned a non-2xx/i.test(err.message) && !/Failed to fetch/i.test(err.message)) {
+    return err.message;
+  }
+  return fallback;
+}
+
 interface AppUser {
   id: string;
   username: string;
@@ -103,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { action: "generate_seed" },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur lors de la génération" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur lors de la génération") };
       }
       return { success: true, seed_phrase: data.seed_phrase };
     } catch {
@@ -117,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur de connexion" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur de connexion") };
       }
       const appUser = data.user as AppUser;
       setUser(appUser);
@@ -135,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password, seed_phrase: seedPhrase },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur lors de l'inscription" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur lors de l'inscription") };
       }
       return { success: true };
     } catch {
@@ -164,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const { data, error } = await supabase.functions.invoke("auth-recover", { body });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur de récupération" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur de récupération") };
       }
       return { success: true };
     } catch {
@@ -209,7 +239,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { action: "login_telegram", tg_init_data: initData },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Connexion Telegram impossible" };
+        return { success: false, error: await extractInvokeError(data, error, "Connexion Telegram impossible") };
       }
       const appUser = data.user as AppUser;
       setUser(appUser);
