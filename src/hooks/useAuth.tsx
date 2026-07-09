@@ -194,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const { data, error } = await supabase.functions.invoke("auth-recover", { body });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur de récupération" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur de récupération") };
       }
       return { success: true };
     } catch {
