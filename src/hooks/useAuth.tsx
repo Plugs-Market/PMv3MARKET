@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur de connexion" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur de connexion") };
       }
       const appUser = data.user as AppUser;
       setUser(appUser);
