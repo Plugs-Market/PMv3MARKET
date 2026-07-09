@@ -133,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { action: "generate_seed" },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Erreur lors de la génération" };
+        return { success: false, error: await extractInvokeError(data, error, "Erreur lors de la génération") };
       }
       return { success: true, seed_phrase: data.seed_phrase };
     } catch {
