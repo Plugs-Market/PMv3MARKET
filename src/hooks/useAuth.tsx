@@ -239,7 +239,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { action: "login_telegram", tg_init_data: initData },
       });
       if (error || !data?.success) {
-        return { success: false, error: data?.error || "Connexion Telegram impossible" };
+        return { success: false, error: await extractInvokeError(data, error, "Connexion Telegram impossible") };
       }
       const appUser = data.user as AppUser;
       setUser(appUser);
