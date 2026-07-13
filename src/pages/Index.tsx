@@ -490,7 +490,7 @@ const Index = () => {
                     ))}
                   </div>
                   {visibleCount < filteredProducts.length && (
-                    <div ref={sentinelRef} className="h-12 flex items-center justify-center text-muted-foreground text-xs">
+                    <div ref={sentinelCallback} className="h-12 flex items-center justify-center text-muted-foreground text-xs">
                       Chargement…
                     </div>
                   )}
