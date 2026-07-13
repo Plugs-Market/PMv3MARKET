@@ -145,8 +145,93 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { action, product_id, rating, comment, is_anonymous, session_token, review_id, init_data } =
-      await req.json();
+    const body = await req.json();
+    const { action, product_id, rating, comment, is_anonymous, session_token, review_id, init_data } = body;
+    const rawImages: unknown = body?.images;
+    const rawFiles: unknown = body?.files;
+
+    // ---- Review image helpers ----
+    const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
+    const ALLOWED_REVIEW_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const MAX_REVIEW_IMAGE_SIZE = 8 * 1024 * 1024; // 8 MB
+    const MAX_REVIEW_IMAGES = 6;
+    const isReviewPath = (p: unknown): p is string =>
+      typeof p === "string" &&
+      /^reviews\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/i.test(p);
+    const pathToPublicUrl = (path: string) =>
+      `${SUPA_URL}/storage/v1/object/public/chat-images/${path}`;
+    const normalizeImagesInput = (input: unknown): string[] => {
+      if (!Array.isArray(input)) return [];
+      const paths: string[] = [];
+      for (const raw of input.slice(0, MAX_REVIEW_IMAGES)) {
+        if (typeof raw !== "string") continue;
+        // Accept either a bare storage path or a full public URL that we produced earlier.
+        let path = raw;
+        const marker = "/storage/v1/object/public/chat-images/";
+        const idx = raw.indexOf(marker);
+        if (idx >= 0) path = raw.slice(idx + marker.length);
+        if (isReviewPath(path)) paths.push(path);
+      }
+      return paths;
+    };
+    const imagesFromRow = (row: any): string[] => {
+      const arr = Array.isArray(row?.images) ? row.images : [];
+      return arr
+        .map((v: unknown) => (typeof v === "string" ? v : ""))
+        .filter((s: string) => s.length > 0)
+        .map((s: string) => (s.startsWith("http") ? s : pathToPublicUrl(s)));
+    };
+
+    // ---- PREPARE REVIEW IMAGE UPLOADS: signed upload URLs to chat-images/reviews/<uuid>.ext ----
+    if (action === "prepare_review_uploads") {
+      // Authenticate: either app user via session_token OR telegram initData
+      let ownerFolder: string | null = null;
+      if (session_token) {
+        const th = await hashSessionToken(session_token);
+        const { data: sess } = await supabase
+          .from("session_tokens")
+          .select("user_id, expires_at")
+          .in("token_hash", [th, await legacySessionTokenHash(session_token)])
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        if (sess) ownerFolder = String(sess.user_id);
+      }
+      if (!ownerFolder && typeof init_data === "string" && init_data) {
+        const { data: cfg } = await supabase
+          .from("telegram_config")
+          .select("bot_token_encrypted, backup_bot_token_encrypted")
+          .eq("id", 1)
+          .maybeSingle();
+        const tokens: string[] = [];
+        try { if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted)); } catch {}
+        try { if (cfg?.backup_bot_token_encrypted) tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted)); } catch {}
+        const tgUser = tokens.length ? await verifyTelegramInitData(init_data, tokens) : null;
+        if (tgUser) ownerFolder = `tg${tgUser.id}`;
+      }
+      if (!ownerFolder) return json({ error: "Non authentifié" }, 401);
+
+      const files = Array.isArray(rawFiles) ? rawFiles : [];
+      if (files.length === 0) return json({ error: "files requis" }, 400);
+      if (files.length > MAX_REVIEW_IMAGES) return json({ error: `Maximum ${MAX_REVIEW_IMAGES} images` }, 400);
+
+      const uploads: { path: string; token: string; url: string }[] = [];
+      for (const f of files) {
+        const t = (f as any)?.type;
+        const s = (f as any)?.size;
+        if (typeof t !== "string" || !ALLOWED_REVIEW_IMAGE_TYPES.includes(t)) {
+          return json({ error: "Format image non supporté" }, 400);
+        }
+        if (typeof s !== "number" || s <= 0 || s > MAX_REVIEW_IMAGE_SIZE) {
+          return json({ error: "Image trop volumineuse (max 8 Mo)" }, 400);
+        }
+        const ext = t === "image/png" ? "png" : t === "image/webp" ? "webp" : t === "image/gif" ? "gif" : "jpg";
+        const path = `reviews/${crypto.randomUUID()}.${ext}`;
+        const { data, error } = await (supabase.storage.from("chat-images") as any).createSignedUploadUrl(path);
+        if (error || !data?.token) return json({ error: "Préparation upload échouée" }, 500);
+        uploads.push({ path, token: data.token, url: pathToPublicUrl(path) });
+      }
+      return json({ success: true, uploads });
+    }
 
     // GET ALL REVIEWS — public
     if (action === "get_all_reviews") {
