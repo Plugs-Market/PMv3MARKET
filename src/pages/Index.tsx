@@ -279,23 +279,33 @@ const Index = () => {
     [filteredProducts, visibleCount],
   );
 
-  // Infinite scroll via IntersectionObserver
-  useEffect(() => {
-    if (activeTab !== "menu") return;
-    if (visibleCount >= filteredProducts.length) return;
-    const el = sentinelRef.current;
-    if (!el) return;
+  // Infinite scroll via IntersectionObserver — utilise un callback ref
+  // pour attacher l'observer dès que le sentinel apparaît (le sentinel est
+  // dans une branche conditionnelle qui monte APRÈS le premier render).
+  const totalRef = useRef(filteredProducts.length);
+  useEffect(() => { totalRef.current = filteredProducts.length; }, [filteredProducts.length]);
+
+  const sentinelCallback = useCallback((node: HTMLDivElement | null) => {
+    if (ioRef.current) {
+      ioRef.current.disconnect();
+      ioRef.current = null;
+    }
+    sentinelRef.current = node;
+    if (!node) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleCount((c) => Math.min(c + PAGE_SIZE, filteredProducts.length));
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, totalRef.current));
         }
       },
       { rootMargin: "600px 0px" },
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [activeTab, visibleCount, filteredProducts.length]);
+    io.observe(node);
+    ioRef.current = io;
+  }, []);
+
+  useEffect(() => () => { ioRef.current?.disconnect(); }, []);
+
 
   const handleTabChange = (tab: Tab) => {
     // Cliquer sur "Accueil" doit toujours ramener sur la page d'accueil configurée dans l'admin.
