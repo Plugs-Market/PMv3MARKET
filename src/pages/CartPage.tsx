@@ -378,6 +378,8 @@ const CartPage = () => {
   }
 
   const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
+  const belowMinimum = minOrderEnabled && minOrderAmount > 0 && items.length > 0 && itemsTotal < minOrderAmount;
+  const missingForMinimum = belowMinimum ? Math.max(0, minOrderAmount - itemsTotal) : 0;
   const balance = user?.balance_eur ?? 0;
   const balanceCanAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
