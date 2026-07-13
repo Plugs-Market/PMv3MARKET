@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
-import { Star, Send, Trash2, User, EyeOff } from "lucide-react";
+import { Star, Send, Trash2, User, EyeOff, ImagePlus, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { markdownUser } from "@/lib/markdownUser";
+import ImageLightbox from "@/components/ImageLightbox";
 
 interface Review {
   id: string;
@@ -17,11 +18,15 @@ interface Review {
   username: string | null;
   created_at: string;
   is_mine?: boolean;
+  images?: string[];
 }
+
+const MAX_IMAGES = 6;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_SIZE = 8 * 1024 * 1024;
 
 function StarRating({ value, onChange, readonly = false }: { value: number; onChange?: (v: number) => void; readonly?: boolean }) {
   const [hover, setHover] = useState(0);
-
   return (
     <div className="flex gap-1">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -37,9 +42,7 @@ function StarRating({ value, onChange, readonly = false }: { value: number; onCh
           <Star
             size={readonly ? 14 : 24}
             className={`transition-colors ${
-              (hover || value) >= star
-                ? "fill-yellow-400 text-yellow-400"
-                : "text-muted-foreground/30"
+              (hover || value) >= star ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground/30"
             }`}
           />
         </button>
@@ -61,6 +64,38 @@ function timeAgo(dateStr: string) {
   return `il y a ${months} mois`;
 }
 
+/** Grid of review images, click to open lightbox. */
+export function ReviewImageGrid({ images }: { images: string[] }) {
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  if (!images || images.length === 0) return null;
+  const n = images.length;
+  const cols = n === 1 ? "grid-cols-1" : n === 2 ? "grid-cols-2" : "grid-cols-3";
+  return (
+    <>
+      <div className={`grid gap-1.5 ${cols}`}>
+        {images.map((url, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setOpenIdx(i); }}
+            className="relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary group"
+          >
+            <img
+              src={url}
+              alt={`Image ${i + 1}`}
+              loading="lazy"
+              className="w-full h-full object-cover group-active:scale-[0.98] transition-transform"
+            />
+          </button>
+        ))}
+      </div>
+      {openIdx !== null && (
+        <ImageLightbox images={images} initialIndex={openIdx} onClose={() => setOpenIdx(null)} />
+      )}
+    </>
+  );
+}
+
 export default function ProductReviews({ productId }: { productId: string }) {
   const { user } = useAuth();
   const { isTelegram, loading: tgLoading } = useTelegram();
@@ -71,6 +106,9 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const [comment, setComment] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [canReview, setCanReview] = useState(false);
+
+  const [pickedFiles, setPickedFiles] = useState<{ file: File; previewUrl: string }[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const hasReviewed = reviews.some((r) => r.is_mine);
 
@@ -90,9 +128,68 @@ export default function ProductReviews({ productId }: { productId: string }) {
     }
   }, [productId]);
 
+  useEffect(() => { fetchReviews(); }, [fetchReviews]);
+
+  // Revoke local preview URLs on unmount
   useEffect(() => {
-    fetchReviews();
-  }, [fetchReviews]);
+    return () => {
+      pickedFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const remaining = MAX_IMAGES - pickedFiles.length;
+    if (remaining <= 0) { toast.error(`Maximum ${MAX_IMAGES} images`); return; }
+    const chosen: { file: File; previewUrl: string }[] = [];
+    for (const f of Array.from(list).slice(0, remaining)) {
+      if (!ALLOWED_TYPES.includes(f.type)) { toast.error("Format non supporté"); continue; }
+      if (f.size > MAX_SIZE) { toast.error(`${f.name} : trop volumineux (max 8 Mo)`); continue; }
+      chosen.push({ file: f, previewUrl: URL.createObjectURL(f) });
+    }
+    setPickedFiles((prev) => [...prev, ...chosen]);
+  };
+
+  const removePicked = (idx: number) => {
+    setPickedFiles((prev) => {
+      const copy = [...prev];
+      const [removed] = copy.splice(idx, 1);
+      if (removed) URL.revokeObjectURL(removed.previewUrl);
+      return copy;
+    });
+  };
+
+  async function uploadPickedImages(sessionToken: string | null, tgInitData: string): Promise<string[]> {
+    if (pickedFiles.length === 0) return [];
+    const body: Record<string, unknown> = {
+      action: "prepare_review_uploads",
+      files: pickedFiles.map((p) => ({ type: p.file.type, size: p.file.size })),
+    };
+    if (sessionToken) body.session_token = sessionToken;
+    if (tgInitData) body.init_data = tgInitData;
+
+    const { data, error } = await supabase.functions.invoke("product-reviews", { body });
+    if (error || !data?.success || !Array.isArray(data.uploads)) {
+      throw new Error(data?.error || "Préparation upload échouée");
+    }
+    const uploads: { path: string; token: string; url: string }[] = data.uploads;
+    const supaBase = import.meta.env.VITE_SUPABASE_URL as string;
+
+    await Promise.all(
+      uploads.map(async (u, i) => {
+        const f = pickedFiles[i].file;
+        const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${u.path}?token=${encodeURIComponent(u.token)}`;
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": f.type, "x-upsert": "false" },
+          body: f,
+        });
+        if (!res.ok) throw new Error(`Upload ${i + 1} échoué`);
+      }),
+    );
+    return uploads.map((u) => u.path);
+  }
 
   const handleSubmit = async () => {
     if (rating === 0) { toast.error("Sélectionnez une note"); return; }
@@ -105,9 +202,19 @@ export default function ProductReviews({ productId }: { productId: string }) {
         typeof window !== "undefined"
           ? (window as any)?.Telegram?.WebApp?.initData || ""
           : "";
-
       const useTelegramFlow = !user && isTelegram && tgInitData;
 
+      // 1) Upload images first (if any)
+      let imagePaths: string[] = [];
+      try {
+        imagePaths = await uploadPickedImages(useTelegramFlow ? null : token, useTelegramFlow ? tgInitData : "");
+      } catch (e) {
+        toast.error((e as Error).message || "Erreur upload images");
+        setSubmitting(false);
+        return;
+      }
+
+      // 2) Submit review
       const body = useTelegramFlow
         ? {
             action: "add_telegram_review",
@@ -116,6 +223,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
             comment: comment.trim(),
             is_anonymous: isAnonymous,
             init_data: tgInitData,
+            images: imagePaths,
           }
         : {
             action: "add_review",
@@ -124,6 +232,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
             comment: comment.trim(),
             is_anonymous: isAnonymous,
             session_token: token,
+            images: imagePaths,
           };
 
       const { data, error } = await supabase.functions.invoke("product-reviews", { body });
@@ -134,6 +243,8 @@ export default function ProductReviews({ productId }: { productId: string }) {
         setRating(0);
         setComment("");
         setIsAnonymous(false);
+        pickedFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+        setPickedFiles([]);
         fetchReviews();
       }
     } catch {
@@ -142,7 +253,6 @@ export default function ProductReviews({ productId }: { productId: string }) {
       setSubmitting(false);
     }
   };
-
 
   const handleDelete = async (reviewId: string) => {
     const token = localStorage.getItem("plugs_market_token");
@@ -178,7 +288,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
         )}
       </div>
 
-      {/* Form — logged-in users OR Telegram Mini App visitors (both subject to admin approval) */}
+      {/* Form */}
       {((user && !hasReviewed) || (!user && isTelegram)) && (
         <div className="rounded-xl border border-border bg-secondary/50 p-4 space-y-3">
           <p className="text-sm font-medium text-foreground">Laisser un avis</p>
@@ -209,6 +319,47 @@ export default function ProductReviews({ productId }: { productId: string }) {
             </div>
           )}
 
+          {/* Image picker */}
+          <div className="space-y-2">
+            {pickedFiles.length > 0 && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {pickedFiles.map((p, i) => (
+                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-background">
+                    <img src={p.previewUrl} alt="" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePicked(i)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                      aria-label="Retirer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                addFiles(e.target.files);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={pickedFiles.length >= MAX_IMAGES || submitting}
+              className="w-full flex items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/50 py-2 text-xs text-muted-foreground hover:text-foreground hover:border-primary transition-colors disabled:opacity-50"
+            >
+              <ImagePlus size={14} />
+              Ajouter des images ({pickedFiles.length}/{MAX_IMAGES})
+            </button>
+          </div>
+
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <Switch checked={isAnonymous} onCheckedChange={setIsAnonymous} />
@@ -221,7 +372,7 @@ export default function ProductReviews({ productId }: { productId: string }) {
               onClick={handleSubmit}
               disabled={submitting || rating === 0 || !comment.trim()}
             >
-              <Send size={14} />
+              {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
               {submitting ? "Envoi..." : "Envoyer"}
             </Button>
           </div>
@@ -282,6 +433,11 @@ export default function ProductReviews({ productId }: { productId: string }) {
                 className="text-sm text-muted-foreground leading-relaxed pl-9 break-words"
                 dangerouslySetInnerHTML={{ __html: markdownUser(review.comment) }}
               />
+              {review.images && review.images.length > 0 && (
+                <div className="pl-9 pt-1">
+                  <ReviewImageGrid images={review.images} />
+                </div>
+              )}
             </div>
           ))}
         </div>
