@@ -68,6 +68,8 @@ const CartPage = () => {
   type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [meetupTicketEnabled, setMeetupTicketEnabled] = useState(true);
+  const [minOrderEnabled, setMinOrderEnabled] = useState(false);
+  const [minOrderAmount, setMinOrderAmount] = useState(0);
 
   // Custom order forms per meetup-like product type (MEET-UP / LIVRAISON)
   type MeetupForm = { product_type: string; title: string; form_fields: FormField[]; is_active: boolean };
@@ -76,8 +78,14 @@ const CartPage = () => {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
+      const { data } = await supabase
+        .from("site_settings")
+        .select("meetup_ticket_enabled, min_order_enabled, min_order_amount")
+        .eq("id", 1)
+        .maybeSingle();
       setMeetupTicketEnabled(data?.meetup_ticket_enabled !== false);
+      setMinOrderEnabled(!!(data as any)?.min_order_enabled);
+      setMinOrderAmount(Number((data as any)?.min_order_amount) || 0);
     })();
   }, []);
   useEffect(() => {
