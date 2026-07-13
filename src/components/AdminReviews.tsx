@@ -4,6 +4,7 @@ import { Star, Trash2, Loader2, RefreshCw, Check, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { ReviewImageGrid } from "@/components/ProductReviews";
 
 interface Review {
   id: string;
