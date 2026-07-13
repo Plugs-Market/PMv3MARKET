@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Star, User, EyeOff, Package } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { markdownUser } from "@/lib/markdownUser";
+import { ReviewImageGrid } from "@/components/ProductReviews";
 
 interface ReviewWithProduct {
   id: string;
@@ -14,6 +15,7 @@ interface ReviewWithProduct {
   product_id: string;
   product_name: string;
   product_image: string | null;
+  images?: string[];
 }
 
 const CACHE_KEY = "all_reviews_cache";
@@ -162,6 +164,12 @@ export default function AllReviews() {
                   />
                 </div>
               </div>
+
+              {review.images && review.images.length > 0 && (
+                <div className="pl-7" onClick={(e) => e.stopPropagation()}>
+                  <ReviewImageGrid images={review.images} />
+                </div>
+              )}
             </div>
           ))}
         </div>
