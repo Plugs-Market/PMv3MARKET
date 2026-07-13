@@ -490,6 +490,7 @@ Deno.serve(async (req) => {
         telegram_chat_id: tgUser.id,
         telegram_username: tgUser.username ?? null,
         telegram_first_name: tgUser.first_name ?? null,
+        images: normalizeImagesInput(rawImages),
       });
 
       if (insertError) return json({ error: insertError.message }, 500);
