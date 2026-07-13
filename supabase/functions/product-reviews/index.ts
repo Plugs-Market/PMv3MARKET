@@ -237,7 +237,7 @@ Deno.serve(async (req) => {
     if (action === "get_all_reviews") {
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, telegram_username, telegram_first_name, images")
         .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(50);
