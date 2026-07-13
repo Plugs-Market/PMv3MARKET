@@ -19,6 +19,7 @@ interface Review {
   status: "approved" | "pending" | "rejected";
   telegram_chat_id: string | null;
   telegram_username: string | null;
+  images?: string[];
 }
 
 const AdminReviews = ({ }: {}) => {
