@@ -774,6 +774,29 @@ Deno.serve(async (req) => {
 
       const total = Math.max(0, itemsTotal + shippingCost - discount);
 
+      // Minimum-order enforcement (shop-wide). Blocks checkout when the items
+      // subtotal is below the configured amount.
+      {
+        const { data: siteMin } = await supabase
+          .from("site_settings")
+          .select("min_order_enabled, min_order_amount")
+          .eq("id", 1)
+          .maybeSingle();
+        if (siteMin?.min_order_enabled) {
+          const minAmount = Number(siteMin.min_order_amount) || 0;
+          if (minAmount > 0 && itemsTotal < minAmount) {
+            const missing = Math.max(0, minAmount - itemsTotal);
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Montant minimum de commande : ${minAmount.toFixed(2)} €. Il manque ${missing.toFixed(2)} € pour valider votre panier.`,
+              }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+      }
+
       let newBalance: number | null = null;
       if (chosenMethod === "balance") {
         const { data: userData } = await supabase
