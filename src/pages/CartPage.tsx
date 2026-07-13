@@ -929,7 +929,7 @@ const CartPage = () => {
                   className="w-full gap-2 mt-2"
                   size="lg"
                   variant="outline"
-                  disabled={checkingOut || !meetupFormsFilled}
+                  disabled={checkingOut || !meetupFormsFilled || belowMinimum}
                   onClick={handleMeetupCheckout}
                 >
                   {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
