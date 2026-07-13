@@ -983,7 +983,7 @@ const CartPage = () => {
               <Button
                 className="w-full gap-2 mt-2"
                 size="lg"
-                disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0)}
+                disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0) || belowMinimum}
                 onClick={handleCheckout}
               >
                 {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
