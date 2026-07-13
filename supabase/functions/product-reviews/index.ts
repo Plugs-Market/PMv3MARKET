@@ -623,6 +623,7 @@ Deno.serve(async (req) => {
           created_at: r.created_at,
           product_name: productMap[r.product_id]?.name || "Produit",
           product_image: productMap[r.product_id]?.image_url || null,
+          images: imagesFromRow(r),
         };
       });
 
