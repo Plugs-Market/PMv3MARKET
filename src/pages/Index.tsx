@@ -226,6 +226,7 @@ const Index = () => {
       : PAGE_SIZE,
   );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const ioRef = useRef<IntersectionObserver | null>(null);
 
   // Reset pagination when filters/search change (skip the very first render to allow restore)
   const filtersInitRef = useRef(true);
