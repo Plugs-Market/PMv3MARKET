@@ -35,6 +35,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.121.1",
+    date: "2026-07-13",
+    title: "Correctif infinite scroll sur la page d'accueil catalogue",
+    scope: "safe-remix",
+    changes: [
+      "Correction du bug de pagination infinie sur la grille de produits de la page d'accueil : la suite du catalogue ne se chargeait plus automatiquement en arrivant en bas de la liste.",
+      "L'IntersectionObserver est maintenant attaché via un callback ref qui se reconnecte dès que le sentinel réapparaît (l'ancienne ref directe ne persistait pas l'observer quand le sentinel était conditionnellement rendu).",
+      "Le compteur total de produits est conservé dans une ref à jour pour éviter que l'observer ne charge au-delà du nombre réel de produits filtrés.",
+      "Aucune action requise après remix : le correctif est purement front-end. Aucune migration SQL, aucun secret, aucun bucket.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/pages/Index.tsx",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+      ],
+    },
+  },
+
+  {
     version: "2.121.0",
     date: "2026-07-13",
     title: "Avis avec photos + minimum d'achat + messages d'erreur auth clairs",
