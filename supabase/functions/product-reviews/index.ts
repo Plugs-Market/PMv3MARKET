@@ -577,7 +577,7 @@ Deno.serve(async (req) => {
 
       const { data: reviews, error } = await supabase
         .from("product_reviews")
-        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, status, telegram_chat_id, telegram_username, telegram_first_name")
+        .select("id, product_id, user_id, rating, comment, is_anonymous, created_at, source, status, telegram_chat_id, telegram_username, telegram_first_name, images")
         .order("status", { ascending: true }) // pending first (alphabetical: pending < approved)
         .order("created_at", { ascending: false });
       if (error) return json({ error: error.message }, 500);
