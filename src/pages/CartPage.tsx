@@ -450,6 +450,10 @@ const CartPage = () => {
   const handleMeetupCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
     if (!user || items.length === 0) return;
+    if (belowMinimum) {
+      toast.error(`Il manque ${missingForMinimum.toFixed(2)} € pour atteindre le minimum de ${minOrderAmount.toFixed(2)} €`);
+      return;
+    }
     setCheckingOut(true);
     checkoutDone.current = true;
     try {
