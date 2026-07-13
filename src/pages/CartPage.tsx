@@ -828,8 +828,6 @@ const CartPage = () => {
                 </p>
               </div>
             )}
-            {false && (
-              <></>
           </div>
 
           {isMeetupOnly ? (
