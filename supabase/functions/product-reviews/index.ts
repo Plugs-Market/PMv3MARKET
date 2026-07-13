@@ -350,6 +350,7 @@ Deno.serve(async (req) => {
           source: r.source,
           created_at: r.created_at,
           is_mine: isMine,
+          images: imagesFromRow(r),
         };
       });
 
