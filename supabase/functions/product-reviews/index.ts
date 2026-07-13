@@ -399,6 +399,7 @@ Deno.serve(async (req) => {
           is_anonymous: !!is_anonymous,
           source: "app",
           status: "pending",
+          images: normalizeImagesInput(rawImages),
         });
 
       if (insertError) return json({ error: insertError.message }, 500);
