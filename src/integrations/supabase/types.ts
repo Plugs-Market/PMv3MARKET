@@ -3748,6 +3748,7 @@ export type Database = {
           comment: string
           created_at: string
           id: string
+          images: string[]
           is_anonymous: boolean
           product_id: string
           rating: number
@@ -3762,6 +3763,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          images?: string[]
           is_anonymous?: boolean
           product_id: string
           rating: number
@@ -3776,6 +3778,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          images?: string[]
           is_anonymous?: boolean
           product_id?: string
           rating?: number
