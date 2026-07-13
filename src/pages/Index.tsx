@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { LayoutGrid, List, ShoppingCart, Search, X } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import HeroBanner from "@/components/HeroBanner";
