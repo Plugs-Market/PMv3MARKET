@@ -714,12 +714,103 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
   );
 };
 
+const MinOrderSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [amount, setAmount] = useState<number>(0);
+
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      setLoading(true);
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "get_min_order_settings", session_token: token },
+      });
+      if (data?.success) {
+        setEnabled(!!data.min_order_enabled);
+        setAmount(Number(data.min_order_amount) || 0);
+      }
+      setLoading(false);
+    })();
+  }, [open]);
+
+  const save = async () => {
+    if (enabled && (!amount || amount <= 0)) {
+      toast.error("Saisissez un montant minimum supérieur à 0 €");
+      return;
+    }
+    setSaving(true);
+    const token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("admin-shop", {
+      body: {
+        action: "update_min_order_settings",
+        session_token: token,
+        min_order_enabled: enabled,
+        min_order_amount: amount,
+      },
+    });
+    setSaving(false);
+    if (error || !data?.success) {
+      toast.error(data?.error || "Erreur d'enregistrement");
+      return;
+    }
+    toast.success("Montant minimum enregistré");
+    onClose();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Montant minimum de commande</DialogTitle>
+          <DialogDescription>
+            Empêche la validation du panier tant que le sous-total est inférieur au montant configuré.
+          </DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" size={20} /></div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="pr-3">
+                <p className="text-sm font-semibold">Activer le minimum d'achat</p>
+                <p className="text-xs text-muted-foreground">Applicable à toute la boutique</p>
+              </div>
+              <Switch checked={enabled} onCheckedChange={setEnabled} />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground">Montant minimum (€)</label>
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))}
+                disabled={!enabled}
+              />
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" onClick={onClose} className="flex-1" disabled={saving}>Annuler</Button>
+              <Button onClick={save} disabled={saving} className="flex-1">
+                {saving && <Loader2 className="animate-spin mr-2" size={14} />}Enregistrer
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void }) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingCode, setUpdatingCode] = useState<string | null>(null);
   const [view, setView] = useState<"methods" | "transactions">("methods");
   const [showPayPalConfig, setShowPayPalConfig] = useState(false);
+  const [showMinOrderConfig, setShowMinOrderConfig] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -787,6 +878,15 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
         </div>
       ) : (
         <div className="space-y-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowMinOrderConfig(true)}
+            className="w-full justify-center gap-2"
+          >
+            <Settings size={14} />
+            Configurer le montant minimum de commande
+          </Button>
           {methods.map((m) => {
             const configTab = CONFIG_TAB[m.code];
             return (
@@ -837,6 +937,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
       )}
 
       <PayPalFFSettingsDialog open={showPayPalConfig} onClose={() => setShowPayPalConfig(false)} />
+      <MinOrderSettingsDialog open={showMinOrderConfig} onClose={() => setShowMinOrderConfig(false)} />
     </div>
   );
 };

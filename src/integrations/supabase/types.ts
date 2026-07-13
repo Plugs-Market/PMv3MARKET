@@ -4254,6 +4254,8 @@ export type Database = {
           home_page_blocks: Json | null
           id: number
           meetup_ticket_enabled: boolean
+          min_order_amount: number
+          min_order_enabled: boolean
           pwa_background_color: string
           pwa_categories: string[]
           pwa_description: string | null
@@ -4283,6 +4285,8 @@ export type Database = {
           home_page_blocks?: Json | null
           id?: number
           meetup_ticket_enabled?: boolean
+          min_order_amount?: number
+          min_order_enabled?: boolean
           pwa_background_color?: string
           pwa_categories?: string[]
           pwa_description?: string | null
@@ -4312,6 +4316,8 @@ export type Database = {
           home_page_blocks?: Json | null
           id?: number
           meetup_ticket_enabled?: boolean
+          min_order_amount?: number
+          min_order_enabled?: boolean
           pwa_background_color?: string
           pwa_categories?: string[]
           pwa_description?: string | null

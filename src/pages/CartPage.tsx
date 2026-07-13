@@ -68,6 +68,8 @@ const CartPage = () => {
   type ContactLink = { id?: string; label: string; telegram_url: string; platform: string };
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [meetupTicketEnabled, setMeetupTicketEnabled] = useState(true);
+  const [minOrderEnabled, setMinOrderEnabled] = useState(false);
+  const [minOrderAmount, setMinOrderAmount] = useState(0);
 
   // Custom order forms per meetup-like product type (MEET-UP / LIVRAISON)
   type MeetupForm = { product_type: string; title: string; form_fields: FormField[]; is_active: boolean };
@@ -76,8 +78,14 @@ const CartPage = () => {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("site_settings").select("meetup_ticket_enabled").eq("id", 1).maybeSingle();
+      const { data } = await supabase
+        .from("site_settings")
+        .select("meetup_ticket_enabled, min_order_enabled, min_order_amount")
+        .eq("id", 1)
+        .maybeSingle();
       setMeetupTicketEnabled(data?.meetup_ticket_enabled !== false);
+      setMinOrderEnabled(!!(data as any)?.min_order_enabled);
+      setMinOrderAmount(Number((data as any)?.min_order_amount) || 0);
     })();
   }, []);
   useEffect(() => {
@@ -370,6 +378,8 @@ const CartPage = () => {
   }
 
   const total = Math.max(0, itemsTotal + (hasPostalProducts ? shippingCost : 0) - discount);
+  const belowMinimum = minOrderEnabled && minOrderAmount > 0 && items.length > 0 && itemsTotal < minOrderAmount;
+  const missingForMinimum = belowMinimum ? Math.max(0, minOrderAmount - itemsTotal) : 0;
   const balance = user?.balance_eur ?? 0;
   const balanceCanAfford = balance >= total;
   const needsShipping = hasPostalProducts && !selectedShipping;
@@ -440,6 +450,10 @@ const CartPage = () => {
   const handleMeetupCheckout = async () => {
     if (checkingOut || checkoutDone.current) return;
     if (!user || items.length === 0) return;
+    if (belowMinimum) {
+      toast.error(`Il manque ${missingForMinimum.toFixed(2)} € pour atteindre le minimum de ${minOrderAmount.toFixed(2)} €`);
+      return;
+    }
     setCheckingOut(true);
     checkoutDone.current = true;
     try {
@@ -471,6 +485,10 @@ const CartPage = () => {
     if (effectiveMethod === "balance" && total > 0 && !balanceCanAfford) return;
     if (needsShipping) { toast.error("Veuillez sélectionner un mode de livraison"); return; }
     if (needsFormData) { toast.error("Veuillez remplir les informations de livraison"); return; }
+    if (belowMinimum) {
+      toast.error(`Il manque ${missingForMinimum.toFixed(2)} € pour atteindre le minimum de ${minOrderAmount.toFixed(2)} €`);
+      return;
+    }
 
     setCheckingOut(true);
     checkoutDone.current = true;
@@ -800,6 +818,16 @@ const CartPage = () => {
             {user && !balanceCanAfford && (
               <p className="text-xs text-muted-foreground">Solde insuffisant — choisissez un autre mode de paiement ci-dessous</p>
             )}
+            {belowMinimum && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 mt-1">
+                <p className="text-xs font-semibold text-destructive">
+                  Minimum d'achat : {minOrderAmount.toFixed(2)} €
+                </p>
+                <p className="text-xs text-destructive/90 mt-0.5">
+                  Il manque <span className="font-bold">{missingForMinimum.toFixed(2)} €</span> pour valider votre panier.
+                </p>
+              </div>
+            )}
           </div>
 
           {isMeetupOnly ? (
@@ -881,7 +909,7 @@ const CartPage = () => {
                       key={link.id || link.label}
                       className="w-full gap-2"
                       size="lg"
-                      disabled={!meetupFormsFilled}
+                      disabled={!meetupFormsFilled || belowMinimum}
                       onClick={() => {
                         if (!meetupFormsFilled) {
                           toast.error("Veuillez remplir le formulaire avant de contacter le vendeur");
@@ -901,7 +929,7 @@ const CartPage = () => {
                   className="w-full gap-2 mt-2"
                   size="lg"
                   variant="outline"
-                  disabled={checkingOut || !meetupFormsFilled}
+                  disabled={checkingOut || !meetupFormsFilled || belowMinimum}
                   onClick={handleMeetupCheckout}
                 >
                   {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
@@ -955,11 +983,11 @@ const CartPage = () => {
               <Button
                 className="w-full gap-2 mt-2"
                 size="lg"
-                disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0)}
+                disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0) || belowMinimum}
                 onClick={handleCheckout}
               >
                 {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
-                {checkingOut ? "Traitement..." : total <= 0 ? "Valider la commande gratuite" : `Payer ${total.toFixed(2)} €`}
+                {checkingOut ? "Traitement..." : belowMinimum ? `Il manque ${missingForMinimum.toFixed(2)} €` : total <= 0 ? "Valider la commande gratuite" : `Payer ${total.toFixed(2)} €`}
               </Button>
             </>
           )}

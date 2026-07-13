@@ -1265,6 +1265,36 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "get_min_order_settings") {
+      const { data, error } = await supabase
+        .from("site_settings")
+        .select("min_order_enabled, min_order_amount")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({
+          success: true,
+          min_order_enabled: !!data?.min_order_enabled,
+          min_order_amount: Number(data?.min_order_amount) || 0,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "update_min_order_settings") {
+      const { min_order_enabled, min_order_amount } = body || {};
+      const update: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (min_order_enabled !== undefined) update.min_order_enabled = !!min_order_enabled;
+      if (min_order_amount !== undefined) {
+        const n = Math.max(0, Number(min_order_amount) || 0);
+        update.min_order_amount = Math.round(n * 100) / 100;
+      }
+      const { error } = await supabase.from("site_settings").update(update).eq("id", 1);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "list_paypal_ipn_logs") {
       const limit = Math.min(Number(body.limit) || 100, 500);
       const { data, error } = await supabase
