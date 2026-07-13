@@ -909,7 +909,7 @@ const CartPage = () => {
                       key={link.id || link.label}
                       className="w-full gap-2"
                       size="lg"
-                      disabled={!meetupFormsFilled}
+                      disabled={!meetupFormsFilled || belowMinimum}
                       onClick={() => {
                         if (!meetupFormsFilled) {
                           toast.error("Veuillez remplir le formulaire avant de contacter le vendeur");
