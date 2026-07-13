@@ -231,6 +231,10 @@ const AdminReviews = ({ }: {}) => {
               {review.comment && (
                 <p className="text-sm text-foreground/80 whitespace-pre-wrap">{review.comment}</p>
               )}
+
+              {review.images && review.images.length > 0 && (
+                <ReviewImageGrid images={review.images} />
+              )}
             </div>
           ))}
         </div>
