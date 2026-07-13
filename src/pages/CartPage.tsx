@@ -987,7 +987,7 @@ const CartPage = () => {
                 onClick={handleCheckout}
               >
                 {checkingOut ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
-                {checkingOut ? "Traitement..." : total <= 0 ? "Valider la commande gratuite" : `Payer ${total.toFixed(2)} €`}
+                {checkingOut ? "Traitement..." : belowMinimum ? `Il manque ${missingForMinimum.toFixed(2)} €` : total <= 0 ? "Valider la commande gratuite" : `Payer ${total.toFixed(2)} €`}
               </Button>
             </>
           )}
