@@ -818,6 +818,18 @@ const CartPage = () => {
             {user && !balanceCanAfford && (
               <p className="text-xs text-muted-foreground">Solde insuffisant — choisissez un autre mode de paiement ci-dessous</p>
             )}
+            {belowMinimum && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 mt-1">
+                <p className="text-xs font-semibold text-destructive">
+                  Minimum d'achat : {minOrderAmount.toFixed(2)} €
+                </p>
+                <p className="text-xs text-destructive/90 mt-0.5">
+                  Il manque <span className="font-bold">{missingForMinimum.toFixed(2)} €</span> pour valider votre panier.
+                </p>
+              </div>
+            )}
+            {false && (
+              <></>
           </div>
 
           {isMeetupOnly ? (
