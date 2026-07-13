@@ -878,6 +878,15 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
         </div>
       ) : (
         <div className="space-y-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowMinOrderConfig(true)}
+            className="w-full justify-center gap-2"
+          >
+            <Settings size={14} />
+            Configurer le montant minimum de commande
+          </Button>
           {methods.map((m) => {
             const configTab = CONFIG_TAB[m.code];
             return (
