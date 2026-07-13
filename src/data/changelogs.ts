@@ -92,7 +92,7 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
 
-
+  {
     version: "2.120.0",
     date: "2026-07-05",
     title: "Bannière d'annonces personnalisable + scrub tactile + fix filtres Home",
