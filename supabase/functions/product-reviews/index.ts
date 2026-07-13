@@ -285,6 +285,7 @@ Deno.serve(async (req) => {
           product_id: r.product_id,
           product_name: productMap[r.product_id]?.name || "Produit",
           product_image: productMap[r.product_id]?.image_url || null,
+          images: imagesFromRow(r),
         };
       });
 
