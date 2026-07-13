@@ -164,6 +164,12 @@ export default function AllReviews() {
                   />
                 </div>
               </div>
+
+              {review.images && review.images.length > 0 && (
+                <div className="pl-7" onClick={(e) => e.stopPropagation()}>
+                  <ReviewImageGrid images={review.images} />
+                </div>
+              )}
             </div>
           ))}
         </div>
