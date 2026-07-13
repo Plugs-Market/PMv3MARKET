@@ -485,6 +485,10 @@ const CartPage = () => {
     if (effectiveMethod === "balance" && total > 0 && !balanceCanAfford) return;
     if (needsShipping) { toast.error("Veuillez sélectionner un mode de livraison"); return; }
     if (needsFormData) { toast.error("Veuillez remplir les informations de livraison"); return; }
+    if (belowMinimum) {
+      toast.error(`Il manque ${missingForMinimum.toFixed(2)} € pour atteindre le minimum de ${minOrderAmount.toFixed(2)} €`);
+      return;
+    }
 
     setCheckingOut(true);
     checkoutDone.current = true;
