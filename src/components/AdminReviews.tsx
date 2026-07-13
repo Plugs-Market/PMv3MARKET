@@ -4,6 +4,7 @@ import { Star, Trash2, Loader2, RefreshCw, Check, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { ReviewImageGrid } from "@/components/ProductReviews";
 
 interface Review {
   id: string;
@@ -18,6 +19,7 @@ interface Review {
   status: "approved" | "pending" | "rejected";
   telegram_chat_id: string | null;
   telegram_username: string | null;
+  images?: string[];
 }
 
 const AdminReviews = ({ }: {}) => {
@@ -228,6 +230,10 @@ const AdminReviews = ({ }: {}) => {
 
               {review.comment && (
                 <p className="text-sm text-foreground/80 whitespace-pre-wrap">{review.comment}</p>
+              )}
+
+              {review.images && review.images.length > 0 && (
+                <ReviewImageGrid images={review.images} />
               )}
             </div>
           ))}
