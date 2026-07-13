@@ -937,6 +937,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
       )}
 
       <PayPalFFSettingsDialog open={showPayPalConfig} onClose={() => setShowPayPalConfig(false)} />
+      <MinOrderSettingsDialog open={showMinOrderConfig} onClose={() => setShowMinOrderConfig(false)} />
     </div>
   );
 };
