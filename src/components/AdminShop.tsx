@@ -123,7 +123,8 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
 // --- Categories Section ---
 interface CatSectionProps {
-  categories: { id: string; name: string; subcategories: { id: string; name: string }[]; shipping_method_ids?: string[] }[];onAdd: (name: string) => void;
+  categories: { id: string; name: string; image_url?: string | null; subcategories: { id: string; name: string }[]; shipping_method_ids?: string[] }[];
+  onAdd: (name: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onAddSub: (categoryId: string, name: string) => void;
@@ -131,9 +132,10 @@ interface CatSectionProps {
   onReorderCats: (ids: string[]) => void;
   onReorderSubs: (ids: string[]) => void;
   onSetShipping: (categoryId: string, shippingMethodIds: string[]) => void;
+  onSetImage: (categoryId: string, imageUrl: string | null) => Promise<void> | void;
 }
 
-export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping }: CatSectionProps) => {
+export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAddSub, onDeleteSub, onReorderCats, onReorderSubs, onSetShipping, onSetImage }: CatSectionProps) => {
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddSubModal, setShowAddSubModal] = useState<string | null>(null);
