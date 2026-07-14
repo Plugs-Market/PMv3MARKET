@@ -109,7 +109,7 @@ async function validateSession(supabase: ReturnType<typeof createClient>, token:
 async function loadShopData(supabase: ReturnType<typeof createClient>) {
   await getAESKey();
   const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes, stocksRes] = await Promise.all([
-    supabase.from("categories").select("id,name,sort_order").order("sort_order"),
+    supabase.from("categories").select("id,name,sort_order,image_url,icon,description").order("sort_order"),
     supabase.from("subcategories").select("id,category_id,name,sort_order").order("sort_order"),
     supabase.from("farms").select("id,name,sort_order").order("sort_order"),
     supabase.from("products").select("id,name,description,price,image_url,image_urls,video_url,video_urls,image_group_ids,video_group_ids,sort_order,product_type,is_pinned,stats_public,stock_unit,stock_tracking_enabled,is_active,referral_cashback_enabled,referral_cashback_percent,created_at").order("is_pinned", { ascending: false }).order("sort_order"),
@@ -667,11 +667,18 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
-    if (action === "rename_category") {
-      const { id, name } = body;
-      if (!id || !name?.trim()) return errResponse("Paramètres manquants");
-      const encName = await encryptAES(name.trim());
-      const { error } = await supabase.from("categories").update({ name: encName }).eq("id", id);
+    if (action === "rename_category" || action === "update_category") {
+      const { id, name, image_url, icon, description } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, unknown> = {};
+      if (typeof name === "string" && name.trim()) {
+        updates.name = await encryptAES(name.trim());
+      }
+      if (image_url !== undefined) updates.image_url = image_url || null;
+      if (icon !== undefined) updates.icon = icon || null;
+      if (description !== undefined) updates.description = description || null;
+      if (Object.keys(updates).length === 0) return errResponse("Aucun champ à mettre à jour");
+      const { error } = await supabase.from("categories").update(updates).eq("id", id);
       if (error) throw error;
       return okResponse();
     }

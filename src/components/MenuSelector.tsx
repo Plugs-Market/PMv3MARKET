@@ -52,8 +52,12 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
               style={{ animationDelay: `${i * 100}ms` }}
             >
               <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-bl-[40px] transition-all duration-300 group-hover:bg-primary/10" />
-              <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-sm">
-                {emoji}
+              <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-sm overflow-hidden">
+                {cat.image_url ? (
+                  <img src={cat.image_url} alt={cat.name} className="w-full h-full object-cover" loading="lazy" />
+                ) : (
+                  emoji
+                )}
               </div>
               <span className="text-sm font-bold text-foreground leading-tight">
                 {cat.name}

@@ -626,19 +626,28 @@ export type Database = {
       categories: {
         Row: {
           created_at: string
+          description: string | null
+          icon: string | null
           id: string
+          image_url: string | null
           name: string
           sort_order: number
         }
         Insert: {
           created_at?: string
+          description?: string | null
+          icon?: string | null
           id?: string
+          image_url?: string | null
           name: string
           sort_order?: number
         }
         Update: {
           created_at?: string
+          description?: string | null
+          icon?: string | null
           id?: string
+          image_url?: string | null
           name?: string
           sort_order?: number
         }
