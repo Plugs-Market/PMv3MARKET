@@ -38,6 +38,7 @@ import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const [productFormActive, setProductFormActive] = useState(false);
   const navigateAdmin = (tab: AdminTab) => { setActiveTab(tab); scrollToPageTop(); };
 
   if (user?.grade !== "Admin") {
