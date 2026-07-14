@@ -270,10 +270,20 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                 {editingId === cat.id ? (
                   <input
                     value={editName}
+                    autoFocus
                     onChange={(e) => setEditName(e.target.value)}
                     onClick={(e) => e.stopPropagation()}
+                    onBlur={() => {
+                      const trimmed = editName.trim();
+                      if (trimmed && trimmed !== cat.name) onRename(cat.id, trimmed);
+                      setEditingId(null);
+                    }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") { onRename(cat.id, editName); setEditingId(null); }
+                      if (e.key === "Enter") {
+                        const trimmed = editName.trim();
+                        if (trimmed && trimmed !== cat.name) onRename(cat.id, trimmed);
+                        setEditingId(null);
+                      }
                       if (e.key === "Escape") setEditingId(null);
                     }}
                     className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
@@ -293,13 +303,23 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                     }}>
                       <Truck size={12} />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => {
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onMouseDown={(e) => {
+                      // onMouseDown fires before the input's onBlur, so we can detect
+                      // "click on pencil while editing" and save instead of re-opening.
                       e.stopPropagation();
-                      setEditingId(cat.id);
-                      setEditName(cat.name);
+                      e.preventDefault();
+                      if (editingId === cat.id) {
+                        const trimmed = editName.trim();
+                        if (trimmed && trimmed !== cat.name) onRename(cat.id, trimmed);
+                        setEditingId(null);
+                      } else {
+                        setEditingId(cat.id);
+                        setEditName(cat.name);
+                      }
                     }}>
                       <Edit2 size={12} />
                     </Button>
+
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => {
                       e.stopPropagation();
                       if (confirm(`Supprimer le menu "${cat.name}" et ses sous-catégories ?`)) onDelete(cat.id);
