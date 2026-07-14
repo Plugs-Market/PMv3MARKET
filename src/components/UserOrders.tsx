@@ -8,6 +8,7 @@ import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 interface BitrefillDelivery {
   code?: string;
@@ -177,6 +178,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <ScrollToTopButton bottomOffset={24} />
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import FAQSection from "@/components/FAQSection";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 const InfosPage = () => {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ const InfosPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       <FAQSection />
+      <ScrollToTopButton />
       <BottomNav activeTab="faq" onTabChange={handleTabChange} />
     </div>
   );
