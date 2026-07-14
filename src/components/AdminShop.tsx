@@ -145,6 +145,46 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [editName, setEditName] = useState("");
   const [shippingDialogCat, setShippingDialogCat] = useState<{ id: string; name: string; selected: string[] } | null>(null);
   const [allShippingMethods, setAllShippingMethods] = useState<{ id: string; title: string; price: number }[]>([]);
+  const [libPickerFor, setLibPickerFor] = useState<string | null>(null);
+  const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
+
+  const uploadCategoryImage = async (categoryId: string, file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Image trop lourde (max 10 Mo)");
+      return;
+    }
+    setUploadingCatId(categoryId);
+    try {
+      let toUpload: File = file;
+      try {
+        toUpload = await compressImage(file, { maxDim: 1024, quality: 0.85 });
+      } catch { /* fallback to original */ }
+      const token = localStorage.getItem("plugs_market_token");
+      const { data: signed, error: sErr } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "create_product_image_upload_url", session_token: token, file_name: toUpload.name },
+      });
+      if (sErr || !signed?.success || !signed?.signedUrl) {
+        toast.error(signed?.error || "Impossible de préparer l'upload");
+        return;
+      }
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadUrl = String(signed.signedUrl).startsWith("http")
+        ? signed.signedUrl
+        : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": toUpload.type || "image/jpeg", "x-upsert": "false" },
+        body: toUpload,
+      });
+      if (!putRes.ok) {
+        toast.error("Erreur upload image");
+        return;
+      }
+      await onSetImage(categoryId, signed.public_url as string);
+    } finally {
+      setUploadingCatId(null);
+    }
+  };
 
   const openShippingDialog = async (cat: { id: string; name: string; shipping_method_ids?: string[] }) => {
     if (allShippingMethods.length === 0) {
