@@ -209,7 +209,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               {openPrices && (
                 <>
                   <div className="fixed inset-0 z-[90]" onClick={() => setOpenPrices(false)} />
-                  <ul className="absolute left-0 right-0 top-full mt-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
+                  <ul className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-2 py-1 text-[10px] text-foreground space-y-0.5">
                     {filteredVariants.map((v, i) => {
                       const hasPromo = !!v.promo_price && v.promo_price > 0;
                       return (
