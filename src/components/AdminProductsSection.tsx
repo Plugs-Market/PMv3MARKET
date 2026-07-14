@@ -172,15 +172,30 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   const exitForm = () => {
     setShowModal(false);
     onFormStateChange?.(null);
-    // Restore scroll to the previously edited product (if any) after the list re-renders
-    requestAnimationFrame(() => {
-      const id = pendingScrollIdRef.current;
-      if (!id) return;
-      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      pendingScrollIdRef.current = null;
-    });
   };
+
+  // Restore scroll to the previously edited product after the list re-renders.
+  // Retries a few times because the list may still be mounting or data refetching.
+  useEffect(() => {
+    if (showModal) return;
+    const id = pendingScrollIdRef.current;
+    if (!id) return;
+    let tries = 0;
+    let cancelled = false;
+    const tryScroll = () => {
+      if (cancelled) return;
+      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        pendingScrollIdRef.current = null;
+        return;
+      }
+      if (tries++ < 20) setTimeout(tryScroll, 80);
+      else pendingScrollIdRef.current = null;
+    };
+    requestAnimationFrame(tryScroll);
+    return () => { cancelled = true; };
+  }, [showModal, products]);
 
   const openAdd = () => {
     setEditProduct(null);
