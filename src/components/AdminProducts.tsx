@@ -477,7 +477,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "products" ? (
-        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} onFormStateChange={setProductFormActive} />
+        <AdminProductsSection products={products} categories={categories} onRefetch={refetch} onFormStateChange={updateFormActive} />
       ) : activeSection === "categories" ? (
         <CategoriesSection
           categories={categories}
