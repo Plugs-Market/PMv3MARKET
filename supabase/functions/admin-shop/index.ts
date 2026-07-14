@@ -667,11 +667,18 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
-    if (action === "rename_category") {
-      const { id, name } = body;
-      if (!id || !name?.trim()) return errResponse("Paramètres manquants");
-      const encName = await encryptAES(name.trim());
-      const { error } = await supabase.from("categories").update({ name: encName }).eq("id", id);
+    if (action === "rename_category" || action === "update_category") {
+      const { id, name, image_url, icon, description } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, unknown> = {};
+      if (typeof name === "string" && name.trim()) {
+        updates.name = await encryptAES(name.trim());
+      }
+      if (image_url !== undefined) updates.image_url = image_url || null;
+      if (icon !== undefined) updates.icon = icon || null;
+      if (description !== undefined) updates.description = description || null;
+      if (Object.keys(updates).length === 0) return errResponse("Aucun champ à mettre à jour");
+      const { error } = await supabase.from("categories").update(updates).eq("id", id);
       if (error) throw error;
       return okResponse();
     }
