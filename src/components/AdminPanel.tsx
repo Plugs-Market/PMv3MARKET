@@ -38,6 +38,7 @@ import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 const AdminPanel = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const [productFormActive, setProductFormActive] = useState(false);
   const navigateAdmin = (tab: AdminTab) => { setActiveTab(tab); scrollToPageTop(); };
 
   if (user?.grade !== "Admin") {
@@ -54,7 +55,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} onProductFormActive={setProductFormActive} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
@@ -78,11 +79,10 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
       {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
-      
 
-
-
-      <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+      {!productFormActive && (
+        <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+      )}
     </div>
     </ForceDefaultSkin>
   );
