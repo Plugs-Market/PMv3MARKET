@@ -63,7 +63,7 @@ export interface DBProduct {
   product_type: string;
   is_pinned: boolean;
   stats_public: boolean;
-  show_on_home: boolean;
+  
   is_active: boolean;
   referral_cashback_enabled: boolean;
   referral_cashback_percent: number;
@@ -150,7 +150,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     product_type: p.product_type || "MEET-UP",
     is_pinned: !!p.is_pinned,
     stats_public: !!p.stats_public,
-    show_on_home: p.show_on_home !== false,
+    
     is_active: p.is_active !== false,
     referral_cashback_enabled: !!p.referral_cashback_enabled,
     referral_cashback_percent: Number(p.referral_cashback_percent ?? 0),

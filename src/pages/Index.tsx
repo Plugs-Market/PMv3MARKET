@@ -183,7 +183,7 @@ const Index = () => {
     let result = products
       .filter((p) => {
         if (!isAdmin && p.is_active === false) return false;
-        if (noMenuFilter && p.show_on_home === false) return false;
+        
         if (effectiveCategoryId && !p.category_ids.includes(effectiveCategoryId)) return false;
         if (selectedSubcategoryId && !p.subcategory_ids.includes(selectedSubcategoryId)) return false;
         if (sortBy === "promo" && promoDiscountOf(p) <= 0) return false;
