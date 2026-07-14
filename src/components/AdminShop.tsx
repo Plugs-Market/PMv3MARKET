@@ -482,6 +482,21 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MediaLibraryPicker
+        open={libPickerFor !== null}
+        onClose={() => setLibPickerFor(null)}
+        accept="image"
+        multiple={false}
+        max={1}
+        onSelect={(items: MediaLibraryItem[]) => {
+          const it = items[0];
+          if (it && libPickerFor) {
+            onSetImage(libPickerFor, it.url);
+          }
+          setLibPickerFor(null);
+        }}
+      />
     </div>
   );
 };
