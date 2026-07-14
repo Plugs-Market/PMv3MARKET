@@ -421,7 +421,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
         ) : (
           <HScroll>
             {posts.slice(0, limitOf("blog")).map((post) => (
-              <div key={post.id} className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%]">
+              <div key={post.id} className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-full">
                 <BlogPostCard post={post} />
               </div>
             ))}
