@@ -8,6 +8,7 @@ export interface DBCategory {
   sort_order: number;
   icon: string | null;
   description: string | null;
+  image_url: string | null;
   subcategories: DBSubcategory[];
   shipping_method_ids: string[];
 }
