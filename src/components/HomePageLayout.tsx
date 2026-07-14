@@ -355,7 +355,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
                   </span>
                 </div>
                 <p
-                  className="text-sm text-foreground line-clamp-4"
+                  className="text-sm text-foreground line-clamp-4 min-h-[5rem] h-[5rem]"
                   dangerouslySetInnerHTML={{ __html: markdownUser(r.comment || "") }}
                 />
                 <div className="flex items-center gap-2 pt-2 mt-auto border-t border-border/40">
