@@ -346,19 +346,19 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
               <Link
                 key={r.id}
                 to={`/product/${r.product_id}`}
-                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-full rounded-xl bg-card card-neon-border p-4 flex flex-col hover:neon-glow transition-shadow"
+                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-[11.25rem] rounded-xl bg-card card-neon-border p-4 flex flex-col hover:neon-glow transition-shadow"
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex h-4 shrink-0 items-center justify-between mb-2">
                   <Stars value={r.rating} />
                   <span className="text-[10px] text-muted-foreground">
                     {new Date(r.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}
                   </span>
                 </div>
-                <p
-                  className="text-sm text-foreground line-clamp-4 min-h-[5rem] h-[5rem]"
+                <div
+                  className="h-20 min-h-20 max-h-20 shrink-0 overflow-hidden text-sm leading-5 text-foreground [&_*]:m-0 [&_*]:leading-5"
                   dangerouslySetInnerHTML={{ __html: markdownUser(r.comment || "") }}
                 />
-                <div className="flex items-center gap-2 pt-2 mt-auto border-t border-border/40">
+                <div className="mt-auto flex h-12 shrink-0 items-center gap-2 border-t border-border/40 pt-2">
                   {r.product_image && (
                     <img src={r.product_image} alt="" className="w-8 h-8 rounded-md object-cover" loading="lazy" />
                   )}
