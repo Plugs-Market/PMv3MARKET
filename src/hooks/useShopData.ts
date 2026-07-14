@@ -63,7 +63,7 @@ export interface DBProduct {
   product_type: string;
   is_pinned: boolean;
   stats_public: boolean;
-  show_on_home: boolean;
+  
   is_active: boolean;
   referral_cashback_enabled: boolean;
   referral_cashback_percent: number;
