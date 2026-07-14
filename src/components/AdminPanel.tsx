@@ -79,11 +79,10 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
       {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
-      
 
-
-
-      <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+      {!productFormActive && (
+        <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+      )}
     </div>
     </ForceDefaultSkin>
   );
