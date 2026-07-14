@@ -7,6 +7,7 @@ import FiltersPopup, { SortOption } from "@/components/FiltersPopup";
 import MenuSelector from "@/components/MenuSelector";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 import HomePageLayout from "@/components/HomePageLayout";
 
 import ContactSection from "@/components/ContactSection";
