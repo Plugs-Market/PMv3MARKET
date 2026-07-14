@@ -1163,9 +1163,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               </span>
             </button>
 
-
-
             {/* Variant groups (Type de produit + déclinaisons) */}
+
             <div className="space-y-3">
               <label className="text-sm font-medium text-foreground">Types & déclinaisons de prix</label>
 
