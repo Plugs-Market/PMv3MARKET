@@ -1135,6 +1135,35 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               </span>
             </button>
 
+            {/* Pin / Best-Seller */}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, is_pinned: !f.is_pinned }))}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                form.is_pinned
+                  ? "bg-gradient-to-r from-primary/25 via-accent/15 to-primary/25 border-primary ring-1 ring-primary text-foreground shadow-[0_0_18px_-4px_hsl(var(--primary)/0.6)]"
+                  : "bg-secondary/40 border-border text-muted-foreground hover:border-primary/40"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Star size={16} className={form.is_pinned ? "text-primary fill-current" : ""} />
+                <span className="text-sm font-medium">Best-Seller</span>
+              </span>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition-colors ${
+                  form.is_pinned ? "bg-primary border-primary" : "bg-secondary border-border"
+                }`}
+                aria-hidden
+              >
+                <span
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                    form.is_pinned ? "translate-x-5" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+
 
             {/* Variant groups (Type de produit + déclinaisons) */}
             <div className="space-y-3">
