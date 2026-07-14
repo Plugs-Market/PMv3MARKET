@@ -346,9 +346,9 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
               <Link
                 key={r.id}
                 to={`/product/${r.product_id}`}
-                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] rounded-xl bg-card card-neon-border p-4 space-y-2 hover:neon-glow transition-shadow"
+                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-full rounded-xl bg-card card-neon-border p-4 flex flex-col hover:neon-glow transition-shadow"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between mb-2">
                   <Stars value={r.rating} />
                   <span className="text-[10px] text-muted-foreground">
                     {new Date(r.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })}
@@ -358,7 +358,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
                   className="text-sm text-foreground line-clamp-4"
                   dangerouslySetInnerHTML={{ __html: markdownUser(r.comment || "") }}
                 />
-                <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                <div className="flex items-center gap-2 pt-2 mt-auto border-t border-border/40">
                   {r.product_image && (
                     <img src={r.product_image} alt="" className="w-8 h-8 rounded-md object-cover" loading="lazy" />
                   )}
