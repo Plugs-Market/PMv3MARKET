@@ -30,7 +30,7 @@ const MinimalHome = () => {
   const visibleProducts = useMemo(() => {
     let list = products.filter((p) => p.is_active !== false);
     if (selectedCat === "__all__") {
-      list = list.filter((p) => p.show_on_home !== false);
+      
     } else {
       list = list.filter((p) => (p.category_ids ?? []).includes(selectedCat));
     }
