@@ -126,6 +126,7 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     sort_order: c.sort_order,
     icon: c.icon || null,
     description: c.description || null,
+    image_url: c.image_url || null,
     subcategories: subsMap.get(c.id) || [],
     shipping_method_ids: c.shipping_method_ids || [],
   }));
