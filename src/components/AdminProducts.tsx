@@ -489,6 +489,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
           onReorderCats={async (ids) => { if (await callAdmin("reorder_categories", { category_ids: ids })) { toast.success("Ordre mis à jour"); refetch(); } else { throw new Error("reorder failed"); } }}
           onReorderSubs={async (ids) => { if (await callAdmin("reorder_subcategories", { subcategory_ids: ids })) { toast.success("Ordre mis à jour"); refetch(); } else { throw new Error("reorder failed"); } }}
           onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
+          onSetImage={async (id, image_url) => { if (await callAdmin("update_category", { id, image_url })) { toast.success(image_url ? "Image mise à jour" : "Image retirée"); refetch(); } }}
         />
       ) : activeSection === "reviews" ? (
         <AdminReviews />
