@@ -243,6 +243,7 @@ const ReferralsPage = () => {
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <ScrollToTopButton bottomOffset={24} />
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={handleBack} className="shrink-0">
           <ArrowLeft size={20} />
