@@ -178,7 +178,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <ScrollToTopButton bottomOffset={24} />
+      <ScrollToTopButton />
       <div className="flex items-center gap-3 mb-6">
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />
