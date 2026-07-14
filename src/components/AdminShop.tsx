@@ -345,6 +345,42 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               </div>
               <div className="flex items-center gap-1 shrink-0">
                                   <>
+                    <label
+                      className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-accent cursor-pointer text-muted-foreground hover:text-foreground"
+                      title={cat.image_url ? "Changer l'icône image" : "Ajouter une icône image"}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {uploadingCatId === cat.id ? (
+                        <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <ImageIcon size={12} />
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={uploadingCatId === cat.id}
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (f) await uploadCategoryImage(cat.id, f);
+                          if (e.target) e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Bibliothèque" onClick={(e) => {
+                      e.stopPropagation();
+                      setLibPickerFor(cat.id);
+                    }}>
+                      <FolderOpen size={12} />
+                    </Button>
+                    {cat.image_url && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Retirer l'image" onClick={(e) => {
+                        e.stopPropagation();
+                        onSetImage(cat.id, null);
+                      }}>
+                        <X size={12} />
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" title="Modes d'envoi" onClick={(e) => {
                       e.stopPropagation();
                       openShippingDialog(cat as any);
