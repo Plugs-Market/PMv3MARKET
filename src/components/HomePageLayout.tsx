@@ -253,7 +253,9 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
               onClick={() => onSelectCategory?.(cat.id)}
               className="aspect-square rounded-xl bg-card card-neon-border flex flex-col items-center justify-center gap-1 p-2 hover:neon-glow transition-all active:scale-95"
             >
-              {cat.icon ? (
+              {cat.image_url ? (
+                <img src={cat.image_url} alt={cat.name} className="w-10 h-10 rounded-lg object-cover" loading="lazy" />
+              ) : cat.icon ? (
                 <span className="text-2xl leading-none">{cat.icon}</span>
               ) : (
                 <LayoutGrid size={20} className="text-primary" />
