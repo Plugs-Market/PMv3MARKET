@@ -903,7 +903,7 @@ const CartPage = () => {
               ))}
 
               {contactLinks.length > 0 && (
-                <div className="grid grid-cols-2 gap-2 mt-2">
+                <div className={`grid ${contactLinks.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-2 mt-2`}>
                   {contactLinks.map((link) => (
                     <Button
                       key={link.id || link.label}
