@@ -8,6 +8,7 @@ import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 interface BitrefillDelivery {
   code?: string;
