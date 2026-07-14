@@ -158,13 +158,13 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               {openTitles && (
                 <>
                   <div className="fixed inset-0 z-[90]" onClick={() => setOpenTitles(false)} />
-                  <ul className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl px-1 py-1 text-[10px] text-foreground space-y-0.5">
+                  <ul className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl p-1 text-[10px] text-foreground space-y-0.5">
                     {groups.map((g) => (
-                      <li key={g.id}>
+                      <li key={g.id} className="w-full">
                         <button
                           type="button"
                           onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
-                          className={`w-full text-left truncate px-2 py-1 rounded ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
+                          className={`w-full text-left truncate px-2 py-1 rounded-full transition-colors ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
                         >
                           {g.name || "Sans nom"}
                         </button>
