@@ -310,7 +310,11 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                                   <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
                     <GripVertical size={16} />
                   </div>
-                <FolderTree size={16} className="text-primary shrink-0" />
+                {cat.image_url ? (
+                  <img src={cat.image_url} alt="" className="w-8 h-8 rounded-md object-cover border border-border shrink-0" />
+                ) : (
+                  <FolderTree size={16} className="text-primary shrink-0" />
+                )}
                 {editingId === cat.id ? (
                   <input
                     value={editName}
