@@ -3990,7 +3990,6 @@ export type Database = {
           product_type: string
           referral_cashback_enabled: boolean
           referral_cashback_percent: number
-          show_on_home: boolean
           sort_order: number
           stats_public: boolean
           stock_tracking_enabled: boolean
@@ -4025,7 +4024,6 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
-          show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -4060,7 +4058,6 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
-          show_on_home?: boolean
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
