@@ -39,7 +39,10 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   const [tgBusy, setTgBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
-  const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean } | null>(null);
+  const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
+    telegram_enabled: true,
+    discord_login_enabled: true,
+  });
   const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number }[]>([]);
   const [claimingId, setClaimingId] = useState<string | null>(null);
 
