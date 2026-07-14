@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2 } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -14,6 +14,8 @@ import AdminCoupons from "@/components/AdminCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import AdminTelegramContactLinks from "@/components/AdminTelegramContactLinks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import { compressImage } from "@/lib/imageCompression";
 import { scrollToPageTop } from "@/lib/scroll";
 
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
