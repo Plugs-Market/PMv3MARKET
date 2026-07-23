@@ -13,10 +13,7 @@ const EMPTY_SETTINGS: SiteSettings = {
   banner_videos: [],
 };
 const LEGACY_BANNER_MARKERS = [
-  "fjnlealojdadgtldlzyy.supabase.co",
   "/defaults/hero-banner",
-  "hero-banner.jpg",
-  "hero-banner.mp4",
 ];
 const CROSSFADE_DURATION = 1200;
 const CROSSFADE_LEAD_TIME = 1.3;
