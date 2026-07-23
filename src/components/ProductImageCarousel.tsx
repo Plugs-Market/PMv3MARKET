@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import CachedImage from "@/components/CachedImage";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
 interface ProductImageCarouselProps {
   images: string[];
@@ -51,7 +52,8 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
         {filtered.map((src, i) => (
           <CachedImage
             key={`${src}-${i}`}
-            src={src}
+            src={optimizedStorageUrl(src, { width: 900, height: 900, quality: 78, resize: "cover" })}
+            fallbackSrc={src}
             alt={`${alt} ${i + 1}/${total}`}
             className="w-full h-full object-cover shrink-0"
             draggable={false}

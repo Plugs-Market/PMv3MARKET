@@ -1,5 +1,5 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
-import { peekCachedUrl, warmCache } from "@/lib/mediaCache";
+import { peekCachedUrl, scheduleWarmCache } from "@/lib/mediaCache";
 import { extractVideoPoster, getCachedPoster, getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
@@ -18,7 +18,7 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterPr
   useEffect(() => {
     if (!src) return;
     setEffectiveSrc(peekCachedUrl(src) || src);
-    void warmCache(src);
+    scheduleWarmCache(src, 6000);
     const derivedPoster = posterProp || getDerivedVideoPosterUrl(src);
     const cached = getCachedPoster(src);
     if (derivedPoster) {
