@@ -1,7 +1,7 @@
 /**
  * IndexedDB-backed cache for remote images & videos.
  * - Stores Blobs keyed by URL
- * - LRU eviction with a soft quota (default 200 MB)
+ * - LRU eviction with a soft quota (default 1 GB)
  * - Entries older than MAX_AGE_MS are considered stale and refetched
  * - Fully optional: any failure falls back transparently to the original URL
  */
@@ -130,6 +130,7 @@ async function evictIfNeeded(incoming: number): Promise<void> {
 const inflight = new Map<string, Promise<string>>();
 const objectUrls = new Map<string, string>();
 const warmInflight = new Set<string>();
+const scheduledWarm = new Map<string, number>();
 
 function makeObjectUrl(url: string, blob: Blob): string {
   const existing = objectUrls.get(url);
@@ -194,6 +195,31 @@ export async function warmCache(url: string): Promise<void> {
   } finally {
     warmInflight.delete(url);
   }
+}
+
+/**
+ * Queue cache warming after the browser had a chance to load visible media.
+ * On cold/private sessions, fetching every image twice immediately can starve
+ * Safari/Telegram WebViews and leave cards black until a navigation remounts
+ * them. This keeps the first visible load native/high-priority, then fills the
+ * IndexedDB cache in the background for the next visit/back navigation.
+ */
+export function scheduleWarmCache(url: string, delayMs = 15000): void {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
+  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+
+  const run = () => {
+    scheduledWarm.delete(url);
+    const idle = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout?: number }) => number) | undefined;
+    if (typeof idle === "function") {
+      idle(() => void warmCache(url), { timeout: 2500 });
+    } else {
+      void warmCache(url);
+    }
+  };
+
+  const timer = window.setTimeout(run, delayMs);
+  scheduledWarm.set(url, timer);
 }
 
 /**
@@ -391,4 +417,3 @@ export function formatBytes(bytes: number): string {
   const value = bytes / Math.pow(1024, i);
   return `${value < 10 && i > 0 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
 }
-
