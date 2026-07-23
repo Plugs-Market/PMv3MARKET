@@ -5,6 +5,8 @@ import { Layers, LogIn, UserPlus, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import AuthModal from "@/components/AuthModal";
+import CachedImage from "@/components/CachedImage";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
 const DEFAULT_EMOJIS = ["🔥", "💎", "🌿", "⚡", "🎯", "🚀", "✨", "🏆"];
 
@@ -20,7 +22,6 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
 
-  // Count products per category
   const productCountMap = new Map<string, number>();
   for (const p of products) {
     for (const catId of p.category_ids) {
@@ -54,7 +55,14 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
               <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-bl-[40px] transition-all duration-300 group-hover:bg-primary/10" />
               <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-sm overflow-hidden">
                 {cat.image_url ? (
-                  <img src={cat.image_url} alt={cat.name} className="w-full h-full object-cover" loading="lazy" />
+                  <CachedImage
+                    src={optimizedStorageUrl(cat.image_url, { width: 160, height: 160, quality: 72, resize: "cover" })}
+                    fallbackSrc={cat.image_url}
+                    alt={cat.name}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   emoji
                 )}
@@ -69,7 +77,6 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
           );
         })}
 
-        {/* "Tous les menus" widget */}
         <button
           onClick={() => onSelect("__all__")}
           className="group relative p-5 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/30 flex flex-col gap-2.5 text-left transition-all duration-300 hover:scale-[1.03] hover:neon-glow animate-fade-in overflow-hidden"
@@ -88,7 +95,6 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
         </button>
       </div>
 
-      {/* Auth widget for non-logged-in users */}
       {!user && (
         <div className="mt-6 p-5 rounded-2xl bg-card card-neon-border animate-fade-in">
           <div className="flex flex-col items-center gap-4">

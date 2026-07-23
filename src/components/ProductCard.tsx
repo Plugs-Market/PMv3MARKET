@@ -3,6 +3,8 @@ import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star, Tag } from "lucide-react";
 import { parseBBCode } from "@/lib/bbcode";
+import CachedImage from "@/components/CachedImage";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
   "MEET-UP": { label: "Meet-up", icon: MapPin, color: "bg-green-500/15 text-green-400 border-green-500/30" },
@@ -52,8 +54,9 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
         onClick={goToProduct}
       >
         {product.image_url ? (
-          <img
-            src={product.image_url}
+          <CachedImage
+            src={optimizedStorageUrl(product.image_url, { width: 400, height: 400, quality: 70, resize: "cover" })}
+            fallbackSrc={product.image_url}
             alt={product.name}
             width={400}
             height={400}
@@ -114,11 +117,9 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
         {product.stock_tracking_enabled && (() => {
           const byGroup = product.stocks?.byGroup || {};
           const total = product.stocks?.total ?? 0;
-          // If no variants at all, fall back to total
           if (!product.variants || product.variants.length === 0) {
             return total <= 0;
           }
-          // A variant is purchasable if its group has enough stock for one unit deduction
           const anyPurchasable = product.variants.some((v) => {
             const groupKey = v.group_id || "_none_";
             const available = Number(byGroup[groupKey] ?? 0);
@@ -144,7 +145,6 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
         <div className="mt-auto pt-2 flex flex-col gap-1">
-          {/* Slot 1: type (toujours réservé pour aligner la combolist prix) */}
           {hasGroups ? (
             <div className="relative">
               <button
@@ -177,7 +177,6 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           ) : (
             <div className="h-[24px]" aria-hidden />
           )}
-          {/* Slot 2: prix — toujours sur la même ligne */}
           {product.variants.length > 0 ? (
             <div className="relative">
               <button

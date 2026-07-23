@@ -10,6 +10,8 @@ import ProductVideoPlayer from "@/components/ProductVideoPlayer";
 import ProductImageCarousel from "@/components/ProductImageCarousel";
 import ProductStatsDialog from "@/components/ProductStatsDialog";
 import { supabase } from "@/integrations/supabase/client";
+import CachedImage from "@/components/CachedImage";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { ArrowLeft, Package, ShoppingCart, Check, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star, BarChart3 } from "lucide-react";
 
 const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package; color: string }> = {
@@ -184,8 +186,9 @@ const ProductPage = () => {
           selectedGroupId={selectedGroupId}
         />
       ) : imageUrls.length === 1 ? (
-        <img
-          src={imageUrls[0]}
+        <CachedImage
+          src={optimizedStorageUrl(imageUrls[0], { width: 900, height: 900, quality: 78, resize: "cover" })}
+          fallbackSrc={imageUrls[0]}
           alt={product.name}
           className="w-full aspect-square object-cover"
         />

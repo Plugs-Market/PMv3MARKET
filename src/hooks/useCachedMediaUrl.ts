@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { peekCachedUrl, resolveCachedUrl } from "@/lib/mediaCache";
+import { peekCachedUrl, scheduleWarmCache } from "@/lib/mediaCache";
 
 /**
  * React hook that returns a cached blob URL synchronously when available,
- * otherwise the original URL, then swaps to the blob URL once resolved.
+ * otherwise the original URL. Cache warming is delayed so cold/private mobile
+ * sessions do not download the same hero/product media twice before first paint.
  *
  * Usage:
  *   const src = useCachedMediaUrl(bannerUrl);
@@ -22,18 +23,11 @@ export function useCachedMediaUrl(url: string | null | undefined): string | unde
     }
 
     const cached = peekCachedUrl(url);
-    // Always fall back to the original URL synchronously so the media renders
-    // immediately even on first visit; we'll upgrade to the blob URL once ready.
+    // Always keep the original URL synchronous so media renders immediately on
+    // first visit. The local cache is warmed later in the background.
     setEffective(cached || url);
 
-    if (cached) return;
-
-    let cancelled = false;
-    resolveCachedUrl(url).then((resolved) => {
-      if (!cancelled && resolved) setEffective(resolved);
-    });
-
-    return () => { cancelled = true; };
+    if (!cached) scheduleWarmCache(url);
   }, [url]);
 
   return effective;

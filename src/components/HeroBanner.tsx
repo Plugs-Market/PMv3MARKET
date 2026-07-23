@@ -1,23 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-
-// Default theme media shipped as static public files so they survive a remix
-// (Lovable Assets are tied to the upstream project_id and don't serve from a
-// remixed project — these fallbacks always work).
-const DEFAULT_BANNER_URL = "/defaults/hero-banner.jpg";
-const DEFAULT_BANNER_VIDEOS = ["/defaults/hero-banner.mp4"];
+import { peekCachedUrl } from "@/lib/mediaCache";
+import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = {
   site_title: "",
   site_slogan: "",
-  banner_url: DEFAULT_BANNER_URL,
-  banner_videos: DEFAULT_BANNER_VIDEOS,
+  banner_url: null,
+  banner_videos: [],
 };
+const LEGACY_BANNER_MARKERS = [
+  "fjnlealojdadgtldlzyy.supabase.co",
+  "/defaults/hero-banner",
+  "hero-banner.jpg",
+  "hero-banner.mp4",
+];
 const CROSSFADE_DURATION = 1200;
-// Start crossfading this many seconds before the current clip ends so the
-// transition completes smoothly without ever showing the abrupt loop cut.
 const CROSSFADE_LEAD_TIME = 1.3;
 
 interface SiteSettings {
@@ -36,20 +37,33 @@ const withCacheVersion = (url: string | null | undefined, version: string): stri
   return `${url}${separator}v=${encodeURIComponent(version)}`;
 };
 
+const isLegacyBannerUrl = (url: string | null | undefined): boolean => {
+  if (!url) return false;
+  return LEGACY_BANNER_MARKERS.some((marker) => url.includes(marker));
+};
+
+const normalizeSettings = (s: Partial<SiteSettings> | null | undefined): SiteSettings => {
+  if (!s) return EMPTY_SETTINGS;
+  return {
+    site_title: s.site_title ?? "",
+    site_slogan: s.site_slogan ?? "",
+    banner_url: isLegacyBannerUrl(s.banner_url) ? null : s.banner_url || null,
+    banner_videos: Array.isArray(s.banner_videos)
+      ? s.banner_videos.filter((url): url is string => Boolean(url) && !isLegacyBannerUrl(url))
+      : [],
+    pwa_icon_url: s.pwa_icon_url || null,
+    updated_at: s.updated_at || null,
+  };
+};
+
 const getCached = (): SiteSettings => {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return normalizeSettings(JSON.parse(raw));
   } catch {
     return EMPTY_SETTINGS;
   }
   return EMPTY_SETTINGS;
-};
-
-const getVideoType = (url: string): string => {
-  const clean = url.split("?")[0].toLowerCase();
-  if (clean.endsWith(".webm")) return "video/webm";
-  return "video/mp4";
 };
 
 const HeroBanner = () => {
@@ -60,21 +74,15 @@ const HeroBanner = () => {
   const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
   const [mediaVersion, setMediaVersion] = useState(cached.updated_at || "");
 
-  // Double-buffer crossfade system — two video layers overlaid;
-  // the hidden one preloads the next clip so we can crossfade
-  // instead of remounting a single <video> (which causes a flash).
   const [bufferVideos, setBufferVideos] = useState<[number, number]>([0, -1]);
   const [visibleBuffer, setVisibleBuffer] = useState(0);
   const [bufferReady, setBufferReady] = useState([false, false]);
-  // Cost optimization: only mount the second <video> element shortly before
-  // the crossfade is needed. Avoids downloading 2 clips on every page load.
   const [hiddenMounted, setHiddenMounted] = useState(false);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
   const autoplayRetryTimersRef = useRef<number[]>([]);
   const autoplayFrameRef = useRef<number | null>(null);
-
-
+  const [videoPlaybackEnabled, setVideoPlaybackEnabled] = useState(false);
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -91,18 +99,18 @@ const HeroBanner = () => {
     let cancelled = false;
     const handle = (data: any) => {
       if (!data || cancelled) return false;
-      const dbVideos = Array.isArray(data.banner_videos) ? data.banner_videos.filter(Boolean) : [];
-      const s: SiteSettings = {
+      const s = normalizeSettings({
         site_title: data.site_title ?? "",
         site_slogan: data.site_slogan ?? "",
-        banner_url: data.banner_url || DEFAULT_BANNER_URL,
-        banner_videos: dbVideos.length > 0 ? dbVideos : DEFAULT_BANNER_VIDEOS,
+        banner_url: data.banner_url || null,
+        banner_videos: data.banner_videos,
         pwa_icon_url: data.pwa_icon_url || null,
         updated_at: data.updated_at || null,
-      };
+      });
       applySettings(s);
       try {
-        const prev = getCached();
+        const raw = localStorage.getItem(CACHE_KEY);
+        const prev = raw ? JSON.parse(raw) : {};
         localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
       } catch { void 0; }
       return true;
@@ -115,7 +123,6 @@ const HeroBanner = () => {
         .maybeSingle()
         .then(({ data }) => handle(data));
     };
-    applySettings(getCached());
     const inflight = (window as any).__siteSettingsPromise__;
     if (inflight && typeof inflight.then === "function") {
       inflight
@@ -168,12 +175,9 @@ const HeroBanner = () => {
     return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
   }, [applySettings]);
 
-  // Reset buffers when videos change
   const videosKey = videos.join("|");
   useEffect(() => {
     if (videos.length > 0) {
-      // Always prime BOTH buffers — even with a single video we use the
-      // second buffer to crossfade into a fresh playback (no native loop cut)
       setBufferVideos(videos.length > 1 ? [0, 1] : [0, 0]);
       setVisibleBuffer(0);
       setBufferReady([false, false]);
@@ -187,13 +191,22 @@ const HeroBanner = () => {
     }
   }, [videosKey]);
 
-
   const hasVideo = videos.length > 0;
+
+  useEffect(() => {
+    setVideoPlaybackEnabled(false);
+    if (!hasVideo) return;
+    const timer = window.setTimeout(() => setVideoPlaybackEnabled(true), 9000);
+    return () => window.clearTimeout(timer);
+  }, [hasVideo, videosKey, mediaVersion]);
 
   const getBufferUrl = (bufIdx: number) => {
     const videoIdx = bufferVideos[bufIdx];
     if (videoIdx < 0 || !videos[videoIdx]) return null;
-    return proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion)) ?? null;
+    const raw = proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion));
+    if (!raw) return null;
+    const cached = peekCachedUrl(raw);
+    return cached || raw;
   };
 
   const prepareVideoElement = (el: HTMLVideoElement | null) => {
@@ -236,12 +249,13 @@ const HeroBanner = () => {
     ));
   };
 
-  const versionedBannerUrl = proxifyUrl(withCacheVersion(bannerUrl, mediaVersion)) ?? null;
-  const bannerDisplayUrl = versionedBannerUrl ?? undefined;
+  const versionedBannerUrl = proxifyUrl(
+    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "cover" })
+  ) ?? null;
+  const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl);
+  const bannerDisplayUrl = cachedBannerUrl ?? versionedBannerUrl ?? undefined;
 
-  // Ref guard so we trigger the crossfade swap only once per cycle
   const swapArmedRef = useRef(false);
-  // Pending swap target buffer (set when hidden isn't ready yet)
   const pendingSwapRef = useRef<number | null>(null);
 
   const performSwap = useCallback((hiddenBuf: number) => {
@@ -255,8 +269,6 @@ const HeroBanner = () => {
     setVisibleBuffer(hiddenBuf);
     pendingSwapRef.current = null;
 
-    // After the crossfade completes, pause and rewind the now-hidden buffer
-    // so it's ready to be reused for the NEXT crossfade.
     window.setTimeout(() => {
       const oldVideo = bufferRefs.current[oldVisible];
       if (oldVideo) {
@@ -274,12 +286,9 @@ const HeroBanner = () => {
       next[bufIdx] = true;
       return next;
     });
-    const el = bufferRefs.current[bufIdx];
-    // Autoplay the visible buffer
     if (bufIdx === visibleBuffer) {
       requestBufferPlay(bufIdx);
     }
-    // If a swap is pending and waiting on THIS buffer, run it now
     if (pendingSwapRef.current === bufIdx) {
       performSwap(bufIdx);
     }
@@ -291,8 +300,6 @@ const HeroBanner = () => {
     if (!video || !video.duration || !isFinite(video.duration)) return;
     const remaining = video.duration - video.currentTime;
 
-    // Mount the hidden buffer ~6s before the swap to give it time to preload,
-    // but avoid downloading it during the entire playback (egress savings).
     if (!hiddenMounted && remaining <= 6) {
       setHiddenMounted(true);
     }
@@ -312,10 +319,8 @@ const HeroBanner = () => {
     swapArmedRef.current = true;
 
     if (bufferVideos[hiddenBuf] === nextVideoIdx) {
-      // Same clip already loaded in hidden buffer → just swap
       performSwap(hiddenBuf);
     } else {
-      // Need to load the new clip in the hidden buffer; wait for ready
       pendingSwapRef.current = hiddenBuf;
       setBufferVideos((prev) => {
         const next = [...prev] as [number, number];
@@ -331,8 +336,7 @@ const HeroBanner = () => {
     }
   };
 
-
-  const showVideo = Boolean(getBufferUrl(visibleBuffer) && !videoFailed);
+  const showVideo = Boolean(videoPlaybackEnabled && getBufferUrl(visibleBuffer) && !videoFailed);
 
   useEffect(() => {
     if (!hasVideo) return;
@@ -350,9 +354,6 @@ const HeroBanner = () => {
     });
   }, [hasVideo, videosKey, mediaVersion, bufferVideos]);
 
-  // Safety net: whenever the visible buffer becomes ready (or visible buffer
-  // changes), make sure it's actually playing. Some browsers ignore the
-  // play() called inside onCanPlay on first mount.
   useEffect(() => {
     if (!showVideo) return;
     scheduleVisibleBufferPlay();
@@ -383,14 +384,23 @@ const HeroBanner = () => {
 
   return (
     <div
+      data-hero-banner
       className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
-      style={bannerDisplayUrl ? { backgroundImage: `url(${bannerDisplayUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
     >
+      {bannerDisplayUrl && (
+        <img
+          src={bannerDisplayUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
+        />
+      )}
       {showVideo && [0, 1].map((bufIdx) => {
         const url = getBufferUrl(bufIdx);
         if (!url) return null;
         const isVisible = bufIdx === visibleBuffer;
-        // Egress optimization: only mount the hidden <video> shortly before swap.
         if (!isVisible && !hiddenMounted) return null;
         return (
           <video
@@ -406,7 +416,6 @@ const HeroBanner = () => {
             autoPlay
             preload={isVisible ? "auto" : "metadata"}
             loop={false}
-
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
             onLoadedData={() => handleBufferReady(bufIdx)}
