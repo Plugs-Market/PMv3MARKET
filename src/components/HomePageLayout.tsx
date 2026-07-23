@@ -3,30 +3,21 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Sparkles, Newspaper, Flame, Star, Tag, LayoutGrid, MessageSquareQuote } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";
+import CachedImage from "@/components/CachedImage";
 import { useShopData, type DBProduct } from "@/hooks/useShopData";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { supabase } from "@/integrations/supabase/client";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/AdminHomePageConfig";
 import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 
-/**
- * Home page dynamique (home_layout = "home_page").
- * Sections :
- *  - Bandeau "Promotions" (produits avec variante en promo)
- *  - Accès rapide catégories
- *  - Best-sellers (produits épinglés)
- *  - Nouveautés (12 derniers)
- *  - Avis clients (carrousel)
- *  - Derniers articles blog
- */
 interface Props {
   onViewAllProducts: () => void;
   onViewAllPromos?: () => void;
   onViewAllRecent?: () => void;
   onSelectCategory?: (id: string) => void;
-
 }
 
 interface HomeReview {
@@ -122,7 +113,6 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
     return () => window.removeEventListener("site-settings-cache-updated", sync);
   }, []);
 
-  // Fetch fresh announcements + blocks from DB (public read) on mount
   useEffect(() => {
     (async () => {
       try {
@@ -254,7 +244,14 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
               className="aspect-square rounded-xl bg-card card-neon-border flex flex-col items-center justify-center gap-1 p-2 hover:neon-glow transition-all active:scale-95"
             >
               {cat.image_url ? (
-                <img src={cat.image_url} alt={cat.name} className="w-10 h-10 rounded-lg object-cover" loading="lazy" />
+                <CachedImage
+                  src={optimizedStorageUrl(cat.image_url, { width: 120, height: 120, quality: 72, resize: "cover" })}
+                  fallbackSrc={cat.image_url}
+                  alt={cat.name}
+                  className="w-10 h-10 rounded-lg object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : cat.icon ? (
                 <span className="text-2xl leading-none">{cat.icon}</span>
               ) : (
@@ -301,7 +298,6 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
           action={
             <button
               onClick={onViewAllRecent ?? onViewAllProducts}
-
               className="text-xs text-primary hover:underline flex items-center gap-1"
             >
               Tous les produits <ArrowRight size={12} />
@@ -362,7 +358,14 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
                 />
                 <div className="mt-auto flex h-12 shrink-0 items-center gap-2 border-t border-border/40 pt-2">
                   {r.product_image && (
-                    <img src={r.product_image} alt="" className="w-8 h-8 rounded-md object-cover" loading="lazy" />
+                    <CachedImage
+                      src={optimizedStorageUrl(r.product_image, { width: 96, height: 96, quality: 70, resize: "cover" })}
+                      fallbackSrc={r.product_image}
+                      alt=""
+                      className="w-8 h-8 rounded-md object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-medium text-foreground truncate">{r.product_name}</p>
@@ -448,4 +451,3 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
 };
 
 export default HomePageLayout;
-
