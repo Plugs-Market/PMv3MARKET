@@ -493,55 +493,10 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
         </div>
       </div>
 
-      {/* Éditeur de couleurs */}
-      {selected && (
-        <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold truncate">Personnalisation — {selected.name}</h3>
-              <p className="text-[10px] text-muted-foreground">Aperçu en direct dans tout le panel</p>
-            </div>
-            {isDirty && (
-              <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded bg-amber-500/20 text-amber-500 ring-1 ring-amber-500/40 shrink-0">
-                Non sauvegardé
-              </span>
-            )}
-          </div>
+      <p className="text-[11px] text-muted-foreground text-center">
+        Touchez une palette pour ouvrir l'éditeur de couleurs.
+      </p>
 
-          <div className="space-y-3">
-            {FIELDS.map(({ key, label }) => (
-              <div key={key} className="flex items-center gap-3">
-                <input
-                  type="color"
-                  value={hslToHex(editingColors[key])}
-                  onChange={(e) => updateField(key, hexToHsl(e.target.value))}
-                  className="w-10 h-10 rounded border border-border bg-transparent cursor-pointer shrink-0"
-                  aria-label={label}
-                />
-                <div className="flex-1 min-w-0">
-                  <Label className="text-[11px] text-muted-foreground">{label}</Label>
-                  <Input
-                    value={editingColors[key]}
-                    onChange={(e) => updateField(key, e.target.value)}
-                    className="h-8 text-xs font-mono"
-                    placeholder="265 85% 65%"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-[10px] text-muted-foreground">Format HSL : <code>H S% L%</code> (ex: <code>265 85% 65%</code>)</p>
-
-          <div className="flex gap-2 sticky bottom-0 -mx-4 -mb-4 p-4 bg-card/95 backdrop-blur rounded-b-xl border-t border-border">
-            <Button onClick={saveColors} disabled={saving || !isDirty} className="flex-1 gap-2">
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Sauvegarder
-            </Button>
-            <Button onClick={resetEdits} variant="outline" className="gap-2" disabled={!isDirty}>
-              <RotateCcw size={16} /> Annuler
-            </Button>
-          </div>
-        </div>
-      )}
 
       <AlertDialog open={!!confirmDeleteId} onOpenChange={(o) => !o && setConfirmDeleteId(null)}>
         <AlertDialogContent>
