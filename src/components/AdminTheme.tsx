@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Save, Loader2, RotateCcw, Palette, Plus, Copy, Trash2, Pencil, Check, X, Star } from "lucide-react";
+import { Save, Loader2, RotateCcw, Palette, Plus, Copy, Trash2, Pencil, Check, X, Star, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
