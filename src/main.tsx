@@ -7,6 +7,7 @@ import App from "./App.tsx";
 import "./index.css";
 import "./styles/global-overrides.css";
 import { runCacheInvalidationIfNeeded } from "./lib/cacheInvalidation";
+import { preloadShopData } from "./hooks/useShopData";
 
 // Purge automatique du cache local si une nouvelle version a ete publiee.
 runCacheInvalidationIfNeeded();
@@ -25,4 +26,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+const rootElement = document.getElementById("root");
+
+const boot = async () => {
+  await preloadShopData();
+  if (!rootElement) return;
+  createRoot(rootElement).render(<App />);
+};
+
+void boot();

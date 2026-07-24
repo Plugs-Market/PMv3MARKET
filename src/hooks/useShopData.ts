@@ -85,6 +85,17 @@ const LEGACY_CACHE_KEY = "shop_data_cache";
 const CACHE_UPDATED_EVENT = "shop-data-cache-updated";
 const CACHE_TTL = 5 * 60 * 1000;
 
+type ShopDataPayload = { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] };
+
+let memoryData: CachedData | null = null;
+let memoryFresh = false;
+let freshFetchPromise: Promise<CachedData | null> | null = null;
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  for (const listener of listeners) listener();
+}
+
 export interface CachedData {
   categories: DBCategory[];
   farms: DBFarm[];
@@ -127,6 +138,7 @@ function readCacheRaw(): CachedData | null {
 
 function writeCache(data: CachedData) {
   const normalized = sortShopData(data);
+  memoryData = normalized;
   const payload = JSON.stringify(normalized);
   try {
     localStorage.setItem(CACHE_KEY, payload);
@@ -135,6 +147,7 @@ function writeCache(data: CachedData) {
     try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
   }
   try { window.dispatchEvent(new Event(CACHE_UPDATED_EVENT)); } catch { /* ignore */ }
+  notifyListeners();
 }
 
 function readCache(): CachedData | null {
@@ -145,7 +158,7 @@ function readCache(): CachedData | null {
 }
 
 export function updateShopDataCache(updater: (current: CachedData) => CachedData | null | undefined) {
-  const current = readCacheRaw();
+  const current = memoryData ?? readCacheRaw();
   if (!current) return;
   const next = updater(current);
   if (!next) return;
@@ -153,7 +166,7 @@ export function updateShopDataCache(updater: (current: CachedData) => CachedData
 }
 
 
-function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] } {
+function transformData(data: any): ShopDataPayload {
   const subsMap = new Map<string, DBSubcategory[]>();
   for (const s of data.subcategories || []) {
     const arr = subsMap.get(s.category_id) || [];
@@ -232,16 +245,54 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
   return { categories, farms, products };
 }
 
+async function fetchFreshShopData(): Promise<CachedData> {
+  const { data, error } = await invokeWithRetry("admin-shop", {
+    body: { action: "get_public_shop_data" },
+  }, { retries: 3, baseDelayMs: 500 });
+  if (error || !data?.success) throw new Error(error?.message || data?.error || "fetch failed");
+
+  const transformed = transformData(data);
+  const freshData = sortShopData({ ...transformed, timestamp: Date.now() });
+  memoryFresh = true;
+  writeCache(freshData);
+  return freshData;
+}
+
+export function preloadShopData(force = false): Promise<CachedData | null> {
+  if (!force && memoryFresh && memoryData) return Promise.resolve(memoryData);
+  if (freshFetchPromise) return freshFetchPromise;
+
+  freshFetchPromise = fetchFreshShopData()
+    .catch((error) => {
+      console.error("Shop data preload error:", error);
+      const fallback = readCacheRaw();
+      if (fallback) {
+        memoryData = fallback;
+        memoryFresh = false;
+        notifyListeners();
+        return fallback;
+      }
+      memoryData = null;
+      memoryFresh = false;
+      notifyListeners();
+      return null;
+    })
+    .finally(() => {
+      freshFetchPromise = null;
+    });
+
+  return freshFetchPromise;
+}
+
 export function useShopData() {
-  // Hydratation SYNCHRONE uniquement depuis un cache valide. Un cache expire
-  // n'est plus rendu en premier, sinon les menus apparaissent dans un ordre
-  // obsolète puis bougent quand l'ordre SQL arrive.
-  const initial = useRef<CachedData | null>(readCache()).current;
+  // Hydratation uniquement depuis la mémoire validée par le backend : on évite
+  // d'afficher un ancien ordre localStorage puis de déplacer les menus après SQL.
+  const initial = useRef<CachedData | null>(memoryData).current;
   const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
   const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
-  const [loading, setLoading] = useState(!initial);
-  const [fresh, setFresh] = useState(false);
+  const [loading, setLoading] = useState(!memoryFresh);
+  const [fresh, setFresh] = useState(memoryFresh);
   const fetchingRef = useRef(false);
   const pendingFreshFetchRef = useRef(false);
 
@@ -258,39 +309,29 @@ export function useShopData() {
     }
     fetchingRef.current = true;
 
-    if (!skipCache) {
-      const cached = readCache();
-      if (cached) {
-        applyData(cached);
-        setLoading(false);
-        fetchingRef.current = false;
-        fetchData(true);
-        return;
-      }
+    if (!skipCache && memoryFresh && memoryData) {
+      applyData(memoryData);
+      setFresh(true);
+      setLoading(false);
+      fetchingRef.current = false;
+      return;
     }
 
-    if (!skipCache) setLoading(true);
+    setLoading(true);
 
     try {
-      const { data, error } = await invokeWithRetry("admin-shop", {
-        body: { action: "get_public_shop_data" },
-      }, { retries: 3, baseDelayMs: 500 });
-      if (error || !data?.success) throw new Error(error?.message || data?.error || "fetch failed");
-
-      const transformed = transformData(data);
-      applyData(transformed);
-      writeCache({ ...transformed, timestamp: Date.now() });
-      setFresh(true);
+      const next = await preloadShopData(skipCache);
+      if (next) applyData(next);
+      setFresh(memoryFresh);
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      const fallback = readCacheRaw();
-      if (fallback) {
-        applyData(fallback);
-      } else {
+      if (memoryData) applyData(memoryData);
+      else {
         setCategories([]);
         setFarms([]);
         setProducts([]);
       }
+      setFresh(false);
     } finally {
       setLoading(false);
       fetchingRef.current = false;
@@ -307,15 +348,28 @@ export function useShopData() {
 
   useEffect(() => {
     const syncFromCache = () => {
+      if (memoryData) {
+        applyData(memoryData);
+        setFresh(memoryFresh);
+        setLoading(false);
+        return;
+      }
       const cached = readCacheRaw();
-      if (cached) applyData(cached);
+      if (cached) {
+        memoryData = cached;
+        memoryFresh = false;
+        applyData(cached);
+        setFresh(false);
+      }
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === CACHE_KEY) syncFromCache();
     };
+    listeners.add(syncFromCache);
     window.addEventListener(CACHE_UPDATED_EVENT, syncFromCache);
     window.addEventListener("storage", onStorage);
     return () => {
+      listeners.delete(syncFromCache);
       window.removeEventListener(CACHE_UPDATED_EVENT, syncFromCache);
       window.removeEventListener("storage", onStorage);
     };
