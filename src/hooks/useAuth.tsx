@@ -135,9 +135,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user?.id) return;
-    const interval = setInterval(() => { refreshUser(); }, 30_000);
+    // Rafraîchissement doux : toutes les 5 min, et uniquement onglet visible.
+    const tick = () => { if (document.visibilityState === "visible") refreshUser(); };
+    const interval = setInterval(tick, 5 * 60_000);
     return () => clearInterval(interval);
   }, [user?.id]);
+
 
   const generateSeed = async () => {
     try {
