@@ -44,53 +44,49 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
 
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
+  const totalTabs = rightTab ? 3 : 2;
 
-  const baseBtn = (position: "first" | "middle" | "last") => {
-    const radius =
-      position === "first"
-        ? "rounded-l-full"
-        : position === "last"
-        ? "rounded-r-full"
-        : "rounded-none";
-    return `flex items-center justify-center px-4 py-2 ${radius} transition-all duration-300`;
+  const radiusFor = (index: number) => {
+    if (index === 0) return "rounded-l-full";
+    if (index === totalTabs - 1) return "rounded-r-full";
+    return "rounded-none";
   };
+
+  const renderBtn = (
+    index: number,
+    onClick: () => void,
+    Icon: LucideIcon,
+    isActive: boolean
+  ) => (
+    <button
+      key={index}
+      onClick={onClick}
+      className={`relative flex-1 flex items-center justify-center ${radiusFor(index)} transition-all duration-300 active:scale-95 ${
+        isActive
+          ? "text-primary bg-primary/10 shadow-[inset_0_0_16px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-primary/30"
+          : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
+      }`}
+    >
+      <Icon size={20} />
+    </button>
+  );
 
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
-      <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
-        <div className="flex justify-around items-center h-12">
-          <button
-            onClick={onBack}
-            className={`${baseBtn("first")} text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent`}
-          >
-            <ArrowLeft size={20} />
-          </button>
-
-          <div className="w-px h-5 bg-border/60" />
-
-          <button
-            onClick={() => onTabChange("dashboard")}
-            className={`${baseBtn(rightTab ? "middle" : "last")} ${
-              activeTab === "dashboard"
-                ? "text-primary neon-shadow bg-primary/10"
-                : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
-            }`}
-          >
-            <LayoutDashboard size={20} />
-          </button>
-
-          {rightTab && <div className="w-px h-5 bg-border/60" />}
-
+      <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow p-0.5">
+        <div className="flex items-stretch h-11 overflow-hidden rounded-full">
+          {renderBtn(0, onBack, ArrowLeft, false)}
+          <div className="w-px self-stretch bg-border/60" />
+          {renderBtn(
+            1,
+            () => onTabChange("dashboard"),
+            LayoutDashboard,
+            activeTab === "dashboard"
+          )}
+          {rightTab && <div className="w-px self-stretch bg-border/60" />}
           {rightTab && (() => {
             const { icon: Icon } = TAB_META[rightTab];
-            return (
-              <button
-                onClick={() => onTabChange(rightTab)}
-                className={`${baseBtn("last")} text-primary neon-shadow bg-primary/10`}
-              >
-                <Icon size={20} />
-              </button>
-            );
+            return renderBtn(2, () => onTabChange(rightTab), Icon, true);
           })()}
         </div>
       </div>
