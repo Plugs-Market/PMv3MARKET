@@ -149,6 +149,26 @@ export function peekCachedUrl(url: string): string | undefined {
   return objectUrls.get(url);
 }
 
+/**
+ * Async lookup that ONLY hits IndexedDB (never the network). Returns a blob:
+ * URL if the asset is already cached locally from a previous session, otherwise
+ * undefined. Use this to hydrate media components on cold boots so repeat
+ * visitors serve the file from disk instead of refetching.
+ */
+export async function getCachedUrlFromDisk(url: string): Promise<string | undefined> {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return undefined;
+  const inMem = objectUrls.get(url);
+  if (inMem) return inMem;
+  try {
+    const entry = await getEntry(url);
+    if (entry && Date.now() - entry.createdAt < MAX_AGE_MS) {
+      void touch(url);
+      return makeObjectUrl(url, entry.blob);
+    }
+  } catch { /* ignore */ }
+  return undefined;
+}
+
 /** Drop a previously-created object URL (e.g. after a load error). */
 export function discardCachedObjectUrl(url: string): void {
   const obj = objectUrls.get(url);
