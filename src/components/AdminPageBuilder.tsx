@@ -3,7 +3,7 @@ import {
   ArrowLeft, Plus, Trash2, Save, Eye, EyeOff, Copy, Pencil, Layers, Home,
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
-  LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper,
+  LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
+import AdminNavMenus from "@/components/AdminNavMenus";
+
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
@@ -102,7 +104,7 @@ interface Props {
 const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const [pages, setPages] = useState<CustomPage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"list" | "home_config">("list");
+  const [view, setView] = useState<"list" | "home_config" | "nav_menu">("list");
   const [editing, setEditing] = useState<CustomPage | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
@@ -219,6 +221,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   if (view === "home_config") {
     return <AdminHomePageConfig onBack={() => { setView("list"); scrollToPageTop(); }} />;
   }
+
+  if (view === "nav_menu") {
+    return <AdminNavMenus onBack={() => { setView("list"); scrollToPageTop(); }} onEditorActive={onEditorActive} />;
+  }
+
 
   // ---------------- Fullscreen editor ----------------
   if (editing) {
@@ -464,6 +471,25 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         </div>
         <Pencil size={16} className="text-muted-foreground shrink-0" />
       </button>
+
+      {/* Nav Menu — système */}
+      <button
+        onClick={() => { setView("nav_menu"); scrollToPageTop(); }}
+        className="w-full mb-4 p-4 rounded-xl bg-card card-neon-border flex items-center gap-3 text-left hover:neon-glow transition-all active:scale-[0.99]"
+      >
+        <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+          <LayoutPanelTop size={18} className="text-primary" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-foreground flex items-center gap-2">
+            Nav Menu
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/15 text-primary">Système</span>
+          </p>
+          <p className="text-xs text-muted-foreground truncate">Boutons, icônes, liens et ordre de la barre de navigation</p>
+        </div>
+        <Pencil size={16} className="text-muted-foreground shrink-0" />
+      </button>
+
 
       <Button className="w-full gap-2 mb-4" onClick={createPage} disabled={creating}>
         {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Créer une nouvelle page

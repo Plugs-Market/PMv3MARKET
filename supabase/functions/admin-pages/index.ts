@@ -68,6 +68,26 @@ function sanitizeBlocks(raw: unknown) {
   return out;
 }
 
+const NAV_KINDS = ["tab", "route", "url"];
+
+function sanitizeNavItems(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (const it of raw.slice(0, 8)) {
+    if (!it || typeof it !== "object") continue;
+    const kind = NAV_KINDS.includes(String((it as any).kind)) ? String((it as any).kind) : "route";
+    out.push({
+      id: typeof (it as any).id === "string" && (it as any).id ? String((it as any).id).slice(0, 60) : crypto.randomUUID(),
+      label: String((it as any).label ?? "").slice(0, 40),
+      icon: String((it as any).icon ?? "Circle").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || "Circle",
+      kind,
+      target: String((it as any).target ?? "").slice(0, 300),
+    });
+  }
+  return out;
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -105,9 +125,96 @@ Deno.serve(async (req) => {
       return json({ success: true, pages: data ?? [] });
     }
 
+    if (action === "get_active_nav_menu") {
+      const { data, error } = await supabase
+        .from("nav_menus")
+        .select("id, name, items")
+        .eq("is_default", true)
+        .maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data ?? null });
+    }
+
     // ---------- ADMIN ----------
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
+
+    if (action === "list_nav_menus") {
+      const { data, error } = await supabase
+        .from("nav_menus").select("*").order("sort_order").order("created_at");
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menus: data ?? [] });
+    }
+
+    if (action === "create_nav_menu") {
+      const name = String(body.name ?? "").trim().slice(0, 60) || "Nouveau menu";
+      const { data: maxRow } = await supabase
+        .from("nav_menus").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase
+        .from("nav_menus")
+        .insert({
+          name,
+          items: sanitizeNavItems(body.items),
+          is_default: false,
+          sort_order: ((maxRow?.sort_order as number) ?? -1) + 1,
+        })
+        .select().single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data });
+    }
+
+    if (action === "update_nav_menu") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "ID requis" }, 400);
+      const patch: Record<string, unknown> = {};
+      if (body.name !== undefined) {
+        const n = String(body.name).trim().slice(0, 60);
+        if (!n) return json({ error: "Nom requis" }, 400);
+        patch.name = n;
+      }
+      if (body.items !== undefined) patch.items = sanitizeNavItems(body.items);
+      const { data, error } = await supabase.from("nav_menus").update(patch).eq("id", id).select().single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data });
+    }
+
+    if (action === "duplicate_nav_menu") {
+      const id = String(body.id ?? "");
+      const { data: src } = await supabase.from("nav_menus").select("*").eq("id", id).maybeSingle();
+      if (!src) return json({ error: "Menu introuvable" }, 404);
+      const { data, error } = await supabase
+        .from("nav_menus")
+        .insert({
+          name: `${src.name} (copie)`,
+          items: src.items,
+          is_default: false,
+          sort_order: ((src.sort_order as number) ?? 0) + 1,
+        })
+        .select().single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data });
+    }
+
+    if (action === "delete_nav_menu") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "ID requis" }, 400);
+      const { data: row } = await supabase.from("nav_menus").select("is_default").eq("id", id).maybeSingle();
+      if (row?.is_default) return json({ error: "Impossible de supprimer le menu par défaut" }, 400);
+      const { error } = await supabase.from("nav_menus").delete().eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "set_default_nav_menu") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "ID requis" }, 400);
+      const { error: e1 } = await supabase.from("nav_menus").update({ is_default: false }).eq("is_default", true);
+      if (e1) return json({ error: e1.message }, 500);
+      const { data, error } = await supabase.from("nav_menus").update({ is_default: true }).eq("id", id).select().single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data });
+    }
+
 
     if (action === "list_pages") {
       const { data, error } = await supabase
