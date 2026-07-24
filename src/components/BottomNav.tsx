@@ -21,11 +21,17 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     { id: "contact", label: "Profil", icon: User },
   ];
 
+  const radiusFor = (index: number) => {
+    if (index === 0) return "rounded-l-full";
+    if (index === tabs.length - 1) return "rounded-r-full";
+    return "rounded-none";
+  };
+
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
-          {tabs.map(({ id, icon: Icon }) => {
+          {tabs.map(({ id, icon: Icon }, index) => {
             const isChat = id === "chat";
             const showBadge = isChat && mentionCount > 0;
             return (
@@ -36,7 +42,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   if (id === "faq") { navigate("/infos"); return; }
                   onTabChange(id);
                 }}
-                className={`relative flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 ${
+                className={`relative flex items-center justify-center px-4 py-2 ${radiusFor(index)} transition-all duration-300 ${
                   activeTab === id
                     ? "text-primary neon-shadow bg-primary/10"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/60"

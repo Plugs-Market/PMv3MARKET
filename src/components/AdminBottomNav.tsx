@@ -45,20 +45,30 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
 
+  const baseBtn = (position: "first" | "middle" | "last") => {
+    const radius =
+      position === "first"
+        ? "rounded-l-full"
+        : position === "last"
+        ? "rounded-r-full"
+        : "rounded-none";
+    return `flex items-center justify-center px-4 py-2 ${radius} transition-all duration-300`;
+  };
+
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
-            className="flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            className={`${baseBtn("first")} text-muted-foreground hover:text-foreground hover:bg-muted/60`}
           >
             <ArrowLeft size={20} />
           </button>
 
           <button
             onClick={() => onTabChange("dashboard")}
-            className={`flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 ${
+            className={`${baseBtn(rightTab ? "middle" : "last")} ${
               activeTab === "dashboard"
                 ? "text-primary neon-shadow bg-primary/10"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -72,7 +82,7 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
             return (
               <button
                 onClick={() => onTabChange(rightTab)}
-                className="flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 text-primary neon-shadow bg-primary/10"
+                className={`${baseBtn("last")} text-primary neon-shadow bg-primary/10`}
               >
                 <Icon size={20} />
               </button>
