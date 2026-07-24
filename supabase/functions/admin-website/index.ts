@@ -380,7 +380,6 @@ Deno.serve(async (req) => {
       const { data: p } = await supabase.from("theme_palettes").select("id, is_default, is_builtin").eq("id", id).maybeSingle();
       if (!p) return json({ success: false, error: "Palette introuvable" }, 404);
       if (p.is_default) return json({ success: false, error: "Impossible de supprimer la palette par défaut" }, 400);
-      if (p.is_builtin) return json({ success: false, error: "Impossible de supprimer une palette intégrée" }, 400);
       const { error } = await supabase.from("theme_palettes").delete().eq("id", id);
       if (error) return json({ success: false, error: error.message }, 500);
       return json({ success: true });
