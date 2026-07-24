@@ -77,6 +77,7 @@ const HeroBanner = () => {
   const [hiddenMounted, setHiddenMounted] = useState(false);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
+  const videoErrorRetriesRef = useRef([0, 0]);
   const autoplayRetryTimersRef = useRef<number[]>([]);
   const autoplayFrameRef = useRef<number | null>(null);
   const [resolvedBufferUrls, setResolvedBufferUrls] = useState<[string | null, string | null]>([null, null]);
@@ -136,6 +137,7 @@ const HeroBanner = () => {
       fetchFromClient();
       setBufferReady([false, false]);
       setVideoFailed(false);
+      videoErrorRetriesRef.current = [0, 0];
       bufferRefs.current.forEach((v) => {
         if (v) {
           prepareVideoElement(v);
@@ -180,6 +182,7 @@ const HeroBanner = () => {
       setBufferReady([false, false]);
       setHiddenMounted(false);
       setVideoFailed(false);
+      videoErrorRetriesRef.current = [0, 0];
     } else {
       setBufferVideos([0, -1]);
       setVisibleBuffer(0);
@@ -463,7 +466,12 @@ const HeroBanner = () => {
             }}
             onError={() => {
               if (!isVisible) return;
-              window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+              videoErrorRetriesRef.current[bufIdx] += 1;
+              if (videoErrorRetriesRef.current[bufIdx] <= 2) {
+                window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+                return;
+              }
+              setVideoFailed(true);
             }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
