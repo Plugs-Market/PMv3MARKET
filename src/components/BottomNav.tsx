@@ -1,6 +1,8 @@
-import { Home, Star, HelpCircle, User, MessageCircle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useChatMentions } from "@/hooks/useChatMentions";
+import { supabase } from "@/integrations/supabase/client";
+import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
 
 type Tab = "menu" | "reviews" | "faq" | "contact" | "chat";
 
@@ -9,36 +11,80 @@ interface BottomNavProps {
   onTabChange: (tab: Tab) => void;
 }
 
+const CACHE_KEY = "pm_nav_menu_items";
+
 const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const mentionCount = useChatMentions();
 
-  const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
-    { id: "menu", label: "Home", icon: Home },
-    { id: "reviews", label: "Avis", icon: Star },
-    { id: "chat", label: "Tchat", icon: MessageCircle },
-    { id: "faq", label: "Infos", icon: HelpCircle },
-    { id: "contact", label: "Profil", icon: User },
-  ];
+  const [items, setItems] = useState<NavItem[]>(() => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const parsed = normalizeNavItems(JSON.parse(cached));
+        if (parsed.length) return parsed;
+      }
+    } catch { /* ignore */ }
+    return DEFAULT_NAV_ITEMS;
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.functions.invoke("admin-pages", {
+          body: { action: "get_active_nav_menu" },
+        });
+        if (cancelled || !data?.success || !data.menu) return;
+        const next = normalizeNavItems(data.menu.items);
+        if (next.length) {
+          setItems(next);
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+        }
+      } catch { /* garde le menu par défaut */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const isItemActive = (item: NavItem) => {
+    if (item.kind === "tab") return activeTab === item.target && location.pathname !== "/chat";
+    if (item.kind === "route") return location.pathname === item.target;
+    return false;
+  };
+
+  const handleClick = (item: NavItem) => {
+    if (item.kind === "url") {
+      window.open(item.target, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (item.kind === "route") {
+      navigate(item.target || "/");
+      return;
+    }
+    if (location.pathname !== "/" && location.pathname !== "/index") {
+      navigate(`/?tab=${item.target}`);
+      return;
+    }
+    onTabChange(item.target as Tab);
+  };
 
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow p-0.5">
         <div className="flex items-stretch h-11 overflow-hidden rounded-full">
-          {tabs.map(({ id, icon: Icon }, index) => {
-            const isChat = id === "chat";
+          {items.map((item, index) => {
+            const Icon = getNavIcon(item.icon);
+            const isChat = item.kind === "route" && item.target === "/chat";
             const showBadge = isChat && mentionCount > 0;
-            const isActive = activeTab === id;
+            const isActive = isItemActive(item);
             const isFirst = index === 0;
-            const isLast = index === tabs.length - 1;
+            const isLast = index === items.length - 1;
             return (
               <button
-                key={id}
-                onClick={() => {
-                  if (id === "chat") { navigate("/chat"); return; }
-                  if (id === "faq") { navigate("/infos"); return; }
-                  onTabChange(id);
-                }}
+                key={item.id}
+                aria-label={item.label}
+                onClick={() => handleClick(item)}
                 className={`relative flex-1 flex items-center justify-center transition-[color,transform] duration-300 ease-out active:scale-95 ${
                   isFirst ? "rounded-l-full" : isLast ? "rounded-r-full" : "rounded-none"
                 } ${
@@ -62,6 +108,5 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     </nav>
   );
 };
-
 
 export default BottomNav;
