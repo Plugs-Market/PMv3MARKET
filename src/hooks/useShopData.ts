@@ -135,16 +135,21 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     subsMap.set(s.category_id, arr);
   }
 
+  for (const arr of subsMap.values()) {
+    arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  }
+
   const categories: DBCategory[] = (data.categories || []).map((c: any) => ({
     id: c.id,
     name: c.name,
-    sort_order: c.sort_order,
+    sort_order: c.sort_order ?? 0,
     icon: c.icon || null,
     description: c.description || null,
     image_url: c.image_url || null,
     subcategories: subsMap.get(c.id) || [],
     shipping_method_ids: c.shipping_method_ids || [],
-  }));
+  })).sort((a: DBCategory, b: DBCategory) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
 
   const farms: DBFarm[] = (data.farms || []).map((f: any) => ({ id: f.id, name: f.name, sort_order: f.sort_order }));
 
