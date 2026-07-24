@@ -193,7 +193,7 @@ const HeroBanner = () => {
   const getRawBufferUrl = (bufIdx: number) => {
     const videoIdx = bufferVideos[bufIdx];
     if (videoIdx < 0 || !videos[videoIdx]) return null;
-    return proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion));
+    return proxifyUrl(videos[videoIdx]);
   };
 
   const getBufferUrl = (bufIdx: number) => {
