@@ -1,0 +1,504 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft, Plus, Trash2, Save, Eye, EyeOff, Copy, Pencil, Layers, Home,
+  Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
+  GripVertical, ExternalLink, Loader2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { scrollToPageTop } from "@/lib/scroll";
+import AdminHomePageConfig from "@/components/AdminHomePageConfig";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import { markdownUser } from "@/lib/markdownUser";
+
+export type PageBlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer";
+
+export interface PageBlock {
+  id: string;
+  type: PageBlockType;
+  text: string;
+  url: string;
+  level: number;
+  align: "left" | "center" | "right";
+  size: number;
+}
+
+export interface CustomPage {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  blocks: PageBlock[];
+  is_published: boolean;
+  show_in_nav: boolean;
+  sort_order: number;
+}
+
+const BLOCK_DEFS: Record<PageBlockType, { label: string; icon: any }> = {
+  heading: { label: "Titre", icon: Heading1 },
+  text: { label: "Texte", icon: Type },
+  image: { label: "Image", icon: ImageIcon },
+  button: { label: "Bouton", icon: MousePointerClick },
+  divider: { label: "Séparateur", icon: Minus },
+  spacer: { label: "Espace", icon: MoveVertical },
+};
+
+const newBlock = (type: PageBlockType): PageBlock => ({
+  id: crypto.randomUUID?.() ?? String(Math.random()),
+  type,
+  text: type === "heading" ? "Nouveau titre" : type === "text" ? "Votre texte ici…" : type === "button" ? "Cliquez ici" : "",
+  url: "",
+  level: 2,
+  align: "left",
+  size: type === "spacer" ? 24 : 24,
+});
+
+export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((b: any) => b && BLOCK_DEFS[b.type as PageBlockType])
+    .map((b: any) => ({
+      id: String(b.id ?? crypto.randomUUID?.() ?? Math.random()),
+      type: b.type as PageBlockType,
+      text: String(b.text ?? ""),
+      url: String(b.url ?? ""),
+      level: Number(b.level) || 2,
+      align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
+      size: Number(b.size) || 24,
+    }));
+};
+
+interface Props {
+  onBack: () => void;
+  onEditorActive?: (active: boolean) => void;
+  onOpenHomePageConfig?: () => void;
+}
+
+const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
+  const [pages, setPages] = useState<CustomPage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"list" | "home_config">("list");
+  const [editing, setEditing] = useState<CustomPage | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  const sessionToken = () => localStorage.getItem("plugs_market_token");
+
+  const call = async (action: string, payload: Record<string, unknown> = {}) => {
+    const { data, error } = await supabase.functions.invoke("admin-pages", {
+      body: { action, session_token: sessionToken(), ...payload },
+    });
+    if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+    return data;
+  };
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const data = await call("list_pages");
+      setPages((data.pages || []).map((p: any) => ({ ...p, blocks: normalizePageBlocks(p.blocks) })));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+  useEffect(() => { onEditorActive?.(!!editing); return () => onEditorActive?.(false); }, [editing]);
+
+  const createPage = async () => {
+    setCreating(true);
+    try {
+      const data = await call("create_page", { title: "Nouvelle page", blocks: [newBlock("heading")] });
+      const page = { ...data.page, blocks: normalizePageBlocks(data.page.blocks) };
+      setPages((p) => [...p, page]);
+      setEditing(page);
+      scrollToPageTop();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const savePage = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const data = await call("update_page", {
+        id: editing.id,
+        title: editing.title,
+        slug: editing.slug,
+        description: editing.description ?? "",
+        blocks: editing.blocks,
+        is_published: editing.is_published,
+        show_in_nav: editing.show_in_nav,
+      });
+      const page = { ...data.page, blocks: normalizePageBlocks(data.page.blocks) };
+      setPages((prev) => prev.map((p) => (p.id === page.id ? page : p)));
+      toast.success("Page enregistrée");
+      setEditing(null);
+      scrollToPageTop();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deletePage = async (id: string) => {
+    if (!confirm("Supprimer définitivement cette page ?")) return;
+    try {
+      await call("delete_page", { id });
+      setPages((p) => p.filter((x) => x.id !== id));
+      toast.success("Page supprimée");
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const duplicatePage = async (id: string) => {
+    try {
+      const data = await call("duplicate_page", { id });
+      setPages((p) => [...p, { ...data.page, blocks: normalizePageBlocks(data.page.blocks) }]);
+      toast.success("Page dupliquée");
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const togglePublish = async (page: CustomPage) => {
+    try {
+      const data = await call("update_page", { id: page.id, is_published: !page.is_published });
+      setPages((prev) => prev.map((p) => (p.id === page.id ? { ...p, is_published: data.page.is_published } : p)));
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const patchBlock = (id: string, patch: Partial<PageBlock>) =>
+    setEditing((e) => (e ? { ...e, blocks: e.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) } : e));
+
+  const moveBlock = (index: number, dir: -1 | 1) =>
+    setEditing((e) => {
+      if (!e) return e;
+      const next = [...e.blocks];
+      const target = index + dir;
+      if (target < 0 || target >= next.length) return e;
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...e, blocks: next };
+    });
+
+  const previewHtml = useMemo(
+    () => (editing ? editing.blocks : []),
+    [editing],
+  );
+
+  // ---------------- Home page config passthrough ----------------
+  if (view === "home_config") {
+    return <AdminHomePageConfig onBack={() => { setView("list"); scrollToPageTop(); }} />;
+  }
+
+  // ---------------- Fullscreen editor ----------------
+  if (editing) {
+    return (
+      <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
+          <div className="px-4 py-3 max-w-2xl mx-auto flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => setEditing(null)} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <div className="min-w-0 flex-1">
+              <p className="font-display font-bold text-foreground truncate">{editing.title || "Page"}</p>
+              <p className="text-[11px] text-muted-foreground truncate">/p/{editing.slug}</p>
+            </div>
+            {editing.is_published ? (
+              <span className="text-[10px] px-2 py-1 rounded-full bg-primary/15 text-primary shrink-0">Publiée</span>
+            ) : (
+              <span className="text-[10px] px-2 py-1 rounded-full bg-muted text-muted-foreground shrink-0">Brouillon</span>
+            )}
+          </div>
+        </div>
+
+        <div className="px-4 py-6 pb-32 max-w-2xl mx-auto space-y-5">
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <div className="space-y-2">
+              <Label>Titre de la page</Label>
+              <Input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Adresse (slug)</Label>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground shrink-0">/p/</span>
+                <Input value={editing.slug} onChange={(e) => setEditing({ ...editing, slug: e.target.value })} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Description (SEO)</Label>
+              <Textarea rows={2} value={editing.description ?? ""} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-foreground">Page publiée</p>
+                <p className="text-[11px] text-muted-foreground">Visible par les visiteurs</p>
+              </div>
+              <Switch checked={editing.is_published} onCheckedChange={(v) => setEditing({ ...editing, is_published: v })} />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Layers size={16} className="text-primary" /> Blocs de contenu
+            </h3>
+
+            {editing.blocks.length === 0 && (
+              <p className="text-xs text-muted-foreground">Aucun bloc. Ajoutez-en un ci-dessous.</p>
+            )}
+
+            {editing.blocks.map((block, i) => {
+              const def = BLOCK_DEFS[block.type];
+              const Icon = def.icon;
+              return (
+                <div key={block.id} className="p-3 rounded-xl bg-card card-neon-border space-y-3">
+                  <div className="flex items-center gap-2">
+                    <GripVertical size={14} className="text-muted-foreground shrink-0" />
+                    <Icon size={14} className="text-primary shrink-0" />
+                    <span className="text-xs font-semibold text-foreground flex-1">{def.label}</span>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, -1)} disabled={i === 0}>↑</Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, 1)} disabled={i === editing.blocks.length - 1}>↓</Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== block.id) })}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+
+                  {block.type === "heading" && (
+                    <div className="space-y-2">
+                      <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Titre" />
+                      <div className="flex gap-2">
+                        {[1, 2, 3].map((lvl) => (
+                          <Button key={lvl} size="sm" variant={block.level === lvl ? "default" : "outline"}
+                            onClick={() => patchBlock(block.id, { level: lvl })}>H{lvl}</Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {block.type === "text" && (
+                    <Textarea rows={4} value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })}
+                      placeholder="Texte (markdown supporté)" />
+                  )}
+
+                  {block.type === "image" && (
+                    <div className="space-y-2">
+                      {block.url && <img src={block.url} alt="" className="w-full max-h-48 object-cover rounded-lg border border-border" />}
+                      <Input value={block.url} onChange={(e) => patchBlock(block.id, { url: e.target.value })} placeholder="URL de l'image" />
+                      <Button variant="outline" size="sm" className="w-full" onClick={() => setPickerFor(block.id)}>
+                        Choisir depuis la bibliothèque
+                      </Button>
+                    </div>
+                  )}
+
+                  {block.type === "button" && (
+                    <div className="space-y-2">
+                      <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Libellé" />
+                      <Input value={block.url} onChange={(e) => patchBlock(block.id, { url: e.target.value })} placeholder="Lien (https://… ou /cart)" />
+                    </div>
+                  )}
+
+                  {block.type === "spacer" && (
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Hauteur : {block.size}px</Label>
+                      <input type="range" min={8} max={120} step={4} value={block.size}
+                        onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
+                    </div>
+                  )}
+
+                  {block.type !== "divider" && block.type !== "spacer" && (
+                    <div className="flex gap-2">
+                      {(["left", "center", "right"] as const).map((a) => (
+                        <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
+                          onClick={() => patchBlock(block.id, { align: a })}>
+                          {a === "left" ? "Gauche" : a === "center" ? "Centre" : "Droite"}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).map((t) => {
+                const Icon = BLOCK_DEFS[t].icon;
+                return (
+                  <button key={t}
+                    onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock(t)] })}
+                    className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
+                    <Icon size={16} className="text-primary" />
+                    <span className="text-[10px] text-foreground">{BLOCK_DEFS[t].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Eye size={16} className="text-primary" /> Aperçu
+            </h3>
+            <div className="rounded-lg border border-border p-3 space-y-3">
+              {previewHtml.map((b) => (
+                <PageBlockRenderer key={b.id} block={b} />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur border-t border-border">
+          <div className="px-4 py-3 max-w-2xl mx-auto flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
+            <Button className="flex-1 gap-2" onClick={savePage} disabled={saving}>
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Enregistrer
+            </Button>
+          </div>
+        </div>
+
+        {pickerFor && (
+          <MediaLibraryPicker
+            open={!!pickerFor}
+            onOpenChange={(o) => { if (!o) setPickerFor(null); }}
+            accept="image"
+            onSelect={(item: MediaLibraryItem) => { patchBlock(pickerFor, { url: item.url }); setPickerFor(null); }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // ---------------- List ----------------
+  return (
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Layers className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Page Builder</h2>
+      </div>
+
+      <p className="text-xs text-muted-foreground mb-4">
+        Créez et modifiez les pages de votre site. Les pages publiées sont accessibles via <code>/p/adresse</code>.
+      </p>
+
+      {/* Home page — page système */}
+      <button
+        onClick={() => { setView("home_config"); scrollToPageTop(); }}
+        className="w-full mb-4 p-4 rounded-xl bg-card card-neon-border flex items-center gap-3 text-left hover:neon-glow transition-all active:scale-[0.99]"
+      >
+        <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+          <Home size={18} className="text-primary" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-foreground flex items-center gap-2">
+            Home Page
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/15 text-primary">Système</span>
+          </p>
+          <p className="text-xs text-muted-foreground truncate">Sections, ordre d'affichage et annonces de la page d'accueil</p>
+        </div>
+        <Pencil size={16} className="text-muted-foreground shrink-0" />
+      </button>
+
+      <Button className="w-full gap-2 mb-4" onClick={createPage} disabled={creating}>
+        {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Créer une nouvelle page
+      </Button>
+
+      {loading ? (
+        <p className="text-muted-foreground text-center py-12">Chargement…</p>
+      ) : pages.length === 0 ? (
+        <p className="text-muted-foreground text-center py-10 text-sm">Aucune page personnalisée pour le moment.</p>
+      ) : (
+        <div className="space-y-3">
+          {pages.map((page) => (
+            <div key={page.id} className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-foreground truncate">{page.title}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">/p/{page.slug} · {page.blocks.length} bloc(s)</p>
+                </div>
+                <span className={`text-[10px] px-2 py-1 rounded-full shrink-0 ${page.is_published ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                  {page.is_published ? "Publiée" : "Brouillon"}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => { setEditing(page); scrollToPageTop(); }}>
+                  <Pencil size={14} /> Modifier
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => togglePublish(page)}>
+                  {page.is_published ? <EyeOff size={14} /> : <Eye size={14} />}
+                </Button>
+                {page.is_published && (
+                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(`/p/${page.slug}`, "_blank")}>
+                    <ExternalLink size={14} />
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => duplicatePage(page.id)}>
+                  <Copy size={14} />
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 text-destructive" onClick={() => deletePage(page.id)}>
+                  <Trash2 size={14} />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <ScrollToTopButton />
+    </div>
+  );
+};
+
+export const PageBlockRenderer = ({ block }: { block: PageBlock }) => {
+  const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
+
+  if (block.type === "divider") return <hr className="border-border/60" />;
+  if (block.type === "spacer") return <div style={{ height: block.size }} />;
+  if (block.type === "heading") {
+    const Tag = (block.level === 1 ? "h1" : block.level === 2 ? "h2" : "h3") as any;
+    const size = block.level === 1 ? "text-2xl neon-text" : block.level === 2 ? "text-xl" : "text-base";
+    return <Tag className={`font-display font-bold text-foreground ${size} ${alignClass}`}>{block.text}</Tag>;
+  }
+  if (block.type === "text") {
+    return (
+      <div className={`text-sm text-muted-foreground leading-relaxed ${alignClass}`}
+        dangerouslySetInnerHTML={{ __html: markdownUser(block.text || "") }} />
+    );
+  }
+  if (block.type === "image") {
+    if (!block.url) return null;
+    return (
+      <div className={alignClass}>
+        <img src={block.url} alt={block.text || ""} loading="lazy"
+          className="inline-block w-full rounded-xl border border-border object-cover" />
+      </div>
+    );
+  }
+  if (block.type === "button") {
+    if (!block.url) return null;
+    const external = /^https?:\/\//i.test(block.url);
+    return (
+      <div className={alignClass}>
+        <a href={block.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
+          {block.text || "Ouvrir"}
+        </a>
+      </div>
+    );
+  }
+  return null;
+};
+
+export default AdminPageBuilder;
