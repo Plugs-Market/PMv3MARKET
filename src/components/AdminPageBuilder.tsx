@@ -333,7 +333,16 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     </div>
                   )}
 
-                  {block.type !== "divider" && block.type !== "spacer" && (
+                  {isSectionBlock(block.type) && (
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Nombre d'éléments affichés : {block.size}</Label>
+                      <input type="range" min={1} max={50} step={1} value={block.size}
+                        onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
+                      <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
+                    </div>
+                  )}
+
+                  {block.type !== "divider" && block.type !== "spacer" && !isSectionBlock(block.type) && (
                     <div className="flex gap-2">
                       {(["left", "center", "right"] as const).map((a) => (
                         <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
@@ -348,7 +357,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             })}
 
             <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).map((t) => {
+              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t)).map((t) => {
                 const Icon = BLOCK_DEFS[t].icon;
                 return (
                   <button key={t}
@@ -356,6 +365,26 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
                     <Icon size={16} className="text-primary" />
                     <span className="text-[10px] text-foreground">{BLOCK_DEFS[t].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
+              <Home size={16} className="text-primary" /> Blocs de la Home Page
+            </h3>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Ajoutez les mêmes sections dynamiques que la page d'accueil.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {HOME_SECTION_TYPES.map((t) => {
+                const Icon = BLOCK_DEFS[t].icon;
+                return (
+                  <button key={t}
+                    onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock(t)] })}
+                    className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
+                    <Icon size={16} className="text-primary" />
+                    <span className="text-[10px] text-foreground text-center leading-tight">{BLOCK_DEFS[t].label}</span>
                   </button>
                 );
               })}
@@ -375,13 +404,14 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         </div>
 
         <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur border-t border-border">
-          <div className="px-4 py-3 max-w-2xl mx-auto flex gap-2">
+          <div className="px-4 py-3 mb-[30px] max-w-2xl mx-auto flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
             <Button className="flex-1 gap-2" onClick={savePage} disabled={saving}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Enregistrer
             </Button>
           </div>
         </div>
+
 
         {pickerFor && (
           <MediaLibraryPicker
