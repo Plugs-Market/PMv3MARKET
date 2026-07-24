@@ -102,7 +102,7 @@ interface Props {
 const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const [pages, setPages] = useState<CustomPage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"list" | "home_config">("list");
+  const [view, setView] = useState<"list" | "home_config" | "nav_menu">("list");
   const [editing, setEditing] = useState<CustomPage | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
