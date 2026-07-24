@@ -68,6 +68,26 @@ function sanitizeBlocks(raw: unknown) {
   return out;
 }
 
+const NAV_KINDS = ["tab", "route", "url"];
+
+function sanitizeNavItems(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (const it of raw.slice(0, 8)) {
+    if (!it || typeof it !== "object") continue;
+    const kind = NAV_KINDS.includes(String((it as any).kind)) ? String((it as any).kind) : "route";
+    out.push({
+      id: typeof (it as any).id === "string" && (it as any).id ? String((it as any).id).slice(0, 60) : crypto.randomUUID(),
+      label: String((it as any).label ?? "").slice(0, 40),
+      icon: String((it as any).icon ?? "Circle").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || "Circle",
+      kind,
+      target: String((it as any).target ?? "").slice(0, 300),
+    });
+  }
+  return out;
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
