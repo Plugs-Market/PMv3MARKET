@@ -29,6 +29,7 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 
@@ -81,7 +82,10 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
 
       {!productFormActive && (
-        <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+        <>
+          <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
+          <ScrollToTopButton />
+        </>
       )}
     </div>
     </ForceDefaultSkin>
