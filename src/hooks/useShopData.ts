@@ -207,10 +207,13 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
 }
 
 export function useShopData() {
-  const [categories, setCategories] = useState<DBCategory[]>([]);
-  const [farms, setFarms] = useState<DBFarm[]>([]);
-  const [products, setProducts] = useState<DBProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Hydratation SYNCHRONE depuis le cache : l'ordre des menus est déjà correct
+  // au tout premier rendu, plus aucun décalage des boutons quand le réseau répond.
+  const initial = useRef<CachedData | null>(readCacheRaw()).current;
+  const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
+  const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
+  const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
+  const [loading, setLoading] = useState(!initial);
   const fetchingRef = useRef(false);
 
   const applyData = useCallback((d: { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] }) => {
@@ -247,7 +250,7 @@ export function useShopData() {
       writeCache({ ...transformed, timestamp: Date.now() });
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      if (!readCache()) {
+      if (!readCacheRaw()) {
         setCategories([]);
         setFarms([]);
         setProducts([]);
@@ -263,9 +266,10 @@ export function useShopData() {
   }, [fetchData]);
 
   const refetch = useCallback(() => {
-    sessionStorage.removeItem(CACHE_KEY);
+    clearCache();
     return fetchData(true);
   }, [fetchData]);
+
 
   return { categories, farms, products, loading, refetch };
 }
