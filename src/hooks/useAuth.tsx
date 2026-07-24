@@ -73,22 +73,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.functions.invoke("auth-login", {
         body: { action: "get_profile", session_token: token },
       });
-      if (!error && data?.success && data.user) {
+      // Erreur réseau / fonction indisponible : on garde la session locale.
+      if (error || !data) return;
+      if (data.success && data.user) {
         setUser(data.user);
         localStorage.setItem("plugs_market_user", JSON.stringify(data.user));
-      } else if (data && !data.success) {
-        if (data.banned) {
-          try {
-            const { toast } = await import("sonner");
-            toast.error(data.error || "Votre compte a été banni");
-          } catch {}
-        }
-        setUser(null);
-        localStorage.removeItem("plugs_market_user");
-        localStorage.removeItem("plugs_market_token");
+        return;
       }
-    } catch {}
+      // Déconnexion UNIQUEMENT si le serveur invalide explicitement la session.
+      const reason = String(data.error || "");
+      const hardInvalid =
+        data.banned === true ||
+        /session invalide/i.test(reason) ||
+        /utilisateur introuvable/i.test(reason);
+      if (!hardInvalid) return;
+      if (data.banned) {
+        try {
+          const { toast } = await import("sonner");
+          toast.error(data.error || "Votre compte a été banni");
+        } catch {}
+      }
+      setUser(null);
+      localStorage.removeItem("plugs_market_user");
+      localStorage.removeItem("plugs_market_token");
+    } catch {
+      /* réseau : on conserve la session */
+    }
   };
+
 
   useEffect(() => {
     // SECURITY: si on revient d'un login Discord OAuth, le session_token a été
@@ -123,9 +135,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user?.id) return;
-    const interval = setInterval(() => { refreshUser(); }, 30_000);
+    // Rafraîchissement doux : toutes les 5 min, et uniquement onglet visible.
+    const tick = () => { if (document.visibilityState === "visible") refreshUser(); };
+    const interval = setInterval(tick, 5 * 60_000);
     return () => clearInterval(interval);
   }, [user?.id]);
+
 
   const generateSeed = async () => {
     try {
