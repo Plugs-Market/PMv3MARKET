@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 
 export interface DBCategory {
@@ -81,14 +80,35 @@ export const PRODUCT_TYPES = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL", "SERVICES
 export const MEETUP_LIKE_TYPES = ["MEET-UP", "LIVRAISON"] as const;
 export const isMeetupLike = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
 
-const CACHE_KEY = "shop_data_cache";
+const CACHE_KEY = "shop_data_cache_v2";
+const LEGACY_CACHE_KEY = "shop_data_cache";
+const CACHE_UPDATED_EVENT = "shop-data-cache-updated";
 const CACHE_TTL = 5 * 60 * 1000;
 
-interface CachedData {
+export interface CachedData {
   categories: DBCategory[];
   farms: DBFarm[];
   products: DBProduct[];
   timestamp: number;
+}
+
+function sortShopData(data: CachedData): CachedData {
+  return {
+    ...data,
+    categories: [...(data.categories || [])]
+      .map((category) => ({
+        ...category,
+        subcategories: [...(category.subcategories || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+        shipping_method_ids: category.shipping_method_ids || [],
+      }))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    farms: [...(data.farms || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    products: [...(data.products || [])].map((product) => ({
+      ...product,
+      variants: [...(product.variants || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+      variant_groups: [...(product.variant_groups || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    })),
+  };
 }
 
 // Lecture synchrone du cache : localStorage (persistant entre sessions) puis
@@ -99,10 +119,22 @@ function readCacheRaw(): CachedData | null {
     if (!raw) return null;
     const parsed: CachedData = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.categories)) return null;
-    return parsed;
+    return sortShopData(parsed);
   } catch {
     return null;
   }
+}
+
+function writeCache(data: CachedData) {
+  const normalized = sortShopData(data);
+  const payload = JSON.stringify(normalized);
+  try {
+    localStorage.setItem(CACHE_KEY, payload);
+    localStorage.removeItem(LEGACY_CACHE_KEY);
+  } catch {
+    try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
+  }
+  try { window.dispatchEvent(new Event(CACHE_UPDATED_EVENT)); } catch { /* ignore */ }
 }
 
 function readCache(): CachedData | null {
@@ -112,18 +144,12 @@ function readCache(): CachedData | null {
   return parsed;
 }
 
-function clearCache() {
-  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
-  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
-}
-
-function writeCache(data: CachedData) {
-  const payload = JSON.stringify(data);
-  try {
-    localStorage.setItem(CACHE_KEY, payload);
-  } catch {
-    try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
-  }
+export function updateShopDataCache(updater: (current: CachedData) => CachedData | null | undefined) {
+  const current = readCacheRaw();
+  if (!current) return;
+  const next = updater(current);
+  if (!next) return;
+  writeCache({ ...next, timestamp: Date.now() });
 }
 
 
@@ -207,14 +233,17 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
 }
 
 export function useShopData() {
-  // Hydratation SYNCHRONE depuis le cache : l'ordre des menus est déjà correct
-  // au tout premier rendu, plus aucun décalage des boutons quand le réseau répond.
-  const initial = useRef<CachedData | null>(readCacheRaw()).current;
+  // Hydratation SYNCHRONE uniquement depuis un cache valide. Un cache expire
+  // n'est plus rendu en premier, sinon les menus apparaissent dans un ordre
+  // obsolète puis bougent quand l'ordre SQL arrive.
+  const initial = useRef<CachedData | null>(readCache()).current;
   const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
   const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
   const [loading, setLoading] = useState(!initial);
+  const [fresh, setFresh] = useState(false);
   const fetchingRef = useRef(false);
+  const pendingFreshFetchRef = useRef(false);
 
   const applyData = useCallback((d: { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] }) => {
     setCategories(d.categories);
@@ -223,7 +252,10 @@ export function useShopData() {
   }, []);
 
   const fetchData = useCallback(async (skipCache = false) => {
-    if (fetchingRef.current) return;
+    if (fetchingRef.current) {
+      if (skipCache) pendingFreshFetchRef.current = true;
+      return;
+    }
     fetchingRef.current = true;
 
     if (!skipCache) {
@@ -248,9 +280,13 @@ export function useShopData() {
       const transformed = transformData(data);
       applyData(transformed);
       writeCache({ ...transformed, timestamp: Date.now() });
+      setFresh(true);
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      if (!readCacheRaw()) {
+      const fallback = readCacheRaw();
+      if (fallback) {
+        applyData(fallback);
+      } else {
         setCategories([]);
         setFarms([]);
         setProducts([]);
@@ -258,6 +294,10 @@ export function useShopData() {
     } finally {
       setLoading(false);
       fetchingRef.current = false;
+      if (pendingFreshFetchRef.current) {
+        pendingFreshFetchRef.current = false;
+        void fetchData(true);
+      }
     }
   }, [applyData]);
 
@@ -265,11 +305,26 @@ export function useShopData() {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    const syncFromCache = () => {
+      const cached = readCacheRaw();
+      if (cached) applyData(cached);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CACHE_KEY) syncFromCache();
+    };
+    window.addEventListener(CACHE_UPDATED_EVENT, syncFromCache);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(CACHE_UPDATED_EVENT, syncFromCache);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [applyData]);
+
   const refetch = useCallback(() => {
-    clearCache();
     return fetchData(true);
   }, [fetchData]);
 
 
-  return { categories, farms, products, loading, refetch };
+  return { categories, farms, products, loading, fresh, refetch };
 }

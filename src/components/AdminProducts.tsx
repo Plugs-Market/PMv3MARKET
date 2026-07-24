@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useShopData } from "@/hooks/useShopData";
+import { updateShopDataCache, useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift } from "lucide-react";
@@ -24,7 +24,7 @@ type TicketButton = { id: string; label: string; panel_name: string };
 
 const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void }) => {
   const { user } = useAuth();
-  const { categories, products, loading, refetch } = useShopData();
+  const { categories, products, loading, fresh, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts">(
     () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
@@ -454,6 +454,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
 
 
   const hideHeader = activeSection === "products" && productFormActive !== null;
+  const waitFreshCategories = activeSection === "categories" && !fresh;
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -474,7 +475,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
 
       {renderConfigDialog()}
 
-      {loading ? (
+      {loading || waitFreshCategories ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} onFormStateChange={updateFormActive} />
@@ -486,8 +487,39 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
           onDelete={async (id) => { if (await callAdmin("delete_category", { id })) { toast.success("Menu supprimé"); refetch(); } }}
           onAddSub={async (category_id, name) => { if (await callAdmin("add_subcategory", { category_id, name })) { toast.success("Sous-catégorie ajoutée"); refetch(); } }}
           onDeleteSub={async (id) => { if (await callAdmin("delete_subcategory", { id })) { toast.success("Sous-catégorie supprimée"); refetch(); } }}
-          onReorderCats={async (ids) => { if (await callAdmin("reorder_categories", { category_ids: ids })) { toast.success("Ordre mis à jour"); refetch(); } else { throw new Error("reorder failed"); } }}
-          onReorderSubs={async (ids) => { if (await callAdmin("reorder_subcategories", { subcategory_ids: ids })) { toast.success("Ordre mis à jour"); refetch(); } else { throw new Error("reorder failed"); } }}
+          onReorderCats={async (ids) => {
+            if (await callAdmin("reorder_categories", { category_ids: ids })) {
+              updateShopDataCache((current) => ({
+                ...current,
+                categories: current.categories.map((category) => {
+                  const order = ids.indexOf(category.id);
+                  return order === -1 ? category : { ...category, sort_order: order };
+                }),
+              }));
+              toast.success("Ordre mis à jour");
+              refetch();
+            } else {
+              throw new Error("reorder failed");
+            }
+          }}
+          onReorderSubs={async (ids) => {
+            if (await callAdmin("reorder_subcategories", { subcategory_ids: ids })) {
+              updateShopDataCache((current) => ({
+                ...current,
+                categories: current.categories.map((category) => ({
+                  ...category,
+                  subcategories: category.subcategories.map((subcategory) => {
+                    const order = ids.indexOf(subcategory.id);
+                    return order === -1 ? subcategory : { ...subcategory, sort_order: order };
+                  }),
+                })),
+              }));
+              toast.success("Ordre mis à jour");
+              refetch();
+            } else {
+              throw new Error("reorder failed");
+            }
+          }}
           onSetShipping={async (category_id, shipping_method_ids) => { if (await callAdmin("set_category_shipping", { category_id, shipping_method_ids })) { toast.success("Modes d'envoi mis à jour"); refetch(); } }}
           onSetImage={async (id, image_url) => { if (await callAdmin("update_category", { id, image_url })) { toast.success(image_url ? "Image mise à jour" : "Image retirée"); refetch(); } }}
         />
