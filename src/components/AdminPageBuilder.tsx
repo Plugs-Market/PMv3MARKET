@@ -465,6 +465,25 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         <Pencil size={16} className="text-muted-foreground shrink-0" />
       </button>
 
+      {/* Nav Menu — système */}
+      <button
+        onClick={() => { setView("nav_menu"); scrollToPageTop(); }}
+        className="w-full mb-4 p-4 rounded-xl bg-card card-neon-border flex items-center gap-3 text-left hover:neon-glow transition-all active:scale-[0.99]"
+      >
+        <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+          <LayoutPanelTop size={18} className="text-primary" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-foreground flex items-center gap-2">
+            Nav Menu
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/15 text-primary">Système</span>
+          </p>
+          <p className="text-xs text-muted-foreground truncate">Boutons, icônes, liens et ordre de la barre de navigation</p>
+        </div>
+        <Pencil size={16} className="text-muted-foreground shrink-0" />
+      </button>
+
+
       <Button className="w-full gap-2 mb-4" onClick={createPage} disabled={creating}>
         {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Créer une nouvelle page
       </Button>
