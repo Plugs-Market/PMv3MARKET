@@ -24,7 +24,7 @@ type TicketButton = { id: string; label: string; panel_name: string };
 
 const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void }) => {
   const { user } = useAuth();
-  const { categories, products, loading, refetch } = useShopData();
+  const { categories, products, loading, fresh, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts">(
     () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
@@ -454,6 +454,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
 
 
   const hideHeader = activeSection === "products" && productFormActive !== null;
+  const waitFreshCategories = activeSection === "categories" && !fresh;
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -474,7 +475,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
 
       {renderConfigDialog()}
 
-      {loading ? (
+      {loading || waitFreshCategories ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : activeSection === "products" ? (
         <AdminProductsSection products={products} categories={categories} onRefetch={refetch} onFormStateChange={updateFormActive} />
