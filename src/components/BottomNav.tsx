@@ -36,10 +36,10 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   if (id === "faq") { navigate("/infos"); return; }
                   onTabChange(id);
                 }}
-                className={`relative p-2.5 rounded-full transition-all duration-300 ${
+                className={`relative flex items-center justify-center px-4 py-2 rounded-xl transition-all duration-300 ${
                   activeTab === id
                     ? "text-primary neon-shadow bg-primary/10"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 }`}
               >
                 <Icon size={20} />
