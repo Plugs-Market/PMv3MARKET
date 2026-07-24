@@ -21,21 +21,20 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     { id: "contact", label: "Profil", icon: User },
   ];
 
-  const radiusFor = (index: number) => {
-    if (index === 0) return "rounded-l-full";
-    if (index === tabs.length - 1) return "rounded-r-full";
-    return "rounded-none";
-  };
+  const ACTIVE_BG =
+    "radial-gradient(120% 130% at 50% 110%, hsl(var(--primary) / 0.35) 0%, hsl(var(--primary) / 0.16) 45%, transparent 78%)";
+  const HOVER_BG =
+    "radial-gradient(120% 130% at 50% 110%, hsl(var(--foreground) / 0.12) 0%, hsl(var(--foreground) / 0.05) 45%, transparent 78%)";
 
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow p-0.5">
         <div className="flex items-stretch h-11 overflow-hidden rounded-full">
-          {tabs.flatMap(({ id, icon: Icon }, index) => {
+          {tabs.map(({ id, icon: Icon }) => {
             const isChat = id === "chat";
             const showBadge = isChat && mentionCount > 0;
             const isActive = activeTab === id;
-            const elements = [
+            return (
               <button
                 key={id}
                 onClick={() => {
@@ -43,10 +42,11 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   if (id === "faq") { navigate("/infos"); return; }
                   onTabChange(id);
                 }}
-                className={`relative flex-1 flex items-center justify-center ${radiusFor(index)} transition-all duration-300 active:scale-95 ${
-                  isActive
-                    ? "text-primary bg-primary/10 shadow-[inset_0_0_16px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-primary/30"
-                    : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
+                style={{ backgroundImage: isActive ? ACTIVE_BG : undefined }}
+                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = HOVER_BG; }}
+                onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = ""; }}
+                className={`relative flex-1 flex items-center justify-center rounded-full transition-[color,transform,background-image] duration-500 ease-out active:scale-95 ${
+                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Icon size={20} />
@@ -59,16 +59,13 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   </span>
                 )}
               </button>
-            ];
-            if (index < tabs.length - 1) {
-              elements.push(<div key={`sep-${id}`} className="w-px self-stretch bg-border/60" />);
-            }
-            return elements;
+            );
           })}
         </div>
       </div>
     </nav>
   );
 };
+
 
 export default BottomNav;
