@@ -46,7 +46,7 @@ const ScrollToTopButton = ({ threshold = 400, bottomOffset = 96 }: ScrollToTopBu
       type="button"
       onClick={() => scrollToPageTop()}
       aria-label="Remonter en haut"
-      className="fixed right-4 z-40 rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow flex items-center justify-center text-primary transition-all duration-300 hover:bg-primary/10 active:scale-95 animate-fade-in"
+      className="fixed right-5 z-40 rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow flex items-center justify-center text-primary transition-all duration-300 hover:bg-primary/10 active:scale-95 animate-fade-in"
       style={{ bottom: `${bottomOffset}px`, width: SIZE, height: SIZE }}
     >
       <svg
