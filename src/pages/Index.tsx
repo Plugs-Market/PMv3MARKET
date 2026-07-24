@@ -163,7 +163,8 @@ const Index = () => {
     } catch {}
   }, [selectedSubcategoryId]);
 
-  const { categories, products, loading, refetch } = useShopData();
+  const { categories, products, loading, fresh, refetch } = useShopData();
+  const shopReady = !loading && fresh;
 
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
 
@@ -348,7 +349,9 @@ const Index = () => {
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
         {homeLayout === null ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">Chargement…</div>
-        ) : homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery && !loading ? (
+        ) : !shopReady ? (
+          <div className="px-4 py-10 text-center text-sm text-muted-foreground">Chargement…</div>
+        ) : homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery ? (
           <HomePageLayout
             onViewAllProducts={() => {
               setHomeLandingDismissed(true);
@@ -374,7 +377,9 @@ const Index = () => {
               savePreferredMenu("__all__");
               scrollToPageTop();
             }}
-
+            categories={categories}
+            products={products}
+            loadingProducts={loading}
             onSelectCategory={(id) => {
               setHomeLandingDismissed(true);
               setSelectedCategoryId(id);
@@ -384,7 +389,7 @@ const Index = () => {
             }}
 
           />
-        ) : !selectedCategoryId && !loading ? (
+        ) : !selectedCategoryId ? (
           <MenuSelector
             categories={categories}
             products={products}
