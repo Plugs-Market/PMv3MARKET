@@ -140,6 +140,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const [hasBackupToken, setHasBackupToken] = useState(false);
   const [backupEnabled, setBackupEnabled] = useState(false);
   const [backupToggling, setBackupToggling] = useState(false);
+  const [pageSlugs, setPageSlugs] = useState<{ slug: string; title: string }[]>([]);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -147,7 +148,22 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     loadWelcome();
     loadAdminGroups();
     loadBackupStatus();
+    loadPageSlugs();
   }, []);
+
+  const loadPageSlugs = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-pages", {
+        body: { action: "list_public_pages" },
+      });
+      if (data?.success) {
+        setPageSlugs((data.pages || []).map((p: any) => ({ slug: p.slug, title: p.title })));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
 
   const loadBackupStatus = async () => {
     try {
