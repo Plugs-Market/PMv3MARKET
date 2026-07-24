@@ -19,7 +19,7 @@ import Index from "@/pages/Index";
  */
 const MinimalHome = () => {
   const [params] = useSearchParams();
-  const { products, categories, loading } = useShopData();
+  const { products, categories, loading, fresh } = useShopData();
   const { count: cartCount } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -117,13 +117,13 @@ const MinimalHome = () => {
       </div>
 
       <div className="minimal-grid">
-        {loading && (
+        {(!fresh || loading) && (
           <div className="minimal-empty">Chargement…</div>
         )}
-        {!loading && visibleProducts.length === 0 && (
+        {fresh && !loading && visibleProducts.length === 0 && (
           <div className="minimal-empty">Aucun produit pour le moment.</div>
         )}
-        {visibleProducts.map((p) => {
+        {fresh && visibleProducts.map((p) => {
           const img = p.image_urls?.[0] || p.image_url;
           return (
             <Link
