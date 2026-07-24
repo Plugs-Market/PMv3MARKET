@@ -24,7 +24,9 @@ interface IconPreset {
 
 interface AdminWebsiteProps {
   onBack: () => void;
-  onNavigate?: (tab: string) => void;}
+  onNavigate?: (tab: string) => void;
+  onFullscreenEditor?: (active: boolean) => void;
+}
 
 type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config";
 
@@ -38,7 +40,7 @@ interface SocialLink {
   is_new?: boolean;
 }
 
-const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
+const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsiteProps) => {
   const [activeSection, setActiveSection] = useState<WebsiteSection>("home");
   const [siteTitle, setSiteTitle] = useState("");
   const [siteSlogan, setSiteSlogan] = useState("");
@@ -1002,7 +1004,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
           </Button>
         </div>
       ) : activeSection === "theme" ? (
-        <AdminTheme />
+        <AdminTheme onEditorActive={onFullscreenEditor} />
       ) : (
         <AdminFAQ onBack={goBackToHome} embedded />
       )}
