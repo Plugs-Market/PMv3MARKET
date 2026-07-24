@@ -17,7 +17,9 @@ import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
 
-export type PageBlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer";
+export type PageBlockType =
+  | "heading" | "text" | "image" | "button" | "divider" | "spacer"
+  | "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog";
 
 export interface PageBlock {
   id: string;
@@ -47,7 +49,19 @@ const BLOCK_DEFS: Record<PageBlockType, { label: string; icon: any }> = {
   button: { label: "Bouton", icon: MousePointerClick },
   divider: { label: "Séparateur", icon: Minus },
   spacer: { label: "Espace", icon: MoveVertical },
+  categories: { label: "Catégories", icon: LayoutGrid },
+  best_sellers: { label: "Best-sellers", icon: Star },
+  new_products: { label: "Nouveautés", icon: Sparkles },
+  reviews: { label: "Avis clients", icon: MessageSquareQuote },
+  promos: { label: "Promotions", icon: Flame },
+  blog: { label: "Derniers articles", icon: Newspaper },
 };
+
+export const HOME_SECTION_TYPES: PageBlockType[] = [
+  "categories", "best_sellers", "new_products", "reviews", "promos", "blog",
+];
+
+const isSectionBlock = (t: PageBlockType) => HOME_SECTION_TYPES.includes(t);
 
 const newBlock = (type: PageBlockType): PageBlock => ({
   id: crypto.randomUUID?.() ?? String(Math.random()),
@@ -56,8 +70,9 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   url: "",
   level: 2,
   align: "left",
-  size: type === "spacer" ? 24 : 24,
+  size: isSectionBlock(type) ? 12 : 24,
 });
+
 
 export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
   if (!Array.isArray(raw)) return [];
