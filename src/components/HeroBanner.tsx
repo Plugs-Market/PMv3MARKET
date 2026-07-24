@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-import { getCachedUrlFromDisk, peekCachedUrl, preloadNativeMedia, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
@@ -228,7 +228,6 @@ const HeroBanner = () => {
       }
       void getCachedUrlFromDisk(raw).then((cachedUrl) => {
         if (cancelled) return;
-        if (!cachedUrl && idx === visibleBuffer) preloadNativeMedia(raw);
         const nextUrl = cachedUrl || raw;
         setResolvedBufferUrls((prev) => {
           if (prev[idx] === nextUrl) return prev;
