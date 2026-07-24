@@ -899,6 +899,28 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             <p className="text-[10px] text-muted-foreground leading-relaxed">
               Slugs URL : <code>{"{home}"}</code>, <code>{"{cart}"}</code>, <code>{"{infos}"}</code>, <code>{"{chat}"}</code>, <code>{"{features}"}</code>
             </p>
+            {pageSlugs.length > 0 && (
+              <div className="text-[10px] text-muted-foreground leading-relaxed space-y-1">
+                <p>Pages personnalisées (Page Builder) :</p>
+                <div className="flex flex-wrap gap-1">
+                  {pageSlugs.map((p) => (
+                    <button
+                      key={p.slug}
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`{${p.slug}}`);
+                        toast.success(`Balise {${p.slug}} copiée`);
+                      }}
+                      title={p.title}
+                      className="px-2 py-0.5 rounded-full border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                    >
+                      {`{${p.slug}}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
               <Plus size={14} />
               Ajouter un bouton
