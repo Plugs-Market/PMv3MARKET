@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
+import AdminNavMenus from "@/components/AdminNavMenus";
+
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
