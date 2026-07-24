@@ -42,33 +42,32 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   
 };
 
-const ACTIVE_BG =
-  "radial-gradient(120% 130% at 50% 110%, hsl(var(--primary) / 0.35) 0%, hsl(var(--primary) / 0.16) 45%, transparent 78%)";
-const HOVER_BG =
-  "radial-gradient(120% 130% at 50% 110%, hsl(var(--foreground) / 0.12) 0%, hsl(var(--foreground) / 0.05) 45%, transparent 78%)";
-
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
+  const totalTabs = rightTab ? 3 : 2;
 
   const renderBtn = (
     index: number,
     onClick: () => void,
     Icon: LucideIcon,
     isActive: boolean
-  ) => (
-    <button
-      key={index}
-      onClick={onClick}
-      style={{ backgroundImage: isActive ? ACTIVE_BG : undefined }}
-      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = HOVER_BG; }}
-      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = ""; }}
-      className={`relative flex-1 flex items-center justify-center rounded-full transition-[color,transform,background-image] duration-500 ease-out active:scale-95 ${
-        isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      <Icon size={20} />
-    </button>
-  );
+  ) => {
+    const isFirst = index === 0;
+    const isLast = index === totalTabs - 1;
+    return (
+      <button
+        key={index}
+        onClick={onClick}
+        className={`relative flex-1 flex items-center justify-center transition-[color,transform] duration-300 ease-out active:scale-95 ${
+          isFirst ? "rounded-l-full" : isLast ? "rounded-r-full" : "rounded-none"
+        } ${
+          isActive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
+        }`}
+      >
+        <Icon size={20} />
+      </button>
+    );
+  };
 
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
