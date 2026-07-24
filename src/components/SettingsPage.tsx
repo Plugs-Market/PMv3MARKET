@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, User, Shield, Hash, Lock, Eye, EyeOff, KeyRound, Send, Link2, Unlink, Pencil, Camera, Loader2, HardDrive, ChevronRight } from "lucide-react";
 import StoragePage from "@/components/StoragePage";
 import DiscordLinkWidget from "@/components/DiscordLinkWidget";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 
 import { Button } from "@/components/ui/button";
