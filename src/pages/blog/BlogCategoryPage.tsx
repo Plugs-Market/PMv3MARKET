@@ -5,6 +5,7 @@ import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
 
 const collectDescendants = (all: BlogCategory[], rootId: string): string[] => {
@@ -126,6 +127,7 @@ const BlogCategoryPage = () => {
           )}
         </section>
       </div>
+      <ScrollToTopButton />
       <BottomNav activeTab="faq" onTabChange={handleTabChange} />
     </div>
   );
