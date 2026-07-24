@@ -325,6 +325,61 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
 
   const toDelete = confirmDeleteId ? palettes.find((p) => p.id === confirmDeleteId) : null;
 
+  // ---- Page conteneur : éditeur de palette ----
+  if (editorOpen && selected) {
+    return (
+      <div className="fixed inset-0 z-[70] bg-background overflow-y-auto">
+        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur border-b border-border">
+          <Button size="sm" variant="ghost" className="h-9 w-9 p-0 shrink-0" onClick={closeEditor} aria-label="Retour">
+            <ArrowLeft size={18} />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold truncate">Personnalisation — {selected.name}</h3>
+            <p className="text-[10px] text-muted-foreground">Aperçu en direct dans tout le panel</p>
+          </div>
+          {isDirty && (
+            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded bg-amber-500/20 text-amber-500 ring-1 ring-amber-500/40 shrink-0">
+              Non sauvegardé
+            </span>
+          )}
+        </div>
+
+        <div className="px-4 py-4 space-y-3 pb-40 max-w-2xl mx-auto">
+          {FIELDS.map(({ key, label }) => (
+            <div key={key} className="flex items-center gap-3">
+              <input
+                type="color"
+                value={hslToHex(editingColors[key])}
+                onChange={(e) => updateField(key, hexToHsl(e.target.value))}
+                className="w-10 h-10 rounded border border-border bg-transparent cursor-pointer shrink-0"
+                aria-label={label}
+              />
+              <div className="flex-1 min-w-0">
+                <Label className="text-[11px] text-muted-foreground">{label}</Label>
+                <Input
+                  value={editingColors[key]}
+                  onChange={(e) => updateField(key, e.target.value)}
+                  className="h-8 text-xs font-mono"
+                  placeholder="265 85% 65%"
+                />
+              </div>
+            </div>
+          ))}
+          <p className="text-[10px] text-muted-foreground">Format HSL : <code>H S% L%</code> (ex: <code>265 85% 65%</code>)</p>
+        </div>
+
+        <div className="fixed bottom-0 left-0 right-0 z-[80] flex gap-2 px-4 pt-4 pb-4 bg-background border-t border-primary/20 shadow-[0_-16px_48px_rgba(0,0,0,0.6)]">
+          <Button onClick={saveColors} disabled={saving || !isDirty} className="flex-1 gap-2">
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Sauvegarder
+          </Button>
+          <Button onClick={closeEditor} variant="outline" className="gap-2">
+            <RotateCcw size={16} /> Annuler
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 pb-4">
       {/* Résumé thème par défaut */}
