@@ -535,6 +535,7 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
           </div>
         </DialogContent>
       </Dialog>
+      <ScrollToTopButton />
     </div>
   );
 };
