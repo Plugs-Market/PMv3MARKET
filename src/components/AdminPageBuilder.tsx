@@ -3,7 +3,7 @@ import {
   ArrowLeft, Plus, Trash2, Save, Eye, EyeOff, Copy, Pencil, Layers, Home,
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
-  LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper,
+  LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
