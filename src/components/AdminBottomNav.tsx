@@ -66,6 +66,8 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
             <ArrowLeft size={20} />
           </button>
 
+          <div className="w-px h-5 bg-border/60" />
+
           <button
             onClick={() => onTabChange("dashboard")}
             className={`${baseBtn(rightTab ? "middle" : "last")} ${
@@ -76,6 +78,8 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
           >
             <LayoutDashboard size={20} />
           </button>
+
+          {rightTab && <div className="w-px h-5 bg-border/60" />}
 
           {rightTab && (() => {
             const { icon: Icon } = TAB_META[rightTab];
