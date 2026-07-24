@@ -237,7 +237,7 @@ const HeroBanner = () => {
     });
 
     return () => { cancelled = true; };
-  }, [hasVideo, videosKey, mediaVersion, bufferVideos]);
+  }, [hasVideo, videosKey, mediaVersion, bufferVideos, visibleBuffer]);
 
   const prepareVideoElement = (el: HTMLVideoElement | null) => {
     if (!el) return;
