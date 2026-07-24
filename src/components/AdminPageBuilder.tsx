@@ -18,6 +18,8 @@ import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
+import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
+
 
 export type PageBlockType =
   | "heading" | "text" | "image" | "button" | "divider" | "spacer"
