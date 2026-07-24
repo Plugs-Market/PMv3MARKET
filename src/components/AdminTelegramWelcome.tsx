@@ -140,6 +140,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const [hasBackupToken, setHasBackupToken] = useState(false);
   const [backupEnabled, setBackupEnabled] = useState(false);
   const [backupToggling, setBackupToggling] = useState(false);
+  const [pageSlugs, setPageSlugs] = useState<{ slug: string; title: string }[]>([]);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -147,7 +148,22 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     loadWelcome();
     loadAdminGroups();
     loadBackupStatus();
+    loadPageSlugs();
   }, []);
+
+  const loadPageSlugs = async () => {
+    try {
+      const { data } = await supabase.functions.invoke("admin-pages", {
+        body: { action: "list_public_pages" },
+      });
+      if (data?.success) {
+        setPageSlugs((data.pages || []).map((p: any) => ({ slug: p.slug, title: p.title })));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
 
   const loadBackupStatus = async () => {
     try {
@@ -883,6 +899,28 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             <p className="text-[10px] text-muted-foreground leading-relaxed">
               Slugs URL : <code>{"{home}"}</code>, <code>{"{cart}"}</code>, <code>{"{infos}"}</code>, <code>{"{chat}"}</code>, <code>{"{features}"}</code>
             </p>
+            {pageSlugs.length > 0 && (
+              <div className="text-[10px] text-muted-foreground leading-relaxed space-y-1">
+                <p>Pages personnalisées (Page Builder) :</p>
+                <div className="flex flex-wrap gap-1">
+                  {pageSlugs.map((p) => (
+                    <button
+                      key={p.slug}
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`{${p.slug}}`);
+                        toast.success(`Balise {${p.slug}} copiée`);
+                      }}
+                      title={p.title}
+                      className="px-2 py-0.5 rounded-full border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                    >
+                      {`{${p.slug}}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <Button variant="outline" size="sm" onClick={addButton} className="w-full" disabled={config.buttons.length >= 6}>
               <Plus size={14} />
               Ajouter un bouton
@@ -1204,6 +1242,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     </div>
                   );
                 })}
+                <p className="text-[10px] text-muted-foreground leading-relaxed">
+                  Slugs URL : <code>{"{home}"}</code>, <code>{"{cart}"}</code>, <code>{"{infos}"}</code>, <code>{"{chat}"}</code>, <code>{"{features}"}</code>
+                  {pageSlugs.length > 0 && <> • Pages : {pageSlugs.map((p) => `{${p.slug}}`).join(", ")}</>}
+                </p>
+
                 <Button variant="outline" size="sm" onClick={addSubButton} className="w-full" disabled={config.subscription_buttons.length >= 6}>
                   <Plus size={14} /> Ajouter un bouton
                 </Button>
