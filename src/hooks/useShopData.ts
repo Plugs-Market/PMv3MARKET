@@ -91,26 +91,41 @@ interface CachedData {
   timestamp: number;
 }
 
-function readCache(): CachedData | null {
+// Lecture synchrone du cache : localStorage (persistant entre sessions) puis
+// sessionStorage (ancien emplacement) en fallback.
+function readCacheRaw(): CachedData | null {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(CACHE_KEY) ?? sessionStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed: CachedData = JSON.parse(raw);
-    if (Date.now() - parsed.timestamp > CACHE_TTL) {
-      sessionStorage.removeItem(CACHE_KEY);
-      return null;
-    }
+    if (!parsed || !Array.isArray(parsed.categories)) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-function writeCache(data: CachedData) {
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-  } catch { /* quota exceeded, ignore */ }
+function readCache(): CachedData | null {
+  const parsed = readCacheRaw();
+  if (!parsed) return null;
+  if (Date.now() - parsed.timestamp > CACHE_TTL) return null;
+  return parsed;
 }
+
+function clearCache() {
+  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+}
+
+function writeCache(data: CachedData) {
+  const payload = JSON.stringify(data);
+  try {
+    localStorage.setItem(CACHE_KEY, payload);
+  } catch {
+    try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
+  }
+}
+
 
 function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] } {
   const subsMap = new Map<string, DBSubcategory[]>();
