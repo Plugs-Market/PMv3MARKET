@@ -130,10 +130,11 @@ const pickColors = (p: Palette): ThemeColors => ({
 });
 
 
-const AdminTheme = () => {
+const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => void }) => {
   const [palettes, setPalettes] = useState<Palette[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editingColors, setEditingColors] = useState<ThemeColors>(DEFAULT_COLORS);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -142,6 +143,13 @@ const AdminTheme = () => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+
+  useEffect(() => {
+    onEditorActive?.(editorOpen);
+    return () => onEditorActive?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorOpen]);
+
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
