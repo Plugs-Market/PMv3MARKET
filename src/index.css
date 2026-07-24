@@ -146,13 +146,13 @@
     background-clip: text;
   }
   .card-neon-border {
-    border: 1px solid hsl(265 30% 25%);
+    border: 1px solid hsl(var(--border));
   }
   .neon-shadow {
-    box-shadow: 0 4px 25px -4px hsl(265 85% 65% / 0.25);
+    box-shadow: 0 4px 25px -4px hsl(var(--glow-violet) / 0.25);
   }
   .neon-glow {
-    box-shadow: 0 0 20px hsl(265 85% 65% / 0.3), 0 0 40px hsl(220 85% 60% / 0.15);
+    box-shadow: 0 0 20px hsl(var(--glow-violet) / 0.3), 0 0 40px hsl(var(--glow-blue) / 0.15);
   }
 
   .scrollbar-hide {
