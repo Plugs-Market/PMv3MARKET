@@ -124,7 +124,11 @@ const pickColors = (p: Palette): ThemeColors => ({
   muted_foreground: p.muted_foreground, border: p.border,
   glow_violet: p.glow_violet, glow_blue: p.glow_blue,
   gradient_from: p.gradient_from, gradient_to: p.gradient_to,
+  card: p.card, card_foreground: p.card_foreground,
+  popover: p.popover, popover_foreground: p.popover_foreground,
+  destructive: p.destructive, destructive_foreground: p.destructive_foreground,
 });
+
 
 const AdminTheme = () => {
   const [palettes, setPalettes] = useState<Palette[]>([]);
