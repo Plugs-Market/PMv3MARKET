@@ -1242,6 +1242,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     </div>
                   );
                 })}
+                <p className="text-[10px] text-muted-foreground leading-relaxed">
+                  Slugs URL : <code>{"{home}"}</code>, <code>{"{cart}"}</code>, <code>{"{infos}"}</code>, <code>{"{chat}"}</code>, <code>{"{features}"}</code>
+                  {pageSlugs.length > 0 && <> • Pages : {pageSlugs.map((p) => `{${p.slug}}`).join(", ")}</>}
+                </p>
+
                 <Button variant="outline" size="sm" onClick={addSubButton} className="w-full" disabled={config.subscription_buttons.length >= 6}>
                   <Plus size={14} /> Ajouter un bouton
                 </Button>
