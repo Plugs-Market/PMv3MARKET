@@ -31,10 +31,10 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     <nav className="fixed bottom-6 left-4 right-4 z-50">
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
         <div className="flex justify-around items-center h-12">
-          {tabs.map(({ id, icon: Icon }, index) => {
+          {tabs.flatMap(({ id, icon: Icon }, index) => {
             const isChat = id === "chat";
             const showBadge = isChat && mentionCount > 0;
-            return (
+            const elements = [
               <button
                 key={id}
                 onClick={() => {
@@ -58,7 +58,11 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   </span>
                 )}
               </button>
-            );
+            ];
+            if (index < tabs.length - 1) {
+              elements.push(<div key={`sep-${id}`} className="w-px h-5 bg-border/60" />);
+            }
+            return elements;
           })}
         </div>
       </div>
