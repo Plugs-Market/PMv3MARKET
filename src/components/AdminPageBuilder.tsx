@@ -369,9 +369,14 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         {pickerFor && (
           <MediaLibraryPicker
             open={!!pickerFor}
-            onOpenChange={(o) => { if (!o) setPickerFor(null); }}
+            onClose={() => setPickerFor(null)}
             accept="image"
-            onSelect={(item: MediaLibraryItem) => { patchBlock(pickerFor, { url: item.url }); setPickerFor(null); }}
+            multiple={false}
+            onSelect={(items: MediaLibraryItem[]) => {
+              const item = items[0];
+              if (item) patchBlock(pickerFor, { url: item.url });
+              setPickerFor(null);
+            }}
           />
         )}
       </div>
