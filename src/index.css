@@ -137,10 +137,11 @@
   }
 
   .neon-gradient {
-    background: linear-gradient(135deg, hsl(265 85% 65%), hsl(220 85% 60%));
+    background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to)));
   }
   .neon-text {
-    background: linear-gradient(135deg, hsl(265 90% 70%), hsl(220 85% 65%));
+    background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to)));
+
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
