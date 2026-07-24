@@ -30,16 +30,28 @@ export const applyTheme = (t: Record<string, string>) => {
 export const useThemeSettings = () => {
   useEffect(() => {
     supabase
-      .from("theme_settings" as any)
+      .from("theme_palettes" as any)
       .select("*")
-      .eq("id", 1)
+      .eq("is_default", true)
       .maybeSingle()
       .then(({ data }) => {
-        if (!data) return;
-        applyTheme(data as any);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-        } catch {}
+        if (data) {
+          applyTheme(data as any);
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
+          return;
+        }
+        // Fallback ancienne table
+        supabase
+          .from("theme_settings" as any)
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle()
+          .then(({ data: legacy }) => {
+            if (!legacy) return;
+            applyTheme(legacy as any);
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify(legacy)); } catch {}
+          });
       });
   }, []);
 };
+
