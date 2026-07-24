@@ -11,7 +11,7 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { scrollToPageTop } from "@/lib/scroll";
 import { compressImage } from "@/lib/imageCompression";
-import { compressVideo } from "@/lib/videoCompression";
+import { prepareHeroBannerVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 
@@ -226,7 +226,7 @@ const AdminWebsite = ({ onBack, onNavigate }: AdminWebsiteProps) => {
     const t = toast.loading("Compression vidéo en cours…");
     let file: File;
     try {
-      file = await compressVideo(rawFile, { maxWidth: 1280, videoBitsPerSecond: 1_200_000 });
+      file = await prepareHeroBannerVideo(rawFile);
       const ratio = file.size > 0 ? Math.round((1 - file.size / rawFile.size) * 100) : 0;
       toast.success(`Vidéo prête (${(file.size / 1024 / 1024).toFixed(1)} Mo${ratio > 0 ? `, -${ratio}%` : ""})`, { id: t });
     } catch {
