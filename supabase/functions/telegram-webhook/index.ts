@@ -609,8 +609,32 @@ const SITE_BASE_URL = (() => {
 async function loadSiteBaseUrl(_supabase: any): Promise<string> { return SITE_BASE_URL; }
 
 
+// Slugs de pages personnalisées (Page Builder) chargés dynamiquement
+let __customPageSlugs: Record<string, string> = {};
+let __customPageSlugsAt = 0;
+
+async function loadCustomPageSlugs(supabase: any): Promise<void> {
+  if (Date.now() - __customPageSlugsAt < 60_000) return;
+  try {
+    const { data } = await supabase
+      .from("custom_pages")
+      .select("slug")
+      .eq("is_published", true);
+    const map: Record<string, string> = {};
+    for (const row of data ?? []) {
+      const slug = String((row as any).slug || "");
+      if (slug) map[`{${slug}}`] = `${SITE_BASE_URL}/p/${slug}`;
+    }
+    __customPageSlugs = map;
+    __customPageSlugsAt = Date.now();
+  } catch (_e) {
+    // garde l'ancien cache en cas d'erreur
+  }
+}
+
 function replaceUrlSlugs(url: string): string {
   const slugs: Record<string, string> = {
+    ...__customPageSlugs,
     "{home}": `${SITE_BASE_URL}/`,
     "{menu}": `${SITE_BASE_URL}/`,
     "{cart}": `${SITE_BASE_URL}/cart`,
@@ -624,6 +648,7 @@ function replaceUrlSlugs(url: string): string {
   }
   return out;
 }
+
 
 function replaceTemplateTags(text: string, from: any): string {
   return text
