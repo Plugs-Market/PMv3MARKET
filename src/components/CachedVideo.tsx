@@ -1,5 +1,5 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
-import { getCachedUrlFromDisk, peekCachedUrl, preloadNativeMedia, scheduleWarmCache, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, scheduleWarmCache, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
 import { extractVideoPoster, getCachedPoster, getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
@@ -18,7 +18,6 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterPr
   useEffect(() => {
     if (!src) return;
     setEffectiveSrc(peekCachedUrl(src) || src);
-    preloadNativeMedia(src);
     let cancelled = false;
     void getCachedUrlFromDisk(src).then((cachedUrl) => {
       if (!cancelled && cachedUrl) setEffectiveSrc(cachedUrl);
