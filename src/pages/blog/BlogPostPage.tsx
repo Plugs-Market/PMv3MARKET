@@ -6,6 +6,7 @@ import { BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import BlogComments from "@/components/blog/BlogComments";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
 
 const fmt = (s: string | null) => {
@@ -84,6 +85,7 @@ const BlogPostPage = () => {
           </article>
         )}
       </div>
+      <ScrollToTopButton />
       <BottomNav activeTab="faq" onTabChange={handleTabChange} />
     </div>
   );

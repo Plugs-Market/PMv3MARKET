@@ -5,6 +5,7 @@ import { useShopData } from "@/hooks/useShopData";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 import ProductReviews from "@/components/ProductReviews";
 import ProductVideoPlayer from "@/components/ProductVideoPlayer";
 import ProductImageCarousel from "@/components/ProductImageCarousel";
@@ -424,6 +425,8 @@ const ProductPage = () => {
 
         <ProductReviews productId={product.id} />
       </div>
+
+      <ScrollToTopButton />
 
       <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
     </div>

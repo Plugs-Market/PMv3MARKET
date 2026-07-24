@@ -6,6 +6,7 @@ import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -107,6 +108,7 @@ const BlogHomePage = () => {
           </>
         )}
       </div>
+      <ScrollToTopButton />
       <BottomNav activeTab="faq" onTabChange={handleTabChange} />
     </div>
   );
