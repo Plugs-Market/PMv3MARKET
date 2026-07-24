@@ -38,6 +38,9 @@
 
     --glow-violet: 265 90% 70%;
     --glow-blue: 220 85% 60%;
+    --gradient-from: 265 85% 65%;
+    --gradient-to: 220 85% 60%;
+
 
     --sidebar-background: 210 25% 10%;
     --sidebar-foreground: 0 0% 95%;
