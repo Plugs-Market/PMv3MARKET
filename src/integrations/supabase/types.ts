@@ -3171,6 +3171,36 @@ export type Database = {
         }
         Relationships: []
       }
+      nav_menus: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          items: Json
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           bitrefill_delivery: Json | null
