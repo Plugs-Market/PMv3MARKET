@@ -88,23 +88,27 @@ const MinimalHome = () => {
       </section>
 
       <div className="minimal-toolbar">
-        <button
-          className="minimal-chip"
-          data-active={selectedCat === "__all__"}
-          onClick={() => setSelectedCat("__all__")}
-        >
-          Tous
-        </button>
-        {fresh && categories.map((c) => (
-          <button
-            key={c.id}
-            className="minimal-chip"
-            data-active={selectedCat === c.id}
-            onClick={() => setSelectedCat(c.id)}
-          >
-            {c.name}
-          </button>
-        ))}
+        {fresh && (
+          <>
+            <button
+              className="minimal-chip"
+              data-active={selectedCat === "__all__"}
+              onClick={() => setSelectedCat("__all__")}
+            >
+              Tous
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                className="minimal-chip"
+                data-active={selectedCat === c.id}
+                onClick={() => setSelectedCat(c.id)}
+              >
+                {c.name}
+              </button>
+            ))}
+          </>
+        )}
         <div className="minimal-search">
           <Search size={14} style={{ opacity: 0.5 }} />
           <input
