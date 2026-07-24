@@ -17,7 +17,14 @@ export const THEME_VAR_MAP: Record<string, string> = {
   glow_blue: "--glow-blue",
   gradient_from: "--gradient-from",
   gradient_to: "--gradient-to",
+  card: "--card",
+  card_foreground: "--card-foreground",
+  popover: "--popover",
+  popover_foreground: "--popover-foreground",
+  destructive: "--destructive",
+  destructive_foreground: "--destructive-foreground",
 };
+
 
 export const applyTheme = (t: Record<string, string>) => {
   const s = document.documentElement.style;
