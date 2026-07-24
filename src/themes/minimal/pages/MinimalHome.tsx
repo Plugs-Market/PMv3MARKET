@@ -19,7 +19,7 @@ import Index from "@/pages/Index";
  */
 const MinimalHome = () => {
   const [params] = useSearchParams();
-  const { products, categories, loading } = useShopData();
+  const { products, categories, loading, fresh } = useShopData();
   const { count: cartCount } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -88,23 +88,27 @@ const MinimalHome = () => {
       </section>
 
       <div className="minimal-toolbar">
-        <button
-          className="minimal-chip"
-          data-active={selectedCat === "__all__"}
-          onClick={() => setSelectedCat("__all__")}
-        >
-          Tous
-        </button>
-        {categories.map((c) => (
-          <button
-            key={c.id}
-            className="minimal-chip"
-            data-active={selectedCat === c.id}
-            onClick={() => setSelectedCat(c.id)}
-          >
-            {c.name}
-          </button>
-        ))}
+        {fresh && (
+          <>
+            <button
+              className="minimal-chip"
+              data-active={selectedCat === "__all__"}
+              onClick={() => setSelectedCat("__all__")}
+            >
+              Tous
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                className="minimal-chip"
+                data-active={selectedCat === c.id}
+                onClick={() => setSelectedCat(c.id)}
+              >
+                {c.name}
+              </button>
+            ))}
+          </>
+        )}
         <div className="minimal-search">
           <Search size={14} style={{ opacity: 0.5 }} />
           <input
@@ -117,13 +121,13 @@ const MinimalHome = () => {
       </div>
 
       <div className="minimal-grid">
-        {loading && (
+        {(!fresh || loading) && (
           <div className="minimal-empty">Chargement…</div>
         )}
-        {!loading && visibleProducts.length === 0 && (
+        {fresh && !loading && visibleProducts.length === 0 && (
           <div className="minimal-empty">Aucun produit pour le moment.</div>
         )}
-        {visibleProducts.map((p) => {
+        {fresh && visibleProducts.map((p) => {
           const img = p.image_urls?.[0] || p.image_url;
           return (
             <Link

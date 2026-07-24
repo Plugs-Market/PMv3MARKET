@@ -4,7 +4,7 @@ import { ArrowRight, Sparkles, Newspaper, Flame, Star, Tag, LayoutGrid, MessageS
 import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
-import { useShopData, type DBProduct } from "@/hooks/useShopData";
+import type { DBCategory, DBProduct } from "@/hooks/useShopData";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { supabase } from "@/integrations/supabase/client";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
@@ -14,6 +14,9 @@ import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnounc
 import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 
 interface Props {
+  categories: DBCategory[];
+  products: DBProduct[];
+  loadingProducts: boolean;
   onViewAllProducts: () => void;
   onViewAllPromos?: () => void;
   onViewAllRecent?: () => void;
@@ -68,8 +71,7 @@ const Stars = ({ value }: { value: number }) => (
   </div>
 );
 
-const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, onSelectCategory }: Props) => {
-  const { products, categories, loading: loadingProducts } = useShopData();
+const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProducts, onViewAllPromos, onViewAllRecent, onSelectCategory }: Props) => {
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [reviews, setReviews] = useState<HomeReview[]>([]);
@@ -215,7 +217,7 @@ const HomePageLayout = ({ onViewAllProducts, onViewAllPromos, onViewAllRecent, o
 
   const promoDiscount = (p: DBProduct): number => {
     const v = p.variants.find(
-      (x) => x.promo_price != null && (x.promo_price as number) > 0 && x.promo_price! < x.price,
+      (x) => x.promo_price != null && (x.promo_price as number) > 0 && (x.promo_price as number) < x.price,
     );
     if (!v) return 0;
     return Math.round(((v.price - (v.promo_price as number)) / v.price) * 100);
