@@ -404,16 +404,16 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setSelectedId(p.id)}
+                    onClick={() => openEditor(p.id)}
                     className="flex gap-1 shrink-0"
-                    aria-label={`Sélectionner ${p.name}`}
+                    aria-label={`Modifier ${p.name}`}
                   >
                     <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.primary_color})` }} />
                     <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.accent})` }} />
                     <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.background})` }} />
                   </button>
 
-                  <div className="flex-1 min-w-0" onClick={() => !isRenaming && setSelectedId(p.id)}>
+                  <div className="flex-1 min-w-0" onClick={() => !isRenaming && openEditor(p.id)}>
                     {isRenaming ? (
                       <div className="flex gap-1">
                         <Input
