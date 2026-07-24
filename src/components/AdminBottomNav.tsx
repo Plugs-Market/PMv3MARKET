@@ -51,14 +51,14 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
         <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
-            className="flex items-center justify-center px-4 py-2 rounded-xl transition-all duration-300 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            className="flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 text-muted-foreground hover:text-foreground hover:bg-muted/60"
           >
             <ArrowLeft size={20} />
           </button>
 
           <button
             onClick={() => onTabChange("dashboard")}
-            className={`flex items-center justify-center px-4 py-2 rounded-xl transition-all duration-300 ${
+            className={`flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 ${
               activeTab === "dashboard"
                 ? "text-primary neon-shadow bg-primary/10"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -72,7 +72,7 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
             return (
               <button
                 onClick={() => onTabChange(rightTab)}
-                className="flex items-center justify-center px-4 py-2 rounded-xl transition-all duration-300 text-primary neon-shadow bg-primary/10"
+                className="flex items-center justify-center px-4 py-2 rounded-full transition-all duration-300 text-primary neon-shadow bg-primary/10"
               >
                 <Icon size={20} />
               </button>
