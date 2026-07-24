@@ -17,6 +17,8 @@ const STAMP_KEY = "app_cache_changelog_date";
 /** Cles localStorage purgees lors d'une invalidation. Ajouter ici si besoin. */
 const LOCAL_KEYS_TO_PURGE = [
   "site_settings_cache",
+  "shop_data_cache",
+  "shop_data_cache_v2",
   "product_view_mode",
   "admin_widget_order",
   "admin_widget_order_v2",
