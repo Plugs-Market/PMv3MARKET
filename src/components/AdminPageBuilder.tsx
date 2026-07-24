@@ -220,6 +220,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
     return <AdminHomePageConfig onBack={() => { setView("list"); scrollToPageTop(); }} />;
   }
 
+  if (view === "nav_menu") {
+    return <AdminNavMenus onBack={() => { setView("list"); scrollToPageTop(); }} onEditorActive={onEditorActive} />;
+  }
+
+
   // ---------------- Fullscreen editor ----------------
   if (editing) {
     return (
