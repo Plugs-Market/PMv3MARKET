@@ -222,6 +222,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
         try { localStorage.setItem("theme_settings_cache", JSON.stringify(editingColors)); } catch {}
       }
       await load(true);
+      setEditorOpen(false);
     }
   };
 
@@ -231,6 +232,22 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
     setEditingColors(c);
     applyTheme(c as any);
   };
+
+  const openEditor = (id: string) => {
+    setSelectedId(id);
+    const p = palettes.find((x) => x.id === id);
+    if (p) { const c = pickColors(p); setEditingColors(c); applyTheme(c as any); }
+    setEditorOpen(true);
+    window.scrollTo({ top: 0 });
+  };
+
+  const closeEditor = () => {
+    resetEdits();
+    setEditorOpen(false);
+    if (defaultPalette) applyTheme(pickColors(defaultPalette) as any);
+    window.scrollTo({ top: 0 });
+  };
+
 
   const setAsDefault = async (id: string) => {
     setBusy(id);
