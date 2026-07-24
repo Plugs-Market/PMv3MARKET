@@ -132,6 +132,11 @@ const objectUrls = new Map<string, string>();
 const warmInflight = new Set<string>();
 const scheduledWarm = new Map<string, number>();
 
+const looksLikeVideoUrl = (url: string): boolean => {
+  const clean = url.split("?")[0]?.toLowerCase() || "";
+  return /\.(mp4|webm|mov|m4v|ogg)$/.test(clean);
+};
+
 function makeObjectUrl(url: string, blob: Blob): string {
   const existing = objectUrls.get(url);
   if (existing) return existing;
@@ -215,6 +220,42 @@ export async function warmCache(url: string): Promise<void> {
   } finally {
     warmInflight.delete(url);
   }
+}
+
+/**
+ * Warm important media immediately, but wait for the browser's own HTTP request
+ * to populate cache first. This avoids double-downloading large hero videos on
+ * the first visit while still making repeat visits resolve to blob: instantly.
+ */
+export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
+  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+  const timer = window.setTimeout(() => {
+    scheduledWarm.delete(url);
+    void warmCache(url);
+  }, delayMs);
+  scheduledWarm.set(url, timer);
+}
+
+/**
+ * Preload a hero video using the native media pipeline. This can stream/range
+ * the file and is much safer than fetch()+blob for empty-cache first visits.
+ */
+export function preloadNativeMedia(url: string): void {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:") || !looksLikeVideoUrl(url)) return;
+  if (typeof document === "undefined") return;
+  const head = document.head;
+  if (!head) return;
+  const alreadyPreloaded = Array.from(head.querySelectorAll("link[data-media-preload]")).some(
+    (link) => link.getAttribute("data-media-preload") === url,
+  );
+  if (alreadyPreloaded) return;
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "video";
+  link.href = url;
+  link.setAttribute("data-media-preload", url);
+  head.appendChild(link);
 }
 
 /**
