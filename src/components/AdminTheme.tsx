@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
-import { Save, Loader2, RotateCcw, Palette } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Save, Loader2, RotateCcw, Palette, Plus, Copy, Trash2, Pencil, Check, X, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyTheme } from "@/hooks/useThemeSettings";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
-interface ThemeFields {
+interface ThemeColors {
   background: string;
   foreground: string;
   primary_color: string;
@@ -23,8 +27,14 @@ interface ThemeFields {
   gradient_to: string;
 }
 
-// Defaults = couleurs actuelles de PLUGS MARKET (cf. src/index.css)
-const DEFAULTS: ThemeFields = {
+interface Palette extends ThemeColors {
+  id: string;
+  name: string;
+  is_default: boolean;
+  is_builtin: boolean;
+}
+
+const DEFAULT_COLORS: ThemeColors = {
   background: "210 25% 8%",
   foreground: "0 0% 95%",
   primary_color: "265 85% 65%",
@@ -40,26 +50,7 @@ const DEFAULTS: ThemeFields = {
   gradient_to: "220 85% 60%",
 };
 
-const PRESETS: { name: string; colors: ThemeFields }[] = [
-  {
-    name: "Cyan & Violet (défaut)",
-    colors: DEFAULTS,
-  },
-  {
-    name: "Néon Cyber",
-    colors: { ...DEFAULTS, primary_color: "280 100% 60%", accent: "190 100% 55%", border: "280 60% 30%", glow_violet: "280 100% 65%", glow_blue: "190 100% 55%", gradient_from: "280 100% 60%", gradient_to: "190 100% 55%" },
-  },
-  {
-    name: "Magie Noire",
-    colors: { ...DEFAULTS, background: "0 0% 4%", foreground: "0 5% 92%", primary_color: "0 75% 45%", accent: "285 60% 40%", muted: "0 10% 14%", border: "0 40% 18%", glow_violet: "285 70% 50%", glow_blue: "0 80% 50%", gradient_from: "0 80% 45%", gradient_to: "285 60% 35%" },
-  },
-  {
-    name: "Océan Profond",
-    colors: { ...DEFAULTS, background: "215 50% 8%", primary_color: "200 100% 50%", accent: "180 90% 50%", border: "200 50% 25%", glow_violet: "220 100% 60%", glow_blue: "180 100% 55%", gradient_from: "200 100% 50%", gradient_to: "180 90% 55%" },
-  },
-];
-
-const FIELDS: { key: keyof ThemeFields; label: string }[] = [
+const FIELDS: { key: keyof ThemeColors; label: string }[] = [
   { key: "background", label: "Fond" },
   { key: "foreground", label: "Texte principal" },
   { key: "primary_color", label: "Couleur principale" },
@@ -107,126 +98,422 @@ const hexToHsl = (hex: string): string => {
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 };
 
+const pickColors = (p: Palette): ThemeColors => ({
+  background: p.background, foreground: p.foreground,
+  primary_color: p.primary_color, primary_foreground: p.primary_foreground,
+  secondary: p.secondary, accent: p.accent, muted: p.muted,
+  muted_foreground: p.muted_foreground, border: p.border,
+  glow_violet: p.glow_violet, glow_blue: p.glow_blue,
+  gradient_from: p.gradient_from, gradient_to: p.gradient_to,
+});
+
 const AdminTheme = () => {
-  const [theme, setTheme] = useState<ThemeFields>(DEFAULTS);
+  const [palettes, setPalettes] = useState<Palette[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingColors, setEditingColors] = useState<ThemeColors>(DEFAULT_COLORS);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+
   const sessionToken = localStorage.getItem("plugs_market_token");
 
+  const selected = useMemo(() => palettes.find((p) => p.id === selectedId) || null, [palettes, selectedId]);
+  const defaultPalette = useMemo(() => palettes.find((p) => p.is_default) || null, [palettes]);
+
+  const load = async (preserveSelection = false) => {
+    const { data } = await supabase.functions.invoke("admin-website", { body: { action: "list_palettes" } });
+    if (data?.success) {
+      const list: Palette[] = data.palettes || [];
+      setPalettes(list);
+      setSelectedId((prev) => {
+        if (preserveSelection && prev && list.some((p) => p.id === prev)) return prev;
+        const def = list.find((p) => p.is_default) || list[0] || null;
+        return def?.id || null;
+      });
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
   useEffect(() => {
-    supabase.functions.invoke("admin-website", { body: { action: "get_theme" } }).then(({ data }) => {
-      if (data?.success && data.theme) {
-        const t: any = data.theme;
-        setTheme({
-          background: t.background, foreground: t.foreground,
-          primary_color: t.primary_color, primary_foreground: t.primary_foreground,
-          secondary: t.secondary, accent: t.accent, muted: t.muted,
-          muted_foreground: t.muted_foreground, border: t.border,
-          glow_violet: t.glow_violet, glow_blue: t.glow_blue,
-          gradient_from: t.gradient_from, gradient_to: t.gradient_to,
-        });
-      }
-      setLoading(false);
-    });
+    if (selected) {
+      const c = pickColors(selected);
+      setEditingColors(c);
+      applyTheme(c as any);
+    }
+  }, [selected?.id]);
+
+  // Restaure la palette par défaut à la sortie sans sauvegarde
+  useEffect(() => {
+    return () => {
+      if (defaultPalette) applyTheme(pickColors(defaultPalette) as any);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateField = (k: keyof ThemeFields, v: string) => {
-    const next = { ...theme, [k]: v };
-    setTheme(next);
+  const invoke = async (action: string, body: Record<string, any> = {}) => {
+    if (!sessionToken) { toast.error("Non authentifié"); return null; }
+    const { data, error } = await supabase.functions.invoke("admin-website", {
+      body: { action, session_token: sessionToken, ...body },
+    });
+    if (error || !data?.success) {
+      toast.error(data?.error || error?.message || "Erreur");
+      return null;
+    }
+    return data;
+  };
+
+  const updateField = (k: keyof ThemeColors, v: string) => {
+    const next = { ...editingColors, [k]: v };
+    setEditingColors(next);
     applyTheme(next as any);
   };
 
-  const applyPreset = (p: ThemeFields) => {
-    setTheme(p);
-    applyTheme(p as any);
-    toast.success("Aperçu appliqué — n'oubliez pas de sauvegarder");
+  const isDirty = useMemo(() => {
+    if (!selected) return false;
+    return FIELDS.some(({ key }) => editingColors[key] !== selected[key]);
+  }, [editingColors, selected]);
+
+  const saveColors = async () => {
+    if (!selected) return;
+    setSaving(true);
+    const res = await invoke("update_palette", { id: selected.id, colors: editingColors });
+    setSaving(false);
+    if (res) {
+      toast.success("Palette sauvegardée ✓");
+      if (selected.is_default) {
+        try { localStorage.setItem("theme_settings_cache", JSON.stringify(editingColors)); } catch {}
+      }
+      await load(true);
+    }
   };
 
-  const resetDefaults = () => applyPreset(DEFAULTS);
+  const resetEdits = () => {
+    if (!selected) return;
+    const c = pickColors(selected);
+    setEditingColors(c);
+    applyTheme(c as any);
+  };
 
-  const save = async () => {
-    if (!sessionToken) { toast.error("Non authentifié"); return; }
-    setSaving(true);
-    try {
-      const { data } = await supabase.functions.invoke("admin-website", {
-        body: { action: "update_theme", session_token: sessionToken, theme },
-      });
-      if (data?.success) {
-        applyTheme(theme as any);
-        try { localStorage.setItem("theme_settings_cache", JSON.stringify(theme)); } catch {}
-        toast.success("Thème sauvegardé ✓");
-      } else {
-        toast.error(data?.error || "Erreur");
+  const setAsDefault = async (id: string) => {
+    setBusy(id);
+    const res = await invoke("set_default_palette", { id });
+    setBusy(null);
+    if (res) {
+      toast.success("Palette par défaut mise à jour ✓");
+      const target = palettes.find((p) => p.id === id);
+      if (target) {
+        try { localStorage.setItem("theme_settings_cache", JSON.stringify(pickColors(target))); } catch {}
       }
-    } catch {
-      toast.error("Erreur réseau");
-    } finally {
-      setSaving(false);
+      await load(true);
+    }
+  };
+
+  const duplicate = async (id: string) => {
+    setBusy(id);
+    const res = await invoke("duplicate_palette", { id });
+    setBusy(null);
+    if (res?.palette) {
+      toast.success("Palette dupliquée ✓");
+      await load();
+      setSelectedId(res.palette.id);
+    }
+  };
+
+  const startRename = (p: Palette) => {
+    setRenamingId(p.id);
+    setRenameValue(p.name);
+  };
+
+  const commitRename = async () => {
+    if (!renamingId) return;
+    const name = renameValue.trim();
+    if (!name) { setRenamingId(null); return; }
+    const original = palettes.find((p) => p.id === renamingId);
+    if (original && name === original.name) { setRenamingId(null); return; }
+    setBusy(renamingId);
+    const res = await invoke("update_palette", { id: renamingId, name });
+    setBusy(null);
+    if (res) {
+      toast.success("Nom mis à jour ✓");
+      setRenamingId(null);
+      await load(true);
+    }
+  };
+
+  const doDelete = async (id: string) => {
+    setBusy(id);
+    const res = await invoke("delete_palette", { id });
+    setBusy(null);
+    setConfirmDeleteId(null);
+    if (res) {
+      toast.success("Palette supprimée");
+      await load();
+    }
+  };
+
+  const createNew = async () => {
+    const name = newName.trim();
+    if (!name) { toast.error("Nom requis"); return; }
+    setBusy("__new__");
+    const res = await invoke("create_palette", { name, colors: editingColors });
+    setBusy(null);
+    if (res?.palette) {
+      toast.success("Palette créée ✓");
+      setCreating(false);
+      setNewName("");
+      await load();
+      setSelectedId(res.palette.id);
     }
   };
 
   if (loading) return <div className="text-center py-10 text-muted-foreground">Chargement…</div>;
 
+  const toDelete = confirmDeleteId ? palettes.find((p) => p.id === confirmDeleteId) : null;
+
   return (
-    <div className="space-y-6">
-      <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
-        <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Palette size={16} className="text-primary" /> Palettes prédéfinies
-        </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.name}
-              type="button"
-              onClick={() => applyPreset(p.colors)}
-              className="p-3 rounded-lg border border-border hover:border-primary/60 transition text-left"
-            >
-              <div className="flex gap-1 mb-2">
-                <span className="w-5 h-5 rounded" style={{ background: `hsl(${p.colors.primary_color})` }} />
-                <span className="w-5 h-5 rounded" style={{ background: `hsl(${p.colors.accent})` }} />
-                <span className="w-5 h-5 rounded" style={{ background: `hsl(${p.colors.background})` }} />
-              </div>
-              <p className="text-xs font-medium">{p.name}</p>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
-        <h3 className="text-sm font-semibold">Personnalisation</h3>
-        <div className="space-y-3">
-          {FIELDS.map(({ key, label }) => (
-            <div key={key} className="flex items-center gap-3">
-              <input
-                type="color"
-                value={hslToHex(theme[key])}
-                onChange={(e) => updateField(key, hexToHsl(e.target.value))}
-                className="w-10 h-10 rounded border border-border bg-transparent cursor-pointer shrink-0"
-                aria-label={label}
-              />
-              <div className="flex-1 min-w-0">
-                <Label className="text-[11px] text-muted-foreground">{label}</Label>
-                <Input
-                  value={theme[key]}
-                  onChange={(e) => updateField(key, e.target.value)}
-                  className="h-8 text-xs font-mono"
-                  placeholder="265 85% 65%"
-                />
-              </div>
+    <div className="space-y-6 pb-4">
+      {/* Résumé thème par défaut */}
+      {defaultPalette && (
+        <div
+          className="p-4 rounded-xl card-neon-border neon-glow relative overflow-hidden"
+          style={{ background: `linear-gradient(135deg, hsl(${defaultPalette.gradient_from} / 0.18), hsl(${defaultPalette.gradient_to} / 0.10))` }}
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-primary/15 ring-1 ring-primary/30">
+              <Star size={18} className="text-primary fill-primary/40" />
             </div>
-          ))}
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Thème actif pour tous les membres</p>
+              <p className="text-base font-semibold neon-text truncate">{defaultPalette.name}</p>
+            </div>
+            <div className="flex gap-1 shrink-0">
+              {(["primary_color","accent","gradient_to","background"] as const).map((k) => (
+                <span key={k} className="w-6 h-6 rounded ring-1 ring-border" style={{ background: `hsl(${defaultPalette[k]})` }} />
+              ))}
+            </div>
+          </div>
         </div>
-        <p className="text-[10px] text-muted-foreground">Format HSL : <code>H S% L%</code> (ex: <code>265 85% 65%</code>)</p>
+      )}
+
+      {/* Liste des palettes */}
+      <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <Palette size={16} className="text-primary" /> Mes palettes ({palettes.length})
+          </h3>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1"
+            onClick={() => { setCreating(true); setNewName(""); }}
+          >
+            <Plus size={14} /> Nouvelle
+          </Button>
+        </div>
+
+        {creating && (
+          <div className="p-3 rounded-lg border border-primary/40 bg-primary/5 space-y-2">
+            <Label className="text-xs">Nom de la nouvelle palette</Label>
+            <div className="flex gap-2">
+              <Input
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Ma palette personnalisée"
+                className="h-9 text-sm"
+                onKeyDown={(e) => { if (e.key === "Enter") createNew(); if (e.key === "Escape") setCreating(false); }}
+                maxLength={60}
+              />
+              <Button size="sm" onClick={createNew} disabled={busy === "__new__"} className="h-9">
+                {busy === "__new__" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setCreating(false)} className="h-9">
+                <X size={14} />
+              </Button>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Les couleurs actuellement éditées seront copiées dans la nouvelle palette.
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-2">
+          {palettes.map((p) => {
+            const isSel = p.id === selectedId;
+            const isRenaming = renamingId === p.id;
+            return (
+              <div
+                key={p.id}
+                className={`p-3 rounded-lg border transition ${isSel ? "border-primary/70 bg-primary/5 ring-1 ring-primary/40" : "border-border hover:border-primary/40"}`}
+              >
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(p.id)}
+                    className="flex gap-1 shrink-0"
+                    aria-label={`Sélectionner ${p.name}`}
+                  >
+                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.primary_color})` }} />
+                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.accent})` }} />
+                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.background})` }} />
+                  </button>
+
+                  <div className="flex-1 min-w-0" onClick={() => !isRenaming && setSelectedId(p.id)}>
+                    {isRenaming ? (
+                      <div className="flex gap-1">
+                        <Input
+                          autoFocus
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") commitRename(); if (e.key === "Escape") setRenamingId(null); }}
+                          className="h-7 text-xs"
+                          maxLength={60}
+                        />
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={commitRename} disabled={busy === p.id}>
+                          {busy === p.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setRenamingId(null)}>
+                          <X size={12} />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 flex-wrap cursor-pointer">
+                        <p className="text-sm font-medium truncate">{p.name}</p>
+                        {p.is_default && (
+                          <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary ring-1 ring-primary/40">
+                            Défaut
+                          </span>
+                        )}
+                        {p.is_builtin && (
+                          <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                            Intégrée
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isRenaming && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!p.is_default && (
+                        <Button
+                          size="sm" variant="ghost" className="h-7 w-7 p-0"
+                          onClick={() => setAsDefault(p.id)}
+                          disabled={busy === p.id}
+                          title="Définir comme défaut"
+                        >
+                          <Star size={13} />
+                        </Button>
+                      )}
+                      <Button
+                        size="sm" variant="ghost" className="h-7 w-7 p-0"
+                        onClick={() => startRename(p)}
+                        title="Renommer"
+                      >
+                        <Pencil size={13} />
+                      </Button>
+                      <Button
+                        size="sm" variant="ghost" className="h-7 w-7 p-0"
+                        onClick={() => duplicate(p.id)}
+                        disabled={busy === p.id}
+                        title="Dupliquer"
+                      >
+                        <Copy size={13} />
+                      </Button>
+                      {!p.is_builtin && !p.is_default && (
+                        <Button
+                          size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                          onClick={() => setConfirmDeleteId(p.id)}
+                          title="Supprimer"
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="flex gap-2">
-        <Button onClick={save} disabled={saving} className="flex-1 gap-2">
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Sauvegarder
-        </Button>
-        <Button onClick={resetDefaults} variant="outline" className="gap-2">
-          <RotateCcw size={16} /> Reset
-        </Button>
-      </div>
+      {/* Éditeur de couleurs */}
+      {selected && (
+        <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold truncate">Personnalisation — {selected.name}</h3>
+              <p className="text-[10px] text-muted-foreground">Aperçu en direct dans tout le panel</p>
+            </div>
+            {isDirty && (
+              <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded bg-amber-500/20 text-amber-500 ring-1 ring-amber-500/40 shrink-0">
+                Non sauvegardé
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {FIELDS.map(({ key, label }) => (
+              <div key={key} className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={hslToHex(editingColors[key])}
+                  onChange={(e) => updateField(key, hexToHsl(e.target.value))}
+                  className="w-10 h-10 rounded border border-border bg-transparent cursor-pointer shrink-0"
+                  aria-label={label}
+                />
+                <div className="flex-1 min-w-0">
+                  <Label className="text-[11px] text-muted-foreground">{label}</Label>
+                  <Input
+                    value={editingColors[key]}
+                    onChange={(e) => updateField(key, e.target.value)}
+                    className="h-8 text-xs font-mono"
+                    placeholder="265 85% 65%"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] text-muted-foreground">Format HSL : <code>H S% L%</code> (ex: <code>265 85% 65%</code>)</p>
+
+          <div className="flex gap-2 sticky bottom-0 -mx-4 -mb-4 p-4 bg-card/95 backdrop-blur rounded-b-xl border-t border-border">
+            <Button onClick={saveColors} disabled={saving || !isDirty} className="flex-1 gap-2">
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Sauvegarder
+            </Button>
+            <Button onClick={resetEdits} variant="outline" className="gap-2" disabled={!isDirty}>
+              <RotateCcw size={16} /> Annuler
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <AlertDialog open={!!confirmDeleteId} onOpenChange={(o) => !o && setConfirmDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer cette palette ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La palette <b>{toDelete?.name}</b> sera définitivement supprimée. Cette action est irréversible.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => toDelete && doDelete(toDelete.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
