@@ -32,7 +32,11 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   return user;
 }
 
-const ALLOWED_BLOCKS = ["heading", "text", "image", "button", "divider", "spacer"];
+const ALLOWED_BLOCKS = [
+  "heading", "text", "image", "button", "divider", "spacer",
+  "categories", "best_sellers", "new_products", "reviews", "promos", "blog",
+];
+
 
 function normalizeSlug(raw: unknown): string {
   return String(raw ?? "")
@@ -58,7 +62,7 @@ function sanitizeBlocks(raw: unknown) {
       url: String((b as any).url ?? "").slice(0, 1000),
       level: Math.max(1, Math.min(3, Number((b as any).level) || 2)),
       align: ["left", "center", "right"].includes(String((b as any).align)) ? String((b as any).align) : "left",
-      size: Math.max(4, Math.min(120, Number((b as any).size) || 24)),
+      size: Math.max(1, Math.min(120, Number((b as any).size) || 24)),
     });
   }
   return out;

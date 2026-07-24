@@ -3,7 +3,9 @@ import {
   ArrowLeft, Plus, Trash2, Save, Eye, EyeOff, Copy, Pencil, Layers, Home,
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
+  LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,8 +18,12 @@ import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
+import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
 
-export type PageBlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer";
+
+export type PageBlockType =
+  | "heading" | "text" | "image" | "button" | "divider" | "spacer"
+  | "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog";
 
 export interface PageBlock {
   id: string;
@@ -47,7 +53,19 @@ const BLOCK_DEFS: Record<PageBlockType, { label: string; icon: any }> = {
   button: { label: "Bouton", icon: MousePointerClick },
   divider: { label: "Séparateur", icon: Minus },
   spacer: { label: "Espace", icon: MoveVertical },
+  categories: { label: "Catégories", icon: LayoutGrid },
+  best_sellers: { label: "Best-sellers", icon: Star },
+  new_products: { label: "Nouveautés", icon: Sparkles },
+  reviews: { label: "Avis clients", icon: MessageSquareQuote },
+  promos: { label: "Promotions", icon: Flame },
+  blog: { label: "Derniers articles", icon: Newspaper },
 };
+
+export const HOME_SECTION_TYPES: PageBlockType[] = [
+  "categories", "best_sellers", "new_products", "reviews", "promos", "blog",
+];
+
+const isSectionBlock = (t: PageBlockType) => HOME_SECTION_TYPES.includes(t);
 
 const newBlock = (type: PageBlockType): PageBlock => ({
   id: crypto.randomUUID?.() ?? String(Math.random()),
@@ -56,8 +74,9 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   url: "",
   level: 2,
   align: "left",
-  size: type === "spacer" ? 24 : 24,
+  size: isSectionBlock(type) ? 12 : 24,
 });
+
 
 export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
   if (!Array.isArray(raw)) return [];
@@ -222,7 +241,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="px-4 py-6 pb-32 max-w-2xl mx-auto space-y-5">
+        <div className="px-4 py-6 pb-44 max-w-2xl mx-auto space-y-5">
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
             <div className="space-y-2">
               <Label>Titre de la page</Label>
@@ -316,7 +335,16 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     </div>
                   )}
 
-                  {block.type !== "divider" && block.type !== "spacer" && (
+                  {isSectionBlock(block.type) && (
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Nombre d'éléments affichés : {block.size}</Label>
+                      <input type="range" min={1} max={50} step={1} value={block.size}
+                        onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
+                      <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
+                    </div>
+                  )}
+
+                  {block.type !== "divider" && block.type !== "spacer" && !isSectionBlock(block.type) && (
                     <div className="flex gap-2">
                       {(["left", "center", "right"] as const).map((a) => (
                         <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
@@ -331,7 +359,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             })}
 
             <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).map((t) => {
+              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t)).map((t) => {
                 const Icon = BLOCK_DEFS[t].icon;
                 return (
                   <button key={t}
@@ -339,6 +367,26 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
                     <Icon size={16} className="text-primary" />
                     <span className="text-[10px] text-foreground">{BLOCK_DEFS[t].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
+              <Home size={16} className="text-primary" /> Blocs de la Home Page
+            </h3>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Ajoutez les mêmes sections dynamiques que la page d'accueil.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {HOME_SECTION_TYPES.map((t) => {
+                const Icon = BLOCK_DEFS[t].icon;
+                return (
+                  <button key={t}
+                    onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock(t)] })}
+                    className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
+                    <Icon size={16} className="text-primary" />
+                    <span className="text-[10px] text-foreground text-center leading-tight">{BLOCK_DEFS[t].label}</span>
                   </button>
                 );
               })}
@@ -358,13 +406,14 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         </div>
 
         <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur border-t border-border">
-          <div className="px-4 py-3 max-w-2xl mx-auto flex gap-2">
+          <div className="px-4 py-3 mb-[30px] max-w-2xl mx-auto flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
             <Button className="flex-1 gap-2" onClick={savePage} disabled={saving}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Enregistrer
             </Button>
           </div>
         </div>
+
 
         {pickerFor && (
           <MediaLibraryPicker
@@ -469,7 +518,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 export const PageBlockRenderer = ({ block }: { block: PageBlock }) => {
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
+  if (isSectionBlock(block.type)) {
+    return <PageHomeSection sectionId={block.type as HomeSectionId} limit={Math.max(1, Math.min(50, block.size || 12))} />;
+  }
   if (block.type === "divider") return <hr className="border-border/60" />;
+
   if (block.type === "spacer") return <div style={{ height: block.size }} />;
   if (block.type === "heading") {
     const Tag = (block.level === 1 ? "h1" : block.level === 2 ? "h2" : "h3") as any;
