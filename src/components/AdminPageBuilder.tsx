@@ -239,7 +239,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="px-4 py-6 pb-32 max-w-2xl mx-auto space-y-5">
+        <div className="px-4 py-6 pb-44 max-w-2xl mx-auto space-y-5">
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
             <div className="space-y-2">
               <Label>Titre de la page</Label>
