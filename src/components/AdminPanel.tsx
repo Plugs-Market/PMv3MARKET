@@ -61,7 +61,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}
-      {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
+      {activeTab === "website" && <AdminWebsite onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} onFullscreenEditor={setProductFormActive} />}
       {activeTab === "stats" && <AdminStats onBack={() => navigateAdmin("tools")} />}
       {activeTab === "tools" && <AdminTools onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("shop")} />}
