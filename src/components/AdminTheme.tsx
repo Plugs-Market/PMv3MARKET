@@ -25,6 +25,12 @@ interface ThemeColors {
   glow_blue: string;
   gradient_from: string;
   gradient_to: string;
+  card: string;
+  card_foreground: string;
+  popover: string;
+  popover_foreground: string;
+  destructive: string;
+  destructive_foreground: string;
 }
 
 interface Palette extends ThemeColors {
@@ -48,6 +54,12 @@ const DEFAULT_COLORS: ThemeColors = {
   glow_blue: "220 85% 60%",
   gradient_from: "265 85% 65%",
   gradient_to: "220 85% 60%",
+  card: "210 20% 12%",
+  card_foreground: "0 0% 95%",
+  popover: "210 20% 12%",
+  popover_foreground: "0 0% 95%",
+  destructive: "0 84% 60%",
+  destructive_foreground: "0 0% 98%",
 };
 
 const FIELDS: { key: keyof ThemeColors; label: string }[] = [
@@ -60,11 +72,18 @@ const FIELDS: { key: keyof ThemeColors; label: string }[] = [
   { key: "muted", label: "Atténué" },
   { key: "muted_foreground", label: "Texte atténué" },
   { key: "border", label: "Bordures" },
+  { key: "card", label: "Fond des cartes" },
+  { key: "card_foreground", label: "Texte des cartes" },
+  { key: "popover", label: "Fond des menus déroulants" },
+  { key: "popover_foreground", label: "Texte des menus déroulants" },
+  { key: "destructive", label: "Alerte / Danger" },
+  { key: "destructive_foreground", label: "Texte sur Alerte" },
   { key: "glow_violet", label: "Lueur violette" },
   { key: "glow_blue", label: "Lueur bleue" },
-  { key: "gradient_from", label: "Dégradé (début)" },
-  { key: "gradient_to", label: "Dégradé (fin)" },
+  { key: "gradient_from", label: "Dégradé titres (début)" },
+  { key: "gradient_to", label: "Dégradé titres (fin)" },
 ];
+
 
 const hslToHex = (hsl: string): string => {
   const m = hsl.trim().match(/^(\d+)\s+(\d+)%\s+(\d+)%$/);
