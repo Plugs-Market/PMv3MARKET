@@ -61,7 +61,7 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
         <div className="flex justify-around items-center h-12">
           <button
             onClick={onBack}
-            className={`${baseBtn("first")} text-muted-foreground hover:text-foreground hover:bg-muted/60`}
+            className={`${baseBtn("first")} text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent`}
           >
             <ArrowLeft size={20} />
           </button>
@@ -71,7 +71,7 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
             className={`${baseBtn(rightTab ? "middle" : "last")} ${
               activeTab === "dashboard"
                 ? "text-primary neon-shadow bg-primary/10"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
             }`}
           >
             <LayoutDashboard size={20} />

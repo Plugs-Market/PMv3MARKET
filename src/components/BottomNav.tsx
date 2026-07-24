@@ -45,7 +45,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                 className={`relative flex items-center justify-center px-4 py-2 ${radiusFor(index)} transition-all duration-300 ${
                   activeTab === id
                     ? "text-primary neon-shadow bg-primary/10"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
                 }`}
               >
                 <Icon size={20} />
