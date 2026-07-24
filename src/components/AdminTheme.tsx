@@ -530,7 +530,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
                       >
                         <Copy size={13} />
                       </Button>
-                      {!p.is_builtin && !p.is_default && (
+                      {!p.is_default && (
                         <Button
                           size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                           onClick={() => setConfirmDeleteId(p.id)}
