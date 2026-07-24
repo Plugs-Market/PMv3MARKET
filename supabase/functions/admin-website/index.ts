@@ -258,7 +258,8 @@ Deno.serve(async (req) => {
 
     const COLOR_FIELDS = [
       "background","foreground","primary_color","primary_foreground","secondary","accent",
-      "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to"
+      "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to",
+      "card","card_foreground","popover","popover_foreground","destructive","destructive_foreground"
     ] as const;
     const hslRe = /^\d{1,3}\s+\d{1,3}%\s+\d{1,3}%$/;
 
