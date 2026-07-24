@@ -35,6 +35,48 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.123.1",
+    date: "2026-07-24",
+    title: "Hero banner fluide + cache media instantané",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🏠 BANNIÈRE ADMIN DE RETOUR EN HERO ━━━━━━━━━━",
+      "Les bannières **uploadées dans le panel admin** (Site → Bannière) sont de nouveau visibles dans la Hero Banner. Un filtre « legacy » bloquait par erreur le domaine de stockage actuel du projet.",
+      "━━━━━━━━━━ 💾 CACHE MÉDIA INSTANTANÉ ━━━━━━━━━━",
+      "Le cache local (IndexedDB) des images/vidéos est désormais **lu dès le montage du composant**. Si un visiteur revient après une session précédente, le fichier est affiché **immédiatement** via une URL blob locale, sans re-téléchargement réseau.",
+      "Le hook `useCachedMediaUrl` lit d'abord la mémoire, puis IndexedDB, puis déclenche le téléchargement en arrière-plan pour la prochaine visite.",
+      "Le composant `CachedVideo` a été aligné sur ce même mécanisme : lecture du disque en priorité, puis fallback sur l'URL originale.",
+      "━━━━━━━━━━ ▶️ HERO BANNER AUTOMATIQUE ET FLUIDE ━━━━━━━━━━",
+      "Suppression du délai fixe de 9 s avant la lecture vidéo : la vidéo hero démarre **dès que le buffer est prêt**, en commençant par le cache local.",
+      "Le système relance proprement `play()` sur plusieurs frames et au retour de visibilité/focus pour contourner les blocages d'autoplay mobile.",
+      "Un **fallback image** est affiché tant que la vidéo ne démarre pas, et la vidéo passe en invisible si elle échoue définitivement (retry × 2).",
+      "Le paramètre de version `updated_at` n'est plus ajouté aux URLs vidéo : le cache IndexedDB n'est plus invalidé inutilement à chaque petite modification admin.",
+      "━━━━━━━━━━ 🎬 UPLOAD VIDÉO OPTIMISÉ CÔTÉ ADMIN ━━━━━━━━━━",
+      "Les vidéos uploadées dans le panel admin sont désormais transcodées en **MP4 H.264 + AAC fast-start** (moov atom au début du fichier).",
+      "L'encodage tente d'abord un **remux rapide sans ré-encodage** pour les fichiers déjà compatibles (iPhone .mov H.264), puis passe à un transcodage complet en cas de codec exotique.",
+      "Le résultat démarre plus vite, consomme moins de bande passante et est plus compatible avec Safari / Telegram WebView.",
+      "━━━━━━━━━━ 🔄 SYNC REMIX — AUCUNE ACTION REQUISE ━━━━━━━━━━",
+      "**Aucune migration SQL** et **aucune edge function** modifiée, créée ou supprimée dans cette version.",
+      "Pas de nouveau secret, pas de nouveau bucket. Le code est 100 % front-end et peut être sync tel quel vers les remixes.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/components/HeroBanner.tsx",
+        "src/components/CachedVideo.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/hooks/useCachedMediaUrl.ts",
+        "src/lib/mediaCache.ts",
+        "src/lib/videoTranscode.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+      ],
+    },
+  },
+
+  {
     version: "2.123.0",
     date: "2026-07-14",
     title: "Icônes de menu boutique, Best-Seller, polish panier & cards produit",
