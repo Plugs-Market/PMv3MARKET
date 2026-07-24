@@ -82,11 +82,9 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
 
       {!productFormActive && (
-        <>
-          <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
-          <ScrollToTopButton />
-        </>
+        <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />
       )}
+      <ScrollToTopButton />
     </div>
     </ForceDefaultSkin>
   );
