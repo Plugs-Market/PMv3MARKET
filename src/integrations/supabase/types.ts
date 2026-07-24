@@ -5182,7 +5182,11 @@ export type Database = {
           accent: string
           background: string
           border: string
+          card: string
+          card_foreground: string
           created_at: string
+          destructive: string
+          destructive_foreground: string
           foreground: string
           glow_blue: string
           glow_violet: string
@@ -5194,6 +5198,8 @@ export type Database = {
           muted: string
           muted_foreground: string
           name: string
+          popover: string
+          popover_foreground: string
           primary_color: string
           primary_foreground: string
           secondary: string
@@ -5203,7 +5209,11 @@ export type Database = {
           accent: string
           background: string
           border: string
+          card?: string
+          card_foreground?: string
           created_at?: string
+          destructive?: string
+          destructive_foreground?: string
           foreground: string
           glow_blue: string
           glow_violet: string
@@ -5215,6 +5225,8 @@ export type Database = {
           muted: string
           muted_foreground: string
           name: string
+          popover?: string
+          popover_foreground?: string
           primary_color: string
           primary_foreground: string
           secondary: string
@@ -5224,7 +5236,11 @@ export type Database = {
           accent?: string
           background?: string
           border?: string
+          card?: string
+          card_foreground?: string
           created_at?: string
+          destructive?: string
+          destructive_foreground?: string
           foreground?: string
           glow_blue?: string
           glow_violet?: string
@@ -5236,6 +5252,8 @@ export type Database = {
           muted?: string
           muted_foreground?: string
           name?: string
+          popover?: string
+          popover_foreground?: string
           primary_color?: string
           primary_foreground?: string
           secondary?: string
@@ -5248,6 +5266,10 @@ export type Database = {
           accent: string
           background: string
           border: string
+          card: string | null
+          card_foreground: string | null
+          destructive: string | null
+          destructive_foreground: string | null
           foreground: string
           glow_blue: string
           glow_violet: string
@@ -5256,6 +5278,8 @@ export type Database = {
           id: number
           muted: string
           muted_foreground: string
+          popover: string | null
+          popover_foreground: string | null
           primary_color: string
           primary_foreground: string
           secondary: string
@@ -5265,6 +5289,10 @@ export type Database = {
           accent?: string
           background?: string
           border?: string
+          card?: string | null
+          card_foreground?: string | null
+          destructive?: string | null
+          destructive_foreground?: string | null
           foreground?: string
           glow_blue?: string
           glow_violet?: string
@@ -5273,6 +5301,8 @@ export type Database = {
           id?: number
           muted?: string
           muted_foreground?: string
+          popover?: string | null
+          popover_foreground?: string | null
           primary_color?: string
           primary_foreground?: string
           secondary?: string
@@ -5282,6 +5312,10 @@ export type Database = {
           accent?: string
           background?: string
           border?: string
+          card?: string | null
+          card_foreground?: string | null
+          destructive?: string | null
+          destructive_foreground?: string | null
           foreground?: string
           glow_blue?: string
           glow_violet?: string
@@ -5290,6 +5324,8 @@ export type Database = {
           id?: number
           muted?: string
           muted_foreground?: string
+          popover?: string | null
+          popover_foreground?: string | null
           primary_color?: string
           primary_foreground?: string
           secondary?: string
