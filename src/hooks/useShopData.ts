@@ -82,13 +82,33 @@ export const MEETUP_LIKE_TYPES = ["MEET-UP", "LIVRAISON"] as const;
 export const isMeetupLike = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
 
 const CACHE_KEY = "shop_data_cache";
+const CACHE_UPDATED_EVENT = "shop-data-cache-updated";
 const CACHE_TTL = 5 * 60 * 1000;
 
-interface CachedData {
+export interface CachedData {
   categories: DBCategory[];
   farms: DBFarm[];
   products: DBProduct[];
   timestamp: number;
+}
+
+function sortShopData(data: CachedData): CachedData {
+  return {
+    ...data,
+    categories: [...(data.categories || [])]
+      .map((category) => ({
+        ...category,
+        subcategories: [...(category.subcategories || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+        shipping_method_ids: category.shipping_method_ids || [],
+      }))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    farms: [...(data.farms || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    products: [...(data.products || [])].map((product) => ({
+      ...product,
+      variants: [...(product.variants || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+      variant_groups: [...(product.variant_groups || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    })),
+  };
 }
 
 // Lecture synchrone du cache : localStorage (persistant entre sessions) puis
@@ -99,7 +119,7 @@ function readCacheRaw(): CachedData | null {
     if (!raw) return null;
     const parsed: CachedData = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.categories)) return null;
-    return parsed;
+    return sortShopData(parsed);
   } catch {
     return null;
   }
@@ -118,12 +138,22 @@ function clearCache() {
 }
 
 function writeCache(data: CachedData) {
-  const payload = JSON.stringify(data);
+  const normalized = sortShopData(data);
+  const payload = JSON.stringify(normalized);
   try {
     localStorage.setItem(CACHE_KEY, payload);
   } catch {
     try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
   }
+  try { window.dispatchEvent(new Event(CACHE_UPDATED_EVENT)); } catch { /* ignore */ }
+}
+
+export function updateShopDataCache(updater: (current: CachedData) => CachedData | null | undefined) {
+  const current = readCacheRaw();
+  if (!current) return;
+  const next = updater(current);
+  if (!next) return;
+  writeCache({ ...next, timestamp: Date.now() });
 }
 
 
@@ -207,14 +237,16 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
 }
 
 export function useShopData() {
-  // Hydratation SYNCHRONE depuis le cache : l'ordre des menus est déjà correct
-  // au tout premier rendu, plus aucun décalage des boutons quand le réseau répond.
-  const initial = useRef<CachedData | null>(readCacheRaw()).current;
+  // Hydratation SYNCHRONE uniquement depuis un cache valide. Un cache expire
+  // n'est plus rendu en premier, sinon les menus apparaissent dans un ordre
+  // obsolète puis bougent quand l'ordre SQL arrive.
+  const initial = useRef<CachedData | null>(readCache()).current;
   const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
   const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
   const [loading, setLoading] = useState(!initial);
   const fetchingRef = useRef(false);
+  const pendingFreshFetchRef = useRef(false);
 
   const applyData = useCallback((d: { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] }) => {
     setCategories(d.categories);
@@ -223,7 +255,10 @@ export function useShopData() {
   }, []);
 
   const fetchData = useCallback(async (skipCache = false) => {
-    if (fetchingRef.current) return;
+    if (fetchingRef.current) {
+      if (skipCache) pendingFreshFetchRef.current = true;
+      return;
+    }
     fetchingRef.current = true;
 
     if (!skipCache) {
@@ -250,7 +285,10 @@ export function useShopData() {
       writeCache({ ...transformed, timestamp: Date.now() });
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      if (!readCacheRaw()) {
+      const fallback = readCacheRaw();
+      if (fallback) {
+        applyData(fallback);
+      } else {
         setCategories([]);
         setFarms([]);
         setProducts([]);
@@ -258,6 +296,10 @@ export function useShopData() {
     } finally {
       setLoading(false);
       fetchingRef.current = false;
+      if (pendingFreshFetchRef.current) {
+        pendingFreshFetchRef.current = false;
+        void fetchData(true);
+      }
     }
   }, [applyData]);
 
@@ -265,8 +307,23 @@ export function useShopData() {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    const syncFromCache = () => {
+      const cached = readCacheRaw();
+      if (cached) applyData(cached);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CACHE_KEY) syncFromCache();
+    };
+    window.addEventListener(CACHE_UPDATED_EVENT, syncFromCache);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(CACHE_UPDATED_EVENT, syncFromCache);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [applyData]);
+
   const refetch = useCallback(() => {
-    clearCache();
     return fetchData(true);
   }, [fetchData]);
 
