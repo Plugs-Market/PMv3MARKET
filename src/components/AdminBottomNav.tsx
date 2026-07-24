@@ -42,15 +42,13 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   
 };
 
+const ACTIVE_BG =
+  "radial-gradient(120% 130% at 50% 110%, hsl(var(--primary) / 0.35) 0%, hsl(var(--primary) / 0.16) 45%, transparent 78%)";
+const HOVER_BG =
+  "radial-gradient(120% 130% at 50% 110%, hsl(var(--foreground) / 0.12) 0%, hsl(var(--foreground) / 0.05) 45%, transparent 78%)";
+
 const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps) => {
   const rightTab = activeTab !== "dashboard" ? activeTab : null;
-  const totalTabs = rightTab ? 3 : 2;
-
-  const radiusFor = (index: number) => {
-    if (index === 0) return "rounded-l-full";
-    if (index === totalTabs - 1) return "rounded-r-full";
-    return "rounded-none";
-  };
 
   const renderBtn = (
     index: number,
@@ -61,10 +59,11 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
     <button
       key={index}
       onClick={onClick}
-      className={`relative flex-1 flex items-center justify-center ${radiusFor(index)} transition-all duration-300 active:scale-95 ${
-        isActive
-          ? "text-primary bg-primary/10 shadow-[inset_0_0_16px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-primary/30"
-          : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
+      style={{ backgroundImage: isActive ? ACTIVE_BG : undefined }}
+      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = HOVER_BG; }}
+      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundImage = ""; }}
+      className={`relative flex-1 flex items-center justify-center rounded-full transition-[color,transform,background-image] duration-500 ease-out active:scale-95 ${
+        isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
       }`}
     >
       <Icon size={20} />
@@ -76,14 +75,12 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
       <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow p-0.5">
         <div className="flex items-stretch h-11 overflow-hidden rounded-full">
           {renderBtn(0, onBack, ArrowLeft, false)}
-          <div className="w-px self-stretch bg-border/60" />
           {renderBtn(
             1,
             () => onTabChange("dashboard"),
             LayoutDashboard,
             activeTab === "dashboard"
           )}
-          {rightTab && <div className="w-px self-stretch bg-border/60" />}
           {rightTab && (() => {
             const { icon: Icon } = TAB_META[rightTab];
             return renderBtn(2, () => onTabChange(rightTab), Icon, true);
@@ -93,5 +90,6 @@ const AdminBottomNav = ({ activeTab, onTabChange, onBack }: AdminBottomNavProps)
     </nav>
   );
 };
+
 
 export default AdminBottomNav;
