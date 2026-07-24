@@ -241,6 +241,7 @@ export function useShopData() {
   const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
   const [loading, setLoading] = useState(!initial);
+  const [fresh, setFresh] = useState(false);
   const fetchingRef = useRef(false);
   const pendingFreshFetchRef = useRef(false);
 
@@ -279,6 +280,7 @@ export function useShopData() {
       const transformed = transformData(data);
       applyData(transformed);
       writeCache({ ...transformed, timestamp: Date.now() });
+      setFresh(true);
     } catch (error) {
       console.error("Shop data fetch error:", error);
       const fallback = readCacheRaw();
@@ -324,5 +326,5 @@ export function useShopData() {
   }, [fetchData]);
 
 
-  return { categories, farms, products, loading, refetch };
+  return { categories, farms, products, loading, fresh, refetch };
 }
