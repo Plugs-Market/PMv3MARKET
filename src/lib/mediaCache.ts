@@ -132,11 +132,6 @@ const objectUrls = new Map<string, string>();
 const warmInflight = new Set<string>();
 const scheduledWarm = new Map<string, number>();
 
-const looksLikeVideoUrl = (url: string): boolean => {
-  const clean = url.split("?")[0]?.toLowerCase() || "";
-  return /\.(mp4|webm|mov|m4v|ogg)$/.test(clean);
-};
-
 function makeObjectUrl(url: string, blob: Blob): string {
   const existing = objectUrls.get(url);
   if (existing) return existing;
@@ -242,20 +237,10 @@ export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
  * the file and is much safer than fetch()+blob for empty-cache first visits.
  */
 export function preloadNativeMedia(url: string): void {
-  if (!url || url.startsWith("blob:") || url.startsWith("data:") || !looksLikeVideoUrl(url)) return;
-  if (typeof document === "undefined") return;
-  const head = document.head;
-  if (!head) return;
-  const alreadyPreloaded = Array.from(head.querySelectorAll("link[data-media-preload]")).some(
-    (link) => link.getAttribute("data-media-preload") === url,
-  );
-  if (alreadyPreloaded) return;
-  const link = document.createElement("link");
-  link.rel = "preload";
-  link.as = "video";
-  link.href = url;
-  link.setAttribute("data-media-preload", url);
-  head.appendChild(link);
+  // Chrome ignores `<link rel="preload" as="video">` and logs a warning.
+  // The visible `<video preload="auto">` is the fastest reliable native path;
+  // app-level cache warming starts after the first frame/data events.
+  void url;
 }
 
 /**
