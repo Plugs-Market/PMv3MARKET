@@ -236,7 +236,19 @@ Deno.serve(async (req) => {
         );
       }
 
+      // Session glissante : on repousse l'expiration à 7 jours à chaque activité.
+      try {
+        const remaining = new Date(session.expires_at).getTime() - Date.now();
+        if (remaining < 6 * 24 * 60 * 60 * 1000) {
+          await supabase
+            .from("session_tokens")
+            .update({ expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() })
+            .in("token_hash", [tokenHash, await legacySessionTokenHash(sessionToken)]);
+        }
+      } catch { /* non bloquant */ }
+
       const { data: freshUser } = await supabase
+
         .from("app_users")
         .select("id, username, grade, balance_eur, points_balance, telegram_id, avatar_url, is_banned, ban_reason, ban_until")
         .eq("id", session.user_id)
