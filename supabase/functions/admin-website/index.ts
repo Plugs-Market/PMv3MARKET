@@ -229,9 +229,26 @@ Deno.serve(async (req) => {
     }
 
     if (action === "get_theme") {
-      const { data, error } = await supabase.from("theme_settings").select("*").eq("id", 1).maybeSingle();
-      if (error) return json({ success: false, error: error.message }, 500);
+      // Renvoie la palette par défaut (fallback: theme_settings, puis DEFAULTS côté client)
+      const { data: def } = await supabase
+        .from("theme_palettes")
+        .select("*")
+        .eq("is_default", true)
+        .maybeSingle();
+      if (def) return json({ success: true, theme: def });
+      const { data } = await supabase.from("theme_settings").select("*").eq("id", 1).maybeSingle();
       return json({ success: true, theme: data });
+    }
+
+    if (action === "list_palettes") {
+      const { data, error } = await supabase
+        .from("theme_palettes")
+        .select("*")
+        .order("is_default", { ascending: false })
+        .order("is_builtin", { ascending: false })
+        .order("created_at", { ascending: true });
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, palettes: data || [] });
     }
 
     if (!session_token) return json({ success: false, error: "Non authentifié" }, 401);
@@ -239,27 +256,153 @@ Deno.serve(async (req) => {
     const user = await verifyAdmin(supabase, session_token);
     if (!user) return json({ success: false, error: "Accès refusé" }, 403);
 
+    const COLOR_FIELDS = [
+      "background","foreground","primary_color","primary_foreground","secondary","accent",
+      "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to"
+    ] as const;
+    const hslRe = /^\d{1,3}\s+\d{1,3}%\s+\d{1,3}%$/;
+
+    const validateColors = (colors: any): { ok: true; values: Record<string, string> } | { ok: false; error: string } => {
+      if (!colors || typeof colors !== "object") return { ok: false, error: "Couleurs invalides" };
+      const values: Record<string, string> = {};
+      for (const k of COLOR_FIELDS) {
+        if (colors[k] === undefined) return { ok: false, error: `Champ manquant: ${k}` };
+        const v = String(colors[k]).trim();
+        if (!hslRe.test(v)) return { ok: false, error: `Format HSL invalide pour ${k} (ex: "262 83% 58%")` };
+        values[k] = v;
+      }
+      return { ok: true, values };
+    };
+
+    const normalizeName = (n: any) => {
+      const s = String(n ?? "").trim();
+      if (s.length < 1 || s.length > 60) return null;
+      return s;
+    };
+
     if (action === "update_theme") {
+      // Backward-compat: met à jour la palette par défaut
       const { theme } = body;
-      if (!theme || typeof theme !== "object") return json({ success: false, error: "Thème invalide" }, 400);
-      const allowed = [
-        "background","foreground","primary_color","primary_foreground","secondary","accent",
-        "muted","muted_foreground","border","glow_violet","glow_blue","gradient_from","gradient_to"
-      ];
-      const hslRe = /^\d{1,3}\s+\d{1,3}%\s+\d{1,3}%$/;
-      const updatedAt = new Date().toISOString();
-      const updates: Record<string, any> = { updated_at: updatedAt };
-      for (const k of allowed) {
-        if (theme[k] !== undefined) {
-          const v = String(theme[k]).trim();
-          if (!hslRe.test(v)) return json({ success: false, error: `Format HSL invalide pour ${k} (ex: "262 83% 58%")` }, 400);
-          updates[k] = v;
+      const val = validateColors(theme);
+      if (!val.ok) return json({ success: false, error: val.error }, 400);
+      const { data: def } = await supabase.from("theme_palettes").select("id").eq("is_default", true).maybeSingle();
+      if (def?.id) {
+        const { error } = await supabase.from("theme_palettes").update(val.values).eq("id", def.id);
+        if (error) return json({ success: false, error: error.message }, 500);
+      }
+      await supabase.from("theme_settings").upsert({ id: 1, ...val.values }, { onConflict: "id" });
+      return json({ success: true });
+    }
+
+    if (action === "create_palette") {
+      const name = normalizeName(body.name);
+      if (!name) return json({ success: false, error: "Nom invalide (1-60 caractères)" }, 400);
+      const val = validateColors(body.colors);
+      if (!val.ok) return json({ success: false, error: val.error }, 400);
+      const { data, error } = await supabase
+        .from("theme_palettes")
+        .insert({ name, is_builtin: false, is_default: false, ...val.values })
+        .select("*")
+        .single();
+      if (error) {
+        if ((error as any).code === "23505") return json({ success: false, error: "Ce nom existe déjà" }, 400);
+        return json({ success: false, error: error.message }, 500);
+      }
+      return json({ success: true, palette: data });
+    }
+
+    if (action === "update_palette") {
+      const id = String(body.id || "");
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const updates: Record<string, any> = {};
+      if (body.name !== undefined) {
+        const name = normalizeName(body.name);
+        if (!name) return json({ success: false, error: "Nom invalide (1-60 caractères)" }, 400);
+        updates.name = name;
+      }
+      if (body.colors !== undefined) {
+        const val = validateColors(body.colors);
+        if (!val.ok) return json({ success: false, error: val.error }, 400);
+        Object.assign(updates, val.values);
+      }
+      if (Object.keys(updates).length === 0) return json({ success: false, error: "Rien à mettre à jour" }, 400);
+      const { data, error } = await supabase
+        .from("theme_palettes")
+        .update(updates)
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (error) {
+        if ((error as any).code === "23505") return json({ success: false, error: "Ce nom existe déjà" }, 400);
+        return json({ success: false, error: error.message }, 500);
+      }
+      // Si on modifie les couleurs de la palette par défaut, on met aussi à jour theme_settings pour le cache
+      if (data.is_default && body.colors) {
+        const val = validateColors(body.colors);
+        if (val.ok) {
+          await supabase.from("theme_settings").upsert({ id: 1, ...val.values }, { onConflict: "id" });
         }
       }
-      const { error } = await supabase.from("theme_settings").upsert({ id: 1, ...updates }, { onConflict: "id" });
-      if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true, updated_at: updatedAt });
+      return json({ success: true, palette: data });
     }
+
+    if (action === "duplicate_palette") {
+      const id = String(body.id || "");
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const { data: src, error: e1 } = await supabase.from("theme_palettes").select("*").eq("id", id).maybeSingle();
+      if (e1 || !src) return json({ success: false, error: "Palette introuvable" }, 404);
+      const requestedName = normalizeName(body.name);
+      const baseName = requestedName || `${src.name} (copie)`;
+      // Trouve un nom disponible
+      let name = baseName;
+      let n = 2;
+      while (true) {
+        const { data: exists } = await supabase
+          .from("theme_palettes")
+          .select("id")
+          .ilike("name", name)
+          .maybeSingle();
+        if (!exists) break;
+        name = `${baseName} ${n++}`;
+        if (n > 50) return json({ success: false, error: "Impossible de générer un nom unique" }, 400);
+      }
+      const insert: any = { name, is_default: false, is_builtin: false };
+      for (const k of COLOR_FIELDS) insert[k] = (src as any)[k];
+      const { data, error } = await supabase.from("theme_palettes").insert(insert).select("*").single();
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true, palette: data });
+    }
+
+    if (action === "delete_palette") {
+      const id = String(body.id || "");
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const { data: p } = await supabase.from("theme_palettes").select("id, is_default, is_builtin").eq("id", id).maybeSingle();
+      if (!p) return json({ success: false, error: "Palette introuvable" }, 404);
+      if (p.is_default) return json({ success: false, error: "Impossible de supprimer la palette par défaut" }, 400);
+      if (p.is_builtin) return json({ success: false, error: "Impossible de supprimer une palette intégrée" }, 400);
+      const { error } = await supabase.from("theme_palettes").delete().eq("id", id);
+      if (error) return json({ success: false, error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "set_default_palette") {
+      const id = String(body.id || "");
+      if (!id) return json({ success: false, error: "id requis" }, 400);
+      const { data: target } = await supabase.from("theme_palettes").select("*").eq("id", id).maybeSingle();
+      if (!target) return json({ success: false, error: "Palette introuvable" }, 404);
+      // Désactive le défaut actuel puis active la cible
+      const { error: e1 } = await supabase.from("theme_palettes").update({ is_default: false }).eq("is_default", true);
+      if (e1) return json({ success: false, error: e1.message }, 500);
+      const { error: e2 } = await supabase.from("theme_palettes").update({ is_default: true }).eq("id", id);
+      if (e2) return json({ success: false, error: e2.message }, 500);
+      // Miroir dans theme_settings pour compat
+      const payload: any = { id: 1 };
+      for (const k of COLOR_FIELDS) payload[k] = (target as any)[k];
+      await supabase.from("theme_settings").upsert(payload, { onConflict: "id" });
+      return json({ success: true });
+    }
+
+
 
     if (action === "update_settings") {
       const {
