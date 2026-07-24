@@ -95,7 +95,7 @@ const MinimalHome = () => {
         >
           Tous
         </button>
-        {categories.map((c) => (
+        {fresh && categories.map((c) => (
           <button
             key={c.id}
             className="minimal-chip"
