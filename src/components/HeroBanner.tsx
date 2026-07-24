@@ -225,7 +225,7 @@ const HeroBanner = () => {
       }
       void getCachedUrlFromDisk(raw).then((cachedUrl) => {
         if (cancelled) return;
-        if (!cachedUrl) preloadNativeMedia(raw);
+        if (!cachedUrl && idx === visibleBuffer) preloadNativeMedia(raw);
         const nextUrl = cachedUrl || raw;
         setResolvedBufferUrls((prev) => {
           if (prev[idx] === nextUrl) return prev;
