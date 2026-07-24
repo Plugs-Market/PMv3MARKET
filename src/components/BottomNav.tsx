@@ -29,11 +29,12 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
 
   return (
     <nav className="fixed bottom-6 left-4 right-4 z-50">
-      <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow">
-        <div className="flex justify-around items-center h-12">
+      <div className="max-w-xs mx-auto rounded-full bg-card/90 backdrop-blur-xl card-neon-border neon-glow p-0.5">
+        <div className="flex items-stretch h-11 overflow-hidden rounded-full">
           {tabs.flatMap(({ id, icon: Icon }, index) => {
             const isChat = id === "chat";
             const showBadge = isChat && mentionCount > 0;
+            const isActive = activeTab === id;
             const elements = [
               <button
                 key={id}
@@ -42,16 +43,16 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
                   if (id === "faq") { navigate("/infos"); return; }
                   onTabChange(id);
                 }}
-                className={`relative flex items-center justify-center px-4 py-2 ${radiusFor(index)} transition-all duration-300 ${
-                  activeTab === id
-                    ? "text-primary neon-shadow bg-primary/10"
+                className={`relative flex-1 flex items-center justify-center ${radiusFor(index)} transition-all duration-300 active:scale-95 ${
+                  isActive
+                    ? "text-primary bg-primary/10 shadow-[inset_0_0_16px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-primary/30"
                     : "text-muted-foreground hover:text-foreground hover:bg-gradient-to-t hover:from-muted/80 hover:to-transparent"
                 }`}
               >
                 <Icon size={20} />
                 {showBadge && (
                   <span
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-lg ring-2 ring-card"
+                    className="absolute top-1 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-lg ring-2 ring-card"
                     aria-label={`${mentionCount} nouveau${mentionCount > 1 ? "x" : ""} message${mentionCount > 1 ? "s" : ""}`}
                   >
                     {mentionCount > 99 ? "99+" : mentionCount}
@@ -60,7 +61,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
               </button>
             ];
             if (index < tabs.length - 1) {
-              elements.push(<div key={`sep-${id}`} className="w-px h-5 bg-border/60" />);
+              elements.push(<div key={`sep-${id}`} className="w-px self-stretch bg-border/60" />);
             }
             return elements;
           })}
