@@ -516,7 +516,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 export const PageBlockRenderer = ({ block }: { block: PageBlock }) => {
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
+  if (isSectionBlock(block.type)) {
+    return <PageHomeSection sectionId={block.type as HomeSectionId} limit={Math.max(1, Math.min(50, block.size || 12))} />;
+  }
   if (block.type === "divider") return <hr className="border-border/60" />;
+
   if (block.type === "spacer") return <div style={{ height: block.size }} />;
   if (block.type === "heading") {
     const Tag = (block.level === 1 ? "h1" : block.level === 2 ? "h2" : "h3") as any;
