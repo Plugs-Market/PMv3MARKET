@@ -35,6 +35,50 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.126.0",
+    date: "2026-07-24",
+    title: "Page Builder : créez vos propres pages + balises {slug} automatiques",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🧱 NOUVEAU : PAGE BUILDER ━━━━━━━━━━",
+      "Nouvel onglet **Admin → Site → Page Builder** : vous pouvez désormais **créer, modifier et supprimer vos propres pages** de site web, sans toucher au code.",
+      "Chaque page se construit **par blocs** : titre, paragraphe de texte, image, bouton, séparateur… Les blocs peuvent être ajoutés, réorganisés et supprimés librement.",
+      "Chaque page possède un **slug** (adresse web) généré automatiquement à partir du titre, modifiable, et vérifié pour éviter les doublons.",
+      "Une page peut être **publiée ou gardée en brouillon**, et affichée ou non dans la navigation.",
+      "Les pages publiées sont accessibles publiquement à l'adresse **`/p/votre-slug`**.",
+      "La **Home Page** (configuration du site) est proposée comme **premier exemple de page** directement dans le Page Builder, avec un raccourci vers son éditeur existant.",
+      "━━━━━━━━━━ 🔗 BALISES DE PAGE AUTOMATIQUES ━━━━━━━━━━",
+      "Dès qu'une page est créée, son slug devient utilisable comme **balise dynamique au format `{slug}`** dans les configurations qui acceptent des liens.",
+      "Le **message d'accueil du bot Telegram** et ses **boutons** remplacent automatiquement `{mon-slug}` par le lien complet de la page correspondante.",
+      "Dans Admin → Telegram → Message d'accueil, la liste des **balises disponibles s'affiche et se copie en un clic** : plus besoin de retenir les adresses.",
+      "━━━━━━━━━━ 🔄 SYNC REMIX — ACTIONS REQUISES ━━━━━━━━━━",
+      "🚀 **ACTION REQUISE 1 — Migration SQL** : appliquer la migration `20260724213017_*.sql` via Lovable Cloud (Base de données → Migrations). Elle crée la table **`custom_pages`** (slug, titre, description, blocs, publiée, visible dans la navigation, ordre d'affichage), ses droits d'accès (lecture publique des pages publiées, écriture réservée au backend) et son déclencheur de mise à jour automatique de la date.",
+      "🚀 **ACTION REQUISE 2 — Nouvelle edge function** : **`admin-pages`** (création / mise à jour / suppression / listing des pages, contrôle d'unicité des slugs) doit être **déployée** après la sync.",
+      "🚀 **ACTION REQUISE 3 — Edge function modifiée** : **`telegram-webhook`** charge maintenant les slugs des pages publiées pour remplacer les balises `{slug}` — elle doit être **redéployée** (le workflow force le marqueur de redéploiement, vérifier ensuite dans Backend → Functions).",
+      "Aucun nouveau secret et aucun nouveau bucket de stockage.",
+      "Le template de synchronisation (`sync-from-upstream.yml`) et l'onglet Admin → Sync Remix pointent désormais sur le tag **v2.126.0**.",
+    ],
+    files: {
+      created: [
+        "src/components/AdminPageBuilder.tsx",
+        "src/pages/CustomPage.tsx",
+        "supabase/functions/admin-pages/index.ts",
+        "supabase/migrations/20260724213017_9f193ca3-ae6a-4f9b-853d-b476ea016a23.sql",
+      ],
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/components/AdminTelegramWelcome.tsx",
+        "src/themes/neon/manifest.tsx",
+        "supabase/functions/telegram-webhook/index.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+      ],
+    },
+  },
+
+  {
     version: "2.125.0",
     date: "2026-07-24",
     title: "Gestion complète des palettes de couleurs + navigation segmentée",
