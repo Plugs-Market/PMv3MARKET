@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { compressImage } from "@/lib/imageCompression";
 import { prepareHeroBannerVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
+import AdminPageBuilder from "@/components/AdminPageBuilder";
 
 
 interface IconPreset {
@@ -28,7 +29,7 @@ interface AdminWebsiteProps {
   onFullscreenEditor?: (active: boolean) => void;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder";
 
 interface SocialLink {
   id?: string;
@@ -497,6 +498,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     { id: "theme", label: "Thème & couleurs", description: "Personnaliser les couleurs du site", icon: Palette, onClick: () => goToSection("theme") },
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => goToSection("social") },
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
+    { id: "page_builder", label: "Page Builder", description: "Créer et modifier les pages du site", icon: Layers, onClick: () => goToSection("page_builder") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
     { id: "stickers", label: "Stickers & Emojis", description: "Packs stickers et emojis personnalisés", icon: Sticker, onClick: () => onNavigate?.("stickers") },
   ];
@@ -514,6 +516,10 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         <DraggableWidgetGrid items={websiteWidgets} storageKey="admin_website_order" />
       </div>
     );
+  }
+
+  if (activeSection === "page_builder") {
+    return <AdminPageBuilder onBack={() => goToSection("home")} onEditorActive={onFullscreenEditor} />;
   }
 
   if (activeSection === "home_page_config") {

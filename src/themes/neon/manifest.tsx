@@ -18,6 +18,7 @@ import ReferralsPage from "@/pages/ReferralsPage";
 import TgInvitePage from "@/pages/TgInvitePage";
 import DiscordVerifyPage from "@/pages/DiscordVerifyPage";
 import GiftsPage from "@/pages/GiftsPage";
+import CustomPage from "@/pages/CustomPage";
 import type { BuiltinTheme } from "../registry";
 
 export const neonTheme: BuiltinTheme = {
@@ -43,5 +44,6 @@ export const neonTheme: BuiltinTheme = {
     { path: "/tg-invite", element: <TgInvitePage /> },
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
+    { path: "/p/:slug", element: <CustomPage /> },
   ],
 };
