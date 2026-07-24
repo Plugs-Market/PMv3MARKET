@@ -218,6 +218,32 @@ export async function warmCache(url: string): Promise<void> {
 }
 
 /**
+ * Warm important media immediately, but wait for the browser's own HTTP request
+ * to populate cache first. This avoids double-downloading large hero videos on
+ * the first visit while still making repeat visits resolve to blob: instantly.
+ */
+export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
+  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+  const timer = window.setTimeout(() => {
+    scheduledWarm.delete(url);
+    void warmCache(url);
+  }, delayMs);
+  scheduledWarm.set(url, timer);
+}
+
+/**
+ * Preload a hero video using the native media pipeline. This can stream/range
+ * the file and is much safer than fetch()+blob for empty-cache first visits.
+ */
+export function preloadNativeMedia(url: string): void {
+  // Chrome ignores `<link rel="preload" as="video">` and logs a warning.
+  // The visible `<video preload="auto">` is the fastest reliable native path;
+  // app-level cache warming starts after the first frame/data events.
+  void url;
+}
+
+/**
  * Queue cache warming after the browser had a chance to load visible media.
  * On cold/private sessions, fetching every image twice immediately can starve
  * Safari/Telegram WebViews and leave cards black until a navigation remounts

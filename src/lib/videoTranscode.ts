@@ -132,6 +132,11 @@ export interface TranscodeProgress {
   ratio: number;
 }
 
+export interface VideoPrepareOptions {
+  /** Force an MP4/H.264 fast-start output even when the browser can already play the source. */
+  forceMp4FastStart?: boolean;
+}
+
 export async function transcodeToMp4H264(
   file: File,
   onProgress?: (p: TranscodeProgress) => void,
@@ -255,6 +260,7 @@ export async function transcodeToMp4H264(
 export async function ensureBrowserPlayableVideo(
   file: File,
   onProgress?: (p: TranscodeProgress) => void,
+  options: VideoPrepareOptions = {},
 ): Promise<File> {
   const looksLikeVideo =
     file.type.startsWith("video/") ||
@@ -268,7 +274,7 @@ export async function ensureBrowserPlayableVideo(
   } catch {
     playable = true;
   }
-  if (playable) return file;
+  if (playable && !options.forceMp4FastStart) return file;
 
   // Sur mobile (notamment iPhone/Safari), ffmpeg.wasm est instable et peut rester
   // bloqué en mémoire. On tente seulement les petits fichiers, sinon l'upload
@@ -279,4 +285,11 @@ export async function ensureBrowserPlayableVideo(
   }
 
   return await transcodeToMp4H264(file, onProgress);
+}
+
+export async function prepareHeroBannerVideo(
+  file: File,
+  onProgress?: (p: TranscodeProgress) => void,
+): Promise<File> {
+  return ensureBrowserPlayableVideo(file, onProgress, { forceMp4FastStart: true });
 }

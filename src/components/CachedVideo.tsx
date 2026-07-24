@@ -1,5 +1,5 @@
 import { VideoHTMLAttributes, forwardRef, useEffect, useState } from "react";
-import { peekCachedUrl, scheduleWarmCache } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, scheduleWarmCache, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
 import { extractVideoPoster, getCachedPoster, getDerivedVideoPosterUrl } from "@/lib/videoPoster";
 
 type Props = VideoHTMLAttributes<HTMLVideoElement> & { src: string };
@@ -18,6 +18,10 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterPr
   useEffect(() => {
     if (!src) return;
     setEffectiveSrc(peekCachedUrl(src) || src);
+    let cancelled = false;
+    void getCachedUrlFromDisk(src).then((cachedUrl) => {
+      if (!cancelled && cachedUrl) setEffectiveSrc(cachedUrl);
+    });
     scheduleWarmCache(src, 6000);
     const derivedPoster = posterProp || getDerivedVideoPosterUrl(src);
     const cached = getCachedPoster(src);
@@ -27,13 +31,25 @@ const CachedVideo = forwardRef<HTMLVideoElement, Props>(({ src, poster: posterPr
       img.onload = () => setAutoPoster(derivedPoster);
       img.onerror = () => void extractVideoPoster(src).then((p) => setAutoPoster(p || undefined));
       img.src = derivedPoster;
-      return;
+    } else {
+      setAutoPoster(cached);
+      if (!cached) void extractVideoPoster(src).then((p) => { if (p) setAutoPoster(p); });
     }
-    setAutoPoster(cached);
-    if (!cached) void extractVideoPoster(src).then((p) => { if (p) setAutoPoster(p); });
+    return () => { cancelled = true; };
   }, [src, posterProp]);
 
-  return <video ref={ref} src={effectiveSrc} poster={autoPoster} {...rest} />;
+  return (
+    <video
+      ref={ref}
+      src={effectiveSrc}
+      poster={autoPoster}
+      {...rest}
+      onLoadedData={(event) => {
+        warmCacheAfterNativeLoad(src, 1200);
+        rest.onLoadedData?.(event);
+      }}
+    />
+  );
 });
 CachedVideo.displayName = "CachedVideo";
 

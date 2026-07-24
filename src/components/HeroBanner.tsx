@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-import { peekCachedUrl } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
@@ -77,9 +77,10 @@ const HeroBanner = () => {
   const [hiddenMounted, setHiddenMounted] = useState(false);
   const bufferRefs = useRef<(HTMLVideoElement | null)[]>([null, null]);
   const [videoFailed, setVideoFailed] = useState(false);
+  const videoErrorRetriesRef = useRef([0, 0]);
   const autoplayRetryTimersRef = useRef<number[]>([]);
   const autoplayFrameRef = useRef<number | null>(null);
-  const [videoPlaybackEnabled, setVideoPlaybackEnabled] = useState(false);
+  const [resolvedBufferUrls, setResolvedBufferUrls] = useState<[string | null, string | null]>([null, null]);
 
   const applySettings = useCallback((s: SiteSettings) => {
     setTitle((prev) => (prev === s.site_title ? prev : s.site_title));
@@ -136,6 +137,7 @@ const HeroBanner = () => {
       fetchFromClient();
       setBufferReady([false, false]);
       setVideoFailed(false);
+      videoErrorRetriesRef.current = [0, 0];
       bufferRefs.current.forEach((v) => {
         if (v) {
           prepareVideoElement(v);
@@ -180,6 +182,7 @@ const HeroBanner = () => {
       setBufferReady([false, false]);
       setHiddenMounted(false);
       setVideoFailed(false);
+      videoErrorRetriesRef.current = [0, 0];
     } else {
       setBufferVideos([0, -1]);
       setVisibleBuffer(0);
@@ -190,21 +193,53 @@ const HeroBanner = () => {
 
   const hasVideo = videos.length > 0;
 
-  useEffect(() => {
-    setVideoPlaybackEnabled(false);
-    if (!hasVideo) return;
-    const timer = window.setTimeout(() => setVideoPlaybackEnabled(true), 9000);
-    return () => window.clearTimeout(timer);
-  }, [hasVideo, videosKey, mediaVersion]);
-
-  const getBufferUrl = (bufIdx: number) => {
+  const getRawBufferUrl = (bufIdx: number) => {
     const videoIdx = bufferVideos[bufIdx];
     if (videoIdx < 0 || !videos[videoIdx]) return null;
-    const raw = proxifyUrl(withCacheVersion(videos[videoIdx], mediaVersion));
-    if (!raw) return null;
-    const cached = peekCachedUrl(raw);
-    return cached || raw;
+    return proxifyUrl(videos[videoIdx]);
   };
+
+  const getBufferUrl = (bufIdx: number) => {
+    const raw = getRawBufferUrl(bufIdx);
+    if (!raw) return null;
+    return resolvedBufferUrls[bufIdx] || peekCachedUrl(raw) || raw;
+  };
+
+  useEffect(() => {
+    if (!hasVideo) {
+      setResolvedBufferUrls([null, null]);
+      return;
+    }
+
+    let cancelled = false;
+    const rawUrls: [string | null, string | null] = [getRawBufferUrl(0), getRawBufferUrl(1)];
+    setResolvedBufferUrls([null, null]);
+
+    rawUrls.forEach((raw, idx) => {
+      if (!raw) return;
+      const memoryCached = peekCachedUrl(raw);
+      if (memoryCached) {
+        setResolvedBufferUrls((prev) => {
+          const next = [...prev] as [string | null, string | null];
+          next[idx] = memoryCached;
+          return next;
+        });
+        return;
+      }
+      void getCachedUrlFromDisk(raw).then((cachedUrl) => {
+        if (cancelled) return;
+        const nextUrl = cachedUrl || raw;
+        setResolvedBufferUrls((prev) => {
+          if (prev[idx] === nextUrl) return prev;
+          const next = [...prev] as [string | null, string | null];
+          next[idx] = nextUrl;
+          return next;
+        });
+      });
+    });
+
+    return () => { cancelled = true; };
+  }, [hasVideo, videosKey, mediaVersion, bufferVideos, visibleBuffer]);
 
   const prepareVideoElement = (el: HTMLVideoElement | null) => {
     if (!el) return;
@@ -249,7 +284,7 @@ const HeroBanner = () => {
   const versionedBannerUrl = proxifyUrl(
     optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "cover" })
   ) ?? null;
-  const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl);
+  const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl, { warmDelayMs: 600, promoteAfterWarm: false });
   const bannerDisplayUrl = cachedBannerUrl ?? versionedBannerUrl ?? undefined;
 
   const swapArmedRef = useRef(false);
@@ -333,7 +368,7 @@ const HeroBanner = () => {
     }
   };
 
-  const showVideo = Boolean(videoPlaybackEnabled && getBufferUrl(visibleBuffer) && !videoFailed);
+  const showVideo = Boolean(hasVideo && getBufferUrl(visibleBuffer) && !videoFailed);
 
   useEffect(() => {
     if (!hasVideo) return;
@@ -349,13 +384,13 @@ const HeroBanner = () => {
       });
       return changed ? next : prev;
     });
-  }, [hasVideo, videosKey, mediaVersion, bufferVideos]);
+  }, [hasVideo, videosKey, mediaVersion, bufferVideos, resolvedBufferUrls]);
 
   useEffect(() => {
     if (!showVideo) return;
     scheduleVisibleBufferPlay();
     return clearAutoplayRetries;
-  }, [visibleBuffer, bufferReady, showVideo, videosKey, mediaVersion]);
+  }, [visibleBuffer, bufferReady, showVideo, videosKey, mediaVersion, resolvedBufferUrls]);
 
   useEffect(() => {
     if (!showVideo) return;
@@ -377,7 +412,7 @@ const HeroBanner = () => {
       document.removeEventListener("touchstart", unlockPlayback, true);
       document.removeEventListener("click", unlockPlayback, true);
     };
-  }, [visibleBuffer, showVideo, videosKey, mediaVersion]);
+  }, [visibleBuffer, showVideo, videosKey, mediaVersion, resolvedBufferUrls]);
 
   return (
     <div
@@ -391,7 +426,10 @@ const HeroBanner = () => {
           className="absolute inset-0 h-full w-full object-cover"
           loading="eager"
           decoding="async"
-          fetchPriority="high"
+          {...{ fetchpriority: "high" }}
+          onLoad={() => {
+            if (versionedBannerUrl) warmCacheAfterNativeLoad(versionedBannerUrl, 250);
+          }}
         />
       )}
       {showVideo && [0, 1].map((bufIdx) => {
@@ -401,7 +439,7 @@ const HeroBanner = () => {
         if (!isVisible && !hiddenMounted) return null;
         return (
           <video
-            key={`hero-vid-${bufIdx}`}
+            key={`hero-vid-${bufIdx}-${url}`}
             ref={(el) => {
               bufferRefs.current[bufIdx] = el;
               prepareVideoElement(el);
@@ -415,11 +453,24 @@ const HeroBanner = () => {
             loop={false}
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
-            onLoadedData={() => handleBufferReady(bufIdx)}
-            onCanPlayThrough={() => handleBufferReady(bufIdx)}
+            onLoadedData={() => {
+              handleBufferReady(bufIdx);
+              const raw = getRawBufferUrl(bufIdx);
+              if (raw) warmCacheAfterNativeLoad(raw, 1200);
+            }}
+            onCanPlayThrough={() => {
+              handleBufferReady(bufIdx);
+              const raw = getRawBufferUrl(bufIdx);
+              if (raw) warmCacheAfterNativeLoad(raw, 600);
+            }}
             onError={() => {
               if (!isVisible) return;
-              window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+              videoErrorRetriesRef.current[bufIdx] += 1;
+              if (videoErrorRetriesRef.current[bufIdx] <= 2) {
+                window.setTimeout(() => requestBufferPlay(bufIdx), 250);
+                return;
+              }
+              setVideoFailed(true);
             }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
             style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
