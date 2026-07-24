@@ -91,26 +91,41 @@ interface CachedData {
   timestamp: number;
 }
 
-function readCache(): CachedData | null {
+// Lecture synchrone du cache : localStorage (persistant entre sessions) puis
+// sessionStorage (ancien emplacement) en fallback.
+function readCacheRaw(): CachedData | null {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(CACHE_KEY) ?? sessionStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed: CachedData = JSON.parse(raw);
-    if (Date.now() - parsed.timestamp > CACHE_TTL) {
-      sessionStorage.removeItem(CACHE_KEY);
-      return null;
-    }
+    if (!parsed || !Array.isArray(parsed.categories)) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-function writeCache(data: CachedData) {
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-  } catch { /* quota exceeded, ignore */ }
+function readCache(): CachedData | null {
+  const parsed = readCacheRaw();
+  if (!parsed) return null;
+  if (Date.now() - parsed.timestamp > CACHE_TTL) return null;
+  return parsed;
 }
+
+function clearCache() {
+  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
+}
+
+function writeCache(data: CachedData) {
+  const payload = JSON.stringify(data);
+  try {
+    localStorage.setItem(CACHE_KEY, payload);
+  } catch {
+    try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
+  }
+}
+
 
 function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] } {
   const subsMap = new Map<string, DBSubcategory[]>();
@@ -120,16 +135,21 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
     subsMap.set(s.category_id, arr);
   }
 
+  for (const arr of subsMap.values()) {
+    arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  }
+
   const categories: DBCategory[] = (data.categories || []).map((c: any) => ({
     id: c.id,
     name: c.name,
-    sort_order: c.sort_order,
+    sort_order: c.sort_order ?? 0,
     icon: c.icon || null,
     description: c.description || null,
     image_url: c.image_url || null,
     subcategories: subsMap.get(c.id) || [],
     shipping_method_ids: c.shipping_method_ids || [],
-  }));
+  })).sort((a: DBCategory, b: DBCategory) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
 
   const farms: DBFarm[] = (data.farms || []).map((f: any) => ({ id: f.id, name: f.name, sort_order: f.sort_order }));
 
@@ -187,10 +207,13 @@ function transformData(data: any): { categories: DBCategory[]; farms: DBFarm[]; 
 }
 
 export function useShopData() {
-  const [categories, setCategories] = useState<DBCategory[]>([]);
-  const [farms, setFarms] = useState<DBFarm[]>([]);
-  const [products, setProducts] = useState<DBProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Hydratation SYNCHRONE depuis le cache : l'ordre des menus est déjà correct
+  // au tout premier rendu, plus aucun décalage des boutons quand le réseau répond.
+  const initial = useRef<CachedData | null>(readCacheRaw()).current;
+  const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
+  const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
+  const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
+  const [loading, setLoading] = useState(!initial);
   const fetchingRef = useRef(false);
 
   const applyData = useCallback((d: { categories: DBCategory[]; farms: DBFarm[]; products: DBProduct[] }) => {
@@ -227,7 +250,7 @@ export function useShopData() {
       writeCache({ ...transformed, timestamp: Date.now() });
     } catch (error) {
       console.error("Shop data fetch error:", error);
-      if (!readCache()) {
+      if (!readCacheRaw()) {
         setCategories([]);
         setFarms([]);
         setProducts([]);
@@ -243,9 +266,10 @@ export function useShopData() {
   }, [fetchData]);
 
   const refetch = useCallback(() => {
-    sessionStorage.removeItem(CACHE_KEY);
+    clearCache();
     return fetchData(true);
   }, [fetchData]);
+
 
   return { categories, farms, products, loading, refetch };
 }
