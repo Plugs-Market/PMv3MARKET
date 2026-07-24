@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 
 export interface DBCategory {
@@ -81,7 +80,8 @@ export const PRODUCT_TYPES = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL", "SERVICES
 export const MEETUP_LIKE_TYPES = ["MEET-UP", "LIVRAISON"] as const;
 export const isMeetupLike = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
 
-const CACHE_KEY = "shop_data_cache";
+const CACHE_KEY = "shop_data_cache_v2";
+const LEGACY_CACHE_KEY = "shop_data_cache";
 const CACHE_UPDATED_EVENT = "shop-data-cache-updated";
 const CACHE_TTL = 5 * 60 * 1000;
 
@@ -125,27 +125,23 @@ function readCacheRaw(): CachedData | null {
   }
 }
 
-function readCache(): CachedData | null {
-  const parsed = readCacheRaw();
-  if (!parsed) return null;
-  if (Date.now() - parsed.timestamp > CACHE_TTL) return null;
-  return parsed;
-}
-
-function clearCache() {
-  try { localStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
-  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* ignore */ }
-}
-
 function writeCache(data: CachedData) {
   const normalized = sortShopData(data);
   const payload = JSON.stringify(normalized);
   try {
     localStorage.setItem(CACHE_KEY, payload);
+    localStorage.removeItem(LEGACY_CACHE_KEY);
   } catch {
     try { sessionStorage.setItem(CACHE_KEY, payload); } catch { /* quota exceeded, ignore */ }
   }
   try { window.dispatchEvent(new Event(CACHE_UPDATED_EVENT)); } catch { /* ignore */ }
+}
+
+function readCache(): CachedData | null {
+  const parsed = readCacheRaw();
+  if (!parsed) return null;
+  if (Date.now() - parsed.timestamp > CACHE_TTL) return null;
+  return parsed;
 }
 
 export function updateShopDataCache(updater: (current: CachedData) => CachedData | null | undefined) {
