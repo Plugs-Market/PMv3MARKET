@@ -128,7 +128,10 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
           try { sessionStorage.removeItem(`discord_changelog_autopost_v${latest.version}`); } catch { /* ignore */ }
           const { supabase } = await import("@/integrations/supabase/client");
           supabase.functions.invoke("discord-changelog-autopost", {
-            body: { latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes } },
+            body: {
+              session_token: localStorage.getItem("plugs_market_token"),
+              latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes },
+            },
           }).catch(() => { /* silent */ });
         }
       }

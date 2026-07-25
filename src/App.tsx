@@ -26,14 +26,22 @@ const useChangelogAutoPost = () => {
   useEffect(() => {
     const latest = changelogs[0];
     if (!latest) return;
+    // Auto-post réservé aux sessions admin (l'edge function rejette les autres)
+    let sessionToken: string | null = null;
+    try { sessionToken = localStorage.getItem("plugs_market_token"); } catch { /* ignore */ }
+    if (!sessionToken) return;
     const key = `${SESSION_AUTOPOST_KEY}${latest.version}`;
     try { if (sessionStorage.getItem(key)) return; } catch { /* ignore */ }
     try { sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
     supabase.functions.invoke("discord-changelog-autopost", {
-      body: { latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes } },
+      body: {
+        session_token: sessionToken,
+        latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes },
+      },
     }).catch(() => { /* silent */ });
   }, []);
 };
+
 
 const SiteMetaLoader = ({ children }: { children: React.ReactNode }) => {
   useSiteMeta();

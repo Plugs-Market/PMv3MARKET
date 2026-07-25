@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,6 +31,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    const body = await req.json().catch(() => ({}));
+    if (!(await isAutomationAuthorized(supabase, req, body))) {
+      return unauthorizedResponse(corsHeaders);
+    }
+
+
 
     const { data: cfg } = await supabase
       .from("discord_config")

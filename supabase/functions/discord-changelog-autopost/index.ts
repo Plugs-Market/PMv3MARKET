@@ -1,7 +1,7 @@
-// Public edge function: appelée par tous les clients à l'ouverture de l'app.
-// Si l'auto-post Discord des changelogs est activé, publie le dernier changelog
-// (s'il n'a pas déjà été publié) dans le salon/forum configuré.
+// Edge function réservée aux admins (et aux automatisations serveur) :
+// publie le dernier changelog dans le salon/forum Discord configuré.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,6 +92,9 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json().catch(() => ({}));
+    if (!(await isAutomationAuthorized(supabase, req, body))) {
+      return unauthorizedResponse(corsHeaders);
+    }
     const latest = body?.latest;
     if (!latest?.version || !latest?.title) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_entry" }), {
