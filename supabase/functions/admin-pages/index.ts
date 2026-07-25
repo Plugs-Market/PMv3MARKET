@@ -68,6 +68,12 @@ function sanitizeBlocks(raw: unknown) {
       images: Array.isArray((b as any).images)
         ? (b as any).images.slice(0, 20).map((u: unknown) => String(u ?? "").slice(0, 1000)).filter(Boolean)
         : [],
+      buttons: Array.isArray((b as any).buttons)
+        ? (b as any).buttons.slice(0, 8).map((x: any) => ({
+            label: String(x?.label ?? "").slice(0, 200),
+            url: String(x?.url ?? "").slice(0, 1000),
+          }))
+        : [],
     });
   }
   return out;
