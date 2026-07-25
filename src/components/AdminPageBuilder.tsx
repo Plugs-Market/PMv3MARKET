@@ -296,8 +296,9 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
         <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
           <div className="px-4 py-3 max-w-2xl mx-auto flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => setEditing(null)} className="shrink-0">
+            <Button variant="ghost" onClick={() => setEditing(null)} className="shrink-0 -ml-2 gap-2 px-2 text-foreground">
               <ArrowLeft size={20} />
+              <span className="text-sm font-medium">Retour</span>
             </Button>
             <div className="min-w-0 flex-1">
               <p className="font-display font-bold text-foreground truncate">{editing.title || "Page"}</p>
