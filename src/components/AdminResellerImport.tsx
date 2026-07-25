@@ -71,6 +71,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [imported, setImported] = useState<ImportedProduct[]>([]);
   const [loadingImported, setLoadingImported] = useState(true);
+  const [variantsProduct, setVariantsProduct] = useState<RemoteProduct | null>(null);
+  const [infoProduct, setInfoProduct] = useState<RemoteProduct | null>(null);
 
   const loadImported = async () => {
     setLoadingImported(true);
