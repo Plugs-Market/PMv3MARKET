@@ -865,8 +865,13 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 };
 
 
-/** Sélecteur de catégories pour le bloc "Catégories". */
-const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
+/** Sélecteur de catégories (bloc Catégories + sections produits). */
+const CategorySelector = ({
+  selected,
+  onChange,
+  label = "Catégories affichées",
+  disabled = false,
+}: { selected: string[]; onChange: (v: string[]) => void; label?: string; disabled?: boolean }) => {
   const { categories } = useShopData();
   const all = selected.length === 0;
   const sorted = categories.slice().sort((a, b) => a.sort_order - b.sort_order);
@@ -876,8 +881,8 @@ const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange
   };
 
   return (
-    <div className="space-y-2 pt-2 border-t border-border/50">
-      <Label className="text-[11px]">Catégories affichées</Label>
+    <div className={`space-y-2 pt-2 border-t border-border/50 ${disabled ? "opacity-50 pointer-events-none" : ""}`}>
+      <Label className="text-[11px]">{label}</Label>
       <div className="flex gap-2">
         <Button size="sm" variant={all ? "default" : "outline"} onClick={() => onChange([])}>
           Toutes
@@ -909,7 +914,9 @@ const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange
         </div>
       )}
       <p className="text-[10px] text-muted-foreground">
-        {all ? "Toutes les catégories seront affichées." : `${selected.length} catégorie(s) sélectionnée(s).`}
+        {disabled
+          ? "Ignoré : une sélection manuelle de produits est active."
+          : all ? "Toutes les catégories seront affichées." : `${selected.length} catégorie(s) sélectionnée(s).`}
       </p>
     </div>
   );
