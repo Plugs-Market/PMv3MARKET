@@ -1,6 +1,7 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, RefreshCw, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, RefreshCw, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound, Share2, PlugZap, PackagePlus } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias" | "sync" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias" | "sync" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import";
+
 
 
 
@@ -39,6 +40,10 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   kinguin: { label: "Kinguin", icon: Gamepad2 },
   cbdeau: { label: "CBD'EAU", icon: Leaf },
   api_credentials: { label: "Clés API", icon: KeyRound },
+  reseller: { label: "API Reseller", icon: Share2 },
+  reseller_source: { label: "Clé Revendeur", icon: PlugZap },
+  reseller_import: { label: "Import API", icon: PackagePlus },
+
   
 };
 

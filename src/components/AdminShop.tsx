@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2 } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -53,6 +53,8 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
     { id: "contacts", label: "Liens de contact", description: "Commander via — liens par catégorie", icon: Link2, onClick: () => goToSection("contacts") },
+    { id: "reseller", label: "API Reseller", description: "Revendre ton catalogue à d'autres boutiques", icon: Share2, onClick: () => onNavigate?.("reseller") },
+
   ];
 
   const goBackToHome = () => goToSection("home");

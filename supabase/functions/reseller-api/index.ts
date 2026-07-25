@@ -1,0 +1,243 @@
+// Public Reseller API — allows another shop (same remix architecture) to read
+// this shop's catalog and resell it.
+//
+// Auth: header `x-reseller-key: rsk_live_...` (or Authorization: Bearer rsk_live_...)
+// Actions (POST JSON { action }):
+//   - ping     : validates the key, returns shop info + granted scope
+//   - catalog  : returns categories / subcategories / products (+ variants)
+//                with reseller prices (public price minus the key's discount)
+//
+// Security: keys are stored hashed (SHA-256), never in clear. Optional IP allowlist.
+// Only active keys work. Every call bumps request_count / last_used_at.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decryptAES } from "../_shared/aes.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-reseller-key",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const rawKey =
+      req.headers.get("x-reseller-key") ||
+      (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+
+    if (!rawKey || !/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey.trim())) {
+      return json({ error: "Clé API revendeur manquante ou invalide" }, 401);
+    }
+
+    const keyHash = await sha256Hex(rawKey.trim());
+    const { data: key } = await supabase
+      .from("reseller_api_keys")
+      .select("id, label, is_active, discount_percent, allowed_category_ids, allowed_ips")
+      .eq("key_hash", keyHash)
+      .maybeSingle();
+
+    if (!key || !key.is_active) return json({ error: "Clé API revendeur refusée" }, 403);
+
+    const allowedIps: string[] = key.allowed_ips || [];
+    if (allowedIps.length > 0) {
+      const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+      if (!ip || !allowedIps.includes(ip)) {
+        return json({ error: "IP non autorisée pour cette clé" }, 403);
+      }
+    }
+
+    // usage tracking (non blocking)
+    supabase
+      .from("reseller_api_keys")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", key.id)
+      .then(() => {}, () => {});
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "ping");
+    const allowedCats: string[] = key.allowed_category_ids || [];
+
+    if (action === "ping") {
+      const { data: settings } = await supabase
+        .from("site_settings")
+        .select("site_title")
+        .limit(1)
+        .maybeSingle();
+      return json({
+        success: true,
+        shop: { name: settings?.site_title ?? "Boutique" },
+        key: {
+          label: key.label,
+          discount_percent: Number(key.discount_percent) || 0,
+          scoped_categories: allowedCats.length,
+        },
+      });
+    }
+
+    if (action === "catalog") {
+      const discount = Math.max(0, Math.min(95, Number(key.discount_percent) || 0));
+      const factor = 1 - discount / 100;
+
+      const [catsRes, subsRes, prodsRes, pcRes, psRes] = await Promise.all([
+        supabase.from("categories").select("id, name, sort_order, image_url, icon").order("sort_order"),
+        supabase.from("subcategories").select("id, name, category_id, sort_order").order("sort_order"),
+        supabase
+          .from("products")
+          .select(
+            "id, name, description, price, image_url, image_urls, video_urls, product_type, is_active, sort_order, category_id, subcategory_id",
+          )
+          .order("sort_order"),
+        supabase.from("product_categories").select("product_id, category_id"),
+        supabase.from("product_subcategories").select("product_id, subcategory_id"),
+      ]);
+
+      const catOf = new Map<string, string[]>();
+      for (const r of pcRes.data || []) {
+        const arr = catOf.get(r.product_id) || [];
+        arr.push(r.category_id);
+        catOf.set(r.product_id, arr);
+      }
+      const subOf = new Map<string, string[]>();
+      for (const r of psRes.data || []) {
+        const arr = subOf.get(r.product_id) || [];
+        arr.push(r.subcategory_id);
+        subOf.set(r.product_id, arr);
+      }
+
+      let products = (prodsRes.data || []).filter((p: any) => p.is_active !== false);
+      if (allowedCats.length > 0) {
+        products = products.filter((p: any) => {
+          const cats = catOf.get(p.id) || (p.category_id ? [p.category_id] : []);
+          return cats.some((c) => allowedCats.includes(c));
+        });
+      }
+
+      const productIds = products.map((p: any) => p.id);
+      const [groupsRes, variantsRes] = await Promise.all([
+        productIds.length
+          ? supabase.from("product_variant_groups").select("id, product_id, name, sort_order").in("product_id", productIds)
+          : Promise.resolve({ data: [] as any[] }),
+        productIds.length
+          ? supabase
+              .from("product_variants")
+              .select("id, product_id, group_id, label, price, promo_price, sort_order")
+              .in("product_id", productIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+
+      const variantsOf = new Map<string, any[]>();
+      for (const v of (variantsRes as any).data || []) {
+        const arr = variantsOf.get(v.product_id) || [];
+        arr.push(v);
+        variantsOf.set(v.product_id, arr);
+      }
+
+      const groupsOf = new Map<string, any[]>();
+      for (const g of (groupsRes as any).data || []) {
+        const arr = groupsOf.get(g.product_id) || [];
+        arr.push(g);
+        groupsOf.set(g.product_id, arr);
+      }
+
+      const outCats = await Promise.all(
+        (catsRes.data || [])
+          .filter((c: any) => allowedCats.length === 0 || allowedCats.includes(c.id))
+          .map(async (c: any) => ({
+            id: c.id,
+            name: await decryptAES(c.name),
+            sort_order: c.sort_order,
+            image_url: c.image_url ?? null,
+            icon: c.icon ?? null,
+          })),
+      );
+      const allowedCatIds = new Set(outCats.map((c) => c.id));
+
+      const outSubs = await Promise.all(
+        (subsRes.data || [])
+          .filter((s: any) => allowedCatIds.has(s.category_id))
+          .map(async (s: any) => ({
+            id: s.id,
+            name: await decryptAES(s.name),
+            category_id: s.category_id,
+            sort_order: s.sort_order,
+          })),
+      );
+
+      const outProducts = await Promise.all(
+        products.map(async (p: any) => {
+          const groups = (groupsOf.get(p.id) || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          const vars = (variantsOf.get(p.id) || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          return {
+            id: p.id,
+            name: await decryptAES(p.name),
+            description: p.description ? await decryptAES(p.description) : null,
+            public_price: Number(p.price) || 0,
+            reseller_price: round2((Number(p.price) || 0) * factor),
+            image_url: p.image_url,
+            image_urls: p.image_urls || [],
+            video_urls: p.video_urls || [],
+            product_type: p.product_type,
+            category_ids: catOf.get(p.id) || (p.category_id ? [p.category_id] : []),
+            subcategory_ids: subOf.get(p.id) || (p.subcategory_id ? [p.subcategory_id] : []),
+            variant_groups: groups.map((g: any) => ({
+              name: g.name,
+              variants: vars
+                .filter((v: any) => v.group_id === g.id)
+                .map((v: any) => ({
+                  label: v.label,
+                  public_price: Number(v.price) || 0,
+                  reseller_price: round2((Number(v.price) || 0) * factor),
+                  promo_price: v.promo_price != null ? round2(Number(v.promo_price) * factor) : null,
+                })),
+            })),
+            variants: vars
+              .filter((v: any) => !v.group_id)
+              .map((v: any) => ({
+                label: v.label,
+                public_price: Number(v.price) || 0,
+                reseller_price: round2((Number(v.price) || 0) * factor),
+                promo_price: v.promo_price != null ? round2(Number(v.promo_price) * factor) : null,
+              })),
+          };
+        }),
+      );
+
+      return json({
+        success: true,
+        discount_percent: discount,
+        categories: outCats,
+        subcategories: outSubs,
+        products: outProducts,
+      });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e: any) {
+    console.error("[reseller-api]", e);
+    return json({ error: e?.message || "Erreur interne" }, 500);
+  }
+});

@@ -29,6 +29,10 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
+import AdminReseller from "@/components/AdminReseller";
+import AdminResellerSource from "@/components/AdminResellerSource";
+import AdminResellerImport from "@/components/AdminResellerImport";
+
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
@@ -80,6 +84,10 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "kinguin" && <AdminKinguin onBack={() => navigateAdmin("products")} />}
       {activeTab === "cbdeau" && <AdminCBDEau onBack={() => navigateAdmin("products")} />}
       {activeTab === "api_credentials" && <AdminApiCredentials onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "reseller" && <AdminReseller onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "reseller_source" && <AdminResellerSource onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "reseller_import" && <AdminResellerImport onBack={() => navigateAdmin("products")} />}
+
 
       {!productFormActive && (
         <AdminBottomNav activeTab={activeTab} onTabChange={navigateAdmin} onBack={onBack} />

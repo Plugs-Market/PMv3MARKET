@@ -4089,6 +4089,9 @@ export type Database = {
           product_type: string
           referral_cashback_enabled: boolean
           referral_cashback_percent: number
+          reseller_meta: Json | null
+          reseller_remote_id: string | null
+          reseller_source_id: string | null
           sort_order: number
           stats_public: boolean
           stock_tracking_enabled: boolean
@@ -4123,6 +4126,9 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
+          reseller_meta?: Json | null
+          reseller_remote_id?: string | null
+          reseller_source_id?: string | null
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -4157,6 +4163,9 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
+          reseller_meta?: Json | null
+          reseller_remote_id?: string | null
+          reseller_source_id?: string | null
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -4261,6 +4270,99 @@ export type Database = {
           points_reward?: number
           sort_order?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      reseller_api_keys: {
+        Row: {
+          allowed_category_ids: string[]
+          allowed_ips: string[]
+          created_at: string
+          created_by: string | null
+          discount_percent: number
+          id: string
+          is_active: boolean
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at: string | null
+          notes: string | null
+          request_count: number
+          updated_at: string
+        }
+        Insert: {
+          allowed_category_ids?: string[]
+          allowed_ips?: string[]
+          created_at?: string
+          created_by?: string | null
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at?: string | null
+          notes?: string | null
+          request_count?: number
+          updated_at?: string
+        }
+        Update: {
+          allowed_category_ids?: string[]
+          allowed_ips?: string[]
+          created_at?: string
+          created_by?: string | null
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          key_hash?: string
+          key_prefix?: string
+          label?: string
+          last_used_at?: string | null
+          notes?: string | null
+          request_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      reseller_sources: {
+        Row: {
+          api_key_encrypted: string
+          base_url: string
+          created_at: string
+          default_markup_percent: number
+          id: string
+          is_active: boolean
+          key_prefix: string | null
+          label: string
+          last_sync_at: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          api_key_encrypted: string
+          base_url: string
+          created_at?: string
+          default_markup_percent?: number
+          id?: string
+          is_active?: boolean
+          key_prefix?: string | null
+          label: string
+          last_sync_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          api_key_encrypted?: string
+          base_url?: string
+          created_at?: string
+          default_markup_percent?: number
+          id?: string
+          is_active?: boolean
+          key_prefix?: string | null
+          label?: string
+          last_sync_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }

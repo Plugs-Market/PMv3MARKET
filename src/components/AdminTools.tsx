@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, BarChart3, Database, ScrollText, MessageSquare, RefreshCw, KeyRound } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Database, ScrollText, MessageSquare, RefreshCw, KeyRound, PlugZap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -16,6 +16,8 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
     { id: "sync", label: "Sync Remix", description: "Copier le workflow GitHub Actions", icon: RefreshCw, onClick: () => onNavigate?.("sync") },
     { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
     { id: "api_credentials", label: "Clés API", description: "Gérer les tokens Bitrefill / Kinguin / CBD'Eau (chiffré AES)", icon: KeyRound, onClick: () => onNavigate?.("api_credentials") },
+    { id: "reseller_source", label: "Clé API Revendeur", description: "Connecter une boutique fournisseur (clé rsk_live_…)", icon: PlugZap, onClick: () => onNavigate?.("reseller_source") },
+
   ];
 
 
