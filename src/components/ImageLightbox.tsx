@@ -97,7 +97,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm overflow-hidden"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm overflow-hidden touch-none overscroll-contain"
       onClick={onClose}
     >
       <button
@@ -134,7 +134,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
       )}
 
       <div
-        className="relative w-full h-full overflow-hidden"
+        className="relative w-full h-full overflow-hidden touch-none"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
