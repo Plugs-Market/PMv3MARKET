@@ -102,6 +102,9 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
       align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
       size: Number(b.size) || 24,
       images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
+      buttons: Array.isArray(b.buttons) && b.buttons.length > 0
+        ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
+        : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
     }));
 };
 
