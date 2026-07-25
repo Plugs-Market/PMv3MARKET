@@ -406,8 +406,24 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             </div>
                             <Input value={b.label} placeholder="Libellé"
                               onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
-                            <Input value={b.url} placeholder="Lien (https://… ou /cart)"
+                            <Input value={b.url} placeholder="Lien (https://…, /cart ou {slug})"
                               onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
+                            <Select value="" onValueChange={(v) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: v } : x)))}>
+                              <SelectTrigger className="h-8 text-[11px]">
+                                <SelectValue placeholder="Insérer une page…" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.keys(RESERVED_PAGE_TAGS).map((t) => (
+                                  <SelectItem key={t} value={`{${t}}`}>{`{${t}}`} → {RESERVED_PAGE_TAGS[t]}</SelectItem>
+                                ))}
+                                {pages.map((p) => (
+                                  <SelectItem key={p.id} value={`{${p.slug}}`}>{`{${p.slug}}`} → {p.title}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {b.url.includes("{") && (
+                              <p className="text-[10px] text-muted-foreground">Résolu en : {resolvePageLink(b.url)}</p>
+                            )}
                           </div>
                         ))}
                         <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
@@ -415,8 +431,9 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                           + Ajouter un bouton
                         </Button>
                         <p className="text-[10px] text-muted-foreground">
-                          Plusieurs boutons : affichés sur la même ligne (retour à la ligne automatique).
+                          Plusieurs boutons : affichés sur la même ligne. Utilisez les balises {"{slug}"} pour lier une page du site.
                         </p>
+
                       </div>
                     );
                   })()}
