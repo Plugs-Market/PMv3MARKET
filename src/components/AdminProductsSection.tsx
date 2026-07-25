@@ -965,7 +965,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30">
                     API · {editApiSource.label}
                   </span>
-                  <CostLabel value={editApiSource.cost_price ?? form.price} />
+                  <CostLabel value={form.price} />
                   {editMarkup != null && (
                     <span className="text-[10px] text-muted-foreground">marge {editMarkup}%</span>
                   )}
