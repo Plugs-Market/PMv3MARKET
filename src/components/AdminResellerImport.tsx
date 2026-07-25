@@ -1,15 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off } from "lucide-react";
+import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { callReseller, type ResellerSource } from "@/components/AdminResellerSource";
+
+type RemoteVariant = {
+  label: string;
+  public_price: number;
+  reseller_price: number;
+  promo_price: number | null;
+};
 
 type RemoteProduct = {
   id: string;
@@ -18,11 +28,14 @@ type RemoteProduct = {
   public_price: number;
   reseller_price: number;
   image_url: string | null;
+  image_urls?: string[];
+  video_urls?: string[];
   product_type: string | null;
   category_ids: string[];
-  variant_groups: { name: string; variants: any[] }[];
-  variants: any[];
+  variant_groups: { name: string; variants: RemoteVariant[] }[];
+  variants: RemoteVariant[];
 };
+
 
 type LocalCat = { id: string; name: string };
 
