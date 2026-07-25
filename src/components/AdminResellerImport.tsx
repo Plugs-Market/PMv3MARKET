@@ -268,7 +268,66 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         </>
       )}
+
+      <div className="mt-6">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="font-display text-sm font-bold">
+            Produits importés{" "}
+            <span className="text-muted-foreground font-normal">({imported.length})</span>
+          </h3>
+          <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={loadImported} disabled={loadingImported}>
+            {loadingImported ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
+            Actualiser
+          </Button>
+        </div>
+
+        {loadingImported ? (
+          <Card className="p-4 flex items-center justify-center bg-card/60">
+            <Loader2 className="animate-spin text-muted-foreground" size={18} />
+          </Card>
+        ) : imported.length === 0 ? (
+          <Card className="p-4 text-sm text-muted-foreground bg-card/60">
+            Aucun produit importé depuis un fournisseur pour le moment.
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {imported.map((p) => {
+              const meta = p.reseller_meta || {};
+              const src = sources.find((s) => s.id === p.reseller_source_id);
+              return (
+                <Card key={p.id} className="p-3 flex gap-3 items-center bg-card/60">
+                  {p.image_url ? (
+                    <img src={p.image_url} alt={meta.supplier_name || "Produit importé"} loading="lazy" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-lg bg-muted shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate">{meta.supplier_name || "Produit importé"}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {src?.label || meta.supplier_label || "Fournisseur"}
+                      {meta.reseller_price != null && <> · Achat {Number(meta.reseller_price).toFixed(2)} €</>}
+                      {meta.markup_percent != null && <> · Marge {meta.markup_percent}%</>}
+                      {" · Vente "}
+                      <span className="text-emerald-400">{Number(p.price).toFixed(2)} €</span>
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1 shrink-0 text-destructive"
+                    onClick={() => unlinkProduct(p.id)}
+                    disabled={busy === p.id}
+                  >
+                    {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Link2Off size={13} />}
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
+
   );
 };
 
