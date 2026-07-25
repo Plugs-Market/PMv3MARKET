@@ -12,6 +12,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptAES } from "../_shared/aes.ts";
+import { deriveNextReceiveAddress } from "../_shared/wallet-derive.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
