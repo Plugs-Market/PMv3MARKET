@@ -510,6 +510,9 @@ Deno.serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     let body: any = {};
     try { body = req.method === "GET" ? {} : await req.json(); } catch { body = {}; }
+    if (!(await isAutomationAuthorized(supabase, req, body))) {
+      return unauthorizedResponse(corsHeaders);
+    }
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
