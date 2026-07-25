@@ -244,6 +244,8 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: ()
     { id: "bitrefill", label: "Bitrefill API", description: "Importer des gift cards & top-ups", icon: Ticket, onClick: () => onNavigate?.("bitrefill") },
     { id: "kinguin", label: "Kinguin API", description: "Importer des clés de jeux (Steam, Xbox…)", icon: Gamepad2, onClick: () => onNavigate?.("kinguin") },
     { id: "cbdeau", label: "CBD'EAU API", description: "Importer le catalogue CBD français", icon: Leaf, onClick: () => onNavigate?.("cbdeau") },
+    { id: "reseller_import", label: "Import Reseller", description: "Importer les produits d'une boutique fournisseur", icon: PackagePlus, onClick: () => onNavigate?.("reseller_import") },
+
   ];
 
   const renderAutopostButton = () => {
