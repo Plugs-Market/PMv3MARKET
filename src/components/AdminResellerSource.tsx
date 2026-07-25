@@ -76,6 +76,9 @@ const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [payoutBusy, setPayoutBusy] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState<string | null>(null);
 
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
@@ -94,7 +97,101 @@ const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  const loadPayouts = async () => {
+    try {
+      const d = await callPayout("list");
+      setPayouts(d.payouts || []);
+    } catch {
+      /* silencieux : la section reste vide */
+    }
+  };
+
+  useEffect(() => { load(); loadPayouts(); }, []);
+
+  const togglePayout = async (s: ResellerSource, enabled: boolean) => {
+    setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, payout_enabled: enabled } : x)));
+    try {
+      await callReseller("source_save", {
+        id: s.id,
+        label: s.label,
+        base_url: s.base_url,
+        default_markup_percent: s.default_markup_percent,
+        is_active: s.is_active,
+        payout_enabled: enabled,
+      });
+      toast.success(enabled ? "Paiement automatique activé" : "Paiement automatique désactivé");
+      if (enabled && !s.payout_addresses?.btc && !s.payout_addresses?.ltc && !s.payout_addresses?.eth) {
+        await syncAddresses(s);
+      }
+    } catch (e: any) {
+      toast.error(e.message);
+      setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, payout_enabled: !enabled } : x)));
+    }
+  };
+
+  const updateMaxEur = async (s: ResellerSource, value: number) => {
+    try {
+      await callReseller("source_save", {
+        id: s.id,
+        label: s.label,
+        base_url: s.base_url,
+        default_markup_percent: s.default_markup_percent,
+        is_active: s.is_active,
+        payout_max_eur: value,
+      });
+      setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, payout_max_eur: value } : x)));
+      toast.success("Plafond mis à jour");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const syncAddresses = async (s: ResellerSource) => {
+    setSyncing(s.id);
+    try {
+      const d = await callPayout("sync_addresses", { source_id: s.id });
+      setSources((prev) =>
+        prev.map((x) =>
+          x.id === s.id
+            ? { ...x, payout_addresses: d.addresses, payout_addresses_synced_at: new Date().toISOString() }
+            : x,
+        ),
+      );
+      toast.success(`Adresses récupérées : ${Object.keys(d.addresses || {}).join(", ").toUpperCase()}`);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  const retryPayout = async (p: Payout) => {
+    setPayoutBusy(p.id);
+    try {
+      const d = await callPayout("retry", { id: p.id });
+      toast[d.success ? "success" : "error"](d.message || "Traitement terminé");
+      await loadPayouts();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPayoutBusy(null);
+    }
+  };
+
+  const cancelPayout = async (p: Payout) => {
+    if (!confirm("Annuler ce paiement fournisseur ?")) return;
+    setPayoutBusy(p.id);
+    try {
+      await callPayout("cancel", { id: p.id });
+      await loadPayouts();
+      toast.success("Paiement annulé");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPayoutBusy(null);
+    }
+  };
+
 
   const handleSave = async () => {
     if (!label.trim() || !url.trim() || !apiKey.trim()) {
