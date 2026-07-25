@@ -113,6 +113,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
   const [textColor, setTextColor] = useState<string>(DEFAULT_ANNOUNCEMENT_TEXT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
