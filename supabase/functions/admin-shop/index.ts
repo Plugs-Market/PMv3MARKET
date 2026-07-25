@@ -996,6 +996,11 @@ Deno.serve(async (req) => {
         .eq("id", order_id);
       if (error) throw error;
 
+      // Auto-payout to reseller suppliers once the order is delivered
+      if (status === "livree") triggerResellerPayout(order_id);
+
+
+
       // Notify user via Telegram (fire-and-forget)
       const { data: orderData } = await supabase.from("orders").select("user_id").eq("id", order_id).maybeSingle();
       if (orderData?.user_id) {
