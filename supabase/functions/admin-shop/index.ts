@@ -1134,6 +1134,46 @@ Deno.serve(async (req) => {
       });
     }
 
+    // --- API SOURCES PER PRODUCT (admin only) ---
+    if (action === "list_product_api_sources") {
+      const [prodsRes, srcRes] = await Promise.all([
+        supabase
+          .from("products")
+          .select("id,kinguin_product_id,bitrefill_product_id,cbdeau_product_id,reseller_source_id,reseller_meta"),
+        supabase.from("reseller_sources").select("id,label"),
+      ]);
+      if (prodsRes.error) throw prodsRes.error;
+      const srcMap = new Map<string, string>((srcRes.data || []).map((s: any) => [s.id, s.label]));
+      const sources: Record<string, { kind: string; label: string }> = {};
+      for (const p of (prodsRes.data || []) as any[]) {
+        if (p.reseller_source_id || p.reseller_meta) {
+          const meta = p.reseller_meta || {};
+          sources[p.id] = {
+            kind: "reseller",
+            label: srcMap.get(p.reseller_source_id) || meta.supplier_label || "API Revendeur",
+          };
+        } else if (p.kinguin_product_id) {
+          sources[p.id] = { kind: "kinguin", label: "Kinguin" };
+        } else if (p.bitrefill_product_id) {
+          sources[p.id] = { kind: "bitrefill", label: "Bitrefill" };
+        } else if (p.cbdeau_product_id) {
+          sources[p.id] = { kind: "cbdeau", label: "CBD Eau" };
+        }
+      }
+      // Kinguin peut n'être lié qu'au niveau des variantes
+      const { data: vars } = await supabase
+        .from("product_variants")
+        .select("product_id,kinguin_product_id")
+        .not("kinguin_product_id", "is", null);
+      for (const v of (vars || []) as any[]) {
+        if (!sources[v.product_id]) sources[v.product_id] = { kind: "kinguin", label: "Kinguin" };
+      }
+      return new Response(JSON.stringify({ success: true, sources }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+
     if (action === "list_products_simple") {
       const { data, error } = await supabase
         .from("products")
