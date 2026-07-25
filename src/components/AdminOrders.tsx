@@ -45,6 +45,8 @@ interface Order {
   ticket: TicketInfo | null;
   is_verified: boolean;
   has_meetup: boolean;
+  reseller_labels?: string[];
+
 }
 
 const STATUS_OPTIONS = [
