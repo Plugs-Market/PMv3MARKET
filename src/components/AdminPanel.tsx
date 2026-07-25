@@ -29,6 +29,10 @@ import AdminBitrefill from "@/components/AdminBitrefill";
 import AdminKinguin from "@/components/AdminKinguin";
 import AdminCBDEau from "@/components/AdminCBDEau";
 import AdminApiCredentials from "@/components/AdminApiCredentials";
+import AdminReseller from "@/components/AdminReseller";
+import AdminResellerSource from "@/components/AdminResellerSource";
+import AdminResellerImport from "@/components/AdminResellerImport";
+
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
