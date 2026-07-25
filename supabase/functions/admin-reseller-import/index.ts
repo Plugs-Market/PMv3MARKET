@@ -180,11 +180,34 @@ Deno.serve(async (req) => {
       const src = await loadSource(supabase, String(body.source_id || ""));
       const res = await callSupplier(src.base_url, src.apiKey, { action: "catalog" });
 
+      // Produits déjà importés : on tolère les liens partiels (modification du produit,
+      // source recréée, remote_id perdu) en retombant sur reseller_meta.
       const { data: imported } = await supabase
         .from("products")
-        .select("reseller_remote_id")
-        .eq("reseller_source_id", src.id);
-      const importedIds = (imported || []).map((r: any) => r.reseller_remote_id);
+        .select("id, reseller_source_id, reseller_remote_id, reseller_meta")
+        .or("reseller_remote_id.not.is.null,reseller_source_id.not.is.null,reseller_meta.not.is.null");
+      const importedIds: string[] = [];
+      for (const r of (imported || []) as any[]) {
+        const meta = r.reseller_meta || {};
+        const belongs =
+          r.reseller_source_id === src.id ||
+          (!r.reseller_source_id && meta.supplier_label && meta.supplier_label === src.label);
+        if (!belongs) continue;
+        let remoteId = r.reseller_remote_id;
+        if (!remoteId && meta.supplier_name) {
+          const match = (res.products || []).find((x: any) => x.name === meta.supplier_name);
+          if (match) remoteId = match.id;
+        }
+        if (remoteId) importedIds.push(remoteId);
+        // auto-réparation du lien fournisseur
+        if (!r.reseller_source_id || (remoteId && !r.reseller_remote_id)) {
+          await supabase
+            .from("products")
+            .update({ reseller_source_id: src.id, reseller_remote_id: remoteId ?? r.reseller_remote_id })
+            .eq("id", r.id);
+        }
+      }
+
 
       // local categories for the import selector
       const { data: cats } = await supabase.from("categories").select("id, name, sort_order").order("sort_order");
@@ -313,12 +336,17 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_imported") {
+      // Un produit reste "importé" tant qu'il garde une trace fournisseur,
+      // même si le produit a été modifié / le lien partiellement perdu.
       const { data } = await supabase
         .from("products")
         .select("id, price, image_url, reseller_source_id, reseller_remote_id, reseller_meta, created_at")
-        .not("reseller_remote_id", "is", null)
+        .or("reseller_remote_id.not.is.null,reseller_source_id.not.is.null,reseller_meta.not.is.null")
         .order("created_at", { ascending: false });
-      return json({ success: true, products: data || [] });
+      const products = (data || []).filter(
+        (p: any) => p.reseller_remote_id || p.reseller_source_id || p.reseller_meta,
+      );
+      return json({ success: true, products });
     }
 
     if (action === "unlink_product") {
@@ -326,11 +354,12 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "product_id requis" }, 400);
       const { error } = await supabase
         .from("products")
-        .update({ reseller_source_id: null, reseller_remote_id: null })
+        .update({ reseller_source_id: null, reseller_remote_id: null, reseller_meta: null })
         .eq("id", id);
       if (error) return json({ error: error.message }, 500);
       return json({ success: true });
     }
+
 
     return json({ error: "Action inconnue" }, 400);
   } catch (e: any) {
