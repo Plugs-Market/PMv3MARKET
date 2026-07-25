@@ -663,14 +663,22 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
     return <PageImageGallery images={imgs} alt={block.text || ""} align={block.align} />;
   }
   if (block.type === "button") {
-    if (!block.url) return null;
-    const external = /^https?:\/\//i.test(block.url);
+    const btns = (block.buttons && block.buttons.length > 0
+      ? block.buttons
+      : [{ label: block.text, url: block.url }]).filter((b) => b.url);
+    if (btns.length === 0) return null;
+    const justify = block.align === "center" ? "justify-center" : block.align === "right" ? "justify-end" : "justify-start";
     return (
-      <div className={alignClass}>
-        <a href={block.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
-          {block.text || "Ouvrir"}
-        </a>
+      <div className={`flex flex-wrap items-center gap-2 ${justify}`}>
+        {btns.map((b, i) => {
+          const external = /^https?:\/\//i.test(b.url);
+          return (
+            <a key={i} href={b.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
+              {b.label || "Ouvrir"}
+            </a>
+          );
+        })}
       </div>
     );
   }
