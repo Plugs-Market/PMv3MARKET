@@ -84,12 +84,12 @@ Deno.serve(async (req) => {
     if (action === "ping") {
       const { data: settings } = await supabase
         .from("site_settings")
-        .select("site_name")
+        .select("site_title")
         .limit(1)
         .maybeSingle();
       return json({
         success: true,
-        shop: { name: settings?.site_name ?? "Boutique" },
+        shop: { name: settings?.site_title ?? "Boutique" },
         key: {
           label: key.label,
           discount_percent: Number(key.discount_percent) || 0,
@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
       const factor = 1 - discount / 100;
 
       const [catsRes, subsRes, prodsRes, pcRes, psRes] = await Promise.all([
-        supabase.from("categories").select("id, name, sort_order, icon_url").order("sort_order"),
+        supabase.from("categories").select("id, name, sort_order, image_url, icon").order("sort_order"),
         supabase.from("subcategories").select("id, name, category_id, sort_order").order("sort_order"),
         supabase
           .from("products")
@@ -170,7 +170,8 @@ Deno.serve(async (req) => {
             id: c.id,
             name: await decryptAES(c.name),
             sort_order: c.sort_order,
-            icon_url: c.icon_url ?? null,
+            image_url: c.image_url ?? null,
+            icon: c.icon ?? null,
           })),
       );
       const allowedCatIds = new Set(outCats.map((c) => c.id));
