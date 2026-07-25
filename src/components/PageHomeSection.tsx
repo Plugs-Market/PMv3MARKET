@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
+import { getNavIcon } from "@/lib/navIcons";
 
 export type HomeSectionId = "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog";
 
@@ -61,8 +62,13 @@ const promoDiscount = (p: DBProduct): number => {
  * Rend une section "home page" (catégories, best-sellers, nouveautés, avis,
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
-const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [] }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[]; productIds?: string[] }) => {
+const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
   const { products, categories, loading } = useShopData();
+  /** Titre / icône personnalisables depuis le Page Builder. */
+  const H = (defIcon: any, defTitle: string) => ({
+    icon: iconOverride ? getNavIcon(iconOverride) : defIcon,
+    title: (titleOverride || "").trim() || defTitle,
+  });
   const navigate = useNavigate();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(sectionId === "blog");
@@ -123,8 +129,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={LayoutGrid}
-          title="Catégories"
+          {...H(LayoutGrid, "Catégories")}
           action={
             <button onClick={() => navigate("/")} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
@@ -167,8 +172,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={Star}
-          title="Best-sellers"
+          {...H(Star, "Best-sellers")}
           action={
             <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
@@ -193,8 +197,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={Sparkles}
-          title="Nouveautés"
+          {...H(Sparkles, "Nouveautés")}
           action={
             <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
               Tous les produits <ArrowRight size={12} />
@@ -227,8 +230,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={Flame}
-          title="Promotions"
+          {...H(Flame, "Promotions")}
           action={
             <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
               Toutes les offres <ArrowRight size={12} />
@@ -251,8 +253,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={MessageSquareQuote}
-          title="Avis clients"
+          {...H(MessageSquareQuote, "Avis clients")}
           action={
             reviews.length > 0 ? (
               <div className="flex items-center gap-1.5">
@@ -314,8 +315,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     return (
       <section>
         <SectionHeader
-          icon={Newspaper}
-          title="Derniers articles"
+          {...H(Newspaper, "Derniers articles")}
           action={
             <Link to="/blog" className="text-xs text-primary hover:underline flex items-center gap-1">
               Voir le blog <ArrowRight size={12} />
