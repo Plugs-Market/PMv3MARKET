@@ -35,6 +35,32 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
     return () => window.removeEventListener("keydown", onKey);
   }, [canPrev, canNext, onClose]);
 
+  // Bloque le scroll de la page en arrière-plan tant que la popup est ouverte
+  useEffect(() => {
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const prev = {
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      touchAction: body.style.touchAction,
+    };
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    body.style.touchAction = "none";
+    return () => {
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.width = prev.width;
+      body.style.overflow = prev.overflow;
+      body.style.touchAction = prev.touchAction;
+      window.scrollTo({ top: scrollY, left: 0, behavior: "auto" });
+    };
+  }, []);
+
   if (count === 0) return null;
 
   const onTouchStart = (e: React.TouchEvent) => {
@@ -71,7 +97,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm overflow-hidden"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm overflow-hidden touch-none overscroll-contain"
       onClick={onClose}
     >
       <button
@@ -108,7 +134,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
       )}
 
       <div
-        className="relative w-full h-full overflow-hidden"
+        className="relative w-full h-full overflow-hidden touch-none"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
