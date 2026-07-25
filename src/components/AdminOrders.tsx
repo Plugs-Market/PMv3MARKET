@@ -617,7 +617,23 @@ const AdminOrders = ({
                         {paymentIcon(order.payment_method)}
                         {PAYMENT_LABELS[order.payment_method || ""] || order.payment_method || "—"}
                       </span>
-                      <span className="ml-auto text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
+                      {(order.reseller_labels || []).length > 0 && (
+                        <>
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-primary/40 bg-primary/15 text-primary shrink-0">
+                            API
+                          </span>
+                          {(order.reseller_labels || []).map((lbl) => (
+                            <span
+                              key={lbl}
+                              className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-accent/40 bg-accent/15 text-accent max-w-[90px] truncate"
+                              title={lbl}
+                            >
+                              {lbl}
+                            </span>
+                          ))}
+                        </>
+                      )}
+
                     </div>
                   </button>
                 </div>
