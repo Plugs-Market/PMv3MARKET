@@ -162,6 +162,21 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return data;
   };
 
+  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string }>>({});
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const token = localStorage.getItem("plugs_market_token");
+      if (!token) return;
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "list_product_api_sources", session_token: token },
+      });
+      if (!cancelled && data?.success) setApiSources(data.sources || {});
+    })();
+    return () => { cancelled = true; };
+  }, [products.length]);
+
+
   const pendingScrollIdRef = useRef<string | null>(null);
 
   const enterForm = (mode: "add" | "edit", name?: string) => {
