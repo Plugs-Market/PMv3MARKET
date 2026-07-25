@@ -99,6 +99,18 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
 
   const activeProducts = useMemo(() => products.filter((p) => p.is_active !== false), [products]);
 
+  /** Sélection manuelle prioritaire, sinon filtre par catégories. */
+  const manualList = useMemo(() => {
+    if (productIds.length === 0) return null;
+    const byId = new Map(activeProducts.map((p) => [p.id, p]));
+    return productIds.map((id) => byId.get(id)).filter(Boolean) as DBProduct[];
+  }, [productIds, activeProducts]);
+
+  const scopedProducts = useMemo(() => {
+    if (categoryIds.length === 0) return activeProducts;
+    return activeProducts.filter((p) => (p.category_ids || []).some((c) => categoryIds.includes(c)));
+  }, [activeProducts, categoryIds]);
+
   const avgRating = useMemo(
     () => (reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0),
     [reviews],
