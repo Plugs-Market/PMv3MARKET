@@ -696,7 +696,9 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
   if (block.type === "button") {
     const btns = (block.buttons && block.buttons.length > 0
       ? block.buttons
-      : [{ label: block.text, url: block.url }]).filter((b) => b.url);
+      : [{ label: block.text, url: block.url }])
+      .map((b) => ({ ...b, url: resolvePageLink(b.url) }))
+      .filter((b) => b.url);
     if (btns.length === 0) return null;
     const justify = block.align === "center" ? "justify-center" : block.align === "right" ? "justify-end" : "justify-start";
     return (
@@ -713,6 +715,7 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
       </div>
     );
   }
+
   return null;
 };
 
