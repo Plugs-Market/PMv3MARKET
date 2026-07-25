@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { updateShopDataCache, useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift, PackagePlus } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminStocks from "@/components/AdminStocks";
