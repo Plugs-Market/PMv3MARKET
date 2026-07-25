@@ -515,20 +515,53 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
               })}
             </div>
 
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
-              <LayoutPanelTop size={16} className="text-primary" /> Bloc Nav-Bar
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-4">
+              <LayoutPanelTop size={16} className="text-primary" /> Nav-Bar en bas de page
             </h3>
             <p className="text-[11px] text-muted-foreground -mt-2">
-              Affichez une barre de navigation personnalisée sur cette page.
+              Barre de navigation fixée automatiquement en bas de la page. Elle est toujours le dernier bloc.
             </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock("nav_bar")] })}
-                className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
-                <LayoutPanelTop size={16} className="text-primary" />
-                <span className="text-[10px] text-foreground text-center leading-tight">Nav-Bar</span>
-              </button>
-            </div>
+            {(() => {
+              const navBarBlock = editing.blocks.find((b) => b.type === "nav_bar");
+              if (!navBarBlock) {
+                return (
+                  <button
+                    onClick={() => setEditing({ ...editing, blocks: sortNavBarLast([...editing.blocks, newBlock("nav_bar")]) })}
+                    className="w-full p-3 rounded-xl bg-card card-neon-border flex items-center justify-center gap-2 hover:neon-glow transition-all active:scale-95">
+                    <LayoutPanelTop size={16} className="text-primary" />
+                    <span className="text-[10px] text-foreground">Ajouter une Nav-Bar</span>
+                  </button>
+                );
+              }
+              return (
+                <div className="p-3 rounded-xl bg-card card-neon-border space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LayoutPanelTop size={14} className="text-primary shrink-0" />
+                    <span className="text-xs font-semibold text-foreground flex-1">Nav-Bar</span>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== navBarBlock.id) })}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[11px]">Barre de navigation à afficher</Label>
+                    <Select value={navBarBlock.url || undefined} onValueChange={(v) => patchBlock(navBarBlock.id, { url: v })}>
+                      <SelectTrigger><SelectValue placeholder="Choisir un menu…" /></SelectTrigger>
+                      <SelectContent>
+                        {navMenus.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.name}{m.is_default ? " (par défaut)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Menus créés dans l'outil Nav Menu. Affiché en bas de cette page.
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
 
