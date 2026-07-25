@@ -1,7 +1,7 @@
-// Public edge function: appelée par tous les clients à l'ouverture de l'app.
-// Si l'auto-post Discord des changelogs est activé, publie le dernier changelog
-// (s'il n'a pas déjà été publié) dans le salon/forum configuré.
+// Edge function réservée aux admins (et aux automatisations serveur) :
+// publie le dernier changelog dans le salon/forum Discord configuré.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
