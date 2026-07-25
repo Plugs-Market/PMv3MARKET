@@ -4324,6 +4324,74 @@ export type Database = {
         }
         Relationships: []
       }
+      reseller_payouts: {
+        Row: {
+          amount_eur: number
+          attempts: number
+          created_at: string
+          crypto_amount: number | null
+          currency: string | null
+          destination_address: string | null
+          error: string | null
+          fee_eur: number | null
+          id: string
+          items: Json
+          order_id: string
+          sent_at: string | null
+          source_id: string | null
+          source_label: string | null
+          status: string
+          txid: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount_eur?: number
+          attempts?: number
+          created_at?: string
+          crypto_amount?: number | null
+          currency?: string | null
+          destination_address?: string | null
+          error?: string | null
+          fee_eur?: number | null
+          id?: string
+          items?: Json
+          order_id: string
+          sent_at?: string | null
+          source_id?: string | null
+          source_label?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number
+          attempts?: number
+          created_at?: string
+          crypto_amount?: number | null
+          currency?: string | null
+          destination_address?: string | null
+          error?: string | null
+          fee_eur?: number | null
+          id?: string
+          items?: Json
+          order_id?: string
+          sent_at?: string | null
+          source_id?: string | null
+          source_label?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reseller_payouts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "reseller_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reseller_sources: {
         Row: {
           api_key_encrypted: string
@@ -4335,6 +4403,10 @@ export type Database = {
           key_prefix: string | null
           label: string
           last_sync_at: string | null
+          payout_addresses: Json
+          payout_addresses_synced_at: string | null
+          payout_enabled: boolean
+          payout_max_eur: number
           updated_at: string
           updated_by: string | null
         }
@@ -4348,6 +4420,10 @@ export type Database = {
           key_prefix?: string | null
           label: string
           last_sync_at?: string | null
+          payout_addresses?: Json
+          payout_addresses_synced_at?: string | null
+          payout_enabled?: boolean
+          payout_max_eur?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -4361,6 +4437,10 @@ export type Database = {
           key_prefix?: string | null
           label?: string
           last_sync_at?: string | null
+          payout_addresses?: Json
+          payout_addresses_synced_at?: string | null
+          payout_enabled?: boolean
+          payout_max_eur?: number
           updated_at?: string
           updated_by?: string | null
         }
