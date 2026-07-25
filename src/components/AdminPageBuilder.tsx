@@ -4,7 +4,7 @@ import {
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
   LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
-  Megaphone, PanelTop,
+  Megaphone, PanelTop, ChevronUp, ChevronDown,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -48,6 +48,7 @@ export interface PageBlock {
   buttons?: { label: string; url: string }[];
   announcements?: { id: string; text: string; enabled: boolean }[];
   items?: string[];
+  productIds?: string[];
   bgColor?: string | null;
   textColor?: string | null;
 }
@@ -101,6 +102,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
     ? [{ id: crypto.randomUUID?.() ?? String(Math.random()), text: "Votre annonce ici…", enabled: true }]
     : [],
   items: [],
+  productIds: [],
   bgColor: null,
   textColor: null,
 });
@@ -145,6 +147,7 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
               }))
           : [],
         items: Array.isArray(b.items) ? b.items.map((v: unknown) => String(v)).filter(Boolean) : [],
+        productIds: Array.isArray(b.productIds) ? b.productIds.map((v: unknown) => String(v)).filter(Boolean) : [],
         bgColor: b.bgColor ? String(b.bgColor) : null,
         textColor: b.textColor ? String(b.textColor) : null,
       }))
@@ -507,6 +510,20 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             onChange={(items) => patchBlock(block.id, { items })}
                           />
                         )}
+                        {["best_sellers", "new_products", "promos"].includes(block.type) && (
+                          <>
+                            <CategorySelector
+                              label="Catégories des produits affichés"
+                              selected={block.items ?? []}
+                              onChange={(items) => patchBlock(block.id, { items })}
+                              disabled={(block.productIds ?? []).length > 0}
+                            />
+                            <ProductSelector
+                              selected={block.productIds ?? []}
+                              onChange={(productIds) => patchBlock(block.id, { productIds })}
+                            />
+                          </>
+                        )}
                       </div>
                     )}
 
@@ -848,8 +865,13 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 };
 
 
-/** Sélecteur de catégories pour le bloc "Catégories". */
-const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
+/** Sélecteur de catégories (bloc Catégories + sections produits). */
+const CategorySelector = ({
+  selected,
+  onChange,
+  label = "Catégories affichées",
+  disabled = false,
+}: { selected: string[]; onChange: (v: string[]) => void; label?: string; disabled?: boolean }) => {
   const { categories } = useShopData();
   const all = selected.length === 0;
   const sorted = categories.slice().sort((a, b) => a.sort_order - b.sort_order);
@@ -859,8 +881,8 @@ const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange
   };
 
   return (
-    <div className="space-y-2 pt-2 border-t border-border/50">
-      <Label className="text-[11px]">Catégories affichées</Label>
+    <div className={`space-y-2 pt-2 border-t border-border/50 ${disabled ? "opacity-50 pointer-events-none" : ""}`}>
+      <Label className="text-[11px]">{label}</Label>
       <div className="flex gap-2">
         <Button size="sm" variant={all ? "default" : "outline"} onClick={() => onChange([])}>
           Toutes
@@ -892,11 +914,93 @@ const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange
         </div>
       )}
       <p className="text-[10px] text-muted-foreground">
-        {all ? "Toutes les catégories seront affichées." : `${selected.length} catégorie(s) sélectionnée(s).`}
+        {disabled
+          ? "Ignoré : une sélection manuelle de produits est active."
+          : all ? "Toutes les catégories seront affichées." : `${selected.length} catégorie(s) sélectionnée(s).`}
       </p>
     </div>
   );
 };
+
+/** Sélection manuelle de produits (recherche, ajout, retrait, ordre). */
+const ProductSelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
+  const { products } = useShopData();
+  const [search, setSearch] = useState("");
+
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const results = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return products
+      .filter((p) => p.is_active !== false && !selected.includes(p.id) && p.name.toLowerCase().includes(q))
+      .slice(0, 20);
+  }, [products, search, selected]);
+
+  const move = (index: number, dir: -1 | 1) => {
+    const next = [...selected];
+    const t = index + dir;
+    if (t < 0 || t >= next.length) return;
+    [next[index], next[t]] = [next[t], next[index]];
+    onChange(next);
+  };
+
+  return (
+    <div className="space-y-2 pt-2 border-t border-border/50">
+      <Label className="text-[11px]">Produits spécifiques (prioritaire)</Label>
+      <Input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Rechercher un produit…"
+        className="h-8 text-xs"
+      />
+      {search.trim() && (
+        <div className="max-h-40 overflow-y-auto rounded-lg border border-border/50 divide-y divide-border/40">
+          {results.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground p-2">Aucun produit trouvé.</p>
+          ) : (
+            results.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => { onChange([...selected, p.id]); setSearch(""); }}
+                className="w-full flex items-center gap-2 p-2 text-xs text-left hover:bg-muted/40"
+              >
+                <Plus size={12} className="text-primary shrink-0" />
+                <span className="truncate">{p.name}</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+      {selected.length > 0 && (
+        <div className="rounded-lg border border-border/50 divide-y divide-border/40">
+          {selected.map((id, i) => (
+            <div key={id} className="flex items-center gap-2 p-2 text-xs">
+              <span className="text-muted-foreground w-4 shrink-0">{i + 1}</span>
+              <span className="truncate flex-1">{byId.get(id)?.name ?? "Produit introuvable"}</span>
+              <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)}>
+                <ChevronUp size={12} />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === selected.length - 1} onClick={() => move(i, 1)}>
+                <ChevronDown size={12} />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive"
+                onClick={() => onChange(selected.filter((x) => x !== id))}>
+                <Trash2 size={12} />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-[10px] text-muted-foreground">
+        {selected.length === 0
+          ? "Aucun produit sélectionné : la section reste automatique."
+          : `${selected.length} produit(s) affiché(s) dans cet ordre.`}
+      </p>
+    </div>
+  );
+};
+
+
 
 export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; preview?: boolean }) => {
   if (block.type === "nav_bar") return <PageNavBar menuId={block.url} preview={preview} />;
@@ -914,6 +1018,7 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
         sectionId={block.type as HomeSectionId}
         limit={Math.max(1, Math.min(50, block.size || 12))}
         categoryIds={block.items ?? []}
+        productIds={block.productIds ?? []}
       />
     );
   }

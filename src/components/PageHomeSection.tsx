@@ -61,7 +61,7 @@ const promoDiscount = (p: DBProduct): number => {
  * Rend une section "home page" (catégories, best-sellers, nouveautés, avis,
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
-const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[] }) => {
+const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [] }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[]; productIds?: string[] }) => {
   const { products, categories, loading } = useShopData();
   const navigate = useNavigate();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
@@ -98,6 +98,18 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionI
   }, [sectionId]);
 
   const activeProducts = useMemo(() => products.filter((p) => p.is_active !== false), [products]);
+
+  /** Sélection manuelle prioritaire, sinon filtre par catégories. */
+  const manualList = useMemo(() => {
+    if (productIds.length === 0) return null;
+    const byId = new Map(activeProducts.map((p) => [p.id, p]));
+    return productIds.map((id) => byId.get(id)).filter(Boolean) as DBProduct[];
+  }, [productIds, activeProducts]);
+
+  const scopedProducts = useMemo(() => {
+    if (categoryIds.length === 0) return activeProducts;
+    return activeProducts.filter((p) => (p.category_ids || []).some((c) => categoryIds.includes(c)));
+  }, [activeProducts, categoryIds]);
 
   const avgRating = useMemo(
     () => (reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0),
@@ -149,7 +161,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionI
   }
 
   if (sectionId === "best_sellers") {
-    const list = activeProducts.filter((p) => p.is_pinned).slice(0, limit);
+    const list = (manualList ?? scopedProducts.filter((p) => p.is_pinned)).slice(0, limit);
     if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
     if (list.length === 0) return null;
     return (
@@ -175,10 +187,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionI
   }
 
   if (sectionId === "new_products") {
-    const list = activeProducts
+    const list = (manualList ?? scopedProducts
       .slice()
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, limit);
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())).slice(0, limit);
     return (
       <section>
         <SectionHeader
@@ -208,10 +219,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionI
   }
 
   if (sectionId === "promos") {
-    const list = activeProducts
+    const list = (manualList ?? scopedProducts
       .filter((p) => p.variants.some((v) => v.promo_price != null && (v.promo_price as number) > 0))
-      .slice(0, limit)
-      .sort((a, b) => promoDiscount(b) - promoDiscount(a));
+      .sort((a, b) => promoDiscount(b) - promoDiscount(a))).slice(0, limit);
     if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
     if (list.length === 0) return null;
     return (
