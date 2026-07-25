@@ -348,11 +348,76 @@ const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
                   />
                 </div>
 
+                <div className="rounded-lg border border-border/60 bg-background/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Wallet size={14} className="text-primary shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold">Paiement auto du fournisseur</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          Envoi crypto du prix d'achat dès qu'une commande passe en « livrée »
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={!!s.payout_enabled}
+                      onCheckedChange={(v) => togglePayout(s, v)}
+                    />
+                  </div>
+
+                  {s.payout_enabled && (
+                    <>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(["btc", "ltc", "eth"] as const).map((c) =>
+                          s.payout_addresses?.[c] ? (
+                            <Badge key={c} variant="outline" className="text-[9px] font-mono gap-1">
+                              {c.toUpperCase()} {String(s.payout_addresses[c]).slice(0, 8)}…
+                            </Badge>
+                          ) : null,
+                        )}
+                        {!s.payout_addresses || Object.keys(s.payout_addresses).length === 0 ? (
+                          <span className="text-[10px] text-muted-foreground">Aucune adresse récupérée</span>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-[10px]">Plafond auto par paiement (€)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100000"
+                          defaultValue={s.payout_max_eur ?? 500}
+                          onBlur={(e) => {
+                            const v = Number(e.target.value) || 0;
+                            if (v !== Number(s.payout_max_eur ?? 500)) updateMaxEur(s, v);
+                          }}
+                          className="h-8"
+                        />
+                        <p className="text-[10px] text-muted-foreground">
+                          Au-delà, le paiement attend une validation manuelle.
+                        </p>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full gap-1.5 h-8"
+                        onClick={() => syncAddresses(s)}
+                        disabled={syncing === s.id}
+                      >
+                        {syncing === s.id ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
+                        Synchroniser les adresses crypto
+                      </Button>
+                    </>
+                  )}
+                </div>
+
                 {r && (
                   <p className={`text-[11px] flex items-center gap-1 ${r.ok ? "text-emerald-400" : "text-destructive"}`}>
                     {r.ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />} {r.text}
                   </p>
                 )}
+
 
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" className="flex-1" onClick={() => test(s)} disabled={testing === s.id}>
