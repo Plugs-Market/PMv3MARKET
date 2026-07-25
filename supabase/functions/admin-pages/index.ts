@@ -86,7 +86,10 @@ function sanitizeBlocks(raw: unknown) {
       id: typeof (b as any).id === "string" && (b as any).id ? String((b as any).id).slice(0, 60) : crypto.randomUUID(),
       type,
       text: String((b as any).text ?? "").slice(0, 8000),
-      url: safeUrl((b as any).url),
+      // nav_bar stocke un ID de menu (UUID) dans `url`, pas une URL.
+      url: type === "nav_bar"
+        ? String((b as any).url ?? "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 60)
+        : safeUrl((b as any).url),
       level: Math.max(1, Math.min(3, Number((b as any).level) || 2)),
       align: ["left", "center", "right"].includes(String((b as any).align)) ? String((b as any).align) : "left",
       size: Math.max(1, Math.min(120, Number((b as any).size) || 24)),
