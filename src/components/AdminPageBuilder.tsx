@@ -866,7 +866,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 
 
 /** Sélecteur de catégories (bloc Catégories + sections produits). */
-const CategorySelector = ({
+export const CategorySelector = ({
   selected,
   onChange,
   label = "Catégories affichées",
@@ -923,7 +923,7 @@ const CategorySelector = ({
 };
 
 /** Sélection manuelle de produits (recherche, ajout, retrait, ordre). */
-const ProductSelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
+export const ProductSelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
   const { products } = useShopData();
   const [search, setSearch] = useState("");
 
