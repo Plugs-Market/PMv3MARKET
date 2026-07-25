@@ -45,6 +45,9 @@ export interface PageBlock {
   size: number;
   images?: string[];
   buttons?: { label: string; url: string }[];
+  announcements?: { id: string; text: string; enabled: boolean }[];
+  bgColor?: string | null;
+  textColor?: string | null;
 }
 
 export interface CustomPage {
@@ -92,6 +95,11 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   size: isSectionBlock(type) ? 12 : 24,
   images: [],
   buttons: type === "button" ? [{ label: "Cliquez ici", url: "" }] : [],
+  announcements: type === "announcements"
+    ? [{ id: crypto.randomUUID?.() ?? String(Math.random()), text: "Votre annonce ici…", enabled: true }]
+    : [],
+  bgColor: null,
+  textColor: null,
 });
 
 
@@ -124,6 +132,17 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
         buttons: Array.isArray(b.buttons) && b.buttons.length > 0
           ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
           : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
+        announcements: Array.isArray(b.announcements)
+          ? b.announcements
+              .filter((a: any) => a && typeof a.text === "string")
+              .map((a: any) => ({
+                id: String(a.id ?? crypto.randomUUID?.() ?? Math.random()),
+                text: String(a.text).slice(0, 500),
+                enabled: a.enabled !== false,
+              }))
+          : [],
+        bgColor: b.bgColor ? String(b.bgColor) : null,
+        textColor: b.textColor ? String(b.textColor) : null,
       }))
   );
 };
@@ -549,14 +568,73 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     </button>
                   );
                 }
+                const anns = existing.announcements ?? [];
+                const patchAnns = (next: PageBlock["announcements"]) => patchBlock(existing.id, { announcements: next });
                 return (
-                  <div key={t} className="p-3 rounded-xl bg-card card-neon-border flex items-center gap-2">
-                    <Icon size={14} className="text-primary shrink-0" />
-                    <span className="text-xs font-semibold text-foreground flex-1">{BLOCK_DEFS[t].label}</span>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
-                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== existing.id) })}>
-                      <Trash2 size={14} />
-                    </Button>
+                  <div key={t} className="p-3 rounded-xl bg-card card-neon-border space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Icon size={14} className="text-primary shrink-0" />
+                      <span className="text-xs font-semibold text-foreground flex-1">{BLOCK_DEFS[t].label}</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                        onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== existing.id) })}>
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+
+                    {t === "announcements" && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] text-muted-foreground">
+                          Annonces propres à cette page (indépendantes de la page d'accueil).
+                        </p>
+                        {anns.map((a, ai) => (
+                          <div key={a.id} className="flex items-start gap-2">
+                            <Textarea
+                              value={a.text}
+                              onChange={(e) => patchAnns(anns.map((x) => (x.id === a.id ? { ...x, text: e.target.value.slice(0, 500) } : x)))}
+                              placeholder={`Annonce ${ai + 1}`}
+                              rows={2}
+                              className="text-xs bg-secondary/40"
+                            />
+                            <div className="flex flex-col gap-1 shrink-0">
+                              <Switch
+                                checked={a.enabled}
+                                onCheckedChange={(v) => patchAnns(anns.map((x) => (x.id === a.id ? { ...x, enabled: v } : x)))}
+                              />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                                onClick={() => patchAnns(anns.filter((x) => x.id !== a.id))}>
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                        <Button variant="outline" size="sm" className="w-full text-xs"
+                          onClick={() => patchAnns([...anns, { id: crypto.randomUUID?.() ?? String(Math.random()), text: "", enabled: true }])}>
+                          <Plus size={13} className="mr-1" /> Ajouter une annonce
+                        </Button>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Couleur de fond</Label>
+                            <div className="flex items-center gap-2">
+                              <input type="color" value={existing.bgColor || "#0b1220"}
+                                onChange={(e) => patchBlock(existing.id, { bgColor: e.target.value })}
+                                className="h-8 w-10 rounded bg-transparent border border-border" />
+                              <Button variant="ghost" size="sm" className="text-[10px] px-2"
+                                onClick={() => patchBlock(existing.id, { bgColor: null })}>Auto</Button>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Couleur du texte</Label>
+                            <div className="flex items-center gap-2">
+                              <input type="color" value={existing.textColor || "#ffffff"}
+                                onChange={(e) => patchBlock(existing.id, { textColor: e.target.value })}
+                                className="h-8 w-10 rounded bg-transparent border border-border" />
+                              <Button variant="ghost" size="sm" className="text-[10px] px-2"
+                                onClick={() => patchBlock(existing.id, { textColor: null })}>Auto</Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -761,7 +839,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; preview?: boolean }) => {
   if (block.type === "nav_bar") return <PageNavBar menuId={block.url} preview={preview} />;
   if (block.type === "hero_banner") return <div className="-mx-4 sm:-mx-4"><HeroBanner /></div>;
-  if (block.type === "announcements") return <div className="-mx-4 sm:-mx-4"><PageAnnouncements /></div>;
+  if (block.type === "announcements") return (
+    <div className="-mx-4 sm:-mx-4">
+      <PageAnnouncements items={block.announcements ?? []} bgColor={block.bgColor} textColor={block.textColor} />
+    </div>
+  );
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
   if (isSectionBlock(block.type)) {
