@@ -40,6 +40,10 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   kinguin: { label: "Kinguin", icon: Gamepad2 },
   cbdeau: { label: "CBD'EAU", icon: Leaf },
   api_credentials: { label: "Clés API", icon: KeyRound },
+  reseller: { label: "API Reseller", icon: Share2 },
+  reseller_source: { label: "Clé Revendeur", icon: PlugZap },
+  reseller_import: { label: "Import API", icon: PackagePlus },
+
   
 };
 
