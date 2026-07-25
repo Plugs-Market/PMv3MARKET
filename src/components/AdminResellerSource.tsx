@@ -433,7 +433,77 @@ const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
           })}
         </div>
       )}
+
+      <div className="mt-8 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Send size={16} className="text-primary" />
+            <h3 className="font-semibold text-sm">Paiements fournisseurs</h3>
+          </div>
+          <Button variant="ghost" size="sm" className="gap-1.5 h-8" onClick={loadPayouts}>
+            <RefreshCw size={13} /> Actualiser
+          </Button>
+        </div>
+
+        {payouts.length === 0 ? (
+          <p className="text-center text-xs text-muted-foreground py-6">Aucun paiement fournisseur pour le moment.</p>
+        ) : (
+          payouts.map((p) => {
+            const st = PAYOUT_STATUS[p.status] ?? PAYOUT_STATUS.pending;
+            return (
+              <Card key={p.id} className="p-3 space-y-2 bg-card/60">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      {p.source_label || "Fournisseur"} — {Number(p.amount_eur).toFixed(2)}€
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Commande #{p.order_id.slice(0, 8)} · {new Date(p.created_at).toLocaleString("fr-FR")}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className={`text-[9px] shrink-0 ${st.className}`}>{st.label}</Badge>
+                </div>
+
+                {p.txid && (
+                  <p className="text-[10px] font-mono break-all text-muted-foreground">
+                    {p.currency?.toUpperCase()} {p.crypto_amount} → {p.destination_address?.slice(0, 14)}…
+                    <br />
+                    tx {p.txid}
+                    {p.fee_eur != null ? ` · frais ~${Number(p.fee_eur).toFixed(2)}€` : ""}
+                  </p>
+                )}
+
+                {p.error && <p className="text-[10px] text-destructive">{p.error}</p>}
+
+                {p.status !== "sent" && p.status !== "skipped" && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="flex-1 gap-1.5 h-8"
+                      onClick={() => retryPayout(p)}
+                      disabled={payoutBusy === p.id}
+                    >
+                      {payoutBusy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Send size={13} />}
+                      Envoyer maintenant
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive gap-1 h-8"
+                      onClick={() => cancelPayout(p)}
+                      disabled={payoutBusy === p.id}
+                    >
+                      <Ban size={13} />
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })
+        )}
+      </div>
     </div>
+
   );
 };
 
