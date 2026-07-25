@@ -917,18 +917,33 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Resolve product types for MEET-UP detection
+      // Resolve product types for MEET-UP detection + reseller origin labels
       const productIds = [...new Set((Object.values(itemsMap).flat() as any[]).map((i) => i.product_id).filter(Boolean))];
       let productTypeMap: Record<string, string> = {};
+      let productResellerMap: Record<string, string> = {};
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from("products")
-          .select("id, product_type")
+          .select("id, product_type, reseller_source_id, reseller_meta")
           .in("id", productIds);
+        const srcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
+        let srcLabels: Record<string, string> = {};
+        if (srcIds.length > 0) {
+          const { data: srcs } = await supabase
+            .from("reseller_sources")
+            .select("id, label")
+            .in("id", srcIds);
+          for (const s of srcs || []) srcLabels[s.id] = s.label;
+        }
         for (const p of products || []) {
           productTypeMap[p.id] = p.product_type || "";
+          const meta = (p.reseller_meta || {}) as any;
+          const label = (p.reseller_source_id ? srcLabels[p.reseller_source_id] : null)
+            || meta.supplier_label || meta.source_label || null;
+          if (label) productResellerMap[p.id] = String(label);
         }
       }
+
 
       // Get tickets for orders
       let ticketsMap: Record<string, { id: string; status: string; message_count: number }> = {};
