@@ -35,7 +35,9 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 const ALLOWED_BLOCKS = [
   "heading", "text", "image", "button", "divider", "spacer",
   "categories", "best_sellers", "new_products", "reviews", "promos", "blog",
+  "nav_bar",
 ];
+
 
 
 function normalizeSlug(raw: unknown): string {
@@ -134,6 +136,20 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       return json({ success: true, menu: data ?? null });
     }
+
+    if (action === "get_nav_menu_public") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "ID requis" }, 400);
+      const { data, error } = await supabase
+        .from("nav_menus")
+        .select("id, name, items")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data ?? null });
+    }
+
+
 
     // ---------- ADMIN ----------
     const admin = await validateAdmin(supabase, session_token || null);

@@ -5,6 +5,7 @@ import {
   GripVertical, ExternalLink, Loader2,
   LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +22,13 @@ import ScrollToTopButton from "@/components/ScrollToTopButton";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { markdownUser } from "@/lib/markdownUser";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
+import PageNavBar from "@/components/PageNavBar";
 
 
 export type PageBlockType =
   | "heading" | "text" | "image" | "button" | "divider" | "spacer"
-  | "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog";
+  | "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog"
+  | "nav_bar";
 
 export interface PageBlock {
   id: string;
@@ -61,6 +64,7 @@ const BLOCK_DEFS: Record<PageBlockType, { label: string; icon: any }> = {
   reviews: { label: "Avis clients", icon: MessageSquareQuote },
   promos: { label: "Promotions", icon: Flame },
   blog: { label: "Derniers articles", icon: Newspaper },
+  nav_bar: { label: "Nav-Bar", icon: LayoutPanelTop },
 };
 
 export const HOME_SECTION_TYPES: PageBlockType[] = [
@@ -109,6 +113,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const [saving, setSaving] = useState(false);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [navMenus, setNavMenus] = useState<{ id: string; name: string; is_default?: boolean }[]>([]);
 
   const sessionToken = () => localStorage.getItem("plugs_market_token");
 
@@ -133,6 +138,14 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   };
 
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await call("list_nav_menus");
+        setNavMenus(data.menus || []);
+      } catch { /* ignore */ }
+    })();
+  }, []);
   useEffect(() => { onEditorActive?.(!!editing); return () => onEditorActive?.(false); }, [editing]);
 
   const createPage = async () => {
@@ -342,6 +355,25 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     </div>
                   )}
 
+                  {block.type === "nav_bar" && (
+                    <div className="space-y-2">
+                      <Label className="text-[11px]">Barre de navigation à afficher</Label>
+                      <Select value={block.url || undefined} onValueChange={(v) => patchBlock(block.id, { url: v })}>
+                        <SelectTrigger><SelectValue placeholder="Choisir un menu…" /></SelectTrigger>
+                        <SelectContent>
+                          {navMenus.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {m.name}{m.is_default ? " (par défaut)" : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[10px] text-muted-foreground">
+                        Menus créés dans l'outil Nav Menu. Affiché en bas de cette page.
+                      </p>
+                    </div>
+                  )}
+
                   {isSectionBlock(block.type) && (
                     <div className="space-y-1">
                       <Label className="text-[11px]">Nombre d'éléments affichés : {block.size}</Label>
@@ -351,7 +383,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     </div>
                   )}
 
-                  {block.type !== "divider" && block.type !== "spacer" && !isSectionBlock(block.type) && (
+                  {block.type !== "divider" && block.type !== "spacer" && block.type !== "nav_bar" && !isSectionBlock(block.type) && (
                     <div className="flex gap-2">
                       {(["left", "center", "right"] as const).map((a) => (
                         <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
@@ -366,7 +398,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             })}
 
             <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t)).map((t) => {
+              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t) && t !== "nav_bar").map((t) => {
                 const Icon = BLOCK_DEFS[t].icon;
                 return (
                   <button key={t}
@@ -398,7 +430,23 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                 );
               })}
             </div>
+
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
+              <LayoutPanelTop size={16} className="text-primary" /> Bloc Nav-Bar
+            </h3>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Affichez une barre de navigation personnalisée sur cette page.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock("nav_bar")] })}
+                className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
+                <LayoutPanelTop size={16} className="text-primary" />
+                <span className="text-[10px] text-foreground text-center leading-tight">Nav-Bar</span>
+              </button>
+            </div>
           </div>
+
 
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -406,7 +454,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             </h3>
             <div className="rounded-lg border border-border p-3 space-y-3">
               {previewHtml.map((b) => (
-                <PageBlockRenderer key={b.id} block={b} />
+                <PageBlockRenderer key={b.id} block={b} preview />
               ))}
             </div>
           </div>
@@ -541,7 +589,8 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   );
 };
 
-export const PageBlockRenderer = ({ block }: { block: PageBlock }) => {
+export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; preview?: boolean }) => {
+  if (block.type === "nav_bar") return <PageNavBar menuId={block.url} preview={preview} />;
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
   if (isSectionBlock(block.type)) {
