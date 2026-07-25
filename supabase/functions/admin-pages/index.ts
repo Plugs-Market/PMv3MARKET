@@ -40,6 +40,22 @@ const ALLOWED_BLOCKS = [
 
 
 
+function safeColor(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : null;
+}
+
+function sanitizeAnnouncements(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 30)
+    .filter((a: any) => a && typeof a.text === "string")
+    .map((a: any) => ({
+      id: typeof a.id === "string" && a.id ? String(a.id).slice(0, 60) : crypto.randomUUID(),
+      text: String(a.text).slice(0, 500),
+      enabled: a.enabled !== false,
+    }));
+}
+
 /** SECURITY: n'accepte que http(s), mailto, tel, chemins internes ou balises {slug}. */
 function safeUrl(raw: unknown): string {
   const s = String(raw ?? "").trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 1000);
@@ -83,6 +99,9 @@ function sanitizeBlocks(raw: unknown) {
             url: safeUrl(x?.url),
           }))
         : [],
+      announcements: sanitizeAnnouncements((b as any).announcements),
+      bgColor: safeColor((b as any).bgColor),
+      textColor: safeColor((b as any).textColor),
     });
   }
   return out;
