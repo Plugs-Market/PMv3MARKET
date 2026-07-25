@@ -137,6 +137,20 @@ Deno.serve(async (req) => {
       return json({ success: true, menu: data ?? null });
     }
 
+    if (action === "get_nav_menu_public") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "ID requis" }, 400);
+      const { data, error } = await supabase
+        .from("nav_menus")
+        .select("id, name, items")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, menu: data ?? null });
+    }
+
+
+
     // ---------- ADMIN ----------
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
