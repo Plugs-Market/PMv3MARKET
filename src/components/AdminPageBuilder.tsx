@@ -190,7 +190,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         title: editing.title,
         slug: editing.slug,
         description: editing.description ?? "",
-        blocks: editing.blocks,
+        blocks: sortNavBarLast(editing.blocks),
         is_published: editing.is_published,
         show_in_nav: editing.show_in_nav,
       });
