@@ -1,0 +1,329 @@
+// Reseller-side module: connect to a supplier shop's `reseller-api` and import
+// its products into this shop.
+//
+// Actions (admin session required):
+//   source_list | source_save | source_delete | test_connection
+//   catalog | import_product | list_imported | unlink_product
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { encryptAES, decryptAES } from "../_shared/aes.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function validateAdmin(supabase: ReturnType<typeof createClient>, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashSessionToken(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+function normalizeUrl(raw: string): string | null {
+  let v = String(raw || "").trim();
+  if (!v) return null;
+  if (!/^https:\/\//i.test(v)) return null;
+  v = v.replace(/\/+$/, "");
+  if (!/\/reseller-api$/i.test(v)) v = `${v}/functions/v1/reseller-api`.replace(/functions\/v1\/functions\/v1/, "functions/v1");
+  return v.slice(0, 500);
+}
+
+function maskKey(k: string) {
+  return k.length <= 12 ? "•".repeat(k.length) : `${k.slice(0, 12)}…${k.slice(-4)}`;
+}
+
+async function callSupplier(baseUrl: string, apiKey: string, payload: Record<string, unknown>) {
+  const res = await fetch(baseUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+    body: JSON.stringify(payload),
+  });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { error: text.slice(0, 200) };
+  }
+  if (!res.ok) throw new Error(data?.error || `Fournisseur: HTTP ${res.status}`);
+  return data;
+}
+
+async function loadSource(supabase: any, id: string) {
+  const { data } = await supabase.from("reseller_sources").select("*").eq("id", id).maybeSingle();
+  if (!data) throw new Error("Source revendeur introuvable");
+  const apiKey = await decryptAES(data.api_key_encrypted);
+  return { ...data, apiKey };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const body = await req.json().catch(() => ({}));
+    const { action, session_token } = body;
+
+    const admin = await validateAdmin(supabase, session_token || null);
+    if (!admin) return json({ error: "Accès refusé" }, 403);
+
+    /* ---------- sources ---------- */
+    if (action === "source_list") {
+      const { data } = await supabase
+        .from("reseller_sources")
+        .select("id, label, base_url, key_prefix, is_active, default_markup_percent, last_sync_at, created_at")
+        .order("created_at", { ascending: false });
+      return json({ success: true, sources: data || [] });
+    }
+
+    if (action === "source_save") {
+      const label = String(body.label || "").trim().slice(0, 80);
+      if (!label) return json({ error: "Nom requis" }, 400);
+      const url = normalizeUrl(body.base_url);
+      if (!url) return json({ error: "URL du fournisseur invalide (https requis)" }, 400);
+      const markup = Math.max(0, Math.min(500, Number(body.default_markup_percent) || 0));
+      const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+
+      if (body.id) {
+        const updates: Record<string, unknown> = {
+          label,
+          base_url: url,
+          default_markup_percent: markup,
+          is_active: body.is_active === undefined ? true : !!body.is_active,
+          updated_by: admin.id as string,
+        };
+        if (rawKey) {
+          if (!/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey)) return json({ error: "Format de clé invalide" }, 400);
+          updates.api_key_encrypted = await encryptAES(rawKey);
+          updates.key_prefix = rawKey.slice(0, 17);
+        }
+        const { error } = await supabase.from("reseller_sources").update(updates).eq("id", body.id);
+        if (error) return json({ error: error.message }, 500);
+        return json({ success: true, id: body.id });
+      }
+
+      if (!/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey)) return json({ error: "Clé API revendeur requise" }, 400);
+      const { data, error } = await supabase
+        .from("reseller_sources")
+        .insert({
+          label,
+          base_url: url,
+          api_key_encrypted: await encryptAES(rawKey),
+          key_prefix: rawKey.slice(0, 17),
+          default_markup_percent: markup,
+          updated_by: admin.id as string,
+        })
+        .select("id")
+        .single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, id: data.id });
+    }
+
+    if (action === "source_delete") {
+      const id = String(body.id || "");
+      if (!id) return json({ error: "id requis" }, 400);
+      const { error } = await supabase.from("reseller_sources").delete().eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "test_connection") {
+      const src = await loadSource(supabase, String(body.id || ""));
+      try {
+        const res = await callSupplier(src.base_url, src.apiKey, { action: "ping" });
+        return json({ success: true, ok: true, shop: res.shop, key: res.key, masked: maskKey(src.apiKey) });
+      } catch (e: any) {
+        return json({ success: true, ok: false, message: e?.message || "Connexion impossible" });
+      }
+    }
+
+    /* ---------- catalog ---------- */
+    if (action === "catalog") {
+      const src = await loadSource(supabase, String(body.source_id || ""));
+      const res = await callSupplier(src.base_url, src.apiKey, { action: "catalog" });
+
+      const { data: imported } = await supabase
+        .from("products")
+        .select("reseller_remote_id")
+        .eq("reseller_source_id", src.id);
+      const importedIds = (imported || []).map((r: any) => r.reseller_remote_id);
+
+      // local categories for the import selector
+      const { data: cats } = await supabase.from("categories").select("id, name, sort_order").order("sort_order");
+      const localCategories = await Promise.all(
+        (cats || []).map(async (c: any) => ({ id: c.id, name: await decryptAES(c.name) })),
+      );
+
+      await supabase.from("reseller_sources").update({ last_sync_at: new Date().toISOString() }).eq("id", src.id);
+
+      return json({
+        success: true,
+        discount_percent: res.discount_percent ?? 0,
+        categories: res.categories || [],
+        subcategories: res.subcategories || [],
+        products: res.products || [],
+        imported_ids: importedIds,
+        local_categories: localCategories,
+        default_markup_percent: Number(src.default_markup_percent) || 0,
+      });
+    }
+
+    /* ---------- import ---------- */
+    if (action === "import_product") {
+      const src = await loadSource(supabase, String(body.source_id || ""));
+      const remoteId = String(body.remote_id || "");
+      if (!remoteId) return json({ error: "remote_id requis" }, 400);
+
+      const markup = Math.max(0, Math.min(500, Number(body.markup_percent) || 0));
+      const categoryId = body.category_id || null;
+      const subcategoryId = body.subcategory_id || null;
+
+      const { data: existing } = await supabase
+        .from("products")
+        .select("id")
+        .eq("reseller_source_id", src.id)
+        .eq("reseller_remote_id", remoteId)
+        .maybeSingle();
+      if (existing) return json({ error: "Ce produit est déjà importé" }, 409);
+
+      const res = await callSupplier(src.base_url, src.apiKey, { action: "catalog" });
+      const p = (res.products || []).find((x: any) => x.id === remoteId);
+      if (!p) return json({ error: "Produit introuvable chez le fournisseur" }, 404);
+
+      const base = Number(p.reseller_price) || 0;
+      const finalPrice = round2(base * (1 + markup / 100));
+      const images: string[] = Array.isArray(p.image_urls) && p.image_urls.length
+        ? p.image_urls
+        : p.image_url
+          ? [p.image_url]
+          : [];
+
+      const { data: maxOrder } = await supabase
+        .from("products")
+        .select("sort_order")
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: newProd, error } = await supabase
+        .from("products")
+        .insert({
+          name: await encryptAES(String(p.name || "Produit revendeur").slice(0, 200)),
+          description: p.description ? await encryptAES(String(p.description).slice(0, 5000)) : null,
+          price: finalPrice,
+          image_url: images[0] || null,
+          image_urls: images,
+          image_group_ids: images.map(() => ""),
+          video_urls: Array.isArray(p.video_urls) ? p.video_urls : [],
+          video_group_ids: (Array.isArray(p.video_urls) ? p.video_urls : []).map(() => ""),
+          product_type: p.product_type || "ENVOIE POSTAL",
+          is_pinned: false,
+          stats_public: false,
+          sort_order: (maxOrder?.sort_order ?? 0) + 1,
+          reseller_source_id: src.id,
+          reseller_remote_id: remoteId,
+          reseller_meta: {
+            supplier_label: src.label,
+            supplier_name: p.name,
+            reseller_price: base,
+            public_price: p.public_price,
+            markup_percent: markup,
+            imported_at: new Date().toISOString(),
+          },
+        } as any)
+        .select("id")
+        .single();
+      if (error) return json({ error: error.message }, 500);
+
+      if (categoryId) await supabase.from("product_categories").insert({ product_id: newProd.id, category_id: categoryId });
+      if (subcategoryId)
+        await supabase.from("product_subcategories").insert({ product_id: newProd.id, subcategory_id: subcategoryId });
+
+      // variants (grouped + ungrouped)
+      const groups = Array.isArray(p.variant_groups) ? p.variant_groups : [];
+      let gi = 0;
+      for (const g of groups) {
+        const { data: grp } = await supabase
+          .from("product_variant_groups")
+          .insert({ product_id: newProd.id, name: g.name || null, sort_order: gi++ })
+          .select("id")
+          .single();
+        let vi = 0;
+        for (const v of g.variants || []) {
+          await supabase.from("product_variants").insert({
+            product_id: newProd.id,
+            group_id: grp?.id ?? null,
+            label: String(v.label || "").slice(0, 120),
+            price: round2((Number(v.reseller_price) || 0) * (1 + markup / 100)),
+            promo_price: v.promo_price != null ? round2(Number(v.promo_price) * (1 + markup / 100)) : null,
+            sort_order: vi++,
+          });
+        }
+      }
+      let fi = 0;
+      for (const v of Array.isArray(p.variants) ? p.variants : []) {
+        await supabase.from("product_variants").insert({
+          product_id: newProd.id,
+          label: String(v.label || "").slice(0, 120),
+          price: round2((Number(v.reseller_price) || 0) * (1 + markup / 100)),
+          promo_price: v.promo_price != null ? round2(Number(v.promo_price) * (1 + markup / 100)) : null,
+          sort_order: fi++,
+        });
+      }
+
+      return json({ success: true, id: newProd.id, price: finalPrice });
+    }
+
+    if (action === "list_imported") {
+      const { data } = await supabase
+        .from("products")
+        .select("id, price, image_url, reseller_source_id, reseller_remote_id, reseller_meta, created_at")
+        .not("reseller_remote_id", "is", null)
+        .order("created_at", { ascending: false });
+      return json({ success: true, products: data || [] });
+    }
+
+    if (action === "unlink_product") {
+      const id = String(body.product_id || "");
+      if (!id) return json({ error: "product_id requis" }, 400);
+      const { error } = await supabase
+        .from("products")
+        .update({ reseller_source_id: null, reseller_remote_id: null })
+        .eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e: any) {
+    console.error("[admin-reseller-import]", e);
+    return json({ error: e?.message || "Erreur interne" }, 500);
+  }
+});
