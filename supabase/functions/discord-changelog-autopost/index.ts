@@ -92,6 +92,9 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json().catch(() => ({}));
+    if (!(await isAutomationAuthorized(supabase, req, body))) {
+      return unauthorizedResponse(corsHeaders);
+    }
     const latest = body?.latest;
     if (!latest?.version || !latest?.title) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_entry" }), {
