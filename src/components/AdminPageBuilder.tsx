@@ -23,6 +23,7 @@ import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryP
 import { markdownUser } from "@/lib/markdownUser";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
 import PageNavBar from "@/components/PageNavBar";
+import PageImageGallery from "@/components/PageImageGallery";
 
 
 export type PageBlockType =
@@ -38,6 +39,7 @@ export interface PageBlock {
   level: number;
   align: "left" | "center" | "right";
   size: number;
+  images?: string[];
 }
 
 export interface CustomPage {
@@ -81,6 +83,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   level: 2,
   align: "left",
   size: isSectionBlock(type) ? 12 : 24,
+  images: [],
 });
 
 
@@ -96,6 +99,7 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
       level: Number(b.level) || 2,
       align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
       size: Number(b.size) || 24,
+      images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
     }));
 };
 
@@ -330,15 +334,48 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                       placeholder="Texte (markdown supporté)" />
                   )}
 
-                  {block.type === "image" && (
-                    <div className="space-y-2">
-                      {block.url && <img src={block.url} alt="" className="w-full max-h-48 object-cover rounded-lg border border-border" />}
-                      <Input value={block.url} onChange={(e) => patchBlock(block.id, { url: e.target.value })} placeholder="URL de l'image" />
-                      <Button variant="outline" size="sm" className="w-full" onClick={() => setPickerFor(block.id)}>
-                        Choisir depuis la bibliothèque
-                      </Button>
-                    </div>
-                  )}
+                  {block.type === "image" && (() => {
+                    const imgs = block.images && block.images.length > 0 ? block.images : (block.url ? [block.url] : []);
+                    const setImgs = (next: string[]) => patchBlock(block.id, { images: next, url: next[0] ?? "" });
+                    return (
+                      <div className="space-y-2">
+                        {imgs.length > 0 && (
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {imgs.map((src, ii) => (
+                              <div key={`${src}-${ii}`} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-card/60">
+                                <img src={src} alt="" className="h-full w-full object-cover" />
+                                <button type="button" aria-label="Retirer l'image"
+                                  onClick={() => setImgs(imgs.filter((_, k) => k !== ii))}
+                                  className="absolute top-1 right-1 h-6 w-6 rounded-full bg-background/80 border border-border flex items-center justify-center text-destructive">
+                                  <Trash2 size={12} />
+                                </button>
+                                <div className="absolute bottom-1 left-1 flex gap-1">
+                                  <button type="button" aria-label="Déplacer à gauche" disabled={ii === 0}
+                                    onClick={() => { const n = [...imgs]; [n[ii - 1], n[ii]] = [n[ii], n[ii - 1]]; setImgs(n); }}
+                                    className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">←</button>
+                                  <button type="button" aria-label="Déplacer à droite" disabled={ii === imgs.length - 1}
+                                    onClick={() => { const n = [...imgs]; [n[ii + 1], n[ii]] = [n[ii], n[ii + 1]]; setImgs(n); }}
+                                    className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">→</button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <Input
+                          value={imgs.length <= 1 ? (imgs[0] ?? "") : ""}
+                          onChange={(e) => setImgs(e.target.value ? [e.target.value, ...imgs.slice(1)] : imgs.slice(1))}
+                          placeholder={imgs.length > 1 ? `${imgs.length} images — utilisez la bibliothèque` : "URL de l'image"}
+                          disabled={imgs.length > 1}
+                        />
+                        <Button variant="outline" size="sm" className="w-full" onClick={() => setPickerFor(block.id)}>
+                          {imgs.length > 0 ? "Ajouter des images depuis la bibliothèque" : "Choisir depuis la bibliothèque"}
+                        </Button>
+                        <p className="text-[10px] text-muted-foreground">
+                          Plusieurs images : affichage en grille avec lecture en carrousel plein écran.
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {block.type === "button" && (
                     <div className="space-y-2">
@@ -475,10 +512,15 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             open={!!pickerFor}
             onClose={() => setPickerFor(null)}
             accept="image"
-            multiple={false}
+            multiple
             onSelect={(items: MediaLibraryItem[]) => {
-              const item = items[0];
-              if (item) patchBlock(pickerFor, { url: item.url });
+              const urls = items.map((it) => it.url).filter(Boolean);
+              if (urls.length > 0) {
+                const current = editing?.blocks.find((b) => b.id === pickerFor);
+                const existing = current?.images && current.images.length > 0 ? current.images : (current?.url ? [current.url] : []);
+                const merged = Array.from(new Set([...existing, ...urls]));
+                patchBlock(pickerFor, { images: merged, url: merged[0] ?? "" });
+              }
               setPickerFor(null);
             }}
           />
@@ -611,13 +653,9 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
     );
   }
   if (block.type === "image") {
-    if (!block.url) return null;
-    return (
-      <div className={alignClass}>
-        <img src={block.url} alt={block.text || ""} loading="lazy"
-          className="inline-block w-full rounded-xl border border-border object-cover" />
-      </div>
-    );
+    const imgs = block.images && block.images.length > 0 ? block.images : (block.url ? [block.url] : []);
+    if (imgs.length === 0) return null;
+    return <PageImageGallery images={imgs} alt={block.text || ""} align={block.align} />;
   }
   if (block.type === "button") {
     if (!block.url) return null;
