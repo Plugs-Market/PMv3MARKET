@@ -116,12 +116,27 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
       });
       setImportedIds((prev) => [...prev, p.id]);
       toast.success(`« ${p.name} » importé à ${Number(d.price).toFixed(2)} €`);
+      loadImported();
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setBusy(null);
     }
   };
+
+  const unlinkProduct = async (id: string) => {
+    setBusy(id);
+    try {
+      await callReseller("unlink_product", { product_id: id });
+      setImported((prev) => prev.filter((x) => x.id !== id));
+      toast.success("Produit détaché du fournisseur");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
