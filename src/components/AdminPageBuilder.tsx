@@ -501,6 +501,12 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                         <input type="range" min={1} max={50} step={1} value={block.size}
                           onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
                         <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
+                        {block.type === "categories" && (
+                          <CategorySelector
+                            selected={block.items ?? []}
+                            onChange={(items) => patchBlock(block.id, { items })}
+                          />
+                        )}
                       </div>
                     )}
 
