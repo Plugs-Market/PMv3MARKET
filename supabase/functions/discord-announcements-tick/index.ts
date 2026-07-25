@@ -32,6 +32,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    const body = await req.json().catch(() => ({}));
+    if (!(await isAutomationAuthorized(supabase, req, body))) {
+      return unauthorizedResponse(corsHeaders);
+    }
+
+
+
     const { data: cfg } = await supabase
       .from("discord_config")
       .select("bot_token_encrypted")
