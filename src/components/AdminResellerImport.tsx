@@ -264,14 +264,39 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                       </Badge>
                     )}
                   </div>
-                  {already ? (
-                    <Badge className="text-[10px] shrink-0">Importé</Badge>
-                  ) : (
-                    <Button size="sm" className="gap-1 shrink-0" onClick={() => importProduct(p)} disabled={busy === p.id}>
-                      {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Download size={13} />}
-                      Importer
-                    </Button>
-                  )}
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        title="Voir les variantes de prix"
+                        aria-label="Voir les variantes de prix"
+                        onClick={() => setVariantsProduct(p)}
+                      >
+                        <Tags size={14} />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        title="Voir les infos du produit"
+                        aria-label="Voir les infos du produit"
+                        onClick={() => setInfoProduct(p)}
+                      >
+                        <Info size={14} />
+                      </Button>
+                    </div>
+                    {already ? (
+                      <Badge className="text-[10px]">Importé</Badge>
+                    ) : (
+                      <Button size="sm" className="gap-1 h-8" onClick={() => importProduct(p)} disabled={busy === p.id}>
+                        {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Download size={13} />}
+                        Importer
+                      </Button>
+                    )}
+                  </div>
+
                 </Card>
               );
             })}
