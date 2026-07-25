@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, PlugZap, Loader2, Save, Trash2, CheckCircle2, XCircle, Plus } from "lucide-react";
+import { ArrowLeft, PlugZap, Loader2, Save, Trash2, CheckCircle2, XCircle, Plus, Wallet, RefreshCw, Send, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
@@ -17,6 +18,26 @@ export type ResellerSource = {
   is_active: boolean;
   default_markup_percent: number;
   last_sync_at: string | null;
+  payout_enabled?: boolean;
+  payout_addresses?: Record<string, string> | null;
+  payout_addresses_synced_at?: string | null;
+  payout_max_eur?: number;
+};
+
+type Payout = {
+  id: string;
+  order_id: string;
+  source_label: string | null;
+  amount_eur: number;
+  currency: string | null;
+  destination_address: string | null;
+  crypto_amount: number | null;
+  fee_eur: number | null;
+  txid: string | null;
+  status: string;
+  error: string | null;
+  created_at: string;
+  sent_at: string | null;
 };
 
 export const callReseller = async (action: string, payload: Record<string, unknown> = {}) => {
@@ -28,6 +49,26 @@ export const callReseller = async (action: string, payload: Record<string, unkno
   if (message) throw new Error(message);
   return data as any;
 };
+
+const callPayout = async (action: string, payload: Record<string, unknown> = {}) => {
+  const session_token = localStorage.getItem("plugs_market_token");
+  const { data, error } = await supabase.functions.invoke("reseller-payout", {
+    body: { action, session_token, ...payload },
+  });
+  const message = await getAdminFunctionErrorMessage(data, error, "Action impossible");
+  if (message) throw new Error(message);
+  return data as any;
+};
+
+const PAYOUT_STATUS: Record<string, { label: string; className: string }> = {
+  pending: { label: "En attente", className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
+  processing: { label: "En cours", className: "bg-sky-500/15 text-sky-400 border-sky-500/30" },
+  sent: { label: "Envoyé", className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
+  failed: { label: "Échec", className: "bg-destructive/15 text-destructive border-destructive/30" },
+  manual: { label: "Validation requise", className: "bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-500/30" },
+  skipped: { label: "Annulé", className: "bg-muted text-muted-foreground border-border" },
+};
+
 
 const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
   const [sources, setSources] = useState<ResellerSource[]>([]);
