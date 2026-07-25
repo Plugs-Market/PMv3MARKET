@@ -45,6 +45,8 @@ interface Order {
   ticket: TicketInfo | null;
   is_verified: boolean;
   has_meetup: boolean;
+  reseller_labels?: string[];
+
 }
 
 const STATUS_OPTIONS = [
@@ -604,7 +606,7 @@ const AdminOrders = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-muted-foreground">
                       <span className="truncate">
                         {new Date(order.created_at).toLocaleDateString("fr-FR", {
                           day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -615,8 +617,25 @@ const AdminOrders = ({
                         {paymentIcon(order.payment_method)}
                         {PAYMENT_LABELS[order.payment_method || ""] || order.payment_method || "—"}
                       </span>
+                      {(order.reseller_labels || []).length > 0 && (
+                        <>
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-primary/40 bg-primary/15 text-primary shrink-0">
+                            API
+                          </span>
+                          {(order.reseller_labels || []).map((lbl) => (
+                            <span
+                              key={lbl}
+                              className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-accent/40 bg-accent/15 text-accent max-w-[90px] truncate"
+                              title={lbl}
+                            >
+                              {lbl}
+                            </span>
+                          ))}
+                        </>
+                      )}
                       <span className="ml-auto text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                     </div>
+
                   </button>
                 </div>
 
