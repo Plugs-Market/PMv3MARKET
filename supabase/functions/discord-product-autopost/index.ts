@@ -1,6 +1,7 @@
-// Public edge function : publie un produit dans le salon/forum Discord configuré.
-// Appelée après la création d'un nouveau produit. Évite tout doublon.
+// Edge function réservée aux admins (et aux automatisations serveur) :
+// publie un produit dans le salon/forum Discord configuré, sans doublon.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
