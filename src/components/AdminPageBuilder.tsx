@@ -4,6 +4,7 @@ import {
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
   LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
+  Megaphone, PanelTop,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -25,12 +26,14 @@ import { markdownUser } from "@/lib/markdownUser";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
 import PageNavBar from "@/components/PageNavBar";
 import PageImageGallery from "@/components/PageImageGallery";
+import HeroBanner from "@/components/HeroBanner";
+import PageAnnouncements from "@/components/PageAnnouncements";
 
 
 export type PageBlockType =
   | "heading" | "text" | "image" | "button" | "divider" | "spacer"
   | "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog"
-  | "nav_bar";
+  | "nav_bar" | "hero_banner" | "announcements";
 
 export interface PageBlock {
   id: string;
@@ -69,6 +72,8 @@ const BLOCK_DEFS: Record<PageBlockType, { label: string; icon: any }> = {
   promos: { label: "Promotions", icon: Flame },
   blog: { label: "Derniers articles", icon: Newspaper },
   nav_bar: { label: "Nav-Bar", icon: LayoutPanelTop },
+  hero_banner: { label: "Hero Banner", icon: PanelTop },
+  announcements: { label: "Annonces défilantes", icon: Megaphone },
 };
 
 export const HOME_SECTION_TYPES: PageBlockType[] = [
@@ -90,10 +95,16 @@ const newBlock = (type: PageBlockType): PageBlock => ({
 });
 
 
+const HEADER_TYPES: PageBlockType[] = ["hero_banner", "announcements"];
+const isHeaderBlock = (t: PageBlockType) => HEADER_TYPES.includes(t);
+
+/** Hero + annonces toujours en tête, Nav-Bar toujours en dernier. */
 const sortNavBarLast = (blocks: PageBlock[]): PageBlock[] => {
+  const hero = blocks.filter((b) => b.type === "hero_banner");
+  const ann = blocks.filter((b) => b.type === "announcements");
   const navBars = blocks.filter((b) => b.type === "nav_bar");
-  const others = blocks.filter((b) => b.type !== "nav_bar");
-  return [...others, ...navBars];
+  const others = blocks.filter((b) => !isHeaderBlock(b.type) && b.type !== "nav_bar");
+  return [...hero, ...ann, ...others, ...navBars];
 };
 
 export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
@@ -237,7 +248,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
     setEditing((e) => {
       if (!e) return e;
       const block = e.blocks[index];
-      if (!block || block.type === "nav_bar") return e;
+      if (!block || block.type === "nav_bar" || isHeaderBlock(block.type)) return e;
       const next = [...e.blocks];
       const target = index + dir;
       if (target < 0 || target >= next.length) return e;
@@ -317,9 +328,9 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             )}
 
             {(() => {
-              const contentBlocks = editing.blocks.filter((b) => b.type !== "nav_bar");
+              const contentBlocks = editing.blocks.filter((b) => b.type !== "nav_bar" && !isHeaderBlock(b.type));
               return editing.blocks.map((block, i) => {
-                if (block.type === "nav_bar") return null;
+                if (block.type === "nav_bar" || isHeaderBlock(block.type)) return null;
                 const contentIndex = contentBlocks.findIndex((b) => b.id === block.id);
                 const def = BLOCK_DEFS[block.type];
                 const Icon = def.icon;
@@ -485,7 +496,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
             })()}
 
             <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t) && t !== "nav_bar").map((t) => {
+              {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t) && t !== "nav_bar" && !isHeaderBlock(t)).map((t) => {
                 const Icon = BLOCK_DEFS[t].icon;
                 return (
                   <button key={t}
@@ -514,6 +525,39 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     <Icon size={16} className="text-primary" />
                     <span className="text-[10px] text-foreground text-center leading-tight">{BLOCK_DEFS[t].label}</span>
                   </button>
+                );
+              })}
+            </div>
+
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-4">
+              <PanelTop size={16} className="text-primary" /> En-tête de page
+            </h3>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Hero Banner et bandeau d'annonces défilantes, identiques à la page d'accueil. Toujours placés en haut de la page.
+            </p>
+            <div className="space-y-2">
+              {HEADER_TYPES.map((t) => {
+                const Icon = BLOCK_DEFS[t].icon;
+                const existing = editing.blocks.find((b) => b.type === t);
+                if (!existing) {
+                  return (
+                    <button key={t}
+                      onClick={() => setEditing({ ...editing, blocks: sortNavBarLast([...editing.blocks, newBlock(t)]) })}
+                      className="w-full p-3 rounded-xl bg-card card-neon-border flex items-center justify-center gap-2 hover:neon-glow transition-all active:scale-95">
+                      <Icon size={16} className="text-primary" />
+                      <span className="text-[10px] text-foreground">Ajouter {BLOCK_DEFS[t].label}</span>
+                    </button>
+                  );
+                }
+                return (
+                  <div key={t} className="p-3 rounded-xl bg-card card-neon-border flex items-center gap-2">
+                    <Icon size={14} className="text-primary shrink-0" />
+                    <span className="text-xs font-semibold text-foreground flex-1">{BLOCK_DEFS[t].label}</span>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== existing.id) })}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
                 );
               })}
             </div>
@@ -716,6 +760,8 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
 
 export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; preview?: boolean }) => {
   if (block.type === "nav_bar") return <PageNavBar menuId={block.url} preview={preview} />;
+  if (block.type === "hero_banner") return <div className="-mx-4 sm:-mx-4"><HeroBanner /></div>;
+  if (block.type === "announcements") return <div className="-mx-4 sm:-mx-4"><PageAnnouncements /></div>;
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
   if (isSectionBlock(block.type)) {

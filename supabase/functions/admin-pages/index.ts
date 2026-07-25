@@ -35,7 +35,7 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
 const ALLOWED_BLOCKS = [
   "heading", "text", "image", "button", "divider", "spacer",
   "categories", "best_sellers", "new_products", "reviews", "promos", "blog",
-  "nav_bar",
+  "nav_bar", "hero_banner", "announcements",
 ];
 
 
