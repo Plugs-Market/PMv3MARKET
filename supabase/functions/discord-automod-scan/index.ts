@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const MAX_CHANNELS_PER_GUILD = 80;
