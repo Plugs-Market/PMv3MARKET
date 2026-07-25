@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
+import { triggerResellerPayout } from "../_shared/reseller-payout-trigger.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -993,6 +995,11 @@ Deno.serve(async (req) => {
         .update({ status })
         .eq("id", order_id);
       if (error) throw error;
+
+      // Auto-payout to reseller suppliers once the order is delivered
+      if (status === "livree") triggerResellerPayout(order_id);
+
+
 
       // Notify user via Telegram (fire-and-forget)
       const { data: orderData } = await supabase.from("orders").select("user_id").eq("id", order_id).maybeSingle();

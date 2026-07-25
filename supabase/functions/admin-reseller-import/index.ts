@@ -98,7 +98,9 @@ Deno.serve(async (req) => {
     if (action === "source_list") {
       const { data } = await supabase
         .from("reseller_sources")
-        .select("id, label, base_url, key_prefix, is_active, default_markup_percent, last_sync_at, created_at")
+        .select(
+          "id, label, base_url, key_prefix, is_active, default_markup_percent, last_sync_at, created_at, payout_enabled, payout_addresses, payout_addresses_synced_at, payout_max_eur",
+        )
         .order("created_at", { ascending: false });
       return json({ success: true, sources: data || [] });
     }
@@ -111,6 +113,12 @@ Deno.serve(async (req) => {
       const markup = Math.max(0, Math.min(500, Number(body.default_markup_percent) || 0));
       const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
 
+      const payoutFields: Record<string, unknown> = {};
+      if (body.payout_enabled !== undefined) payoutFields.payout_enabled = !!body.payout_enabled;
+      if (body.payout_max_eur !== undefined) {
+        payoutFields.payout_max_eur = Math.max(0, Math.min(100000, Number(body.payout_max_eur) || 0));
+      }
+
       if (body.id) {
         const updates: Record<string, unknown> = {
           label,
@@ -118,6 +126,7 @@ Deno.serve(async (req) => {
           default_markup_percent: markup,
           is_active: body.is_active === undefined ? true : !!body.is_active,
           updated_by: admin.id as string,
+          ...payoutFields,
         };
         if (rawKey) {
           if (!/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey)) return json({ error: "Format de clé invalide" }, 400);
@@ -139,12 +148,14 @@ Deno.serve(async (req) => {
           key_prefix: rawKey.slice(0, 17),
           default_markup_percent: markup,
           updated_by: admin.id as string,
+          ...payoutFields,
         })
         .select("id")
         .single();
       if (error) return json({ error: error.message }, 500);
       return json({ success: true, id: data.id });
     }
+
 
     if (action === "source_delete") {
       const id = String(body.id || "");

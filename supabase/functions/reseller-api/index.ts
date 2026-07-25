@@ -12,6 +12,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptAES } from "../_shared/aes.ts";
+import { deriveNextReceiveAddress } from "../_shared/wallet-derive.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -95,8 +97,28 @@ Deno.serve(async (req) => {
           discount_percent: Number(key.discount_percent) || 0,
           scoped_categories: allowedCats.length,
         },
+        payout_supported: true,
       });
     }
+
+    // PAYOUT ADDRESSES — returns a fresh receiving address per available wallet
+    // so the reselling shop can automatically pay this shop in crypto.
+    if (action === "payout_addresses") {
+      const addresses: Record<string, string> = {};
+      for (const cur of ["btc", "ltc", "eth"] as const) {
+        try {
+          const addr = await deriveNextReceiveAddress(supabase, cur);
+          if (addr) addresses[cur] = addr;
+        } catch (e) {
+          console.error(`[reseller-api] payout_addresses ${cur}`, (e as Error).message);
+        }
+      }
+      if (Object.keys(addresses).length === 0) {
+        return json({ error: "Aucun wallet crypto configuré chez le fournisseur" }, 400);
+      }
+      return json({ success: true, addresses, generated_at: new Date().toISOString() });
+    }
+
 
     if (action === "catalog") {
       const discount = Math.max(0, Math.min(95, Number(key.discount_percent) || 0));
