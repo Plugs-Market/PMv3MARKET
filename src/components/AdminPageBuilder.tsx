@@ -90,23 +90,31 @@ const newBlock = (type: PageBlockType): PageBlock => ({
 });
 
 
+const sortNavBarLast = (blocks: PageBlock[]): PageBlock[] => {
+  const navBars = blocks.filter((b) => b.type === "nav_bar");
+  const others = blocks.filter((b) => b.type !== "nav_bar");
+  return [...others, ...navBars];
+};
+
 export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((b: any) => b && BLOCK_DEFS[b.type as PageBlockType])
-    .map((b: any) => ({
-      id: String(b.id ?? crypto.randomUUID?.() ?? Math.random()),
-      type: b.type as PageBlockType,
-      text: String(b.text ?? ""),
-      url: String(b.url ?? ""),
-      level: Number(b.level) || 2,
-      align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
-      size: Number(b.size) || 24,
-      images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
-      buttons: Array.isArray(b.buttons) && b.buttons.length > 0
-        ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
-        : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
-    }));
+  return sortNavBarLast(
+    raw
+      .filter((b: any) => b && BLOCK_DEFS[b.type as PageBlockType])
+      .map((b: any) => ({
+        id: String(b.id ?? crypto.randomUUID?.() ?? Math.random()),
+        type: b.type as PageBlockType,
+        text: String(b.text ?? ""),
+        url: String(b.url ?? ""),
+        level: Number(b.level) || 2,
+        align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
+        size: Number(b.size) || 24,
+        images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
+        buttons: Array.isArray(b.buttons) && b.buttons.length > 0
+          ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
+          : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
+      }))
+  );
 };
 
 interface Props {
