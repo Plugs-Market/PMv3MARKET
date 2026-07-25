@@ -236,11 +236,13 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const moveBlock = (index: number, dir: -1 | 1) =>
     setEditing((e) => {
       if (!e) return e;
+      const block = e.blocks[index];
+      if (!block || block.type === "nav_bar") return e;
       const next = [...e.blocks];
       const target = index + dir;
       if (target < 0 || target >= next.length) return e;
       [next[index], next[target]] = [next[target], next[index]];
-      return { ...e, blocks: next };
+      return { ...e, blocks: sortNavBarLast(next) };
     });
 
   const previewHtml = useMemo(
