@@ -1,15 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off } from "lucide-react";
+import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { callReseller, type ResellerSource } from "@/components/AdminResellerSource";
+
+type RemoteVariant = {
+  label: string;
+  public_price: number;
+  reseller_price: number;
+  promo_price: number | null;
+};
 
 type RemoteProduct = {
   id: string;
@@ -18,11 +28,14 @@ type RemoteProduct = {
   public_price: number;
   reseller_price: number;
   image_url: string | null;
+  image_urls?: string[];
+  video_urls?: string[];
   product_type: string | null;
   category_ids: string[];
-  variant_groups: { name: string; variants: any[] }[];
-  variants: any[];
+  variant_groups: { name: string; variants: RemoteVariant[] }[];
+  variants: RemoteVariant[];
 };
+
 
 type LocalCat = { id: string; name: string };
 
@@ -58,6 +71,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [imported, setImported] = useState<ImportedProduct[]>([]);
   const [loadingImported, setLoadingImported] = useState(true);
+  const [variantsProduct, setVariantsProduct] = useState<RemoteProduct | null>(null);
+  const [infoProduct, setInfoProduct] = useState<RemoteProduct | null>(null);
 
   const loadImported = async () => {
     setLoadingImported(true);
@@ -251,14 +266,39 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                       </Badge>
                     )}
                   </div>
-                  {already ? (
-                    <Badge className="text-[10px] shrink-0">Importé</Badge>
-                  ) : (
-                    <Button size="sm" className="gap-1 shrink-0" onClick={() => importProduct(p)} disabled={busy === p.id}>
-                      {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Download size={13} />}
-                      Importer
-                    </Button>
-                  )}
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        title="Voir les variantes de prix"
+                        aria-label="Voir les variantes de prix"
+                        onClick={() => setVariantsProduct(p)}
+                      >
+                        <Tags size={14} />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        title="Voir les infos du produit"
+                        aria-label="Voir les infos du produit"
+                        onClick={() => setInfoProduct(p)}
+                      >
+                        <Info size={14} />
+                      </Button>
+                    </div>
+                    {already ? (
+                      <Badge className="text-[10px]">Importé</Badge>
+                    ) : (
+                      <Button size="sm" className="gap-1 h-8" onClick={() => importProduct(p)} disabled={busy === p.id}>
+                        {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Download size={13} />}
+                        Importer
+                      </Button>
+                    )}
+                  </div>
+
                 </Card>
               );
             })}
@@ -326,7 +366,125 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         )}
       </div>
+
+      {/* Popup variantes de prix */}
+      <Dialog open={!!variantsProduct} onOpenChange={(o) => !o && setVariantsProduct(null)}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base pr-6 truncate">
+              Variantes · {variantsProduct?.name}
+            </DialogTitle>
+          </DialogHeader>
+          {variantsProduct && (() => {
+            const groups = [
+              ...(variantsProduct.variants?.length
+                ? [{ name: "Sans groupe", variants: variantsProduct.variants }]
+                : []),
+              ...(variantsProduct.variant_groups || []),
+            ].filter((g) => (g.variants || []).length > 0);
+            if (groups.length === 0) {
+              return (
+                <p className="text-sm text-muted-foreground py-4">
+                  Ce produit n'a pas de variante de prix.
+                </p>
+              );
+            }
+            return (
+              <div className="space-y-4">
+                {groups.map((g, gi) => (
+                  <div key={gi} className="space-y-1.5">
+                    <p className="text-xs font-semibold text-primary">{g.name}</p>
+                    <div className="space-y-1">
+                      {g.variants.map((v, vi) => (
+                        <div key={vi} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-2">
+                          <span className="text-xs truncate">{v.label}</span>
+                          <span className="text-[11px] shrink-0 text-muted-foreground">
+                            Public {Number(v.public_price).toFixed(2)} € ·{" "}
+                            <span className="text-primary">Achat {Number(v.reseller_price).toFixed(2)} €</span>
+                            {v.promo_price != null && (
+                              <> · <span className="text-amber-400">Promo {Number(v.promo_price).toFixed(2)} €</span></>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Popup infos produit */}
+      <Dialog open={!!infoProduct} onOpenChange={(o) => !o && setInfoProduct(null)}>
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base pr-6 truncate">{infoProduct?.name}</DialogTitle>
+          </DialogHeader>
+          {infoProduct && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <Badge variant="secondary">Public {infoProduct.public_price.toFixed(2)} €</Badge>
+                <Badge variant="secondary">Achat {infoProduct.reseller_price.toFixed(2)} €</Badge>
+                <Badge variant="secondary">Revente {finalPrice(infoProduct).toFixed(2)} €</Badge>
+                {infoProduct.product_type && <Badge variant="outline">{infoProduct.product_type}</Badge>}
+              </div>
+
+              {infoProduct.description ? (
+                <p className="text-xs text-muted-foreground whitespace-pre-wrap">{infoProduct.description}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">Aucune description.</p>
+              )}
+
+              {(() => {
+                const imgs = Array.from(
+                  new Set([
+                    ...(infoProduct.image_url ? [infoProduct.image_url] : []),
+                    ...(infoProduct.image_urls || []),
+                  ]),
+                );
+                if (imgs.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold">Photos ({imgs.length})</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {imgs.map((u, i) => (
+                        <img
+                          key={i}
+                          src={u}
+                          alt={`${infoProduct.name} ${i + 1}`}
+                          loading="lazy"
+                          className="w-full aspect-square rounded-lg object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {(infoProduct.video_urls || []).length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold">Vidéos ({infoProduct.video_urls!.length})</p>
+                  <div className="space-y-2">
+                    {infoProduct.video_urls!.map((u, i) => (
+                      <video key={i} src={u} controls playsInline preload="metadata" className="w-full rounded-lg" />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[11px] text-muted-foreground">
+                {(infoProduct.variants?.length || 0) +
+                  (infoProduct.variant_groups || []).reduce((n, g) => n + g.variants.length, 0)}{" "}
+                variante(s) de prix disponibles.
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+
 
   );
 };
