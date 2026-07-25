@@ -61,7 +61,7 @@ const promoDiscount = (p: DBProduct): number => {
  * Rend une section "home page" (catégories, best-sellers, nouveautés, avis,
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
-const PageHomeSection = ({ sectionId, limit = 12 }: { sectionId: HomeSectionId; limit?: number }) => {
+const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [] }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[] }) => {
   const { products, categories, loading } = useShopData();
   const navigate = useNavigate();
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
@@ -105,7 +105,8 @@ const PageHomeSection = ({ sectionId, limit = 12 }: { sectionId: HomeSectionId; 
   );
 
   if (sectionId === "categories") {
-    const visible = categories.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, limit);
+    const filtered = categoryIds.length > 0 ? categories.filter((c) => categoryIds.includes(c.id)) : categories;
+    const visible = filtered.slice().sort((a, b) => a.sort_order - b.sort_order).slice(0, limit);
     if (visible.length === 0) return null;
     return (
       <section>

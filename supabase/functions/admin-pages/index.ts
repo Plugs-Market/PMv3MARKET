@@ -103,6 +103,12 @@ function sanitizeBlocks(raw: unknown) {
           }))
         : [],
       announcements: sanitizeAnnouncements((b as any).announcements),
+      items: Array.isArray((b as any).items)
+        ? (b as any).items
+            .slice(0, 100)
+            .map((v: unknown) => String(v ?? "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 60))
+            .filter(Boolean)
+        : [],
       bgColor: safeColor((b as any).bgColor),
       textColor: safeColor((b as any).textColor),
     });
