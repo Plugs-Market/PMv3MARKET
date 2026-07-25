@@ -4,7 +4,7 @@ import {
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
   LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
-  Megaphone, PanelTop,
+  Megaphone, PanelTop, ChevronUp, ChevronDown,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -978,10 +978,10 @@ const ProductSelector = ({ selected, onChange }: { selected: string[]; onChange:
               <span className="text-muted-foreground w-4 shrink-0">{i + 1}</span>
               <span className="truncate flex-1">{byId.get(id)?.name ?? "Produit introuvable"}</span>
               <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)}>
-                <MoveVertical size={12} className="rotate-180" />
+                <ChevronUp size={12} />
               </Button>
               <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === selected.length - 1} onClick={() => move(i, 1)}>
-                <MoveVertical size={12} />
+                <ChevronDown size={12} />
               </Button>
               <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive"
                 onClick={() => onChange(selected.filter((x) => x !== id))}>
@@ -1018,6 +1018,7 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
         sectionId={block.type as HomeSectionId}
         limit={Math.max(1, Math.min(50, block.size || 12))}
         categoryIds={block.items ?? []}
+        productIds={block.productIds ?? []}
       />
     );
   }
