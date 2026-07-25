@@ -1368,6 +1368,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             <Trash2 size={12} />
                           </Button>
                         </div>
+                        {editApiSource && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <CostLabel value={v.price} />
+                            {!!v.promo_price && parseFloat(v.promo_price) > 0 && (
+                              <CostLabel value={v.promo_price} className="opacity-80" />
+                            )}
+                          </div>
+                        )}
                         {v.kinguin_product_id && (
                           <a
                             href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
