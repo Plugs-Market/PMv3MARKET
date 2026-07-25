@@ -113,6 +113,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
   const [textColor, setTextColor] = useState<string>(DEFAULT_ANNOUNCEMENT_TEXT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -230,6 +231,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
             if (!def) return null;
             const Icon = def.icon;
             const isOver = drag.overIndex === index && drag.dragIndex !== index;
+            const isOpen = editingId === block.id;
             return (
               <div
                 key={block.id}
@@ -240,30 +242,50 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                 onDrop={() => drag.onDrop(index)}
                 onDragEnd={drag.onDragEnd}
                 onTouchStart={(e) => drag.onTouchStart(e, index)}
-                className={`flex items-center gap-2 p-3 rounded-xl bg-card card-neon-border transition-all ${
+                className={`rounded-xl bg-card card-neon-border transition-all ${
                   drag.dragIndex === index ? "opacity-50" : ""
                 } ${isOver ? "ring-2 ring-primary" : ""} ${!block.enabled ? "opacity-60" : ""}`}
               >
-                <GripVertical size={18} className="text-muted-foreground shrink-0 cursor-grab touch-none" />
-                <Icon size={18} className="text-primary shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{def.label}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {def.description} · {block.limit} {def.itemLabel}
-                  </p>
+                <div className="flex items-center gap-2 p-3">
+                  <GripVertical size={18} className="text-muted-foreground shrink-0 cursor-grab touch-none" />
+                  <Icon size={18} className="text-primary shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{def.label}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {def.description} · {block.limit} {def.itemLabel}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Modifier le bloc"
+                    aria-expanded={isOpen}
+                    onClick={() => setEditingId(isOpen ? null : block.id)}
+                    className={`p-2 rounded-lg border transition-colors ${
+                      isOpen
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-card text-muted-foreground hover:text-primary hover:border-primary"
+                    }`}
+                  >
+                    <Pencil size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggle(block.id)}
+                    aria-label={block.enabled ? "Masquer" : "Afficher"}
+                    className={`p-2 rounded-lg border transition-colors ${
+                      block.enabled
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    {block.enabled ? <Eye size={16} /> : <EyeOff size={16} />}
+                  </button>
                 </div>
 
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label="Modifier le nombre d'éléments"
-                      className="p-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-                    >
-                      <Pencil size={16} />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 max-h-[70vh] overflow-y-auto space-y-3">
+                {isOpen && (
+                  <div className="border-t border-border/40 p-3 space-y-3">
                     <div className="space-y-1">
                       <Label className="text-xs">Nombre à afficher</Label>
                       <p className="text-[11px] text-muted-foreground">Entre 1 et 50 {def.itemLabel}.</p>
@@ -311,21 +333,8 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                         />
                       </>
                     )}
-                  </PopoverContent>
-                </Popover>
-
-                <button
-                  type="button"
-                  onClick={() => toggle(block.id)}
-                  aria-label={block.enabled ? "Masquer" : "Afficher"}
-                  className={`p-2 rounded-lg border transition-colors ${
-                    block.enabled
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-card text-muted-foreground"
-                  }`}
-                >
-                  {block.enabled ? <Eye size={16} /> : <EyeOff size={16} />}
-                </button>
+                  </div>
+                )}
               </div>
             );
           })}
