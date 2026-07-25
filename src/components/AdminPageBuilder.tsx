@@ -28,6 +28,7 @@ import PageNavBar from "@/components/PageNavBar";
 import PageImageGallery from "@/components/PageImageGallery";
 import HeroBanner from "@/components/HeroBanner";
 import PageAnnouncements from "@/components/PageAnnouncements";
+import { useShopData } from "@/hooks/useShopData";
 
 
 export type PageBlockType =
@@ -46,6 +47,7 @@ export interface PageBlock {
   images?: string[];
   buttons?: { label: string; url: string }[];
   announcements?: { id: string; text: string; enabled: boolean }[];
+  items?: string[];
   bgColor?: string | null;
   textColor?: string | null;
 }
@@ -98,6 +100,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   announcements: type === "announcements"
     ? [{ id: crypto.randomUUID?.() ?? String(Math.random()), text: "Votre annonce ici…", enabled: true }]
     : [],
+  items: [],
   bgColor: null,
   textColor: null,
 });
@@ -141,6 +144,7 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
                 enabled: a.enabled !== false,
               }))
           : [],
+        items: Array.isArray(b.items) ? b.items.map((v: unknown) => String(v)).filter(Boolean) : [],
         bgColor: b.bgColor ? String(b.bgColor) : null,
         textColor: b.textColor ? String(b.textColor) : null,
       }))
@@ -837,6 +841,57 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   );
 };
 
+
+/** Sélecteur de catégories pour le bloc "Catégories". */
+const CategorySelector = ({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) => {
+  const { categories } = useShopData();
+  const all = selected.length === 0;
+  const sorted = categories.slice().sort((a, b) => a.sort_order - b.sort_order);
+
+  const toggle = (id: string) => {
+    onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  };
+
+  return (
+    <div className="space-y-2 pt-2 border-t border-border/50">
+      <Label className="text-[11px]">Catégories affichées</Label>
+      <div className="flex gap-2">
+        <Button size="sm" variant={all ? "default" : "outline"} onClick={() => onChange([])}>
+          Toutes
+        </Button>
+        <Button
+          size="sm"
+          variant={!all ? "default" : "outline"}
+          onClick={() => { if (all && sorted[0]) onChange([sorted[0].id]); }}
+        >
+          Sélection
+        </Button>
+      </div>
+      {!all && (
+        <div className="max-h-48 overflow-y-auto rounded-lg border border-border/50 divide-y divide-border/40">
+          {sorted.length === 0 && (
+            <p className="text-[11px] text-muted-foreground p-2">Aucune catégorie disponible.</p>
+          )}
+          {sorted.map((cat) => (
+            <label key={cat.id} className="flex items-center gap-2 p-2 text-xs cursor-pointer hover:bg-muted/40">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={selected.includes(cat.id)}
+                onChange={() => toggle(cat.id)}
+              />
+              <span className="truncate">{cat.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-[10px] text-muted-foreground">
+        {all ? "Toutes les catégories seront affichées." : `${selected.length} catégorie(s) sélectionnée(s).`}
+      </p>
+    </div>
+  );
+};
+
 export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; preview?: boolean }) => {
   if (block.type === "nav_bar") return <PageNavBar menuId={block.url} preview={preview} />;
   if (block.type === "hero_banner") return <div className="-mx-4 sm:-mx-4"><HeroBanner /></div>;
@@ -848,7 +903,13 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
   const alignClass = block.align === "center" ? "text-center" : block.align === "right" ? "text-right" : "text-left";
 
   if (isSectionBlock(block.type)) {
-    return <PageHomeSection sectionId={block.type as HomeSectionId} limit={Math.max(1, Math.min(50, block.size || 12))} />;
+    return (
+      <PageHomeSection
+        sectionId={block.type as HomeSectionId}
+        limit={Math.max(1, Math.min(50, block.size || 12))}
+        categoryIds={block.items ?? []}
+      />
+    );
   }
   if (block.type === "divider") return <hr className="border-border/60" />;
 
