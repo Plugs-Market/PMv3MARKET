@@ -51,26 +51,32 @@ const CustomPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       <div className="px-4 py-6 max-w-2xl mx-auto">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="mb-4">
-          <ArrowLeft size={20} />
-        </Button>
+        <div className="flex items-center gap-2 mb-4">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          {!loading && (
+            <h1 className="font-display text-2xl font-bold neon-text leading-tight min-w-0 flex-1">
+              {notFound ? "Page introuvable" : title}
+            </h1>
+          )}
+        </div>
 
         {loading ? (
           <p className="text-muted-foreground text-center py-16">Chargement…</p>
         ) : notFound ? (
-          <div className="text-center py-16 space-y-3">
-            <h1 className="font-display text-2xl font-bold neon-text">Page introuvable</h1>
+          <div className="text-center py-16">
             <p className="text-sm text-muted-foreground">Cette page n'existe pas ou n'est pas publiée.</p>
           </div>
         ) : (
           <article className="space-y-4">
-            <h1 className="font-display text-2xl font-bold neon-text mb-4">{title}</h1>
             {blocks.map((b) => (
               <PageBlockRenderer key={b.id} block={b} />
             ))}
           </article>
         )}
       </div>
+
       <ScrollToTopButton />
     </div>
   );
