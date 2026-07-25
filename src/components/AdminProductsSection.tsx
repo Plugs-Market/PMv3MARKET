@@ -185,18 +185,30 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     if (!price || !isFinite(price) || price <= 0) return null;
     return Math.round((price / (1 + editMarkup / 100)) * 100) / 100;
   };
-  const CostLabel = ({ value, className = "" }: { value: string | number | null | undefined; className?: string }) => {
+  const CostLabel = ({
+    value,
+    strike = false,
+    muted = false,
+  }: { value: string | number | null | undefined; strike?: boolean; muted?: boolean }) => {
     const cost = costOf(value);
     if (cost == null) return null;
     return (
       <span
-        className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 ${className}`}
+        className={`inline-flex items-baseline gap-1 text-[10px] leading-none px-1.5 py-1 rounded-md border ${
+          muted
+            ? "bg-muted/30 text-muted-foreground/70 border-border/40"
+            : "bg-amber-500/[0.07] text-amber-300/90 border-amber-500/20"
+        }`}
         title={`Prix d'achat revendeur (marge ${editMarkup}%)`}
       >
-        Achat {cost.toFixed(2)}€
+        <span className="uppercase tracking-wide opacity-60">Achat</span>
+        <span className={`font-medium tabular-nums ${strike ? "line-through decoration-[1.5px]" : ""}`}>
+          {cost.toFixed(2)}€
+        </span>
       </span>
     );
   };
+
 
 
 
@@ -1306,14 +1318,16 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             <Trash2 size={12} />
                           </Button>
                         </div>
-                        {editApiSource && (
-                          <div className="ml-[26px] flex flex-wrap items-center gap-1.5">
-                            <CostLabel value={v.price} />
-                            {!!v.promo_price && parseFloat(v.promo_price) > 0 && (
-                              <CostLabel value={v.promo_price} className="opacity-80" />
-                            )}
-                          </div>
-                        )}
+                        {editApiSource && (() => {
+                          const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                          return (
+                            <div className="ml-[26px] flex flex-wrap items-center gap-1.5">
+                              <CostLabel value={v.price} strike={hasPromo} muted={hasPromo} />
+                              {hasPromo && <CostLabel value={v.promo_price} />}
+                            </div>
+                          );
+                        })()}
+
                         {v.kinguin_product_id && (
                           <a
                             href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
@@ -1388,14 +1402,16 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             <Trash2 size={12} />
                           </Button>
                         </div>
-                        {editApiSource && (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <CostLabel value={v.price} />
-                            {!!v.promo_price && parseFloat(v.promo_price) > 0 && (
-                              <CostLabel value={v.promo_price} className="opacity-80" />
-                            )}
-                          </div>
-                        )}
+                        {editApiSource && (() => {
+                          const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <CostLabel value={v.price} strike={hasPromo} muted={hasPromo} />
+                              {hasPromo && <CostLabel value={v.promo_price} />}
+                            </div>
+                          );
+                        })()}
+
                         {v.kinguin_product_id && (
                           <a
                             href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
