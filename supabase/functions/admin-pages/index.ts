@@ -40,6 +40,15 @@ const ALLOWED_BLOCKS = [
 
 
 
+/** SECURITY: n'accepte que http(s), mailto, tel, chemins internes ou balises {slug}. */
+function safeUrl(raw: unknown): string {
+  const s = String(raw ?? "").trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 1000);
+  if (!s) return "";
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(s)) return s;
+  if (/^\/(?!\/)/.test(s) || /^\{[a-z0-9_-]{1,60}\}/i.test(s)) return s;
+  return "";
+}
+
 function normalizeSlug(raw: unknown): string {
   return String(raw ?? "")
     .toLowerCase()
@@ -61,17 +70,17 @@ function sanitizeBlocks(raw: unknown) {
       id: typeof (b as any).id === "string" && (b as any).id ? String((b as any).id).slice(0, 60) : crypto.randomUUID(),
       type,
       text: String((b as any).text ?? "").slice(0, 8000),
-      url: String((b as any).url ?? "").slice(0, 1000),
+      url: safeUrl((b as any).url),
       level: Math.max(1, Math.min(3, Number((b as any).level) || 2)),
       align: ["left", "center", "right"].includes(String((b as any).align)) ? String((b as any).align) : "left",
       size: Math.max(1, Math.min(120, Number((b as any).size) || 24)),
       images: Array.isArray((b as any).images)
-        ? (b as any).images.slice(0, 20).map((u: unknown) => String(u ?? "").slice(0, 1000)).filter(Boolean)
+        ? (b as any).images.slice(0, 20).map((u: unknown) => safeUrl(u)).filter(Boolean)
         : [],
       buttons: Array.isArray((b as any).buttons)
         ? (b as any).buttons.slice(0, 8).map((x: any) => ({
             label: String(x?.label ?? "").slice(0, 200),
-            url: String(x?.url ?? "").slice(0, 1000),
+            url: safeUrl(x?.url),
           }))
         : [],
     });
@@ -92,7 +101,9 @@ function sanitizeNavItems(raw: unknown) {
       label: String((it as any).label ?? "").slice(0, 40),
       icon: String((it as any).icon ?? "Circle").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || "Circle",
       kind,
-      target: String((it as any).target ?? "").slice(0, 300),
+      target: kind === "tab"
+        ? String((it as any).target ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0, 40)
+        : safeUrl((it as any).target).slice(0, 300),
     });
   }
   return out;

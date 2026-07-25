@@ -30,3 +30,17 @@ export const resolvePageLink = (url: string): string => {
     return RESERVED_PAGE_TAGS[slug] ?? `/p/${slug}`;
   });
 };
+
+/**
+ * SECURITY: n'autorise que les URLs sûres (http(s), mailto, tel, chemins
+ * relatifs internes). Bloque javascript:, data:, vbscript:, blob:, file:…
+ * Retourne "" si l'URL est jugée dangereuse.
+ */
+export const safePageUrl = (url: string): string => {
+  const s = String(url ?? "").trim().replace(/[\u0000-\u001f\u007f]/g, "");
+  if (!s) return "";
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(s)) return s;
+  // Chemin interne uniquement (pas de //evil.com)
+  if (/^\/(?!\/)/.test(s) || /^\{[a-z0-9_-]{1,60}\}/i.test(s)) return s;
+  return "";
+};

@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
-import { resolvePageLink, RESERVED_PAGE_TAGS } from "@/lib/pageLinks";
+import { resolvePageLink, safePageUrl, RESERVED_PAGE_TAGS } from "@/lib/pageLinks";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import AdminNavMenus from "@/components/AdminNavMenus";
 
@@ -744,7 +744,8 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
     const btns = (block.buttons && block.buttons.length > 0
       ? block.buttons
       : [{ label: block.text, url: block.url }])
-      .map((b) => ({ ...b, url: resolvePageLink(b.url) }))
+      // SECURITY: bloque javascript:/data: et autres schémas dangereux
+      .map((b) => ({ ...b, url: safePageUrl(resolvePageLink(b.url)) }))
       .filter((b) => b.url);
     if (btns.length === 0) return null;
     const justify = block.align === "center" ? "justify-center" : block.align === "right" ? "justify-end" : "justify-start";
