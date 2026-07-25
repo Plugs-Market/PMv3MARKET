@@ -39,12 +39,14 @@ const PageNavBar = ({ menuId, preview }: Props) => {
 
   const handleClick = (item: NavItem) => {
     if (preview) return;
+    // SECURITY: n'ouvre que des URLs sûres (bloque javascript:, data:, …)
+    const safe = safePageUrl(item.target);
     if (item.kind === "url") {
-      window.open(item.target, "_blank", "noopener,noreferrer");
+      if (/^https?:\/\//i.test(safe)) window.open(safe, "_blank", "noopener,noreferrer");
       return;
     }
-    if (item.kind === "route") { navigate(item.target || "/"); return; }
-    navigate(`/?tab=${item.target}`);
+    if (item.kind === "route") { navigate(safe.startsWith("/") ? safe : "/"); return; }
+    navigate(`/?tab=${encodeURIComponent(item.target)}`);
   };
 
   const isItemActive = (item: NavItem) =>
