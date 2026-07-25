@@ -606,7 +606,7 @@ const AdminOrders = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-muted-foreground">
                       <span className="truncate">
                         {new Date(order.created_at).toLocaleDateString("fr-FR", {
                           day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -633,8 +633,9 @@ const AdminOrders = ({
                           ))}
                         </>
                       )}
-
+                      <span className="ml-auto text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                     </div>
+
                   </button>
                 </div>
 
