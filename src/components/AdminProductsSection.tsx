@@ -162,7 +162,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return data;
   };
 
-  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string }>>({});
+  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number }>>({});
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -175,6 +175,29 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     })();
     return () => { cancelled = true; };
   }, [products.length]);
+
+  // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
+  const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
+  const editMarkup = editApiSource?.markup_percent;
+  const costOf = (value: string | number | null | undefined) => {
+    if (editMarkup == null || !(editMarkup >= 0)) return null;
+    const price = typeof value === "number" ? value : parseFloat(String(value ?? ""));
+    if (!price || !isFinite(price) || price <= 0) return null;
+    return Math.round((price / (1 + editMarkup / 100)) * 100) / 100;
+  };
+  const CostLabel = ({ value, className = "" }: { value: string | number | null | undefined; className?: string }) => {
+    const cost = costOf(value);
+    if (cost == null) return null;
+    return (
+      <span
+        className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 ${className}`}
+        title={`Prix d'achat revendeur (marge ${editMarkup}%)`}
+      >
+        Achat {cost.toFixed(2)}€
+      </span>
+    );
+  };
+
 
 
   const pendingScrollIdRef = useRef<string | null>(null);
@@ -937,7 +960,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 step="0.01"
                 min="0"
               />
+              {editApiSource && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30">
+                    API · {editApiSource.label}
+                  </span>
+                  <CostLabel value={form.price} />
+                  {editMarkup != null && (
+                    <span className="text-[10px] text-muted-foreground">marge {editMarkup}%</span>
+                  )}
+                </div>
+              )}
             </div>
+
 
             {/* Cashback parrainage */}
             <div className="rounded-xl border border-border bg-secondary/30 p-3 space-y-3">
@@ -1271,6 +1306,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             <Trash2 size={12} />
                           </Button>
                         </div>
+                        {editApiSource && (
+                          <div className="ml-[26px] flex flex-wrap items-center gap-1.5">
+                            <CostLabel value={v.price} />
+                            {!!v.promo_price && parseFloat(v.promo_price) > 0 && (
+                              <CostLabel value={v.promo_price} className="opacity-80" />
+                            )}
+                          </div>
+                        )}
                         {v.kinguin_product_id && (
                           <a
                             href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
@@ -1345,6 +1388,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             <Trash2 size={12} />
                           </Button>
                         </div>
+                        {editApiSource && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <CostLabel value={v.price} />
+                            {!!v.promo_price && parseFloat(v.promo_price) > 0 && (
+                              <CostLabel value={v.promo_price} className="opacity-80" />
+                            )}
+                          </div>
+                        )}
                         {v.kinguin_product_id && (
                           <a
                             href={`https://www.kinguin.net/category/${v.kinguin_product_id}`}
