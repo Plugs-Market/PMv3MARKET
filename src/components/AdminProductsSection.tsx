@@ -162,7 +162,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return data;
   };
 
-  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string }>>({});
+  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number }>>({});
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -175,6 +175,29 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     })();
     return () => { cancelled = true; };
   }, [products.length]);
+
+  // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
+  const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
+  const editMarkup = editApiSource?.markup_percent;
+  const costOf = (value: string | number | null | undefined) => {
+    if (editMarkup == null || !(editMarkup >= 0)) return null;
+    const price = typeof value === "number" ? value : parseFloat(String(value ?? ""));
+    if (!price || !isFinite(price) || price <= 0) return null;
+    return Math.round((price / (1 + editMarkup / 100)) * 100) / 100;
+  };
+  const CostLabel = ({ value, className = "" }: { value: string | number | null | undefined; className?: string }) => {
+    const cost = costOf(value);
+    if (cost == null) return null;
+    return (
+      <span
+        className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 ${className}`}
+        title={`Prix d'achat revendeur (marge ${editMarkup}%)`}
+      >
+        Achat {cost.toFixed(2)}€
+      </span>
+    );
+  };
+
 
 
   const pendingScrollIdRef = useRef<string | null>(null);
