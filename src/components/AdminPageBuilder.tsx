@@ -90,23 +90,31 @@ const newBlock = (type: PageBlockType): PageBlock => ({
 });
 
 
+const sortNavBarLast = (blocks: PageBlock[]): PageBlock[] => {
+  const navBars = blocks.filter((b) => b.type === "nav_bar");
+  const others = blocks.filter((b) => b.type !== "nav_bar");
+  return [...others, ...navBars];
+};
+
 export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((b: any) => b && BLOCK_DEFS[b.type as PageBlockType])
-    .map((b: any) => ({
-      id: String(b.id ?? crypto.randomUUID?.() ?? Math.random()),
-      type: b.type as PageBlockType,
-      text: String(b.text ?? ""),
-      url: String(b.url ?? ""),
-      level: Number(b.level) || 2,
-      align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
-      size: Number(b.size) || 24,
-      images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
-      buttons: Array.isArray(b.buttons) && b.buttons.length > 0
-        ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
-        : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
-    }));
+  return sortNavBarLast(
+    raw
+      .filter((b: any) => b && BLOCK_DEFS[b.type as PageBlockType])
+      .map((b: any) => ({
+        id: String(b.id ?? crypto.randomUUID?.() ?? Math.random()),
+        type: b.type as PageBlockType,
+        text: String(b.text ?? ""),
+        url: String(b.url ?? ""),
+        level: Number(b.level) || 2,
+        align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
+        size: Number(b.size) || 24,
+        images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
+        buttons: Array.isArray(b.buttons) && b.buttons.length > 0
+          ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
+          : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
+      }))
+  );
 };
 
 interface Props {
@@ -182,7 +190,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
         title: editing.title,
         slug: editing.slug,
         description: editing.description ?? "",
-        blocks: editing.blocks,
+        blocks: sortNavBarLast(editing.blocks),
         is_published: editing.is_published,
         show_in_nav: editing.show_in_nav,
       });
@@ -228,11 +236,13 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const moveBlock = (index: number, dir: -1 | 1) =>
     setEditing((e) => {
       if (!e) return e;
+      const block = e.blocks[index];
+      if (!block || block.type === "nav_bar") return e;
       const next = [...e.blocks];
       const target = index + dir;
       if (target < 0 || target >= next.length) return e;
       [next[index], next[target]] = [next[target], next[index]];
-      return { ...e, blocks: next };
+      return { ...e, blocks: sortNavBarLast(next) };
     });
 
   const previewHtml = useMemo(
@@ -306,187 +316,173 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
               <p className="text-xs text-muted-foreground">Aucun bloc. Ajoutez-en un ci-dessous.</p>
             )}
 
-            {editing.blocks.map((block, i) => {
-              const def = BLOCK_DEFS[block.type];
-              const Icon = def.icon;
-              return (
-                <div key={block.id} className="p-3 rounded-xl bg-card card-neon-border space-y-3">
-                  <div className="flex items-center gap-2">
-                    <GripVertical size={14} className="text-muted-foreground shrink-0" />
-                    <Icon size={14} className="text-primary shrink-0" />
-                    <span className="text-xs font-semibold text-foreground flex-1">{def.label}</span>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, -1)} disabled={i === 0}>↑</Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, 1)} disabled={i === editing.blocks.length - 1}>↓</Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
-                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== block.id) })}>
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-
-                  {block.type === "heading" && (
-                    <div className="space-y-2">
-                      <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Titre" />
-                      <div className="flex gap-2">
-                        {[1, 2, 3].map((lvl) => (
-                          <Button key={lvl} size="sm" variant={block.level === lvl ? "default" : "outline"}
-                            onClick={() => patchBlock(block.id, { level: lvl })}>H{lvl}</Button>
-                        ))}
-                      </div>
+            {(() => {
+              const contentBlocks = editing.blocks.filter((b) => b.type !== "nav_bar");
+              return editing.blocks.map((block, i) => {
+                if (block.type === "nav_bar") return null;
+                const contentIndex = contentBlocks.findIndex((b) => b.id === block.id);
+                const def = BLOCK_DEFS[block.type];
+                const Icon = def.icon;
+                return (
+                  <div key={block.id} className="p-3 rounded-xl bg-card card-neon-border space-y-3">
+                    <div className="flex items-center gap-2">
+                      <GripVertical size={14} className="text-muted-foreground shrink-0" />
+                      <Icon size={14} className="text-primary shrink-0" />
+                      <span className="text-xs font-semibold text-foreground flex-1">{def.label}</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, -1)} disabled={contentIndex === 0}>↑</Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, 1)} disabled={contentIndex === contentBlocks.length - 1}>↓</Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                        onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== block.id) })}>
+                        <Trash2 size={14} />
+                      </Button>
                     </div>
-                  )}
 
-                  {block.type === "text" && (
-                    <Textarea rows={4} value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })}
-                      placeholder="Texte (markdown supporté)" />
-                  )}
-
-                  {block.type === "image" && (() => {
-                    const imgs = block.images && block.images.length > 0 ? block.images : (block.url ? [block.url] : []);
-                    const setImgs = (next: string[]) => patchBlock(block.id, { images: next, url: next[0] ?? "" });
-                    return (
+                    {block.type === "heading" && (
                       <div className="space-y-2">
-                        {imgs.length > 0 && (
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {imgs.map((src, ii) => (
-                              <div key={`${src}-${ii}`} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-card/60">
-                                <img src={src} alt="" className="h-full w-full object-cover" />
-                                <button type="button" aria-label="Retirer l'image"
-                                  onClick={() => setImgs(imgs.filter((_, k) => k !== ii))}
-                                  className="absolute top-1 right-1 h-6 w-6 rounded-full bg-background/80 border border-border flex items-center justify-center text-destructive">
-                                  <Trash2 size={12} />
-                                </button>
-                                <div className="absolute bottom-1 left-1 flex gap-1">
-                                  <button type="button" aria-label="Déplacer à gauche" disabled={ii === 0}
-                                    onClick={() => { const n = [...imgs]; [n[ii - 1], n[ii]] = [n[ii], n[ii - 1]]; setImgs(n); }}
-                                    className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">←</button>
-                                  <button type="button" aria-label="Déplacer à droite" disabled={ii === imgs.length - 1}
-                                    onClick={() => { const n = [...imgs]; [n[ii + 1], n[ii]] = [n[ii], n[ii + 1]]; setImgs(n); }}
-                                    className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">→</button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <Input
-                          value={imgs.length <= 1 ? (imgs[0] ?? "") : ""}
-                          onChange={(e) => setImgs(e.target.value ? [e.target.value, ...imgs.slice(1)] : imgs.slice(1))}
-                          placeholder={imgs.length > 1 ? `${imgs.length} images — utilisez la bibliothèque` : "URL de l'image"}
-                          disabled={imgs.length > 1}
-                        />
-                        <Button variant="outline" size="sm" className="w-full" onClick={() => setPickerFor(block.id)}>
-                          {imgs.length > 0 ? "Ajouter des images depuis la bibliothèque" : "Choisir depuis la bibliothèque"}
-                        </Button>
-                        <p className="text-[10px] text-muted-foreground">
-                          Plusieurs images : affichage en grille avec lecture en carrousel plein écran.
-                        </p>
-                      </div>
-                    );
-                  })()}
-
-                  {block.type === "button" && (() => {
-                    const btns = block.buttons && block.buttons.length > 0
-                      ? block.buttons
-                      : [{ label: block.text, url: block.url }];
-                    const setBtns = (next: { label: string; url: string }[]) =>
-                      patchBlock(block.id, { buttons: next, text: next[0]?.label ?? "", url: next[0]?.url ?? "" });
-                    return (
-                      <div className="space-y-3">
-                        {btns.map((b, bi) => (
-                          <div key={bi} className="space-y-2 rounded-lg border border-border/60 p-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-muted-foreground flex-1">Bouton {bi + 1}</span>
-                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === 0}
-                                onClick={() => { const n = [...btns]; [n[bi - 1], n[bi]] = [n[bi], n[bi - 1]]; setBtns(n); }}>←</Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === btns.length - 1}
-                                onClick={() => { const n = [...btns]; [n[bi + 1], n[bi]] = [n[bi], n[bi + 1]]; setBtns(n); }}>→</Button>
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" disabled={btns.length === 1}
-                                onClick={() => setBtns(btns.filter((_, k) => k !== bi))}>
-                                <Trash2 size={12} />
-                              </Button>
-                            </div>
-                            <Input value={b.label} placeholder="Libellé"
-                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
-                            <Input value={b.url} placeholder="Lien (https://…, /cart ou {slug})"
-                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
-                            <Select value="" onValueChange={(v) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: v } : x)))}>
-                              <SelectTrigger className="h-8 text-[11px]">
-                                <SelectValue placeholder="Insérer une page…" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {Object.keys(RESERVED_PAGE_TAGS).map((t) => (
-                                  <SelectItem key={t} value={`{${t}}`}>{`{${t}}`} → {RESERVED_PAGE_TAGS[t]}</SelectItem>
-                                ))}
-                                {pages.map((p) => (
-                                  <SelectItem key={p.id} value={`{${p.slug}}`}>{`{${p.slug}}`} → {p.title}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            {b.url.includes("{") && (
-                              <p className="text-[10px] text-muted-foreground">Résolu en : {resolvePageLink(b.url)}</p>
-                            )}
-                          </div>
-                        ))}
-                        <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
-                          onClick={() => setBtns([...btns, { label: "Cliquez ici", url: "" }])}>
-                          + Ajouter un bouton
-                        </Button>
-                        <p className="text-[10px] text-muted-foreground">
-                          Plusieurs boutons : affichés sur la même ligne. Utilisez les balises {"{slug}"} pour lier une page du site.
-                        </p>
-
-                      </div>
-                    );
-                  })()}
-
-                  {block.type === "spacer" && (
-                    <div className="space-y-1">
-                      <Label className="text-[11px]">Hauteur : {block.size}px</Label>
-                      <input type="range" min={8} max={120} step={4} value={block.size}
-                        onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
-                    </div>
-                  )}
-
-                  {block.type === "nav_bar" && (
-                    <div className="space-y-2">
-                      <Label className="text-[11px]">Barre de navigation à afficher</Label>
-                      <Select value={block.url || undefined} onValueChange={(v) => patchBlock(block.id, { url: v })}>
-                        <SelectTrigger><SelectValue placeholder="Choisir un menu…" /></SelectTrigger>
-                        <SelectContent>
-                          {navMenus.map((m) => (
-                            <SelectItem key={m.id} value={m.id}>
-                              {m.name}{m.is_default ? " (par défaut)" : ""}
-                            </SelectItem>
+                        <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Titre" />
+                        <div className="flex gap-2">
+                          {[1, 2, 3].map((lvl) => (
+                            <Button key={lvl} size="sm" variant={block.level === lvl ? "default" : "outline"}
+                              onClick={() => patchBlock(block.id, { level: lvl })}>H{lvl}</Button>
                           ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-[10px] text-muted-foreground">
-                        Menus créés dans l'outil Nav Menu. Affiché en bas de cette page.
-                      </p>
-                    </div>
-                  )}
+                        </div>
+                      </div>
+                    )}
 
-                  {isSectionBlock(block.type) && (
-                    <div className="space-y-1">
-                      <Label className="text-[11px]">Nombre d'éléments affichés : {block.size}</Label>
-                      <input type="range" min={1} max={50} step={1} value={block.size}
-                        onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
-                      <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
-                    </div>
-                  )}
+                    {block.type === "text" && (
+                      <Textarea rows={4} value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })}
+                        placeholder="Texte (markdown supporté)" />
+                    )}
 
-                  {block.type !== "divider" && block.type !== "spacer" && block.type !== "nav_bar" && !isSectionBlock(block.type) && (
-                    <div className="flex gap-2">
-                      {(["left", "center", "right"] as const).map((a) => (
-                        <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
-                          onClick={() => patchBlock(block.id, { align: a })}>
-                          {a === "left" ? "Gauche" : a === "center" ? "Centre" : "Droite"}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    {block.type === "image" && (() => {
+                      const imgs = block.images && block.images.length > 0 ? block.images : (block.url ? [block.url] : []);
+                      const setImgs = (next: string[]) => patchBlock(block.id, { images: next, url: next[0] ?? "" });
+                      return (
+                        <div className="space-y-2">
+                          {imgs.length > 0 && (
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {imgs.map((src, ii) => (
+                                <div key={`${src}-${ii}`} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-card/60">
+                                  <img src={src} alt="" className="h-full w-full object-cover" />
+                                  <button type="button" aria-label="Retirer l'image"
+                                    onClick={() => setImgs(imgs.filter((_, k) => k !== ii))}
+                                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-background/80 border border-border flex items-center justify-center text-destructive">
+                                    <Trash2 size={12} />
+                                  </button>
+                                  <div className="absolute bottom-1 left-1 flex gap-1">
+                                    <button type="button" aria-label="Déplacer à gauche" disabled={ii === 0}
+                                      onClick={() => { const n = [...imgs]; [n[ii - 1], n[ii]] = [n[ii], n[ii - 1]]; setImgs(n); }}
+                                      className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">←</button>
+                                    <button type="button" aria-label="Déplacer à droite" disabled={ii === imgs.length - 1}
+                                      onClick={() => { const n = [...imgs]; [n[ii + 1], n[ii]] = [n[ii], n[ii + 1]]; setImgs(n); }}
+                                      className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">→</button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <Input
+                            value={imgs.length <= 1 ? (imgs[0] ?? "") : ""}
+                            onChange={(e) => setImgs(e.target.value ? [e.target.value, ...imgs.slice(1)] : imgs.slice(1))}
+                            placeholder={imgs.length > 1 ? `${imgs.length} images — utilisez la bibliothèque` : "URL de l'image"}
+                            disabled={imgs.length > 1}
+                          />
+                          <Button variant="outline" size="sm" className="w-full" onClick={() => setPickerFor(block.id)}>
+                            {imgs.length > 0 ? "Ajouter des images depuis la bibliothèque" : "Choisir depuis la bibliothèque"}
+                          </Button>
+                          <p className="text-[10px] text-muted-foreground">
+                            Plusieurs images : affichage en grille avec lecture en carrousel plein écran.
+                          </p>
+                        </div>
+                      );
+                    })()}
+
+                    {block.type === "button" && (() => {
+                      const btns = block.buttons && block.buttons.length > 0
+                        ? block.buttons
+                        : [{ label: block.text, url: block.url }];
+                      const setBtns = (next: { label: string; url: string }[]) =>
+                        patchBlock(block.id, { buttons: next, text: next[0]?.label ?? "", url: next[0]?.url ?? "" });
+                      return (
+                        <div className="space-y-3">
+                          {btns.map((b, bi) => (
+                            <div key={bi} className="space-y-2 rounded-lg border border-border/60 p-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] text-muted-foreground flex-1">Bouton {bi + 1}</span>
+                                <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === 0}
+                                  onClick={() => { const n = [...btns]; [n[bi - 1], n[bi]] = [n[bi], n[bi - 1]]; setBtns(n); }}>←</Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === btns.length - 1}
+                                  onClick={() => { const n = [...btns]; [n[bi + 1], n[bi]] = [n[bi], n[bi + 1]]; setBtns(n); }}>→</Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" disabled={btns.length === 1}
+                                  onClick={() => setBtns(btns.filter((_, k) => k !== bi))}>
+                                  <Trash2 size={12} />
+                                </Button>
+                              </div>
+                              <Input value={b.label} placeholder="Libellé"
+                                onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
+                              <Input value={b.url} placeholder="Lien (https://…, /cart ou {slug})"
+                                onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
+                              <Select value="" onValueChange={(v) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: v } : x)))}>
+                                <SelectTrigger className="h-8 text-[11px]">
+                                  <SelectValue placeholder="Insérer une page…" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {Object.keys(RESERVED_PAGE_TAGS).map((t) => (
+                                    <SelectItem key={t} value={`{${t}}`}>{`{${t}}`} → {RESERVED_PAGE_TAGS[t]}</SelectItem>
+                                  ))}
+                                  {pages.map((p) => (
+                                    <SelectItem key={p.id} value={`{${p.slug}}`}>{`{${p.slug}}`} → {p.title}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              {b.url.includes("{") && (
+                                <p className="text-[10px] text-muted-foreground">Résolu en : {resolvePageLink(b.url)}</p>
+                              )}
+                            </div>
+                          ))}
+                          <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
+                            onClick={() => setBtns([...btns, { label: "Cliquez ici", url: "" }])}>
+                            + Ajouter un bouton
+                          </Button>
+                          <p className="text-[10px] text-muted-foreground">
+                            Plusieurs boutons : affichés sur la même ligne. Utilisez les balises {"{slug}"} pour lier une page du site.
+                          </p>
+
+                        </div>
+                      );
+                    })()}
+
+                    {block.type === "spacer" && (
+                      <div className="space-y-1">
+                        <Label className="text-[11px]">Hauteur : {block.size}px</Label>
+                        <input type="range" min={8} max={120} step={4} value={block.size}
+                          onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
+                      </div>
+                    )}
+
+                    {isSectionBlock(block.type) && (
+                      <div className="space-y-1">
+                        <Label className="text-[11px]">Nombre d'éléments affichés : {block.size}</Label>
+                        <input type="range" min={1} max={50} step={1} value={block.size}
+                          onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
+                        <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
+                      </div>
+                    )}
+
+                    {block.type !== "divider" && block.type !== "spacer" && !isSectionBlock(block.type) && (
+                      <div className="flex gap-2">
+                        {(["left", "center", "right"] as const).map((a) => (
+                          <Button key={a} size="sm" variant={block.align === a ? "default" : "outline"}
+                            onClick={() => patchBlock(block.id, { align: a })}>
+                            {a === "left" ? "Gauche" : a === "center" ? "Centre" : "Droite"}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
 
             <div className="grid grid-cols-3 gap-2">
               {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t) && t !== "nav_bar").map((t) => {
@@ -522,20 +518,53 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
               })}
             </div>
 
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
-              <LayoutPanelTop size={16} className="text-primary" /> Bloc Nav-Bar
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-4">
+              <LayoutPanelTop size={16} className="text-primary" /> Nav-Bar en bas de page
             </h3>
             <p className="text-[11px] text-muted-foreground -mt-2">
-              Affichez une barre de navigation personnalisée sur cette page.
+              Barre de navigation fixée automatiquement en bas de la page. Elle est toujours le dernier bloc.
             </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock("nav_bar")] })}
-                className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
-                <LayoutPanelTop size={16} className="text-primary" />
-                <span className="text-[10px] text-foreground text-center leading-tight">Nav-Bar</span>
-              </button>
-            </div>
+            {(() => {
+              const navBarBlock = editing.blocks.find((b) => b.type === "nav_bar");
+              if (!navBarBlock) {
+                return (
+                  <button
+                    onClick={() => setEditing({ ...editing, blocks: sortNavBarLast([...editing.blocks, newBlock("nav_bar")]) })}
+                    className="w-full p-3 rounded-xl bg-card card-neon-border flex items-center justify-center gap-2 hover:neon-glow transition-all active:scale-95">
+                    <LayoutPanelTop size={16} className="text-primary" />
+                    <span className="text-[10px] text-foreground">Ajouter une Nav-Bar</span>
+                  </button>
+                );
+              }
+              return (
+                <div className="p-3 rounded-xl bg-card card-neon-border space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LayoutPanelTop size={14} className="text-primary shrink-0" />
+                    <span className="text-xs font-semibold text-foreground flex-1">Nav-Bar</span>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
+                      onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== navBarBlock.id) })}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[11px]">Barre de navigation à afficher</Label>
+                    <Select value={navBarBlock.url || undefined} onValueChange={(v) => patchBlock(navBarBlock.id, { url: v })}>
+                      <SelectTrigger><SelectValue placeholder="Choisir un menu…" /></SelectTrigger>
+                      <SelectContent>
+                        {navMenus.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.name}{m.is_default ? " (par défaut)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Menus créés dans l'outil Nav Menu. Affiché en bas de cette page.
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
 
