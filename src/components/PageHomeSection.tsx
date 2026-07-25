@@ -161,7 +161,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
   }
 
   if (sectionId === "best_sellers") {
-    const list = activeProducts.filter((p) => p.is_pinned).slice(0, limit);
+    const list = (manualList ?? scopedProducts.filter((p) => p.is_pinned)).slice(0, limit);
     if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
     if (list.length === 0) return null;
     return (
@@ -187,10 +187,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
   }
 
   if (sectionId === "new_products") {
-    const list = activeProducts
+    const list = (manualList ?? scopedProducts
       .slice()
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, limit);
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())).slice(0, limit);
     return (
       <section>
         <SectionHeader
@@ -220,10 +219,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
   }
 
   if (sectionId === "promos") {
-    const list = activeProducts
+    const list = (manualList ?? scopedProducts
       .filter((p) => p.variants.some((v) => v.promo_price != null && (v.promo_price as number) > 0))
-      .slice(0, limit)
-      .sort((a, b) => promoDiscount(b) - promoDiscount(a));
+      .sort((a, b) => promoDiscount(b) - promoDiscount(a))).slice(0, limit);
     if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
     if (list.length === 0) return null;
     return (
