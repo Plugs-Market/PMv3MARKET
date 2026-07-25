@@ -510,6 +510,20 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             onChange={(items) => patchBlock(block.id, { items })}
                           />
                         )}
+                        {["best_sellers", "new_products", "promos"].includes(block.type) && (
+                          <>
+                            <CategorySelector
+                              label="Catégories des produits affichés"
+                              selected={block.items ?? []}
+                              onChange={(items) => patchBlock(block.id, { items })}
+                              disabled={(block.productIds ?? []).length > 0}
+                            />
+                            <ProductSelector
+                              selected={block.productIds ?? []}
+                              onChange={(productIds) => patchBlock(block.id, { productIds })}
+                            />
+                          </>
+                        )}
                       </div>
                     )}
 
