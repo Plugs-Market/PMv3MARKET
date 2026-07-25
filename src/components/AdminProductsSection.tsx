@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp, ArrowLeft, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Edit2, Package, ImageIcon, X, Copy, Video, Tag, GripVertical, Send, Loader2, Layers, Star, BarChart3, Eye, EyeOff, TrendingUp, ArrowLeft, ChevronUp, ChevronDown, Plug } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import TelegramPublishDialog from "@/components/TelegramPublishDialog";
 import ProductStatsDialog from "@/components/ProductStatsDialog";
@@ -161,6 +161,21 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     }
     return data;
   };
+
+  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string }>>({});
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const token = localStorage.getItem("plugs_market_token");
+      if (!token) return;
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "list_product_api_sources", session_token: token },
+      });
+      if (!cancelled && data?.success) setApiSources(data.sources || {});
+    })();
+    return () => { cancelled = true; };
+  }, [products.length]);
+
 
   const pendingScrollIdRef = useRef<string | null>(null);
 
@@ -1689,8 +1704,17 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
             )}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
-              <p className="text-xs text-primary font-semibold">{p.price.toFixed(2)} €</p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="text-xs text-primary font-semibold">{p.price.toFixed(2)} €</p>
+                {apiSources[p.id] && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                    <Plug size={9} />
+                    API · {apiSources[p.id].label}
+                  </span>
+                )}
+              </div>
             </div>
+
             {!false ? (
               <div className="flex gap-1 shrink-0">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
