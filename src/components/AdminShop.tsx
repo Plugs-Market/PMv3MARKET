@@ -53,6 +53,8 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
     { id: "contacts", label: "Liens de contact", description: "Commander via — liens par catégorie", icon: Link2, onClick: () => goToSection("contacts") },
+    { id: "reseller", label: "API Reseller", description: "Revendre ton catalogue à d'autres boutiques", icon: Share2, onClick: () => onNavigate?.("reseller") },
+
   ];
 
   const goBackToHome = () => goToSection("home");
