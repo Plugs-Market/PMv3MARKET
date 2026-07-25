@@ -115,6 +115,8 @@ function sanitizeBlocks(raw: unknown) {
             .map((v: unknown) => String(v ?? "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 60))
             .filter(Boolean)
         : [],
+      sectionTitle: String((b as any).sectionTitle ?? "").slice(0, 80),
+      sectionIcon: String((b as any).sectionIcon ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40),
       bgColor: safeColor((b as any).bgColor),
       textColor: safeColor((b as any).textColor),
     });

@@ -29,6 +29,7 @@ import PageImageGallery from "@/components/PageImageGallery";
 import HeroBanner from "@/components/HeroBanner";
 import PageAnnouncements from "@/components/PageAnnouncements";
 import { CategorySelector, ProductSelector } from "@/components/BlockContentSelectors";
+import { NAV_ICON_NAMES, getNavIcon } from "@/lib/navIcons";
 
 
 export type PageBlockType =
@@ -51,6 +52,8 @@ export interface PageBlock {
   productIds?: string[];
   bgColor?: string | null;
   textColor?: string | null;
+  sectionTitle?: string;
+  sectionIcon?: string;
 }
 
 export interface CustomPage {
@@ -509,6 +512,36 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                         <input type="range" min={1} max={50} step={1} value={block.size}
                           onChange={(e) => patchBlock(block.id, { size: Number(e.target.value) })} className="w-full accent-primary" />
                         <p className="text-[10px] text-muted-foreground">Section dynamique identique à celle de la page d'accueil.</p>
+
+                        <div className="space-y-1 pt-2">
+                          <Label className="text-[11px]">Titre affiché</Label>
+                          <Input
+                            value={block.sectionTitle ?? ""}
+                            placeholder={BLOCK_DEFS[block.type].label}
+                            onChange={(e) => patchBlock(block.id, { sectionTitle: e.target.value.slice(0, 80) })}
+                          />
+                          <p className="text-[10px] text-muted-foreground">Laisser vide pour garder le titre par défaut.</p>
+                        </div>
+
+                        <div className="space-y-1 pt-2">
+                          <Label className="text-[11px]">Icône affichée</Label>
+                          <div className="grid grid-cols-8 gap-1.5 max-h-32 overflow-y-auto p-1 rounded-lg border border-border">
+                            {NAV_ICON_NAMES.map((name) => {
+                              const I = getNavIcon(name);
+                              const active = block.sectionIcon === name;
+                              return (
+                                <button key={name} type="button"
+                                  onClick={() => patchBlock(block.id, { sectionIcon: active ? "" : name })}
+                                  className={`aspect-square rounded-md flex items-center justify-center transition-colors ${
+                                    active ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-primary/10"
+                                  }`}>
+                                  <I size={16} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">Aucune sélection = icône par défaut de la section.</p>
+                        </div>
                         {block.type === "categories" && (
                           <CategorySelector
                             selected={block.items ?? []}
@@ -887,6 +920,8 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
         limit={Math.max(1, Math.min(50, block.size || 12))}
         categoryIds={block.items ?? []}
         productIds={block.productIds ?? []}
+        titleOverride={block.sectionTitle}
+        iconOverride={block.sectionIcon}
       />
     );
   }
