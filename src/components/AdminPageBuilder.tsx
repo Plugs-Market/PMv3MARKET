@@ -481,7 +481,8 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     )}
                   </div>
                 );
-              })}
+              });
+            })()}
 
             <div className="grid grid-cols-3 gap-2">
               {(Object.keys(BLOCK_DEFS) as PageBlockType[]).filter((t) => !isSectionBlock(t) && t !== "nav_bar").map((t) => {
