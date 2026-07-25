@@ -26,6 +26,22 @@ type RemoteProduct = {
 
 type LocalCat = { id: string; name: string };
 
+type ImportedProduct = {
+  id: string;
+  price: number;
+  image_url: string | null;
+  reseller_source_id: string | null;
+  reseller_remote_id: string | null;
+  reseller_meta: {
+    supplier_label?: string;
+    supplier_name?: string;
+    reseller_price?: number;
+    markup_percent?: number;
+    imported_at?: string;
+  } | null;
+  created_at: string;
+};
+
 const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [sources, setSources] = useState<ResellerSource[]>([]);
   const [sourceId, setSourceId] = useState<string>("");
@@ -40,6 +56,20 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [busy, setBusy] = useState<string | null>(null);
+  const [imported, setImported] = useState<ImportedProduct[]>([]);
+  const [loadingImported, setLoadingImported] = useState(true);
+
+  const loadImported = async () => {
+    setLoadingImported(true);
+    try {
+      const d = await callReseller("list_imported");
+      setImported(d.products || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setLoadingImported(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -52,7 +82,9 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         toast.error(e.message);
       }
     })();
+    loadImported();
   }, []);
+
 
   const loadCatalog = async (id = sourceId) => {
     if (!id) return toast.error("Sélectionne un fournisseur");
