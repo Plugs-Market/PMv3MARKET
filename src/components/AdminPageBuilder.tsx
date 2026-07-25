@@ -382,12 +382,43 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     );
                   })()}
 
-                  {block.type === "button" && (
-                    <div className="space-y-2">
-                      <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Libellé" />
-                      <Input value={block.url} onChange={(e) => patchBlock(block.id, { url: e.target.value })} placeholder="Lien (https://… ou /cart)" />
-                    </div>
-                  )}
+                  {block.type === "button" && (() => {
+                    const btns = block.buttons && block.buttons.length > 0
+                      ? block.buttons
+                      : [{ label: block.text, url: block.url }];
+                    const setBtns = (next: { label: string; url: string }[]) =>
+                      patchBlock(block.id, { buttons: next, text: next[0]?.label ?? "", url: next[0]?.url ?? "" });
+                    return (
+                      <div className="space-y-3">
+                        {btns.map((b, bi) => (
+                          <div key={bi} className="space-y-2 rounded-lg border border-border/60 p-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-muted-foreground flex-1">Bouton {bi + 1}</span>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === 0}
+                                onClick={() => { const n = [...btns]; [n[bi - 1], n[bi]] = [n[bi], n[bi - 1]]; setBtns(n); }}>←</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === btns.length - 1}
+                                onClick={() => { const n = [...btns]; [n[bi + 1], n[bi]] = [n[bi], n[bi + 1]]; setBtns(n); }}>→</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" disabled={btns.length === 1}
+                                onClick={() => setBtns(btns.filter((_, k) => k !== bi))}>
+                                <Trash2 size={12} />
+                              </Button>
+                            </div>
+                            <Input value={b.label} placeholder="Libellé"
+                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
+                            <Input value={b.url} placeholder="Lien (https://… ou /cart)"
+                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
+                          </div>
+                        ))}
+                        <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
+                          onClick={() => setBtns([...btns, { label: "Cliquez ici", url: "" }])}>
+                          + Ajouter un bouton
+                        </Button>
+                        <p className="text-[10px] text-muted-foreground">
+                          Plusieurs boutons : affichés sur la même ligne (retour à la ligne automatique).
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {block.type === "spacer" && (
                     <div className="space-y-1">
