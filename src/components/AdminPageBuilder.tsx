@@ -430,7 +430,23 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                 );
               })}
             </div>
+
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pt-2">
+              <LayoutPanelTop size={16} className="text-primary" /> Bloc Nav-Bar
+            </h3>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Affichez une barre de navigation personnalisée sur cette page.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setEditing({ ...editing, blocks: [...editing.blocks, newBlock("nav_bar")] })}
+                className="p-3 rounded-xl bg-card card-neon-border flex flex-col items-center gap-1 hover:neon-glow transition-all active:scale-95">
+                <LayoutPanelTop size={16} className="text-primary" />
+                <span className="text-[10px] text-foreground text-center leading-tight">Nav-Bar</span>
+              </button>
+            </div>
           </div>
+
 
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-3">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
