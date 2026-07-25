@@ -593,7 +593,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       const newId = (res as any)?.id;
       if (newId) {
         supabase.functions.invoke("discord-product-autopost", {
-          body: { product_id: newId },
+          body: { product_id: newId, session_token: localStorage.getItem("plugs_market_token") },
         }).catch(() => { /* silent */ });
       }
     }
