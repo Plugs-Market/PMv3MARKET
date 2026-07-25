@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.127.2
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.128.0
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.127.2"
+        description: "Version source à copier : main ou tag ex v2.128.0"
         required: true
         default: "main"
 
