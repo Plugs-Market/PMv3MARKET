@@ -1,5 +1,6 @@
 // Polling membres Discord : détecte arrivées/départs en comparant snapshot d'IDs.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAutomationAuthorized, unauthorizedResponse } from "../_shared/automation-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
