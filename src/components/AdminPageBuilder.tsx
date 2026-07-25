@@ -4,7 +4,7 @@ import {
   Heading1, Type, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   GripVertical, ExternalLink, Loader2,
   LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, LayoutPanelTop,
-  Image as ImageIconAlt, Megaphone, PanelTop,
+  Megaphone, PanelTop,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
