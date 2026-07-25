@@ -208,6 +208,27 @@ export type Database = {
         }
         Relationships: []
       }
+      automation_secrets: {
+        Row: {
+          created_at: string
+          id: number
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          token?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       backup_history: {
         Row: {
           drive_file_id: string | null
