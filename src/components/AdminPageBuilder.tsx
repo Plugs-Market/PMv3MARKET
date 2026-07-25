@@ -85,6 +85,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   align: "left",
   size: isSectionBlock(type) ? 12 : 24,
   images: [],
+  buttons: type === "button" ? [{ label: "Cliquez ici", url: "" }] : [],
 });
 
 
