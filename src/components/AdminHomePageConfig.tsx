@@ -8,11 +8,16 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
+import { CategorySelector, ProductSelector } from "@/components/BlockContentSelectors";
 
 export interface HomePageBlock {
   id: string;
   enabled: boolean;
   limit: number;
+  /** Vide = toutes les catégories. */
+  categoryIds: string[];
+  /** Vide = automatique. Prioritaire sur categoryIds. */
+  productIds: string[];
 }
 
 export const HOME_PAGE_BLOCK_DEFS: Record<string, { label: string; description: string; icon: any; defaultLimit: number; itemLabel: string }> = {
@@ -25,7 +30,7 @@ export const HOME_PAGE_BLOCK_DEFS: Record<string, { label: string; description: 
 };
 
 export const DEFAULT_HOME_PAGE_BLOCKS: HomePageBlock[] = Object.entries(HOME_PAGE_BLOCK_DEFS).map(
-  ([id, def]) => ({ id, enabled: true, limit: def.defaultLimit }),
+  ([id, def]) => ({ id, enabled: true, limit: def.defaultLimit, categoryIds: [], productIds: [] }),
 );
 
 export const normalizeHomePageBlocks = (raw: unknown): HomePageBlock[] => {
@@ -46,11 +51,17 @@ export const normalizeHomePageBlocks = (raw: unknown): HomePageBlock[] => {
         id: b.id,
         enabled: (b as any).enabled !== false,
         limit: clampLimit((b as any).limit, def.defaultLimit),
+        categoryIds: Array.isArray((b as any).categoryIds)
+          ? (b as any).categoryIds.map((v: unknown) => String(v)).filter(Boolean)
+          : [],
+        productIds: Array.isArray((b as any).productIds)
+          ? (b as any).productIds.map((v: unknown) => String(v)).filter(Boolean)
+          : [],
       });
     }
   }
   for (const id of allowed) {
-    if (!seen.has(id)) out.push({ id, enabled: true, limit: HOME_PAGE_BLOCK_DEFS[id].defaultLimit });
+    if (!seen.has(id)) out.push({ id, enabled: true, limit: HOME_PAGE_BLOCK_DEFS[id].defaultLimit, categoryIds: [], productIds: [] });
   }
   return out;
 };
@@ -127,6 +138,10 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
 
   const toggle = (id: string) => {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, enabled: !b.enabled } : b)));
+  };
+
+  const patchBlock = (id: string, patch: Partial<HomePageBlock>) => {
+    setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
 
   const setLimit = (id: string, value: number) => {
@@ -248,7 +263,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                       <Pencil size={16} />
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-56 space-y-3">
+                  <PopoverContent align="end" className="w-72 max-h-[70vh] overflow-y-auto space-y-3">
                     <div className="space-y-1">
                       <Label className="text-xs">Nombre à afficher</Label>
                       <p className="text-[11px] text-muted-foreground">Entre 1 et 50 {def.itemLabel}.</p>
@@ -276,6 +291,26 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                         </button>
                       ))}
                     </div>
+                    {block.id === "categories" && (
+                      <CategorySelector
+                        selected={block.categoryIds}
+                        onChange={(categoryIds) => patchBlock(block.id, { categoryIds })}
+                      />
+                    )}
+                    {["best_sellers", "new_products", "promos"].includes(block.id) && (
+                      <>
+                        <CategorySelector
+                          label="Catégories des produits affichés"
+                          selected={block.categoryIds}
+                          onChange={(categoryIds) => patchBlock(block.id, { categoryIds })}
+                          disabled={block.productIds.length > 0}
+                        />
+                        <ProductSelector
+                          selected={block.productIds}
+                          onChange={(productIds) => patchBlock(block.id, { productIds })}
+                        />
+                      </>
+                    )}
                   </PopoverContent>
                 </Popover>
 
