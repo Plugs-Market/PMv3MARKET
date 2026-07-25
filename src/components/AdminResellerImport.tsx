@@ -366,7 +366,125 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         )}
       </div>
+
+      {/* Popup variantes de prix */}
+      <Dialog open={!!variantsProduct} onOpenChange={(o) => !o && setVariantsProduct(null)}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base pr-6 truncate">
+              Variantes · {variantsProduct?.name}
+            </DialogTitle>
+          </DialogHeader>
+          {variantsProduct && (() => {
+            const groups = [
+              ...(variantsProduct.variants?.length
+                ? [{ name: "Sans groupe", variants: variantsProduct.variants }]
+                : []),
+              ...(variantsProduct.variant_groups || []),
+            ].filter((g) => (g.variants || []).length > 0);
+            if (groups.length === 0) {
+              return (
+                <p className="text-sm text-muted-foreground py-4">
+                  Ce produit n'a pas de variante de prix.
+                </p>
+              );
+            }
+            return (
+              <div className="space-y-4">
+                {groups.map((g, gi) => (
+                  <div key={gi} className="space-y-1.5">
+                    <p className="text-xs font-semibold text-primary">{g.name}</p>
+                    <div className="space-y-1">
+                      {g.variants.map((v, vi) => (
+                        <div key={vi} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-2">
+                          <span className="text-xs truncate">{v.label}</span>
+                          <span className="text-[11px] shrink-0 text-muted-foreground">
+                            Public {Number(v.public_price).toFixed(2)} € ·{" "}
+                            <span className="text-primary">Achat {Number(v.reseller_price).toFixed(2)} €</span>
+                            {v.promo_price != null && (
+                              <> · <span className="text-amber-400">Promo {Number(v.promo_price).toFixed(2)} €</span></>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Popup infos produit */}
+      <Dialog open={!!infoProduct} onOpenChange={(o) => !o && setInfoProduct(null)}>
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base pr-6 truncate">{infoProduct?.name}</DialogTitle>
+          </DialogHeader>
+          {infoProduct && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <Badge variant="secondary">Public {infoProduct.public_price.toFixed(2)} €</Badge>
+                <Badge variant="secondary">Achat {infoProduct.reseller_price.toFixed(2)} €</Badge>
+                <Badge variant="secondary">Revente {finalPrice(infoProduct).toFixed(2)} €</Badge>
+                {infoProduct.product_type && <Badge variant="outline">{infoProduct.product_type}</Badge>}
+              </div>
+
+              {infoProduct.description ? (
+                <p className="text-xs text-muted-foreground whitespace-pre-wrap">{infoProduct.description}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">Aucune description.</p>
+              )}
+
+              {(() => {
+                const imgs = Array.from(
+                  new Set([
+                    ...(infoProduct.image_url ? [infoProduct.image_url] : []),
+                    ...(infoProduct.image_urls || []),
+                  ]),
+                );
+                if (imgs.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold">Photos ({imgs.length})</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {imgs.map((u, i) => (
+                        <img
+                          key={i}
+                          src={u}
+                          alt={`${infoProduct.name} ${i + 1}`}
+                          loading="lazy"
+                          className="w-full aspect-square rounded-lg object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {(infoProduct.video_urls || []).length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold">Vidéos ({infoProduct.video_urls!.length})</p>
+                  <div className="space-y-2">
+                    {infoProduct.video_urls!.map((u, i) => (
+                      <video key={i} src={u} controls playsInline preload="metadata" className="w-full rounded-lg" />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[11px] text-muted-foreground">
+                {(infoProduct.variants?.length || 0) +
+                  (infoProduct.variant_groups || []).reduce((n, g) => n + g.variants.length, 0)}{" "}
+                variante(s) de prix disponibles.
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+
 
   );
 };
