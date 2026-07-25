@@ -40,6 +40,7 @@ export interface PageBlock {
   align: "left" | "center" | "right";
   size: number;
   images?: string[];
+  buttons?: { label: string; url: string }[];
 }
 
 export interface CustomPage {
@@ -84,6 +85,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
   align: "left",
   size: isSectionBlock(type) ? 12 : 24,
   images: [],
+  buttons: type === "button" ? [{ label: "Cliquez ici", url: "" }] : [],
 });
 
 
@@ -100,6 +102,9 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
       align: (["left", "center", "right"].includes(b.align) ? b.align : "left") as PageBlock["align"],
       size: Number(b.size) || 24,
       images: Array.isArray(b.images) ? b.images.map((u: unknown) => String(u)).filter(Boolean) : (b.url ? [String(b.url)] : []),
+      buttons: Array.isArray(b.buttons) && b.buttons.length > 0
+        ? b.buttons.map((x: any) => ({ label: String(x?.label ?? ""), url: String(x?.url ?? "") }))
+        : (b.type === "button" ? [{ label: String(b.text ?? ""), url: String(b.url ?? "") }] : []),
     }));
 };
 
@@ -377,12 +382,43 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                     );
                   })()}
 
-                  {block.type === "button" && (
-                    <div className="space-y-2">
-                      <Input value={block.text} onChange={(e) => patchBlock(block.id, { text: e.target.value })} placeholder="Libellé" />
-                      <Input value={block.url} onChange={(e) => patchBlock(block.id, { url: e.target.value })} placeholder="Lien (https://… ou /cart)" />
-                    </div>
-                  )}
+                  {block.type === "button" && (() => {
+                    const btns = block.buttons && block.buttons.length > 0
+                      ? block.buttons
+                      : [{ label: block.text, url: block.url }];
+                    const setBtns = (next: { label: string; url: string }[]) =>
+                      patchBlock(block.id, { buttons: next, text: next[0]?.label ?? "", url: next[0]?.url ?? "" });
+                    return (
+                      <div className="space-y-3">
+                        {btns.map((b, bi) => (
+                          <div key={bi} className="space-y-2 rounded-lg border border-border/60 p-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-muted-foreground flex-1">Bouton {bi + 1}</span>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === 0}
+                                onClick={() => { const n = [...btns]; [n[bi - 1], n[bi]] = [n[bi], n[bi - 1]]; setBtns(n); }}>←</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" disabled={bi === btns.length - 1}
+                                onClick={() => { const n = [...btns]; [n[bi + 1], n[bi]] = [n[bi], n[bi + 1]]; setBtns(n); }}>→</Button>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" disabled={btns.length === 1}
+                                onClick={() => setBtns(btns.filter((_, k) => k !== bi))}>
+                                <Trash2 size={12} />
+                              </Button>
+                            </div>
+                            <Input value={b.label} placeholder="Libellé"
+                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
+                            <Input value={b.url} placeholder="Lien (https://… ou /cart)"
+                              onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
+                          </div>
+                        ))}
+                        <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
+                          onClick={() => setBtns([...btns, { label: "Cliquez ici", url: "" }])}>
+                          + Ajouter un bouton
+                        </Button>
+                        <p className="text-[10px] text-muted-foreground">
+                          Plusieurs boutons : affichés sur la même ligne (retour à la ligne automatique).
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {block.type === "spacer" && (
                     <div className="space-y-1">
@@ -658,14 +694,22 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
     return <PageImageGallery images={imgs} alt={block.text || ""} align={block.align} />;
   }
   if (block.type === "button") {
-    if (!block.url) return null;
-    const external = /^https?:\/\//i.test(block.url);
+    const btns = (block.buttons && block.buttons.length > 0
+      ? block.buttons
+      : [{ label: block.text, url: block.url }]).filter((b) => b.url);
+    if (btns.length === 0) return null;
+    const justify = block.align === "center" ? "justify-center" : block.align === "right" ? "justify-end" : "justify-start";
     return (
-      <div className={alignClass}>
-        <a href={block.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
-          {block.text || "Ouvrir"}
-        </a>
+      <div className={`flex flex-wrap items-center gap-2 ${justify}`}>
+        {btns.map((b, i) => {
+          const external = /^https?:\/\//i.test(b.url);
+          return (
+            <a key={i} href={b.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
+              {b.label || "Ouvrir"}
+            </a>
+          );
+        })}
       </div>
     );
   }
