@@ -40,6 +40,7 @@ export interface PageBlock {
   align: "left" | "center" | "right";
   size: number;
   images?: string[];
+  buttons?: { label: string; url: string }[];
 }
 
 export interface CustomPage {
