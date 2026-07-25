@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
+import { resolvePageLink, RESERVED_PAGE_TAGS } from "@/lib/pageLinks";
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import AdminNavMenus from "@/components/AdminNavMenus";
 
@@ -405,8 +406,24 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             </div>
                             <Input value={b.label} placeholder="Libellé"
                               onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, label: e.target.value } : x)))} />
-                            <Input value={b.url} placeholder="Lien (https://… ou /cart)"
+                            <Input value={b.url} placeholder="Lien (https://…, /cart ou {slug})"
                               onChange={(e) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: e.target.value } : x)))} />
+                            <Select value="" onValueChange={(v) => setBtns(btns.map((x, k) => (k === bi ? { ...x, url: v } : x)))}>
+                              <SelectTrigger className="h-8 text-[11px]">
+                                <SelectValue placeholder="Insérer une page…" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.keys(RESERVED_PAGE_TAGS).map((t) => (
+                                  <SelectItem key={t} value={`{${t}}`}>{`{${t}}`} → {RESERVED_PAGE_TAGS[t]}</SelectItem>
+                                ))}
+                                {pages.map((p) => (
+                                  <SelectItem key={p.id} value={`{${p.slug}}`}>{`{${p.slug}}`} → {p.title}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {b.url.includes("{") && (
+                              <p className="text-[10px] text-muted-foreground">Résolu en : {resolvePageLink(b.url)}</p>
+                            )}
                           </div>
                         ))}
                         <Button variant="outline" size="sm" className="w-full" disabled={btns.length >= 8}
@@ -414,8 +431,9 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                           + Ajouter un bouton
                         </Button>
                         <p className="text-[10px] text-muted-foreground">
-                          Plusieurs boutons : affichés sur la même ligne (retour à la ligne automatique).
+                          Plusieurs boutons : affichés sur la même ligne. Utilisez les balises {"{slug}"} pour lier une page du site.
                         </p>
+
                       </div>
                     );
                   })()}
@@ -696,7 +714,9 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
   if (block.type === "button") {
     const btns = (block.buttons && block.buttons.length > 0
       ? block.buttons
-      : [{ label: block.text, url: block.url }]).filter((b) => b.url);
+      : [{ label: block.text, url: block.url }])
+      .map((b) => ({ ...b, url: resolvePageLink(b.url) }))
+      .filter((b) => b.url);
     if (btns.length === 0) return null;
     const justify = block.align === "center" ? "justify-center" : block.align === "right" ? "justify-end" : "justify-start";
     return (
@@ -713,6 +733,7 @@ export const PageBlockRenderer = ({ block, preview }: { block: PageBlock; previe
       </div>
     );
   }
+
   return null;
 };
 
