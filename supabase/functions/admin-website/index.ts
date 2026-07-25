@@ -432,14 +432,27 @@ Deno.serve(async (req) => {
           return json({ success: false, error: "home_page_blocks invalide" }, 400);
         }
         const seen = new Set<string>();
-        const cleaned: Array<{ id: string; enabled: boolean; limit: number }> = [];
+        const cleanIds = (raw: unknown) =>
+          Array.isArray(raw)
+            ? raw
+                .slice(0, 100)
+                .map((v: unknown) => String(v ?? "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 60))
+                .filter(Boolean)
+            : [];
+        const cleaned: Array<{ id: string; enabled: boolean; limit: number; categoryIds: string[]; productIds: string[] }> = [];
         for (const b of body.home_page_blocks) {
           if (!b || typeof b.id !== "string" || !allowed.has(b.id) || seen.has(b.id)) continue;
           seen.add(b.id);
           let limit = Number((b as any).limit);
           if (!Number.isFinite(limit)) limit = defaultLimits[b.id];
           limit = Math.max(1, Math.min(50, Math.floor(limit)));
-          cleaned.push({ id: b.id, enabled: b.enabled !== false, limit });
+          cleaned.push({
+            id: b.id,
+            enabled: b.enabled !== false,
+            limit,
+            categoryIds: cleanIds((b as any).categoryIds),
+            productIds: cleanIds((b as any).productIds),
+          });
         }
         updates.home_page_blocks = cleaned;
       }
