@@ -18,7 +18,7 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
    - ✅ Tags déjà créés : `v2.88.0` → `v2.127.1` (dernière version : **v2.127.1** — sécurisation des automatisations Discord et des réglages PayPal).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
-     git tag -a v2.127.2 -m "Nouvelle feature X"
+     git tag -a v2.128.0 -m "Nouvelle feature X"
      git push --tags
      ```
 
