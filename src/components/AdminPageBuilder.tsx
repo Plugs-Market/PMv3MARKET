@@ -48,6 +48,7 @@ export interface PageBlock {
   buttons?: { label: string; url: string }[];
   announcements?: { id: string; text: string; enabled: boolean }[];
   items?: string[];
+  productIds?: string[];
   bgColor?: string | null;
   textColor?: string | null;
 }
@@ -101,6 +102,7 @@ const newBlock = (type: PageBlockType): PageBlock => ({
     ? [{ id: crypto.randomUUID?.() ?? String(Math.random()), text: "Votre annonce ici…", enabled: true }]
     : [],
   items: [],
+  productIds: [],
   bgColor: null,
   textColor: null,
 });
@@ -145,6 +147,7 @@ export const normalizePageBlocks = (raw: unknown): PageBlock[] => {
               }))
           : [],
         items: Array.isArray(b.items) ? b.items.map((v: unknown) => String(v)).filter(Boolean) : [],
+        productIds: Array.isArray(b.productIds) ? b.productIds.map((v: unknown) => String(v)).filter(Boolean) : [],
         bgColor: b.bgColor ? String(b.bgColor) : null,
         textColor: b.textColor ? String(b.textColor) : null,
       }))
