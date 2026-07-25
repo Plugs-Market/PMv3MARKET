@@ -301,9 +301,14 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   if (editing) {
     return (
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
-          <div className="px-4 py-3 max-w-2xl mx-auto flex items-center gap-3">
-            <Button variant="ghost" onClick={() => setEditing(null)} className="shrink-0 -ml-2 gap-2 px-2 text-foreground">
+        <div className="fixed top-0 inset-x-0 z-[80] bg-background/95 backdrop-blur border-b border-border">
+          <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 max-w-2xl mx-auto flex items-center gap-3">
+            <Button
+              variant="ghost"
+              onClick={() => { setEditing(null); scrollToPageTop(); }}
+              className="shrink-0 -ml-2 gap-2 px-2 text-foreground"
+              aria-label="Retour à la liste des pages"
+            >
               <ArrowLeft size={20} />
               <span className="text-sm font-medium">Retour</span>
             </Button>
@@ -319,7 +324,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="px-4 py-6 pb-44 max-w-2xl mx-auto space-y-5">
+        <div className="px-4 pt-[calc(5.25rem+env(safe-area-inset-top,0px))] pb-44 max-w-2xl mx-auto space-y-5">
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
             <div className="space-y-2">
               <Label>Titre de la page</Label>
