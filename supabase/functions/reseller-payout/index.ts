@@ -1,0 +1,490 @@
+// Auto-payout to reseller suppliers.
+//
+// When an order reaches the "livree" status, a DB trigger queues one
+// `reseller_payouts` row per supplier (cost price = sale price / (1 + markup)).
+// This function settles those rows by sending crypto from this shop's own
+// HD wallets (BTC / LTC / ETH) to the supplier's receiving address, picking
+// automatically the currency with a sufficient balance and the cheapest fees.
+//
+// Actions:
+//   process (internal or admin) | list | retry | cancel | sync_addresses | stats
+//
+// Auth: admin session token, or service-role Bearer token (internal trigger).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { decryptAES } from "../_shared/aes.ts";
+import { loadMaster, deriveBtc, deriveLtc, deriveEth, LITECOIN, type PayoutCurrency } from "../_shared/wallet-derive.ts";
+import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
+import { hex } from "https://esm.sh/@scure/base@1.1.5";
+import { ethers } from "https://esm.sh/ethers@6.13.4";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+const BTC_API = "https://blockstream.info/api";
+const LTC_API = "https://litecoinspace.org/api";
+const ETH_RPC = "https://ethereum-rpc.publicnode.com";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+async function validateAdmin(supabase: any, token: string | null) {
+  if (!token) return null;
+  const tokenHash = await hashSessionToken(token);
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [tokenHash, await legacySessionTokenHash(token)])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users")
+    .select("id, username, grade")
+    .eq("id", session.user_id)
+    .maybeSingle();
+  if (!user || user.grade !== "Admin") return null;
+  return user;
+}
+
+/* ------------------------------------------------------------------ rates */
+
+let _rates: { ts: number; data: Record<string, number> } | null = null;
+async function getRates(): Promise<Record<string, number>> {
+  if (_rates && Date.now() - _rates.ts < 60_000) return _rates.data;
+  const res = await fetch(
+    "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin,ethereum&vs_currencies=eur",
+  );
+  if (!res.ok) throw new Error("Impossible de récupérer les cours crypto");
+  const d = await res.json();
+  const data = {
+    btc: Number(d?.bitcoin?.eur) || 0,
+    ltc: Number(d?.litecoin?.eur) || 0,
+    eth: Number(d?.ethereum?.eur) || 0,
+  };
+  _rates = { ts: Date.now(), data };
+  return data;
+}
+
+async function feeRateSatPerVb(api: string, fallback: number): Promise<number> {
+  try {
+    const res = await fetch(`${api}/v1/fees/recommended`);
+    if (res.ok) {
+      const d = await res.json();
+      const v = Number(d?.halfHourFee ?? d?.hourFee ?? d?.fastestFee);
+      if (v > 0) return Math.min(Math.max(Math.ceil(v), 1), 500);
+    }
+  } catch { /* ignore */ }
+  return fallback;
+}
+
+/* --------------------------------------------------------- utxo handling */
+
+interface Utxo { txid: string; vout: number; value: number; address: string }
+interface AddrKey { address: string; privKey: Uint8Array; pubKey: Uint8Array; path: string }
+
+const estimateVsize = (inputs: number, outputs: number) => inputs * 68 + outputs * 31 + 10;
+
+async function collectUtxos(addrKeys: AddrKey[], api: string): Promise<Utxo[]> {
+  const utxos: Utxo[] = [];
+  for (const ak of addrKeys) {
+    try {
+      const res = await fetch(`${api}/address/${ak.address}/utxo`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      for (const u of data) {
+        utxos.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
+      }
+    } catch { /* ignore */ }
+  }
+  return utxos.sort((a, b) => b.value - a.value);
+}
+
+async function buildBtcLikeKeys(supabase: any, currency: "btc" | "ltc"): Promise<AddrKey[] | null> {
+  const w = await loadMaster(supabase, currency);
+  if (!w) return null;
+  const scanCount = Math.max(10, w.nextIndex + 20);
+  const keys: AddrKey[] = [];
+  for (let i = 0; i < scanCount; i++) {
+    for (const change of [0, 1]) {
+      const d = currency === "btc" ? deriveBtc(w.master, change, i) : deriveLtc(w.master, change, i);
+      keys.push({ address: d.address, privKey: d.privateKey!, pubKey: d.publicKey!, path: d.path });
+    }
+  }
+  return keys;
+}
+
+async function sendBtcLike(
+  currency: "btc" | "ltc",
+  addrKeys: AddrKey[],
+  utxos: Utxo[],
+  destination: string,
+  amountSats: number,
+  feeRate: number,
+): Promise<{ txid: string; feeSats: number }> {
+  const network = currency === "ltc" ? LITECOIN : undefined;
+  const api = currency === "ltc" ? LTC_API : BTC_API;
+  const addrMap = new Map(addrKeys.map((a) => [a.address, a]));
+
+  const selected: Utxo[] = [];
+  let selectedValue = 0;
+  for (const u of utxos) {
+    selected.push(u);
+    selectedValue += u.value;
+    if (selectedValue >= amountSats + estimateVsize(selected.length, 2) * feeRate) break;
+  }
+  const feeSats = estimateVsize(selected.length, 2) * feeRate;
+  if (selectedValue < amountSats + feeSats) throw new Error("Solde insuffisant");
+
+  const changeValue = selectedValue - amountSats - feeSats;
+  const tx = new btc.Transaction();
+  for (const u of selected) {
+    const ak = addrMap.get(u.address)!;
+    const payment = network ? btc.p2wpkh(ak.pubKey, network) : btc.p2wpkh(ak.pubKey);
+    tx.addInput({ txid: u.txid, index: u.vout, witnessUtxo: { script: payment.script, amount: BigInt(u.value) } });
+  }
+  if (network) tx.addOutputAddress(destination, BigInt(amountSats), network);
+  else tx.addOutputAddress(destination, BigInt(amountSats));
+
+  if (changeValue > 546) {
+    const changeAddr = addrKeys.find((a) => a.path.includes("/1/"))?.address || addrKeys[0].address;
+    if (network) tx.addOutputAddress(changeAddr, BigInt(changeValue), network);
+    else tx.addOutputAddress(changeAddr, BigInt(changeValue));
+  }
+
+  for (const u of selected) tx.sign(addrMap.get(u.address)!.privKey);
+  tx.finalize();
+
+  const rawHex = hex.encode(tx.extract());
+  const res = await fetch(`${api}/tx`, { method: "POST", body: rawHex });
+  if (!res.ok) throw new Error(`Diffusion refusée: ${(await res.text()).slice(0, 180)}`);
+  return { txid: (await res.text()).trim(), feeSats };
+}
+
+/* ------------------------------------------------------- currency choice */
+
+interface Candidate {
+  currency: PayoutCurrency;
+  destination: string;
+  feeEur: number;
+  amountCrypto: number;
+  ctx: any;
+}
+
+async function evaluateBtcLike(
+  supabase: any,
+  currency: "btc" | "ltc",
+  destination: string,
+  amountEur: number,
+  rate: number,
+): Promise<Candidate | null> {
+  if (!rate) return null;
+  const api = currency === "ltc" ? LTC_API : BTC_API;
+  const keys = await buildBtcLikeKeys(supabase, currency);
+  if (!keys) return null;
+  const utxos = await collectUtxos(keys, api);
+  if (utxos.length === 0) return null;
+
+  const feeRate = await feeRateSatPerVb(api, currency === "btc" ? 6 : 2);
+  const amountCrypto = amountEur / rate;
+  const amountSats = Math.round(amountCrypto * 1e8);
+  if (amountSats < 546) return null;
+
+  // Worst-case fee with a greedy selection
+  let selectedValue = 0;
+  let inputs = 0;
+  for (const u of utxos) {
+    inputs++;
+    selectedValue += u.value;
+    if (selectedValue >= amountSats + estimateVsize(inputs, 2) * feeRate) break;
+  }
+  const feeSats = estimateVsize(inputs, 2) * feeRate;
+  if (selectedValue < amountSats + feeSats) return null;
+
+  return {
+    currency,
+    destination,
+    feeEur: round2((feeSats / 1e8) * rate),
+    amountCrypto: amountSats / 1e8,
+    ctx: { keys, utxos, feeRate, amountSats },
+  };
+}
+
+async function evaluateEth(
+  supabase: any,
+  destination: string,
+  amountEur: number,
+  rate: number,
+): Promise<Candidate | null> {
+  if (!rate) return null;
+  const w = await loadMaster(supabase, "eth");
+  if (!w) return null;
+
+  const provider = new ethers.JsonRpcProvider(ETH_RPC);
+  const feeData = await provider.getFeeData();
+  const gasPrice = feeData.gasPrice ?? BigInt(0);
+  if (gasPrice === BigInt(0)) return null;
+  const GAS_LIMIT = BigInt(21000);
+  const gasCost = gasPrice * GAS_LIMIT;
+
+  const amountWei = ethers.parseEther((amountEur / rate).toFixed(18));
+  const scanCount = Math.max(5, w.nextIndex + 20);
+
+  for (let i = 0; i < scanCount; i++) {
+    const d = deriveEth(w.mnemonic, 0, i);
+    const balance = await provider.getBalance(d.address);
+    if (balance >= amountWei + gasCost) {
+      return {
+        currency: "eth",
+        destination,
+        feeEur: round2((Number(gasCost) / 1e18) * rate),
+        amountCrypto: Number(amountWei) / 1e18,
+        ctx: { privateKey: d.privateKey, from: d.address, amountWei, gasPrice, gasLimit: GAS_LIMIT },
+      };
+    }
+  }
+  return null;
+}
+
+async function executeCandidate(c: Candidate): Promise<{ txid: string }> {
+  if (c.currency === "eth") {
+    const provider = new ethers.JsonRpcProvider(ETH_RPC);
+    const wallet = new ethers.Wallet(c.ctx.privateKey, provider);
+    const nonce = await provider.getTransactionCount(c.ctx.from, "pending");
+    const sent = await wallet.sendTransaction({
+      to: c.destination,
+      value: c.ctx.amountWei,
+      gasLimit: c.ctx.gasLimit,
+      gasPrice: c.ctx.gasPrice,
+      nonce,
+      chainId: BigInt(1),
+      type: 0,
+    });
+    return { txid: sent.hash };
+  }
+  const r = await sendBtcLike(
+    c.currency as "btc" | "ltc",
+    c.ctx.keys,
+    c.ctx.utxos,
+    c.destination,
+    c.ctx.amountSats,
+    c.ctx.feeRate,
+  );
+  return { txid: r.txid };
+}
+
+/* ------------------------------------------------- supplier address sync */
+
+function addrValid(currency: PayoutCurrency, a: unknown): a is string {
+  if (typeof a !== "string") return false;
+  if (currency === "btc") return /^bc1[a-z0-9]{25,70}$/i.test(a);
+  if (currency === "ltc") return /^ltc1[a-z0-9]{25,70}$/i.test(a);
+  return /^0x[a-fA-F0-9]{40}$/.test(a);
+}
+
+async function syncAddresses(supabase: any, source: any): Promise<Record<string, string>> {
+  const apiKey = await decryptAES(source.api_key_encrypted);
+  const res = await fetch(source.base_url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+    body: JSON.stringify({ action: "payout_addresses" }),
+  });
+  const text = await res.text();
+  let data: any = {};
+  try { data = JSON.parse(text); } catch { data = { error: text.slice(0, 200) }; }
+  if (!res.ok || !data?.addresses) {
+    throw new Error(data?.error || `Fournisseur: HTTP ${res.status}`);
+  }
+  const clean: Record<string, string> = {};
+  for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+    if (addrValid(cur, data.addresses[cur])) clean[cur] = data.addresses[cur];
+  }
+  if (Object.keys(clean).length === 0) throw new Error("Aucune adresse crypto valide renvoyée par le fournisseur");
+
+  await supabase
+    .from("reseller_sources")
+    .update({ payout_addresses: clean, payout_addresses_synced_at: new Date().toISOString() })
+    .eq("id", source.id);
+  return clean;
+}
+
+/* ------------------------------------------------------------- processing */
+
+async function processPayout(supabase: any, payout: any): Promise<{ status: string; message: string }> {
+  const fail = async (msg: string) => {
+    await supabase
+      .from("reseller_payouts")
+      .update({ status: "failed", error: msg.slice(0, 500), attempts: (payout.attempts || 0) + 1 })
+      .eq("id", payout.id);
+    return { status: "failed", message: msg };
+  };
+
+  const { data: source } = await supabase
+    .from("reseller_sources")
+    .select("*")
+    .eq("id", payout.source_id)
+    .maybeSingle();
+  if (!source) return await fail("Source revendeur introuvable");
+  if (!source.payout_enabled) return await fail("Paiement automatique désactivé pour cette source");
+
+  const amountEur = Number(payout.amount_eur) || 0;
+  if (amountEur <= 0) return await fail("Montant invalide");
+  const maxEur = Number(source.payout_max_eur) || 0;
+  if (maxEur > 0 && amountEur > maxEur) {
+    await supabase
+      .from("reseller_payouts")
+      .update({ status: "manual", error: `Montant supérieur au plafond (${maxEur}€) — validation manuelle requise` })
+      .eq("id", payout.id);
+    return { status: "manual", message: "Plafond dépassé, validation manuelle requise" };
+  }
+
+  // Lock the row so concurrent runs don't double-send
+  const { data: locked } = await supabase
+    .from("reseller_payouts")
+    .update({ status: "processing", error: null })
+    .eq("id", payout.id)
+    .in("status", ["pending", "failed", "manual"])
+    .select("id")
+    .maybeSingle();
+  if (!locked) return { status: "skipped", message: "Déjà en cours de traitement" };
+
+  try {
+    let addresses: Record<string, string> = source.payout_addresses || {};
+    if (Object.keys(addresses).length === 0) addresses = await syncAddresses(supabase, source);
+
+    const rates = await getRates();
+    const candidates: Candidate[] = [];
+    for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+      const dest = addresses[cur];
+      if (!addrValid(cur, dest)) continue;
+      try {
+        const c = cur === "eth"
+          ? await evaluateEth(supabase, dest, amountEur, rates.eth)
+          : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
+        if (c) candidates.push(c);
+      } catch (e) {
+        console.error(`[reseller-payout] evaluate ${cur}`, (e as Error).message);
+      }
+    }
+
+    if (candidates.length === 0) {
+      return await fail("Aucun wallet ne dispose d'un solde suffisant pour régler ce fournisseur");
+    }
+
+    candidates.sort((a, b) => a.feeEur - b.feeEur);
+    const chosen = candidates[0];
+    const { txid } = await executeCandidate(chosen);
+
+    await supabase
+      .from("reseller_payouts")
+      .update({
+        status: "sent",
+        currency: chosen.currency,
+        destination_address: chosen.destination,
+        crypto_amount: chosen.amountCrypto,
+        fee_eur: chosen.feeEur,
+        txid,
+        error: null,
+        attempts: (payout.attempts || 0) + 1,
+        sent_at: new Date().toISOString(),
+      })
+      .eq("id", payout.id);
+
+    return { status: "sent", message: `${amountEur}€ envoyés en ${chosen.currency.toUpperCase()} (${txid.slice(0, 16)}…)` };
+  } catch (e) {
+    return await fail((e as Error).message || "Erreur inconnue");
+  }
+}
+
+/* ------------------------------------------------------------------ serve */
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "process");
+
+    const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    const isInternal = bearer.length > 20 && bearer === serviceKey;
+    const admin = isInternal ? null : await validateAdmin(supabase, body?.session_token || null);
+    if (!isInternal && !admin) return json({ error: "Accès refusé" }, 403);
+
+    if (action === "list") {
+      const { data } = await supabase
+        .from("reseller_payouts")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      return json({ success: true, payouts: data || [] });
+    }
+
+    if (action === "cancel") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const id = String(body.id || "");
+      if (!id) return json({ error: "id requis" }, 400);
+      const { error } = await supabase
+        .from("reseller_payouts")
+        .update({ status: "skipped", error: "Annulé manuellement" })
+        .eq("id", id)
+        .neq("status", "sent");
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true });
+    }
+
+    if (action === "sync_addresses") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const { data: source } = await supabase
+        .from("reseller_sources")
+        .select("*")
+        .eq("id", String(body.source_id || ""))
+        .maybeSingle();
+      if (!source) return json({ error: "Source introuvable" }, 404);
+      const addresses = await syncAddresses(supabase, source);
+      return json({ success: true, addresses });
+    }
+
+    if (action === "retry" || action === "send_now") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const { data: payout } = await supabase
+        .from("reseller_payouts")
+        .select("*")
+        .eq("id", String(body.id || ""))
+        .maybeSingle();
+      if (!payout) return json({ error: "Paiement introuvable" }, 404);
+      if (payout.status === "sent") return json({ error: "Paiement déjà envoyé" }, 400);
+      const r = await processPayout(supabase, payout);
+      return json({ success: r.status === "sent", ...r });
+    }
+
+    if (action === "process") {
+      let q = supabase.from("reseller_payouts").select("*").eq("status", "pending");
+      if (body.order_id) q = q.eq("order_id", String(body.order_id));
+      const { data: pendings } = await q.order("created_at", { ascending: true }).limit(10);
+
+      const results: any[] = [];
+      for (const p of pendings || []) {
+        const r = await processPayout(supabase, p);
+        results.push({ id: p.id, ...r });
+      }
+      return json({ success: true, processed: results.length, results });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e) {
+    console.error("[reseller-payout]", e);
+    return json({ error: (e as Error)?.message || "Erreur interne" }, 500);
+  }
+});
