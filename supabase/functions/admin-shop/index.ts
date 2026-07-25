@@ -983,15 +983,21 @@ Deno.serve(async (req) => {
             || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
         });
 
+        const resellerLabels = [...new Set(
+          orderItems.map((item: any) => productResellerMap[item.product_id]).filter(Boolean),
+        )];
+
         return {
           ...o,
           username: usersMap[o.user_id]?.username || "Inconnu",
           is_verified: usersMap[o.user_id]?.is_verified || false,
           has_meetup: hasMeetup,
+          reseller_labels: resellerLabels,
           items: orderItems,
           ticket: ticketsMap[o.id] || null,
         };
       });
+
 
       return new Response(
         JSON.stringify({ success: true, orders: enriched }),
