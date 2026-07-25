@@ -316,9 +316,11 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
               <p className="text-xs text-muted-foreground">Aucun bloc. Ajoutez-en un ci-dessous.</p>
             )}
 
-            {editing.blocks
-              .filter((b) => b.type !== "nav_bar")
-              .map((block, i, arr) => {
+            {(() => {
+              const contentBlocks = editing.blocks.filter((b) => b.type !== "nav_bar");
+              return editing.blocks.map((block, i) => {
+                if (block.type === "nav_bar") return null;
+                const contentIndex = contentBlocks.findIndex((b) => b.id === block.id);
                 const def = BLOCK_DEFS[block.type];
                 const Icon = def.icon;
                 return (
@@ -327,8 +329,8 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                       <GripVertical size={14} className="text-muted-foreground shrink-0" />
                       <Icon size={14} className="text-primary shrink-0" />
                       <span className="text-xs font-semibold text-foreground flex-1">{def.label}</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, -1)} disabled={i === 0}>↑</Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, 1)} disabled={i === arr.length - 1}>↓</Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, -1)} disabled={contentIndex === 0}>↑</Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveBlock(i, 1)} disabled={contentIndex === contentBlocks.length - 1}>↓</Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive"
                         onClick={() => setEditing({ ...editing, blocks: editing.blocks.filter((b) => b.id !== block.id) })}>
                         <Trash2 size={14} />
