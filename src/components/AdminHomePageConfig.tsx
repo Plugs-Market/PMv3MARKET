@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
-import { CategorySelector, ProductSelector } from "@/components/AdminPageBuilder";
+import { CategorySelector, ProductSelector } from "@/components/BlockContentSelectors";
 
 export interface HomePageBlock {
   id: string;
