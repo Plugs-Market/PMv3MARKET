@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info } from "lucide-react";
+import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,10 +31,12 @@ type RemoteProduct = {
   image_urls?: string[];
   video_urls?: string[];
   product_type: string | null;
+  created_at?: string | null;
   category_ids: string[];
   variant_groups: { name: string; variants: RemoteVariant[] }[];
   variants: RemoteVariant[];
 };
+
 
 
 type LocalCat = { id: string; name: string };
