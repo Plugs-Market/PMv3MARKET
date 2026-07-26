@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
-import { DIRECT_RESELLER_ENDPOINT, getBrandedResellerEndpoint } from "@/lib/resellerEndpoint";
+import { DIRECT_RESELLER_ENDPOINT, buildBrandedResellerEndpoint } from "@/lib/resellerEndpoint";
 
 type ApiKey = {
   id: string;
@@ -46,7 +46,8 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   const [creating, setCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const brandedEndpoint = getBrandedResellerEndpoint();
+  const [apiBase, setApiBase] = useState<string | null>(null);
+  const brandedEndpoint = buildBrandedResellerEndpoint(apiBase);
 
   const [label, setLabel] = useState("");
   const [discount, setDiscount] = useState("20");
@@ -59,6 +60,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
       const d = await call("list");
       setKeys(d.keys || []);
       setCategories(d.categories || []);
+      setApiBase(d.api_base || null);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -154,9 +156,10 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
               </Button>
             </div>
             <p className="text-[10px] text-muted-foreground mt-1.5">
-              Nécessite le proxy installé sur votre domaine (voir <code>cloudflare/README.md</code>).
-              Sans proxy, utilisez l'URL directe ci-dessous.
+              URL basée sur votre domaine (NAME_DOMAINE). Elle ne répond que si votre domaine
+              redirige <code>/functions/v1/*</code> vers le backend ; sinon utilisez l'URL directe ci-dessous.
             </p>
+
           </div>
         )}
 
