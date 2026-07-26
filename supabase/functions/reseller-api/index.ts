@@ -156,10 +156,20 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
         return json({ error: "Montant invalide" }, 400);
       }
-      const str = (v: unknown, max: number) =>
-        typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
-      const cur = str(body?.currency, 8)?.toLowerCase() ?? null;
-      const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+      const cur = cleanRef(body?.currency, 8)?.toLowerCase() ?? null;
+
+      // Les lignes de commande sont reconstruites champ par champ : aucune
+      // structure arbitraire venue d'une autre boutique n'est stockée telle quelle.
+      const items = Array.isArray(body?.items)
+        ? body.items.slice(0, 100).map((it: any) => ({
+            product_name: cleanText(it?.product_name, 200) || "Produit",
+            variant_label: cleanText(it?.variant_label, 120),
+            quantity: Math.max(1, Math.min(10_000, Math.round(Number(it?.quantity) || 1))),
+            price: Number.isFinite(Number(it?.price))
+              ? Math.round(Math.max(0, Math.min(1_000_000, Number(it.price))) * 100) / 100
+              : 0,
+          }))
+        : [];
 
       // Infos de livraison transmises par la boutique revendeuse (mode postal).
       // Uniquement des paires label/valeur : aucune donnée de compte client.
@@ -167,8 +177,8 @@ Deno.serve(async (req) => {
         ? body.shipping_info
             .slice(0, 30)
             .map((f: any) => ({
-              label: str(f?.label, 80) || "Champ",
-              value: str(f?.value, 400) || "",
+              label: cleanText(f?.label, 80) || "Champ",
+              value: cleanText(f?.value, 400) || "",
             }))
             .filter((f: any) => f.value)
         : null;
@@ -176,28 +186,34 @@ Deno.serve(async (req) => {
       const row: Record<string, unknown> = {
         api_key_id: key.id,
         api_key_label: key.label,
-        remote_order_ref: str(body?.remote_order_ref, 120),
-        buyer_shop: str(body?.buyer_shop, 120),
+        remote_order_ref: cleanRef(body?.remote_order_ref, 120),
+        buyer_shop: cleanText(body?.buyer_shop, 120),
         amount_eur: Math.round(amount * 100) / 100,
         currency: cur && ["btc", "ltc", "eth"].includes(cur) ? cur : null,
         crypto_amount: Number.isFinite(Number(body?.crypto_amount)) ? Number(body.crypto_amount) : null,
-        destination_address: str(body?.destination_address, 120),
-        txid: str(body?.txid, 200),
+        destination_address: cleanRef(body?.destination_address, 120),
+        txid: cleanRef(body?.txid, 200),
         items,
-        status: str(body?.status, 24) || "received",
+        status: cleanStatus(body?.status, 24) || "received",
       };
       if (shipping) row.shipping_info = shipping;
-      const fulfillment = str(body?.fulfillment_status, 32);
+      const fulfillment = cleanStatus(body?.fulfillment_status, 32);
       if (fulfillment) row.fulfillment_status = fulfillment;
 
       // Rappel automatique : la boutique revendeuse fournit une URL + un secret
       // pour recevoir le suivi de colis dès qu'il est publié ou modifié.
-      const cbUrl = str(body?.callback_url, 300);
-      const cbSecret = str(body?.callback_secret, 200);
-      if (cbUrl && /^https:\/\//i.test(cbUrl) && cbSecret) {
-        row.callback_url = cbUrl;
+      // L'URL est strictement validée (HTTPS public uniquement, anti-SSRF) car
+      // c'est ce serveur qui l'appellera plus tard.
+      const cbSecret = cleanRef(body?.callback_secret, 200);
+      if (body?.callback_url && cbSecret && cbSecret.length >= 16) {
+        const cb = await checkOutboundUrl(body.callback_url, { maxLength: 300 });
+        if (!cb.ok) {
+          return json({ error: `URL de rappel refusée : ${cb.reason}` }, 400);
+        }
+        row.callback_url = cb.url;
         row.callback_secret = cbSecret;
       }
+
 
 
 
