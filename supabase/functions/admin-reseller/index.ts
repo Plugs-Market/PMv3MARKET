@@ -96,7 +96,12 @@ Deno.serve(async (req) => {
       const categories = await Promise.all(
         (catsRes.data || []).map(async (c: any) => ({ id: c.id, name: await decryptAES(c.name) })),
       );
-      return json({ success: true, keys: keysRes.data || [], categories });
+      return json({
+        success: true,
+        keys: keysRes.data || [],
+        categories,
+        api_base: SITE_BASE_URL,
+      });
     }
 
     if (action === "create") {
