@@ -985,11 +985,24 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           {(p.items || []).length} produit{(p.items || []).length > 1 ? "s" : ""}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
-                        <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                      <div className="flex items-start gap-2 shrink-0">
+                        <div className="text-right">
+                          <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
+                          <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground"
+                          onClick={() => toggleArchivePurchase(p)}
+                          title={archivedView ? "Désarchiver" : "Archiver"}
+                          aria-label={archivedView ? "Désarchiver" : "Archiver"}
+                        >
+                          {archivedView ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                        </Button>
                       </div>
                     </div>
+
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="text-[10px]">API</Badge>
                       <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>
