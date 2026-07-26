@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { decryptAES } from "../_shared/aes.ts";
 import { deliverTrackingToTicket } from "../_shared/reseller-ticket.ts";
+import { forwardOrderToSource } from "../_shared/reseller-forward.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
