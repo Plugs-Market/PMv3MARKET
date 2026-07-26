@@ -15,9 +15,13 @@ import {
   PackageCheck,
   RefreshCw,
   MessageSquarePlus,
+  Wallet,
+
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -297,6 +301,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
 /* ------------------------------------------------------------------ Achats */
 
+const callPayout = async (action: string, payload: Record<string, unknown> = {}) => {
+  const session_token = localStorage.getItem("plugs_market_token");
+  const { data, error } = await supabase.functions.invoke("reseller-payout", {
+    body: { action, session_token, ...payload },
+  });
+  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
+  if (message) throw new Error(message);
+  return data as any;
+};
+
+const CURRENCY_LABEL: Record<string, string> = { btc: "Bitcoin (BTC)", ltc: "Litecoin (LTC)", eth: "Ethereum (ETH)" };
+
 const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<any[]>([]);
@@ -305,6 +321,58 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [sending, setSending] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
   const [ticketing, setTicketing] = useState<string | null>(null);
+  const [payRow, setPayRow] = useState<any | null>(null);
+  const [payOptions, setPayOptions] = useState<any[] | null>(null);
+  const [payAmount, setPayAmount] = useState(0);
+  const [payLoading, setPayLoading] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
+
+  const openPay = async (p: any) => {
+    if (!p.source_id) {
+      toast.error("Aucun fournisseur API lié à ce produit");
+      return;
+    }
+    setPayRow(p);
+    setPayOptions(null);
+    setPayLoading(true);
+    try {
+      const d = await callPayout("payout_options", { order_id: p.order_id, source_id: p.source_id });
+      setPayAmount(Number(d.amount_eur) || 0);
+      setPayOptions(d.options || []);
+    } catch (e: any) {
+      toast.error(e.message);
+      setPayRow(null);
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const confirmPay = async (currency: string) => {
+    if (!payRow) return;
+    setPaying(currency);
+    try {
+      const d = await callPayout("pay_order", {
+        order_id: payRow.order_id,
+        source_id: payRow.source_id,
+        currency,
+      });
+      const po = d.payout || {};
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === payRow.id
+            ? { ...r, status: "sent", currency: po.currency || currency, txid: po.txid || null }
+            : r,
+        ),
+      );
+      toast.success(d.message || "Paiement envoyé au revendeur");
+      setPayRow(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPaying(null);
+    }
+  };
+
 
   const syncTracking = async (p: any) => {
     setSyncing(p.id);
@@ -513,7 +581,32 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           </p>
                         )}
 
+                        <div className="pt-2 border-t border-border/40">
+                          {p.status === "sent" ? (
+                            <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 size={12} /> Revendeur payé
+                              {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
+                            </p>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="w-full gap-2"
+                              disabled={!p.source_id || (payLoading && payRow?.id === p.id)}
+                              onClick={() => openPay(p)}
+                            >
+                              {payLoading && payRow?.id === p.id ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <Wallet size={14} />
+                              )}
+                              Payer le revendeur ({eur(p.amount_eur)})
+                            </Button>
+                          )}
+                        </div>
+
                       </div>
+
                     ) : (
                       <>
                         <Button
@@ -543,7 +636,51 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
             ))}
         </div>
       )}
+
+      <Dialog open={!!payRow} onOpenChange={(o) => { if (!o && !paying) setPayRow(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              Payer {payRow?.source_label || "le revendeur"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Montant à régler : <span className="font-semibold text-primary">{eur(payAmount)}</span>
+          </p>
+          {payLoading || !payOptions ? (
+            <div className="flex justify-center py-6"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-2">
+              {payOptions.map((o: any) => (
+                <Button
+                  key={o.currency}
+                  variant={o.available ? "outline" : "ghost"}
+                  className="w-full h-auto py-3 flex-col items-start gap-1"
+                  disabled={!o.available || !!paying}
+                  onClick={() => confirmPay(o.currency)}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="font-semibold">{CURRENCY_LABEL[o.currency] || o.currency}</span>
+                    {paying === o.currency && <Loader2 size={14} className="animate-spin" />}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground font-normal">
+                    {o.available
+                      ? `≈ ${Number(o.crypto_amount).toFixed(8)} ${o.currency.toUpperCase()} • frais ~${eur(o.fee_eur)}`
+                      : o.reason || "Indisponible"}
+                  </span>
+                </Button>
+              ))}
+              {payOptions.every((o: any) => !o.available) && (
+                <p className="text-[11px] text-destructive text-center">
+                  Aucun wallet commun disponible avec un solde suffisant.
+                </p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </SectionShell>
+
   );
 };
 

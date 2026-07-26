@@ -358,7 +358,95 @@ function notifySupplierSale(
 /* ------------------------------------------------------------- processing */
 
 
-async function processPayout(supabase: any, payout: any): Promise<{ status: string; message: string }> {
+/**
+ * Retourne (ou crée) la ligne de paiement fournisseur pour une commande + source.
+ * Le montant correspond au coût d'achat des produits importés de ce fournisseur.
+ */
+async function ensurePayout(supabase: any, orderId: string, sourceId: string) {
+  const { data: existing } = await supabase
+    .from("reseller_payouts")
+    .select("*")
+    .eq("order_id", orderId)
+    .eq("source_id", sourceId)
+    .maybeSingle();
+  if (existing) return existing;
+
+  const { data: source } = await supabase
+    .from("reseller_sources")
+    .select("id, label, default_markup_percent")
+    .eq("id", sourceId)
+    .maybeSingle();
+  if (!source) return null;
+
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("product_id, product_name, variant_label, price, quantity")
+    .eq("order_id", orderId);
+  if (!items || items.length === 0) return null;
+
+  const { data: prods } = await supabase
+    .from("products")
+    .select("id, reseller_source_id, reseller_meta")
+    .in("id", items.map((i: any) => i.product_id).filter(Boolean));
+
+  const info = new Map<string, any>();
+  for (const p of prods || []) {
+    const meta = (p.reseller_meta || {}) as any;
+    const matches =
+      p.reseller_source_id === sourceId ||
+      String(meta.supplier_label || "").toLowerCase() === String(source.label || "").toLowerCase();
+    if (!matches) continue;
+    info.set(p.id, {
+      markup: Number(meta.markup_percent) || Number(source.default_markup_percent) || 0,
+      reseller_price: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+      supplier_name: meta.supplier_name || null,
+    });
+  }
+
+  let amount = 0;
+  const payoutItems: any[] = [];
+  for (const it of items) {
+    const i = info.get(it.product_id);
+    if (!i) continue;
+    const qty = Number(it.quantity || 1);
+    const unitCost =
+      i.reseller_price != null && i.reseller_price > 0
+        ? i.reseller_price
+        : Number(it.price) / (1 + i.markup / 100);
+    amount += unitCost * qty;
+    payoutItems.push({
+      product_name: i.supplier_name || it.product_name,
+      variant_label: it.variant_label,
+      quantity: qty,
+      unit_cost_eur: round2(unitCost),
+    });
+  }
+  if (amount <= 0) return null;
+
+  const { data: created } = await supabase
+    .from("reseller_payouts")
+    .insert({
+      order_id: orderId,
+      source_id: sourceId,
+      source_label: source.label,
+      amount_eur: round2(amount),
+      items: payoutItems,
+      status: "pending",
+    })
+    .select("*")
+    .single();
+  return created;
+}
+
+/** Adresses de réception du fournisseur (sync auto si nécessaire). */
+async function getSupplierAddresses(supabase: any, source: any): Promise<Record<string, string>> {
+  let addresses: Record<string, string> = source.payout_addresses || {};
+  if (Object.keys(addresses).length === 0) addresses = await syncAddresses(supabase, source);
+  return addresses;
+}
+
+async function processPayout(supabase: any, payout: any, forceCurrency?: PayoutCurrency | null): Promise<{ status: string; message: string }> {
+
   const fail = async (msg: string) => {
     await supabase
       .from("reseller_payouts")
@@ -373,12 +461,15 @@ async function processPayout(supabase: any, payout: any): Promise<{ status: stri
     .eq("id", payout.source_id)
     .maybeSingle();
   if (!source) return await fail("Source revendeur introuvable");
-  if (!source.payout_enabled) return await fail("Paiement automatique désactivé pour cette source");
+  // Paiement manuel (devise imposée par l'admin) : on ignore les garde-fous
+  // du paiement automatique (activation + plafond).
+  const manual = !!forceCurrency;
+  if (!manual && !source.payout_enabled) return await fail("Paiement automatique désactivé pour cette source");
 
   const amountEur = Number(payout.amount_eur) || 0;
   if (amountEur <= 0) return await fail("Montant invalide");
   const maxEur = Number(source.payout_max_eur) || 0;
-  if (maxEur > 0 && amountEur > maxEur) {
+  if (!manual && maxEur > 0 && amountEur > maxEur) {
     await supabase
       .from("reseller_payouts")
       .update({ status: "manual", error: `Montant supérieur au plafond (${maxEur}€) — validation manuelle requise` })
@@ -397,14 +488,15 @@ async function processPayout(supabase: any, payout: any): Promise<{ status: stri
   if (!locked) return { status: "skipped", message: "Déjà en cours de traitement" };
 
   try {
-    let addresses: Record<string, string> = source.payout_addresses || {};
-    if (Object.keys(addresses).length === 0) addresses = await syncAddresses(supabase, source);
+    const addresses = await getSupplierAddresses(supabase, source);
 
     const rates = await getRates();
     const candidates: Candidate[] = [];
-    for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+    const wanted = forceCurrency ? [forceCurrency] : (["btc", "ltc", "eth"] as PayoutCurrency[]);
+    for (const cur of wanted) {
       const dest = addresses[cur];
       if (!addrValid(cur, dest)) continue;
+
       try {
         const c = cur === "eth"
           ? await evaluateEth(supabase, dest, amountEur, rates.eth)
@@ -504,6 +596,86 @@ Deno.serve(async (req) => {
       const addresses = await syncAddresses(supabase, source);
       return json({ success: true, addresses });
     }
+
+    // Options de paiement manuel : devises acceptées par le fournisseur ET
+    // couvertes par le solde de nos wallets.
+    if (action === "payout_options") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      const payout = await ensurePayout(supabase, orderId, sourceId);
+      if (!payout) return json({ error: "Aucun montant à régler pour ce fournisseur" }, 400);
+      if (payout.status === "sent") {
+        return json({ success: true, already_paid: true, payout, options: [] });
+      }
+      const { data: source } = await supabase
+        .from("reseller_sources").select("*").eq("id", sourceId).maybeSingle();
+      if (!source) return json({ error: "Fournisseur introuvable" }, 404);
+
+      let addresses: Record<string, string> = {};
+      try {
+        addresses = await getSupplierAddresses(supabase, source);
+      } catch (e) {
+        return json({ error: (e as Error).message }, 400);
+      }
+
+      const amountEur = Number(payout.amount_eur) || 0;
+      const rates = await getRates();
+      const options: any[] = [];
+      for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+        const dest = addresses[cur];
+        if (!addrValid(cur, dest)) {
+          options.push({ currency: cur, available: false, reason: "Non activé par le revendeur" });
+          continue;
+        }
+        try {
+          const c = cur === "eth"
+            ? await evaluateEth(supabase, dest, amountEur, rates.eth)
+            : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
+          if (!c) {
+            options.push({ currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" });
+          } else {
+            options.push({
+              currency: cur,
+              available: true,
+              fee_eur: c.feeEur,
+              crypto_amount: c.amountCrypto,
+              destination: c.destination,
+            });
+          }
+        } catch (e) {
+          options.push({ currency: cur, available: false, reason: (e as Error).message });
+        }
+      }
+      return json({ success: true, payout, amount_eur: amountEur, options });
+    }
+
+    // Paiement manuel du fournisseur dans la devise choisie par l'admin.
+    if (action === "pay_order") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      const currency = String(body.currency || "").toLowerCase() as PayoutCurrency;
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      if (!["btc", "ltc", "eth"].includes(currency)) return json({ error: "Devise invalide" }, 400);
+
+      const payout = await ensurePayout(supabase, orderId, sourceId);
+      if (!payout) return json({ error: "Aucun montant à régler pour ce fournisseur" }, 400);
+      if (payout.status === "sent") return json({ error: "Ce fournisseur a déjà été payé pour cette commande" }, 400);
+
+      const r = await processPayout(supabase, payout, currency);
+      if (r.status !== "sent") return json({ error: r.message }, 400);
+
+      const { data: fresh } = await supabase
+        .from("reseller_payouts").select("*").eq("id", payout.id).maybeSingle();
+      return json({ success: true, ...r, payout: fresh });
+    }
+
 
     if (action === "retry" || action === "send_now") {
       if (!admin) return json({ error: "Accès refusé" }, 403);
