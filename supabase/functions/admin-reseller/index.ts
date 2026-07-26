@@ -468,7 +468,10 @@ Deno.serve(async (req) => {
       let pushError: string | null = null;
       if (sale?.callback_url && sale?.callback_secret) {
         try {
-          const res = await fetch(sale.callback_url, {
+          // safeFetch : HTTPS public uniquement, pas de redirection, timeout.
+          // Empêche qu'une boutique revendeuse fasse pointer le rappel vers un
+          // service interne (SSRF).
+          const res = await safeFetch(String(sale.callback_url), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -479,6 +482,7 @@ Deno.serve(async (req) => {
               fulfillment_status: fulfillment,
             }),
           });
+
           const txt = await res.text();
           if (!res.ok) {
             let parsed: any = {};
