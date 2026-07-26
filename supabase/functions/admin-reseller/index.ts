@@ -591,19 +591,56 @@ Deno.serve(async (req) => {
         return json({ error: "Renseignez un suivi ou un message" }, 400);
       }
       const now = new Date().toISOString();
-      const { error } = await supabase
+      const fulfillment = tracking ? "expédiée" : "en cours";
+      const { data: sale, error } = await supabase
         .from("reseller_sales")
         .update({
           tracking_number: tracking || null,
           tracking_message: message || null,
           tracking_sent_at: now,
-          fulfillment_status: tracking ? "expédiée" : "en cours",
+          fulfillment_status: fulfillment,
           updated_at: now,
         })
-        .eq("id", saleId);
+        .eq("id", saleId)
+        .select("id, remote_order_ref, callback_url, callback_secret")
+        .maybeSingle();
       if (error) return json({ error: error.message }, 500);
-      return json({ success: true, tracking_sent_at: now });
+
+      // PUSH AUTOMATIQUE vers la boutique revendeuse (création ET modification).
+      let pushed = false;
+      let pushError: string | null = null;
+      if (sale?.callback_url && sale?.callback_secret) {
+        try {
+          const res = await fetch(sale.callback_url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              order_ref: sale.remote_order_ref,
+              secret: sale.callback_secret,
+              tracking_number: tracking || null,
+              tracking_message: message || null,
+              fulfillment_status: fulfillment,
+            }),
+          });
+          const txt = await res.text();
+          if (!res.ok) {
+            let parsed: any = {};
+            try { parsed = JSON.parse(txt); } catch { /* ignore */ }
+            throw new Error(parsed?.error || `HTTP ${res.status}`);
+          }
+          pushed = true;
+        } catch (e: any) {
+          pushError = String(e?.message || "Envoi automatique impossible").slice(0, 300);
+        }
+        await supabase
+          .from("reseller_sales")
+          .update({ tracking_pushed_at: pushed ? now : null, tracking_push_error: pushError })
+          .eq("id", saleId);
+      }
+
+      return json({ success: true, tracking_sent_at: now, pushed, push_error: pushError });
     }
+
 
     // CÔTÉ ACHATS : récupérer le suivi publié par le fournisseur pour ma commande.
     if (action === "sync_forward_tracking") {
