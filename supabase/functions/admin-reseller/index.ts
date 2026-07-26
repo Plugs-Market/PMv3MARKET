@@ -143,7 +143,120 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // ---- Reseller activity dashboards -------------------------------------
+
+    // VENTES : ce que mes revendeurs m'ont acheté via mes clés API
+    if (action === "list_sales") {
+      const { data, error } = await supabase
+        .from("reseller_sales")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (error) return json({ error: error.message }, 500);
+      const sales = data || [];
+      const total = sales.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
+      return json({ success: true, sales, total_eur: Math.round(total * 100) / 100 });
+    }
+
+    // ACHATS : ventes sur ma boutique de produits importés d'un revendeur
+    if (action === "list_purchases") {
+      const { data: payouts, error } = await supabase
+        .from("reseller_payouts")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (error) return json({ error: error.message }, 500);
+      const rows = payouts || [];
+      const orderIds = [...new Set(rows.map((r: any) => r.order_id).filter(Boolean))];
+      const ordersMap = new Map<string, any>();
+      if (orderIds.length) {
+        const { data: orders } = await supabase
+          .from("orders")
+          .select("id, total, status, created_at, payment_method, user_id")
+          .in("id", orderIds);
+        const userIds = [...new Set((orders || []).map((o: any) => o.user_id).filter(Boolean))];
+        const usersMap = new Map<string, string>();
+        if (userIds.length) {
+          const { data: users } = await supabase
+            .from("app_users")
+            .select("id, username")
+            .in("id", userIds);
+          for (const u of users || []) usersMap.set(u.id, u.username);
+        }
+        for (const o of orders || []) {
+          ordersMap.set(o.id, { ...o, username: usersMap.get(o.user_id) || null });
+        }
+      }
+      const purchases = rows.map((r: any) => ({ ...r, order: ordersMap.get(r.order_id) || null }));
+      const totalCost = purchases.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
+      const totalSale = purchases.reduce(
+        (s: number, r: any) => s + (Number(r.order?.total) || 0),
+        0,
+      );
+      return json({
+        success: true,
+        purchases,
+        total_cost_eur: Math.round(totalCost * 100) / 100,
+        total_sale_eur: Math.round(totalSale * 100) / 100,
+      });
+    }
+
+    // TRANSACTIONS : tous les mouvements crypto reçus + envoyés
+    if (action === "list_transactions") {
+      const [salesRes, payoutsRes] = await Promise.all([
+        supabase
+          .from("reseller_sales")
+          .select("id, api_key_label, buyer_shop, amount_eur, currency, crypto_amount, destination_address, txid, status, created_at")
+          .order("created_at", { ascending: false })
+          .limit(300),
+        supabase
+          .from("reseller_payouts")
+          .select("id, source_label, order_id, amount_eur, currency, crypto_amount, destination_address, txid, status, fee_eur, created_at, sent_at")
+          .order("created_at", { ascending: false })
+          .limit(300),
+      ]);
+
+      const incoming = (salesRes.data || []).map((r: any) => ({
+        id: r.id,
+        direction: "in" as const,
+        counterparty: r.buyer_shop || r.api_key_label || "Revendeur",
+        amount_eur: Number(r.amount_eur) || 0,
+        currency: r.currency,
+        crypto_amount: r.crypto_amount,
+        address: r.destination_address,
+        txid: r.txid,
+        status: r.status,
+        fee_eur: null,
+        at: r.created_at,
+      }));
+      const outgoing = (payoutsRes.data || []).map((r: any) => ({
+        id: r.id,
+        direction: "out" as const,
+        counterparty: r.source_label || "Fournisseur",
+        amount_eur: Number(r.amount_eur) || 0,
+        currency: r.currency,
+        crypto_amount: r.crypto_amount,
+        address: r.destination_address,
+        txid: r.txid,
+        status: r.status,
+        fee_eur: r.fee_eur,
+        at: r.sent_at || r.created_at,
+      }));
+
+      const transactions = [...incoming, ...outgoing].sort(
+        (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+      );
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      return json({
+        success: true,
+        transactions,
+        total_in_eur: r2(incoming.reduce((s, r) => s + r.amount_eur, 0)),
+        total_out_eur: r2(outgoing.filter((r) => r.status === "sent").reduce((s, r) => s + r.amount_eur, 0)),
+      });
+    }
+
     return json({ error: "Action inconnue" }, 400);
+
   } catch (e: any) {
     console.error("[admin-reseller]", e);
     return json({ error: e?.message || "Erreur interne" }, 500);
