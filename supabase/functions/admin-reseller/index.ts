@@ -309,6 +309,7 @@ Deno.serve(async (req) => {
           tracking_message: fwd?.tracking_message || null,
           tracking_received_at: fwd?.tracking_received_at || null,
           ticket_sent_at: fwd?.ticket_sent_at || null,
+          ticket_status: ticketStatusMap.get(orderId) || null,
           order,
           items: [],
         };
