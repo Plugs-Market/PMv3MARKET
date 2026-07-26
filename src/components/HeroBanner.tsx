@@ -457,6 +457,7 @@ const HeroBanner = () => {
     >
       {bannerDisplayUrl && (
         <img
+          key={bannerDisplayUrl}
           src={bannerDisplayUrl}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
@@ -466,7 +467,9 @@ const HeroBanner = () => {
           onLoad={() => {
             if (versionedBannerUrl) warmCacheAfterNativeLoad(versionedBannerUrl, 250);
           }}
+          onError={handleBannerError}
         />
+
       )}
       {showVideo && [0, 1].map((bufIdx) => {
         const url = getBufferUrl(bufIdx);
