@@ -291,15 +291,28 @@ const SaleCard = ({
           <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
           <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
-          {s.currency && (
-            <p className="text-[11px] text-muted-foreground uppercase">
-              {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
-            </p>
-          )}
+        <div className="flex items-start gap-2 shrink-0">
+          <div className="text-right">
+            <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
+            {s.currency && (
+              <p className="text-[11px] text-muted-foreground uppercase">
+                {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground"
+            onClick={onArchive}
+            title={archived ? "Désarchiver" : "Archiver"}
+            aria-label={archived ? "Désarchiver" : "Archiver"}
+          >
+            {archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+          </Button>
         </div>
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className="text-[10px]">API</Badge>
         {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
