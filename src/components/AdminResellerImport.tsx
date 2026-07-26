@@ -250,25 +250,89 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </Card>
 
           {products.length > 0 && (
-            <Card className="p-3 mb-4 space-y-2 bg-card/60">
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Rechercher un produit…"
-                  className="pl-8 h-9"
-                />
+            <>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-[11px] text-muted-foreground">
+                  {filtered.length} produit{filtered.length > 1 ? "s" : ""} sur {products.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  {filtersActive && (
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={resetFilters} aria-label="Réinitialiser les filtres">
+                      <X size={14} />
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className={`h-8 w-8 relative ${filtersActive ? "border-primary/50 text-primary" : ""}`}
+                    onClick={() => setFiltersOpen(true)}
+                    aria-label="Filtres"
+                  >
+                    <SlidersHorizontal size={14} />
+                    {filtersActive && <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />}
+                  </Button>
+                </div>
               </div>
-              <Select value={catFilter} onValueChange={setCatFilter}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Toutes les catégories</SelectItem>
-                  {remoteCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Card>
+
+              <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <DialogContent className="max-w-sm">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                      <SlidersHorizontal size={16} className="text-primary" /> Filtres & tri
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Rechercher un produit…"
+                        className="pl-9 h-10"
+                      />
+                    </div>
+
+                    <Select value={catFilter} onValueChange={setCatFilter}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Toutes les catégories</SelectItem>
+                        {remoteCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={importFilter} onValueChange={setImportFilter}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Import : tous</SelectItem>
+                        <SelectItem value="not_imported">Non importés</SelectItem>
+                        <SelectItem value="imported">Déjà importés</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={sort} onValueChange={setSort}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Ordre du fournisseur</SelectItem>
+                        <SelectItem value="new">Nouveautés d'abord</SelectItem>
+                        <SelectItem value="old">Plus anciens d'abord</SelectItem>
+                        <SelectItem value="cheap">Prix : moins cher</SelectItem>
+                        <SelectItem value="expensive">Prix : plus cher</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={resetFilters} disabled={!filtersActive}>
+                      <X size={12} /> Réinitialiser
+                    </Button>
+                    <Button size="sm" className="flex-1" onClick={() => setFiltersOpen(false)}>
+                      Voir {filtered.length} produits
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </>
           )}
+
 
           <div className="space-y-2">
             {filtered.map((p) => {
