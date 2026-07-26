@@ -1,4 +1,4 @@
-import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw } from "lucide-react";
+import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw, Plug, Store } from "lucide-react";
 import { DBCategory } from "@/hooks/useShopData";
 
 export type SortOption = "default" | "alpha" | "recent" | "promo";
@@ -13,6 +13,12 @@ interface FiltersPopupProps {
   onSubcategoryChange: (id: string) => void;
   sortBy: SortOption;
   onSortChange: (sort: SortOption) => void;
+  apiKindOptions?: { value: string; label: string }[];
+  selectedApiKind?: string;
+  onApiKindChange?: (kind: string) => void;
+  resellerSupplierOptions?: string[];
+  selectedResellerSupplier?: string;
+  onResellerSupplierChange?: (label: string) => void;
   resultCount: number;
   hasActiveFilters: boolean;
 }
@@ -27,6 +33,12 @@ const FiltersPopup = ({
   onSubcategoryChange,
   sortBy,
   onSortChange,
+  apiKindOptions = [],
+  selectedApiKind = "",
+  onApiKindChange,
+  resellerSupplierOptions = [],
+  selectedResellerSupplier = "",
+  onResellerSupplierChange,
   resultCount,
   hasActiveFilters,
 }: FiltersPopupProps) => {
@@ -36,7 +48,10 @@ const FiltersPopup = ({
     onCategoryChange("");
     onSubcategoryChange("");
     onSortChange("default");
+    onApiKindChange?.("");
+    onResellerSupplierChange?.("");
   };
+
 
   return (
     <div className="flex items-center gap-2">
