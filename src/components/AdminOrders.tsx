@@ -181,6 +181,14 @@ const AdminOrders = ({
     } catch { toast.error("Erreur"); }
   };
 
+  const archiveOrder = (orderId: string) =>
+    confirmArchive(() => doArchiveOrder(orderId), {
+      unarchive: archivedView,
+      description: archivedView
+        ? "Cette commande sera de nouveau visible dans la liste active."
+        : "Cette commande sera déplacée dans les archives. Vous pourrez la restaurer à tout moment.",
+    });
+
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
     try {
