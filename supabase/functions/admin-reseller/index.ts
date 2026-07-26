@@ -154,18 +154,57 @@ Deno.serve(async (req) => {
 
     // ---- Reseller activity dashboards -------------------------------------
 
+    // ARCHIVAGE des lignes Ventes / Achats (même logique que les commandes)
+    const loadArchivedRefs = async (scope: "sale" | "purchase") => {
+      const { data } = await supabase
+        .from("reseller_archives")
+        .select("ref")
+        .eq("scope", scope)
+        .limit(5000);
+      return new Set<string>((data || []).map((r: any) => String(r.ref)));
+    };
+
+    if (action === "archive_item" || action === "unarchive_item") {
+      const scope = body.scope === "purchase" ? "purchase" : body.scope === "sale" ? "sale" : null;
+      const ref = typeof body.ref === "string" ? body.ref.trim().slice(0, 200) : "";
+      if (!scope || !ref) return json({ error: "scope/ref requis" }, 400);
+      if (action === "archive_item") {
+        const { error } = await supabase
+          .from("reseller_archives")
+          .upsert({ scope, ref }, { onConflict: "scope,ref" });
+        if (error) return json({ error: error.message }, 500);
+      } else {
+        const { error } = await supabase
+          .from("reseller_archives")
+          .delete()
+          .eq("scope", scope)
+          .eq("ref", ref);
+        if (error) return json({ error: error.message }, 500);
+      }
+      return json({ success: true });
+    }
+
     // VENTES : ce que mes revendeurs m'ont acheté via mes clés API
     if (action === "list_sales") {
+      const archivedOnly = !!body.archived;
+      const archivedRefs = await loadArchivedRefs("sale");
       const { data, error } = await supabase
         .from("reseller_sales")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(300);
+        .limit(500);
       if (error) return json({ error: error.message }, 500);
-      const sales = data || [];
+      const all = data || [];
+      const sales = all.filter((r: any) => archivedRefs.has(String(r.id)) === archivedOnly);
       const total = sales.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
-      return json({ success: true, sales, total_eur: Math.round(total * 100) / 100 });
+      return json({
+        success: true,
+        sales,
+        total_eur: Math.round(total * 100) / 100,
+        archived_count: all.filter((r: any) => archivedRefs.has(String(r.id))).length,
+      });
     }
+
 
     // ACHATS : ventes sur ma boutique de produits importés d'un revendeur
     if (action === "list_purchases") {
