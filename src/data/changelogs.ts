@@ -35,6 +35,46 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.134.0",
+    date: "2026-07-26",
+    title: "Reseller : verrouillage du suivi sur les commandes livrées et payées (Achats + Ventes)",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🔒 CÔTÉ ACHATS (vous achetez chez un fournisseur) ━━━━━━━━━━",
+      "Quand la commande est **livrée ou annulée**, ou que le **ticket support du client est fermé / résolu / archivé**, les boutons **« Récupérer le suivi »** et **« Envoyer le suivi au client »** disparaissent : ces actions n'ont plus d'utilité.",
+      "Seul le **paiement du revendeur** reste possible dans ce cas.",
+      "Si le fournisseur a déjà été réglé, un statut clair remplace le bouton : **« Commande livrée et revendeur payé »**.",
+      "La page Achats connaît désormais l'**état du ticket support** lié à chaque commande.",
+      "━━━━━━━━━━ 🔒 CÔTÉ VENTES (un revendeur achète chez vous) ━━━━━━━━━━",
+      "Dès que la commande est **livrée (ou annulée)** et le **paiement encaissé**, le suivi de colis n'est **plus modifiable** : le formulaire est verrouillé.",
+      "Un statut explicite s'affiche : **« Commande livrée et paiement encaissé — suivi verrouillé »**.",
+      "Le verrouillage est appliqué **côté serveur** aussi : une tentative de modification est refusée même hors interface.",
+      "━━━━━━━━━━ 🔁 SYNCHRONISATION ENTRE BOUTIQUES ━━━━━━━━━━",
+      "Quand une commande passe en **livrée** ou **annulée** sur la boutique acheteuse, l'information est **envoyée automatiquement** au fournisseur pour verrouiller son suivi de son côté.",
+      "━━━━━━━━━━ 🔄 SYNC REMIX — ACTIONS REQUISES ━━━━━━━━━━",
+      "🚀 **ACTION REQUISE — Edge functions à redéployer** : **`admin-reseller`** (renvoie l'état du ticket support dans les achats), **`reseller-api`** (nouvelle action `order_update` + refus de modification d'un suivi verrouillé), **`admin-shop`** (notification du statut final aux fournisseurs).",
+      "🆕 **Fichier partagé modifié** : `supabase/functions/_shared/reseller-forward.ts` — nouvelle fonction `notifySuppliersOrderStatus`.",
+      "**Aucune migration SQL** et **aucun nouveau secret** pour cette version.",
+      "Le template de synchronisation (`sync-from-upstream.yml`) et l'onglet Admin → Sync Remix pointent désormais sur le tag **v2.134.0**.",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminResellerActivity.tsx",
+        "src/data/changelogs.ts",
+        "supabase/functions/admin-reseller/index.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "supabase/functions/reseller-api/index.ts",
+        "supabase/functions/_shared/reseller-forward.ts",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "CHANGELOG.md",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+  {
+
     version: "2.133.0",
     date: "2026-07-26",
     title: "Reseller : automatisation complète (transmission, suivi, tickets), historique inaltérable et paiements fiabilisés",
