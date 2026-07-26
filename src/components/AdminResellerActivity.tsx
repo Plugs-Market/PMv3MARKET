@@ -17,7 +17,9 @@ import {
   MessageSquarePlus,
   Wallet,
   Search,
+  SlidersHorizontal,
   X,
+
 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
