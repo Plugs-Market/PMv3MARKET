@@ -1027,26 +1027,100 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
 /* ------------------------------------------------------------ Transactions */
 
+const PAY_STATUS_LABEL: Record<string, string> = {
+  sent: "Paiement envoyé",
+  received: "Paiement reçu",
+  pending: "En attente de paiement",
+  processing: "Paiement en cours",
+  failed: "Paiement échoué",
+  manual: "Validation manuelle requise",
+  skipped: "Annulé",
+};
+
 const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<any[]>([]);
   const [inEur, setInEur] = useState(0);
   const [outEur, setOutEur] = useState(0);
+  const [payRow, setPayRow] = useState<any | null>(null);
+  const [payOptions, setPayOptions] = useState<any[] | null>(null);
+  const [payAmount, setPayAmount] = useState(0);
+  const [payLoading, setPayLoading] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const d = await call("list_transactions");
+      setRows(d.transactions || []);
+      setInEur(d.total_in_eur || 0);
+      setOutEur(d.total_out_eur || 0);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    (async () => {
-      try {
-        const d = await call("list_transactions");
-        setRows(d.transactions || []);
-        setInEur(d.total_in_eur || 0);
-        setOutEur(d.total_out_eur || 0);
-      } catch (e: any) {
-        toast.error(e.message);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    load();
   }, []);
+
+  const openPay = async (t: any) => {
+    if (!t.order_id || !t.source_id) {
+      toast.error("Fournisseur ou commande introuvable pour ce paiement");
+      return;
+    }
+    setPayRow(t);
+    setPayOptions(null);
+    setPayLoading(true);
+    try {
+      const d = await callPayout("payout_options", { order_id: t.order_id, source_id: t.source_id });
+      setPayAmount(Number(d.amount_eur) || Number(t.amount_eur) || 0);
+      setPayOptions(d.options || []);
+    } catch (e: any) {
+      toast.error(e.message);
+      setPayRow(null);
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const confirmPay = async (currency: string) => {
+    if (!payRow) return;
+    setPaying(currency);
+    try {
+      const d = await callPayout("pay_order", {
+        order_id: payRow.order_id,
+        source_id: payRow.source_id,
+        currency,
+      });
+      const po = d.payout || {};
+      setRows((prev) =>
+        prev.map((r) =>
+          r.direction === "out" && r.id === payRow.id
+            ? {
+                ...r,
+                status: "sent",
+                currency: po.currency || currency,
+                crypto_amount: po.crypto_amount ?? r.crypto_amount,
+                address: po.destination_address ?? r.address,
+                fee_eur: po.fee_eur ?? r.fee_eur,
+                txid: po.txid || null,
+                error: null,
+                sent_at: po.sent_at || new Date().toISOString(),
+              }
+            : r,
+        ),
+      );
+      setOutEur((v) => Math.round((v + (Number(payRow.amount_eur) || 0)) * 100) / 100);
+      toast.success(d.message || "Paiement envoyé au revendeur");
+      setPayRow(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPaying(null);
+    }
+  };
 
   return (
     <SectionShell title="Transactions" icon={ArrowLeftRight} onBack={onBack}>
@@ -1062,6 +1136,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
         <div className="space-y-3">
           {rows.map((t) => {
             const isIn = t.direction === "in";
+            const payable = !isIn && t.status !== "sent" && !!t.order_id && !!t.source_id;
             return (
               <Card key={`${t.direction}-${t.id}`} className="p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
@@ -1092,20 +1167,125 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">{isIn ? "Reçu" : "Envoyé"}</Badge>
-                  <Badge variant="outline" className={`text-[10px] ${statusVariant(t.status)}`}>{t.status}</Badge>
+                  <Badge variant="outline" className={`text-[10px] ${statusVariant(t.status)}`}>
+                    {PAY_STATUS_LABEL[t.status] || t.status}
+                  </Badge>
                   {t.fee_eur != null && (
                     <Badge variant="outline" className="text-[10px]">Frais {eur(t.fee_eur)}</Badge>
                   )}
                 </div>
-                {t.address && (
+
+                {/* Détails du paiement sortant : wallet, adresse, tentatives, erreur */}
+                {!isIn && (
+                  <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 space-y-1 text-[11px]">
+                    <p className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Wallet crypto</span>
+                      <span className="font-medium uppercase">
+                        {t.currency ? (CURRENCY_LABEL[t.currency] || t.currency) : "Non sélectionné"}
+                      </span>
+                    </p>
+                    {t.crypto_amount != null && (
+                      <p className="flex justify-between gap-2">
+                        <span className="text-muted-foreground">Montant crypto</span>
+                        <span className="font-medium">
+                          {Number(t.crypto_amount).toFixed(8)} {String(t.currency || "").toUpperCase()}
+                        </span>
+                      </p>
+                    )}
+                    <p className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Créé le</span>
+                      <span>{dt(t.created_at || t.at)}</span>
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Envoyé le</span>
+                      <span>{t.sent_at ? dt(t.sent_at) : "—"}</span>
+                    </p>
+                    {t.attempts != null && (
+                      <p className="flex justify-between gap-2">
+                        <span className="text-muted-foreground">Tentatives</span>
+                        <span>{t.attempts}</span>
+                      </p>
+                    )}
+                    {t.address && (
+                      <p className="text-muted-foreground break-all">
+                        Adresse : <span className="text-foreground">{t.address}</span>
+                      </p>
+                    )}
+                    {t.error && <p className="text-destructive break-words">Erreur : {t.error}</p>}
+                  </div>
+                )}
+
+                {isIn && t.address && (
                   <p className="text-[11px] text-muted-foreground break-all">{t.address}</p>
                 )}
                 <TxLink currency={t.currency} txid={t.txid} />
+
+                {payable && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full gap-2"
+                    disabled={payLoading && payRow?.id === t.id}
+                    onClick={() => openPay(t)}
+                  >
+                    {payLoading && payRow?.id === t.id ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : t.status === "failed" ? (
+                      <RefreshCw size={14} />
+                    ) : (
+                      <Wallet size={14} />
+                    )}
+                    {t.status === "failed" ? "Relancer le paiement" : "Envoyer le paiement"} ({eur(t.amount_eur)})
+                  </Button>
+                )}
               </Card>
             );
           })}
         </div>
       )}
+
+      <Dialog open={!!payRow} onOpenChange={(o) => { if (!o && !paying) setPayRow(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              Payer {payRow?.counterparty || "le revendeur"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Montant à régler : <span className="font-semibold text-primary">{eur(payAmount)}</span>
+          </p>
+          {payLoading || !payOptions ? (
+            <div className="flex justify-center py-6"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-2">
+              {payOptions.map((o: any) => (
+                <Button
+                  key={o.currency}
+                  variant={o.available ? "outline" : "ghost"}
+                  className="w-full h-auto py-3 flex-col items-start gap-1"
+                  disabled={!o.available || !!paying}
+                  onClick={() => confirmPay(o.currency)}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="font-semibold">{CURRENCY_LABEL[o.currency] || o.currency}</span>
+                    {paying === o.currency && <Loader2 size={14} className="animate-spin" />}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground font-normal">
+                    {o.available
+                      ? `≈ ${Number(o.crypto_amount).toFixed(8)} ${o.currency.toUpperCase()} • frais ~${eur(o.fee_eur)}`
+                      : o.reason || "Indisponible"}
+                  </span>
+                </Button>
+              ))}
+              {payOptions.every((o: any) => !o.available) && (
+                <p className="text-[11px] text-destructive text-center">
+                  Aucun wallet commun disponible avec un solde suffisant.
+                </p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </SectionShell>
   );
 };

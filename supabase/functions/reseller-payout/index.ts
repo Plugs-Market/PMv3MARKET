@@ -708,6 +708,19 @@ Deno.serve(async (req) => {
       const payout = await ensurePayout(supabase, orderId, sourceId);
       if (!payout) return json({ error: "Aucun montant à régler pour ce fournisseur" }, 400);
       if (payout.status === "sent") return json({ error: "Ce fournisseur a déjà été payé pour cette commande" }, 400);
+      // Un paiement resté bloqué en "processing" (fonction interrompue) doit
+      // pouvoir être repris après 10 minutes.
+      if (payout.status === "processing") {
+        const started = new Date(payout.updated_at || payout.created_at || 0).getTime();
+        if (Date.now() - started < 10 * 60 * 1000) {
+          return json({ error: "Un paiement est déjà en cours pour ce fournisseur" }, 400);
+        }
+        await supabase
+          .from("reseller_payouts")
+          .update({ status: "failed", error: "Traitement interrompu — repris manuellement" })
+          .eq("id", payout.id);
+        payout.status = "failed";
+      }
 
       const r = await processPayout(supabase, payout, currency);
       if (r.status !== "sent") return json({ error: r.message }, 400);

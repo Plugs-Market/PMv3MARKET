@@ -506,7 +506,10 @@ Deno.serve(async (req) => {
             amount_eur: Math.round(amount * 100) / 100,
             items,
             shipping_info,
-            status: "received",
+            // La commande est transmise mais PAS encore payée : le fournisseur
+            // ne doit voir "received" qu'après réception réelle des fonds
+            // (notify_sale renvoyé par reseller-payout après diffusion du tx).
+            status: "pending",
             fulfillment_status: "à préparer",
           }),
         });
@@ -706,12 +709,12 @@ Deno.serve(async (req) => {
       const [salesRes, payoutsRes] = await Promise.all([
         supabase
           .from("reseller_sales")
-          .select("id, api_key_label, buyer_shop, amount_eur, currency, crypto_amount, destination_address, txid, status, created_at")
+          .select("id, api_key_label, buyer_shop, amount_eur, currency, crypto_amount, destination_address, txid, status, remote_order_ref, created_at")
           .order("created_at", { ascending: false })
           .limit(300),
         supabase
           .from("reseller_payouts")
-          .select("id, source_label, order_id, amount_eur, currency, crypto_amount, destination_address, txid, status, fee_eur, created_at, sent_at")
+          .select("id, source_id, source_label, order_id, amount_eur, currency, crypto_amount, destination_address, txid, status, fee_eur, error, attempts, items, created_at, sent_at")
           .order("created_at", { ascending: false })
           .limit(300),
       ]);
@@ -727,6 +730,7 @@ Deno.serve(async (req) => {
         txid: r.txid,
         status: r.status,
         fee_eur: null,
+        order_ref: r.remote_order_ref,
         at: r.created_at,
       }));
       const outgoing = (payoutsRes.data || []).map((r: any) => ({
@@ -740,6 +744,15 @@ Deno.serve(async (req) => {
         txid: r.txid,
         status: r.status,
         fee_eur: r.fee_eur,
+        error: r.error,
+        attempts: r.attempts,
+        items: r.items || [],
+        // Permet de relancer le paiement depuis la page Transactions
+        order_id: r.order_id,
+        source_id: r.source_id,
+        order_ref: r.order_id,
+        created_at: r.created_at,
+        sent_at: r.sent_at,
         at: r.sent_at || r.created_at,
       }));
 
@@ -750,7 +763,9 @@ Deno.serve(async (req) => {
       return json({
         success: true,
         transactions,
-        total_in_eur: r2(incoming.reduce((s, r) => s + r.amount_eur, 0)),
+        total_in_eur: r2(
+          incoming.filter((r) => r.status === "received" || r.status === "sent").reduce((s, r) => s + r.amount_eur, 0),
+        ),
         total_out_eur: r2(outgoing.filter((r) => r.status === "sent").reduce((s, r) => s + r.amount_eur, 0)),
       });
     }
