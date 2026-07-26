@@ -312,7 +312,14 @@ const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) =
         </div>
       )}
 
-      {open ? (
+      {locked ? (
+        <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-center gap-2">
+          <PackageCheck size={14} className="text-primary shrink-0" />
+          <p className="text-xs font-semibold text-primary">
+            Commande {closedLabel} et paiement encaissé — suivi verrouillé
+          </p>
+        </div>
+      ) : open ? (
         <div className="space-y-2 pt-1">
           <Input
             value={tracking}
@@ -343,6 +350,7 @@ const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) =
           {s.tracking_number || s.tracking_message ? "Modifier le suivi" : "Ajouter un suivi de colis"}
         </Button>
       )}
+
     </Card>
   );
 };
