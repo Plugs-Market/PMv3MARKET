@@ -169,7 +169,7 @@ const AdminOrders = ({
     }
   };
 
-  const archiveOrder = async (orderId: string) => {
+  const doArchiveOrder = async (orderId: string) => {
     try {
       const { data } = await supabase.functions.invoke("admin-shop", {
         body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: orderId },
