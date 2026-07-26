@@ -463,9 +463,14 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           </p>
                         )}
                         {p.tracking_message && (
-                          <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                            {p.tracking_message}
-                          </p>
+                          <div className="rounded-md border border-border/40 bg-background/40 p-2 space-y-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              Détails revendeur (privé — admin uniquement)
+                            </p>
+                            <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
+                              {p.tracking_message}
+                            </p>
+                          </div>
                         )}
                         {!p.tracking_number && !p.tracking_message && (
                           <p className="text-[11px] text-muted-foreground">
@@ -490,9 +495,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           <Button
                             size="sm"
                             className="w-full gap-2"
-                            disabled={
-                              ticketing === p.id || (!p.tracking_number && !p.tracking_message)
-                            }
+                            disabled={ticketing === p.id || !p.tracking_number}
                             onClick={() => sendToTicket(p)}
                           >
                             {ticketing === p.id ? (
@@ -500,9 +503,10 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                             ) : (
                               <MessageSquarePlus size={14} />
                             )}
-                            Envoyer les détails au client (ticket)
+                            Envoyer le suivi au client (ticket)
                           </Button>
                         </div>
+
                         {p.ticket_sent_at && (
                           <p className="text-[10px] text-muted-foreground text-center">
                             Détails envoyés au client le {dt(p.ticket_sent_at)}
