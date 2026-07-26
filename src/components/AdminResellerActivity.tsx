@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Loader2,
@@ -50,10 +50,14 @@ const call = async (action: string, payload: Record<string, unknown> = {}) => {
   const { data, error } = await supabase.functions.invoke("admin-reseller", {
     body: { action, session_token, ...payload },
   });
+  // Une réponse de succès peut contenir un champ `message` informatif : il ne
+  // doit jamais être interprété comme une erreur.
+  if (!error && (data as any)?.success) return data as any;
   const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
   if (message) throw new Error(message);
   return data as any;
 };
+
 
 const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
 const dt = (v: string | null | undefined) =>
@@ -517,12 +521,16 @@ const callPayout = async (action: string, payload: Record<string, unknown> = {})
   const { data, error } = await supabase.functions.invoke("reseller-payout", {
     body: { action, session_token, ...payload },
   });
+  // Une réponse de succès peut contenir un champ `message` informatif
+  // ("1€ envoyés en BTC…") : il ne doit pas être traité comme une erreur.
+  if (!error && (data as any)?.success) return data as any;
   const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
   if (message) throw new Error(message);
   return data as any;
 };
 
 const CURRENCY_LABEL: Record<string, string> = { btc: "Bitcoin (BTC)", ltc: "Litecoin (LTC)", eth: "Ethereum (ETH)" };
+const PAID_STATUSES = ["sent", "received", "processing"];
 
 const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
@@ -537,6 +545,8 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [payAmount, setPayAmount] = useState(0);
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  // Verrou synchrone : bloque les double-clics avant même le re-render React.
+  const payLock = useRef(false);
   // Filtres / recherche
   const [search, setSearch] = usePersistedState("reseller_purchases_search", "");
   const [fReseller, setFReseller] = usePersistedState("reseller_purchases_reseller", "all");
@@ -545,11 +555,28 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [fClient, setFClient] = usePersistedState("reseller_purchases_client", "all");
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
 
-
+  const loadPurchases = useCallback(async (silent = false) => {
+    try {
+      const d = await call("list_purchases");
+      setRows(d.purchases || []);
+      setCost(d.total_cost_eur || 0);
+      setSale(d.total_sale_eur || 0);
+    } catch (e: any) {
+      if (!silent) toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const openPay = async (p: any) => {
+    if (payLock.current) return;
     if (!p.source_id) {
       toast.error("Aucun fournisseur API lié à ce produit");
+      return;
+    }
+    if (PAID_STATUSES.includes(String(p.status))) {
+      toast.info("Ce fournisseur a déjà un paiement en cours ou envoyé");
+      loadPurchases(true);
       return;
     }
     setPayRow(p);
@@ -557,6 +584,12 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
     setPayLoading(true);
     try {
       const d = await callPayout("payout_options", { order_id: p.order_id, source_id: p.source_id });
+      if (d.already_paid) {
+        toast.info("Ce fournisseur a déjà été payé pour cette commande");
+        setPayRow(null);
+        await loadPurchases(true);
+        return;
+      }
       setPayAmount(Number(d.amount_eur) || 0);
       setPayOptions(d.options || []);
     } catch (e: any) {
@@ -568,30 +601,39 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   const confirmPay = async (currency: string) => {
-    if (!payRow) return;
+    if (!payRow || payLock.current) return;
+    payLock.current = true;
     setPaying(currency);
+    const target = payRow;
     try {
       const d = await callPayout("pay_order", {
-        order_id: payRow.order_id,
-        source_id: payRow.source_id,
+        order_id: target.order_id,
+        source_id: target.source_id,
         currency,
       });
       const po = d.payout || {};
       setRows((prev) =>
         prev.map((r) =>
-          r.id === payRow.id
-            ? { ...r, status: "sent", currency: po.currency || currency, txid: po.txid || null }
+          r.id === target.id
+            ? { ...r, status: po.status || "sent", currency: po.currency || currency, txid: po.txid || null }
             : r,
         ),
       );
       toast.success(d.message || "Paiement envoyé au revendeur");
       setPayRow(null);
+      // Resynchronisation serveur pour refléter le statut réel du paiement.
+      await loadPurchases(true);
     } catch (e: any) {
       toast.error(e.message);
+      // Le paiement a pu partir malgré l'erreur : on recharge l'état réel.
+      await loadPurchases(true);
     } finally {
+      payLock.current = false;
       setPaying(null);
     }
   };
+
+
 
 
   const syncTracking = async (p: any) => {
@@ -656,19 +698,9 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   useEffect(() => {
-    (async () => {
-      try {
-        const d = await call("list_purchases");
-        setRows(d.purchases || []);
-        setCost(d.total_cost_eur || 0);
-        setSale(d.total_sale_eur || 0);
-      } catch (e: any) {
-        toast.error(e.message);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    loadPurchases();
+  }, [loadPurchases]);
+
 
   const resellers = Array.from(
     new Set(rows.map((r) => r.source_label).filter(Boolean) as string[]),
@@ -923,17 +955,23 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                         )}
 
                         <div className="pt-2 border-t border-border/40">
-                          {p.status === "sent" ? (
+                          {p.status === "sent" || p.status === "received" ? (
                             <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
                               <CheckCircle2 size={12} /> Revendeur payé
                               {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
+                            </p>
+                          ) : p.status === "processing" ? (
+                            <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-400">
+                              <Loader2 size={12} className="animate-spin" /> Paiement en cours…
                             </p>
                           ) : (
                             <Button
                               size="sm"
                               variant="secondary"
                               className="w-full gap-2"
-                              disabled={!p.source_id || (payLoading && payRow?.id === p.id)}
+                              disabled={
+                                !p.source_id || !!paying || (payLoading && payRow?.id === p.id)
+                              }
                               onClick={() => openPay(p)}
                             >
                               {payLoading && payRow?.id === p.id ? (
@@ -945,6 +983,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                             </Button>
                           )}
                         </div>
+
 
                       </div>
 
@@ -1047,6 +1086,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [payAmount, setPayAmount] = useState(0);
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  const payLock = useRef(false);
 
   const load = async () => {
     try {
@@ -1075,6 +1115,14 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
     setPayLoading(true);
     try {
       const d = await callPayout("payout_options", { order_id: t.order_id, source_id: t.source_id });
+      if (d.already_paid) {
+        toast.info("Ce fournisseur a déjà été payé pour cette commande");
+        setPayRow(null);
+        setRows((prev) =>
+          prev.map((r) => (r.direction === "out" && r.id === t.id ? { ...r, status: "sent" } : r)),
+        );
+        return;
+      }
       setPayAmount(Number(d.amount_eur) || Number(t.amount_eur) || 0);
       setPayOptions(d.options || []);
     } catch (e: any) {
@@ -1086,7 +1134,8 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   const confirmPay = async (currency: string) => {
-    if (!payRow) return;
+    if (!payRow || payLock.current) return;
+    payLock.current = true;
     setPaying(currency);
     try {
       const d = await callPayout("pay_order", {
@@ -1118,6 +1167,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) {
       toast.error(e.message);
     } finally {
+      payLock.current = false;
       setPaying(null);
     }
   };
