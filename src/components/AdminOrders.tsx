@@ -357,6 +357,15 @@ const AdminOrders = ({
     toast[fail ? "warning" : "success"](`${archivedView ? "Désarchivage" : "Archivage"}: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
   };
 
+  const bulkArchive = () => {
+    if (selected.size === 0) return;
+    confirmArchive(() => doBulkArchive(), {
+      unarchive: archivedView,
+      title: archivedView ? "Désarchiver la sélection ?" : "Archiver la sélection ?",
+      description: `${selected.size} commande(s) seront ${archivedView ? "restaurées" : "archivées"}.`,
+    });
+  };
+
   // Ticket chat view — delegate to AdminTickets
   if (chatOrder?.ticket) {
     return (
