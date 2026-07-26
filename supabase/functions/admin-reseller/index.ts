@@ -428,12 +428,9 @@ Deno.serve(async (req) => {
     if (action === "set_sale_tracking") {
       const saleId = String(body.sale_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(saleId)) return json({ error: "Vente invalide" }, 400);
-      const tracking = typeof body.tracking_number === "string"
-        ? body.tracking_number.trim().slice(0, 120)
-        : "";
-      const message = typeof body.tracking_message === "string"
-        ? body.tracking_message.trim().slice(0, 2000)
-        : "";
+      const tracking = cleanRef(body.tracking_number, 120) || "";
+      const message = cleanText(body.tracking_message, 2000) || "";
+
       if (!tracking && !message) {
         return json({ error: "Renseignez un suivi ou un message" }, 400);
       }
