@@ -9,6 +9,14 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { deliverTrackingToTicket } from "../_shared/reseller-ticket.ts";
+import {
+  checkRateLimit,
+  cleanRef,
+  cleanStatus,
+  cleanText,
+  clientIp,
+  timingSafeEqualStr,
+} from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,13 +31,6 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
@@ -40,30 +41,53 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    const ip = clientIp(req);
+    // Anti brute-force sur le secret de rappel.
+    if (!(await checkRateLimit(supabase, `reseller-cb:ip:${ip}`, 120, 60))) {
+      return json({ error: "Trop de requêtes" }, 429);
+    }
+
     const body = await req.json().catch(() => ({}));
     const orderRef = String(body?.order_ref || body?.remote_order_ref || "");
     const secret = String(body?.secret || "");
     if (!/^[0-9a-f-]{36}$/i.test(orderRef) || secret.length < 16 || secret.length > 200) {
+      await checkRateLimit(supabase, `reseller-cb:bad:${ip}`, 15, 300);
       return json({ error: "Paramètres invalides" }, 400);
     }
 
-    const { data: fwd } = await supabase
+    // La commande peut être transmise à plusieurs fournisseurs : on scope aussi
+    // par source quand elle est fournie, et on vérifie chaque secret en temps
+    // constant plutôt que de se fier à une seule ligne.
+    const sourceId = cleanRef(body?.source_id, 40);
+    let q = supabase
       .from("reseller_order_forwards")
-      .select("id, order_id, source_id, callback_secret")
+      .select("id, order_id, source_id, callback_secret, status")
       .eq("order_id", orderRef)
-      .not("callback_secret", "is", null)
-      .maybeSingle();
+      .not("callback_secret", "is", null);
+    if (sourceId && /^[0-9a-f-]{36}$/i.test(sourceId)) q = q.eq("source_id", sourceId);
+    const { data: rows } = await q.limit(10);
 
-    if (!fwd?.callback_secret || !timingSafeEqual(String(fwd.callback_secret), secret)) {
+    const fwd = (rows || []).find(
+      (r: any) => r.callback_secret && timingSafeEqualStr(String(r.callback_secret), secret),
+    );
+
+    if (!fwd) {
+      if (!(await checkRateLimit(supabase, `reseller-cb:bad:${ip}`, 15, 300))) {
+        return json({ error: "Trop de tentatives refusées" }, 429);
+      }
       return json({ error: "Rappel refusé" }, 403);
     }
 
-    const tracking = typeof body?.tracking_number === "string"
-      ? body.tracking_number.trim().slice(0, 120) || null
-      : null;
-    const message = typeof body?.tracking_message === "string"
-      ? body.tracking_message.trim().slice(0, 2000) || null
-      : null;
+    // Seule une commande réellement transmise à ce fournisseur peut être mise à jour.
+    if (fwd.status && !["sent", "failed"].includes(String(fwd.status))) {
+      return json({ error: "Transmission non active pour cette commande" }, 409);
+    }
+
+    // Nettoyage strict du contenu inter-boutique (aucun HTML ne peut transiter).
+    const tracking = cleanRef(body?.tracking_number, 120);
+    const message = cleanText(body?.tracking_message, 2000);
+    const _fulfillment = cleanStatus(body?.fulfillment_status, 32);
+
 
     const now = new Date().toISOString();
     await supabase
