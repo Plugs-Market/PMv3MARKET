@@ -414,29 +414,85 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     )}
                     <TxLink currency={p.currency} txid={p.txid} />
-                    <Button
-                      size="sm"
-                      variant={p.forward_status === "sent" ? "outline" : "default"}
-                      className="w-full gap-2"
-                      disabled={!p.source_id || sending === p.id}
-                      onClick={() => forwardOrder(p)}
-                    >
-                      {sending === p.id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : p.forward_status === "sent" ? (
-                        <CheckCircle2 size={14} />
-                      ) : (
-                        <Send size={14} />
-                      )}
-                      {p.forward_status === "sent"
-                        ? "Renvoyer la commande au revendeur"
-                        : "Envoyer la commande au revendeur"}
-                    </Button>
-                    {p.forwarded_at && (
-                      <p className="text-[10px] text-muted-foreground text-center">
-                        Transmise le {dt(p.forwarded_at)}
-                        {p.forward_status === "failed" && p.forward_error ? ` — échec : ${p.forward_error}` : ""}
-                      </p>
+                    {p.forward_status === "sent" ? (
+                      <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-2">
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+                          <CheckCircle2 size={12} /> Transmise le {dt(p.forwarded_at)}
+                        </p>
+                        {p.tracking_number && (
+                          <p className="text-xs break-all">
+                            <span className="text-muted-foreground">Suivi :</span> {p.tracking_number}
+                          </p>
+                        )}
+                        {p.tracking_message && (
+                          <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
+                            {p.tracking_message}
+                          </p>
+                        )}
+                        {!p.tracking_number && !p.tracking_message && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Aucun détail reçu du revendeur pour l'instant.
+                          </p>
+                        )}
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full gap-2"
+                            disabled={syncing === p.id}
+                            onClick={() => syncTracking(p)}
+                          >
+                            {syncing === p.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <RefreshCw size={14} />
+                            )}
+                            Récupérer le suivi du revendeur
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="w-full gap-2"
+                            disabled={
+                              ticketing === p.id || (!p.tracking_number && !p.tracking_message)
+                            }
+                            onClick={() => sendToTicket(p)}
+                          >
+                            {ticketing === p.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <MessageSquarePlus size={14} />
+                            )}
+                            Envoyer les détails au client (ticket)
+                          </Button>
+                        </div>
+                        {p.ticket_sent_at && (
+                          <p className="text-[10px] text-muted-foreground text-center">
+                            Détails envoyés au client le {dt(p.ticket_sent_at)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          className="w-full gap-2"
+                          disabled={!p.source_id || sending === p.id}
+                          onClick={() => forwardOrder(p)}
+                        >
+                          {sending === p.id ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Send size={14} />
+                          )}
+                          Envoyer la commande au revendeur
+                        </Button>
+                        {p.forwarded_at && p.forward_status === "failed" && (
+                          <p className="text-[10px] text-destructive text-center">
+                            Échec le {dt(p.forwarded_at)}
+                            {p.forward_error ? ` — ${p.forward_error}` : ""}
+                          </p>
+                        )}
+                      </>
                     )}
                   </Card>
                 ))}
