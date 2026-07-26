@@ -334,6 +334,17 @@ Deno.serve(async (req) => {
         : null;
       if (!sourceId) return json({ error: "Fournisseur inconnu pour cette commande" }, 400);
 
+      // Un envoi réussi suffit : on n'autorise pas de renvoi de la commande.
+      const { data: alreadySent } = await supabase
+        .from("reseller_order_forwards")
+        .select("id, status")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      if (alreadySent && alreadySent.status === "sent") {
+        return json({ error: "Cette commande a déjà été transmise à ce revendeur" }, 409);
+      }
+
       const { data: source } = await supabase
         .from("reseller_sources")
         .select("id, label, base_url, api_key_encrypted, is_active, default_markup_percent")
