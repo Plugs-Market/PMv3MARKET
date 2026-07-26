@@ -358,7 +358,95 @@ function notifySupplierSale(
 /* ------------------------------------------------------------- processing */
 
 
-async function processPayout(supabase: any, payout: any): Promise<{ status: string; message: string }> {
+/**
+ * Retourne (ou crée) la ligne de paiement fournisseur pour une commande + source.
+ * Le montant correspond au coût d'achat des produits importés de ce fournisseur.
+ */
+async function ensurePayout(supabase: any, orderId: string, sourceId: string) {
+  const { data: existing } = await supabase
+    .from("reseller_payouts")
+    .select("*")
+    .eq("order_id", orderId)
+    .eq("source_id", sourceId)
+    .maybeSingle();
+  if (existing) return existing;
+
+  const { data: source } = await supabase
+    .from("reseller_sources")
+    .select("id, label, default_markup_percent")
+    .eq("id", sourceId)
+    .maybeSingle();
+  if (!source) return null;
+
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("product_id, product_name, variant_label, price, quantity")
+    .eq("order_id", orderId);
+  if (!items || items.length === 0) return null;
+
+  const { data: prods } = await supabase
+    .from("products")
+    .select("id, reseller_source_id, reseller_meta")
+    .in("product_id" in (items[0] || {}) ? "id" : "id", items.map((i: any) => i.product_id).filter(Boolean));
+
+  const info = new Map<string, any>();
+  for (const p of prods || []) {
+    const meta = (p.reseller_meta || {}) as any;
+    const matches =
+      p.reseller_source_id === sourceId ||
+      String(meta.supplier_label || "").toLowerCase() === String(source.label || "").toLowerCase();
+    if (!matches) continue;
+    info.set(p.id, {
+      markup: Number(meta.markup_percent) || Number(source.default_markup_percent) || 0,
+      reseller_price: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+      supplier_name: meta.supplier_name || null,
+    });
+  }
+
+  let amount = 0;
+  const payoutItems: any[] = [];
+  for (const it of items) {
+    const i = info.get(it.product_id);
+    if (!i) continue;
+    const qty = Number(it.quantity || 1);
+    const unitCost =
+      i.reseller_price != null && i.reseller_price > 0
+        ? i.reseller_price
+        : Number(it.price) / (1 + i.markup / 100);
+    amount += unitCost * qty;
+    payoutItems.push({
+      product_name: i.supplier_name || it.product_name,
+      variant_label: it.variant_label,
+      quantity: qty,
+      unit_cost_eur: round2(unitCost),
+    });
+  }
+  if (amount <= 0) return null;
+
+  const { data: created } = await supabase
+    .from("reseller_payouts")
+    .insert({
+      order_id: orderId,
+      source_id: sourceId,
+      source_label: source.label,
+      amount_eur: round2(amount),
+      items: payoutItems,
+      status: "pending",
+    })
+    .select("*")
+    .single();
+  return created;
+}
+
+/** Adresses de réception du fournisseur (sync auto si nécessaire). */
+async function getSupplierAddresses(supabase: any, source: any): Promise<Record<string, string>> {
+  let addresses: Record<string, string> = source.payout_addresses || {};
+  if (Object.keys(addresses).length === 0) addresses = await syncAddresses(supabase, source);
+  return addresses;
+}
+
+async function processPayout(supabase: any, payout: any, forceCurrency?: PayoutCurrency | null): Promise<{ status: string; message: string }> {
+
   const fail = async (msg: string) => {
     await supabase
       .from("reseller_payouts")
