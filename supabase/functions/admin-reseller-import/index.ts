@@ -404,13 +404,40 @@ Deno.serve(async (req) => {
     if (action === "unlink_product") {
       const id = String(body.product_id || "");
       if (!id) return json({ error: "product_id requis" }, 400);
-      const { error } = await supabase
-        .from("products")
-        .update({ reseller_source_id: null, reseller_remote_id: null, reseller_meta: null })
-        .eq("id", id);
-      if (error) return json({ error: error.message }, 500);
-      return json({ success: true });
+
+      // Nettoyage catalogue uniquement : on supprime le produit de la boutique
+      // MAIS on conserve tout l'historique (order_items, factures, tickets,
+      // transactions, gift_items…) qui stocke ses propres snapshots.
+      const catalogTables = [
+        "cart_items",
+        "product_stocks",
+        "stock_movements",
+        "product_subcategories",
+        "product_categories",
+        "product_reviews",
+        "product_variants",
+        "product_variant_groups",
+        "discord_product_autopost_posts",
+        "telegram_review_sessions",
+      ];
+      for (const t of catalogTables) {
+        const { error: delErr } = await supabase.from(t).delete().eq("product_id", id);
+        if (delErr) console.warn(`[unlink_product] ${t}:`, delErr.message);
+      }
+
+      const { error } = await supabase.from("products").delete().eq("id", id);
+      if (error) {
+        // En cas de contrainte inattendue : on désactive + détache au lieu d'échouer
+        const { error: fallbackErr } = await supabase
+          .from("products")
+          .update({ is_active: false, reseller_source_id: null, reseller_remote_id: null, reseller_meta: null })
+          .eq("id", id);
+        if (fallbackErr) return json({ error: fallbackErr.message }, 500);
+        return json({ success: true, deactivated: true });
+      }
+      return json({ success: true, deleted: true });
     }
+
 
 
     return json({ error: "Action inconnue" }, 400);
