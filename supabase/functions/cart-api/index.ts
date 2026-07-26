@@ -1148,16 +1148,22 @@ Deno.serve(async (req) => {
         .single();
       if (orderErr) throw orderErr;
 
-      const orderItems = await Promise.all(cartItems.map(async (item: any) => {
+      const orderItems: any[] = await Promise.all(cartItems.map(async (item: any) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
+        const pi = productsMap[item.product_id] || {};
         return {
           order_id: order.id,
           product_id: item.product_id,
-          product_name: productsMap[item.product_id]?.name || "Produit",
+          product_name: pi.name || "Produit",
           variant_label: variantLabel,
           quantity: item.quantity,
           price: item.price,
+          reseller_source_id: pi.reseller_source_id ?? null,
+          reseller_source_label: pi.reseller_source_label ?? null,
+          reseller_unit_cost_eur: pi.reseller_unit_cost_eur ?? null,
+          reseller_markup_percent: pi.reseller_markup_percent ?? null,
+          reseller_supplier_name: pi.reseller_supplier_name ?? null,
         };
       }));
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
