@@ -618,6 +618,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         </div>
       )}
 
+      {archiveDialog}
     </SectionShell>
   );
 };
@@ -1518,6 +1519,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
           )}
         </DialogContent>
       </Dialog>
+      {archiveDialog}
     </SectionShell>
   );
 };
