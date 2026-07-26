@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
@@ -285,7 +285,43 @@ const HeroBanner = () => {
     optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "cover" })
   ) ?? null;
   const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl, { warmDelayMs: 600, promoteAfterWarm: false });
-  const bannerDisplayUrl = cachedBannerUrl ?? versionedBannerUrl ?? undefined;
+
+  // Chaine de repli : blob cache -> URL transformee -> URL versionnee brute -> URL d'origine.
+  // Evite l'icone "image cassee" quand le transformer storage ou un blob perime echoue.
+  const bannerFallbacks = [
+    versionedBannerUrl,
+    proxifyUrl(withCacheVersion(bannerUrl, mediaVersion) || "") || null,
+    proxifyUrl(bannerUrl || "") || null,
+  ].filter((u): u is string => Boolean(u));
+
+  const [bannerFallbackIdx, setBannerFallbackIdx] = useState(-1);
+  const [bannerBroken, setBannerBroken] = useState(false);
+  const bannerKey = `${bannerUrl || ""}|${mediaVersion}`;
+  const lastBannerKeyRef = useRef(bannerKey);
+  if (lastBannerKeyRef.current !== bannerKey) {
+    lastBannerKeyRef.current = bannerKey;
+    if (bannerFallbackIdx !== -1) setBannerFallbackIdx(-1);
+    if (bannerBroken) setBannerBroken(false);
+  }
+
+  const bannerDisplayUrl = bannerBroken
+    ? undefined
+    : bannerFallbackIdx >= 0
+      ? bannerFallbacks[bannerFallbackIdx]
+      : (cachedBannerUrl ?? versionedBannerUrl ?? undefined);
+
+  const handleBannerError = () => {
+    // Un blob: perime (session precedente) : on le jette et on repart sur le reseau.
+    if (bannerFallbackIdx === -1 && bannerDisplayUrl?.startsWith("blob:") && versionedBannerUrl) {
+      discardCachedObjectUrl(versionedBannerUrl);
+      setBannerFallbackIdx(0);
+      return;
+    }
+    const next = bannerFallbackIdx + 1;
+    if (next < bannerFallbacks.length) setBannerFallbackIdx(next);
+    else setBannerBroken(true);
+  };
+
 
   const swapArmedRef = useRef(false);
   const pendingSwapRef = useRef<number | null>(null);
@@ -421,6 +457,7 @@ const HeroBanner = () => {
     >
       {bannerDisplayUrl && (
         <img
+          key={bannerDisplayUrl}
           src={bannerDisplayUrl}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
@@ -430,7 +467,9 @@ const HeroBanner = () => {
           onLoad={() => {
             if (versionedBannerUrl) warmCacheAfterNativeLoad(versionedBannerUrl, 250);
           }}
+          onError={handleBannerError}
         />
+
       )}
       {showVideo && [0, 1].map((bufIdx) => {
         const url = getBufferUrl(bufIdx);
