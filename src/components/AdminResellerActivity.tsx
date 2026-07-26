@@ -893,7 +893,14 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     )}
                     <TxLink currency={p.currency} txid={p.txid} />
-                    {p.forward_status === "sent" ? (
+                    {p.forward_status === "sent" ? (() => {
+                      const orderClosed = ["livree", "annulee"].includes(String(p.order?.status || ""));
+                      const ticketClosed = ["closed", "ferme", "fermé", "resolved", "archived"].includes(
+                        String(p.ticket_status || "").toLowerCase(),
+                      );
+                      const trackingLocked = orderClosed || ticketClosed;
+                      const paid = p.status === "sent" || p.status === "received";
+                      return (
                       <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-2">
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
                           <CheckCircle2 size={12} /> Transmise le {dt(p.forwarded_at)}
@@ -913,49 +920,62 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                             </p>
                           </div>
                         )}
-                        {!p.tracking_number && !p.tracking_message && (
+                        {!p.tracking_number && !p.tracking_message && !trackingLocked && (
                           <p className="text-[11px] text-muted-foreground">
                             Aucun détail reçu du revendeur pour l'instant.
                           </p>
                         )}
-                        <div className="flex flex-col gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full gap-2"
-                            disabled={syncing === p.id}
-                            onClick={() => syncTracking(p)}
-                          >
-                            {syncing === p.id ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <RefreshCw size={14} />
-                            )}
-                            Récupérer le suivi du revendeur
-                          </Button>
-                          <Button
-                            size="sm"
-                            className="w-full gap-2"
-                            disabled={ticketing === p.id || !p.tracking_number}
-                            onClick={() => sendToTicket(p)}
-                          >
-                            {ticketing === p.id ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <MessageSquarePlus size={14} />
-                            )}
-                            Envoyer le suivi au client (ticket)
-                          </Button>
-                        </div>
+                        {!trackingLocked && (
+                          <>
+                            <div className="flex flex-col gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full gap-2"
+                                disabled={syncing === p.id}
+                                onClick={() => syncTracking(p)}
+                              >
+                                {syncing === p.id ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <RefreshCw size={14} />
+                                )}
+                                Récupérer le suivi du revendeur
+                              </Button>
+                              <Button
+                                size="sm"
+                                className="w-full gap-2"
+                                disabled={ticketing === p.id || !p.tracking_number}
+                                onClick={() => sendToTicket(p)}
+                              >
+                                {ticketing === p.id ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <MessageSquarePlus size={14} />
+                                )}
+                                Envoyer le suivi au client (ticket)
+                              </Button>
+                            </div>
 
-                        {p.ticket_sent_at && (
-                          <p className="text-[10px] text-muted-foreground text-center">
-                            Suivi envoyé au client le {dt(p.ticket_sent_at)}
-                          </p>
+                            {p.ticket_sent_at && (
+                              <p className="text-[10px] text-muted-foreground text-center">
+                                Suivi envoyé au client le {dt(p.ticket_sent_at)}
+                              </p>
+                            )}
+                          </>
                         )}
 
                         <div className="pt-2 border-t border-border/40">
-                          {p.status === "sent" || p.status === "received" ? (
+                          {trackingLocked && paid ? (
+                            <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 size={12} />
+                              {orderClosed && String(p.order?.status) === "annulee"
+                                ? "Commande annulée"
+                                : "Commande livrée"}{" "}
+                              et revendeur payé
+                              {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
+                            </p>
+                          ) : paid ? (
                             <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
                               <CheckCircle2 size={12} /> Revendeur payé
                               {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
@@ -986,6 +1006,8 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
 
                       </div>
+                      );
+                    })()
 
                     ) : (
                       <>
