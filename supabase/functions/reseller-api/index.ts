@@ -222,7 +222,22 @@ Deno.serve(async (req) => {
         subOf.set(r.product_id, arr);
       }
 
-      let products = (prodsRes.data || []).filter((p: any) => p.is_active !== false);
+      // Seuls les produits réellement revendables à distance sont exposés :
+      // il faut au moins un mode "ENVOIE POSTAL" ou "SERVICES".
+      // Les produits purement MEET-UP / LIVRAISON / VITRINE sont exclus,
+      // ainsi que tout produit non visible publiquement (inactif).
+      const isResellable = (raw: unknown) => {
+        const parts = String(raw || "")
+          .toUpperCase()
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        return parts.some((t) => t === "SERVICES" || t.includes("POSTAL"));
+      };
+
+      let products = (prodsRes.data || []).filter(
+        (p: any) => p.is_active !== false && isResellable(p.product_type),
+      );
       if (allowedCats.length > 0) {
         products = products.filter((p: any) => {
           const cats = catOf.get(p.id) || (p.category_id ? [p.category_id] : []);
