@@ -1,4 +1,4 @@
-import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw } from "lucide-react";
+import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw, Plug, Store } from "lucide-react";
 import { DBCategory } from "@/hooks/useShopData";
 
 export type SortOption = "default" | "alpha" | "recent" | "promo";
@@ -13,6 +13,12 @@ interface FiltersPopupProps {
   onSubcategoryChange: (id: string) => void;
   sortBy: SortOption;
   onSortChange: (sort: SortOption) => void;
+  apiKindOptions?: { value: string; label: string }[];
+  selectedApiKind?: string;
+  onApiKindChange?: (kind: string) => void;
+  resellerSupplierOptions?: string[];
+  selectedResellerSupplier?: string;
+  onResellerSupplierChange?: (label: string) => void;
   resultCount: number;
   hasActiveFilters: boolean;
 }
@@ -27,6 +33,12 @@ const FiltersPopup = ({
   onSubcategoryChange,
   sortBy,
   onSortChange,
+  apiKindOptions = [],
+  selectedApiKind = "",
+  onApiKindChange,
+  resellerSupplierOptions = [],
+  selectedResellerSupplier = "",
+  onResellerSupplierChange,
   resultCount,
   hasActiveFilters,
 }: FiltersPopupProps) => {
@@ -36,7 +48,10 @@ const FiltersPopup = ({
     onCategoryChange("");
     onSubcategoryChange("");
     onSortChange("default");
+    onApiKindChange?.("");
+    onResellerSupplierChange?.("");
   };
+
 
   return (
     <div className="flex items-center gap-2">
@@ -124,6 +139,49 @@ const FiltersPopup = ({
                 ))}
               </select>
             </div>
+
+            {/* API type filter */}
+            {apiKindOptions.length > 0 && onApiKindChange && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Plug size={12} className="text-primary" />
+                  Type d'API
+                </label>
+                <select
+                  value={selectedApiKind}
+                  onChange={(e) => onApiKindChange(e.target.value)}
+                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                >
+                  <option value="">Toutes les sources</option>
+                  {apiKindOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                  <option value="none">Sans API (manuel)</option>
+                </select>
+              </div>
+            )}
+
+            {/* Reseller supplier filter */}
+            {resellerSupplierOptions.length > 0 && onResellerSupplierChange && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Store size={12} className="text-primary" />
+                  Fournisseur revendeur
+                </label>
+                <select
+                  value={selectedResellerSupplier}
+                  onChange={(e) => onResellerSupplierChange(e.target.value)}
+                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                >
+                  <option value="">Tous les vendeurs</option>
+                  {resellerSupplierOptions.map((l) => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+
 
             {/* Sort */}
             <div className="space-y-1.5">
