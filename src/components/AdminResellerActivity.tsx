@@ -303,6 +303,44 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [cost, setCost] = useState(0);
   const [sale, setSale] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [ticketing, setTicketing] = useState<string | null>(null);
+
+  const syncTracking = async (p: any) => {
+    setSyncing(p.id);
+    try {
+      const d = await call("sync_forward_tracking", { order_id: p.order_id, source_id: p.source_id });
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === p.id
+            ? { ...r, tracking_number: d.tracking_number, tracking_message: d.tracking_message }
+            : r,
+        ),
+      );
+      toast.success(
+        d.tracking_number || d.tracking_message ? "Suivi récupéré" : "Aucun détail disponible pour l'instant",
+      );
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  const sendToTicket = async (p: any) => {
+    setTicketing(p.id);
+    try {
+      await call("send_tracking_to_ticket", { order_id: p.order_id, source_id: p.source_id });
+      setRows((prev) =>
+        prev.map((r) => (r.id === p.id ? { ...r, ticket_sent_at: new Date().toISOString() } : r)),
+      );
+      toast.success("Détails envoyés au client dans son ticket support");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setTicketing(null);
+    }
+  };
 
   const forwardOrder = async (p: any) => {
     if (!p.source_id) {
