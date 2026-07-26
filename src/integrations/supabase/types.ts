@@ -4338,6 +4338,10 @@ export type Database = {
           source_id: string | null
           source_label: string | null
           status: string
+          ticket_sent_at: string | null
+          tracking_message: string | null
+          tracking_number: string | null
+          tracking_received_at: string | null
           updated_at: string
         }
         Insert: {
@@ -4353,6 +4357,10 @@ export type Database = {
           source_id?: string | null
           source_label?: string | null
           status?: string
+          ticket_sent_at?: string | null
+          tracking_message?: string | null
+          tracking_number?: string | null
+          tracking_received_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -4368,6 +4376,10 @@ export type Database = {
           source_id?: string | null
           source_label?: string | null
           status?: string
+          ticket_sent_at?: string | null
+          tracking_message?: string | null
+          tracking_number?: string | null
+          tracking_received_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -4464,6 +4476,9 @@ export type Database = {
           remote_order_ref: string | null
           shipping_info: Json
           status: string
+          tracking_message: string | null
+          tracking_number: string | null
+          tracking_sent_at: string | null
           txid: string | null
           updated_at: string
         }
@@ -4482,6 +4497,9 @@ export type Database = {
           remote_order_ref?: string | null
           shipping_info?: Json
           status?: string
+          tracking_message?: string | null
+          tracking_number?: string | null
+          tracking_sent_at?: string | null
           txid?: string | null
           updated_at?: string
         }
@@ -4500,6 +4518,9 @@ export type Database = {
           remote_order_ref?: string | null
           shipping_info?: Json
           status?: string
+          tracking_message?: string | null
+          tracking_number?: string | null
+          tracking_sent_at?: string | null
           txid?: string | null
           updated_at?: string
         }
