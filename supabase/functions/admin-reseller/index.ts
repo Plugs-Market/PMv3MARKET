@@ -236,6 +236,20 @@ Deno.serve(async (req) => {
       const payoutMap = new Map<string, any>();
       for (const p of payouts || []) payoutMap.set(payoutKey(p.order_id, p.source_id), p);
 
+      // 4b) commandes déjà transmises au fournisseur
+      const { data: forwards } = await supabase
+        .from("reseller_order_forwards")
+        .select("order_id, source_id, source_label, status, sent_at, error, shipping_included")
+        .in("order_id", orderIds);
+      const forwardMap = new Map<string, any>();
+      for (const f of forwards || []) {
+        const k = f.source_id
+          ? payoutKey(f.order_id, f.source_id)
+          : `${f.order_id}::label:${String(f.source_label || "").toLowerCase()}`;
+        forwardMap.set(k, f);
+      }
+
+
       // 5) regroupement par commande + fournisseur
       const groups = new Map<string, any>();
       for (const it of items) {
