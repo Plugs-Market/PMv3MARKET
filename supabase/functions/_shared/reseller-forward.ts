@@ -242,3 +242,46 @@ export async function autoForwardPaidOrder(supabase: Supa, orderId: string): Pro
     }
   } catch (_e) { /* best-effort */ }
 }
+
+/**
+ * Informe les fournisseurs revendeurs de l'état final d'une commande
+ * (livrée / annulée) pour qu'ils verrouillent la modification du suivi.
+ * Best-effort : n'interrompt jamais le flux appelant.
+ */
+export async function notifySuppliersOrderStatus(
+  supabase: Supa,
+  orderId: string,
+  fulfillmentStatus: string,
+): Promise<void> {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(orderId || "")) return;
+    const { data: forwards } = await supabase
+      .from("reseller_order_forwards")
+      .select("source_id, status")
+      .eq("order_id", orderId);
+    const sourceIds = (forwards || [])
+      .filter((f: any) => f.status === "sent")
+      .map((f: any) => f.source_id);
+    if (sourceIds.length === 0) return;
+
+    const { data: sources } = await supabase
+      .from("reseller_sources")
+      .select("id, base_url, api_key_encrypted")
+      .in("id", sourceIds);
+
+    for (const src of sources || []) {
+      try {
+        const apiKey = await decryptAES(src.api_key_encrypted);
+        await fetch(src.base_url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+          body: JSON.stringify({
+            action: "order_update",
+            remote_order_ref: orderId,
+            fulfillment_status: fulfillmentStatus,
+          }),
+        });
+      } catch (_e) { /* best-effort */ }
+    }
+  } catch (_e) { /* best-effort */ }
+}

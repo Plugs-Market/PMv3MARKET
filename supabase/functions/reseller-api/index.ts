@@ -201,6 +201,24 @@ Deno.serve(async (req) => {
 
     }
 
+    // ORDER UPDATE — la boutique revendeuse informe le fournisseur de l'état
+    // final de la commande (livrée / annulée) afin de verrouiller le suivi.
+    if (action === "order_update") {
+      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      if (!ref) return json({ error: "Référence de commande requise" }, 400);
+      const fulfillment = typeof body?.fulfillment_status === "string"
+        ? body.fulfillment_status.trim().slice(0, 32)
+        : "";
+      if (!fulfillment) return json({ error: "Statut requis" }, 400);
+      const { error } = await supabase
+        .from("reseller_sales")
+        .update({ fulfillment_status: fulfillment, updated_at: new Date().toISOString() })
+        .eq("api_key_id", key.id)
+        .eq("remote_order_ref", ref);
+      if (error) return json({ error: "Mise à jour impossible" }, 500);
+      return json({ success: true });
+    }
+
 
     // ORDER STATUS — la boutique revendeuse récupère le suivi de colis et le
     // message de détails saisis par le fournisseur sur cette vente.
