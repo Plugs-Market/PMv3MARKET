@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
-import { checkOutboundUrl, cleanText, resellerFetch, safeFetch } from "../_shared/reseller-guard.ts";
+import { checkOutboundUrl, cleanText, resellerFetch } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
