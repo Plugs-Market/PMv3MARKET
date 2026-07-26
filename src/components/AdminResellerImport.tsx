@@ -15,6 +15,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { callReseller, type ResellerSource } from "@/components/AdminResellerSource";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+import { preloadShopData } from "@/hooks/useShopData";
+
 
 type RemoteVariant = {
   label: string;
@@ -146,6 +148,7 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
 
       toast.success(`« ${p.name} » importé à ${Number(d.price).toFixed(2)} €`);
       loadImported();
+      void preloadShopData(true);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -160,12 +163,14 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
       setImported((prev) => prev.filter((x) => x.id !== id));
       setImportedIds((prev) => prev.filter((x) => x !== id));
       toast.success("Produit supprimé de la boutique");
+      void preloadShopData(true);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
       setBusy(null);
     }
   };
+
 
 
   const filtered = useMemo(() => {
