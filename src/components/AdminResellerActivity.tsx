@@ -210,43 +210,69 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
       ) : rows.length === 0 ? (
         <Empty text="Aucune vente de produit importé d'un revendeur pour le moment." />
       ) : (
-        <div className="space-y-3">
-          {rows.map((p) => (
-            <Card key={p.id} className="p-4 space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{p.source_label || "Fournisseur"}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {dt(p.order?.created_at || p.created_at)}
-                    {p.order?.username ? ` • ${p.order.username}` : ""}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
-                  <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+        <div className="space-y-4">
+          {Object.values(
+            rows.reduce((acc: Record<string, any>, p: any) => {
+              const oid = p.order_id || p.id;
+              if (!acc[oid]) acc[oid] = { order_id: oid, order: p.order, created_at: p.order?.created_at || p.created_at, groups: [] };
+              acc[oid].groups.push(p);
+              return acc;
+            }, {} as Record<string, any>),
+          )
+            .sort((a: any, b: any) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
+            .map((o: any) => (
+              <div key={o.order_id} className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3 px-1">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground truncate">
+                      Commande {o.order?.username ? `• ${o.order.username}` : ""}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground font-mono truncate">{o.order_id}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[11px] text-muted-foreground">{dt(o.created_at)}</p>
+                    {o.groups.length > 1 && (
+                      <p className="text-[10px] text-accent">{o.groups.length} fournisseurs</p>
+                    )}
+                  </div>
                 </div>
 
+                {o.groups.map((p: any) => (
+                  <Card key={p.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{p.source_label || "Fournisseur"}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {(p.items || []).length} produit{(p.items || []).length > 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
+                        <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="text-[10px]">API</Badge>
+                      <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>
+                        Paiement {p.status}
+                      </Badge>
+                      {p.order?.status && <Badge variant="outline" className="text-[10px]">{p.order.status}</Badge>}
+                    </div>
+                    {Array.isArray(p.items) && p.items.length > 0 && (
+                      <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+                        {p.items.map((it: any, i: number) => (
+                          <p key={i} className="truncate">
+                            {it.quantity ?? 1}× {it.product_name || "Produit"}
+                            {it.variant_label ? ` — ${it.variant_label}` : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    <TxLink currency={p.currency} txid={p.txid} />
+                  </Card>
+                ))}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">API</Badge>
-                <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>
-                  Paiement {p.status}
-                </Badge>
-                {p.order?.status && <Badge variant="outline" className="text-[10px]">{p.order.status}</Badge>}
-              </div>
-              {Array.isArray(p.items) && p.items.length > 0 && (
-                <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
-                  {p.items.map((it: any, i: number) => (
-                    <p key={i} className="truncate">
-                      {it.quantity ?? 1}× {it.product_name || "Produit"}
-                      {it.variant_label ? ` — ${it.variant_label}` : ""}
-                    </p>
-                  ))}
-                </div>
-              )}
-              <TxLink currency={p.currency} txid={p.txid} />
-            </Card>
-          ))}
+            ))}
         </div>
       )}
     </SectionShell>
