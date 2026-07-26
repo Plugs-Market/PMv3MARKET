@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 
 type Section = "home" | "sales" | "purchases" | "transactions";
 
@@ -422,6 +423,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
   const [archivedView, setArchivedView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -444,7 +446,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     };
   }, [archivedView]);
 
-  const toggleArchive = async (s: any) => {
+  const doToggleArchive = async (s: any) => {
     try {
       await call(archivedView ? "unarchive_item" : "archive_item", { scope: "sale", ref: s.id });
       setSales((prev) => prev.filter((r) => r.id !== s.id));
@@ -454,6 +456,14 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       toast.error(e.message);
     }
   };
+
+  const toggleArchive = (s: any) =>
+    confirmArchive(() => doToggleArchive(s), {
+      unarchive: archivedView,
+      description: archivedView
+        ? "Cette vente sera de nouveau visible dans la liste active."
+        : "Cette vente sera déplacée dans les archives. Vous pourrez la restaurer à tout moment.",
+    });
 
 
   const buyerOf = (s: any) => s.buyer_shop || s.api_key_label || "Revendeur";
@@ -608,6 +618,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         </div>
       )}
 
+      {archiveDialog}
     </SectionShell>
   );
 };
@@ -655,6 +666,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
   const [archivedView, setArchivedView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
 
   const loadPurchases = useCallback(async (silent = false) => {
     try {
@@ -671,7 +683,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
     }
   }, [archivedView]);
 
-  const toggleArchivePurchase = async (p: any) => {
+  const doToggleArchivePurchase = async (p: any) => {
     try {
       await call(archivedView ? "unarchive_item" : "archive_item", { scope: "purchase", ref: p.id });
       setRows((prev) => prev.filter((r) => r.id !== p.id));
@@ -681,6 +693,14 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
       toast.error(e.message);
     }
   };
+
+  const toggleArchivePurchase = (p: any) =>
+    confirmArchive(() => doToggleArchivePurchase(p), {
+      unarchive: archivedView,
+      description: archivedView
+        ? "Cet achat sera de nouveau visible dans la liste active."
+        : "Cet achat sera déplacé dans les archives. Vous pourrez le restaurer à tout moment.",
+    });
 
 
   const openPay = async (p: any) => {
@@ -1222,6 +1242,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
           )}
         </DialogContent>
       </Dialog>
+      {archiveDialog}
     </SectionShell>
 
   );

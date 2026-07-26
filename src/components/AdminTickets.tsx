@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import UserInfoDialog from "@/components/UserInfoDialog";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 
 interface Ticket {
   id: string;
@@ -80,6 +81,7 @@ interface AdminTicketsProps {
 
 const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView: archivedViewProp = false }: AdminTicketsProps = {}) => {
   const [archivedView, setArchivedView] = useState(archivedViewProp);
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [infoUser, setInfoUser] = useState<{ id: string; username: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,7 +154,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
   };
 
-  const archiveTicket = async (ticketId: string) => {
+  const doArchiveTicket = async (ticketId: string) => {
     try {
       const { data } = await supabase.functions.invoke("support-tickets", {
         body: { action: archivedView ? "unarchive_ticket" : "archive_ticket", session_token: token, ticket_id: ticketId },
@@ -164,6 +166,15 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       } else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur"); }
   };
+
+  const archiveTicket = (ticketId: string) =>
+    confirmArchive(() => doArchiveTicket(ticketId), {
+      unarchive: archivedView,
+      description: archivedView
+        ? "Ce ticket sera de nouveau visible dans la liste active."
+        : "Ce ticket sera déplacé dans les archives. Vous pourrez le restaurer à tout moment.",
+    });
+
 
 
   const fetchMessages = async (ticketId: string) => {
@@ -538,9 +549,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     toast[fail ? "warning" : "success"](`Statut: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
   };
 
-  const bulkArchive = async () => {
+  const doBulkArchive = async () => {
     if (selected.size === 0) return;
-    if (!confirm(`${archivedView ? "Désarchiver" : "Archiver"} ${selected.size} ticket(s) ?`)) return;
     setBulkLoading(true);
     let ok = 0, fail = 0;
     for (const id of selected) {
@@ -554,6 +564,15 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     setTickets((prev) => prev.filter((t) => !selected.has(t.id)));
     setBulkLoading(false); exitSelectionMode();
     toast[fail ? "warning" : "success"](`${archivedView ? "Désarchivage" : "Archivage"}: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
+  };
+
+  const bulkArchive = () => {
+    if (selected.size === 0) return;
+    confirmArchive(() => doBulkArchive(), {
+      unarchive: archivedView,
+      title: archivedView ? "Désarchiver la sélection ?" : "Archiver la sélection ?",
+      description: `${selected.size} ticket(s) seront ${archivedView ? "restaurés" : "archivés"}.`,
+    });
   };
 
   // Chat view
@@ -888,6 +907,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             </div>
           </div>
         )}
+        {archiveDialog}
       </div>
     );
   }
@@ -1218,6 +1238,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         userId={infoUser?.id || null}
         onClose={() => setInfoUser(null)}
       />
+      {archiveDialog}
     </div>
   );
 };

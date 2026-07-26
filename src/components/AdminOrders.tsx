@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import UserInfoDialog from "@/components/UserInfoDialog";
 
@@ -92,6 +93,7 @@ const AdminOrders = ({
   archivedView?: boolean;
 }) => {
   const [archivedView, setArchivedView] = useState(archivedViewProp);
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -167,7 +169,7 @@ const AdminOrders = ({
     }
   };
 
-  const archiveOrder = async (orderId: string) => {
+  const doArchiveOrder = async (orderId: string) => {
     try {
       const { data } = await supabase.functions.invoke("admin-shop", {
         body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: orderId },
@@ -178,6 +180,14 @@ const AdminOrders = ({
       } else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur"); }
   };
+
+  const archiveOrder = (orderId: string) =>
+    confirmArchive(() => doArchiveOrder(orderId), {
+      unarchive: archivedView,
+      description: archivedView
+        ? "Cette commande sera de nouveau visible dans la liste active."
+        : "Cette commande sera déplacée dans les archives. Vous pourrez la restaurer à tout moment.",
+    });
 
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
@@ -330,9 +340,8 @@ const AdminOrders = ({
     toast[fail ? "warning" : "success"](`Statut: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
   };
 
-  const bulkArchive = async () => {
+  const doBulkArchive = async () => {
     if (selected.size === 0) return;
-    if (!confirm(`${archivedView ? "Désarchiver" : "Archiver"} ${selected.size} commande(s) ?`)) return;
     setBulkLoading(true);
     let ok = 0, fail = 0;
     for (const id of selected) {
@@ -346,6 +355,15 @@ const AdminOrders = ({
     setOrders((prev) => prev.filter((o) => !selected.has(o.id)));
     setBulkLoading(false); exitSelectionMode();
     toast[fail ? "warning" : "success"](`${archivedView ? "Désarchivage" : "Archivage"}: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
+  };
+
+  const bulkArchive = () => {
+    if (selected.size === 0) return;
+    confirmArchive(() => doBulkArchive(), {
+      unarchive: archivedView,
+      title: archivedView ? "Désarchiver la sélection ?" : "Archiver la sélection ?",
+      description: `${selected.size} commande(s) seront ${archivedView ? "restaurées" : "archivées"}.`,
+    });
   };
 
   // Ticket chat view — delegate to AdminTickets
@@ -834,6 +852,7 @@ const AdminOrders = ({
       )}
 
       <UserInfoDialog userId={infoUserId} onClose={() => setInfoUserId(null)} />
+      {archiveDialog}
     </div>
   );
 };
