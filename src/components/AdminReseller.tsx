@@ -142,39 +142,26 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
       </div>
 
       <Card className="p-4 mb-4 bg-card/60 border-primary/20 space-y-3">
-        {brandedEndpoint && (
-          <div>
-            <p className="text-xs text-muted-foreground mb-2">
-              Endpoint de marque à communiquer à la boutique revendeuse :
-            </p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">
-                {brandedEndpoint}
-              </code>
-              <Button variant="outline" size="icon" onClick={() => copy(brandedEndpoint, "branded")}>
-                {copied === "branded" ? <Check size={14} /> : <Copy size={14} />}
-              </Button>
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-1.5">
-              URL basée sur votre domaine (NAME_DOMAINE). Elle ne répond que si votre domaine
-              redirige <code>/functions/v1/*</code> vers le backend ; sinon utilisez l'URL directe ci-dessous.
-            </p>
-
-          </div>
-        )}
-
         <div>
           <p className="text-xs text-muted-foreground mb-2">
-            {brandedEndpoint ? "Endpoint direct (secours) :" : "Endpoint à communiquer à la boutique revendeuse :"}
+            Endpoint à communiquer à la boutique revendeuse :
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">{ENDPOINT}</code>
-            <Button variant="outline" size="icon" onClick={() => copy(ENDPOINT, "endpoint")}>
+            <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">
+              {brandedEndpoint || ENDPOINT}
+            </code>
+            <Button variant="outline" size="icon" onClick={() => copy(brandedEndpoint || ENDPOINT, "endpoint")}>
               {copied === "endpoint" ? <Check size={14} /> : <Copy size={14} />}
             </Button>
           </div>
+          {brandedEndpoint && (
+            <p className="text-[10px] text-muted-foreground mt-1.5">
+              URL basée sur votre domaine (NAME_DOMAINE).
+            </p>
+          )}
         </div>
       </Card>
+
 
       {/* Création */}
       <Card className="p-4 mb-6 space-y-3 bg-card/60">
