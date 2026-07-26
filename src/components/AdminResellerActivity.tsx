@@ -425,6 +425,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
   const [archivedView, setArchivedView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
   const { confirmArchive, archiveDialog } = useArchiveConfirm();
 
   useEffect(() => {
@@ -436,6 +437,8 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         if (cancelled) return;
         setSales(d.sales || []);
         setTotal(d.total_eur || 0);
+        setTotalCount(d.total_count ?? (d.sales || []).length);
+        setTotalCount(d.total_count ?? (d.sales || []).length);
         setArchivedCount(d.archived_count || 0);
       } catch (e: any) {
         if (!cancelled) toast.error(e.message);
@@ -522,7 +525,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   return (
     <SectionShell title="Ventes" icon={TrendingUp} onBack={onBack}>
       <div className="flex gap-3 mb-4">
-        <Stat label="Ventes revendeurs" value={String(sales.length)} />
+        <Stat label="Ventes revendeurs" value={String(totalCount)} />
         <Stat label="Chiffre encaissé" value={eur(total)} />
       </div>
 
