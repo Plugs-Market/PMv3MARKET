@@ -506,7 +506,10 @@ Deno.serve(async (req) => {
             amount_eur: Math.round(amount * 100) / 100,
             items,
             shipping_info,
-            status: "received",
+            // La commande est transmise mais PAS encore payée : le fournisseur
+            // ne doit voir "received" qu'après réception réelle des fonds
+            // (notify_sale renvoyé par reseller-payout après diffusion du tx).
+            status: "pending",
             fulfillment_status: "à préparer",
           }),
         });
