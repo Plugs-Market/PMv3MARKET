@@ -203,6 +203,7 @@ Deno.serve(async (req) => {
         sales,
         total_eur: Math.round(total * 100) / 100,
         archived_count: all.filter((r: any) => archivedRefs.has(String(r.id))).length,
+        total_count: all.length,
       });
     }
 
@@ -444,6 +445,7 @@ Deno.serve(async (req) => {
         total_cost_eur: Math.round(totalCost * 100) / 100,
         total_sale_eur: Math.round(totalSale * 100) / 100,
         archived_count: allGroups.filter((g) => archivedRefsP.has(String(g.id))).length,
+        total_count: allGroups.length,
       });
 
     }
