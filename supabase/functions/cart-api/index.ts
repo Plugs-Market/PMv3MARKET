@@ -1758,6 +1758,11 @@ Deno.serve(async (req) => {
         await supabase.from("orders").update({ status: "payee" }).eq("id", order.id);
       }
 
+      // Commande payée (PayPal F&F) : transmission automatique aux revendeurs.
+      if (!isRecharge) {
+        await autoForwardPaidOrder(supabase, order.id);
+      }
+
       // Notify admin
       notifyAdmin(
         supabase,
