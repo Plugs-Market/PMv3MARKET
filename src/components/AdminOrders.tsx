@@ -687,7 +687,17 @@ const AdminOrders = ({
                       {order.items.map((item) => (
                         <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                              {item.reseller_label && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-accent/40 bg-accent/15 text-accent max-w-[110px] truncate shrink-0"
+                                  title={`Fournisseur : ${item.reseller_label}`}
+                                >
+                                  {item.reseller_label}
+                                </span>
+                              )}
+                            </div>
                             {item.variant_label && (
                               <p className="text-xs text-muted-foreground">{item.variant_label}</p>
                             )}
