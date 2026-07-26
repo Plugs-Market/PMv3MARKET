@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info } from "lucide-react";
+import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,10 +31,12 @@ type RemoteProduct = {
   image_urls?: string[];
   video_urls?: string[];
   product_type: string | null;
+  created_at?: string | null;
   category_ids: string[];
   variant_groups: { name: string; variants: RemoteVariant[] }[];
   variants: RemoteVariant[];
 };
+
 
 
 type LocalCat = { id: string; name: string };
@@ -68,6 +70,9 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [targetCat, setTargetCat] = useState<string>("none");
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
+  const [importFilter, setImportFilter] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [imported, setImported] = useState<ImportedProduct[]>([]);
   const [loadingImported, setLoadingImported] = useState(true);
@@ -155,12 +160,34 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    const order = new Map(products.map((p, i) => [p.id, i]));
+    const list = products.filter((p) => {
       if (q && !p.name.toLowerCase().includes(q)) return false;
       if (catFilter !== "all" && !(p.category_ids || []).includes(catFilter)) return false;
+      if (importFilter === "imported" && !importedIds.includes(p.id)) return false;
+      if (importFilter === "not_imported" && importedIds.includes(p.id)) return false;
       return true;
     });
-  }, [products, search, catFilter]);
+    const ts = (p: RemoteProduct) =>
+      p.created_at ? new Date(p.created_at).getTime() : -(order.get(p.id) ?? 0);
+    const sorted = [...list];
+    if (sort === "new") sorted.sort((a, b) => ts(b) - ts(a));
+    else if (sort === "old") sorted.sort((a, b) => ts(a) - ts(b));
+    else if (sort === "cheap") sorted.sort((a, b) => a.reseller_price - b.reseller_price);
+    else if (sort === "expensive") sorted.sort((a, b) => b.reseller_price - a.reseller_price);
+    return sorted;
+  }, [products, search, catFilter, importFilter, importedIds, sort]);
+
+  const filtersActive =
+    search.trim() !== "" || catFilter !== "all" || importFilter !== "all" || sort !== "default";
+
+  const resetFilters = () => {
+    setSearch("");
+    setCatFilter("all");
+    setImportFilter("all");
+    setSort("default");
+  };
+
 
   const finalPrice = (p: RemoteProduct) =>
     Math.round(p.reseller_price * (1 + (Number(markup) || 0) / 100) * 100) / 100;
@@ -223,25 +250,89 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </Card>
 
           {products.length > 0 && (
-            <Card className="p-3 mb-4 space-y-2 bg-card/60">
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Rechercher un produit…"
-                  className="pl-8 h-9"
-                />
+            <>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-[11px] text-muted-foreground">
+                  {filtered.length} produit{filtered.length > 1 ? "s" : ""} sur {products.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  {filtersActive && (
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={resetFilters} aria-label="Réinitialiser les filtres">
+                      <X size={14} />
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className={`h-8 w-8 relative ${filtersActive ? "border-primary/50 text-primary" : ""}`}
+                    onClick={() => setFiltersOpen(true)}
+                    aria-label="Filtres"
+                  >
+                    <SlidersHorizontal size={14} />
+                    {filtersActive && <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />}
+                  </Button>
+                </div>
               </div>
-              <Select value={catFilter} onValueChange={setCatFilter}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Toutes les catégories</SelectItem>
-                  {remoteCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Card>
+
+              <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <DialogContent className="max-w-sm">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                      <SlidersHorizontal size={16} className="text-primary" /> Filtres & tri
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Rechercher un produit…"
+                        className="pl-9 h-10"
+                      />
+                    </div>
+
+                    <Select value={catFilter} onValueChange={setCatFilter}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Toutes les catégories</SelectItem>
+                        {remoteCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={importFilter} onValueChange={setImportFilter}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Import : tous</SelectItem>
+                        <SelectItem value="not_imported">Non importés</SelectItem>
+                        <SelectItem value="imported">Déjà importés</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={sort} onValueChange={setSort}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Ordre du fournisseur</SelectItem>
+                        <SelectItem value="new">Nouveautés d'abord</SelectItem>
+                        <SelectItem value="old">Plus anciens d'abord</SelectItem>
+                        <SelectItem value="cheap">Prix : moins cher</SelectItem>
+                        <SelectItem value="expensive">Prix : plus cher</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={resetFilters} disabled={!filtersActive}>
+                      <X size={12} /> Réinitialiser
+                    </Button>
+                    <Button size="sm" className="flex-1" onClick={() => setFiltersOpen(false)}>
+                      Voir {filtered.length} produits
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </>
           )}
+
 
           <div className="space-y-2">
             {filtered.map((p) => {
