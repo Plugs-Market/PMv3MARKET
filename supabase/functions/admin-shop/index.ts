@@ -976,7 +976,10 @@ Deno.serve(async (req) => {
       }
 
       const enriched = (orders || []).map((o: any) => {
-        const orderItems = itemsMap[o.id] || [];
+        const orderItems = (itemsMap[o.id] || []).map((item: any) => ({
+          ...item,
+          reseller_label: productResellerMap[item.product_id] || null,
+        }));
         const hasMeetup = orderItems.some((item: any) => {
           const pt = productTypeMap[item.product_id] || "";
           return pt === "MEET-UP" || pt === "LIVRAISON"
@@ -984,7 +987,7 @@ Deno.serve(async (req) => {
         });
 
         const resellerLabels = [...new Set(
-          orderItems.map((item: any) => productResellerMap[item.product_id]).filter(Boolean),
+          orderItems.map((item: any) => item.reseller_label).filter(Boolean),
         )];
 
         return {

@@ -25,6 +25,7 @@ interface OrderItem {
   variant_label: string | null;
   quantity: number;
   price: number;
+  reseller_label?: string | null;
 }
 
 interface TicketInfo {
@@ -618,20 +619,9 @@ const AdminOrders = ({
                         {PAYMENT_LABELS[order.payment_method || ""] || order.payment_method || "—"}
                       </span>
                       {(order.reseller_labels || []).length > 0 && (
-                        <>
-                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-primary/40 bg-primary/15 text-primary shrink-0">
-                            API
-                          </span>
-                          {(order.reseller_labels || []).map((lbl) => (
-                            <span
-                              key={lbl}
-                              className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-accent/40 bg-accent/15 text-accent max-w-[90px] truncate"
-                              title={lbl}
-                            >
-                              {lbl}
-                            </span>
-                          ))}
-                        </>
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-primary/40 bg-primary/15 text-primary shrink-0">
+                          API
+                        </span>
                       )}
                       <span className="ml-auto text-sm font-bold text-primary">{Number(order.total).toFixed(2)} €</span>
                     </div>
@@ -697,7 +687,17 @@ const AdminOrders = ({
                       {order.items.map((item) => (
                         <div key={item.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-secondary/50">
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="text-sm text-foreground truncate">{item.product_name}</p>
+                              {item.reseller_label && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-accent/40 bg-accent/15 text-accent max-w-[110px] truncate shrink-0"
+                                  title={`Fournisseur : ${item.reseller_label}`}
+                                >
+                                  {item.reseller_label}
+                                </span>
+                              )}
+                            </div>
                             {item.variant_label && (
                               <p className="text-xs text-muted-foreground">{item.variant_label}</p>
                             )}
