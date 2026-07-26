@@ -1503,9 +1503,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                           const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                           return (
                             <div className="ml-[26px] flex flex-wrap items-center gap-1.5">
-                              <CostLabel value={v.price} strike={hasPromo} muted={hasPromo} />
-                              {hasPromo && <CostLabel value={v.promo_price} />}
+                              <CostLabel value={v.price} costKey={gCostKey(gi, vi, "price")} strike={hasPromo} muted={hasPromo} />
+                              {hasPromo && <CostLabel value={v.promo_price} costKey={gCostKey(gi, vi, "promo")} />}
                             </div>
+
                           );
                         })()}
 
