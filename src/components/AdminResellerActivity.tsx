@@ -20,6 +20,8 @@ import {
   SlidersHorizontal,
   Archive,
   ArchiveRestore,
+  ChevronDown,
+  ChevronUp,
   X,
 
 
@@ -666,6 +668,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
   const [archivedView, setArchivedView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const [expandedPurchase, setExpandedPurchase] = useState<string | null>(null);
   const { confirmArchive, archiveDialog } = useArchiveConfirm();
 
   const loadPurchases = useCallback(async (silent = false) => {
