@@ -258,10 +258,14 @@ async function evaluateEth(
   const amountWei = ethers.parseEther((amountEur / rate).toFixed(18));
   const scanCount = Math.max(5, w.nextIndex + 20);
 
-  for (let i = 0; i < scanCount; i++) {
-    const d = deriveEth(w.mnemonic, 0, i);
-    const balance = await provider.getBalance(d.address);
-    if (balance >= amountWei + gasCost) {
+  const derived = Array.from({ length: scanCount }, (_, i) => deriveEth(w.mnemonic, 0, i));
+  const balances = await mapLimit(derived, 10, async (d) => {
+    try { return await provider.getBalance(d.address); } catch { return BigInt(0); }
+  });
+
+  for (let i = 0; i < derived.length; i++) {
+    if (balances[i] >= amountWei + gasCost) {
+      const d = derived[i];
       return {
         currency: "eth",
         destination,
@@ -272,6 +276,7 @@ async function evaluateEth(
     }
   }
   return null;
+
 }
 
 async function executeCandidate(c: Candidate): Promise<{ txid: string }> {
