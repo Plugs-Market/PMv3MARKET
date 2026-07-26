@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import { autoForwardPaidOrder } from "../_shared/reseller-forward.ts";
 import {
   isValidPaypalFFTransactionId,
   normalizePaypalFFTransactionId,
@@ -922,6 +923,11 @@ Deno.serve(async (req) => {
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
 
+      // Commande déjà payée (solde) : transmission automatique aux revendeurs.
+      if (orderStatus === "payee") {
+        await autoForwardPaidOrder(supabase, order.id);
+      }
+
       // Mark gift redemptions as claimed once the order is recorded.
       const claimedRedemptionIds = [...new Set(
         cartItems.filter((i: any) => i.gift_redemption_id).map((i: any) => i.gift_redemption_id),
@@ -1750,6 +1756,11 @@ Deno.serve(async (req) => {
         new_balance = balance;
         await supabase.from("app_users").update({ balance }).eq("id", user.id);
         await supabase.from("orders").update({ status: "payee" }).eq("id", order.id);
+      }
+
+      // Commande payée (PayPal F&F) : transmission automatique aux revendeurs.
+      if (!isRecharge) {
+        await autoForwardPaidOrder(supabase, order.id);
       }
 
       // Notify admin

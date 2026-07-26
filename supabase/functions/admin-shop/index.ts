@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
+import { autoForwardPaidOrder } from "../_shared/reseller-forward.ts";
 
 
 const corsHeaders = {
@@ -1021,6 +1022,11 @@ Deno.serve(async (req) => {
 
       // Le paiement du fournisseur revendeur est désormais 100% manuel
       // (bouton "Payer le revendeur" dans Reseller → Achats).
+      // En revanche, la commande est transmise automatiquement au revendeur
+      // dès qu'elle passe en payée / livrée (le bouton manuel reste dispo).
+      if (status === "payee" || status === "livree") {
+        await autoForwardPaidOrder(supabase, order_id);
+      }
 
 
 
