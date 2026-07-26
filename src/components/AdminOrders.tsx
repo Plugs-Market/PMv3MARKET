@@ -93,6 +93,7 @@ const AdminOrders = ({
   archivedView?: boolean;
 }) => {
   const [archivedView, setArchivedView] = useState(archivedViewProp);
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
