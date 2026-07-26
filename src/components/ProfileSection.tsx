@@ -313,6 +313,12 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
               <div key={r.id} className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-muted-foreground truncate">{r.label}</p>
+                  {r.order_id && (
+                    <p className="text-[10px] text-muted-foreground/70 truncate">
+                      Commande #{r.order_id.slice(0, 8)}
+                      {r.created_at ? ` • ${new Date(r.created_at).toLocaleDateString("fr-FR")}` : ""}
+                    </p>
+                  )}
                   <p className="text-sm font-semibold text-primary">+{r.points.toLocaleString("fr-FR")} pts</p>
                 </div>
                 <Button
