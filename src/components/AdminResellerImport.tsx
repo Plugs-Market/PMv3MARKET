@@ -11,6 +11,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { callReseller, type ResellerSource } from "@/components/AdminResellerSource";
 
@@ -202,6 +203,17 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         <h2 className="font-display text-xl font-bold neon-text">Import API fournisseur</h2>
       </div>
 
+      <Tabs defaultValue="catalog" className="w-full">
+        <TabsList className="grid grid-cols-2 w-full mb-4">
+          <TabsTrigger value="catalog" className="text-xs gap-1">
+            <Search size={13} /> Fournisseur
+          </TabsTrigger>
+          <TabsTrigger value="imported" className="text-xs gap-1">
+            <PackagePlus size={13} /> Importés ({imported.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="catalog" className="mt-0">
       {sources.length === 0 ? (
         <Card className="p-4 text-sm text-muted-foreground bg-card/60">
           Aucun fournisseur configuré. Ajoute d'abord une clé dans <b>Outils → Clé API Revendeur</b>.
@@ -399,8 +411,11 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         </>
       )}
+        </TabsContent>
 
-      <div className="mt-6">
+        <TabsContent value="imported" className="mt-0">
+      <div>
+
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-display text-sm font-bold">
             Produits importés{" "}
@@ -457,6 +472,10 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
+
+
 
       {/* Popup variantes de prix */}
       <Dialog open={!!variantsProduct} onOpenChange={(o) => !o && setVariantsProduct(null)}>
