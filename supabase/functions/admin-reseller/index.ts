@@ -492,6 +492,21 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
 
+      // Secret de rappel : permet au fournisseur de nous pousser automatiquement
+      // le suivi de colis dès qu'il le publie (ou le modifie) sur sa boutique.
+      const { data: prevFwd } = await supabase
+        .from("reseller_order_forwards")
+        .select("callback_secret")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      const callbackSecret =
+        (prevFwd?.callback_secret as string | null) ||
+        Array.from(crypto.getRandomValues(new Uint8Array(24)))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      const callbackUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/reseller-tracking-callback`;
+
       let status = "sent";
       let errMsg: string | null = null;
       try {
@@ -506,6 +521,9 @@ Deno.serve(async (req) => {
             amount_eur: Math.round(amount * 100) / 100,
             items,
             shipping_info,
+            // Rappel automatique du suivi vers notre boutique
+            callback_url: callbackUrl,
+            callback_secret: callbackSecret,
             // La commande est transmise mais PAS encore payée : le fournisseur
             // ne doit voir "received" qu'après réception réelle des fonds
             // (notify_sale renvoyé par reseller-payout après diffusion du tx).
@@ -533,9 +551,11 @@ Deno.serve(async (req) => {
         amount_eur: Math.round(amount * 100) / 100,
         status,
         error: errMsg,
+        callback_secret: callbackSecret,
         sent_by: admin.id as string,
         sent_at: new Date().toISOString(),
       };
+
       const { data: existingFwd } = await supabase
         .from("reseller_order_forwards")
         .select("id")
