@@ -94,20 +94,36 @@ interface AddrKey { address: string; privKey: Uint8Array; pubKey: Uint8Array; pa
 
 const estimateVsize = (inputs: number, outputs: number) => inputs * 68 + outputs * 31 + 10;
 
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const i = cursor++;
+      if (i >= items.length) return;
+      out[i] = await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 async function collectUtxos(addrKeys: AddrKey[], api: string): Promise<Utxo[]> {
-  const utxos: Utxo[] = [];
-  for (const ak of addrKeys) {
+  const groups = await mapLimit(addrKeys, 12, async (ak) => {
+    const found: Utxo[] = [];
     try {
       const res = await fetch(`${api}/address/${ak.address}/utxo`);
-      if (!res.ok) continue;
+      if (!res.ok) return found;
       const data = await res.json();
       for (const u of data) {
-        utxos.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
+        found.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
       }
     } catch { /* ignore */ }
-  }
-  return utxos.sort((a, b) => b.value - a.value);
+    return found;
+  });
+  return groups.flat().sort((a, b) => b.value - a.value);
 }
+
 
 async function buildBtcLikeKeys(supabase: any, currency: "btc" | "ltc"): Promise<AddrKey[] | null> {
   const w = await loadMaster(supabase, currency);
