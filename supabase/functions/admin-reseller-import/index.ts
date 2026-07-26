@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
-import { checkOutboundUrl, cleanText, safeFetch } from "../_shared/reseller-guard.ts";
+import { checkOutboundUrl, cleanText, resellerFetch, safeFetch } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,7 +58,7 @@ function maskKey(k: string) {
 
 async function callSupplier(baseUrl: string, apiKey: string, payload: Record<string, unknown>) {
   // safeFetch : HTTPS public uniquement, pas de redirection suivie, timeout.
-  const res = await safeFetch(baseUrl, {
+  const res = await resellerFetch(baseUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
     body: JSON.stringify(payload),

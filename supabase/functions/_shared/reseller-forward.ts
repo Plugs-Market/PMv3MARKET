@@ -3,7 +3,7 @@
 // l'automatisation déclenchée dès que la commande passe en statut "payée".
 
 import { decryptAES } from "./aes.ts";
-import { safeFetch } from "./reseller-guard.ts";
+import { resellerFetch, safeFetch } from "./reseller-guard.ts";
 
 type Supa = any;
 

@@ -18,7 +18,7 @@ import { loadMaster, deriveBtc, deriveLtc, deriveEth, LITECOIN, type PayoutCurre
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
 import { hex } from "https://esm.sh/@scure/base@1.1.5";
 import { ethers } from "https://esm.sh/ethers@6.13.4";
-import { safeFetch, timingSafeEqualStr } from "../_shared/reseller-guard.ts";
+import { resellerFetch, safeFetch, timingSafeEqualStr } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
