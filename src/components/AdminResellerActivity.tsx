@@ -349,11 +349,12 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [sales, setSales] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
 
-  const [search, setSearch] = useState("");
-  const [fBuyer, setFBuyer] = useState("all");
-  const [fPayment, setFPayment] = useState("all");
-  const [fTracking, setFTracking] = useState("all");
-  const [sort, setSort] = useState("recent");
+  const [search, setSearch] = usePersistedState("reseller_sales_search", "");
+  const [fBuyer, setFBuyer] = usePersistedState("reseller_sales_buyer", "all");
+  const [fPayment, setFPayment] = usePersistedState("reseller_sales_payment", "all");
+  const [fTracking, setFTracking] = usePersistedState("reseller_sales_tracking", "all");
+  const [sort, setSort] = usePersistedState("reseller_sales_sort", "recent");
+
 
   useEffect(() => {
     (async () => {
