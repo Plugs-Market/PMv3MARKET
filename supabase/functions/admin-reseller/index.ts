@@ -241,7 +241,9 @@ Deno.serve(async (req) => {
       for (const it of items) {
         const info = prodInfo.get(it.product_id);
         if (!info) continue;
-        const key = payoutKey(it.order_id, info.source_id);
+        const key = info.source_id
+          ? payoutKey(it.order_id, info.source_id)
+          : `${it.order_id}::label:${String(info.source_label || "").toLowerCase()}`;
         const line = Number(it.price) * Number(it.quantity || 1);
         const unitCost =
           info.reseller_price != null && info.reseller_price > 0
