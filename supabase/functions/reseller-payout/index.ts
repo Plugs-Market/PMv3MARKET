@@ -648,33 +648,33 @@ Deno.serve(async (req) => {
 
       const amountEur = Number(payout.amount_eur) || 0;
       const rates = await getRates();
-      const options: any[] = [];
-      for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
-        const dest = addresses[cur];
-        if (!addrValid(cur, dest)) {
-          options.push({ currency: cur, available: false, reason: "Non activé par le revendeur" });
-          continue;
-        }
-        try {
-          const c = cur === "eth"
-            ? await evaluateEth(supabase, dest, amountEur, rates.eth)
-            : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
-          if (!c) {
-            options.push({ currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" });
-          } else {
-            options.push({
+      // Les 3 devises sont évaluées en parallèle : chaque évaluation fait
+      // beaucoup d'appels réseau, en série le dialogue mettait ~30s à s'ouvrir.
+      const options = await Promise.all(
+        (["btc", "ltc", "eth"] as PayoutCurrency[]).map(async (cur) => {
+          const dest = addresses[cur];
+          if (!addrValid(cur, dest)) {
+            return { currency: cur, available: false, reason: "Non activé par le revendeur" };
+          }
+          try {
+            const c = cur === "eth"
+              ? await evaluateEth(supabase, dest, amountEur, rates.eth)
+              : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
+            if (!c) return { currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" };
+            return {
               currency: cur,
               available: true,
               fee_eur: c.feeEur,
               crypto_amount: c.amountCrypto,
               destination: c.destination,
-            });
+            };
+          } catch (e) {
+            return { currency: cur, available: false, reason: (e as Error).message };
           }
-        } catch (e) {
-          options.push({ currency: cur, available: false, reason: (e as Error).message });
-        }
-      }
+        }),
+      );
       return json({ success: true, payout, amount_eur: amountEur, options });
+
     }
 
     // Paiement manuel du fournisseur dans la devise choisie par l'admin.
