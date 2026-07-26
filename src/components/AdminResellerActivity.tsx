@@ -50,10 +50,14 @@ const call = async (action: string, payload: Record<string, unknown> = {}) => {
   const { data, error } = await supabase.functions.invoke("admin-reseller", {
     body: { action, session_token, ...payload },
   });
+  // Une réponse de succès peut contenir un champ `message` informatif : il ne
+  // doit jamais être interprété comme une erreur.
+  if (!error && (data as any)?.success) return data as any;
   const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
   if (message) throw new Error(message);
   return data as any;
 };
+
 
 const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
 const dt = (v: string | null | undefined) =>
