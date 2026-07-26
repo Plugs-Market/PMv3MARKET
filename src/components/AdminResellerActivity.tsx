@@ -16,15 +16,25 @@ import {
   RefreshCw,
   MessageSquarePlus,
   Wallet,
+  Search,
+  X,
 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
@@ -326,6 +336,14 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [payAmount, setPayAmount] = useState(0);
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  // Filtres / recherche
+  const [search, setSearch] = useState("");
+  const [fReseller, setFReseller] = useState("all");
+  const [fPayment, setFPayment] = useState("all");
+  const [fTracking, setFTracking] = useState("all");
+  const [fClient, setFClient] = useState("all");
+  const [sort, setSort] = useState("recent");
+
 
   const openPay = async (p: any) => {
     if (!p.source_id) {
@@ -450,28 +468,154 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
     })();
   }, []);
 
+  const resellers = Array.from(
+    new Set(rows.map((r) => r.source_label).filter(Boolean) as string[]),
+  ).sort();
+  const clientStatuses = Array.from(
+    new Set(rows.map((r) => r.order?.status).filter(Boolean) as string[]),
+  ).sort();
+
+  const q = search.trim().toLowerCase();
+  const filtered = rows.filter((p) => {
+    if (fReseller !== "all" && (p.source_label || "") !== fReseller) return false;
+    if (fPayment === "paid" && p.status !== "sent") return false;
+    if (fPayment === "unpaid" && p.status === "sent") return false;
+    if (fTracking === "forwarded" && p.forward_status !== "sent") return false;
+    if (fTracking === "not_forwarded" && p.forward_status === "sent") return false;
+    if (fTracking === "tracked" && !p.tracking_number) return false;
+    if (fTracking === "untracked" && p.tracking_number) return false;
+    if (fClient === "sent_ticket" && !p.ticket_sent_at) return false;
+    if (fClient === "not_sent_ticket" && p.ticket_sent_at) return false;
+    if (fClient.startsWith("status:") && (p.order?.status || "") !== fClient.slice(7)) return false;
+    if (!q) return true;
+    const hay = [
+      p.order_id,
+      p.source_label,
+      p.order?.username,
+      p.tracking_number,
+      p.tracking_message,
+      ...(Array.isArray(p.items) ? p.items.map((it: any) => `${it.product_name || ""} ${it.variant_label || ""}`) : []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+
+  const groupedOrders = Object.values(
+    filtered.reduce((acc: Record<string, any>, p: any) => {
+      const oid = p.order_id || p.id;
+      if (!acc[oid]) acc[oid] = { order_id: oid, order: p.order, created_at: p.order?.created_at || p.created_at, groups: [] };
+      acc[oid].groups.push(p);
+      return acc;
+    }, {} as Record<string, any>),
+  ).sort((a: any, b: any) =>
+    sort === "old"
+      ? String(a.created_at || "").localeCompare(String(b.created_at || ""))
+      : String(b.created_at || "").localeCompare(String(a.created_at || "")),
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setFReseller("all");
+    setFPayment("all");
+    setFTracking("all");
+    setFClient("all");
+    setSort("recent");
+  };
+  const filtersActive =
+    !!q || fReseller !== "all" || fPayment !== "all" || fTracking !== "all" || fClient !== "all" || sort !== "recent";
+
   return (
     <SectionShell title="Achats" icon={ShoppingBag} onBack={onBack}>
       <div className="flex gap-3 mb-4">
         <Stat label="Coût fournisseurs" value={eur(cost)} />
         <Stat label="Marge estimée" value={eur(sale - cost)} />
       </div>
+
+      {!loading && rows.length > 0 && (
+        <div className="mb-4 space-y-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher (commande, client, produit, suivi…)"
+              className="pl-9 h-10"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Select value={fReseller} onValueChange={setFReseller}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Revendeur" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les revendeurs</SelectItem>
+                {resellers.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+              </SelectContent>
+            </Select>
+
+            <Select value={fPayment} onValueChange={setFPayment}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Paiement : tous</SelectItem>
+                <SelectItem value="paid">Revendeur payé</SelectItem>
+                <SelectItem value="unpaid">Non payé</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={fTracking} onValueChange={setFTracking}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi revendeur" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Suivi revendeur : tous</SelectItem>
+                <SelectItem value="forwarded">Commande transmise</SelectItem>
+                <SelectItem value="not_forwarded">Non transmise</SelectItem>
+                <SelectItem value="tracked">Suivi reçu</SelectItem>
+                <SelectItem value="untracked">Sans suivi</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={fClient} onValueChange={setFClient}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Livraison client" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Livraison client : tous</SelectItem>
+                <SelectItem value="sent_ticket">Suivi envoyé au client</SelectItem>
+                <SelectItem value="not_sent_ticket">Suivi non envoyé</SelectItem>
+                {clientStatuses.map((s) => (
+                  <SelectItem key={s} value={`status:${s}`}>Commande : {s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="recent">Plus récentes</SelectItem>
+                <SelectItem value="old">Plus anciennes</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {filtersActive && (
+              <Button variant="ghost" size="sm" className="h-9 text-xs gap-1" onClick={resetFilters}>
+                <X size={12} /> Réinitialiser
+              </Button>
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground px-1">
+            {filtered.length} achat{filtered.length > 1 ? "s" : ""} sur {rows.length}
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : rows.length === 0 ? (
         <Empty text="Aucune vente de produit importé d'un revendeur pour le moment." />
+      ) : groupedOrders.length === 0 ? (
+        <Empty text="Aucun achat ne correspond à ces filtres." />
       ) : (
         <div className="space-y-4">
-          {Object.values(
-            rows.reduce((acc: Record<string, any>, p: any) => {
-              const oid = p.order_id || p.id;
-              if (!acc[oid]) acc[oid] = { order_id: oid, order: p.order, created_at: p.order?.created_at || p.created_at, groups: [] };
-              acc[oid].groups.push(p);
-              return acc;
-            }, {} as Record<string, any>),
-          )
-            .sort((a: any, b: any) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
+          {groupedOrders
             .map((o: any) => (
+
               <div key={o.order_id} className="space-y-2">
                 <div className="flex items-baseline justify-between gap-3 px-1">
                   <div className="min-w-0">
