@@ -509,9 +509,10 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
                         {p.ticket_sent_at && (
                           <p className="text-[10px] text-muted-foreground text-center">
-                            Détails envoyés au client le {dt(p.ticket_sent_at)}
+                            Suivi envoyé au client le {dt(p.ticket_sent_at)}
                           </p>
                         )}
+
                       </div>
                     ) : (
                       <>
