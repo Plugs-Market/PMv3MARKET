@@ -18,7 +18,10 @@ import {
   Wallet,
   Search,
   SlidersHorizontal,
+  Archive,
+  ArchiveRestore,
   X,
+
 
 
 } from "lucide-react";
@@ -128,15 +131,30 @@ const usePersistedState = (key: string, initial: string) => {
   return [value, setValue] as const;
 };
 
+const ArchiveToggle = ({ archived, onToggle }: { archived: boolean; onToggle: () => void }) => (
+  <Button
+    variant="outline"
+    size="icon"
+    className={`h-8 w-8 ${archived ? "border-primary/50 text-primary" : ""}`}
+    onClick={onToggle}
+    title={archived ? "Voir les éléments actifs" : "Voir les éléments archivés"}
+    aria-label={archived ? "Voir les éléments actifs" : "Voir les éléments archivés"}
+  >
+    {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+  </Button>
+);
+
 const FiltersPopup = ({
   active,
   onReset,
   summary,
+  extra,
   children,
 }: {
   active: boolean;
   onReset: () => void;
   summary: string;
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const [open, setOpen] = useState(false);
@@ -145,8 +163,10 @@ const FiltersPopup = ({
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="text-[11px] text-muted-foreground">{summary}</p>
         <div className="flex items-center gap-1">
+          {extra}
           {active && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onReset}>
+
               <X size={14} />
             </Button>
           )}
@@ -212,7 +232,17 @@ const SectionShell = ({
 
 /* ------------------------------------------------------------------ Ventes */
 
-const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) => void }) => {
+const SaleCard = ({
+  sale: s,
+  onUpdated,
+  archived,
+  onArchive,
+}: {
+  sale: any;
+  onUpdated: (patch: any) => void;
+  archived: boolean;
+  onArchive: () => void;
+}) => {
   const [open, setOpen] = useState(false);
   const [tracking, setTracking] = useState(s.tracking_number || "");
   const [message, setMessage] = useState(s.tracking_message || "");
@@ -261,15 +291,28 @@ const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) =
           <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
           <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
-          {s.currency && (
-            <p className="text-[11px] text-muted-foreground uppercase">
-              {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
-            </p>
-          )}
+        <div className="flex items-start gap-2 shrink-0">
+          <div className="text-right">
+            <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
+            {s.currency && (
+              <p className="text-[11px] text-muted-foreground uppercase">
+                {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground"
+            onClick={onArchive}
+            title={archived ? "Désarchiver" : "Archiver"}
+            aria-label={archived ? "Désarchiver" : "Archiver"}
+          >
+            {archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+          </Button>
         </div>
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className="text-[10px]">API</Badge>
         {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
@@ -377,19 +420,41 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [sort, setSort] = usePersistedState("reseller_sales_sort", "recent");
 
 
+  const [archivedView, setArchivedView] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
+
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
-        const d = await call("list_sales");
+        const d = await call("list_sales", { archived: archivedView });
+        if (cancelled) return;
         setSales(d.sales || []);
         setTotal(d.total_eur || 0);
+        setArchivedCount(d.archived_count || 0);
       } catch (e: any) {
-        toast.error(e.message);
+        if (!cancelled) toast.error(e.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [archivedView]);
+
+  const toggleArchive = async (s: any) => {
+    try {
+      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "sale", ref: s.id });
+      setSales((prev) => prev.filter((r) => r.id !== s.id));
+      setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
+      toast.success(archivedView ? "Vente désarchivée" : "Vente archivée");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
 
   const buyerOf = (s: any) => s.buyer_shop || s.api_key_label || "Revendeur";
   const buyers = Array.from(new Set(sales.map(buyerOf).filter(Boolean) as string[])).sort();
@@ -453,7 +518,10 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         <FiltersPopup
           active={filtersActive}
           onReset={resetFilters}
-          summary={`${filtered.length} vente${filtered.length > 1 ? "s" : ""} sur ${sales.length}`}
+          summary={`${filtered.length} vente${filtered.length > 1 ? "s" : ""} sur ${sales.length}${
+            archivedView ? " (archivées)" : archivedCount ? ` · ${archivedCount} archivée${archivedCount > 1 ? "s" : ""}` : ""
+          }`}
+          extra={<ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />}
         >
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -510,7 +578,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : sales.length === 0 ? (
-        <Empty text="Aucune vente réalisée via vos clés API pour le moment." />
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />
+          </div>
+          <Empty
+            text={
+              archivedView
+                ? "Aucune vente archivée."
+                : "Aucune vente réalisée via vos clés API pour le moment."
+            }
+          />
+        </div>
       ) : filtered.length === 0 ? (
         <Empty text="Aucune vente ne correspond à ces filtres." />
       ) : (
@@ -519,6 +598,8 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
             <SaleCard
               key={s.id}
               sale={s}
+              archived={archivedView}
+              onArchive={() => toggleArchive(s)}
               onUpdated={(patch) =>
                 setSales((prev) => prev.map((r) => (r.id === s.id ? { ...r, ...patch } : r)))
               }
@@ -526,6 +607,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
           ))}
         </div>
       )}
+
     </SectionShell>
   );
 };
@@ -571,19 +653,35 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [fTracking, setFTracking] = usePersistedState("reseller_purchases_tracking", "all");
   const [fClient, setFClient] = usePersistedState("reseller_purchases_client", "all");
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
+  const [archivedView, setArchivedView] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
 
   const loadPurchases = useCallback(async (silent = false) => {
     try {
-      const d = await call("list_purchases");
+      const d = await call("list_purchases", { archived: archivedView });
       setRows(d.purchases || []);
       setCost(d.total_cost_eur || 0);
       setSale(d.total_sale_eur || 0);
+      setArchivedCount(d.archived_count || 0);
+
     } catch (e: any) {
       if (!silent) toast.error(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [archivedView]);
+
+  const toggleArchivePurchase = async (p: any) => {
+    try {
+      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "purchase", ref: p.id });
+      setRows((prev) => prev.filter((r) => r.id !== p.id));
+      setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
+      toast.success(archivedView ? "Achat désarchivé" : "Achat archivé");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
 
   const openPay = async (p: any) => {
     if (payLock.current) return;
@@ -788,7 +886,10 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
         <FiltersPopup
           active={filtersActive}
           onReset={resetFilters}
-          summary={`${filtered.length} achat${filtered.length > 1 ? "s" : ""} sur ${rows.length}`}
+          summary={`${filtered.length} achat${filtered.length > 1 ? "s" : ""} sur ${rows.length}${
+            archivedView ? " (archivés)" : archivedCount ? ` · ${archivedCount} archivé${archivedCount > 1 ? "s" : ""}` : ""
+          }`}
+          extra={<ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />}
         >
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -854,7 +955,19 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : rows.length === 0 ? (
-        <Empty text="Aucune vente de produit importé d'un revendeur pour le moment." />
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />
+          </div>
+          <Empty
+            text={
+              archivedView
+                ? "Aucun achat archivé."
+                : "Aucune vente de produit importé d'un revendeur pour le moment."
+            }
+          />
+        </div>
+
       ) : groupedOrders.length === 0 ? (
         <Empty text="Aucun achat ne correspond à ces filtres." />
       ) : (
@@ -887,11 +1000,24 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           {(p.items || []).length} produit{(p.items || []).length > 1 ? "s" : ""}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
-                        <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                      <div className="flex items-start gap-2 shrink-0">
+                        <div className="text-right">
+                          <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
+                          <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground"
+                          onClick={() => toggleArchivePurchase(p)}
+                          title={archivedView ? "Désarchiver" : "Archiver"}
+                          aria-label={archivedView ? "Désarchiver" : "Archiver"}
+                        >
+                          {archivedView ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                        </Button>
                       </div>
                     </div>
+
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="text-[10px]">API</Badge>
                       <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>

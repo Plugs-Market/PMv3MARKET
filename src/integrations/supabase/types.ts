@@ -4339,6 +4339,27 @@ export type Database = {
         }
         Relationships: []
       }
+      reseller_archives: {
+        Row: {
+          archived_at: string
+          id: string
+          ref: string
+          scope: string
+        }
+        Insert: {
+          archived_at?: string
+          id?: string
+          ref: string
+          scope: string
+        }
+        Update: {
+          archived_at?: string
+          id?: string
+          ref?: string
+          scope?: string
+        }
+        Relationships: []
+      }
       reseller_order_forwards: {
         Row: {
           amount_eur: number
