@@ -196,7 +196,8 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       const all = data || [];
       const sales = all.filter((r: any) => archivedRefs.has(String(r.id)) === archivedOnly);
-      const total = sales.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
+      // Totaux calculés sur TOUTES les ventes (archivées incluses) pour des stats fiables
+      const total = all.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
       return json({
         success: true,
         sales,
@@ -434,8 +435,9 @@ Deno.serve(async (req) => {
         .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
         .slice(0, 300);
 
-      const totalCost = purchases.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
-      const totalSale = purchases.reduce((s: number, r: any) => s + (Number(r.sale_eur) || 0), 0);
+      // Totaux calculés sur TOUS les achats (archivés inclus) pour des stats fiables
+      const totalCost = allGroups.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
+      const totalSale = allGroups.reduce((s: number, r: any) => s + (Number(r.sale_eur) || 0), 0);
       return json({
         success: true,
         purchases,
