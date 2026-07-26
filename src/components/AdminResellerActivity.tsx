@@ -955,17 +955,23 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                         )}
 
                         <div className="pt-2 border-t border-border/40">
-                          {p.status === "sent" ? (
+                          {p.status === "sent" || p.status === "received" ? (
                             <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
                               <CheckCircle2 size={12} /> Revendeur payé
                               {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
+                            </p>
+                          ) : p.status === "processing" ? (
+                            <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-400">
+                              <Loader2 size={12} className="animate-spin" /> Paiement en cours…
                             </p>
                           ) : (
                             <Button
                               size="sm"
                               variant="secondary"
                               className="w-full gap-2"
-                              disabled={!p.source_id || (payLoading && payRow?.id === p.id)}
+                              disabled={
+                                !p.source_id || !!paying || (payLoading && payRow?.id === p.id)
+                              }
                               onClick={() => openPay(p)}
                             >
                               {payLoading && payRow?.id === p.id ? (
@@ -977,6 +983,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                             </Button>
                           )}
                         </div>
+
 
                       </div>
 
