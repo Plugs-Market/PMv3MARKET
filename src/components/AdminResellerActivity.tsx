@@ -108,6 +108,142 @@ const SectionShell = ({
 
 /* ------------------------------------------------------------------ Ventes */
 
+const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) => void }) => {
+  const [open, setOpen] = useState(false);
+  const [tracking, setTracking] = useState(s.tracking_number || "");
+  const [message, setMessage] = useState(s.tracking_message || "");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!tracking.trim() && !message.trim()) {
+      toast.error("Renseignez un suivi ou un message");
+      return;
+    }
+    setSaving(true);
+    try {
+      const d = await call("set_sale_tracking", {
+        sale_id: s.id,
+        tracking_number: tracking,
+        tracking_message: message,
+      });
+      onUpdated({
+        tracking_number: tracking.trim() || null,
+        tracking_message: message.trim() || null,
+        tracking_sent_at: d.tracking_sent_at,
+        fulfillment_status: tracking.trim() ? "expédiée" : "en cours",
+      });
+      setOpen(false);
+      toast.success("Suivi envoyé au revendeur");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="p-4 space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
+          <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
+          {s.currency && (
+            <p className="text-[11px] text-muted-foreground uppercase">
+              {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className="text-[10px]">API</Badge>
+        {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
+        <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
+        {s.fulfillment_status && (
+          <Badge variant="outline" className="text-[10px] bg-accent/15 text-accent border-accent/30">
+            {s.fulfillment_status}
+          </Badge>
+        )}
+      </div>
+      {Array.isArray(s.items) && s.items.length > 0 && (
+        <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+          {s.items.map((it: any, i: number) => (
+            <p key={i}>
+              {it.quantity ?? 1}× {it.product_name || "Produit"}
+              {it.variant_label ? ` — ${it.variant_label}` : ""}
+              {it.price != null ? ` • ${eur(it.price)}` : ""}
+            </p>
+          ))}
+        </div>
+      )}
+      {Array.isArray(s.shipping_info) && s.shipping_info.length > 0 && (
+        <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+            <Truck size={12} /> Livraison postale
+          </p>
+          {s.shipping_info.map((f: any, i: number) => (
+            <p key={i} className="text-xs text-muted-foreground break-words">
+              <span className="text-foreground/80">{f.label} :</span> {f.value}
+            </p>
+          ))}
+        </div>
+      )}
+      <TxLink currency={s.currency} txid={s.txid} />
+
+      {(s.tracking_number || s.tracking_message) && (
+        <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+            <PackageCheck size={12} /> Suivi transmis {s.tracking_sent_at ? `• ${dt(s.tracking_sent_at)}` : ""}
+          </p>
+          {s.tracking_number && (
+            <p className="text-xs break-all">
+              <span className="text-muted-foreground">Suivi :</span> {s.tracking_number}
+            </p>
+          )}
+          {s.tracking_message && (
+            <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">{s.tracking_message}</p>
+          )}
+        </div>
+      )}
+
+      {open ? (
+        <div className="space-y-2 pt-1">
+          <Input
+            value={tracking}
+            onChange={(e) => setTracking(e.target.value)}
+            placeholder="Numéro de suivi du colis"
+            maxLength={120}
+          />
+          <Textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Message / détails de l'envoi pour le revendeur"
+            rows={3}
+            maxLength={2000}
+          />
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="flex-1" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button size="sm" className="flex-1 gap-2" disabled={saving} onClick={submit}>
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+              Envoyer
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => setOpen(true)}>
+          <PackageCheck size={14} />
+          {s.tracking_number || s.tracking_message ? "Modifier le suivi" : "Ajouter un suivi de colis"}
+        </Button>
+      )}
+    </Card>
+  );
+};
+
+
 const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [sales, setSales] = useState<any[]>([]);
