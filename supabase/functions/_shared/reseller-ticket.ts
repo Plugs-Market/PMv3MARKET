@@ -46,18 +46,26 @@ export async function deliverTrackingToTicket(
 
   const { data: order } = await supabase
     .from("orders")
-    .select("id, user_id")
+    .select("id, user_id, status")
     .eq("id", orderId)
     .maybeSingle();
   if (!order?.user_id) return { sent: false, reason: "Commande sans compte client" };
 
+  // Commande terminée : inutile de continuer à pousser le suivi au client.
+  if (!force && ["livree", "annulee"].includes(String(order.status || "").toLowerCase())) {
+    return { sent: false, reason: "Commande terminée : suivi non renvoyé" };
+  }
+
   let ticketId: string;
   const { data: ticket } = await supabase
     .from("support_tickets")
-    .select("id")
+    .select("id, status")
     .eq("order_id", orderId)
     .maybeSingle();
   if (ticket) {
+    if (!force && ["closed", "resolved", "fermé", "ferme"].includes(String(ticket.status || "").toLowerCase())) {
+      return { sent: false, reason: "Ticket clôturé : suivi non renvoyé" };
+    }
     ticketId = ticket.id as string;
   } else {
     const { data: created, error: tErr } = await supabase
