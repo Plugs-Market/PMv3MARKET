@@ -549,9 +549,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     toast[fail ? "warning" : "success"](`Statut: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
   };
 
-  const bulkArchive = async () => {
+  const doBulkArchive = async () => {
     if (selected.size === 0) return;
-    if (!confirm(`${archivedView ? "Désarchiver" : "Archiver"} ${selected.size} ticket(s) ?`)) return;
     setBulkLoading(true);
     let ok = 0, fail = 0;
     for (const id of selected) {
