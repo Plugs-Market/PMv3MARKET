@@ -317,6 +317,146 @@ Deno.serve(async (req) => {
       });
     }
 
+    // ENVOI DE LA COMMANDE AU REVENDEUR (fournisseur)
+    // Transmet uniquement : produits concernés + champs de livraison saisis par
+    // l'acheteur. Aucune info de compte / paiement / autre produit n'est envoyée.
+    if (action === "forward_order") {
+      const orderId = String(body.order_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({ error: "Commande invalide" }, 400);
+      const sourceId = typeof body.source_id === "string" && /^[0-9a-f-]{36}$/i.test(body.source_id)
+        ? body.source_id
+        : null;
+      if (!sourceId) return json({ error: "Fournisseur inconnu pour cette commande" }, 400);
+
+      const { data: source } = await supabase
+        .from("reseller_sources")
+        .select("id, label, base_url, api_key_encrypted, is_active, default_markup_percent")
+        .eq("id", sourceId)
+        .maybeSingle();
+      if (!source) return json({ error: "Fournisseur introuvable" }, 404);
+      if (source.is_active === false) return json({ error: "Fournisseur désactivé" }, 400);
+
+      // produits de cette commande appartenant à ce fournisseur
+      const { data: orderItems } = await supabase
+        .from("order_items")
+        .select("product_id, product_name, variant_label, price, quantity")
+        .eq("order_id", orderId);
+      if (!orderItems || orderItems.length === 0) return json({ error: "Commande vide" }, 400);
+
+      const { data: prods } = await supabase
+        .from("products")
+        .select("id, reseller_source_id, reseller_meta")
+        .in("product_id" in {} ? "id" : "id", orderItems.map((i: any) => i.product_id).filter(Boolean));
+
+      const infoById = new Map<string, any>();
+      for (const p of prods || []) {
+        const meta = (p.reseller_meta || {}) as any;
+        const matches =
+          p.reseller_source_id === sourceId ||
+          (!p.reseller_source_id &&
+            String(meta.supplier_label || "").toLowerCase() === String(source.label || "").toLowerCase());
+        if (!matches) continue;
+        infoById.set(p.id, {
+          markup: Number(meta.markup_percent) || Number(source.default_markup_percent) || 0,
+          reseller_price: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+          supplier_name: meta.supplier_name || null,
+        });
+      }
+
+      const items: any[] = [];
+      let amount = 0;
+      for (const it of orderItems) {
+        const info = infoById.get(it.product_id);
+        if (!info) continue;
+        const qty = Number(it.quantity || 1);
+        const unitCost =
+          info.reseller_price != null && info.reseller_price > 0
+            ? info.reseller_price
+            : Number(it.price) / (1 + info.markup / 100);
+        amount += unitCost * qty;
+        items.push({
+          product_name: info.supplier_name || it.product_name,
+          variant_label: it.variant_label,
+          quantity: qty,
+          price: Math.round(unitCost * 100) / 100,
+        });
+      }
+      if (items.length === 0) return json({ error: "Aucun produit de ce fournisseur dans la commande" }, 400);
+
+      // champs de livraison (mode postal) saisis par l'acheteur
+      const { data: shipRows } = await supabase
+        .from("order_shipping_fields")
+        .select("field_label, encrypted_value")
+        .eq("order_id", orderId);
+      const shipping_info: { label: string; value: string }[] = [];
+      for (const r of shipRows || []) {
+        try {
+          const value = await decryptAES(r.encrypted_value);
+          if (value) shipping_info.push({ label: r.field_label || "Champ", value });
+        } catch { /* ignore */ }
+      }
+
+      const { data: settings } = await supabase
+        .from("site_settings")
+        .select("site_title")
+        .limit(1)
+        .maybeSingle();
+
+      let status = "sent";
+      let errMsg: string | null = null;
+      try {
+        const apiKey = await decryptAES(source.api_key_encrypted);
+        const res = await fetch(source.base_url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+          body: JSON.stringify({
+            action: "notify_sale",
+            remote_order_ref: orderId,
+            buyer_shop: settings?.site_title || null,
+            amount_eur: Math.round(amount * 100) / 100,
+            items,
+            shipping_info,
+            status: "received",
+            fulfillment_status: "à préparer",
+          }),
+        });
+        const text = await res.text();
+        if (!res.ok) {
+          let parsed: any = {};
+          try { parsed = JSON.parse(text); } catch { /* ignore */ }
+          throw new Error(parsed?.error || `HTTP ${res.status}`);
+        }
+      } catch (e: any) {
+        status = "failed";
+        errMsg = String(e?.message || "Envoi impossible").slice(0, 400);
+      }
+
+      await supabase.from("reseller_order_forwards").upsert(
+        {
+          order_id: orderId,
+          source_id: sourceId,
+          source_label: source.label,
+          items,
+          shipping_included: shipping_info.length > 0,
+          amount_eur: Math.round(amount * 100) / 100,
+          status,
+          error: errMsg,
+          sent_by: admin.id as string,
+          sent_at: new Date().toISOString(),
+        },
+        { onConflict: "order_id,source_id" },
+      );
+
+      if (status === "failed") return json({ error: errMsg }, 502);
+      return json({
+        success: true,
+        items_sent: items.length,
+        shipping_fields_sent: shipping_info.length,
+      });
+    }
+
+
+
 
     // TRANSACTIONS : tous les mouvements crypto reçus + envoyés
     if (action === "list_transactions") {
