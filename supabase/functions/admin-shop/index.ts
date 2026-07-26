@@ -1020,8 +1020,9 @@ Deno.serve(async (req) => {
         .eq("id", order_id);
       if (error) throw error;
 
-      // Auto-payout to reseller suppliers once the order is delivered
-      if (status === "livree") triggerResellerPayout(order_id);
+      // Le paiement du fournisseur revendeur est désormais 100% manuel
+      // (bouton "Payer le revendeur" dans Reseller → Achats).
+
 
 
 
