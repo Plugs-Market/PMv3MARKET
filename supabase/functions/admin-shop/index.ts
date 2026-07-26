@@ -2,7 +2,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
-import { triggerResellerPayout } from "../_shared/reseller-payout-trigger.ts";
 
 
 const corsHeaders = {
