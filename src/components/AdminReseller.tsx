@@ -46,6 +46,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   const [creating, setCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const brandedEndpoint = getBrandedResellerEndpoint();
 
   const [label, setLabel] = useState("");
   const [discount, setDiscount] = useState("20");
