@@ -516,11 +516,22 @@ Deno.serve(async (req) => {
         .eq("id", sourceId)
         .maybeSingle();
       if (!source) return json({ error: "Fournisseur introuvable" }, 404);
+      if (source.is_active === false) return json({ error: "Fournisseur désactivé" }, 403);
+
+      // Garde-fou : seule une commande réellement transmise à CE fournisseur
+      // peut être synchronisée (pas d'accès croisé entre boutiques).
+      const { data: fwdRow } = await supabase
+        .from("reseller_order_forwards")
+        .select("id, status")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      if (!fwdRow) return json({ error: "Commande non transmise à ce fournisseur" }, 403);
 
       let payload: any = null;
       try {
         const apiKey = await decryptAES(source.api_key_encrypted);
-        const res = await fetch(source.base_url, {
+        const res = await safeFetch(String(source.base_url), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
           body: JSON.stringify({ action: "order_status", remote_order_ref: orderId }),
@@ -532,8 +543,10 @@ Deno.serve(async (req) => {
         return json({ error: String(e?.message || "Synchronisation impossible").slice(0, 300) }, 502);
       }
 
-      const tracking = typeof payload?.tracking_number === "string" ? payload.tracking_number.slice(0, 120) : null;
-      const message = typeof payload?.tracking_message === "string" ? payload.tracking_message.slice(0, 2000) : null;
+      // Le contenu vient d'une autre boutique : nettoyage strict avant stockage.
+      const tracking = cleanRef(payload?.tracking_number, 120);
+      const message = cleanText(payload?.tracking_message, 2000);
+
       await supabase
         .from("reseller_order_forwards")
         .update({
