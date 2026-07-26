@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminTickets from "@/components/AdminTickets";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import UserInfoDialog from "@/components/UserInfoDialog";
 
