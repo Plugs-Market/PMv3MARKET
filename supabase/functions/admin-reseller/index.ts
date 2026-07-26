@@ -436,8 +436,21 @@ Deno.serve(async (req) => {
       if (!tracking && !message) {
         return json({ error: "Renseignez un suivi ou un message" }, 400);
       }
+      // Verrouillage : plus aucune modification si la commande est livrée /
+      // annulée côté revendeur et que le paiement a bien été encaissé.
+      const { data: current } = await supabase
+        .from("reseller_sales")
+        .select("fulfillment_status, status")
+        .eq("id", saleId)
+        .maybeSingle();
+      const ful = String(current?.fulfillment_status || "").toLowerCase();
+      const closed = ["livrée", "livree", "annulée", "annulee"].includes(ful);
+      if (closed && String(current?.status || "").toLowerCase() === "received") {
+        return json({ error: "Commande livrée et payée : le suivi n'est plus modifiable" }, 400);
+      }
       const now = new Date().toISOString();
       const fulfillment = tracking ? "expédiée" : "en cours";
+
       const { data: sale, error } = await supabase
         .from("reseller_sales")
         .update({
