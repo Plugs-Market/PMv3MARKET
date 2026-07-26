@@ -297,6 +297,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
 /* ------------------------------------------------------------------ Achats */
 
+const callPayout = async (action: string, payload: Record<string, unknown> = {}) => {
+  const session_token = localStorage.getItem("plugs_market_token");
+  const { data, error } = await supabase.functions.invoke("reseller-payout", {
+    body: { action, session_token, ...payload },
+  });
+  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
+  if (message) throw new Error(message);
+  return data as any;
+};
+
+const CURRENCY_LABEL: Record<string, string> = { btc: "Bitcoin (BTC)", ltc: "Litecoin (LTC)", eth: "Ethereum (ETH)" };
+
 const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<any[]>([]);
@@ -305,6 +317,58 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [sending, setSending] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
   const [ticketing, setTicketing] = useState<string | null>(null);
+  const [payRow, setPayRow] = useState<any | null>(null);
+  const [payOptions, setPayOptions] = useState<any[] | null>(null);
+  const [payAmount, setPayAmount] = useState(0);
+  const [payLoading, setPayLoading] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
+
+  const openPay = async (p: any) => {
+    if (!p.source_id) {
+      toast.error("Aucun fournisseur API lié à ce produit");
+      return;
+    }
+    setPayRow(p);
+    setPayOptions(null);
+    setPayLoading(true);
+    try {
+      const d = await callPayout("payout_options", { order_id: p.order_id, source_id: p.source_id });
+      setPayAmount(Number(d.amount_eur) || 0);
+      setPayOptions(d.options || []);
+    } catch (e: any) {
+      toast.error(e.message);
+      setPayRow(null);
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const confirmPay = async (currency: string) => {
+    if (!payRow) return;
+    setPaying(currency);
+    try {
+      const d = await callPayout("pay_order", {
+        order_id: payRow.order_id,
+        source_id: payRow.source_id,
+        currency,
+      });
+      const po = d.payout || {};
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === payRow.id
+            ? { ...r, status: "sent", currency: po.currency || currency, txid: po.txid || null }
+            : r,
+        ),
+      );
+      toast.success(d.message || "Paiement envoyé au revendeur");
+      setPayRow(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPaying(null);
+    }
+  };
+
 
   const syncTracking = async (p: any) => {
     setSyncing(p.id);
