@@ -653,13 +653,17 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [fTracking, setFTracking] = usePersistedState("reseller_purchases_tracking", "all");
   const [fClient, setFClient] = usePersistedState("reseller_purchases_client", "all");
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
+  const [archivedView, setArchivedView] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
 
   const loadPurchases = useCallback(async (silent = false) => {
     try {
-      const d = await call("list_purchases");
+      const d = await call("list_purchases", { archived: archivedView });
       setRows(d.purchases || []);
       setCost(d.total_cost_eur || 0);
       setSale(d.total_sale_eur || 0);
+      setArchivedCount(d.archived_count || 0);
+
     } catch (e: any) {
       if (!silent) toast.error(e.message);
     } finally {
