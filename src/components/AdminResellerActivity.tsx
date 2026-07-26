@@ -438,6 +438,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         setSales(d.sales || []);
         setTotal(d.total_eur || 0);
         setTotalCount(d.total_count ?? (d.sales || []).length);
+        setTotalCount(d.total_count ?? (d.sales || []).length);
         setArchivedCount(d.archived_count || 0);
       } catch (e: any) {
         if (!cancelled) toast.error(e.message);
