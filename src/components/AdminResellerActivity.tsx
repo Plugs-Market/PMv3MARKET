@@ -518,7 +518,10 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
         <FiltersPopup
           active={filtersActive}
           onReset={resetFilters}
-          summary={`${filtered.length} vente${filtered.length > 1 ? "s" : ""} sur ${sales.length}`}
+          summary={`${filtered.length} vente${filtered.length > 1 ? "s" : ""} sur ${sales.length}${
+            archivedView ? " (archivées)" : archivedCount ? ` · ${archivedCount} archivée${archivedCount > 1 ? "s" : ""}` : ""
+          }`}
+          extra={<ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />}
         >
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
