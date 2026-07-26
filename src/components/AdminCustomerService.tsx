@@ -29,7 +29,9 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "transactions", label: "Transactions", description: "Historique des transactions de rechargement", icon: ListOrdered, onClick: () => goToSection("transactions") },
+    { id: "reseller", label: "Reseller", description: "Ventes, achats et transactions revendeurs", icon: Store, onClick: () => goToSection("reseller") },
   ];
+
 
   if (activeSection === "home") {
     return (
