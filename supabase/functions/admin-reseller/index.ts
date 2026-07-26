@@ -411,7 +411,9 @@ Deno.serve(async (req) => {
       // produits de cette commande appartenant à ce fournisseur
       const { data: orderItems } = await supabase
         .from("order_items")
-        .select("product_id, product_name, variant_label, price, quantity")
+        .select(
+          "product_id, product_name, variant_label, price, quantity, reseller_source_id, reseller_source_label, reseller_unit_cost_eur, reseller_markup_percent, reseller_supplier_name",
+        )
         .eq("order_id", orderId);
       if (!orderItems || orderItems.length === 0) return json({ error: "Commande vide" }, 400);
 
@@ -438,7 +440,23 @@ Deno.serve(async (req) => {
       const items: any[] = [];
       let amount = 0;
       for (const it of orderItems) {
-        const info = infoById.get(it.product_id);
+        // Snapshot enregistré à la commande : reste valide même si le produit a été supprimé.
+        const snapshotMatches =
+          it.reseller_source_id === sourceId ||
+          (!it.reseller_source_id &&
+            !!it.reseller_source_label &&
+            String(it.reseller_source_label).toLowerCase() === String(source.label || "").toLowerCase());
+        const info = snapshotMatches
+          ? {
+              markup:
+                it.reseller_markup_percent != null
+                  ? Number(it.reseller_markup_percent)
+                  : Number(source.default_markup_percent) || 0,
+              reseller_price:
+                it.reseller_unit_cost_eur != null ? Number(it.reseller_unit_cost_eur) : null,
+              supplier_name: it.reseller_supplier_name || null,
+            }
+          : infoById.get(it.product_id);
         if (!info) continue;
         const qty = Number(it.quantity || 1);
         const unitCost =
