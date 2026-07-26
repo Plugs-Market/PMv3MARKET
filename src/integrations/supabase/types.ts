@@ -3238,6 +3238,11 @@ export type Database = {
           product_id: string
           product_name: string
           quantity: number
+          reseller_markup_percent: number | null
+          reseller_source_id: string | null
+          reseller_source_label: string | null
+          reseller_supplier_name: string | null
+          reseller_unit_cost_eur: number | null
           variant_label: string | null
         }
         Insert: {
@@ -3255,6 +3260,11 @@ export type Database = {
           product_id: string
           product_name: string
           quantity?: number
+          reseller_markup_percent?: number | null
+          reseller_source_id?: string | null
+          reseller_source_label?: string | null
+          reseller_supplier_name?: string | null
+          reseller_unit_cost_eur?: number | null
           variant_label?: string | null
         }
         Update: {
@@ -3272,6 +3282,11 @@ export type Database = {
           product_id?: string
           product_name?: string
           quantity?: number
+          reseller_markup_percent?: number | null
+          reseller_source_id?: string | null
+          reseller_source_label?: string | null
+          reseller_supplier_name?: string | null
+          reseller_unit_cost_eur?: number | null
           variant_label?: string | null
         }
         Relationships: [
