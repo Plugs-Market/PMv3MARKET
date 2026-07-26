@@ -708,66 +708,16 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
         return json({ error: "Paramètres invalides" }, 400);
       }
-      const { data: fwd } = await supabase
-        .from("reseller_order_forwards")
-        .select("id, tracking_number, tracking_message")
-        .eq("order_id", orderId)
-        .eq("source_id", sourceId)
-        .maybeSingle();
-      if (!fwd || !fwd.tracking_number) {
-        return json({ error: "Aucun numéro de suivi reçu du revendeur" }, 400);
-      }
-
-      const { data: order } = await supabase
-        .from("orders")
-        .select("id, user_id")
-        .eq("id", orderId)
-        .maybeSingle();
-      if (!order?.user_id) return json({ error: "Commande sans compte client" }, 400);
-
-      let ticketId: string | null = null;
-      const { data: ticket } = await supabase
-        .from("support_tickets")
-        .select("id")
-        .eq("order_id", orderId)
-        .maybeSingle();
-      if (ticket) {
-        ticketId = ticket.id;
-      } else {
-        const { data: created, error: tErr } = await supabase
-          .from("support_tickets")
-          .insert({ order_id: orderId, user_id: order.user_id, status: "open" })
-          .select("id")
-          .single();
-        if (tErr) return json({ error: tErr.message }, 500);
-        ticketId = created.id;
-      }
-
-      // Seul le numéro de suivi est transmis au client.
-      // Le message de détails du revendeur reste visible uniquement côté admin (page Achats).
-      const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${fwd.tracking_number}`].join("\n");
-
-
-      const { error: mErr } = await supabase.from("ticket_messages").insert({
-        ticket_id: ticketId,
-        sender_id: admin.id as string,
-        sender_type: "admin",
-        encrypted_content: await encryptAES(content),
+      const res = await deliverTrackingToTicket(supabase, {
+        orderId,
+        sourceId,
+        senderId: admin.id as string,
+        force: true,
       });
-      if (mErr) return json({ error: mErr.message }, 500);
-
-      const now = new Date().toISOString();
-      await supabase
-        .from("support_tickets")
-        .update({ status: "replied", updated_at: now })
-        .eq("id", ticketId);
-      await supabase
-        .from("reseller_order_forwards")
-        .update({ ticket_sent_at: now, updated_at: now })
-        .eq("id", fwd.id);
-
-      return json({ success: true, ticket_id: ticketId, sent_at: now });
+      if (!res.sent) return json({ error: res.reason || "Envoi impossible" }, 400);
+      return json({ success: true, ticket_id: res.ticket_id, sent_at: res.sent_at });
     }
+
 
 
     // TRANSACTIONS : tous les mouvements crypto reçus + envoyés
