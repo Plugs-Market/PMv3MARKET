@@ -566,6 +566,15 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     toast[fail ? "warning" : "success"](`${archivedView ? "Désarchivage" : "Archivage"}: ${ok} OK${fail ? ` · ${fail} échec` : ""}`);
   };
 
+  const bulkArchive = () => {
+    if (selected.size === 0) return;
+    confirmArchive(() => doBulkArchive(), {
+      unarchive: archivedView,
+      title: archivedView ? "Désarchiver la sélection ?" : "Archiver la sélection ?",
+      description: `${selected.size} ticket(s) seront ${archivedView ? "restaurés" : "archivés"}.`,
+    });
+  };
+
   // Chat view
   if (selectedTicket) {
     return (
