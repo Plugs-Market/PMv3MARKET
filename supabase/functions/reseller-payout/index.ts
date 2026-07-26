@@ -18,6 +18,7 @@ import { loadMaster, deriveBtc, deriveLtc, deriveEth, LITECOIN, type PayoutCurre
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
 import { hex } from "https://esm.sh/@scure/base@1.1.5";
 import { ethers } from "https://esm.sh/ethers@6.13.4";
+import { safeFetch, timingSafeEqualStr } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -317,7 +318,9 @@ function addrValid(currency: PayoutCurrency, a: unknown): a is string {
 
 async function syncAddresses(supabase: any, source: any): Promise<Record<string, string>> {
   const apiKey = await decryptAES(source.api_key_encrypted);
-  const res = await fetch(source.base_url, {
+  // safeFetch : la clé API du fournisseur ne part jamais en clair (HTTPS
+  // obligatoire) ni vers une destination interne.
+  const res = await safeFetch(String(source.base_url), {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
     body: JSON.stringify({ action: "payout_addresses" }),
@@ -357,7 +360,7 @@ function notifySupplierSale(
         .select("site_title")
         .limit(1)
         .maybeSingle();
-      await fetch(source.base_url, {
+      await safeFetch(String(source.base_url), {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
         body: JSON.stringify({
@@ -600,7 +603,8 @@ Deno.serve(async (req) => {
     const action = String(body?.action || "process");
 
     const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    const isInternal = bearer.length > 20 && bearer === serviceKey;
+    // Comparaison en temps constant du jeton de service (appel interne).
+    const isInternal = bearer.length > 20 && timingSafeEqualStr(bearer, serviceKey);
     const admin = isInternal ? null : await validateAdmin(supabase, body?.session_token || null);
     if (!isInternal && !admin) return json({ error: "Accès refusé" }, 403);
 
