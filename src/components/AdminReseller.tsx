@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import { DIRECT_RESELLER_ENDPOINT, getBrandedResellerEndpoint } from "@/lib/resellerEndpoint";
 
 type ApiKey = {
   id: string;
