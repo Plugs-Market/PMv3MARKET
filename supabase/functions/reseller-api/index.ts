@@ -250,11 +250,9 @@ Deno.serve(async (req) => {
     // ORDER UPDATE — la boutique revendeuse informe le fournisseur de l'état
     // final de la commande (livrée / annulée) afin de verrouiller le suivi.
     if (action === "order_update") {
-      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      const ref = cleanRef(body?.remote_order_ref, 120);
       if (!ref) return json({ error: "Référence de commande requise" }, 400);
-      const fulfillment = typeof body?.fulfillment_status === "string"
-        ? body.fulfillment_status.trim().slice(0, 32)
-        : "";
+      const fulfillment = cleanStatus(body?.fulfillment_status, 32);
       if (!fulfillment) return json({ error: "Statut requis" }, 400);
       const { error } = await supabase
         .from("reseller_sales")
@@ -269,8 +267,9 @@ Deno.serve(async (req) => {
     // ORDER STATUS — la boutique revendeuse récupère le suivi de colis et le
     // message de détails saisis par le fournisseur sur cette vente.
     if (action === "order_status") {
-      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      const ref = cleanRef(body?.remote_order_ref, 120);
       if (!ref) return json({ error: "Référence de commande requise" }, 400);
+
       const { data: sale } = await supabase
         .from("reseller_sales")
         .select("fulfillment_status, tracking_number, tracking_message, tracking_sent_at, status, updated_at")
