@@ -55,11 +55,21 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+
+    const ip = clientIp(req);
+
+    // Garde-fou 1 : anti brute-force sur les clés (avant toute lecture en base).
+    if (!(await checkRateLimit(supabase, `reseller-api:ip:${ip}`, 240, 60))) {
+      return json({ error: "Trop de requêtes, réessayez plus tard" }, 429);
+    }
+
     const rawKey =
       req.headers.get("x-reseller-key") ||
       (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
 
     if (!rawKey || !/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey.trim())) {
+      await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300);
       return json({ error: "Clé API revendeur manquante ou invalide" }, 401);
     }
 
@@ -70,14 +80,25 @@ Deno.serve(async (req) => {
       .eq("key_hash", keyHash)
       .maybeSingle();
 
-    if (!key || !key.is_active) return json({ error: "Clé API revendeur refusée" }, 403);
+    if (!key || !key.is_active) {
+      // Garde-fou 2 : une clé refusée compte double, fenêtre plus stricte.
+      if (!(await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300))) {
+        return json({ error: "Trop de tentatives refusées" }, 429);
+      }
+      return json({ error: "Clé API revendeur refusée" }, 403);
+    }
 
     const allowedIps: string[] = key.allowed_ips || [];
     if (allowedIps.length > 0) {
-      const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-      if (!ip || !allowedIps.includes(ip)) {
+      if (!ip || ip === "unknown" || !allowedIps.includes(ip)) {
+        await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300);
         return json({ error: "IP non autorisée pour cette clé" }, 403);
       }
+    }
+
+    // Garde-fou 3 : quota par clé (une boutique autorisée ne peut pas noyer l'API).
+    if (!(await checkRateLimit(supabase, `reseller-api:key:${key.id}`, 600, 60))) {
+      return json({ error: "Quota de requêtes dépassé pour cette clé" }, 429);
     }
 
     // usage tracking (non blocking)
@@ -88,8 +109,9 @@ Deno.serve(async (req) => {
       .then(() => {}, () => {});
 
     const body = await req.json().catch(() => ({}));
-    const action = String(body?.action || "ping");
+    const action = String(body?.action || "ping").slice(0, 40);
     const allowedCats: string[] = key.allowed_category_ids || [];
+
 
     if (action === "ping") {
       const { data: settings } = await supabase
