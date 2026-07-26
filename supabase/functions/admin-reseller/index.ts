@@ -257,6 +257,20 @@ Deno.serve(async (req) => {
         }
       }
 
+      // 3bis) statut du ticket support lié à chaque commande (pour bloquer les
+      //       actions de suivi quand le ticket est clos / la commande livrée)
+      const ticketStatusMap = new Map<string, string>();
+      {
+        const { data: tickets } = await supabase
+          .from("support_tickets")
+          .select("order_id, status, created_at")
+          .in("order_id", orderIds)
+          .order("created_at", { ascending: false });
+        for (const t of tickets || []) {
+          if (t.order_id && !ticketStatusMap.has(t.order_id)) ticketStatusMap.set(t.order_id, t.status);
+        }
+      }
+
       // 4) paiements / transmissions indexés
       const payoutKey = (o: string, s: string | null) => `${o}::${s || ""}`;
       const labelKey = (o: string, l: string | null) => `${o}::label:${String(l || "").toLowerCase()}`;
