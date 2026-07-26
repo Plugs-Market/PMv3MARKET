@@ -462,10 +462,13 @@ Deno.serve(async (req) => {
                   Math.min(500, Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0),
                 );
 
+          const variantCosts = buildVariantCosts(p);
+
           if (
             Number(meta.reseller_price) !== base ||
             Number(meta.markup_percent) !== effMarkup ||
-            meta.public_price !== p.public_price
+            meta.public_price !== p.public_price ||
+            JSON.stringify(meta.variant_costs || {}) !== JSON.stringify(variantCosts)
           ) {
             await supabase
               .from("products")
@@ -475,6 +478,7 @@ Deno.serve(async (req) => {
                   reseller_price: base,
                   public_price: p.public_price,
                   markup_percent: effMarkup,
+                  variant_costs: variantCosts,
                   price_synced_at: new Date().toISOString(),
                 },
               })
